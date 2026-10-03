@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, requireSupabaseEnv } from "./env";
-import { loginHref, safeNext, signedInHome } from "./home";
+import { ATTEND_CLAIM_COOKIE } from "@/lib/data/attendance";
+import { isPhoneUserAgent, loginHref, safeNext, signedInHome } from "./home";
 
 /**
  * Обновляет сессию Supabase на каждом запросе (вызывается из proxy.ts).
@@ -40,15 +41,35 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const { pathname, search, searchParams } = request.nextUrl;
 
-  // Ссылка из QR посещаемости без входа — на вход и потом обратно
+  // Ссылка из QR посещаемости без входа — на вход и потом обратно.
+  // Токен в QR живёт секунды, а вход дольше: пока студент не вошёл, меняем
+  // свежий токен на одноразовый пропуск (10 мин) в httpOnly-куке браузера.
   if (pathname === "/m/attend" && !data?.claims.sub) {
-    return withCookies(
+    const redirect = withCookies(
       NextResponse.redirect(new URL(loginHref(pathname + search), request.url)),
     );
+    const token = searchParams.get("t");
+    if (token) {
+      const { data: claim } = await supabase.rpc("claim_attendance_token", {
+        p_token: token,
+      });
+      if (typeof claim === "string")
+        redirect.cookies.set(ATTEND_CLAIM_COOKIE, claim, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: request.nextUrl.protocol === "https:",
+          path: "/m/attend",
+          maxAge: 600,
+        });
+    }
+    return redirect;
   }
 
   if (pathname === "/login") {
-    const home = await signedInHome(supabase);
+    const home = await signedInHome(
+      supabase,
+      isPhoneUserAgent(request.headers.get("user-agent")),
+    );
     if (home) {
       const target = safeNext(searchParams.get("next")) ?? home;
       return withCookies(NextResponse.redirect(new URL(target, request.url)));

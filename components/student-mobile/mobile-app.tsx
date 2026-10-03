@@ -285,7 +285,14 @@ function MobileShell() {
       </nav>
 
       {scannerOpen && (
-        <QrScanner onClose={closeScanner} onMarked={handleMarked} />
+        <QrScanner
+          onClose={closeScanner}
+          onMarked={handleMarked}
+          onHome={() => {
+            setScannerOpen(false);
+            go("home");
+          }}
+        />
       )}
       {testOpen && (
         <MobileTest session={session} onClose={() => setTestOpen(false)} />

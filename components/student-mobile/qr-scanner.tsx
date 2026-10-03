@@ -74,9 +74,12 @@ function initialStatus(): Status {
 export function QrScanner({
   onClose,
   onMarked,
+  onHome,
 }: {
   onClose: () => void;
   onMarked: (result: QrMarkResult) => void;
+  /** «На главную» после отметки */
+  onHome: () => void;
 }) {
   const api = useDataApi();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -200,10 +203,10 @@ export function QrScanner({
             <AttendSuccess result={status.result} />
             <button
               type="button"
-              onClick={onClose}
+              onClick={onHome}
               className="mt-8 w-full max-w-xs rounded-2xl bg-blk-accent py-3.5 text-sm font-semibold text-[#1a1014]"
             >
-              Готово
+              На главную
             </button>
           </div>
         ) : status.kind === "unavailable" ? (

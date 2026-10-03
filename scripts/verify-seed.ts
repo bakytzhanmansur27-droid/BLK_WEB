@@ -1041,11 +1041,13 @@ async function main() {
         token,
       );
 
-      const mark = async (uid: string, t: string) => {
+      const mark = async (uid: string, t: string, claim?: string) => {
         try {
-          const rows = await asUser<{ r: { status: string; subject: string } }>(
+          const rows = await asUser<{
+            r: { status: string; subject: string; already: boolean };
+          }>(
             uid,
-            `select public.mark_attendance_qr('${t.replace(/'/g, "''")}') as r`,
+            `select public.mark_attendance_qr('${t.replace(/'/g, "''")}', ${claim ? `'${claim}'` : "null"}) as r`,
           );
           return rows[0].r;
         } catch (e) {
@@ -1095,11 +1097,59 @@ async function main() {
         [badForged, badStale, badText, badGroup].map(String).join(" | "),
       );
       check(
-        "QR: студент отмечается (позже 15 мин — late), повторно — «Вы уже отмечены»",
+        "QR: студент отмечается (позже 15 мин — late), повторный скан — та же отметка (already)",
         typeof ok === "object" &&
           ok.status === expected &&
-          /Вы уже отмечены/.test(String(twice)),
+          ok.already === false &&
+          typeof twice === "object" &&
+          twice.already === true,
         `${JSON.stringify(ok)} · ${twice}`,
+      );
+
+      // Обычная камера без входа: proxy (anon) меняет свежий токен на пропуск,
+      // после входа отметка по пропуску — даже когда токен уже истёк
+      const anon = async <T>(sql: string) => {
+        await pg.exec(
+          "select set_config('request.jwt.claim.sub', '', false); set role anon;",
+        );
+        try {
+          return ((await pg.exec(sql)).at(-1)?.rows ?? []) as T[];
+        } finally {
+          await pg.exec("reset role;");
+        }
+      };
+      const claim = (
+        await anon<{ c: string }>(
+          `select public.claim_attendance_token('${token}') as c`,
+        )
+      )[0].c;
+      let forgedClaim = "";
+      try {
+        await anon(`select public.claim_attendance_token('${forged}')`);
+      } catch (e) {
+        forgedClaim = String((e as Error).message);
+      }
+      const mateUid = "00000000-0000-0000-0000-00000000000a";
+      const mate = await one<{ id: string; email: string }>(
+        `select id, email from public.students
+          where group_id = 'CS-2401' and status = 'active' and archived_at is null
+            and profile_id is null and id <> 'ST-24002'
+          order by id limit 1`,
+      );
+      await pg.exec(
+        `insert into auth.users (id, email, email_confirmed_at) values ('${mateUid}', '${mate.email}', now())`,
+      );
+      const viaClaim = await mark(mateUid, stale, claim);
+      const reused = await mark(studentUid, stale, claim);
+      check(
+        "QR через камеру со входом: пропуск выдаётся только на свежий токен, отмечает по истёкшему, чужим не переиспользуется",
+        /^[0-9a-f-]{36}$/.test(claim) &&
+          /Неверный QR-код/.test(forgedClaim) &&
+          typeof viaClaim === "object" &&
+          viaClaim.status === expected &&
+          viaClaim.already === false &&
+          /QR устарел/.test(String(reused)),
+        `${JSON.stringify(viaClaim)} · ${JSON.stringify(reused)}`,
       );
 
       await asUser(
@@ -1120,8 +1170,9 @@ async function main() {
       check(
         "QR: «Завершить» ставит остальным absent и закрывает сессию",
         summary.excused === 1 &&
-          summary.absent === roster.n - 1 &&
-          summary.auto_absent === roster.n - 1 &&
+          summary[expected] === 1 &&
+          summary.absent === roster.n - 2 &&
+          summary.auto_absent === roster.n - 2 &&
           /уже закрыта/.test(String(afterClose)),
         `${JSON.stringify(summary)} из ${roster.n} · ${afterClose}`,
       );
@@ -1195,10 +1246,10 @@ async function main() {
       }
     };
     const saved = await asUser<{
-      r: { nickname: string; settings: { theme: string } };
+      r: { nickname: string; settings: { notify: { grades: boolean } } };
     }>(
       studentUid,
-      `select public.update_my_profile('Даник', '{"theme":"light","notify":{"grades":false}}') as r`,
+      `select public.update_my_profile('Даник', '{"notify":{"grades":false}}') as r`,
     );
     const link = await rpcError(
       studentUid,
@@ -1210,17 +1261,18 @@ async function main() {
     );
     const kept = await one<{
       nickname: string;
-      theme: string;
+      grades: string;
       full_name: string;
     }>(
-      `select p.nickname, p.settings->>'theme' as theme, s.full_name
+      `select p.nickname, p.settings#>>'{notify,grades}' as grades, s.full_name
          from public.profiles p join public.students s on s.profile_id = p.id
         where p.id = '${studentUid}'`,
     );
     check(
       "профиль: ник и настройки через RPC; ссылки и 1 символ отклоняются; ФИО не меняется",
       saved[0].r.nickname === "Даник" &&
-        saved[0].r.settings.theme === "light" &&
+        saved[0].r.settings.notify.grades === false &&
+        kept.grades === "false" &&
         /без ссылок/.test(link) &&
         /от 2 до 20/.test(short) &&
         kept.nickname === "Даник" &&

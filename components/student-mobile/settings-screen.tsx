@@ -9,10 +9,6 @@ import {
   LoaderCircle,
   LogOut,
   Mail,
-  Monitor,
-  Moon,
-  Palette,
-  Sun,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -25,7 +21,6 @@ import {
   NOTIFY_LABEL,
   SUPPORT_EMAIL,
   type AppSettings,
-  type ThemeSetting,
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { useMyProfile } from "./my-profile";
@@ -153,12 +148,6 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-const THEMES: { id: ThemeSetting; label: string; icon: LucideIcon }[] = [
-  { id: "dark", label: "Тёмная", icon: Moon },
-  { id: "light", label: "Светлая", icon: Sun },
-  { id: "system", label: "Как в системе", icon: Monitor },
-];
-
 /**
  * Настройки приложения. Сохраняются в profiles.settings (одинаковые на всех
  * устройствах); в демо-режиме — в браузере.
@@ -211,28 +200,6 @@ export function SettingsScreen() {
             <LogOut className="size-4" />
           )}
         </button>
-      </Group>
-
-      <Group icon={Palette} title="Внешний вид">
-        <div role="radiogroup" aria-label="Тема" className="flex gap-1 p-1">
-          {THEMES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={settings.theme === id}
-              onClick={() => void save({ ...settings, theme: id })}
-              className={`flex flex-1 flex-col items-center gap-1 rounded-xl py-2.5 text-xs ${
-                settings.theme === id
-                  ? "bg-blk-accent/15 font-medium text-blk-accent"
-                  : "text-blk-muted"
-              }`}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          ))}
-        </div>
       </Group>
 
       <Group icon={Bell} title="Уведомления">

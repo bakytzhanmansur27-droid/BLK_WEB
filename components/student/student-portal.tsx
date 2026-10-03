@@ -16,6 +16,7 @@ import { AssignmentsTab } from "./assignments-tab";
 import { DeaneryTab } from "./deanery-tab";
 import { GradesTab } from "./grades-tab";
 import { MaterialsTab } from "./materials-tab";
+import { MobileVersionBanner } from "./mobile-banner";
 import { OverviewTab } from "./overview-tab";
 import { ScheduleTab } from "./schedule-tab";
 import { StudentHeader } from "./student-header";
@@ -60,6 +61,7 @@ export function StudentPortal() {
 
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
+      <MobileVersionBanner />
       <StudentHeader />
 
       <div

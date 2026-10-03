@@ -223,7 +223,11 @@ export type DataApi = {
   /** Завершить: не отметившиеся получают «Отсутствовал». */
   closeAttendanceSession: (sessionId: string) => Promise<AttendanceSummary>;
   /** Студент: отметиться по токену из QR. Ошибки — QR_ERRORS. */
-  markAttendanceByQr: (token: string) => Promise<QrMarkResult>;
+  /** claim — пропуск, выданный до входа (кука ATTEND_CLAIM_COOKIE). */
+  markAttendanceByQr: (
+    token: string,
+    claim?: string | null,
+  ) => Promise<QrMarkResult>;
 
   // Оповещения
   sendNotification: (input: NotificationInput) => Promise<Notification>;
@@ -1217,17 +1221,31 @@ export function createDataApi(store: DataStore): DataApi {
         throw new DataError(QR_ERRORS.wrongGroup);
       if (student.archivedAt || student.status !== "Активен")
         throw new DataError(QR_ERRORS.inactive);
-      if (
-        db().attendance.some(
-          (r) =>
-            r.lessonId === lesson.id &&
-            r.date === session.date &&
-            r.studentId === student.id,
-        )
-      )
-        throw new DataError(QR_ERRORS.already);
-
       const start = SLOTS[lesson.slot].start;
+      const subject =
+        db().subjects.find((s) => s.id === lesson.subjectId)?.name ??
+        lesson.subjectId;
+      const existing = db().attendance.find(
+        (r) =>
+          r.lessonId === lesson.id &&
+          r.date === session.date &&
+          r.studentId === student.id,
+      );
+      if (existing) {
+        const was =
+          existing.status ?? (existing.present ? "present" : "absent");
+        if (!isPresentStatus(was)) throw new DataError(QR_ERRORS.teacherMarked);
+        return {
+          subject,
+          group: lesson.group,
+          slot: lesson.slot,
+          start,
+          status: was,
+          markedAt: existing.markedAt,
+          already: true,
+        };
+      }
+
       const nowMin = today.getHours() * 60 + today.getMinutes();
       const status: AttendanceStatus =
         nowMin > toMinutes(start) + LATE_AFTER_MIN ? "late" : "present";
@@ -1248,14 +1266,13 @@ export function createDataApi(store: DataStore): DataApi {
         ],
       }));
       return {
-        subject:
-          db().subjects.find((s) => s.id === lesson.subjectId)?.name ??
-          lesson.subjectId,
+        subject,
         group: lesson.group,
         slot: lesson.slot,
         start,
         status,
         markedAt,
+        already: false,
       };
     },
 

@@ -2,61 +2,9 @@
 @config "../tailwind.config.ts";
 
 :root {
-  --blk-bg: #0a0a0c;
-  --blk-card: #131316;
-  --blk-border: #222226;
-  --blk-accent: #e2a8b8;
-  --blk-text: #f3f3f5;
-  --blk-muted: #8a8a93;
-  --background: var(--blk-bg);
-  --foreground: var(--blk-text);
+  --background: #0a0a0c;
+  --foreground: #f3f3f5;
   color-scheme: dark;
-}
-
-/*
- * Светлая тема (пока — мобильный кабинет студента, «Настройки → Тема»):
- * токены blk-* и самые частые промежуточные поверхности/тексты.
- */
-:root[data-theme="light"] {
-  --blk-bg: #f3f3f6;
-  --blk-card: #ffffff;
-  --blk-border: #e3e3e8;
-  --blk-accent: #b9647d;
-  --blk-text: #17171b;
-  --blk-muted: #6c6c76;
-  color-scheme: light;
-}
-:root[data-theme="light"] .bg-\[\#17171b\],
-:root[data-theme="light"] .bg-\[\#1c1c21\],
-:root[data-theme="light"] .bg-\[\#1f1f24\] {
-  background-color: #f0f0f4;
-}
-:root[data-theme="light"] .bg-\[\#26262c\] {
-  background-color: #e3e3e8;
-}
-:root[data-theme="light"] .bg-\[\#0f0f12\],
-:root[data-theme="light"] .bg-\[\#0f0f12\]\/70,
-:root[data-theme="light"] .bg-\[\#0f0f12\]\/90 {
-  background-color: rgb(255 255 255 / 0.9);
-}
-:root[data-theme="light"] .text-\[\#c9c9cf\] {
-  color: #4a4a53;
-}
-:root[data-theme="light"] .text-\[\#e4e4e9\] {
-  color: #2a2a30;
-}
-:root[data-theme="light"] .from-\[\#241a1e\] {
-  --tw-gradient-from: #fbeef2;
-}
-:root[data-theme="light"] .from-\[\#1c1c21\],
-:root[data-theme="light"] .from-\[\#1a1a1f\] {
-  --tw-gradient-from: #ffffff;
-}
-:root[data-theme="light"] .to-\[\#141417\],
-:root[data-theme="light"] .via-\[\#141417\],
-:root[data-theme="light"] .to-\[\#121215\],
-:root[data-theme="light"] .to-\[\#0f0f12\] {
-  --tw-gradient-to: #f6f6f9;
 }
 
 @theme inline {
@@ -67,8 +15,8 @@
 }
 
 body {
-  background: var(--blk-bg);
-  color: var(--blk-text);
+  background: #0a0a0c;
+  color: #f3f3f5;
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 

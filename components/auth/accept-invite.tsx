@@ -14,7 +14,7 @@ import {
 import { useDataApi } from "@/lib/data/provider";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { signedInHome } from "@/lib/supabase/home";
+import { isPhoneUserAgent, signedInHome } from "@/lib/supabase/home";
 
 const MIN_PASSWORD = 8;
 
@@ -140,7 +140,9 @@ export function AcceptInvite() {
       );
       return;
     }
-    const home = (await signedInHome(supabase)) ?? "/login";
+    const home =
+      (await signedInHome(supabase, isPhoneUserAgent(navigator.userAgent))) ??
+      "/login";
     try {
       await api.reload();
     } catch {

@@ -14,7 +14,8 @@ export function AttendSuccess({ result }: { result: QrMarkResult }) {
         {result.subject}, {result.start}
       </p>
       <p className="mt-1 text-sm text-blk-muted">
-        {result.group} · {result.slot + 1} пара · в{" "}
+        {result.group} · {result.slot + 1} пара ·{" "}
+        {result.already ? "вы уже были отмечены в" : "в"}{" "}
         {formatClock(result.markedAt)}
       </p>
       {late && (

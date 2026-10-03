@@ -9,12 +9,33 @@ export const ROLE_HOME = {
 
 export type Role = keyof typeof ROLE_HOME;
 
+/** Мобильный кабинет студента — для входа с телефона. */
+export const STUDENT_MOBILE_HOME = "/m/student";
+
+/**
+ * Телефон по User-Agent: iPhone, Android-телефоны (у планшетов Android нет
+ * «Mobile»), прочие мобильные браузеры. Планшеты и компьютеры — нет.
+ */
+export function isPhoneUserAgent(ua: string | null | undefined) {
+  const s = ua ?? "";
+  return (
+    /iPhone|iPod|Windows Phone|\bMobile\b/i.test(s) && !/iPad|Tablet/i.test(s)
+  );
+}
+
+/** Кабинет роли; студенту с телефона — мобильная версия. */
+export function roleHome(role: Role, phone: boolean) {
+  return role === "student" && phone ? STUDENT_MOBILE_HOME : ROLE_HOME[role];
+}
+
 /**
  * Кабинет вошедшего пользователя по роли из profiles; null — сессии нет.
- * Работает и с серверным (proxy), и с браузерным клиентом.
+ * Работает и с серверным (proxy), и с браузерным клиентом. phone — вход с
+ * телефона (студент попадёт в /m/student).
  */
 export async function signedInHome(
   supabase: SupabaseClient,
+  phone = false,
 ): Promise<string | null> {
   const { data } = await supabase.auth.getClaims();
   const uid = data?.claims.sub;
@@ -24,7 +45,7 @@ export async function signedInHome(
     .select("role")
     .eq("id", uid)
     .maybeSingle();
-  return ROLE_HOME[(profile?.role as Role | undefined) ?? "student"];
+  return roleHome((profile?.role as Role | undefined) ?? "student", phone);
 }
 
 /**

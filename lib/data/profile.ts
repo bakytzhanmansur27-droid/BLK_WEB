@@ -4,7 +4,6 @@
  * (supabase/migrations/20261008120000_student_profile.sql).
  */
 
-export type ThemeSetting = "dark" | "light" | "system";
 export type LanguageSetting = "ru" | "kk";
 export const NOTIFY_KINDS = [
   "deadlines",
@@ -21,14 +20,16 @@ export const NOTIFY_LABEL: Record<NotifyKind, string> = {
   attendance: "Посещаемость",
 };
 
+/**
+ * Настройки приложения. Темы нет — только тёмная (фирменный стиль); старый
+ * ключ theme в profiles.settings игнорируется и исчезает при следующем сохранении.
+ */
 export type AppSettings = {
-  theme: ThemeSetting;
   notify: Record<NotifyKind, boolean>;
   language: LanguageSetting;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: "dark",
   notify: { deadlines: true, grades: true, tests: true, attendance: true },
   language: "ru",
 };
@@ -37,9 +38,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 export function readSettings(raw: unknown): AppSettings {
   const s = (raw ?? {}) as Partial<AppSettings>;
   return {
-    theme: ["dark", "light", "system"].includes(s.theme as string)
-      ? (s.theme as ThemeSetting)
-      : DEFAULT_SETTINGS.theme,
     notify: { ...DEFAULT_SETTINGS.notify, ...(s.notify ?? {}) },
     language: s.language === "kk" ? "kk" : "ru",
   };

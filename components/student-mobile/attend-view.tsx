@@ -13,25 +13,34 @@ type State =
   | { kind: "error"; message: string };
 
 /** Отметка по ссылке из QR: один запрос при открытии, ответ на экране. */
-export function AttendView({ token }: { token: string }) {
+export function AttendView({
+  token,
+  claim,
+}: {
+  token: string;
+  /** Пропуск из куки — если студенту пришлось войти */
+  claim: string | null;
+}) {
   const api = useDataApi();
   const [state, setState] = useState<State>(() =>
-    token ? { kind: "pending" } : { kind: "error", message: QR_ERRORS.notQr },
+    token || claim
+      ? { kind: "pending" }
+      : { kind: "error", message: QR_ERRORS.notQr },
   );
   // Строгий режим монтирует эффект дважды — отметку отправляем один раз
   const sent = useRef(false);
 
   useEffect(() => {
-    if (!token || sent.current) return;
+    if ((!token && !claim) || sent.current) return;
     sent.current = true;
-    api.markAttendanceByQr(token).then(
+    api.markAttendanceByQr(token, claim).then(
       (result) => {
         navigator.vibrate?.(60);
         setState({ kind: "success", result });
       },
       (e: Error) => setState({ kind: "error", message: e.message }),
     );
-  }, [api, token]);
+  }, [api, token, claim]);
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-blk-text">
@@ -62,7 +71,7 @@ export function AttendView({ token }: { token: string }) {
         href="/m/student"
         className="w-full rounded-2xl bg-blk-accent py-3.5 text-center text-sm font-semibold text-[#1a1014]"
       >
-        Открыть кабинет
+        На главную
       </Link>
     </main>
   );

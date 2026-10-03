@@ -1453,7 +1453,7 @@ export function createSupabaseData(
       };
     },
 
-    async markAttendanceByQr(token) {
+    async markAttendanceByQr(token, claim) {
       const row = await run<{
         subject: string;
         group: string;
@@ -1461,7 +1461,13 @@ export function createSupabaseData(
         start: string;
         status: AttendanceStatus;
         marked_at: string;
-      }>(client().rpc("mark_attendance_qr", { p_token: token }));
+        already: boolean;
+      }>(
+        client().rpc("mark_attendance_qr", {
+          p_token: token,
+          p_claim: claim ?? null,
+        }),
+      );
       await refresh(["attendance"]);
       return {
         subject: row.subject,
@@ -1470,6 +1476,7 @@ export function createSupabaseData(
         start: row.start,
         status: row.status,
         markedAt: row.marked_at,
+        already: row.already,
       };
     },
 

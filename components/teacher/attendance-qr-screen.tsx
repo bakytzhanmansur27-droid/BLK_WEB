@@ -293,8 +293,11 @@ export function AttendanceQrScreen({
               </div>
             )}
           </div>
+          <div className="mt-3 text-xl font-bold tracking-tight">
+            BLK<span className="text-blk-accent">.</span>
+          </div>
 
-          <div className="mt-5 flex items-center gap-3 rounded-full border border-blk-border bg-[#17171b] py-1.5 pr-4 pl-1.5">
+          <div className="mt-4 flex items-center gap-3 rounded-full border border-blk-border bg-[#17171b] py-1.5 pr-4 pl-1.5">
             <svg viewBox="0 0 40 40" className="size-9 -rotate-90" aria-hidden>
               <circle
                 cx="20"

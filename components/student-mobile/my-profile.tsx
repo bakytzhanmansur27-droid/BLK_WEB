@@ -9,12 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  DEFAULT_SETTINGS,
-  type AppSettings,
-  type MyProfile,
-  type ThemeSetting,
-} from "@/lib/data";
+import { DEFAULT_SETTINGS, type AppSettings, type MyProfile } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 
 type Ctx = {
@@ -29,27 +24,7 @@ type Ctx = {
 
 const MyProfileContext = createContext<Ctx | null>(null);
 
-/** Применяет тему к <html data-theme>; «как в системе» следит за ОС. */
-function useApplyTheme(theme: ThemeSetting) {
-  useEffect(() => {
-    const root = document.documentElement;
-    const media = window.matchMedia("(prefers-color-scheme: light)");
-    const apply = () => {
-      const light = theme === "light" || (theme === "system" && media.matches);
-      if (light) root.dataset.theme = "light";
-      else delete root.dataset.theme;
-    };
-    apply();
-    media.addEventListener("change", apply);
-    return () => {
-      media.removeEventListener("change", apply);
-      // Тема — только для мобильного кабинета: при уходе возвращаем тёмную
-      delete root.dataset.theme;
-    };
-  }, [theme]);
-}
-
-/** Ник, настройки и тема студента — общие для экранов мобильного кабинета. */
+/** Ник и настройки студента — общие для экранов мобильного кабинета. */
 export function MyProfileProvider({ children }: { children: ReactNode }) {
   const api = useDataApi();
   const [profile, setProfile] = useState<MyProfile | null>(null);
@@ -68,7 +43,6 @@ export function MyProfileProvider({ children }: { children: ReactNode }) {
   }, [api]);
 
   const settings = profile?.settings ?? DEFAULT_SETTINGS;
-  useApplyTheme(settings.theme);
 
   const update = useCallback<Ctx["update"]>(
     async (patch) => {

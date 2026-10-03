@@ -37,7 +37,12 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
-import { ROLE_HOME, safeNext, signedInHome } from "@/lib/supabase/home";
+import {
+  isPhoneUserAgent,
+  roleHome,
+  safeNext,
+  signedInHome,
+} from "@/lib/supabase/home";
 import { WelcomeSplash } from "./welcome-splash";
 
 /** Сегодняшние пары, отсортированные по времени. */
@@ -63,15 +68,15 @@ function studentWelcome(db: Database, ids: SessionIds) {
   const group = db.students.find((s) => s.id === ids.studentId)?.group;
   const first = todayLessons(db, (l) => l.group === group)[0];
   return first
-    ? `Добро пожаловать в Blvck.App.com! Твоя первая пара начинается в ${SLOTS[first.slot].start}.`
-    : "Добро пожаловать в Blvck.App.com! Сегодня пар нет — хорошего дня.";
+    ? `Добро пожаловать в Blvck.App! Твоя первая пара начинается в ${SLOTS[first.slot].start}.`
+    : "Добро пожаловать в Blvck.App! Сегодня пар нет — хорошего дня.";
 }
 
 function teacherWelcome(db: Database, ids: SessionIds) {
   const teacher = db.teachers.find((t) => t.id === ids.teacherId);
   const { firstName } = splitName(teacher?.name ?? "");
   const count = todayLessons(db, (l) => l.teacherId === ids.teacherId).length;
-  return `С возвращением в Blvck.App.com, ${firstName}! Желаем продуктивного дня. ${
+  return `С возвращением в Blvck.App, ${firstName}! Желаем продуктивного дня. ${
     count ? `На сегодня у вас ${pairsLabel(count)}.` : "Сегодня пар нет."
   }`;
 }
@@ -96,8 +101,6 @@ const roles: {
   placeholder: string;
   /** Текст приветствия — считается по расписанию в момент входа. */
   welcome: (db: Database, ids: SessionIds) => string;
-  /** Панель, куда ведём после приветственного экрана. */
-  home: string;
 }[] = [
   {
     id: "student",
@@ -105,7 +108,6 @@ const roles: {
     icon: GraduationCap,
     identifierLabel: "Email или ИИН",
     placeholder: "student@blk.edu или 040512345678",
-    home: ROLE_HOME.student,
     welcome: studentWelcome,
   },
   {
@@ -114,7 +116,6 @@ const roles: {
     icon: Presentation,
     identifierLabel: "Email или логин",
     placeholder: "teacher@blk.edu",
-    home: ROLE_HOME.teacher,
     welcome: teacherWelcome,
   },
   {
@@ -123,9 +124,8 @@ const roles: {
     icon: ShieldCheck,
     identifierLabel: "Логин или email",
     placeholder: "admin",
-    home: ROLE_HOME.admin,
     welcome: () =>
-      "Успешный вход в панель управления Blvck.App.com. Все системы работают штатно.",
+      "Успешный вход в панель управления Blvck.App. Все системы работают штатно.",
   },
 ];
 
@@ -229,6 +229,11 @@ function PasswordToggle({
 }
 
 /** Страница, с которой отправили на вход (?next=…), например /m/attend. */
+/** Вход с телефона — студента ведём в мобильную версию. */
+function isPhone() {
+  return isPhoneUserAgent(navigator.userAgent);
+}
+
 function returnTo() {
   return safeNext(new URLSearchParams(window.location.search).get("next"));
 }
@@ -262,7 +267,7 @@ export function AuthCard() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let active = true;
-    void signedInHome(createClient()).then((home) => {
+    void signedInHome(createClient(), isPhone()).then((home) => {
       if (active && home && !signInStartedRef.current)
         router.replace(returnTo() ?? home);
     });
@@ -314,7 +319,10 @@ export function AuthCard() {
     const meta = roles.find((r) => r.id === as)!;
     setSplash({ role: as, message: meta.welcome(snapshot, ids) });
     timersRef.current.push(
-      setTimeout(() => router.push(returnTo() ?? meta.home), SPLASH_MS),
+      setTimeout(
+        () => router.push(returnTo() ?? roleHome(as, isPhone())),
+        SPLASH_MS,
+      ),
     );
   }
 

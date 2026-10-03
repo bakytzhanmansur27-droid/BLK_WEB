@@ -34,7 +34,9 @@ export const QR_ERRORS = {
   expired: "QR устарел — отсканируйте ещё раз",
   wrongGroup: "Это не ваша группа",
   inactive: "Ваша запись студента неактивна — обратитесь в деканат",
-  already: "Вы уже отмечены",
+  /** Уже стоит «Отсутствовал»/«уваж.» от преподавателя */
+  teacherMarked:
+    "Преподаватель уже поставил отметку на этой паре — обратитесь к нему",
 } as const;
 
 /** Статус записи; у старых записей (только present) — из present. */
@@ -115,4 +117,9 @@ export type QrMarkResult = {
   start: string;
   status: AttendanceStatus;
   markedAt: string;
+  /** Студент уже был отмечен раньше — показываем ту же отметку */
+  already: boolean;
 };
+
+/** Кука с одноразовым пропуском (claim_attendance_token), см. proxy. */
+export const ATTEND_CLAIM_COOKIE = "blk_attend_claim";
