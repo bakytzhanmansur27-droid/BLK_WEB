@@ -1,22 +1,33 @@
 "use client";
 
-import { Check, CheckCheck, NotebookPen, QrCode, Save, X } from "lucide-react";
+import { Check, CheckCheck, NotebookPen, QrCode, Save } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { primaryButtonClass } from "@/components/ui/modal";
-import { AttendanceQrModal } from "./attendance-qr-modal";
+import { statusTone } from "@/components/ui/attendance-tone";
+import { AttendanceQrScreen } from "./attendance-qr-screen";
 import type { WorkDay } from "./data";
 import {
+  ATTENDANCE_STATUS_LABEL,
+  ATTENDANCE_STATUSES,
   attendanceFor,
+  attendanceStatus,
+  formatClock,
   groupRoster,
+  isPresentStatus,
   SLOTS,
   type AttendanceRecord,
+  type AttendanceStatus,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 
-type Attendance = "present" | "absent" | null;
-type Entry = { attendance: Attendance; grade: string };
+/** Студент сам отсканировал QR (а не получил «Отсутствовал» при завершении) */
+function qrScanned(r: AttendanceRecord | undefined): r is AttendanceRecord {
+  return r?.method === "qr" && isPresentStatus(attendanceStatus(r));
+}
+
+type Entry = { attendance: AttendanceStatus | null; grade: string };
 type Journal = Record<string, Entry>;
 
 const GRADE_MAX = 100;
@@ -28,7 +39,7 @@ function toJournal(records: AttendanceRecord[]): Journal {
     records.map((r) => [
       r.studentId,
       {
-        attendance: r.present ? "present" : "absent",
+        attendance: attendanceStatus(r),
         grade: r.score === undefined ? "" : String(r.score),
       } satisfies Entry,
     ]),
@@ -83,9 +94,11 @@ export function AttendanceJournal({
     null,
   );
 
-  const presentCount = students.filter(
-    (s) => entry(s.id).attendance === "present",
-  ).length;
+  const presentCount = students.filter((s) => {
+    const a = entry(s.id).attendance;
+    return a !== null && isPresentStatus(a);
+  }).length;
+  const byStudent = new Map(records.map((r) => [r.studentId, r]));
   const markedCount = students.filter(
     (s) => entry(s.id).attendance !== null,
   ).length;
@@ -98,7 +111,7 @@ export function AttendanceJournal({
       const current = prev[key] ?? stored;
       const next = { ...(current[studentId] ?? emptyEntry), ...patch };
       // У отсутствующих оценку не ставим
-      if (next.attendance === "absent") next.grade = "";
+      if (next.attendance && !isPresentStatus(next.attendance)) next.grade = "";
       return { ...prev, [key]: { ...current, [studentId]: next } };
     });
   }
@@ -107,11 +120,11 @@ export function AttendanceJournal({
     setDrafts((prev) => {
       const current = prev[key] ?? stored;
       const next: Journal = { ...current };
+      // Уже отмеченных (опоздал, уваж. причина) не перезаписываем
       for (const s of students) {
-        next[s.id] = {
-          ...(current[s.id] ?? emptyEntry),
-          attendance: "present",
-        };
+        const prevEntry = current[s.id] ?? emptyEntry;
+        if (prevEntry.attendance === null)
+          next[s.id] = { ...prevEntry, attendance: "present" };
       }
       return { ...prev, [key]: next };
     });
@@ -119,11 +132,11 @@ export function AttendanceJournal({
 
   function finishQr() {
     onQrOpenChange(false);
-    const unmarked = students.length - presentCount;
-    toast.success("Отметка по QR завершена", {
-      description: `${lesson.group}: отметились ${presentCount} из ${students.length}${
-        unmarked ? ` · остальных отметьте вручную` : ""
-      }`,
+    // Итог сессии уже в базе — черновик этой пары больше не нужен
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
     });
   }
 
@@ -142,18 +155,29 @@ export function AttendanceJournal({
       return;
     }
 
-    await api.saveAttendance(
-      lesson.id,
-      dayIso,
-      students.map((s) => {
-        const { attendance, grade } = entry(s.id);
-        return {
-          studentId: s.id,
-          present: attendance === "present",
-          score: grade === "" ? undefined : Number(grade),
-        };
-      }),
+    // Только изменённые строки: отметки по QR остаются как есть
+    const changed = students.filter(
+      (s) => JSON.stringify(entry(s.id)) !== JSON.stringify(stored[s.id]),
     );
+    try {
+      await api.saveAttendance(
+        lesson.id,
+        dayIso,
+        changed.map((s) => {
+          const { attendance, grade } = entry(s.id);
+          return {
+            studentId: s.id,
+            status: attendance ?? "absent",
+            score: grade === "" ? undefined : Number(grade),
+          };
+        }),
+      );
+    } catch (e) {
+      toast.error("Журнал не сохранен", {
+        description: (e as Error).message,
+      });
+      return;
+    }
     // Черновик сохранен — дальше журнал показывает данные из базы
     setDrafts((prev) => {
       const next = { ...prev };
@@ -228,10 +252,14 @@ export function AttendanceJournal({
           <button
             type="button"
             onClick={() => onQrOpenChange(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-blk-accent px-3 py-1.5 text-xs font-medium text-[#1a1014] shadow-[0_6px_18px_-8px_rgba(226,168,184,0.8)] transition-colors hover:bg-[#ecbac8]"
+            disabled={!day.isToday}
+            title={
+              day.isToday ? undefined : "Отметка по QR — только в день пары"
+            }
+            className="flex items-center gap-1.5 rounded-lg bg-blk-accent px-3 py-1.5 text-xs font-medium text-[#1a1014] shadow-[0_6px_18px_-8px_rgba(226,168,184,0.8)] transition-colors hover:bg-[#ecbac8] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <QrCode className="size-4" />
-            Показать QR посещаемости
+            Отметить посещаемость
           </button>
         </div>
       </div>
@@ -249,43 +277,41 @@ export function AttendanceJournal({
                 {i + 1}
               </span>
               <Avatar seed={s.id} name={s.name} />
-              <span className="min-w-[140px] flex-1 truncate text-sm font-medium">
+              <span className="flex min-w-[140px] flex-1 items-center gap-1.5 truncate text-sm font-medium">
                 {s.name}
+                {qrScanned(byStudent.get(s.id)) && (
+                  <span
+                    title={`Отметка по QR в ${formatClock(byStudent.get(s.id)!.markedAt)}`}
+                    className="flex items-center gap-0.5 text-[11px] font-normal text-blk-muted tabular-nums"
+                  >
+                    <QrCode className="size-3" />
+                    {formatClock(byStudent.get(s.id)!.markedAt)}
+                  </span>
+                )}
               </span>
 
               <div
                 role="radiogroup"
                 aria-label={`Посещаемость: ${s.name}`}
-                className="flex rounded-lg border border-blk-border bg-[#0f0f12] p-0.5"
+                className="flex flex-wrap rounded-lg border border-blk-border bg-[#0f0f12] p-0.5"
               >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={attendance === "present"}
-                  onClick={() => updateEntry(s.id, { attendance: "present" })}
-                  className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
-                    attendance === "present"
-                      ? "bg-emerald-400/15 text-emerald-300"
-                      : "text-blk-muted hover:text-blk-text"
-                  }`}
-                >
-                  <Check className="size-3.5" />
-                  Присутствовал
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={attendance === "absent"}
-                  onClick={() => updateEntry(s.id, { attendance: "absent" })}
-                  className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
-                    attendance === "absent"
-                      ? "bg-[#ff5c8a]/15 text-[#ff8fae]"
-                      : "text-blk-muted hover:text-blk-text"
-                  }`}
-                >
-                  <X className="size-3.5" />
-                  Отсутствовал
-                </button>
+                {ATTENDANCE_STATUSES.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={attendance === v}
+                    onClick={() => updateEntry(s.id, { attendance: v })}
+                    className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
+                      attendance === v
+                        ? statusTone[v]
+                        : "text-blk-muted hover:text-blk-text"
+                    }`}
+                  >
+                    {attendance === v && <Check className="size-3.5" />}
+                    {ATTENDANCE_STATUS_LABEL[v]}
+                  </button>
+                ))}
               </div>
 
               <input
@@ -293,7 +319,7 @@ export function AttendanceJournal({
                 aria-label={`Оценка: ${s.name}`}
                 aria-invalid={gradeInvalid}
                 value={grade}
-                disabled={attendance === "absent"}
+                disabled={attendance !== null && !isPresentStatus(attendance)}
                 onChange={(e) =>
                   updateEntry(s.id, {
                     grade: e.target.value.replace(/[^\d]/g, "").slice(0, 3),
@@ -331,17 +357,13 @@ export function AttendanceJournal({
         </button>
       </div>
 
-      {qrOpen && (
-        <AttendanceQrModal
+      {qrOpen && day.isToday && (
+        <AttendanceQrScreen
           key={lesson.id}
           lesson={lesson}
           students={students}
-          presentIds={students
-            .filter((s) => entry(s.id).attendance === "present")
-            .map((s) => s.id)}
-          onScan={(id) => updateEntry(id, { attendance: "present" })}
           onClose={closeQr}
-          onFinish={finishQr}
+          onFinished={finishQr}
         />
       )}
     </section>

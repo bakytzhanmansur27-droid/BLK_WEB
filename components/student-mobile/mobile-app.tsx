@@ -11,8 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useState } from "react";
-import { toast } from "sonner";
-import { findNextLesson, formatRoom, SLOTS } from "@/lib/data";
+import { formatClock, type QrMarkResult } from "@/lib/data";
 import { Avatar } from "@/components/ui/avatar";
 import { useNow } from "@/components/ui/use-now";
 import { splitDeadlines, useCurrentStudent } from "@/components/student/data";
@@ -90,12 +89,8 @@ export function MobileStudentApp() {
   const [testOpen, setTestOpen] = useState(false);
   const [markedAt, setMarkedAt] = useState<string | null>(null);
 
-  const { student, lessons, gpa } = useCurrentStudent();
+  const { student, gpa } = useCurrentStudent();
   const firstName = student.name.split(" ")[0];
-  const next = now ? findNextLesson(lessons, now) : null;
-  const lessonLabel = next
-    ? `${next.lesson.subject} · ${SLOTS[next.lesson.slot].start} · ${formatRoom(next.lesson.room)}`
-    : student.group;
   const pending = assignments.filter((a) => a.status === "Не сдано").length;
   const overdue = splitDeadlines(assignments, now).overdue.length;
 
@@ -105,16 +100,9 @@ export function MobileStudentApp() {
   }
 
   const closeScanner = useCallback(() => setScannerOpen(false), []);
-  const handleScanSuccess = useCallback(() => {
-    const time = new Date().toLocaleTimeString("ru-RU", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    setMarkedAt(time);
-    toast.success("Посещаемость отмечена", {
-      description: `${student.group} · ${time}`,
-    });
-  }, [student.group]);
+  const handleMarked = useCallback((result: QrMarkResult) => {
+    setMarkedAt(`${result.subject} · ${formatClock(result.markedAt)}`);
+  }, []);
 
   function openTest() {
     if (!session.test) return;
@@ -250,12 +238,7 @@ export function MobileStudentApp() {
       </nav>
 
       {scannerOpen && (
-        <QrScanner
-          lessonLabel={lessonLabel}
-          studentGroup={student.group}
-          onClose={closeScanner}
-          onSuccess={handleScanSuccess}
-        />
+        <QrScanner onClose={closeScanner} onMarked={handleMarked} />
       )}
       {testOpen && (
         <MobileTest session={session} onClose={() => setTestOpen(false)} />

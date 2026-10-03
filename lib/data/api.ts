@@ -4,7 +4,19 @@ import {
   type FileKind,
   type OnProgress,
 } from "./files";
-import { byNewest } from "./calendar";
+import {
+  attendanceWindow,
+  isPresentStatus,
+  LATE_AFTER_MIN,
+  QR_ERRORS,
+  QR_ROTATE_SEC,
+  signAttendance,
+  type AttendanceSession,
+  type AttendanceSummary,
+  type AttendanceToken,
+  type QrMarkResult,
+} from "./attendance";
+import { byNewest, isoDate, SLOTS, toMinutes, weekdayIndex } from "./calendar";
 import {
   assignIds,
   validateImport,
@@ -28,6 +40,7 @@ import type { DataStore } from "./store";
 import { requestCode, requestNumber } from "./supabase-map";
 import type {
   AttendanceRecord,
+  AttendanceStatus,
   CurriculumInput,
   CurriculumItem,
   Database,
@@ -69,10 +82,12 @@ export type MaterialInput = {
 /** Ответы на тест: id вопроса → выбранные варианты (индексы с 0). */
 export type TestAnswers = Record<string, number[]>;
 
-export type AttendanceEntry = Pick<
-  AttendanceRecord,
-  "studentId" | "present" | "score"
->;
+/** Ручная отметка в журнале (method = manual). */
+export type AttendanceEntry = {
+  studentId: string;
+  status: AttendanceStatus;
+  score?: number;
+};
 
 /**
  * Точка доступа к данным для компонентов.
@@ -168,12 +183,22 @@ export type DataApi = {
   /** «Отменить» удаление: пара возвращается как была, даже с конфликтом. */
   restoreLesson: (lesson: Lesson) => Promise<void>;
 
-  // Журнал
+  // Журнал. Сохраняет только переданные строки (вручную), остальные не трогает.
   saveAttendance: (
     lessonId: string,
     date: string,
     entries: AttendanceEntry[],
   ) => Promise<void>;
+
+  // Посещаемость по QR (lib/data/attendance.ts)
+  /** Преподаватель: открыть отметку на своей паре сегодня (или продолжить открытую). */
+  openAttendanceSession: (lessonId: string) => Promise<AttendanceSession>;
+  /** Текущий токен для QR — меняется каждые QR_ROTATE_SEC секунд. */
+  getAttendanceToken: (sessionId: string) => Promise<AttendanceToken>;
+  /** Завершить: не отметившиеся получают «Отсутствовал». */
+  closeAttendanceSession: (sessionId: string) => Promise<AttendanceSummary>;
+  /** Студент: отметиться по токену из QR. Ошибки — QR_ERRORS. */
+  markAttendanceByQr: (token: string) => Promise<QrMarkResult>;
 
   // Оповещения
   sendNotification: (input: NotificationInput) => Promise<Notification>;
@@ -386,6 +411,37 @@ export function checkTeacherArchive(db: Database, ids: string[]) {
       );
     }
   }
+}
+
+/**
+ * Сессии QR-отметки в демо-режиме — отдельно от снимка базы, в localStorage
+ * (чтобы вкладка студента в этом же браузере могла проверить токен).
+ */
+type LocalQrSession = AttendanceSession & { secret: string; closedAt?: string };
+const QR_SESSIONS_KEY = "blk:qr-sessions";
+
+function readQrSessions(): LocalQrSession[] {
+  try {
+    return JSON.parse(localStorage.getItem(QR_SESSIONS_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+function writeQrSessions(sessions: LocalQrSession[]) {
+  try {
+    localStorage.setItem(QR_SESSIONS_KEY, JSON.stringify(sessions.slice(-50)));
+  } catch {
+    // Хранилище недоступно — сессия живёт до перезагрузки вкладки
+  }
+}
+
+function openQrSession(id: string) {
+  const session = readQrSessions().find((s) => s.id === id);
+  if (!session) throw new DataError("Сессия отметки не найдена");
+  if (session.closedAt)
+    throw new DataError("Отметка на эту пару уже завершена");
+  return session;
 }
 
 export function createDataApi(store: DataStore): DataApi {
@@ -869,16 +925,195 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async saveAttendance(lessonId, date, entries) {
-      const markedAt = new Date().toISOString();
+      const markedAt = now();
+      const changed = new Set(entries.map((e) => e.studentId));
       update((d) => ({
         ...d,
         attendance: [
           ...d.attendance.filter(
-            (r) => !(r.lessonId === lessonId && r.date === date),
+            (r) =>
+              !(
+                r.lessonId === lessonId &&
+                r.date === date &&
+                changed.has(r.studentId)
+              ),
           ),
-          ...entries.map((e) => ({ ...e, lessonId, date, markedAt })),
+          ...entries.map(({ studentId, status, score }): AttendanceRecord => ({
+            lessonId,
+            date,
+            studentId,
+            status,
+            present: isPresentStatus(status),
+            method: "manual",
+            ...(score === undefined ? {} : { score }),
+            markedAt,
+          })),
         ],
       }));
+    },
+
+    async openAttendanceSession(lessonId) {
+      const lesson = db().lessons.find((l) => l.id === lessonId);
+      if (!lesson) throw new DataError("Пара не найдена");
+      if (lesson.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError(
+          "Отмечать посещаемость может только преподаватель этой пары",
+        );
+      const today = new Date();
+      if (lesson.day !== weekdayIndex(today))
+        throw new DataError(
+          "Эта пара не сегодня — отметка по QR доступна только в день занятия",
+        );
+      const date = isoDate(today);
+      const sessions = readQrSessions();
+      const open = sessions.find(
+        (s) => s.lessonId === lessonId && s.date === date && !s.closedAt,
+      );
+      if (open) return open;
+      const session: LocalQrSession = {
+        id: crypto.randomUUID(),
+        lessonId,
+        date,
+        startedAt: now(),
+        secret: crypto.randomUUID().replace(/-/g, ""),
+      };
+      writeQrSessions([...sessions, session]);
+      update((d) => logActivity(d, `Открыта отметка по QR: ${lesson.group}`));
+      return session;
+    },
+
+    async getAttendanceToken(sessionId) {
+      const session = openQrSession(sessionId);
+      const window = attendanceWindow();
+      const signature = await signAttendance(
+        session.secret,
+        session.id,
+        window,
+      );
+      return {
+        token: `${session.id}.${window}.${signature}`,
+        expiresAt: new Date((window + 1) * QR_ROTATE_SEC * 1000).toISOString(),
+      };
+    },
+
+    async closeAttendanceSession(sessionId) {
+      const session = openQrSession(sessionId);
+      const lesson = db().lessons.find((l) => l.id === session.lessonId);
+      if (!lesson) throw new DataError("Пара не найдена");
+      writeQrSessions(
+        readQrSessions().map((s) =>
+          s.id === sessionId ? { ...s, closedAt: now() } : s,
+        ),
+      );
+      const markedAt = now();
+      let autoAbsent = 0;
+      update((d) => {
+        const marked = new Set(
+          d.attendance
+            .filter((r) => r.lessonId === lesson.id && r.date === session.date)
+            .map((r) => r.studentId),
+        );
+        const absent = d.students
+          .filter(
+            (s) =>
+              s.group === lesson.group &&
+              s.status === "Активен" &&
+              !s.archivedAt &&
+              !marked.has(s.id),
+          )
+          .map((s): AttendanceRecord => ({
+            lessonId: lesson.id,
+            date: session.date,
+            studentId: s.id,
+            present: false,
+            status: "absent",
+            method: "qr",
+            markedAt,
+          }));
+        autoAbsent = absent.length;
+        return logActivity(
+          { ...d, attendance: [...d.attendance, ...absent] },
+          `Отметка по QR завершена: ${lesson.group}`,
+        );
+      });
+      const summary: AttendanceSummary = {
+        present: 0,
+        late: 0,
+        absent: 0,
+        excused: 0,
+        autoAbsent,
+      };
+      for (const r of db().attendance)
+        if (r.lessonId === lesson.id && r.date === session.date)
+          summary[r.status ?? (r.present ? "present" : "absent")]++;
+      return summary;
+    },
+
+    async markAttendanceByQr(token) {
+      const student = db().students.find((s) => s.id === CURRENT_STUDENT_ID);
+      if (!student) throw new DataError(QR_ERRORS.notStudent);
+      const [sessionId, rawWindow, signature] = token.split(".");
+      const window = Number(rawWindow);
+      if (!sessionId || !Number.isInteger(window) || !signature)
+        throw new DataError(QR_ERRORS.notQr);
+      const session = readQrSessions().find((s) => s.id === sessionId);
+      if (
+        !session ||
+        signature !== (await signAttendance(session.secret, sessionId, window))
+      )
+        throw new DataError(QR_ERRORS.badToken);
+      const today = new Date();
+      if (session.closedAt || session.date !== isoDate(today))
+        throw new DataError(QR_ERRORS.closed);
+      const current = attendanceWindow();
+      if (window !== current && window !== current - 1)
+        throw new DataError(QR_ERRORS.expired);
+      const lesson = db().lessons.find((l) => l.id === session.lessonId);
+      if (!lesson) throw new DataError(QR_ERRORS.closed);
+      if (student.group !== lesson.group)
+        throw new DataError(QR_ERRORS.wrongGroup);
+      if (student.archivedAt || student.status !== "Активен")
+        throw new DataError(QR_ERRORS.inactive);
+      if (
+        db().attendance.some(
+          (r) =>
+            r.lessonId === lesson.id &&
+            r.date === session.date &&
+            r.studentId === student.id,
+        )
+      )
+        throw new DataError(QR_ERRORS.already);
+
+      const start = SLOTS[lesson.slot].start;
+      const nowMin = today.getHours() * 60 + today.getMinutes();
+      const status: AttendanceStatus =
+        nowMin > toMinutes(start) + LATE_AFTER_MIN ? "late" : "present";
+      const markedAt = now();
+      update((d) => ({
+        ...d,
+        attendance: [
+          ...d.attendance,
+          {
+            lessonId: lesson.id,
+            date: session.date,
+            studentId: student.id,
+            present: true,
+            status,
+            method: "qr",
+            markedAt,
+          },
+        ],
+      }));
+      return {
+        subject:
+          db().subjects.find((s) => s.id === lesson.subjectId)?.name ??
+          lesson.subjectId,
+        group: lesson.group,
+        slot: lesson.slot,
+        start,
+        status,
+        markedAt,
+      };
     },
 
     async sendNotification(input) {

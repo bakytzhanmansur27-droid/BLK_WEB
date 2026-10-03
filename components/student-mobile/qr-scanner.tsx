@@ -1,14 +1,18 @@
 "use client";
 
-import { CameraOff, CircleCheck, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { CameraOff, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { QR_ERRORS, tokenFromScan, type QrMarkResult } from "@/lib/data";
+import { useDataApi } from "@/lib/data/provider";
+import { AttendSuccess } from "./attend-result";
 
 type Status =
   | { kind: "starting" }
   | { kind: "scanning"; detector: boolean }
   | { kind: "unavailable"; reason: string }
   | { kind: "error"; message: string }
-  | { kind: "success" };
+  | { kind: "submitting" }
+  | { kind: "success"; result: QrMarkResult };
 
 /** Минимальный тип для BarcodeDetector — его нет в стандартных lib.dom. */
 type BarcodeDetectorLike = {
@@ -18,19 +22,34 @@ type BarcodeDetectorCtor = new (opts: {
   formats: string[];
 }) => BarcodeDetectorLike;
 
-const PREFIX = "BLK-ATT:";
-
-/** Разбирает код с экрана преподавателя: BLK-ATT:<lessonId>:<group>:<token>. */
-function parseAttendanceCode(raw: string, studentGroup: string) {
-  if (!raw.startsWith(PREFIX))
-    return { ok: false as const, message: "Это не QR посещаемости Blvck.App" };
-  const [, , group] = raw.split(":");
-  if (group !== studentGroup)
-    return {
-      ok: false as const,
-      message: `Код для группы ${group}, а вы в ${studentGroup}`,
-    };
-  return { ok: true as const };
+/** Распознаватель кадра: BarcodeDetector, иначе jsQR (iOS Safari, Firefox). */
+async function createDecoder(): Promise<
+  (video: HTMLVideoElement) => Promise<string | null>
+> {
+  const Ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
+    .BarcodeDetector;
+  if (Ctor) {
+    const detector = new Ctor({ formats: ["qr_code"] });
+    return async (video) =>
+      (await detector.detect(video).catch(() => []))[0]?.rawValue ?? null;
+  }
+  const jsQR = (await import("jsqr")).default;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  return async (video) => {
+    if (!ctx || !video.videoWidth) return null;
+    // Уменьшенный кадр — быстрее и достаточно для QR на экране
+    const scale = Math.min(1, 640 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return (
+      jsQR(image.data, image.width, image.height, {
+        inversionAttempts: "dontInvert",
+      })?.data ?? null
+    );
+  };
 }
 
 function initialStatus(): Status {
@@ -48,22 +67,46 @@ function initialStatus(): Status {
   return { kind: "starting" };
 }
 
+/**
+ * Сканер QR посещаемости: камера → токен из ссылки …/m/attend?t=… →
+ * отметка на сервере (mark_attendance_qr). Ответ — на этом же экране.
+ */
 export function QrScanner({
-  lessonLabel,
-  studentGroup,
   onClose,
-  onSuccess,
+  onMarked,
 }: {
-  lessonLabel: string;
-  /** Группа студента — принимаются только коды этой группы */
-  studentGroup: string;
   onClose: () => void;
-  onSuccess: () => void;
+  onMarked: (result: QrMarkResult) => void;
 }) {
+  const api = useDataApi();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<Status>(initialStatus);
   // Фиксируется при открытии: смена статуса не должна перезапускать/гасить камеру
   const [canUseCamera] = useState(() => initialStatus().kind === "starting");
+  /** Пока идёт отправка или показан результат — кадры не разбираем */
+  const busyRef = useRef(false);
+  const lastRawRef = useRef("");
+
+  const handleCode = useEffectEvent(async (raw: string) => {
+    if (busyRef.current || raw === lastRawRef.current) return;
+    lastRawRef.current = raw;
+    busyRef.current = true;
+    const token = tokenFromScan(raw);
+    if (!token) {
+      setStatus({ kind: "error", message: QR_ERRORS.notQr });
+      return;
+    }
+    setStatus({ kind: "submitting" });
+    try {
+      const result = await api.markAttendanceByQr(token);
+      navigator.vibrate?.(60);
+      setStatus({ kind: "success", result });
+      onMarked(result);
+    } catch (e) {
+      navigator.vibrate?.([40, 60, 40]);
+      setStatus({ kind: "error", message: (e as Error).message });
+    }
+  });
 
   // Камера + распознавание; поток останавливается при закрытии
   useEffect(() => {
@@ -84,26 +127,15 @@ export function QrScanner({
         if (!video) return;
         video.srcObject = s;
         await video.play().catch(() => {});
-
-        const Ctor = (
-          window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
-        ).BarcodeDetector;
-        setStatus({ kind: "scanning", detector: Boolean(Ctor) });
-        if (!Ctor) return;
-
-        const detector = new Ctor({ formats: ["qr_code"] });
+        const decode = await createDecoder().catch(() => null);
+        if (cancelled) return;
+        setStatus({ kind: "scanning", detector: Boolean(decode) });
+        if (!decode) return;
         timer = setInterval(async () => {
-          if (video.readyState < 2) return;
-          const codes = await detector.detect(video).catch(() => []);
-          if (!codes.length) return;
-          const parsed = parseAttendanceCode(codes[0].rawValue, studentGroup);
-          if (parsed.ok) {
-            if (timer) clearInterval(timer);
-            setStatus({ kind: "success" });
-          } else {
-            setStatus({ kind: "error", message: parsed.message });
-          }
-        }, 350);
+          if (busyRef.current || video.readyState < 2) return;
+          const raw = await decode(video);
+          if (raw) void handleCode(raw);
+        }, 300);
       })
       .catch(() => {
         if (!cancelled)
@@ -119,38 +151,29 @@ export function QrScanner({
       if (timer) clearInterval(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [canUseCamera, studentGroup]);
+  }, [canUseCamera]);
 
-  // Сообщение об ошибке кода гаснет само, сканирование продолжается
+  // Ошибка гаснет сама, сканирование продолжается (тот же код можно снова)
   useEffect(() => {
     if (status.kind !== "error") return;
-    const t = setTimeout(
-      () => setStatus({ kind: "scanning", detector: true }),
-      2500,
-    );
+    const t = setTimeout(() => {
+      busyRef.current = false;
+      lastRawRef.current = "";
+      setStatus({ kind: "scanning", detector: true });
+    }, 2500);
     return () => clearTimeout(t);
   }, [status]);
 
-  // Успех: вибрация и уведомление родителя (один раз)
-  const successHandled = useRef(false);
-  useEffect(() => {
-    if (status.kind !== "success" || successHandled.current) return;
-    successHandled.current = true;
-    navigator.vibrate?.(60);
-    onSuccess();
-  }, [status, onSuccess]);
-
-  const showVideo =
-    status.kind === "starting" ||
-    status.kind === "scanning" ||
-    status.kind === "error";
+  const showVideo = status.kind !== "unavailable" && status.kind !== "success";
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-blk-text">
       <div className="relative z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <div>
           <div className="text-sm font-medium">Сканер посещаемости</div>
-          <div className="text-xs text-blk-muted">{lessonLabel}</div>
+          <div className="text-xs text-blk-muted">
+            QR с экрана преподавателя
+          </div>
         </div>
         <button
           type="button"
@@ -173,12 +196,8 @@ export function QrScanner({
         )}
 
         {status.kind === "success" ? (
-          <div className="flex flex-col items-center px-8 text-center motion-safe:animate-[blk-card-in_400ms_ease-out]">
-            <div className="flex size-20 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300 shadow-[0_0_60px_rgba(52,211,153,0.35)]">
-              <CircleCheck className="size-10" />
-            </div>
-            <h2 className="mt-5 text-2xl font-semibold">Вы отмечены</h2>
-            <p className="mt-2 text-sm text-blk-muted">{lessonLabel}</p>
+          <div className="flex w-full flex-col items-center">
+            <AttendSuccess result={status.result} />
             <button
               type="button"
               onClick={onClose}
@@ -209,10 +228,19 @@ export function QrScanner({
                   className={`absolute size-10 border-blk-accent ${c}`}
                 />
               ))}
-              <span className="absolute inset-x-4 top-4 h-0.5 rounded-full bg-blk-accent shadow-[0_0_16px_rgba(226,168,184,0.9)] motion-safe:animate-[blk-scan_2.2s_ease-in-out_infinite_alternate]" />
+              {status.kind === "submitting" ? (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <LoaderCircle className="size-10 animate-spin text-blk-accent" />
+                </span>
+              ) : (
+                <span className="absolute inset-x-4 top-4 h-0.5 rounded-full bg-blk-accent shadow-[0_0_16px_rgba(226,168,184,0.9)] motion-safe:animate-[blk-scan_2.2s_ease-in-out_infinite_alternate]" />
+              )}
             </div>
             {status.kind === "error" && (
-              <div className="absolute bottom-6 mx-6 flex items-center gap-2 rounded-xl bg-[#ff5c8a]/20 px-4 py-3 text-sm text-[#ffb3c7] backdrop-blur">
+              <div
+                role="alert"
+                className="absolute bottom-6 mx-6 flex items-center gap-2 rounded-xl bg-[#ff5c8a]/20 px-4 py-3 text-sm text-[#ffb3c7] backdrop-blur"
+              >
                 <TriangleAlert className="size-4 shrink-0" />
                 {status.message}
               </div>
@@ -224,19 +252,14 @@ export function QrScanner({
       {status.kind !== "success" && (
         <div className="relative z-10 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
           <p className="text-sm text-[#c9c9cf]">
-            {status.kind === "scanning" && !status.detector
-              ? "Автораспознавание QR не поддерживается этим браузером"
-              : status.kind === "unavailable"
-                ? "Можно отметиться в демо-режиме"
-                : "Наведите камеру на QR-код на экране преподавателя"}
+            {status.kind === "submitting"
+              ? "Отмечаем…"
+              : status.kind === "scanning" && !status.detector
+                ? "Автораспознавание недоступно — отсканируйте QR обычной камерой телефона"
+                : status.kind === "unavailable"
+                  ? "Отсканируйте QR обычной камерой телефона — откроется страница отметки"
+                  : "Наведите камеру на QR-код на экране преподавателя"}
           </p>
-          <button
-            type="button"
-            onClick={() => setStatus({ kind: "success" })}
-            className="mt-3 w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-sm text-[#e4e4e9]"
-          >
-            Демо: отметиться без сканирования
-          </button>
         </div>
       )}
     </div>

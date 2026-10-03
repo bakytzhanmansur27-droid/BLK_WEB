@@ -15,13 +15,15 @@ import {
   type StudentStatus,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { GroupJournal } from "./group-journal";
 
-type Tab = "students" | "schedule" | "plan";
+type Tab = "students" | "schedule" | "plan" | "journal";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "students", label: "Студенты" },
   { id: "schedule", label: "Расписание" },
   { id: "plan", label: "Учебный план" },
+  { id: "journal", label: "Журнал" },
 ];
 
 const statusStyles: Record<StudentStatus, string> = {
@@ -54,6 +56,11 @@ export function GroupCard({
     students: students.length,
     schedule: lessons.length,
     plan: plan.length,
+    journal: new Set(
+      db.attendance
+        .filter((r) => lessons.some((l) => l.id === r.lessonId))
+        .map((r) => `${r.date}|${r.lessonId}`),
+    ).size,
   };
 
   return (
@@ -107,6 +114,7 @@ export function GroupCard({
       </div>
 
       <div className="px-6 py-5">
+        {tab === "journal" && <GroupJournal groupId={group.id} />}
         {tab === "students" && (
           <ul className="flex flex-col gap-2">
             {students.map((s) => (

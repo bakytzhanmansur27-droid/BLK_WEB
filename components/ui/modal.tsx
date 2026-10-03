@@ -79,7 +79,12 @@ export function ModalActions({
   );
 }
 
-const sizeClass = { md: "max-w-lg", lg: "max-w-3xl" };
+const sizeClass = {
+  md: "max-w-lg rounded-2xl border",
+  lg: "max-w-3xl rounded-2xl border",
+  /** Во весь экран (QR на проекторе) */
+  full: "h-full max-w-none",
+};
 
 export function Modal({
   title,
@@ -112,7 +117,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${size === "full" ? "" : "p-4"}`}
       onMouseDown={(e) =>
         closeOnBackdrop && e.target === e.currentTarget && onClose()
       }
@@ -121,7 +126,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-full w-full ${sizeClass[size]} overflow-y-auto rounded-2xl border border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_rgba(226,168,184,0.04)]`}
+        className={`max-h-full w-full ${sizeClass[size]} overflow-y-auto border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_rgba(226,168,184,0.04)]`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-blk-border bg-blk-card px-6 py-4">
           <h2 id={titleId} className="text-lg font-medium">

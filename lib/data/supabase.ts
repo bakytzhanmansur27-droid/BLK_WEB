@@ -59,6 +59,7 @@ import {
   type TestResultRow,
 } from "./supabase-map";
 import type {
+  AttendanceStatus,
   CurriculumInput,
   Database,
   GroupInput,
@@ -1234,25 +1235,83 @@ export function createSupabaseData(
     // ---------- Журнал
     async saveAttendance(lessonId, date, entries) {
       const user = requireUser();
-      await run(
-        client()
-          .from("attendance")
-          .delete()
-          .eq("lesson_id", lessonId)
-          .eq("date", date),
+      if (entries.length)
+        await run(
+          client()
+            .from("attendance")
+            .upsert(
+              entries.map((e) => ({
+                lesson_id: lessonId,
+                date,
+                student_id: e.studentId,
+                status: e.status,
+                method: "manual",
+                score: e.score ?? null,
+                marked_by: user.id,
+                marked_at: new Date().toISOString(),
+              })),
+              { onConflict: "lesson_id,date,student_id" },
+            ),
+        );
+      await refresh(["attendance"]);
+    },
+
+    // ---------- Посещаемость по QR (RPC из миграции qr_attendance)
+    async openAttendanceSession(lessonId) {
+      const row = await run<{
+        id: string;
+        lesson_id: string;
+        date: string;
+        started_at: string;
+      }>(client().rpc("open_attendance_session", { p_lesson_id: lessonId }));
+      await refresh([]);
+      return {
+        id: row.id,
+        lessonId: row.lesson_id,
+        date: row.date,
+        startedAt: row.started_at,
+      };
+    },
+
+    async getAttendanceToken(sessionId) {
+      const row = await run<{ token: string; expires_at: string }>(
+        client().rpc("attendance_token", { p_session_id: sessionId }),
       );
-      await insertAll(
-        "attendance",
-        entries.map((e) => ({
-          lesson_id: lessonId,
-          date,
-          student_id: e.studentId,
-          present: e.present,
-          score: e.score ?? null,
-          marked_by: user.id,
-        })),
+      return { token: row.token, expiresAt: row.expires_at };
+    },
+
+    async closeAttendanceSession(sessionId) {
+      const row = await run<Record<string, number>>(
+        client().rpc("close_attendance_session", { p_session_id: sessionId }),
       );
       await refresh(["attendance"]);
+      return {
+        present: row.present ?? 0,
+        late: row.late ?? 0,
+        absent: row.absent ?? 0,
+        excused: row.excused ?? 0,
+        autoAbsent: row.auto_absent ?? 0,
+      };
+    },
+
+    async markAttendanceByQr(token) {
+      const row = await run<{
+        subject: string;
+        group: string;
+        slot: number;
+        start: string;
+        status: AttendanceStatus;
+        marked_at: string;
+      }>(client().rpc("mark_attendance_qr", { p_token: token }));
+      await refresh(["attendance"]);
+      return {
+        subject: row.subject,
+        group: row.group,
+        slot: row.slot,
+        start: row.start,
+        status: row.status,
+        markedAt: row.marked_at,
+      };
     },
 
     // ---------- Оповещения

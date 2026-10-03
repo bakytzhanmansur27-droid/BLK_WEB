@@ -1,11 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, requireSupabaseEnv } from "./env";
-import { signedInHome } from "./home";
+import { loginHref, safeNext, signedInHome } from "./home";
 
 /**
  * Обновляет сессию Supabase на каждом запросе (вызывается из proxy.ts).
- * Вошедший пользователь на /login уходит в свой кабинет. Доступ к разделам
+ * Вошедший пользователь на /login уходит в свой кабинет (или на ?next=),
+ * невошедший на /m/attend — на вход с возвратом. Доступ к разделам
  * проверяет RoleGate на клиенте (и RLS в базе).
  */
 export async function updateSession(request: NextRequest) {
@@ -36,20 +37,30 @@ export async function updateSession(request: NextRequest) {
 
   // Между созданием клиента и getClaims() ничего не выполнять —
   // иначе пользователей может случайно разлогинивать (рекомендация Supabase).
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const { pathname, search, searchParams } = request.nextUrl;
 
-  if (request.nextUrl.pathname === "/login") {
+  // Ссылка из QR посещаемости без входа — на вход и потом обратно
+  if (pathname === "/m/attend" && !data?.claims.sub) {
+    return withCookies(
+      NextResponse.redirect(new URL(loginHref(pathname + search), request.url)),
+    );
+  }
+
+  if (pathname === "/login") {
     const home = await signedInHome(supabase);
     if (home) {
-      const redirect = NextResponse.redirect(new URL(home, request.url));
-      // Обновлённые куки сессии переносим в ответ-редирект
-      response.cookies
-        .getAll()
-        .forEach((cookie) => redirect.cookies.set(cookie));
-      return redirect;
+      const target = safeNext(searchParams.get("next")) ?? home;
+      return withCookies(NextResponse.redirect(new URL(target, request.url)));
     }
   }
 
   // Возвращать именно этот response: в нём обновлённые куки сессии.
   return response;
+
+  /** Обновлённые куки сессии переносим в ответ-редирект. */
+  function withCookies(redirect: NextResponse) {
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  }
 }

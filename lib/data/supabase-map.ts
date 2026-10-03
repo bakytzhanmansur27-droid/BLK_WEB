@@ -2,12 +2,15 @@
  * Соответствие таблиц Supabase (supabase/migrations) и типов приложения.
  * Чистые функции без клиента — их проверяет scripts/verify-seed.ts.
  */
+import { ATTENDANCE_STATUS_LABEL } from "./attendance";
 import { DATA_VERSION } from "./seed";
 import { peopleLabel } from "./selectors";
 import type {
   ActivityEntry,
   Assignment,
+  AttendanceMethod,
   AttendanceRecord,
+  AttendanceStatus,
   CurriculumItem,
   Database,
   DeanRequest,
@@ -189,6 +192,8 @@ export type AttendanceRow = {
   date: string;
   student_id: string;
   present: boolean;
+  status: AttendanceStatus;
+  method: AttendanceMethod;
   score: number | null;
   marked_at: string;
 };
@@ -321,7 +326,8 @@ export const COLUMNS = {
   teacherSubjects: "teacher_id, subject_id",
   lessons: "id, day, slot, group_id, subject_id, teacher_id, room_id, type",
   grades: "student_id, subject_id, rk1, rk2, exam",
-  attendance: "lesson_id, date, student_id, present, score, marked_at",
+  attendance:
+    "lesson_id, date, student_id, present, status, method, score, marked_at",
   notifications:
     "id, title, message, type, audience, group_id, status, created_at",
   audit: "id, action, table_name, record_id, old_data, new_data, created_at",
@@ -422,6 +428,8 @@ export function mapAttendance(r: AttendanceRow): AttendanceRecord {
     date: r.date,
     studentId: r.student_id,
     present: r.present,
+    status: r.status,
+    method: r.method,
     markedAt: r.marked_at,
   };
   if (r.score !== null) record.score = r.score;
@@ -632,6 +640,26 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
         str(row.subject_id);
       return `Учебный план ${str(row.group_id)} · ${subject} ${verb}`;
     }
+    case "attendance_sessions": {
+      const subject =
+        subjects.find((s) => s.id === row.subject_id)?.name ??
+        str(row.subject_id);
+      const what = `${str(row.group_id)} · ${subject}`;
+      if (r.action === "INSERT") return `Открыта отметка по QR: ${what}`;
+      const late = Number(row.late) || 0;
+      return `Отметка по QR завершена: ${what} — присутствовали ${Number(row.present) || 0}${
+        late ? `, опоздали ${late}` : ""
+      }, отсутствовали ${Number(row.absent) || 0}`;
+    }
+    case "attendance":
+      // Первое сохранение журнала — десятки строк; в ленте только правки
+      return r.action === "UPDATE"
+        ? `Посещаемость ${str(row.student_id)} изменена вручную: ${
+            ATTENDANCE_STATUS_LABEL[
+              str(row.status) as keyof typeof ATTENDANCE_STATUS_LABEL
+            ] ?? str(row.status)
+          }`
+        : null;
     case "profiles":
       return r.action === "INSERT"
         ? `Новый пользователь ${str(row.email)}`

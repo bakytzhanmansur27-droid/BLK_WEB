@@ -161,10 +161,12 @@ export function CurrentLesson({
           <button
             type="button"
             onClick={() => onShowQr(lesson)}
-            className={primaryButtonClass}
+            disabled={!isToday}
+            title={isToday ? undefined : "Отметка по QR — в день пары"}
+            className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             <QrCode className="size-4" />
-            Показать QR посещаемости
+            Отметить посещаемость
           </button>
         </div>
       </div>

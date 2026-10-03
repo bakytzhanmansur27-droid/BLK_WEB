@@ -26,3 +26,18 @@ export async function signedInHome(
     .maybeSingle();
   return ROLE_HOME[(profile?.role as Role | undefined) ?? "student"];
 }
+
+/**
+ * Куда вернуть после входа (?next=…): только путь этого сайта, не /login.
+ * null — параметра нет или он подозрительный (чужой адрес).
+ */
+export function safeNext(next: string | null | undefined): string | null {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
+  if (next.startsWith("/login") || next.includes("\\")) return null;
+  return next;
+}
+
+/** Ссылка на вход с возвратом на текущую страницу. */
+export function loginHref(returnTo: string) {
+  return `/login?next=${encodeURIComponent(returnTo)}`;
+}

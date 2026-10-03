@@ -3,6 +3,7 @@
 import {
   academicStanding,
   attendancePercent,
+  attendanceStatus,
   byNewest,
   computeGpa,
   formatClock,
@@ -43,6 +44,15 @@ export function useCurrentStudent() {
   const results = studentResults(db, student.id);
   const attended = results.reduce((a, r) => a + r.attended, 0);
   const total = results.reduce((a, r) => a + r.total, 0);
+  const own = db.attendance.filter((r) => r.studentId === student.id);
+  const latest = own.reduce<(typeof own)[number] | null>(
+    (best, r) =>
+      !best || r.date + r.markedAt > best.date + best.markedAt ? r : best,
+    null,
+  );
+  const latestLesson = latest
+    ? db.lessons.find((l) => l.id === latest.lessonId)
+    : undefined;
 
   return {
     student,
@@ -58,6 +68,17 @@ export function useCurrentStudent() {
       attended,
       total,
       percent: attendancePercent(attended, total),
+      late: own.filter((r) => attendanceStatus(r) === "late").length,
+      /** Последняя отметка — видно, что QR-скан записался */
+      latest:
+        latest && latestLesson
+          ? {
+              subject: subjectName(db, latestLesson.subjectId),
+              date: latest.date,
+              status: attendanceStatus(latest),
+              method: latest.method,
+            }
+          : null,
     },
   };
 }

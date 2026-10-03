@@ -9,7 +9,6 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   primaryButtonClass,
@@ -18,6 +17,7 @@ import {
 import type { SessionUser } from "@/lib/data/store";
 import { useDataApi, useDataStatus } from "@/lib/data/provider";
 import { useSignOut } from "@/components/ui/use-sign-out";
+import { loginHref } from "@/lib/supabase/home";
 
 type Role = SessionUser["role"];
 
@@ -94,10 +94,18 @@ export function RoleGate({
           title={area.signIn}
           text="Данные хранятся в Supabase и доступны только после входа."
         >
-          <Link href="/login" className={primaryButtonClass}>
+          <button
+            type="button"
+            onClick={() =>
+              window.location.assign(
+                loginHref(window.location.pathname + window.location.search),
+              )
+            }
+            className={primaryButtonClass}
+          >
             <LogIn className="size-4" />
             Войти
-          </Link>
+          </button>
         </GateMessage>
       );
     case "ready": {

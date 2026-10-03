@@ -37,7 +37,7 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
-import { ROLE_HOME, signedInHome } from "@/lib/supabase/home";
+import { ROLE_HOME, safeNext, signedInHome } from "@/lib/supabase/home";
 import { WelcomeSplash } from "./welcome-splash";
 
 /** Сегодняшние пары, отсортированные по времени. */
@@ -228,6 +228,11 @@ function PasswordToggle({
   );
 }
 
+/** Страница, с которой отправили на вход (?next=…), например /m/attend. */
+function returnTo() {
+  return safeNext(new URLSearchParams(window.location.search).get("next"));
+}
+
 export function AuthCard() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
@@ -258,7 +263,8 @@ export function AuthCard() {
     if (!isSupabaseConfigured) return;
     let active = true;
     void signedInHome(createClient()).then((home) => {
-      if (active && home && !signInStartedRef.current) router.replace(home);
+      if (active && home && !signInStartedRef.current)
+        router.replace(returnTo() ?? home);
     });
     return () => {
       active = false;
@@ -307,7 +313,9 @@ export function AuthCard() {
   function showWelcome(as: Role, snapshot: Database, ids: SessionIds) {
     const meta = roles.find((r) => r.id === as)!;
     setSplash({ role: as, message: meta.welcome(snapshot, ids) });
-    timersRef.current.push(setTimeout(() => router.push(meta.home), SPLASH_MS));
+    timersRef.current.push(
+      setTimeout(() => router.push(returnTo() ?? meta.home), SPLASH_MS),
+    );
   }
 
   /**

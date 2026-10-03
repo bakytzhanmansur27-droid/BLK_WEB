@@ -135,13 +135,21 @@ export type Grade = {
   exam: number;
 };
 
+export type AttendanceStatus = "present" | "late" | "absent" | "excused";
+/** qr — по QR (и итог QR-сессии), manual — вручную в журнале. */
+export type AttendanceMethod = "qr" | "manual";
+
 /** Отметка в журнале: одна запись на студента, занятие и дату. */
 export type AttendanceRecord = {
   lessonId: string;
   /** ISO-дата занятия: YYYY-MM-DD */
   date: string;
   studentId: string;
+  /** Был на паре (present или late) — производное от status. */
   present: boolean;
+  /** Нет у старых демо-записей — тогда из present (attendanceStatus()). */
+  status?: AttendanceStatus;
+  method?: AttendanceMethod;
   /** Оценка за занятие 0–100 (необязательна). */
   score?: number;
   /** Когда запись сохранена (ISO). */

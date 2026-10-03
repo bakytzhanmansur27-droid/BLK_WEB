@@ -1,0 +1,417 @@
+"use client";
+
+import {
+  CircleCheck,
+  Clock,
+  LoaderCircle,
+  MapPin,
+  Maximize,
+  Minimize,
+  QrCode,
+  Users,
+} from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Avatar } from "@/components/ui/avatar";
+import {
+  Modal,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/modal";
+import { statusTone } from "@/components/ui/attendance-tone";
+import { useNow } from "@/components/ui/use-now";
+import {
+  ATTENDANCE_STATUS_LABEL,
+  ATTENDANCE_STATUSES,
+  attendanceFor,
+  attendanceStatus,
+  attendUrl,
+  isPresentStatus,
+  QR_ROTATE_SEC,
+  type AttendanceSession,
+  type AttendanceToken,
+  formatClock,
+  formatRoom,
+  SLOTS,
+  type AttendanceStatus,
+} from "@/lib/data";
+import { useDataApi, useDatabase } from "@/lib/data/provider";
+import type { TodayLesson } from "./data";
+
+const RING_R = 16;
+const RING_C = 2 * Math.PI * RING_R;
+
+const LOGO_SRC = `data:image/svg+xml;utf8,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='14' fill='#0a0a0c'/><text x='31' y='40' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='19' text-anchor='middle' fill='#f3f3f5'>BLK<tspan fill='#e2a8b8'>.</tspan></text></svg>",
+)}`;
+
+type Student = { id: string; name: string };
+
+/**
+ * Полноэкранная отметка по QR: открывает (или продолжает) сессию в базе,
+ * каждые 15 секунд берёт новый подписанный токен. Отметки студентов
+ * приходят через Realtime. «Свернуть» оставляет сессию открытой,
+ * «Завершить» закрывает её — не отметившиеся получают «Отсутствовал».
+ */
+export function AttendanceQrScreen({
+  lesson,
+  students,
+  onClose,
+  onFinished,
+}: {
+  lesson: TodayLesson;
+  students: Student[];
+  onClose: () => void;
+  onFinished: () => void;
+}) {
+  const api = useDataApi();
+  const db = useDatabase();
+  const now = useNow();
+  const [session, setSession] = useState<AttendanceSession | null>(null);
+  const [token, setToken] = useState<AttendanceToken | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // Открыть сессию (повторное открытие продолжает уже открытую)
+  useEffect(() => {
+    let active = true;
+    api.openAttendanceSession(lesson.id).then(
+      (s) => active && setSession(s),
+      (e: Error) => {
+        if (!active) return;
+        toast.error("Отметку не удалось начать", { description: e.message });
+        onClose();
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, lesson.id, onClose]);
+
+  // Токен: сразу и затем к моменту смены окна
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const load = () =>
+      api.getAttendanceToken(session.id).then(
+        (t) => {
+          if (!active) return;
+          setToken(t);
+          const wait = new Date(t.expiresAt).getTime() - Date.now() + 150;
+          timer = setTimeout(load, Math.max(1000, wait));
+        },
+        (e: Error) => {
+          if (!active) return;
+          toast.error("QR не обновился", { description: e.message });
+          timer = setTimeout(load, 3000);
+        },
+      );
+    void load();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [api, session]);
+
+  useEffect(() => {
+    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      if (document.fullscreenElement) void document.exitFullscreen();
+    };
+  }, []);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  const records = session ? attendanceFor(db, lesson.id, session.date) : [];
+  const byStudent = new Map(records.map((r) => [r.studentId, r]));
+  const marked = students
+    .filter((s) => {
+      const r = byStudent.get(s.id);
+      return r && isPresentStatus(attendanceStatus(r));
+    })
+    .sort((a, b) =>
+      byStudent
+        .get(b.id)!
+        .markedAt.localeCompare(byStudent.get(a.id)!.markedAt),
+    );
+  const others = students.filter((s) => !marked.includes(s));
+  const percent = students.length ? (marked.length / students.length) * 100 : 0;
+  const slot = SLOTS[lesson.slot];
+  const secondsLeft =
+    token && now
+      ? Math.max(
+          0,
+          Math.min(
+            QR_ROTATE_SEC,
+            Math.ceil(
+              (new Date(token.expiresAt).getTime() - now.getTime()) / 1000,
+            ),
+          ),
+        )
+      : QR_ROTATE_SEC;
+
+  async function setStatus(studentId: string, status: AttendanceStatus) {
+    if (!session) return;
+    const score = byStudent.get(studentId)?.score;
+    try {
+      await api.saveAttendance(lesson.id, session.date, [
+        {
+          studentId,
+          status,
+          score: isPresentStatus(status) ? score : undefined,
+        },
+      ]);
+    } catch (e) {
+      toast.error("Статус не изменён", { description: (e as Error).message });
+    }
+  }
+
+  async function finish() {
+    if (!session) return;
+    setFinishing(true);
+    try {
+      const sum = await api.closeAttendanceSession(session.id);
+      toast.success("Отметка завершена", {
+        description: `${lesson.group}: присутствовали ${sum.present}${
+          sum.late ? `, опоздали ${sum.late}` : ""
+        }, отсутствовали ${sum.absent}${sum.excused ? `, уваж. ${sum.excused}` : ""}`,
+      });
+      onFinished();
+    } catch (e) {
+      setFinishing(false);
+      toast.error("Отметка не завершена", {
+        description: (e as Error).message,
+      });
+    }
+  }
+
+  function row(s: Student) {
+    const r = byStudent.get(s.id);
+    const status = r ? attendanceStatus(r) : null;
+    return (
+      <li
+        key={s.id}
+        className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2"
+      >
+        <Avatar seed={s.id} name={s.name} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{s.name}</div>
+          <div className="flex items-center gap-1 text-xs text-blk-muted tabular-nums">
+            {r ? (
+              <>
+                {r.method === "qr" && <QrCode className="size-3" />}
+                {formatClock(r.markedAt)}
+                {r.method === "manual" && " · вручную"}
+              </>
+            ) : (
+              "Ожидаем"
+            )}
+          </div>
+        </div>
+        <select
+          aria-label={`Статус: ${s.name}`}
+          value={status ?? ""}
+          onChange={(e) =>
+            void setStatus(s.id, e.target.value as AttendanceStatus)
+          }
+          className={`shrink-0 rounded-lg border-0 px-2 py-1 text-xs outline-none ${
+            status ? statusTone[status] : "bg-[#0f0f12] text-blk-muted"
+          }`}
+        >
+          {!status && <option value="">—</option>}
+          {ATTENDANCE_STATUSES.map((v) => (
+            <option key={v} value={v} className="bg-blk-card text-blk-text">
+              {ATTENDANCE_STATUS_LABEL[v]}
+            </option>
+          ))}
+        </select>
+      </li>
+    );
+  }
+
+  return (
+    <Modal
+      title={`Отметка посещаемости · ${lesson.group}`}
+      onClose={onClose}
+      size="full"
+      closeOnBackdrop={false}
+    >
+      <div className="grid min-h-[calc(100dvh-65px)] gap-6 p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
+        {/* QR */}
+        <div className="flex flex-col items-center justify-center">
+          <div className="text-center">
+            <div className="text-2xl font-semibold tracking-tight">
+              {lesson.subject}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-blk-muted">
+              <span className="flex items-center gap-1.5">
+                <Users className="size-4 text-blk-accent" />
+                {lesson.group} · {lesson.type}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-4 text-blk-accent" />
+                {lesson.slot + 1} пара · {slot.start}–{slot.end}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <MapPin className="size-4 text-blk-accent" />
+                {formatRoom(lesson.room)}
+              </span>
+            </div>
+          </div>
+
+          <div className="blk-glow mt-6 rounded-3xl bg-white p-5">
+            {token ? (
+              <div
+                key={token.token}
+                className="motion-safe:animate-[blk-fade-in_400ms_ease-out]"
+              >
+                <QRCodeSVG
+                  value={attendUrl(token.token)}
+                  size={480}
+                  level="M"
+                  bgColor="#ffffff"
+                  fgColor="#0a0a0c"
+                  imageSettings={{
+                    src: LOGO_SRC,
+                    height: 72,
+                    width: 72,
+                    excavate: true,
+                  }}
+                  className="size-[min(62vh,44vw)] max-lg:size-[min(70vw,60vh)]"
+                />
+              </div>
+            ) : (
+              <div className="flex size-[min(62vh,44vw)] items-center justify-center text-[#0a0a0c] max-lg:size-[min(70vw,60vh)]">
+                <LoaderCircle className="size-10 animate-spin" />
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 flex items-center gap-3 rounded-full border border-blk-border bg-[#17171b] py-1.5 pr-4 pl-1.5">
+            <svg viewBox="0 0 40 40" className="size-9 -rotate-90" aria-hidden>
+              <circle
+                cx="20"
+                cy="20"
+                r={RING_R}
+                fill="none"
+                stroke="#26262c"
+                strokeWidth="4"
+              />
+              <circle
+                cx="20"
+                cy="20"
+                r={RING_R}
+                fill="none"
+                stroke="#e2a8b8"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={RING_C}
+                strokeDashoffset={RING_C * (1 - secondsLeft / QR_ROTATE_SEC)}
+                className="transition-[stroke-dashoffset] duration-1000 ease-linear"
+              />
+            </svg>
+            <div className="text-xs">
+              <div className="text-[#e4e4e9]">
+                Код обновится через{" "}
+                <span className="font-semibold text-blk-accent tabular-nums">
+                  {secondsLeft} сек
+                </span>
+              </div>
+              <div className="text-[10px] text-blk-muted">
+                Отсканируйте камерой телефона или в приложении
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Live */}
+        <div className="flex min-w-0 flex-col">
+          <div className="rounded-2xl border border-blk-border bg-[#17171b] p-5">
+            <div className="text-sm text-blk-muted">Отметились</div>
+            <div className="mt-1 text-5xl font-semibold tabular-nums">
+              {marked.length}
+              <span className="text-2xl font-normal text-blk-muted">
+                {" "}
+                из {students.length}
+              </span>
+            </div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#26262c]">
+              <div
+                className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent transition-[width] duration-500"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-blk-muted">
+              {others.length === 0 ? (
+                <>
+                  <CircleCheck className="size-3.5 text-emerald-300" />
+                  Все студенты отметились
+                </>
+              ) : (
+                <>
+                  <span className="relative flex size-2">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-blk-accent opacity-75" />
+                    <span className="relative size-2 rounded-full bg-blk-accent" />
+                  </span>
+                  Ожидаем сканирования · позже {slot.start} + 15 мин — «Опоздал»
+                </>
+              )}
+            </div>
+          </div>
+
+          <ul className="mt-4 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1 lg:max-h-[calc(100dvh-360px)]">
+            {marked.map(row)}
+            {others.length > 0 && marked.length > 0 && (
+              <li className="px-1 pt-2 text-xs text-blk-muted">
+                Ещё не отметились: {others.length}
+              </li>
+            )}
+            {others.map(row)}
+          </ul>
+
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-blk-border pt-4">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className={secondaryButtonClass}
+            >
+              {fullscreen ? (
+                <Minimize className="size-4" />
+              ) : (
+                <Maximize className="size-4" />
+              )}
+              {fullscreen ? "Обычный режим" : "На весь экран"}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className={secondaryButtonClass}
+            >
+              Свернуть
+            </button>
+            <button
+              type="button"
+              onClick={() => void finish()}
+              disabled={!session || finishing}
+              className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {finishing ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <CircleCheck className="size-4" />
+              )}
+              Завершить
+            </button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

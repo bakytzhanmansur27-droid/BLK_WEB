@@ -20,6 +20,7 @@ import {
   addDays,
   isoDate,
   lessonConflictDetails,
+  SLOTS,
   studentAttendance,
   studentResults,
   weekdayIndex,
@@ -32,12 +33,14 @@ import { createSeed } from "../lib/data/seed";
 import { buildWorkbook, readXlsx } from "../lib/xlsx";
 import { demoUuid } from "../lib/data/seed-modules";
 import {
+  activityText,
   COLUMNS,
   mapActivity,
   mapCurriculum,
   mapDatabase,
   mapGroup,
   mapRoom,
+  type AuditRow,
   type Rows,
 } from "../lib/data/supabase-map";
 
@@ -942,9 +945,7 @@ async function main() {
     ),
     "students",
   );
-  const rowsChecked = parsed.ok
-    ? validateStudents(app, parsed.rows)
-    : [];
+  const rowsChecked = parsed.ok ? validateStudents(app, parsed.rows) : [];
   const errorsOf = (n: number) =>
     rowsChecked.find((r) => r.row === n)?.errors.join(" ") ?? "";
   check(
@@ -964,6 +965,183 @@ async function main() {
       .map((r) => `${r.row}: ${r.errors.join("; ") || "OK"}`)
       .join(" | "),
   );
+
+  // 12. Посещаемость по QR: сессия, подписанный токен, отметка только через RPC
+  {
+    const today = await one<{ d: string; dow: number; t: string }>(
+      `select (now() at time zone 'Asia/Almaty')::date::text as d,
+              extract(isodow from (now() at time zone 'Asia/Almaty'))::int - 1 as dow,
+              to_char(now() at time zone 'Asia/Almaty', 'HH24:MI') as t`,
+    );
+    if (today.dow > 5) {
+      check(
+        "QR-посещаемость: сценарии пропущены (воскресенье — пар нет)",
+        true,
+      );
+    } else {
+      // Пара T-001 у CS-2401 сегодня (служебно, в свободный слот)
+      const subjectId = lessonT1[0].subjectId;
+      const free = await one<{ slot: number; room: string }>(`
+        select s as slot,
+               (select id from public.rooms r where not exists (
+                  select 1 from public.lessons l
+                   where l.day = ${today.dow} and l.slot = s and l.room_id = r.id)
+                order by capacity desc limit 1) as room
+          from generate_series(0, 5) s
+         where not exists (select 1 from public.lessons l where l.day = ${today.dow} and l.slot = s
+                             and (l.group_id = 'CS-2401' or l.teacher_id = 'T-001'))
+         order by s limit 1`);
+      const lessonId = (
+        await one<{ id: string }>(`
+        insert into public.lessons (day, slot, group_id, subject_id, teacher_id, room_id, type, conflict_ack)
+        values (${today.dow}, ${free.slot}, 'CS-2401', '${subjectId}', 'T-001', '${free.room}', 'lecture', true)
+        returning id`)
+      ).id;
+
+      check(
+        "QR: студент не может вставить отметку напрямую",
+        await denied(
+          studentUid,
+          `insert into public.attendance (lesson_id, date, student_id, status, method)
+           values ('${lessonId}', '${today.d}', 'ST-24002', 'present', 'qr')`,
+        ),
+      );
+      check(
+        "QR: студент не может открыть сессию и получить токен",
+        await denied(
+          studentUid,
+          `select public.open_attendance_session('${lessonId}')`,
+        ),
+      );
+
+      const session = (
+        await asUser<{ s: { id: string } }>(
+          teacherUid,
+          `select public.open_attendance_session('${lessonId}') as s`,
+        )
+      )[0].s;
+      const again = (
+        await asUser<{ s: { id: string } }>(
+          teacherUid,
+          `select public.open_attendance_session('${lessonId}') as s`,
+        )
+      )[0].s;
+      const token = (
+        await asUser<{ t: { token: string } }>(
+          teacherUid,
+          `select public.attendance_token('${session.id}') as t`,
+        )
+      )[0].t.token;
+      check(
+        "QR: преподаватель открывает сессию (повторно — ту же) и получает токен",
+        again.id === session.id &&
+          new RegExp(`^${session.id}\\.\\d+\\.[0-9a-f]{24}$`).test(token),
+        token,
+      );
+
+      const mark = async (uid: string, t: string) => {
+        try {
+          const rows = await asUser<{ r: { status: string; subject: string } }>(
+            uid,
+            `select public.mark_attendance_qr('${t.replace(/'/g, "''")}') as r`,
+          );
+          return rows[0].r;
+        } catch (e) {
+          return String((e as Error).message);
+        }
+      };
+      const [sid, win] = token.split(".");
+      const forged = `${sid}.${win}.${"0".repeat(24)}`;
+      const stale = (
+        await one<{ t: string }>(`
+        select '${sid}.' || (${win} - 2) || '.' ||
+               public.attendance_sign(secret, id, ${win} - 2) as t
+          from public.attendance_sessions where id = '${sid}'`)
+      ).t;
+      const badForged = await mark(studentUid, forged);
+      const badStale = await mark(studentUid, stale);
+      const badText = await mark(studentUid, "ST-24002");
+
+      // Студент другой группы
+      const otherUid = "00000000-0000-0000-0000-000000000009";
+      const other = await one<{ id: string; email: string }>(
+        `select id, email from public.students
+          where group_id <> 'CS-2401' and status = 'active' and profile_id is null
+          order by id limit 1`,
+      );
+      await pg.exec(
+        `insert into auth.users (id, email, email_confirmed_at) values ('${otherUid}', '${other.email}', now())`,
+      );
+      const badGroup = await mark(otherUid, token);
+
+      const ok = await mark(studentUid, token);
+      const twice = await mark(studentUid, token);
+      const expected =
+        today.t >
+        SLOTS[free.slot].start.replace(/^(\d+):(\d+)$/, (_, h, m) => {
+          const min = Number(h) * 60 + Number(m) + 15;
+          return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+        })
+          ? "late"
+          : "present";
+      check(
+        "QR: подпись, срок токена, «не QR» и чужая группа отклоняются по-русски",
+        /Неверный QR-код/.test(String(badForged)) &&
+          /QR устарел/.test(String(badStale)) &&
+          /не QR посещаемости/.test(String(badText)) &&
+          /не ваша группа/.test(String(badGroup)),
+        [badForged, badStale, badText, badGroup].map(String).join(" | "),
+      );
+      check(
+        "QR: студент отмечается (позже 15 мин — late), повторно — «Вы уже отмечены»",
+        typeof ok === "object" &&
+          ok.status === expected &&
+          /Вы уже отмечены/.test(String(twice)),
+        `${JSON.stringify(ok)} · ${twice}`,
+      );
+
+      await asUser(
+        teacherUid,
+        `update public.attendance set status = 'excused', method = 'manual', marked_by = '${teacherUid}'
+          where lesson_id = '${lessonId}' and date = '${today.d}' and student_id = 'ST-24002'`,
+      );
+      const summary = (
+        await asUser<{ s: Record<string, number> }>(
+          teacherUid,
+          `select public.close_attendance_session('${session.id}') as s`,
+        )
+      )[0].s;
+      const roster = await one<{ n: number }>(
+        "select count(*)::int as n from public.students where group_id = 'CS-2401' and status = 'active' and archived_at is null",
+      );
+      const afterClose = await mark(studentUid, token);
+      check(
+        "QR: «Завершить» ставит остальным absent и закрывает сессию",
+        summary.excused === 1 &&
+          summary.absent === roster.n - 1 &&
+          summary.auto_absent === roster.n - 1 &&
+          /уже закрыта/.test(String(afterClose)),
+        `${JSON.stringify(summary)} из ${roster.n} · ${afterClose}`,
+      );
+
+      const audit = await pg.query<AuditRow>(
+        `select id, action, table_name, record_id, old_data, new_data, created_at
+           from public.audit_log
+          where table_name in ('attendance_sessions', 'attendance') order by id`,
+      );
+      const texts = audit.rows.map((r) => activityText(r, mapped.subjects));
+      check(
+        "QR: открытие, ручная правка и завершение — в audit_log (без секрета)",
+        audit.rows.every(
+          (r) => !JSON.stringify(r.new_data).includes("secret"),
+        ) &&
+          texts.some((t) => t?.startsWith("Открыта отметка по QR: CS-2401")) &&
+          texts.some((t) => t?.includes("изменена вручную: Уваж. причина")) &&
+          texts.some((t) => t?.startsWith("Отметка по QR завершена: CS-2401")),
+        texts.filter(Boolean).join(" | "),
+      );
+    }
+  }
 
   // Realtime
   const published_tables = (

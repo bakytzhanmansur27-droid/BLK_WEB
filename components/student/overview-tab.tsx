@@ -13,10 +13,13 @@ import {
   User,
 } from "lucide-react";
 import {
+  ATTENDANCE_STATUS_LABEL,
   attendancePercent,
   DAYS,
   findNextLesson,
   formatRoom,
+  formatShortDate,
+  isPresentStatus,
   SLOTS,
 } from "@/lib/data";
 import { primaryButtonClass } from "@/components/ui/modal";
@@ -163,7 +166,7 @@ function NextLessonCard({ now }: { now: Date | null }) {
 
 function AttendanceCard() {
   const { results, attendance } = useCurrentStudent();
-  const { attended, total, percent } = attendance;
+  const { attended, total, percent, late, latest } = attendance;
   const subjectPercent = (g: { attended: number; total: number }) =>
     attendancePercent(g.attended, g.total);
   const weakest = results
@@ -193,7 +196,26 @@ function AttendanceCard() {
               </div>
               <div className="mt-0.5 text-xs text-blk-muted">
                 с начала семестра · пропущено {total - attended}
+                {late > 0 && ` · опозданий ${late}`}
               </div>
+              {latest && (
+                <div className="mt-1 text-xs text-blk-muted">
+                  Последняя отметка: {latest.subject} ·{" "}
+                  {formatShortDate(latest.date)} —{" "}
+                  <span
+                    className={
+                      latest.status === "late"
+                        ? "text-amber-300"
+                        : isPresentStatus(latest.status)
+                          ? "text-emerald-300"
+                          : "text-[#ff8fae]"
+                    }
+                  >
+                    {ATTENDANCE_STATUS_LABEL[latest.status].toLowerCase()}
+                  </span>
+                  {latest.method === "qr" && " (QR)"}
+                </div>
+              )}
             </>
           ) : (
             <>
