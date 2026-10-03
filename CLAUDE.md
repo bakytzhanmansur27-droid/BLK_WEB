@@ -11,7 +11,7 @@ Next.js 16 отличается от привычного: перед кодом
 | Маршрут | Файлы | Что это |
 |---|---|---|
 | `/`, `/students`, `/teachers`, `/groups`, `/rooms`, `/curriculum`, `/schedule`, `/notifications`, `/settings` | `app/(dashboard)/*` + `components/{students,teachers,groups,rooms,curriculum,schedule,notifications,settings}`, `components/dashboard-main.tsx` | Админка. Общий layout с сайдбаром — `app/(dashboard)/layout.tsx` + `components/sidebar.tsx` |
-| `/login` | `app/login`, `components/auth` | Вход/регистрация, выбор роли, приветственный splash → редирект по роли |
+| `/login` | `app/login`, `components/auth` | Только вход и «Забыли пароль?» (регистрации нет — аккаунты создаёт админ приглашением), выбор роли, приветственный splash → редирект по роли |
 | `/auth/accept` | `app/auth/accept`, `components/auth/accept-invite.tsx` | Ссылка из письма-приглашения: задать пароль → свой кабинет |
 | `/api/admin/import`, `/api/admin/invite` | `app/api/admin/*`, `lib/supabase/{admin,invite}.ts` | Route Handlers админки с секретным ключом |
 | `/teacher` | `app/teacher`, `components/teacher` | Кабинет преподавателя: вкладки Обзор / Журнал / Ведомость / Тесты / Задания & Файлы / Отчеты, QR-отметка |
@@ -34,7 +34,7 @@ Next.js 16 отличается от привычного: перед кодом
 - Чей кабинет — `useSessionIds()` (в Supabase — `teachers/students.profile_id`, иначе константы `session.ts`); в компонентах — `useTeacherId()` / `useStudentId()`. Привязка — триггер `link_person()` по совпадению подтверждённого email.
 - Вход — `signInWithPassword` в `auth-card.tsx`, кабинет выбирается по фактической роли из `profiles` (`ROLE_HOME` в `lib/supabase/home.ts`). После входа — `api.reload()`. Вошедший на `/login` уходит в свой кабинет: редирект в `lib/supabase/proxy.ts` + проверка при монтировании `AuthCard` (страница из кеша роутера).
 - Куда после входа: `roleHome(role, phone)` — студента с телефона (`isPhoneUserAgent`, по User-Agent: телефоны да, планшеты и ПК нет) в `/m/student`, иначе `/student`; преподаватель и админ — как в `ROLE_HOME`. `?next=` (например `/m/attend?t=…`) всегда главнее. Студенту с телефона на `/student` — плашка «Открыть мобильную версию» (`mobile-banner.tsx`), без принудительного редиректа.
-- Выход — только через `useSignOut()` (`components/ui/use-sign-out.ts`): сначала `auth.signOut()`, потом переход на `/login`. Не делать «Выйти» ссылкой на `/login` — сессия останется, и proxy вернёт в кабинет.
+- Выход — только через `useSignOut()` (`components/ui/use-sign-out.ts`): `auth.signOut()`, очистка локальных ключей `blk:*` и sessionStorage (в демо `blk:data` остаётся), затем `window.location.replace("/login")` — полная перезагрузка без снимка данных в памяти. Страницы, которые браузер вернёт по «Назад» из bfcache, перезагружает `BackForwardGuard` (корневой layout). Не делать «Выйти» ссылкой на `/login` или `router.push`.
 - Файлы: `api.uploadMaterial` / `api.submitSolution` (загрузка по подписанной ссылке через XHR ради прогресса), скачивание — `api.getFileUrl` (временная ссылка с исходным именем). Ключи Storage — `{id}.{ext}`, кириллица только в таблицах.
 - Материалы: `materials.assignment_id` — файл ТЗ к заданию; группу и дисциплину подставляет триггер `materials_sync_assignment` (в localStorage — так же в `api.uploadMaterial`). Что видит студент — `studentMaterials()` (как RLS). Студенту: ТЗ в карточке задания (`attached-files.tsx`), вкладка «Материалы» (`materials-tab.tsx`), в мобильной — переключатель на экране «Задания».
 - Справочники админки: группа — куратор (`curatorId`) и староста (`headmanId`, только студент этой группы — триггер `validate_group_headman`; перевод студента снимает старосту); аудитория — корпус и тип (`ROOM_TYPES`); учебный план (`curriculum`) — группа × семестр × дисциплина, часы и кредиты (1 кредит = `HOURS_PER_CREDIT` ч), ведущий преподаватель (даёт ему доступ к группе по RLS: `teaches_group`/`teaches_subject`). Проверки — `checkGroup`/`checkRoom`/`checkCurriculum` в `api.ts`, общие для обеих реализаций. Удаляются только пустые группы и незанятые аудитории. Сводка группы — `groupView()`.
@@ -113,6 +113,8 @@ npm run db:verify-seed   # миграции + seed + маппинг + сцена
 Создаются в Dashboard → Authentication → Add user (Auto Confirm), затем `supabase/link-test-accounts.sql` в SQL Editor назначает роли и привязывает записи (повторный запуск безопасен; проверяется в `db:verify-seed`).
 
 Supabase: схема — `supabase/migrations/`; демо-данные — `supabase/seed.sql` (пустая база), для базы со старым seed — `supabase/seed_modules.sql` (модули кабинетов) и `supabase/seed_directories.sql` (кураторы, старосты, корпуса); проверка удалённой базы — `scripts/verify-remote.sql` (SQL Editor).
+
+Очистка тестовых данных перед пилотом — `supabase/cleanup-test-data.sql` (запускать вручную после проверки; файлы Storage из списка в конце — удалить в Dashboard). В Supabase → Authentication отключить «Allow new users to sign up»: аккаунты создаются только приглашениями.
 
 ## Деплой на Vercel
 

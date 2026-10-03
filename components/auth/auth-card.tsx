@@ -12,7 +12,6 @@ import {
   Mail,
   Presentation,
   ShieldCheck,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -81,14 +80,11 @@ function teacherWelcome(db: Database, ids: SessionIds) {
   }`;
 }
 
-type Mode = "login" | "register";
 type Role = "student" | "teacher" | "admin";
 
 type FormValues = {
-  name: string;
   identifier: string;
   password: string;
-  confirm: string;
 };
 
 type Errors = Partial<Record<keyof FormValues, string>>;
@@ -132,19 +128,12 @@ const roles: {
 /** Сколько показываем приветствие перед переходом в панель. */
 const SPLASH_MS = 2500;
 
-const modes: { id: Mode; label: string }[] = [
-  { id: "login", label: "Вход" },
-  { id: "register", label: "Регистрация" },
-];
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_RE = /^[a-z0-9._-]{3,}$/i;
 
 const emptyForm: FormValues = {
-  name: "",
   identifier: "",
   password: "",
-  confirm: "",
 };
 
 function identifierIcon(value: string): LucideIcon {
@@ -228,25 +217,25 @@ function PasswordToggle({
   );
 }
 
-/** Страница, с которой отправили на вход (?next=…), например /m/attend. */
 /** Вход с телефона — студента ведём в мобильную версию. */
 function isPhone() {
   return isPhoneUserAgent(navigator.userAgent);
 }
 
+/** Страница, с которой отправили на вход (?next=…), например /m/attend. */
 function returnTo() {
   return safeNext(new URLSearchParams(window.location.search).get("next"));
 }
 
 export function AuthCard() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("login");
   const [role, setRole] = useState<Role>("admin");
   const [values, setValues] = useState<FormValues>(emptyForm);
   const [errors, setErrors] = useState<Errors>({});
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const db = useDatabase();
   const api = useDataApi();
   /** Приветствие; null — экран не показан. Роль — фактическая, из профиля. */
@@ -277,7 +266,6 @@ export function AuthCard() {
   }, [router]);
 
   const roleMeta = roles.find((r) => r.id === role)!;
-  const isLogin = mode === "login";
   /** С Supabase вход настоящий (email + пароль), без него — демо. */
   const remote = isSupabaseConfigured;
   const IdentifierIcon = identifierIcon(values.identifier.trim());
@@ -285,12 +273,6 @@ export function AuthCard() {
   function update(key: keyof FormValues, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
-  }
-
-  function switchMode(next: Mode) {
-    setMode(next);
-    setErrors({});
-    setValues((prev) => ({ ...emptyForm, identifier: prev.identifier }));
   }
 
   function switchRole(next: Role) {
@@ -303,15 +285,7 @@ export function AuthCard() {
     const idError = validateIdentifier(values.identifier, role);
     if (idError) next.identifier = idError;
 
-    if (isLogin) {
-      if (values.password.length < 6) next.password = "Минимум 6 символов";
-    } else {
-      if (values.name.trim().split(/\s+/).length < 2)
-        next.name = "Укажите фамилию и имя";
-      if (values.password.length < 8) next.password = "Минимум 8 символов";
-      if (values.confirm !== values.password)
-        next.confirm = "Пароли не совпадают";
-    }
+    if (values.password.length < 6) next.password = "Минимум 6 символов";
     return next;
   }
 
@@ -401,34 +375,6 @@ export function AuthCard() {
     showWelcome(actual, api.getSnapshot(), ids);
   }
 
-  /** Регистрация через Supabase: письмо с подтверждением, привязка — по email. */
-  async function signUpRemote(email: string) {
-    setSubmitting(true);
-    const { data, error } = await createClient().auth.signUp({
-      email,
-      password: values.password,
-      options: {
-        data: { full_name: values.name.trim().replace(/\s+/g, " ") },
-        emailRedirectTo: `${SITE_URL}/login`,
-      },
-    });
-    setSubmitting(false);
-    if (error) {
-      toast.error("Не удалось зарегистрироваться", {
-        description: error.message,
-      });
-      return;
-    }
-    if (!data.session) {
-      toast.success("Подтвердите email", {
-        description: `Письмо со ссылкой отправлено на ${email}. После подтверждения учётная запись привяжется к карточке с этим email.`,
-      });
-      switchMode("login");
-      return;
-    }
-    await signInRemote(email);
-  }
-
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitting) return;
@@ -443,12 +389,7 @@ export function AuthCard() {
         setErrors({ identifier: "Для входа укажите email" });
         return;
       }
-      if (isLogin) void signInRemote(email);
-      else if (role === "admin")
-        toast.error("Регистрация администраторов закрыта", {
-          description: "Учётную запись администратора создают в Supabase",
-        });
-      else void signUpRemote(email);
+      void signInRemote(email);
       return;
     }
 
@@ -459,17 +400,36 @@ export function AuthCard() {
     );
   }
 
-  function handleForgotPassword() {
-    const idError = validateIdentifier(values.identifier, role);
-    if (idError) {
+  /**
+   * «Забыли пароль?»: письмо со ссылкой на /auth/accept, там задаётся новый
+   * пароль. Ответ одинаковый, есть такой email или нет (не раскрываем базу).
+   */
+  async function handleForgotPassword() {
+    const email = values.identifier.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) {
       setErrors((prev) => ({
         ...prev,
-        identifier: `Укажите ${roleMeta.identifierLabel.toLowerCase()}, чтобы восстановить пароль`,
+        identifier: "Укажите email, чтобы восстановить пароль",
       }));
       return;
     }
-    toast.success("Инструкция отправлена", {
-      description: `Ссылка для сброса пароля отправлена на ${values.identifier.trim()}`,
+    if (remote) {
+      setResetting(true);
+      const { error } = await createClient().auth.resetPasswordForEmail(email, {
+        redirectTo: `${SITE_URL}/auth/accept`,
+      });
+      setResetting(false);
+      if (error) {
+        toast.error("Письмо не отправлено", {
+          description: /rate limit|security purposes/i.test(error.message)
+            ? "Слишком часто — попробуйте через минуту"
+            : error.message,
+        });
+        return;
+      }
+    }
+    toast.success("Проверьте почту", {
+      description: `Если ${email} зарегистрирован, на него придёт ссылка для нового пароля`,
     });
   }
 
@@ -478,43 +438,11 @@ export function AuthCard() {
       <div className="w-full max-w-[440px] rounded-3xl border border-zinc-800/50 bg-blk-card/70 p-7 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:p-8">
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {isLogin ? "С возвращением" : "Создайте аккаунт"}
+            С возвращением
           </h1>
           <p className="mt-1.5 text-sm text-blk-muted">
-            {isLogin
-              ? "Войдите, чтобы продолжить работу в Blvck.App"
-              : "Регистрация займёт меньше минуты"}
+            Войдите, чтобы продолжить работу в Blvck.App
           </p>
-        </div>
-
-        {/* Mode tabs */}
-        <div
-          role="tablist"
-          aria-label="Вход или регистрация"
-          className="relative mt-6 grid grid-cols-2 rounded-xl border border-zinc-800/60 bg-[#0f0f12]/80 p-1"
-        >
-          <span
-            aria-hidden
-            className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-blk-accent shadow-[0_6px_20px_-8px_rgba(226,168,184,0.8)] transition-transform duration-300 ease-out ${
-              isLogin ? "translate-x-0" : "translate-x-full"
-            }`}
-          />
-          {modes.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === m.id}
-              onClick={() => switchMode(m.id)}
-              className={`relative z-10 rounded-lg py-2 text-sm font-medium transition-colors ${
-                mode === m.id
-                  ? "text-[#1a1014]"
-                  : "text-blk-muted hover:text-blk-text"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
         </div>
 
         {/* Role selector */}
@@ -553,18 +481,6 @@ export function AuthCard() {
           noValidate
           className="mt-5 flex flex-col gap-4"
         >
-          {!isLogin && (
-            <InputField
-              label="ФИО"
-              icon={UserRound}
-              error={errors.name}
-              value={values.name}
-              onChange={(e) => update("name", e.target.value)}
-              placeholder="Фамилия Имя"
-              autoComplete="name"
-            />
-          )}
-
           <InputField
             label={roleMeta.identifierLabel}
             icon={IdentifierIcon}
@@ -583,8 +499,8 @@ export function AuthCard() {
             type={showPassword ? "text" : "password"}
             value={values.password}
             onChange={(e) => update("password", e.target.value)}
-            placeholder={isLogin ? "••••••••" : "Минимум 8 символов"}
-            autoComplete={isLogin ? "current-password" : "new-password"}
+            placeholder="••••••••"
+            autoComplete="current-password"
             trailing={
               <PasswordToggle
                 visible={showPassword}
@@ -593,39 +509,26 @@ export function AuthCard() {
             }
           />
 
-          {!isLogin && (
-            <InputField
-              label="Повторите пароль"
-              icon={LockKeyhole}
-              error={errors.confirm}
-              type={showPassword ? "text" : "password"}
-              value={values.confirm}
-              onChange={(e) => update("confirm", e.target.value)}
-              placeholder="Повторите пароль"
-              autoComplete="new-password"
-            />
-          )}
-
-          {isLogin && (
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex cursor-pointer items-center gap-2 text-[#c9c9cf] select-none">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  className="size-4 cursor-pointer accent-blk-accent"
-                />
-                Запомнить меня
-              </label>
-              <button
-                type="button"
-                onClick={handleForgotPassword}
-                className="text-blk-accent/90 transition-colors hover:text-blk-accent hover:underline"
-              >
-                Забыли пароль?
-              </button>
-            </div>
-          )}
+          <div className="flex items-center justify-between text-sm">
+            <label className="flex cursor-pointer items-center gap-2 text-[#c9c9cf] select-none">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="size-4 cursor-pointer accent-blk-accent"
+              />
+              Запомнить меня
+            </label>
+            <button
+              type="button"
+              onClick={() => void handleForgotPassword()}
+              disabled={resetting}
+              className="flex items-center gap-1.5 text-blk-accent/90 transition-colors hover:text-blk-accent hover:underline disabled:opacity-60"
+            >
+              {resetting && <LoaderCircle className="size-3.5 animate-spin" />}
+              Забыли пароль?
+            </button>
+          </div>
 
           <button
             type="submit"
@@ -635,11 +538,11 @@ export function AuthCard() {
             {submitting ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" />
-                {isLogin ? "Выполняем вход..." : "Создаём аккаунт..."}
+                Выполняем вход...
               </>
             ) : (
               <>
-                {isLogin ? "Войти в систему" : "Создать аккаунт"}
+                Войти в систему
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </>
             )}
@@ -647,14 +550,8 @@ export function AuthCard() {
         </form>
 
         <p className="mt-6 text-center text-sm text-blk-muted">
-          {isLogin ? "Нет аккаунта? " : "Уже есть аккаунт? "}
-          <button
-            type="button"
-            onClick={() => switchMode(isLogin ? "register" : "login")}
-            className="font-medium text-blk-accent/90 transition-colors hover:text-blk-accent"
-          >
-            {isLogin ? "Зарегистрируйтесь" : "Войдите"}
-          </button>
+          Нет аккаунта? Его создаёт администратор — ищите письмо-приглашение на
+          свой email.
         </p>
 
         <p className="mt-4 rounded-lg border border-dashed border-zinc-800/80 px-3 py-2 text-center text-[11px] text-[#6b6b74]">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/toaster";
+import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { DataProvider } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import "./globals.css";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </DataProvider>
         <Toaster />
+        <BackForwardGuard />
       </body>
     </html>
   );

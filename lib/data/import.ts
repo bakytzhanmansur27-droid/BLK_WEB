@@ -129,14 +129,21 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STUDENT_ID_RE = /^ST-\d{5}$/;
 const TEACHER_ID_RE = /^T-\d{3}$/;
 
-/** Excel превращает «040512345678» в число и теряет ведущий ноль. */
+/**
+ * Excel хранит ИИН как число и теряет ведущие нули: «012345678901» →
+ * «12345678901», у рождённых в 2000–2009 — и два нуля («000101…» → 10
+ * цифр). Дополняем нулями до 12 цифр до проверки. Пробелы и «.0» в конце
+ * (CSV из Excel) убираем; всё остальное оставляем — iinError() объяснит.
+ */
 export function normalizeIin(raw: string) {
-  const digits = raw.replace(/\s/g, "");
-  return /^\d{11}$/.test(digits) ? `0${digits}` : digits;
+  const v = raw.replace(/[\s ]/g, "").replace(/\.0+$/, "");
+  return /^\d{1,11}$/.test(v) ? v.padStart(12, "0") : v;
 }
 
 /** Ошибка в ИИН или null: 12 цифр, дата рождения, контрольная цифра. */
 export function iinError(iin: string): string | null {
+  if (/^\d+(\.\d+)?e\+?\d+$/i.test(iin))
+    return "Excel сократил ИИН до вида 1.2E+11 — задайте столбцу формат «Текст» и введите заново";
   if (!/^\d{12}$/.test(iin)) return "ИИН — это 12 цифр";
   const d = [...iin].map(Number);
   const month = d[2] * 10 + d[3];

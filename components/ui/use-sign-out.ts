@@ -1,18 +1,38 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { STORAGE_KEY } from "@/lib/data/store";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 /**
- * «Выйти»: завершает сессию Supabase (отзывает refresh-токен и чистит куки)
- * и только потом ведёт на /login — иначе proxy вернёт вошедшего в кабинет.
- * Без Supabase (демо) — просто переход на /login.
+ * Локальные данные пользователя: ключи blk:* (ник/настройки демо, QR-сессии)
+ * и sessionStorage. В демо-режиме blk:data — это сама демо-база, её не трогаем.
+ */
+function clearLocalData() {
+  try {
+    for (const key of Object.keys(localStorage))
+      if (
+        key.startsWith("blk:") &&
+        (isSupabaseConfigured || key !== STORAGE_KEY)
+      )
+        localStorage.removeItem(key);
+    sessionStorage.clear();
+  } catch {
+    // Хранилище недоступно — чистить нечего
+  }
+}
+
+/**
+ * «Выйти»: завершает сессию Supabase (отзывает refresh-токен и чистит куки),
+ * чистит локальные данные и полностью перезагружает приложение на /login.
+ * location.replace, а не router: снимок данных в памяти исчезает, а запись
+ * кабинета в истории заменяется входом — «Назад» не покажет кабинет
+ * (страницы из bfcache перезагружает BackForwardGuard).
+ * Без Supabase (демо) — то же без signOut.
  */
 export function useSignOut() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
 
   async function signOut() {
@@ -28,9 +48,8 @@ export function useSignOut() {
         return;
       }
     }
-    router.replace("/login");
-    // Серверные ответы, закешированные под старой сессией, больше не нужны
-    router.refresh();
+    clearLocalData();
+    window.location.replace("/login");
   }
 
   return { signOut, pending };

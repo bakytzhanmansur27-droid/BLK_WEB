@@ -41,24 +41,40 @@ import {
 import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
 import { useDatabase } from "@/lib/data/provider";
 
-/** Карточки статистики — считаются по базе. */
-function computeStats(
-  db: Database,
-): { label: string; value: number; icon: LucideIcon }[] {
+/**
+ * Карточки статистики — считаются по базе. Подпись говорит, что именно
+ * считается; строка ниже — из чего складывается число.
+ */
+function computeStats(db: Database): {
+  label: string;
+  value: number;
+  hint: string;
+  icon: LucideIcon;
+}[] {
   const students = enrolledStudents(db);
+  const active = students.filter((s) => s.status === "Активен").length;
   const activeGroups = db.groups.filter((g) =>
     students.some((s) => s.group === g.id && s.status === "Активен"),
   );
+  const teachers = workingTeachers(db);
+  const onLeave = teachers.filter((t) => t.status === "В отпуске").length;
   return [
     {
-      label: "Активные группы",
+      label: "Группы с обучающимися",
       value: activeGroups.length,
+      hint: `есть хотя бы один активный студент · всего групп ${db.groups.length}`,
       icon: ChartNoAxesColumn,
     },
-    { label: "Студентов", value: students.length, icon: Users },
     {
-      label: "Преподавателей",
-      value: workingTeachers(db).length,
+      label: "Студенты в контингенте",
+      value: students.length,
+      hint: `учатся ${active} · в академ. отпуске ${students.length - active} · без отчисленных и архива`,
+      icon: Users,
+    },
+    {
+      label: "Преподаватели в штате",
+      value: teachers.length,
+      hint: `работают ${teachers.length - onLeave} · в отпуске ${onLeave} · без неактивных и архива`,
       icon: GraduationCap,
     },
   ];
@@ -284,7 +300,7 @@ export function DashboardMain() {
 
       {/* Stats */}
       <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-        {stats.map(({ label, value, icon: Icon }) => (
+        {stats.map(({ label, value, hint, icon: Icon }) => (
           <div
             key={label}
             className="relative overflow-hidden rounded-2xl border border-[#2a2a30] bg-linear-to-b from-[#1a1a1f] to-[#121215] px-6 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_30px_-12px_rgba(226,168,184,0.25)]"
@@ -296,6 +312,7 @@ export function DashboardMain() {
             <div className="mt-2 text-4xl font-medium tracking-tight">
               {value}
             </div>
+            <div className="mt-1 text-xs text-blk-muted">{hint}</div>
             <span className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-linear-to-r from-transparent via-blk-accent/70 to-transparent" />
           </div>
         ))}

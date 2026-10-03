@@ -59,7 +59,7 @@ function TestBanner({
                 <span className="relative size-2 rounded-full bg-blk-accent" />
               </span>
             )}
-            {status === "finished" ? "Тест сдан" : "Активный тест"} ·{" "}
+            {status === "finished" ? "Тест завершён" : "Активный тест"} ·{" "}
             {test.subject}
           </span>
           <h2 className="mt-4 text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">
@@ -80,6 +80,9 @@ function TestBanner({
                   {" "}
                   / 100
                 </span>
+              </div>
+              <div className="text-xs text-blk-muted">
+                верно {result.correct} из {result.total}
               </div>
             </div>
           ) : (

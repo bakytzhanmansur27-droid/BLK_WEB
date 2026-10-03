@@ -177,15 +177,20 @@ export function HomeScreen({
         <section className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3">
           <div className="min-w-0 flex-1">
             <div className="truncate text-[11px] font-medium text-blk-accent">
-              {session.status === "finished" ? "Тест сдан" : "Активный тест"} ·{" "}
-              {session.test.subject}
+              {session.status === "finished"
+                ? "Тест завершён"
+                : "Активный тест"}{" "}
+              · {session.test.subject}
             </div>
             <div className="truncate text-sm font-semibold">
               {session.test.title}
             </div>
           </div>
           {session.status === "finished" && session.result ? (
-            <span className="shrink-0 rounded-xl bg-[#0f0f12]/70 px-2.5 py-1.5 text-sm font-semibold tabular-nums">
+            <span
+              title={`Верно ${session.result.correct} из ${session.result.total}`}
+              className="shrink-0 rounded-xl bg-[#0f0f12]/70 px-2.5 py-1.5 text-sm font-semibold tabular-nums"
+            >
               {session.result.score}
               <span className="text-xs font-normal text-blk-muted">/100</span>
             </span>
