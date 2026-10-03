@@ -16,6 +16,8 @@ export * from "./import";
 export * from "./attendance";
 export * from "./profile";
 export {
+  ASSIGNMENT_DESCRIPTION_MAX,
+  ASSIGNMENT_TITLE_MAX,
   DataError,
   GROUP_ID_RE,
   LessonConflictError,

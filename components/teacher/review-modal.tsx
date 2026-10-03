@@ -38,8 +38,9 @@ export function ReviewModal({
   function accept(e: FormEvent) {
     e.preventDefault();
     const n = Number(grade);
-    if (grade === "" || !Number.isInteger(n) || n < 0 || n > 100) {
-      setErrors({ grade: "Оценка — целое число от 0 до 100" });
+    const max = submission.maxScore;
+    if (grade === "" || !Number.isInteger(n) || n < 0 || n > max) {
+      setErrors({ grade: `Оценка — целое число от 0 до ${max}` });
       return;
     }
     void submit(() =>
@@ -94,7 +95,10 @@ export function ReviewModal({
             </div>
           </div>
 
-          <Field label="Оценка (0–100)" error={errors.grade}>
+          <Field
+            label={`Оценка (0–${submission.maxScore})`}
+            error={errors.grade}
+          >
             <input
               autoFocus
               inputMode="numeric"

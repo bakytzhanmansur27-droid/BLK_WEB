@@ -68,7 +68,7 @@ function StatusChip({ a }: { a: Assignment }) {
     return (
       <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
         <CircleCheck className="size-3" />
-        Проверено · {a.grade}/100
+        Проверено · {a.grade}/{a.maxScore}
       </span>
     );
   if (a.status === "На проверке")
@@ -127,6 +127,12 @@ function AssignmentItem({
           </div>
         </div>
       </div>
+
+      {a.description && (
+        <p className="mt-2 text-xs whitespace-pre-line text-[#c9c9cf]">
+          {a.description}
+        </p>
+      )}
 
       <AttachedFiles files={a.files} compact />
 

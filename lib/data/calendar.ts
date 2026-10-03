@@ -75,6 +75,10 @@ export function pairsLabel(n: number) {
 /** Часовой пояс вуза: им форматируем время (как триггеры БД) — сервер и браузер совпадают. */
 export const APP_TIME_ZONE = "Asia/Almaty";
 
+/** Дата и время по Алматы (UTC+5, без перехода на летнее) → ISO. */
+export const almatyIso = (date: string, time: string) =>
+  `${date}T${time}:00+05:00`;
+
 /** «12:45» по времени вуза. */
 export function formatClock(iso: string) {
   return new Date(iso).toLocaleTimeString("ru-RU", {

@@ -436,14 +436,25 @@ function moduleSections(db: Database) {
   return [
     insert(
       "assignments",
-      ["id", "subject_id", "group_id", "teacher_id", "title", "deadline"],
+      [
+        "id",
+        "subject_id",
+        "group_id",
+        "teacher_id",
+        "title",
+        "description",
+        "deadline",
+        "max_score",
+      ],
       db.assignments.map((a) => [
         cast(a.id, "uuid"),
         a.subjectId,
         a.group,
         a.teacherId,
         a.title,
+        a.description || null,
         cast(a.deadline, "timestamptz"),
+        a.maxScore,
       ]),
     ),
     insert(

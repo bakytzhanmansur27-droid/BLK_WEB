@@ -10,6 +10,9 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/env";
 import {
   assertUniqueEmail,
+  checkAssignment,
+  checkReview,
+  sharesFile,
   checkTeacherArchive,
   checkCurriculum,
   checkGrades,
@@ -41,6 +44,7 @@ import {
   LESSON_TYPE_TO_DB,
   MATERIAL_CATEGORY_TO_DB,
   mapDatabase,
+  mapAssignment,
   mapDeanRequest,
   mapLesson,
   mapMaterial,
@@ -53,6 +57,7 @@ import {
   ROOM_TYPE_TO_DB,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
+  type AssignmentRow,
   type DeanRequestRow,
   type LessonRow,
   type MaterialRow,
@@ -62,6 +67,7 @@ import {
   type TestResultRow,
 } from "./supabase-map";
 import type {
+  AssignmentInput,
   AttendanceStatus,
   CurriculumInput,
   Database,
@@ -644,6 +650,17 @@ export function createSupabaseData(
   const pendingRemovals = new Map<string, ReturnType<typeof setTimeout>>();
 
   // ---------- Строки для записи
+
+  function assignmentRow(input: AssignmentInput) {
+    return {
+      group_id: input.group,
+      subject_id: input.subjectId,
+      title: input.title.trim(),
+      description: input.description.trim() || null,
+      deadline: input.deadline,
+      max_score: input.maxScore,
+    };
+  }
 
   function studentRow(patch: Partial<StudentInput>) {
     const row: Record<string, unknown> = {};
@@ -1557,7 +1574,8 @@ export function createSupabaseData(
         id,
         setTimeout(() => {
           pendingRemovals.delete(id);
-          removeFile("material", material.storagePath);
+          if (!sharesFile(db(), material))
+            removeFile("material", material.storagePath);
         }, UNDO_MS),
       );
       await refresh(["materials"]);
@@ -1582,6 +1600,91 @@ export function createSupabaseData(
         }),
       );
       await refresh(["materials"]);
+    },
+
+    async attachMaterial(materialId, assignmentId) {
+      const material = db().materials.find((m) => m.id === materialId);
+      if (!material) throw new DataError(NOT_FOUND);
+      // Новая запись на тот же файл; группу и дисциплину подставит
+      // триггер materials_sync_assignment
+      await run(
+        client().from("materials").insert({
+          teacher_id: material.teacherId,
+          assignment_id: assignmentId,
+          category: MATERIAL_CATEGORY_TO_DB[material.category],
+          name: material.name,
+          storage_path: material.storagePath,
+          size_bytes: material.size,
+        }),
+      );
+      await refresh(["materials"]);
+    },
+
+    async detachMaterial(materialId) {
+      const material = db().materials.find((m) => m.id === materialId);
+      if (!material) throw new DataError(NOT_FOUND);
+      const query = sharesFile(db(), material)
+        ? client().from("materials").delete()
+        : client().from("materials").update({ assignment_id: null });
+      const done = await run(query.eq("id", materialId).select("id"));
+      if (!done?.length) throw new DataError(NOT_FOUND);
+      await refresh(["materials"]);
+    },
+
+    async createAssignment(input) {
+      const teacherId = requireTeacher();
+      checkAssignment(db(), teacherId, input);
+      const row = await run<AssignmentRow>(
+        client()
+          .from("assignments")
+          .insert({ ...assignmentRow(input), teacher_id: teacherId })
+          .select(COLUMNS.assignments)
+          .single(),
+        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+      );
+      await refresh(["assignments"]);
+      return mapAssignment(row);
+    },
+
+    async updateAssignment(id, input) {
+      const teacherId = requireTeacher();
+      const existing = db().assignments.find((a) => a.id === id);
+      if (!existing) throw new DataError(NOT_FOUND);
+      checkAssignment(db(), teacherId, input, existing);
+      const updated = await run(
+        client()
+          .from("assignments")
+          .update(assignmentRow(input))
+          .eq("id", id)
+          .select("id"),
+        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["assignments", "materials"]);
+    },
+
+    async deleteAssignment(id) {
+      requireTeacher();
+      // Пути файлов сдач — из базы, а не из снимка (могли сдать только что)
+      const subs = await run<{ storage_path: string }[]>(
+        client()
+          .from("submissions")
+          .select("storage_path")
+          .eq("assignment_id", id),
+      );
+      // Файлы сдач — до строки: политика Storage пускает преподавателя
+      // по его существующему заданию. Строки сдач удалит каскад.
+      if (subs.length) {
+        const { error } = await client()
+          .storage.from(BUCKETS.submission)
+          .remove(subs.map((s) => s.storage_path));
+        if (error) throw toDataError(error);
+      }
+      const deleted = await run(
+        client().from("assignments").delete().eq("id", id).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      await refresh(["assignments", "submissions", "materials"]);
     },
 
     async submitSolution(assignmentId, file, onProgress) {
@@ -1634,6 +1737,7 @@ export function createSupabaseData(
 
     async reviewSubmission(id, review) {
       const user = requireUser();
+      checkReview(db(), id, review);
       const row =
         review.decision === "accept"
           ? {

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Демо-данные BLK_WEB. СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts
--- (DATA_VERSION 6) — не править вручную, а перегенерировать:
+-- (DATA_VERSION 8) — не править вручную, а перегенерировать:
 --   npm run db:seed-sql
 --
 -- Рассчитан на пустую базу после миграций (supabase db reset выполняет его сам).
@@ -1412,13 +1412,13 @@ insert into public.notifications (title, message, type, audience, group_id, stat
   ('Отключение отопления', 'В корпусе A временно отключено отопление. Занятия 1–2 пары переведены в онлайн-формат.', 'urgent'::public.notification_type, 'group'::public.notification_audience, 'IT-2205', 'delivered'::public.notification_status, '2026-09-25T07:50:00+05:00'::timestamptz),
   ('Методическое совещание', 'Совещание кафедры состоится в среду в 15:00 в конференц-зале. Повестка во вложении LMS.', 'info'::public.notification_type, 'teachers'::public.notification_audience, null, 'delivered'::public.notification_status, '2026-09-24T11:10:00+05:00'::timestamptz);
 
-insert into public.assignments (id, subject_id, group_id, teacher_id, title, deadline) values
-  ('30000000-0000-4000-8000-000000000001'::uuid, 'algo', 'CS-2401', 'T-001', 'Лабораторная №3: сортировки', '2026-09-28T23:59:00+05:00'::timestamptz),
-  ('30000000-0000-4000-8000-000000000002'::uuid, 'algo', 'SE-2402', 'T-001', 'Практика №2: рекурсия', '2026-09-27T23:59:00+05:00'::timestamptz),
-  ('30000000-0000-4000-8000-000000000003'::uuid, 'algo', 'CS-2401', 'T-001', 'Лабораторная №4: деревья поиска', '2026-10-03T23:59:00+05:00'::timestamptz),
-  ('30000000-0000-4000-8000-000000000004'::uuid, 'db', 'CS-2401', 'T-003', 'Лабораторная №2: нормализация', '2026-10-05T23:59:00+05:00'::timestamptz),
-  ('30000000-0000-4000-8000-000000000005'::uuid, 'web', 'CS-2401', 'T-004', 'Лабораторная №1: адаптивная верстка', '2026-09-20T23:59:00+05:00'::timestamptz),
-  ('30000000-0000-4000-8000-000000000006'::uuid, 'os', 'CS-2401', 'T-005', 'Лабораторная №1: процессы и потоки', '2026-09-18T23:59:00+05:00'::timestamptz);
+insert into public.assignments (id, subject_id, group_id, teacher_id, title, description, deadline, max_score) values
+  ('30000000-0000-4000-8000-000000000001'::uuid, 'algo', 'CS-2401', 'T-001', 'Лабораторная №3: сортировки', null, '2026-09-28T23:59:00+05:00'::timestamptz, 100),
+  ('30000000-0000-4000-8000-000000000002'::uuid, 'algo', 'SE-2402', 'T-001', 'Практика №2: рекурсия', null, '2026-09-27T23:59:00+05:00'::timestamptz, 100),
+  ('30000000-0000-4000-8000-000000000003'::uuid, 'algo', 'CS-2401', 'T-001', 'Лабораторная №4: деревья поиска', null, '2026-10-03T23:59:00+05:00'::timestamptz, 100),
+  ('30000000-0000-4000-8000-000000000004'::uuid, 'db', 'CS-2401', 'T-003', 'Лабораторная №2: нормализация', null, '2026-10-05T23:59:00+05:00'::timestamptz, 100),
+  ('30000000-0000-4000-8000-000000000005'::uuid, 'web', 'CS-2401', 'T-004', 'Лабораторная №1: адаптивная верстка', null, '2026-09-20T23:59:00+05:00'::timestamptz, 100),
+  ('30000000-0000-4000-8000-000000000006'::uuid, 'os', 'CS-2401', 'T-005', 'Лабораторная №1: процессы и потоки', null, '2026-09-18T23:59:00+05:00'::timestamptz, 100);
 
 insert into public.materials (id, teacher_id, group_id, subject_id, assignment_id, category, name, storage_path, size_bytes, created_at) values
   ('20000000-0000-4000-8000-000000000001'::uuid, 'T-001', null, 'algo', null, 'syllabus'::public.material_category, 'Силлабус_АиСД_2026.pdf', 'T-001/20000000-0000-4000-8000-000000000001.pdf', 842000, '2026-09-01T10:00:00+05:00'::timestamptz),

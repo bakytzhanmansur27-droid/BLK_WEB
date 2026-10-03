@@ -101,9 +101,13 @@ export type Assignment = {
   /** Срок сдачи (ISO) — для деления на ближайшие и просроченные */
   deadlineAt: string;
   status: AssignmentStatus;
+  /** Условие от преподавателя; "" — нет */
+  description: string;
   file?: string;
   progress?: number;
   grade?: number;
+  /** Максимальный балл задания */
+  maxScore: number;
   feedback?: string;
   /** Файлы ТЗ, прикреплённые преподавателем */
   files: AttachedFile[];
@@ -166,6 +170,8 @@ export function studentAssignments(
         deadline: `${formatShortDate(a.deadline)}, ${formatClock(a.deadline)}`,
         deadlineAt: a.deadline,
         status,
+        description: a.description,
+        maxScore: a.maxScore,
         file: upload?.file ?? s?.fileName,
         progress: upload?.progress,
         grade: s?.grade ?? undefined,

@@ -119,7 +119,9 @@ export const demoAssignments: Assignment[] = [
   group: group as string,
   teacherId: teacherId as string,
   title: title as string,
+  description: "",
   deadline: at(date as string, "23:59"),
+  maxScore: 100,
 }));
 
 // ─── Сдачи ─────────────────────────────────────────────────────────────────

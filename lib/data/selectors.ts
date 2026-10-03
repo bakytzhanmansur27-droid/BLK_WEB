@@ -437,8 +437,11 @@ export function studentScoreItems(
     if (sub)
       items.push({
         kind: "assignment",
-        title: a.title,
-        score: sub.grade!,
+        title:
+          a.maxScore === 100
+            ? a.title
+            : `${a.title} (${sub.grade} из ${a.maxScore})`,
+        score: Math.round((sub.grade! * 100) / a.maxScore),
         date: almatyDate(sub.submittedAt),
       });
   }
@@ -617,4 +620,24 @@ export function peopleLabel(list: "students" | "teachers", n: number) {
       ? ["студент", "студента", "студентов"]
       : ["преподаватель", "преподавателя", "преподавателей"];
   return `${n} ${words[form]}`;
+}
+
+/**
+ * Группы и дисциплины, которые ведёт преподаватель: по расписанию или как
+ * ведущий в учебном плане (как teaches_subject() в базе). Группы — по алфавиту.
+ */
+export function teacherSubjectsByGroup(
+  db: Database,
+  teacherId: string,
+): { group: string; subjectIds: string[] }[] {
+  const pairs = new Map<string, Set<string>>();
+  const add = (group: string, subjectId: string) =>
+    pairs.set(group, (pairs.get(group) ?? new Set()).add(subjectId));
+  for (const l of db.lessons)
+    if (l.teacherId === teacherId) add(l.group, l.subjectId);
+  for (const c of db.curriculum)
+    if (c.teacherId === teacherId) add(c.group, c.subjectId);
+  return [...pairs]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([group, ids]) => ({ group, subjectIds: [...ids].sort() }));
 }

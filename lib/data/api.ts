@@ -40,11 +40,14 @@ import {
   type LessonConflict,
   nextStudentId,
   nextTeacherId,
+  teacherSubjectsByGroup,
 } from "./selectors";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";
 import { requestCode, requestNumber } from "./supabase-map";
 import type {
+  Assignment,
+  AssignmentInput,
   AttendanceRecord,
   AttendanceStatus,
   CurriculumInput,
@@ -240,6 +243,21 @@ export type DataApi = {
   ) => Promise<Material>;
   deleteMaterial: (id: string) => Promise<Material>;
   restoreMaterial: (material: Material) => Promise<void>;
+  /**
+   * Прикрепить уже загруженный материал к заданию: новая запись на тот же
+   * файл, исходный материал остаётся где был (например, для всех групп).
+   */
+  attachMaterial: (materialId: string, assignmentId: string) => Promise<void>;
+  /**
+   * Открепить файл от задания: копия-ссылка удаляется (файл остаётся у
+   * исходного материала), единственная запись становится обычным материалом.
+   */
+  detachMaterial: (materialId: string) => Promise<void>;
+  /** Задания текущего преподавателя: только свои группы × дисциплины. */
+  createAssignment: (input: AssignmentInput) => Promise<Assignment>;
+  updateAssignment: (id: string, input: AssignmentInput) => Promise<void>;
+  /** Вместе со сдачами и их файлами; материалы остаются без задания. */
+  deleteAssignment: (id: string) => Promise<void>;
   /** Сдать или пересдать решение текущего студента. */
   submitSolution: (
     assignmentId: string,
@@ -408,6 +426,87 @@ export function nextRoomId(db: Database, name: string) {
   let id = base;
   for (let n = 2; db.rooms.some((r) => r.id === id); n++) id = `${base}-${n}`;
   return id;
+}
+
+export const ASSIGNMENT_TITLE_MAX = 200;
+export const ASSIGNMENT_DESCRIPTION_MAX = 5000;
+
+/**
+ * Задание преподавателя (как RLS и триггеры в базе): своя группа ×
+ * дисциплина; новое — со сроком в будущем; у задания со сдачами группу и
+ * дисциплину не сменить, максимальный балл — не ниже выставленных оценок.
+ */
+export function checkAssignment(
+  db: Database,
+  teacherId: string,
+  input: AssignmentInput,
+  existing?: Assignment,
+  now = Date.now(),
+) {
+  const title = input.title.trim();
+  if (!title) throw new DataError("Введите название задания");
+  if (title.length > ASSIGNMENT_TITLE_MAX)
+    throw new DataError(
+      `Название — не длиннее ${ASSIGNMENT_TITLE_MAX} символов`,
+    );
+  if (input.description.length > ASSIGNMENT_DESCRIPTION_MAX)
+    throw new DataError(
+      `Описание — не длиннее ${ASSIGNMENT_DESCRIPTION_MAX} символов`,
+    );
+  const teaches = teacherSubjectsByGroup(db, teacherId).find(
+    (g) => g.group === input.group,
+  );
+  if (!teaches) throw new DataError("Вы не ведёте занятия у этой группы");
+  if (!teaches.subjectIds.includes(input.subjectId))
+    throw new DataError("Вы не ведёте эту дисциплину у выбранной группы");
+  const deadline = Date.parse(input.deadline);
+  if (Number.isNaN(deadline)) throw new DataError("Укажите дедлайн");
+  if (!existing && deadline <= now)
+    throw new DataError("Дедлайн должен быть в будущем");
+  if (
+    !Number.isInteger(input.maxScore) ||
+    input.maxScore < 1 ||
+    input.maxScore > 100
+  )
+    throw new DataError("Максимальный балл — целое число от 1 до 100");
+  if (existing) {
+    if (existing.teacherId !== teacherId)
+      throw new DataError("Можно менять только свои задания");
+    const subs = db.submissions.filter((s) => s.assignmentId === existing.id);
+    if (
+      subs.length &&
+      (existing.group !== input.group || existing.subjectId !== input.subjectId)
+    )
+      throw new DataError(
+        "По заданию уже есть сданные работы — группу и дисциплину не изменить",
+      );
+    const top = Math.max(-1, ...subs.map((s) => s.grade ?? -1));
+    if (top > input.maxScore)
+      throw new DataError(
+        `Уже выставлена оценка ${top} — максимальный балл не может быть меньше`,
+      );
+  }
+}
+
+/** На тот же файл в Storage ссылается другая запись материалов. */
+export function sharesFile(db: Database, material: Material) {
+  return db.materials.some(
+    (m) => m.id !== material.id && m.storagePath === material.storagePath,
+  );
+}
+
+/** Оценка за сдачу — целое от 0 до максимального балла задания. */
+export function checkReview(
+  db: Database,
+  submissionId: string,
+  review: ReviewInput,
+) {
+  if (review.decision !== "accept") return;
+  const sub = db.submissions.find((s) => s.id === submissionId);
+  const max =
+    db.assignments.find((a) => a.id === sub?.assignmentId)?.maxScore ?? 100;
+  if (!Number.isInteger(review.grade) || review.grade < 0 || review.grade > max)
+    throw new DataError(`Оценка — целое число от 0 до ${max}`);
 }
 
 /** Ведомость: целые 0–100 или пусто; студенты — этой дисциплины. */
@@ -1353,6 +1452,95 @@ export function createDataApi(store: DataStore): DataApi {
             },
       );
     },
+    async attachMaterial(materialId, assignmentId) {
+      const material = db().materials.find((m) => m.id === materialId);
+      if (!material || material.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Материал не найден");
+      const assignment = db().assignments.find((a) => a.id === assignmentId);
+      if (assignment?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError(
+          "Материал можно прикрепить только к своему заданию",
+        );
+      // Как триггер materials_sync_assignment: группа и дисциплина — из задания
+      const copy: Material = {
+        ...material,
+        id: crypto.randomUUID(),
+        assignmentId: assignment.id,
+        group: assignment.group,
+        subjectId: assignment.subjectId,
+        createdAt: now(),
+      };
+      update((d) => ({ ...d, materials: [copy, ...d.materials] }));
+    },
+    async detachMaterial(materialId) {
+      const material = db().materials.find((m) => m.id === materialId);
+      if (!material || material.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Материал не найден");
+      const shared = sharesFile(db(), material);
+      update((d) => ({
+        ...d,
+        materials: shared
+          ? d.materials.filter((m) => m.id !== materialId)
+          : d.materials.map((m) =>
+              m.id === materialId ? { ...m, assignmentId: null } : m,
+            ),
+      }));
+    },
+    async createAssignment(input) {
+      checkAssignment(db(), CURRENT_TEACHER_ID, input);
+      const assignment: Assignment = {
+        id: crypto.randomUUID(),
+        teacherId: CURRENT_TEACHER_ID,
+        group: input.group,
+        subjectId: input.subjectId,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        deadline: input.deadline,
+        maxScore: input.maxScore,
+      };
+      update((d) => ({ ...d, assignments: [...d.assignments, assignment] }));
+      return assignment;
+    },
+    async updateAssignment(id, input) {
+      const existing = db().assignments.find((a) => a.id === id);
+      if (!existing) throw new DataError("Задание не найдено");
+      checkAssignment(db(), CURRENT_TEACHER_ID, input, existing);
+      update((d) => ({
+        ...d,
+        assignments: d.assignments.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                group: input.group,
+                subjectId: input.subjectId,
+                title: input.title.trim(),
+                description: input.description.trim(),
+                deadline: input.deadline,
+                maxScore: input.maxScore,
+              }
+            : a,
+        ),
+        // Файлы задания следуют за ним (как триггер в базе)
+        materials: d.materials.map((m) =>
+          m.assignmentId === id
+            ? { ...m, group: input.group, subjectId: input.subjectId }
+            : m,
+        ),
+      }));
+    },
+    async deleteAssignment(id) {
+      const existing = db().assignments.find((a) => a.id === id);
+      if (!existing || existing.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Задание не найдено");
+      update((d) => ({
+        ...d,
+        assignments: d.assignments.filter((a) => a.id !== id),
+        submissions: d.submissions.filter((s) => s.assignmentId !== id),
+        materials: d.materials.map((m) =>
+          m.assignmentId === id ? { ...m, assignmentId: null } : m,
+        ),
+      }));
+    },
     async submitSolution(assignmentId, file, onProgress) {
       await simulateUpload(onProgress);
       const existing = db().submissions.find(
@@ -1388,6 +1576,7 @@ export function createDataApi(store: DataStore): DataApi {
       return submission;
     },
     async reviewSubmission(id, review) {
+      checkReview(db(), id, review);
       update((d) => ({
         ...d,
         submissions: d.submissions.map((s) =>

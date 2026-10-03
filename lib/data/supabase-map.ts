@@ -237,7 +237,9 @@ export type AssignmentRow = {
   group_id: string;
   teacher_id: string;
   title: string;
+  description: string | null;
   deadline: string;
+  max_score: number;
 };
 export type SubmissionRow = {
   id: string;
@@ -337,7 +339,8 @@ export const COLUMNS = {
   audit: "id, action, table_name, record_id, old_data, new_data, created_at",
   materials:
     "id, teacher_id, group_id, subject_id, assignment_id, category, name, storage_path, size_bytes, created_at",
-  assignments: "id, subject_id, group_id, teacher_id, title, deadline",
+  assignments:
+    "id, subject_id, group_id, teacher_id, title, description, deadline, max_score",
   submissions:
     "id, assignment_id, student_id, file_name, storage_path, size_bytes, status, grade, feedback, submitted_at, reviewed_at",
   tests:
@@ -492,7 +495,9 @@ export const mapAssignment = (r: AssignmentRow): Assignment => ({
   group: r.group_id,
   teacherId: r.teacher_id,
   title: r.title,
+  description: r.description ?? "",
   deadline: r.deadline,
+  maxScore: r.max_score,
 });
 
 export const mapSubmission = (r: SubmissionRow): Submission => ({
@@ -636,6 +641,8 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       }[r.action];
       return `Занятие ${str(row.group_id)} · ${subject} ${what}`;
     }
+    case "assignments":
+      return `Задание «${str(row.title)}» (${str(row.group_id)}) ${{ INSERT: "добавлено", UPDATE: "изменено", DELETE: "удалено" }[r.action]}`;
     case "grades":
       return `Оценки ${str(row.student_id)} изменены`;
     case "groups":

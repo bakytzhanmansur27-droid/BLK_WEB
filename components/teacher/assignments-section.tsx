@@ -39,6 +39,7 @@ import { useTeacherGroups, useTeacherId } from "./data";
 import { fileIcon } from "@/components/ui/file-icon";
 import { useOpenFile } from "@/components/ui/use-open-file";
 import { ReviewModal, type ReviewResult } from "./review-modal";
+import { AssignmentsList } from "./assignments-list";
 
 const statusStyles: Record<SubmissionStatus, string> = {
   "На проверке": "border-amber-400/20 bg-amber-400/10 text-amber-300",
@@ -214,7 +215,7 @@ export function AssignmentsSection() {
     }
     setReviewing(null);
     if (result.decision === "accept") {
-      toast.success(`Работа проверена · ${result.grade}/100`, {
+      toast.success(`Работа проверена · ${result.grade}/${s.maxScore}`, {
         description: `${s.student} · ${s.assignment}`,
       });
     } else {
@@ -232,6 +233,8 @@ export function AssignmentsSection() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AssignmentsList />
+
       {/* Materials */}
       <section className="rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
@@ -510,7 +513,7 @@ export function AssignmentsSection() {
                           {s.grade}
                           <span className="text-xs font-normal text-blk-muted">
                             {" "}
-                            / 100
+                            / {s.maxScore}
                           </span>
                         </span>
                       ) : (

@@ -218,8 +218,23 @@ export type Assignment = {
   group: string;
   teacherId: string;
   title: string;
+  /** Условие; "" — без описания */
+  description: string;
   /** ISO */
   deadline: string;
+  /** Максимальный балл (1–100); оценка за сдачу — от 0 до него */
+  maxScore: number;
+};
+
+/** Новое задание или правка (преподаватель — текущий). */
+export type AssignmentInput = {
+  group: string;
+  subjectId: string;
+  title: string;
+  description: string;
+  /** ISO */
+  deadline: string;
+  maxScore: number;
 };
 
 export const SUBMISSION_STATUSES = [

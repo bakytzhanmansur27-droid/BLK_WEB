@@ -24,7 +24,7 @@ function StatusBadge({ a }: { a: Assignment }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
         <CircleCheck className="size-3.5" />
-        Оценено {a.grade}/100
+        Оценено {a.grade}/{a.maxScore}
       </span>
     );
   if (a.status === "На проверке")
@@ -171,6 +171,12 @@ export function AssignmentsTab({
               </div>
               <StatusBadge a={a} />
             </div>
+
+            {a.description && (
+              <p className="mt-3 text-sm whitespace-pre-line text-[#c9c9cf]">
+                {a.description}
+              </p>
+            )}
 
             <AttachedFiles files={a.files} />
 

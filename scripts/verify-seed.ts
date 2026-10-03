@@ -666,6 +666,117 @@ async function main() {
     JSON.stringify(attached[0]),
   );
 
+  // Задания преподавателя: только свои группа × дисциплина, макс. балл
+  const created = await asUser<{ id: string; max_score: number }>(
+    teacherUid,
+    `insert into public.assignments (subject_id, group_id, teacher_id, title, description, deadline, max_score)
+     values ('algo', 'CS-2401', 'T-001', 'Лабораторная №5: графы', 'Условие', now() + interval '7 days', 10)
+     returning id, max_score`,
+  );
+  const newTask = created[0]?.id;
+  const studentSeesTask = await asUser<{ n: number }>(
+    studentUid,
+    `select count(*)::int as n from public.assignments where id = '${newTask}'`,
+  );
+  const foreignSubject = await denied(
+    teacherUid,
+    `insert into public.assignments (subject_id, group_id, teacher_id, title, deadline)
+     values ('db', 'CS-2401', 'T-001', 'X', now() + interval '1 day')`,
+  );
+  const foreignTeacher = await denied(
+    teacherUid,
+    `insert into public.assignments (subject_id, group_id, teacher_id, title, deadline)
+     values ('db', 'CS-2401', 'T-003', 'X', now() + interval '1 day')`,
+  );
+  const foreignEdit = await asUser<{ id: string }>(
+    teacherUid,
+    `update public.assignments set title = 'X' where id = '${demoUuid(3, 4)}' returning id`,
+  );
+  check(
+    "задания: преподаватель создаёт по своей группе и дисциплине, студент группы сразу видит; чужую дисциплину/чужое — нельзя",
+    created[0]?.max_score === 10 &&
+      studentSeesTask[0].n === 1 &&
+      foreignSubject &&
+      foreignTeacher &&
+      foreignEdit.length === 0,
+    `видит ${studentSeesTask[0].n}, чужая дисциплина запрещена ${foreignSubject}, чужой преподаватель ${foreignTeacher}, чужое изменено ${foreignEdit.length}`,
+  );
+
+  const taskPath = `${newTask}/ST-24002/graph.py`;
+  await asUser(
+    studentUid,
+    `insert into storage.objects (bucket_id, name) values ('submissions', '${taskPath}');
+     insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes)
+     values ('${newTask}', 'ST-24002', 'graph.py', '${taskPath}', 50)`,
+  );
+  const review = (grade: number) =>
+    `update public.submissions set status = 'graded', grade = ${grade}, reviewed_by = '${teacherUid}', reviewed_at = now()
+     where assignment_id = '${newTask}'`;
+  const overMax = await denied(teacherUid, review(15));
+  const inRange = !(await denied(teacherUid, review(8)));
+  const lowerMax = await denied(
+    teacherUid,
+    `update public.assignments set max_score = 5 where id = '${newTask}'`,
+  );
+  const moveGroup = await denied(
+    teacherUid,
+    `update public.assignments set group_id = 'SE-2402' where id = '${newTask}'`,
+  );
+  const editDeadline = !(await denied(
+    teacherUid,
+    `update public.assignments set deadline = deadline + interval '1 day', max_score = 20 where id = '${newTask}'`,
+  ));
+  check(
+    "задания: оценка не выше макс. балла; после сдачи группу не сменить и балл не опустить ниже оценок; срок менять можно",
+    overMax && inRange && lowerMax && moveGroup && editDeadline,
+    `15/10 запрещено ${overMax}, 8/10 ${inRange}, max→5 запрещено ${lowerMax}, смена группы запрещена ${moveGroup}, срок ${editDeadline}`,
+  );
+
+  // Удаление: файлы сдач — преподаватель задания (чужие — нет), строки — каскадом
+  await asUser(
+    studentUid,
+    `insert into storage.objects (bucket_id, name) values ('submissions', '${lab4}/ST-24002/other.py')`,
+  );
+  await asUser(
+    teacherUid,
+    `delete from storage.objects where bucket_id = 'submissions' and name in ('${taskPath}')`,
+  );
+  const otherTeacherUid = "00000000-0000-0000-0000-0000000000a3";
+  await pg.exec(
+    `insert into auth.users (id, email, email_confirmed_at) values ('${otherTeacherUid}', 'g.akhmetova@blk.edu', now())`,
+  );
+  const otherTeacher = await one<{ id: string | null }>(
+    `select id from public.teachers where profile_id = '${otherTeacherUid}'`,
+  );
+  if (otherTeacher?.id)
+    await asUser(
+      otherTeacherUid,
+      `delete from storage.objects where bucket_id = 'submissions' and name = '${lab4}/ST-24002/other.py'`,
+    );
+  await asUser(
+    teacherUid,
+    `delete from public.assignments where id = '${newTask}'`,
+  );
+  const afterDelete = await one<{
+    files: number;
+    foreign: number;
+    subs: number;
+    audit: number;
+  }>(`
+    select (select count(*)::int from storage.objects where name = '${taskPath}') as files,
+           (select count(*)::int from storage.objects where name = '${lab4}/ST-24002/other.py') as foreign,
+           (select count(*)::int from public.submissions where assignment_id = '${newTask}') as subs,
+           (select count(*)::int from public.audit_log
+             where table_name = 'assignments' and record_id = '${newTask}') as audit`);
+  check(
+    "удаление задания: файлы сдач удаляет его преподаватель (другой — нет), сдачи — каскадом, всё в audit_log",
+    afterDelete.files === 0 &&
+      afterDelete.foreign === 1 &&
+      afterDelete.subs === 0 &&
+      afterDelete.audit >= 3,
+    `${JSON.stringify(afterDelete)}, другой преподаватель ${otherTeacher?.id ?? "не привязан"}`,
+  );
+
   // Деканат
   const request = !(await denied(
     studentUid,
