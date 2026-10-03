@@ -33,6 +33,7 @@ import { GpaCalculator } from "./gpa-calculator";
 import { MyProfileProvider, useMyProfile } from "./my-profile";
 import { ProfileEditScreen } from "./profile-edit";
 import { SettingsScreen } from "./settings-screen";
+import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
 
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
@@ -104,6 +105,7 @@ export function MobileStudentApp() {
 function MobileShell() {
   const now = useNow();
   const { profile } = useMyProfile();
+  const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const session = useTestSession();
   const [screen, setScreen] = useState<Screen>("home");
@@ -180,7 +182,7 @@ function MobileShell() {
         )}
       </header>
 
-      <main className="flex-1 px-4 pt-4 pb-28">
+      <main className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-28"}`}>
         <h1 className="sr-only">{TITLES[screen]}</h1>
         {PROFILE_SECTIONS.includes(screen) && (
           <button
@@ -234,8 +236,11 @@ function MobileShell() {
       </main>
 
       {/* Bottom navigation */}
+      {/* Пока открыта клавиатура — навигация и кнопка QR скрыты, чтобы не
+          закрывать поле ввода */}
       <nav
         aria-label="Навигация"
+        hidden={keyboardOpen}
         className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
       >
         <div className="flex items-end px-2">

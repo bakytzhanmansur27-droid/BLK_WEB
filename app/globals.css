@@ -72,6 +72,22 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+/*
+ * iOS Safari приближает страницу при фокусе на поле со шрифтом < 16px.
+ * На телефонах и планшетах (узкий экран или сенсорный ввод) все поля ввода —
+ * не меньше 16px. Правило вне @layer, поэтому сильнее утилит Tailwind
+ * (text-xs/text-sm на полях). Масштабирование страницы не запрещаем
+ * (никаких maximum-scale / user-scalable=no).
+ */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: 16px;
+  }
+}
+
 /* Welcome splash (страница входа) */
 @keyframes blk-fade-in {
   from {
