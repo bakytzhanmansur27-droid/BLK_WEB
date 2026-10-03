@@ -1,0 +1,59 @@
+import type { LucideIcon } from "lucide-react";
+
+/** Полноэкранное приветствие после входа; перенаправление делает родитель. */
+export function WelcomeSplash({
+  roleLabel,
+  icon: Icon,
+  message,
+  durationMs,
+}: {
+  roleLabel: string;
+  icon: LucideIcon;
+  message: string;
+  durationMs: number;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0a0c]/85 p-4 backdrop-blur-md motion-safe:animate-[blk-fade-in_300ms_ease-out]"
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blk-accent/15 blur-[120px]"
+      />
+
+      <div className="relative w-full max-w-md rounded-3xl border border-zinc-800/50 bg-blk-card/80 px-8 pt-9 pb-8 text-center shadow-[0_30px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-20px_rgba(226,168,184,0.35),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
+        <h2 className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]">
+          Blvck.App<span className="text-blk-accent">.com</span>
+        </h2>
+
+        <div className="mt-7 flex justify-center">
+          <div className="relative flex size-16 items-center justify-center">
+            <span className="absolute inset-0 rounded-full border-2 border-zinc-800" />
+            <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-blk-accent border-r-blk-accent/40 [animation-duration:1.1s]" />
+            <Icon className="size-6 text-blk-accent" />
+          </div>
+        </div>
+
+        <span className="mt-4 inline-flex items-center rounded-full border border-blk-accent/30 bg-blk-accent/10 px-3 py-1 text-xs font-medium text-blk-accent">
+          {roleLabel}
+        </span>
+
+        <p className="mx-auto mt-4 max-w-sm text-[15px] leading-relaxed text-[#e4e4e9] motion-safe:animate-[blk-rise_600ms_200ms_ease-out_both]">
+          {message}
+        </p>
+
+        <div className="mt-7 h-1 overflow-hidden rounded-full bg-[#26262c]">
+          <div
+            className="h-full origin-left rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent shadow-[0_0_12px_rgba(226,168,184,0.8)] animate-[blk-progress_linear_forwards]"
+            style={{ animationDuration: `${durationMs}ms` }}
+          />
+        </div>
+        <p className="mt-3 text-xs text-blk-muted">
+          Перенаправление в панель «{roleLabel}»...
+        </p>
+      </div>
+    </div>
+  );
+}

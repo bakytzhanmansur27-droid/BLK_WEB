@@ -1,0 +1,437 @@
+"use client";
+
+import {
+  Bell,
+  ChartNoAxesColumn,
+  CircleUserRound,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  GraduationCap,
+  LoaderCircle,
+  Search,
+  Upload,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { toast } from "sonner";
+import { ImportModal } from "@/components/import/import-modal";
+import { downloadTemplate } from "@/components/import/templates";
+import { useNow } from "@/components/ui/use-now";
+import {
+  daysAgo,
+  enrolledStudents,
+  formatClock,
+  formatShortDate,
+  parseTable,
+  workingTeachers,
+  type Database,
+  type ImportKind,
+  type RawRow,
+} from "@/lib/data";
+import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
+import { useDatabase } from "@/lib/data/provider";
+
+/** Карточки статистики — считаются по базе. */
+function computeStats(
+  db: Database,
+): { label: string; value: number; icon: LucideIcon }[] {
+  const students = enrolledStudents(db);
+  const activeGroups = db.groups.filter((g) =>
+    students.some((s) => s.group === g.id && s.status === "Активен"),
+  );
+  return [
+    {
+      label: "Активные группы",
+      value: activeGroups.length,
+      icon: ChartNoAxesColumn,
+    },
+    { label: "Студентов", value: students.length, icon: Users },
+    {
+      label: "Преподавателей",
+      value: workingTeachers(db).length,
+      icon: GraduationCap,
+    },
+  ];
+}
+
+const ACCEPTED_EXTENSIONS = [".xlsx", ".csv"];
+
+const KIND_LABEL: Record<ImportKind, string> = {
+  students: "Студенты",
+  teachers: "Преподаватели",
+};
+
+type PendingImport = { kind: ImportKind; fileName: string; rows: RawRow[] };
+
+/** Сегодня — «12:45», раньше — «27 сент.». now = null на сервере. */
+function activityTime(iso: string, now: Date | null) {
+  return now && daysAgo(iso, now) > 0 ? formatShortDate(iso) : formatClock(iso);
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function highlight(text: string, query: string): ReactNode {
+  if (!query) return text;
+  const parts = text.split(new RegExp(`(${escapeRegExp(query)})`, "gi"));
+  return parts.map((part, i) =>
+    part.toLowerCase() === query.toLowerCase() ? (
+      <mark key={i} className="rounded bg-blk-accent/25 px-0.5 text-blk-text">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
+}
+
+export function DashboardMain() {
+  const db = useDatabase();
+  const now = useNow();
+  const stats = computeStats(db);
+  const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  // Лента: в Supabase — audit_log (импорт, приглашения, правки)
+  const activity = db.activity;
+  const [kind, setKind] = useState<ImportKind>("students");
+  // Файл читается — зона загрузки занята
+  const [upload, setUpload] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingImport | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const trimmedQuery = query.trim();
+  const normalizedQuery = trimmedQuery.toLowerCase();
+
+  const matchedStudents = normalizedQuery
+    ? db.students.filter(
+        (s) =>
+          (!s.archivedAt && s.name.toLowerCase().includes(normalizedQuery)) ||
+          s.group.toLowerCase().includes(normalizedQuery),
+      )
+    : [];
+
+  const visibleActivity = normalizedQuery
+    ? activity.filter((a) => a.text.toLowerCase().includes(normalizedQuery))
+    : activity;
+
+  /** Файл → таблица → строки по колонкам шаблона → предпросмотр. */
+  async function startUpload(file: File) {
+    if (upload) return;
+    const name = file.name;
+    setUpload(name);
+    try {
+      const parsed = parseTable(await readSpreadsheet(file), kind);
+      if (!parsed.ok)
+        toast.error("Файл не подходит для импорта", {
+          description: parsed.error,
+        });
+      else setPending({ kind, fileName: name, rows: parsed.rows });
+    } catch (e) {
+      toast.error("Не удалось прочитать файл", {
+        description:
+          e instanceof SpreadsheetError
+            ? e.message
+            : `«${name}» повреждён или это не таблица .xlsx/.csv`,
+      });
+    } finally {
+      setUpload(null);
+    }
+  }
+
+  function openFileDialog() {
+    if (!upload) fileInputRef.current?.click();
+  }
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) void startUpload(file);
+    // Сбрасываем, чтобы повторный выбор того же файла снова вызвал onChange
+    e.target.value = "";
+  }
+
+  function handleDragOver(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    if (!upload) setIsDragging(true);
+  }
+
+  function handleDragLeave(e: DragEvent<HTMLDivElement>) {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDragging(false);
+  }
+
+  function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void startUpload(file);
+  }
+
+  function handleDropzoneKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openFileDialog();
+    }
+  }
+
+  const showSuggestions = searchFocused && trimmedQuery.length > 0;
+
+  return (
+    <main className="flex min-w-0 flex-1 flex-col px-8 py-7">
+      {/* Top bar */}
+      <header className="flex items-start justify-between gap-6">
+        <div className="relative w-full max-w-[520px]">
+          <label
+            className={`flex items-center gap-3 rounded-xl border bg-[#17171b] px-4 py-3 transition-colors ${
+              searchFocused ? "border-blk-accent/60" : "border-blk-border"
+            }`}
+          >
+            <Search className="size-4 text-blk-muted" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              placeholder="Поиск студентов..."
+              className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Очистить поиск"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setQuery("")}
+                className="text-blk-muted hover:text-blk-text"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </label>
+
+          {showSuggestions && (
+            <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]">
+              <div className="px-4 pt-3 pb-1 text-xs text-blk-muted">
+                Студенты · {matchedStudents.length}
+              </div>
+              {matchedStudents.length > 0 ? (
+                <ul className="pb-2">
+                  {matchedStudents.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setQuery(s.name)}
+                        className="flex w-full items-center justify-between gap-4 px-4 py-2 text-left text-sm hover:bg-[#1c1c21]"
+                      >
+                        <span>{highlight(s.name, trimmedQuery)}</span>
+                        <span className="text-xs text-blk-muted">
+                          {highlight(s.group, trimmedQuery)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 pt-1 pb-3 text-sm text-blk-muted">
+                  Студенты не найдены
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex items-center gap-5">
+          <button
+            type="button"
+            aria-label="Уведомления"
+            className="relative text-blk-accent"
+          >
+            <Bell className="size-5" />
+            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#ff5c8a]" />
+          </button>
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-full border border-blk-border bg-[#1a1a1e]">
+              <CircleUserRound className="size-5 text-[#c9c9cf]" />
+            </div>
+            <div className="leading-tight">
+              <div className="text-sm font-medium">Администратор</div>
+              <div className="text-xs text-blk-muted">Суперадмин</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Greeting */}
+      <h1 className="mt-4 text-[44px] leading-[1.15] font-semibold tracking-tight">
+        Добро пожаловать,
+        <br />
+        Администратор
+      </h1>
+
+      {/* Stats */}
+      <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+        {stats.map(({ label, value, icon: Icon }) => (
+          <div
+            key={label}
+            className="relative overflow-hidden rounded-2xl border border-[#2a2a30] bg-linear-to-b from-[#1a1a1f] to-[#121215] px-6 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_30px_-12px_rgba(226,168,184,0.25)]"
+          >
+            <div className="flex items-center gap-2 text-sm text-[#d4d4da]">
+              <Icon className="size-4 text-blk-accent" strokeWidth={2.25} />
+              {label}
+            </div>
+            <div className="mt-2 text-4xl font-medium tracking-tight">
+              {value}
+            </div>
+            <span className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-linear-to-r from-transparent via-blk-accent/70 to-transparent" />
+          </div>
+        ))}
+      </section>
+
+      {/* Data import */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Кого импортируем"
+          className="flex rounded-xl border border-blk-border bg-blk-card p-1"
+        >
+          {(Object.keys(KIND_LABEL) as ImportKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={kind === k}
+              onClick={() => setKind(k)}
+              className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                kind === k
+                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                  : "text-blk-muted hover:text-blk-text"
+              }`}
+            >
+              {KIND_LABEL[k]}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => downloadTemplate(kind, db)}
+          className="flex items-center gap-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2 text-sm text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text"
+        >
+          <Download className="size-4 text-blk-accent" />
+          Скачать шаблон
+        </button>
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={ACCEPTED_EXTENSIONS.join(",")}
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      <div
+        role="button"
+        tabIndex={upload ? -1 : 0}
+        aria-disabled={!!upload}
+        aria-label="Загрузить файл Excel или CSV"
+        onClick={openFileDialog}
+        onKeyDown={handleDropzoneKeyDown}
+        onDragEnter={handleDragOver}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`mt-3 flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-all outline-none focus-visible:border-blk-accent ${
+          isDragging
+            ? "border-blk-accent bg-blk-accent/5 shadow-[0_0_0_4px_rgba(226,168,184,0.08),0_12px_40px_-12px_rgba(226,168,184,0.35)]"
+            : "border-[#3a3a42] bg-[#141417]"
+        } ${upload ? "cursor-default" : "cursor-pointer hover:border-blk-accent/60"}`}
+      >
+        <h2 className="text-2xl font-medium">Управление данными</h2>
+
+        {upload ? (
+          <div className="mt-5 flex items-center gap-2 text-sm text-[#e4e4e9]">
+            <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
+            <span className="truncate">{upload}</span>
+            <LoaderCircle className="size-4 animate-spin text-blk-muted" />
+            <span className="text-blk-muted">Читаем файл…</span>
+          </div>
+        ) : (
+          <>
+            <span className="mt-3 flex items-center gap-2 text-sm text-[#e4e4e9]">
+              <Upload
+                className={`size-4 text-blk-accent transition-transform ${
+                  isDragging ? "-translate-y-0.5" : ""
+                }`}
+              />
+              Массовый импорт: {KIND_LABEL[kind].toLowerCase()} (.xlsx / .csv)
+            </span>
+            <p
+              className={`mt-3 text-sm transition-colors ${
+                isDragging ? "text-blk-accent" : "text-blk-muted"
+              }`}
+            >
+              {isDragging
+                ? "Отпустите файл для загрузки"
+                : "Перетащите файл по шаблону сюда или выберите на компьютере"}
+            </p>
+          </>
+        )}
+      </div>
+
+      {pending && (
+        <ImportModal
+          kind={pending.kind}
+          fileName={pending.fileName}
+          rows={pending.rows}
+          onClose={() => setPending(null)}
+        />
+      )}
+
+      {/* Recent activity */}
+      <section className="mt-8">
+        <h2 className="flex items-center gap-3 text-xl font-medium">
+          <FileText className="size-5 text-blk-accent" />
+          Последние действия
+        </h2>
+        {visibleActivity.length > 0 ? (
+          <ul className="mt-4 flex flex-col gap-3">
+            {visibleActivity.map(({ id, text, at }) => (
+              <li
+                key={id}
+                className="flex items-center justify-between gap-4 text-[15px]"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="size-1.5 shrink-0 rounded-full bg-blk-accent" />
+                  <span className="truncate">
+                    {highlight(text, trimmedQuery)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-sm text-blk-muted tabular-nums">
+                  {activityTime(at, now)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-blk-muted">
+            {trimmedQuery
+              ? `Нет действий по запросу «${trimmedQuery}»`
+              : "Действий пока нет"}
+          </p>
+        )}
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,177 @@
+"use client";
+
+import { Award, CircleAlert, LogOut, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { useCallback, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { useSignOut } from "@/components/ui/use-sign-out";
+import { Modal } from "@/components/ui/modal";
+import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
+
+/** gpa = null — оценок ещё нет: пустое кольцо и «—», а не 0.00. */
+function GpaRing({ gpa }: { gpa: number | null }) {
+  const pct = ((gpa ?? 0) / 4) * 100;
+  return (
+    <div
+      className="relative flex size-[92px] shrink-0 items-center justify-center rounded-full"
+      style={{
+        background: `conic-gradient(#e2a8b8 ${pct}%, #26262c ${pct}% 100%)`,
+      }}
+      role="img"
+      aria-label={
+        gpa === null ? "GPA: оценок пока нет" : `GPA ${gpa.toFixed(2)} из 4.00`
+      }
+    >
+      <div className="flex size-[78px] flex-col items-center justify-center rounded-full bg-blk-card">
+        <span className="text-2xl leading-none font-bold tracking-tight">
+          {gpa === null ? "—" : gpa.toFixed(2)}
+        </span>
+        <span className="mt-1 text-[10px] text-blk-muted">из 4.00</span>
+      </div>
+    </div>
+  );
+}
+
+export function IdCard({ large = false }: { large?: boolean }) {
+  const { student } = useCurrentStudent();
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-zinc-800/60 bg-linear-to-br from-[#1c1c21] via-[#141417] to-[#0f0f12] ${
+        large ? "p-6" : "p-3.5"
+      }`}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-blk-accent/15 blur-2xl"
+      />
+      <div className="relative flex items-center gap-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-sm font-bold text-transparent">
+              BLK.
+            </span>
+            <span className="text-[10px] tracking-wider text-blk-muted uppercase">
+              Student ID
+            </span>
+          </div>
+          <div
+            className={`mt-2 truncate font-medium ${large ? "text-lg" : "text-sm"}`}
+          >
+            {student.name}
+          </div>
+          <div className="font-mono text-[11px] text-blk-accent">
+            {student.id}
+          </div>
+          <div className="mt-1 text-[10px] text-blk-muted">
+            Действителен до {STUDENT_CARD_VALID_UNTIL}
+          </div>
+        </div>
+        <div className="rounded-lg bg-white p-1.5">
+          <QRCodeSVG
+            value={`BLK-ID:${student.id}:${student.group}`}
+            size={large ? 168 : 60}
+            bgColor="#ffffff"
+            fgColor="#0a0a0c"
+            level="M"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function StudentHeader() {
+  const { student, program, gpa, standing } = useCurrentStudent();
+  const [idOpen, setIdOpen] = useState(false);
+  const { signOut, pending: signingOut } = useSignOut();
+  const closeId = useCallback(() => setIdOpen(false), []);
+
+  return (
+    <header className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-5">
+        <span className="hidden bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text pr-2 text-3xl font-bold tracking-tight text-transparent sm:block">
+          BLK.
+        </span>
+        <Avatar seed={student.id} name={student.name} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+            {student.name}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 font-medium text-blk-accent">
+              Группа {student.group}
+            </span>
+            <span className="rounded-full border border-blk-border px-2 py-0.5 text-[#c9c9cf]">
+              {student.course} курс
+            </span>
+            <span className="text-blk-muted">{program}</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={signOut}
+          disabled={signingOut}
+          aria-label="Выйти"
+          title="Выйти"
+          className="rounded-xl border border-blk-border p-2.5 text-blk-muted transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae] disabled:cursor-wait disabled:opacity-80"
+        >
+          <LogOut className="size-4" />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-4 pr-6">
+        <GpaRing gpa={gpa} />
+        <div>
+          <div className="text-xs text-blk-muted">Текущий GPA</div>
+          {gpa === null ? (
+            <div className="mt-1 text-sm font-medium text-[#c9c9cf]">
+              Пока нет оценок
+            </div>
+          ) : (
+            standing && (
+              <div
+                className={`mt-1 flex items-center gap-1.5 text-sm font-medium ${
+                  standing.tone === "debt" ? "text-[#ff8fae]" : ""
+                }`}
+              >
+                {standing.tone === "debt" ? (
+                  <CircleAlert className="size-4" />
+                ) : (
+                  <Award
+                    className={`size-4 ${standing.tone === "excellent" ? "text-blk-accent" : "text-emerald-300"}`}
+                  />
+                )}
+                {standing.label}
+              </div>
+            )
+          )}
+          <div className="mt-0.5 text-xs text-blk-muted">1 семестр 2026</div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setIdOpen(true)}
+        aria-label="Открыть цифровой пропуск"
+        className="group w-full rounded-2xl text-left transition-transform hover:-translate-y-0.5 lg:w-[290px]"
+      >
+        <IdCard />
+        <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-blk-muted transition-colors group-hover:text-blk-accent">
+          <QrCode className="size-3" />
+          Нажмите, чтобы показать на турникете
+        </span>
+      </button>
+
+      {idOpen && (
+        <Modal title="Цифровой пропуск" onClose={closeId}>
+          <div className="px-6 py-6">
+            <IdCard large />
+            <p className="mt-4 text-center text-xs text-blk-muted">
+              Поднесите экран к сканеру турникета или библиотеки
+            </p>
+          </div>
+        </Modal>
+      )}
+    </header>
+  );
+}

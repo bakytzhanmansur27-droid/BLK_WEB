@@ -1,0 +1,688 @@
+/**
+ * Соответствие таблиц Supabase (supabase/migrations) и типов приложения.
+ * Чистые функции без клиента — их проверяет scripts/verify-seed.ts.
+ */
+import { DATA_VERSION } from "./seed";
+import { peopleLabel } from "./selectors";
+import type {
+  ActivityEntry,
+  Assignment,
+  AttendanceRecord,
+  CurriculumItem,
+  Database,
+  DeanRequest,
+  DeliveryStatus,
+  DocumentType,
+  Grade,
+  Group,
+  Lesson,
+  LessonType,
+  Material,
+  MaterialCategory,
+  Notification,
+  NotificationType,
+  Room,
+  RoomType,
+  Student,
+  StudentStatus,
+  Subject,
+  Submission,
+  SubmissionStatus,
+  Teacher,
+  TeacherStatus,
+  Test,
+  TestKey,
+  TestQuestion,
+  TestResult,
+} from "./types";
+
+// ---------- Перечисления: база (англ.) ↔ приложение (рус.)
+
+function invert<K extends string, V extends string>(map: Record<K, V>) {
+  return Object.fromEntries(
+    Object.entries(map).map(([k, v]) => [v, k]),
+  ) as Record<V, K>;
+}
+
+export const STUDENT_STATUS_TO_DB = {
+  Активен: "active",
+  Академ: "academic_leave",
+  Отчислен: "expelled",
+} as const satisfies Record<StudentStatus, string>;
+export const STUDENT_STATUS_FROM_DB = invert(STUDENT_STATUS_TO_DB);
+
+export const TEACHER_STATUS_TO_DB = {
+  Активен: "active",
+  "В отпуске": "on_leave",
+  Неактивен: "inactive",
+} as const satisfies Record<TeacherStatus, string>;
+export const TEACHER_STATUS_FROM_DB = invert(TEACHER_STATUS_TO_DB);
+
+export const LESSON_TYPE_TO_DB = {
+  Лекция: "lecture",
+  Практика: "practice",
+  Лабораторная: "lab",
+} as const satisfies Record<LessonType, string>;
+export const LESSON_TYPE_FROM_DB = invert(LESSON_TYPE_TO_DB);
+
+export const NOTIFICATION_TYPE_TO_DB = {
+  Инфо: "info",
+  Важное: "important",
+  Срочное: "urgent",
+} as const satisfies Record<NotificationType, string>;
+export const NOTIFICATION_TYPE_FROM_DB = invert(NOTIFICATION_TYPE_TO_DB);
+
+export const MATERIAL_CATEGORY_TO_DB = {
+  Силлабус: "syllabus",
+  Лекция: "lecture",
+  Лабораторная: "lab",
+} as const satisfies Record<MaterialCategory, string>;
+export const MATERIAL_CATEGORY_FROM_DB = invert(MATERIAL_CATEGORY_TO_DB);
+
+export const SUBMISSION_STATUS_TO_DB = {
+  "На проверке": "submitted",
+  Проверено: "graded",
+  "На доработке": "returned",
+} as const satisfies Record<SubmissionStatus, string>;
+export const SUBMISSION_STATUS_FROM_DB = invert(SUBMISSION_STATUS_TO_DB);
+
+export const DOCUMENT_TYPE_TO_DB = {
+  "Справка с места учебы": "enrollment_certificate",
+  Транскрипт: "transcript",
+} as const satisfies Record<DocumentType, string>;
+export const DOCUMENT_TYPE_FROM_DB = invert(DOCUMENT_TYPE_TO_DB);
+
+export const REQUEST_FORMAT_TO_DB = {
+  Электронный: "electronic",
+  Бумажный: "paper",
+} as const satisfies Record<DeanRequest["format"], string>;
+export const REQUEST_FORMAT_FROM_DB = invert(REQUEST_FORMAT_TO_DB);
+
+export const REQUEST_STATUS_TO_DB = {
+  "В обработке": "processing",
+  Готово: "ready",
+  Отклонено: "rejected",
+} as const satisfies Record<DeanRequest["status"], string>;
+export const REQUEST_STATUS_FROM_DB = invert(REQUEST_STATUS_TO_DB);
+
+export const ROOM_TYPE_TO_DB = {
+  Лекционная: "lecture",
+  "Компьютерный класс": "computer_lab",
+  Спортзал: "gym",
+} as const satisfies Record<RoomType, string>;
+export const ROOM_TYPE_FROM_DB = invert(ROOM_TYPE_TO_DB);
+
+/** «R-0987» ↔ 987 (dean_requests.id — bigint identity). */
+export const requestCode = (id: number) => `R-${String(id).padStart(4, "0")}`;
+export const requestNumber = (code: string) => Number(code.replace(/\D/g, ""));
+
+export const DELIVERY_STATUS_FROM_DB: Record<string, DeliveryStatus> = {
+  sent: "Отправлено",
+  delivered: "Доставлено",
+};
+
+// ---------- Строки таблиц (только читаемые колонки)
+
+export type GroupRow = {
+  id: string;
+  course: number;
+  program: string;
+  curator_id: string | null;
+  headman_id: string | null;
+};
+export type RoomRow = {
+  id: string;
+  name: string;
+  capacity: number;
+  building: string;
+  type: keyof typeof ROOM_TYPE_FROM_DB;
+};
+export type CurriculumRow = {
+  id: string;
+  group_id: string;
+  semester: number;
+  subject_id: string;
+  teacher_id: string | null;
+  hours: number;
+  credits: number;
+};
+export type SubjectRow = { id: string; name: string; credits: number };
+export type StudentRow = {
+  id: string;
+  full_name: string;
+  email: string;
+  group_id: string;
+  status: keyof typeof STUDENT_STATUS_FROM_DB;
+  iin: string | null;
+  archived_at: string | null;
+};
+export type TeacherRow = {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  department: string;
+  position: string;
+  status: keyof typeof TEACHER_STATUS_FROM_DB;
+  archived_at: string | null;
+};
+export type TeacherSubjectRow = { teacher_id: string; subject_id: string };
+export type LessonRow = {
+  id: string;
+  day: number;
+  slot: number;
+  group_id: string;
+  subject_id: string;
+  teacher_id: string;
+  room_id: string;
+  type: keyof typeof LESSON_TYPE_FROM_DB;
+};
+export type GradeRow = {
+  student_id: string;
+  subject_id: string;
+  rk1: number | null;
+  rk2: number | null;
+  exam: number | null;
+};
+export type AttendanceRow = {
+  lesson_id: string;
+  date: string;
+  student_id: string;
+  present: boolean;
+  score: number | null;
+  marked_at: string;
+};
+export type NotificationRow = {
+  id: string;
+  title: string;
+  message: string;
+  type: keyof typeof NOTIFICATION_TYPE_FROM_DB;
+  audience: "all_students" | "teachers" | "group";
+  group_id: string | null;
+  status: string;
+  created_at: string;
+};
+export type AuditRow = {
+  id: number;
+  action: "INSERT" | "UPDATE" | "DELETE" | "EXPORT" | "INVITE" | "IMPORT";
+  table_name: string;
+  record_id: string | null;
+  old_data: Record<string, unknown> | null;
+  new_data: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type MaterialRow = {
+  id: string;
+  teacher_id: string;
+  group_id: string | null;
+  subject_id: string | null;
+  assignment_id: string | null;
+  category: keyof typeof MATERIAL_CATEGORY_FROM_DB;
+  name: string;
+  storage_path: string;
+  size_bytes: number;
+  created_at: string;
+};
+export type AssignmentRow = {
+  id: string;
+  subject_id: string;
+  group_id: string;
+  teacher_id: string;
+  title: string;
+  deadline: string;
+};
+export type SubmissionRow = {
+  id: string;
+  assignment_id: string;
+  student_id: string;
+  file_name: string;
+  storage_path: string;
+  size_bytes: number;
+  status: keyof typeof SUBMISSION_STATUS_FROM_DB;
+  grade: number | null;
+  feedback: string | null;
+  submitted_at: string;
+};
+export type TestRow = {
+  id: string;
+  title: string;
+  subject_id: string;
+  group_id: string;
+  teacher_id: string;
+  time_limit_min: number;
+  status: "draft" | "active" | "finished";
+  started_at: string | null;
+  created_at: string;
+};
+export type TestQuestionRow = {
+  id: string;
+  test_id: string;
+  position: number;
+  text: string;
+  options: string[];
+};
+export type TestKeyRow = { question_id: string; correct_options: number[] };
+export type TestResultRow = {
+  id: string;
+  test_id: string;
+  student_id: string;
+  answers: Record<string, number[]> | null;
+  correct_count: number;
+  total: number;
+  score: number;
+  timed_out: boolean;
+  submitted_at: string;
+};
+export type DeanRequestRow = {
+  id: number;
+  student_id: string;
+  type: keyof typeof DOCUMENT_TYPE_FROM_DB;
+  purpose: string;
+  language: DeanRequest["language"];
+  format: keyof typeof REQUEST_FORMAT_FROM_DB;
+  status: keyof typeof REQUEST_STATUS_FROM_DB;
+  created_at: string;
+};
+
+export type Rows = {
+  groups: GroupRow[];
+  rooms: RoomRow[];
+  subjects: SubjectRow[];
+  curriculum: CurriculumRow[];
+  students: StudentRow[];
+  teachers: TeacherRow[];
+  teacherSubjects: TeacherSubjectRow[];
+  lessons: LessonRow[];
+  grades: GradeRow[];
+  attendance: AttendanceRow[];
+  notifications: NotificationRow[];
+  audit: AuditRow[];
+  materials: MaterialRow[];
+  assignments: AssignmentRow[];
+  submissions: SubmissionRow[];
+  tests: TestRow[];
+  testQuestions: TestQuestionRow[];
+  testKeys: TestKeyRow[];
+  testResults: TestResultRow[];
+  deanRequests: DeanRequestRow[];
+};
+
+// ---------- Колонки запросов (в одном месте с типами строк)
+
+export const COLUMNS = {
+  groups: "id, course, program, curator_id, headman_id",
+  rooms: "id, name, capacity, building, type",
+  subjects: "id, name, credits",
+  curriculum: "id, group_id, semester, subject_id, teacher_id, hours, credits",
+  students: "id, full_name, email, group_id, status, iin, archived_at",
+  teachers:
+    "id, full_name, email, phone, department, position, status, archived_at",
+  teacherSubjects: "teacher_id, subject_id",
+  lessons: "id, day, slot, group_id, subject_id, teacher_id, room_id, type",
+  grades: "student_id, subject_id, rk1, rk2, exam",
+  attendance: "lesson_id, date, student_id, present, score, marked_at",
+  notifications:
+    "id, title, message, type, audience, group_id, status, created_at",
+  audit: "id, action, table_name, record_id, old_data, new_data, created_at",
+  materials:
+    "id, teacher_id, group_id, subject_id, assignment_id, category, name, storage_path, size_bytes, created_at",
+  assignments: "id, subject_id, group_id, teacher_id, title, deadline",
+  submissions:
+    "id, assignment_id, student_id, file_name, storage_path, size_bytes, status, grade, feedback, submitted_at",
+  tests:
+    "id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at, created_at",
+  testQuestions: "id, test_id, position, text, options",
+  testKeys: "question_id, correct_options",
+  testResults:
+    "id, test_id, student_id, answers, correct_count, total, score, timed_out, submitted_at",
+  deanRequests:
+    "id, student_id, type, purpose, language, format, status, created_at",
+} as const satisfies Record<keyof Rows, string>;
+
+// ---------- Строки → приложение
+
+export const mapGroup = (r: GroupRow): Group => ({
+  id: r.id,
+  course: r.course,
+  program: r.program,
+  curatorId: r.curator_id,
+  headmanId: r.headman_id,
+});
+export const mapRoom = (r: RoomRow): Room => ({
+  id: r.id,
+  name: r.name,
+  capacity: r.capacity,
+  building: r.building,
+  type: ROOM_TYPE_FROM_DB[r.type],
+});
+export const mapCurriculum = (r: CurriculumRow): CurriculumItem => ({
+  id: r.id,
+  group: r.group_id,
+  semester: r.semester,
+  subjectId: r.subject_id,
+  teacherId: r.teacher_id,
+  hours: r.hours,
+  credits: r.credits,
+});
+export const mapSubject = (r: SubjectRow): Subject => ({ ...r });
+
+/** Курс студента берётся из группы (в таблице students его нет). */
+export function mapStudent(r: StudentRow, groups: Group[]): Student {
+  return {
+    id: r.id,
+    name: r.full_name,
+    email: r.email,
+    group: r.group_id,
+    course: groups.find((g) => g.id === r.group_id)?.course ?? 1,
+    status: STUDENT_STATUS_FROM_DB[r.status],
+    iin: r.iin,
+    archivedAt: r.archived_at,
+  };
+}
+
+export function mapTeacher(r: TeacherRow, links: TeacherSubjectRow[]): Teacher {
+  return {
+    id: r.id,
+    name: r.full_name,
+    email: r.email,
+    phone: r.phone ?? "",
+    department: r.department,
+    position: r.position,
+    subjectIds: links
+      .filter((l) => l.teacher_id === r.id)
+      .map((l) => l.subject_id),
+    status: TEACHER_STATUS_FROM_DB[r.status],
+    archivedAt: r.archived_at,
+  };
+}
+
+export const mapLesson = (r: LessonRow): Lesson => ({
+  id: r.id,
+  day: r.day,
+  slot: r.slot,
+  group: r.group_id,
+  subjectId: r.subject_id,
+  type: LESSON_TYPE_FROM_DB[r.type],
+  teacherId: r.teacher_id,
+  roomId: r.room_id,
+});
+
+export const mapGrade = (r: GradeRow): Grade => ({
+  studentId: r.student_id,
+  subjectId: r.subject_id,
+  rk1: r.rk1 ?? 0,
+  rk2: r.rk2 ?? 0,
+  exam: r.exam ?? 0,
+});
+
+export function mapAttendance(r: AttendanceRow): AttendanceRecord {
+  const record: AttendanceRecord = {
+    lessonId: r.lesson_id,
+    date: r.date,
+    studentId: r.student_id,
+    present: r.present,
+    markedAt: r.marked_at,
+  };
+  if (r.score !== null) record.score = r.score;
+  return record;
+}
+
+export function mapNotification(r: NotificationRow): Notification {
+  return {
+    id: r.id,
+    title: r.title,
+    message: r.message,
+    type: NOTIFICATION_TYPE_FROM_DB[r.type],
+    recipient:
+      r.audience === "group"
+        ? `group:${r.group_id}`
+        : r.audience === "teachers"
+          ? "teachers"
+          : "students",
+    createdAt: r.created_at,
+    status: DELIVERY_STATUS_FROM_DB[r.status] ?? "Отправлено",
+  };
+}
+
+/** Получатель приложения → колонки notifications. */
+export function recipientToDb(recipient: string) {
+  if (recipient.startsWith("group:"))
+    return { audience: "group" as const, group_id: recipient.slice(6) };
+  return {
+    audience:
+      recipient === "teachers"
+        ? ("teachers" as const)
+        : ("all_students" as const),
+    group_id: null,
+  };
+}
+
+export const mapMaterial = (r: MaterialRow): Material => ({
+  id: r.id,
+  teacherId: r.teacher_id,
+  group: r.group_id,
+  subjectId: r.subject_id,
+  assignmentId: r.assignment_id,
+  category: MATERIAL_CATEGORY_FROM_DB[r.category],
+  name: r.name,
+  storagePath: r.storage_path,
+  size: Number(r.size_bytes),
+  createdAt: r.created_at,
+});
+
+export const mapAssignment = (r: AssignmentRow): Assignment => ({
+  id: r.id,
+  subjectId: r.subject_id,
+  group: r.group_id,
+  teacherId: r.teacher_id,
+  title: r.title,
+  deadline: r.deadline,
+});
+
+export const mapSubmission = (r: SubmissionRow): Submission => ({
+  id: r.id,
+  assignmentId: r.assignment_id,
+  studentId: r.student_id,
+  fileName: r.file_name,
+  storagePath: r.storage_path,
+  size: Number(r.size_bytes),
+  status: SUBMISSION_STATUS_FROM_DB[r.status],
+  grade: r.grade,
+  feedback: r.feedback ?? "",
+  submittedAt: r.submitted_at,
+});
+
+/** Черновики не показываем: тест публикуется сразу активным. */
+export function mapTests(rows: TestRow[]): Test[] {
+  return rows
+    .filter((r) => r.status !== "draft")
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      subjectId: r.subject_id,
+      group: r.group_id,
+      teacherId: r.teacher_id,
+      timeLimit: r.time_limit_min,
+      status: r.status === "active" ? "Активен" : "Завершен",
+      startedAt: r.started_at ?? r.created_at,
+    }));
+}
+
+export const mapTestQuestion = (r: TestQuestionRow): TestQuestion => ({
+  id: r.id,
+  testId: r.test_id,
+  position: r.position,
+  text: r.text,
+  options: r.options,
+});
+
+export const mapTestKey = (r: TestKeyRow): TestKey => ({
+  questionId: r.question_id,
+  correct: r.correct_options,
+});
+
+export const mapTestResult = (r: TestResultRow): TestResult => ({
+  id: r.id,
+  testId: r.test_id,
+  studentId: r.student_id,
+  answers: r.answers ?? {},
+  correct: r.correct_count,
+  total: r.total,
+  score: r.score,
+  timedOut: r.timed_out,
+  submittedAt: r.submitted_at,
+});
+
+export const mapDeanRequest = (r: DeanRequestRow): DeanRequest => ({
+  id: requestCode(Number(r.id)),
+  studentId: r.student_id,
+  type: DOCUMENT_TYPE_FROM_DB[r.type],
+  purpose: r.purpose,
+  language: r.language,
+  format: REQUEST_FORMAT_FROM_DB[r.format],
+  status: REQUEST_STATUS_FROM_DB[r.status],
+  createdAt: r.created_at,
+});
+
+// ---------- audit_log → «Последние действия»
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Человекочитаемый текст записи аудита; null — не показывать в ленте. */
+export function activityText(r: AuditRow, subjects: Subject[]): string | null {
+  const row = r.new_data ?? r.old_data ?? {};
+  if (r.action === "INVITE") {
+    const who = `${str(row.full_name)} (${str(row.email)})`;
+    switch (row.status) {
+      case "sent":
+        return `Приглашение отправлено: ${who}`;
+      case "resent":
+        return `Приглашение отправлено повторно: ${who}`;
+      case "active":
+        return `Аккаунт привязан: ${who}`;
+      default:
+        return `Приглашение не отправлено: ${who}`;
+    }
+  }
+  if (r.action === "IMPORT") {
+    if (r.table_name !== "students" && r.table_name !== "teachers") return null;
+    const skipped = Number(row.skipped) || 0;
+    return `Импорт из Excel: добавлено ${peopleLabel(r.table_name, Number(row.added) || 0)}${
+      skipped ? `, пропущено ${skipped}` : ""
+    }`;
+  }
+  if (r.action === "EXPORT") {
+    const count = Number(row.count) || 0;
+    return r.table_name === "students" || r.table_name === "teachers"
+      ? `Выгрузка в Excel: ${peopleLabel(r.table_name, count)}`
+      : null;
+  }
+  const verb = { INSERT: "добавлен", UPDATE: "изменён", DELETE: "удалён" }[
+    r.action
+  ];
+  // Что именно поменялось в UPDATE — архив, перевод, статус, кафедра
+  const was = r.old_data ?? {};
+  const changed = (key: string) =>
+    r.action === "UPDATE" && was[key] !== row[key];
+  switch (r.table_name) {
+    case "students": {
+      const who = `Студент ${str(row.full_name)}`;
+      if (changed("archived_at"))
+        return row.archived_at
+          ? `${who} перенесён в архив`
+          : `${who} восстановлен из архива`;
+      if (changed("group_id")) return `${who} переведён в ${str(row.group_id)}`;
+      if (changed("status"))
+        return `${who}: статус «${STUDENT_STATUS_FROM_DB[str(row.status) as keyof typeof STUDENT_STATUS_FROM_DB] ?? str(row.status)}»`;
+      return `${who} (${str(row.group_id)}) ${verb}`;
+    }
+    case "teachers": {
+      const who = `Преподаватель ${str(row.full_name)}`;
+      if (changed("archived_at"))
+        return row.archived_at
+          ? `${who} перенесён в архив`
+          : `${who} восстановлен из архива`;
+      if (changed("status"))
+        return `${who}: статус «${TEACHER_STATUS_FROM_DB[str(row.status) as keyof typeof TEACHER_STATUS_FROM_DB] ?? str(row.status)}»`;
+      if (changed("department"))
+        return `${who}: кафедра «${str(row.department)}»`;
+      return `${who} ${verb}`;
+    }
+    case "lessons": {
+      const subject =
+        subjects.find((s) => s.id === row.subject_id)?.name ??
+        str(row.subject_id);
+      const what = {
+        INSERT: "добавлено",
+        UPDATE: "изменено",
+        DELETE: "удалено",
+      }[r.action];
+      return `Занятие ${str(row.group_id)} · ${subject} ${what}`;
+    }
+    case "grades":
+      return `Оценки ${str(row.student_id)} изменены`;
+    case "groups":
+      return `Группа ${str(row.id)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
+    case "rooms":
+      return `Аудитория ${str(row.name)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
+    case "curriculum": {
+      const subject =
+        subjects.find((s) => s.id === row.subject_id)?.name ??
+        str(row.subject_id);
+      return `Учебный план ${str(row.group_id)} · ${subject} ${verb}`;
+    }
+    case "profiles":
+      return r.action === "INSERT"
+        ? `Новый пользователь ${str(row.email)}`
+        : null;
+    default:
+      return null;
+  }
+}
+
+export function mapActivity(
+  rows: AuditRow[],
+  subjects: Subject[],
+): ActivityEntry[] {
+  return rows.flatMap((r) => {
+    const text = activityText(r, subjects);
+    return text ? [{ id: String(r.id), text, at: r.created_at }] : [];
+  });
+}
+
+// ---------- Все строки → Database
+
+const byRu = (a: string, b: string) => a.localeCompare(b, "ru");
+
+export function mapDatabase(rows: Rows): Database {
+  const groups = rows.groups.map(mapGroup);
+  const subjects = rows.subjects
+    .map(mapSubject)
+    .sort((a, b) => byRu(a.name, b.name));
+  return {
+    version: DATA_VERSION,
+    groups,
+    rooms: rows.rooms.map(mapRoom),
+    subjects,
+    curriculum: rows.curriculum.map(mapCurriculum),
+    students: rows.students.map((r) => mapStudent(r, groups)),
+    teachers: rows.teachers.map((r) => mapTeacher(r, rows.teacherSubjects)),
+    lessons: rows.lessons.map(mapLesson),
+    // Строка без единой оценки (все null) — оценок ещё нет, а не «0 баллов»
+    grades: rows.grades
+      .filter((r) => r.rk1 !== null || r.rk2 !== null || r.exam !== null)
+      .map(mapGrade),
+    attendance: rows.attendance.map(mapAttendance),
+    notifications: rows.notifications.map(mapNotification),
+    activity: mapActivity(rows.audit, subjects),
+    materials: rows.materials.map(mapMaterial),
+    assignments: rows.assignments.map(mapAssignment),
+    submissions: rows.submissions.map(mapSubmission),
+    tests: mapTests(rows.tests),
+    testQuestions: rows.testQuestions.map(mapTestQuestion),
+    testKeys: rows.testKeys.map(mapTestKey),
+    testResults: rows.testResults.map(mapTestResult),
+    deanRequests: rows.deanRequests.map(mapDeanRequest),
+  };
+}

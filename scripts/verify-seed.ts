@@ -1,0 +1,994 @@
+/**
+ * Проверка seed.sql: применяет миграции + seed к Postgres в памяти (PGlite)
+ * и сверяет итоги, посчитанные базой, с тем, что считает приложение.
+ * Плюс сценарии кабинетов под ролями (RLS): привязка учётных записей,
+ * отметка преподавателя видна студенту, тесты, политики Storage.
+ *
+ *   npm run db:verify-seed
+ *
+ * PGlite — dev-зависимость только для этой проверки; настоящий Supabase не нужен.
+ */
+import { PGlite } from "@electric-sql/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  attendancePercent,
+  computeGpa,
+  finalScore,
+  GRADE_SCALE,
+  addDays,
+  isoDate,
+  lessonConflictDetails,
+  studentAttendance,
+  studentResults,
+  weekdayIndex,
+  type Lesson,
+  type LessonInput,
+  type Notification,
+} from "../lib/data";
+import { assignIds, parseTable, validateStudents } from "../lib/data/import";
+import { createSeed } from "../lib/data/seed";
+import { buildWorkbook, readXlsx } from "../lib/xlsx";
+import { demoUuid } from "../lib/data/seed-modules";
+import {
+  COLUMNS,
+  mapActivity,
+  mapCurriculum,
+  mapDatabase,
+  mapGroup,
+  mapRoom,
+  type Rows,
+} from "../lib/data/supabase-map";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "supabase");
+const results: string[] = [];
+let failed = 0;
+function check(name: string, ok: boolean, extra = "") {
+  if (!ok) failed++;
+  results.push(
+    `${ok ? "PASS" : "FAIL"}  ${name}${extra ? `  — ${extra}` : ""}`,
+  );
+}
+
+async function main() {
+  const pg = new PGlite();
+  // Окружение Supabase: схема auth, auth.uid(), роли
+  await pg.exec(`
+  create schema auth;
+  create table auth.users (
+    id uuid primary key, email text, raw_user_meta_data jsonb default '{}',
+    email_confirmed_at timestamptz
+  );
+  create function auth.uid() returns uuid language sql stable
+    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create role anon nologin;
+  create role authenticated nologin;
+  grant usage on schema public, auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+
+  -- Storage и Realtime (как в Supabase, в минимальном объёме)
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean default false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id), name text not null,
+    owner uuid, created_at timestamptz default now()
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[]
+    language sql immutable
+    as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
+  grant execute on function storage.foldername(text) to authenticated;
+  create publication supabase_realtime;
+`);
+  for (const file of readdirSync(join(root, "migrations")).sort()) {
+    await pg.exec(readFileSync(join(root, "migrations", file), "utf8"));
+  }
+  await pg.exec(
+    `grant select, insert, update, delete on all tables in schema public to anon, authenticated;`,
+  );
+
+  const seedSql = readFileSync(join(root, "seed.sql"), "utf8");
+  await pg.exec(seedSql);
+  check("seed.sql применяется к чистой базе после миграций", true);
+
+  const app = createSeed();
+  const one = async <T>(sql: string) => (await pg.query<T>(sql)).rows[0];
+
+  // 1. Объёмы совпадают с приложением
+  const counts = await one<Record<string, number>>(`
+  select (select count(*) from public.groups)::int as groups,
+         (select count(*) from public.teachers)::int as teachers,
+         (select count(*) from public.students)::int as students,
+         (select count(*) from public.lessons)::int as lessons,
+         (select count(*) from public.grades)::int as grades,
+         (select count(*) from public.attendance)::int as attendance`);
+  check(
+    "объёмы совпадают с приложением",
+    counts.groups === app.groups.length &&
+      counts.teachers === app.teachers.length &&
+      counts.students === app.students.length &&
+      counts.lessons === app.lessons.length &&
+      counts.grades === app.grades.length &&
+      counts.attendance === app.attendance.length,
+    JSON.stringify(counts),
+  );
+
+  // 2. Итог по каждой оценке: generated column в БД = finalScore() в приложении
+  const dbFinals = (
+    await pg.query<{ student_id: string; subject_id: string; final: number }>(
+      "select student_id, subject_id, final from public.grades",
+    )
+  ).rows;
+  const mismatch = dbFinals.filter((r) => {
+    const g = app.grades.find(
+      (x) => x.studentId === r.student_id && x.subjectId === r.subject_id,
+    )!;
+    return finalScore(g) !== r.final;
+  });
+  check(
+    `итоговые баллы БД = finalScore() (${dbFinals.length} оценок)`,
+    mismatch.length === 0,
+    mismatch
+      .slice(0, 3)
+      .map((m) => m.student_id + "×" + m.subject_id)
+      .join(", "),
+  );
+
+  // 3. GPA Данияра, посчитанный SQL по той же шкале GRADE_SCALE
+  const scaleCase = `case ${GRADE_SCALE.map((r) => `when g.final >= ${r.min} then ${r.points}`).join(" ")} end`;
+  const gpa = await one<{ gpa: string }>(`
+  select round(sum((${scaleCase}) * s.credits) / sum(s.credits), 2)::text as gpa
+  from public.grades g join public.subjects s on s.id = g.subject_id
+  where g.student_id = 'ST-24002'`);
+  const appGpa = computeGpa(studentResults(app, "ST-24002")).toFixed(2);
+  check(
+    "GPA Данияра в БД = в приложении",
+    gpa.gpa === appGpa,
+    `БД ${gpa.gpa}, приложение ${appGpa}`,
+  );
+
+  // 4. Посещаемость Данияра
+  const att = await one<{ attended: number; total: number }>(`
+  select count(*) filter (where present)::int as attended, count(*)::int as total
+  from public.attendance where student_id = 'ST-24002'`);
+  check(
+    "посещаемость Данияра в БД = в приложении (92%)",
+    attendancePercent(att.attended, att.total) === 92,
+    `${att.attended}/${att.total}`,
+  );
+
+  // Аудит — до того, как тест сам начнёт менять данные
+  const audit = await one<{ n: number }>(
+    "select count(*)::int as n from public.audit_log where actor_id is null and table_name <> 'profiles'",
+  );
+  check("seed не оставляет записей в audit_log", audit.n === 0, `${audit.n}`);
+
+  // 4б. Supabase-реализация DataApi читает базу теми же колонками (COLUMNS)
+  // и должна получить то же, что приложение видит в localStorage
+  const rows = Object.fromEntries(
+    await Promise.all(
+      (Object.keys(COLUMNS) as (keyof Rows)[])
+        .filter((k) => k !== "audit")
+        .map(async (k) => {
+          const table =
+            {
+              teacherSubjects: "teacher_subjects",
+              testQuestions: "test_questions",
+              testKeys: "test_question_keys",
+              testResults: "test_results",
+              deanRequests: "dean_requests",
+            }[k as string] ?? k;
+          const res = await pg.query(
+            `select ${COLUMNS[k]} from public.${table}`,
+          );
+          // PGlite отдаёт date/timestamptz как Date, PostgREST — строками
+          const list = res.rows.map((r) =>
+            Object.fromEntries(
+              Object.entries(r as object).map(([key, v]) => [
+                key,
+                v instanceof Date
+                  ? key === "date"
+                    ? v.toISOString().slice(0, 10)
+                    : v.toISOString()
+                  : v,
+              ]),
+            ),
+          );
+          return [k, list];
+        }),
+    ),
+  ) as unknown as Rows;
+  rows.audit = [];
+  const mapped = mapDatabase(rows);
+  const byId = <T extends { id: string }>(list: T[]) =>
+    JSON.stringify([...list].sort((a, b) => a.id.localeCompare(b.id)));
+  const diffStudents = app.students.filter((s) => {
+    const m = mapped.students.find((x) => x.id === s.id);
+    return JSON.stringify(m) !== JSON.stringify(s);
+  });
+  check(
+    "маппинг: студенты из БД = студенты приложения",
+    diffStudents.length === 0,
+    diffStudents.map((s) => s.id).join(", "),
+  );
+  check(
+    "маппинг: преподаватели, группы, аудитории, дисциплины совпадают",
+    byId(mapped.teachers) === byId(app.teachers) &&
+      byId(mapped.groups) === byId(app.groups) &&
+      byId(mapped.rooms) === byId(app.rooms) &&
+      byId(mapped.subjects) === byId(app.subjects),
+  );
+  const lessonKey = (l: Omit<Lesson, "id">) =>
+    [l.day, l.slot, l.group, l.subjectId, l.teacherId, l.roomId, l.type].join(
+      "|",
+    );
+  check(
+    "маппинг: расписание совпадает (кроме id → uuid)",
+    JSON.stringify(mapped.lessons.map(lessonKey).sort()) ===
+      JSON.stringify(app.lessons.map(lessonKey).sort()),
+  );
+  const mappedGpa = computeGpa(studentResults(mapped, "ST-24002")).toFixed(2);
+  const mappedAtt = studentAttendance(mapped, "ST-24002");
+  check(
+    "маппинг: GPA и посещаемость Данияра по данным из БД",
+    mappedGpa === appGpa && mappedAtt.attended === 63 && mappedAtt.total === 68,
+    `GPA ${mappedGpa}, ${mappedAtt.attended}/${mappedAtt.total}`,
+  );
+  const notifKey = (n: Notification) =>
+    [n.title, n.type, n.recipient, n.status, Date.parse(n.createdAt)].join("|");
+  check(
+    "маппинг: история рассылок совпадает",
+    JSON.stringify(mapped.notifications.map(notifKey).sort()) ===
+      JSON.stringify(app.notifications.map(notifKey).sort()),
+    `${mapped.notifications.length} рассылок`,
+  );
+
+  // 5. Один и тот же человек у преподавателя и в админке — проверяем через RLS
+  const teacherUid = "00000000-0000-0000-0000-000000000001";
+  await pg.exec(`
+  insert into auth.users (id, email) values ('${teacherUid}', 'b.sarsenbaev@blk.edu');
+  update public.profiles set role = 'teacher' where id = '${teacherUid}';
+  update public.teachers set profile_id = '${teacherUid}' where id = 'T-001';
+  select set_config('request.jwt.claim.sub', '${teacherUid}', false);
+  set role authenticated;
+`);
+  const visible = (
+    await pg.query<{ id: string }>("select id from public.students order by id")
+  ).rows.map((r) => r.id);
+  await pg.exec("reset role");
+  // Все студенты групп из общего списка, включая отчисленных: их карточки и оценки
+  // остаются в истории группы (в журнал они не попадают — там только активные)
+  const expected = app.students
+    .filter((st) => st.group === "CS-2401" || st.group === "SE-2402")
+    .map((st) => st.id)
+    .sort();
+  check(
+    "преподаватель T-001 через RLS видит ровно студентов своих групп из общего списка",
+    JSON.stringify(visible) === JSON.stringify(expected),
+    `${visible.length} студентов`,
+  );
+
+  // 6. Служебное
+  try {
+    await pg.exec(seedSql);
+    check("повторный запуск seed на непустой базе блокируется", false);
+  } catch (e) {
+    // seed.sql упал внутри своей транзакции — закрываем её
+    await pg.exec("rollback");
+    check(
+      "повторный запуск seed на непустой базе блокируется",
+      /пустую базу/.test(String(e)),
+    );
+  }
+
+  // 7. Модули кабинетов: объёмы и маппинг
+  const moduleCounts = async () =>
+    one<Record<string, number>>(`
+    select (select count(*) from public.materials)::int as materials,
+           (select count(*) from public.assignments)::int as assignments,
+           (select count(*) from public.submissions)::int as submissions,
+           (select count(*) from public.tests)::int as tests,
+           (select count(*) from public.test_questions)::int as "testQuestions",
+           (select count(*) from public.test_results)::int as "testResults",
+           (select count(*) from public.dean_requests)::int as "deanRequests",
+           (select count(*) from public.notifications)::int as notifications`);
+  const expectedModules = {
+    materials: app.materials.length,
+    assignments: app.assignments.length,
+    submissions: app.submissions.length,
+    tests: app.tests.length,
+    testQuestions: app.testQuestions.length,
+    testResults: app.testResults.length,
+    deanRequests: app.deanRequests.length,
+    notifications: app.notifications.length,
+  };
+  const seeded = await moduleCounts();
+  check(
+    "кабинеты: объёмы модулей совпадают с приложением",
+    JSON.stringify(seeded) === JSON.stringify(expectedModules),
+    JSON.stringify(seeded),
+  );
+
+  // Время — по моменту, ключи объектов — по алфавиту (jsonb их сортирует)
+  const stable = (v: unknown): string =>
+    JSON.stringify(v, (_, x) =>
+      typeof x === "string" && /^\d{4}-\d\d-\d\dT/.test(x)
+        ? Date.parse(x)
+        : x && typeof x === "object" && !Array.isArray(x)
+          ? Object.fromEntries(
+              Object.entries(x).sort(([a], [b]) => a.localeCompare(b)),
+            )
+          : x,
+    );
+  const same = <T extends { id: string }>(a: T[], b: T[]) =>
+    stable([...a].sort((x, y) => x.id.localeCompare(y.id))) ===
+    stable([...b].sort((x, y) => x.id.localeCompare(y.id)));
+  const keyOf = (k: { questionId: string }) => k.questionId;
+  check(
+    "маппинг: материалы, задания, сдачи, тесты, вопросы, результаты, справки",
+    same(mapped.materials, app.materials) &&
+      same(mapped.assignments, app.assignments) &&
+      same(mapped.submissions, app.submissions) &&
+      same(mapped.tests, app.tests) &&
+      same(mapped.testQuestions, app.testQuestions) &&
+      same(mapped.testResults, app.testResults) &&
+      same(mapped.deanRequests, app.deanRequests) &&
+      stable(mapped.testKeys.map(keyOf).sort()) ===
+        stable(app.testKeys.map(keyOf).sort()),
+  );
+
+  // 8. seed_modules.sql — для базы, залитой прежним seed.sql (без модулей)
+  await pg.exec(`
+    delete from public.test_results; delete from public.test_question_keys;
+    delete from public.test_questions; delete from public.tests;
+    delete from public.submissions; delete from public.assignments;
+    delete from public.materials; delete from public.dean_requests;
+    delete from public.notifications;`);
+  const modulesSql = readFileSync(join(root, "seed_modules.sql"), "utf8");
+  await pg.exec(modulesSql);
+  check(
+    "seed_modules.sql дополняет базу со старым seed теми же данными",
+    JSON.stringify(await moduleCounts()) === JSON.stringify(expectedModules),
+  );
+  try {
+    await pg.exec(modulesSql);
+    check("повторный seed_modules.sql блокируется", false);
+  } catch (e) {
+    await pg.exec("rollback");
+    check(
+      "повторный seed_modules.sql блокируется",
+      /уже заполнены/.test(String(e)),
+    );
+  }
+
+  // 9. Сценарии кабинетов под ролями
+  async function asUser<T>(uid: string, sql: string) {
+    await pg.exec(
+      `select set_config('request.jwt.claim.sub', '${uid}', false); set role authenticated;`,
+    );
+    try {
+      // exec — чтобы можно было передать несколько команд; строки последней
+      const out = await pg.exec(sql);
+      return (out.at(-1)?.rows ?? []) as T[];
+    } finally {
+      await pg.exec(
+        "reset role; select set_config('request.jwt.claim.sub', '', false);",
+      );
+    }
+  }
+  async function denied(uid: string, sql: string) {
+    try {
+      await asUser(uid, sql);
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
+  // Дальше — как сервис Auth (без пользователя), пока не задано asUser()
+  await pg.exec("select set_config('request.jwt.claim.sub', '', false)");
+
+  // Привязка по email: только после подтверждения
+  const studentUid = "00000000-0000-0000-0000-000000000002";
+  const bekovaUid = "00000000-0000-0000-0000-000000000003";
+  await pg.exec(
+    `insert into auth.users (id, email) values ('${studentUid}', 'D.Seitkazy@blk.edu')`,
+  );
+  const before = await one<{ profile_id: string | null }>(
+    "select profile_id from public.students where id = 'ST-24002'",
+  );
+  await pg.exec(
+    `update auth.users set email_confirmed_at = now() where id = '${studentUid}'`,
+  );
+  await pg.exec(
+    `insert into auth.users (id, email, email_confirmed_at) values ('${bekovaUid}', 'a.bekova@blk.edu', now())`,
+  );
+  const linked = await one<{ s: string; t: string; sr: string; tr: string }>(`
+    select (select profile_id::text from public.students where id = 'ST-24002') as s,
+           (select profile_id::text from public.teachers where id = 'T-007') as t,
+           (select role::text from public.profiles where id = '${studentUid}') as sr,
+           (select role::text from public.profiles where id = '${bekovaUid}') as tr`);
+  check(
+    "учётная запись привязывается по email только после подтверждения",
+    before.profile_id === null &&
+      linked.s === studentUid &&
+      linked.sr === "student" &&
+      linked.t === bekovaUid &&
+      linked.tr === "teacher",
+    `студент ${linked.sr}, Бекова ${linked.tr}`,
+  );
+  check(
+    "link_person нельзя вызвать как RPC",
+    await denied(
+      studentUid,
+      `select public.link_person('${studentUid}', 'b.sarsenbaev@blk.edu')`,
+    ),
+  );
+
+  // Отметка преподавателя сразу видна студенту (то же чтение, что у Realtime)
+  const lessonT1 = app.lessons.filter(
+    (l) => l.teacherId === "T-001" && l.group === "CS-2401",
+  );
+  let markDate = "";
+  let markLesson = "";
+  for (let back = 0; back < 7 && !markDate; back++) {
+    const d = addDays(new Date(), -back);
+    const l = lessonT1.find((x) => x.day === weekdayIndex(d));
+    if (l) {
+      markDate = isoDate(d);
+      markLesson = l.id.startsWith("L-")
+        ? `10000000-0000-4000-8000-${l.id.replace(/\D/g, "").padStart(12, "0")}`
+        : l.id;
+    }
+  }
+  await asUser(
+    teacherUid,
+    `delete from public.attendance where lesson_id = '${markLesson}' and date = '${markDate}';
+     insert into public.attendance (lesson_id, date, student_id, present, score, marked_by)
+     values ('${markLesson}', '${markDate}', 'ST-24002', true, 87, '${teacherUid}')`,
+  );
+  const seen = await asUser<{ present: boolean; score: number }>(
+    studentUid,
+    `select present, score from public.attendance
+     where lesson_id = '${markLesson}' and date = '${markDate}' and student_id = 'ST-24002'`,
+  );
+  const foreign = await asUser<{ n: number }>(
+    studentUid,
+    "select count(*)::int as n from public.attendance where student_id <> 'ST-24002'",
+  );
+  check(
+    "отметка и оценка преподавателя видны студенту, чужие отметки — нет",
+    seen[0]?.present === true && seen[0]?.score === 87 && foreign[0].n === 0,
+    `${markDate}: ${JSON.stringify(seen[0])}`,
+  );
+
+  // Проверка работы преподавателем → оценка у студента; подделать её нельзя
+  const lab3 = demoUuid(3, 1);
+  const reviewed = await asUser(
+    teacherUid,
+    `update public.submissions set status = 'graded', grade = 91, feedback = 'Хорошо',
+       reviewed_by = '${teacherUid}', reviewed_at = now()
+     where assignment_id = '${lab3}' and student_id = 'ST-24002' returning id`,
+  );
+  await asUser(
+    studentUid,
+    `update public.submissions set grade = 100
+     where assignment_id = '${lab3}' and student_id = 'ST-24002'`,
+  ).catch(() => {});
+  const graded = await asUser<{ status: string; grade: number }>(
+    studentUid,
+    `select status, grade from public.submissions
+     where assignment_id = '${lab3}' and student_id = 'ST-24002'`,
+  );
+  check(
+    "оценка за работу видна студенту, изменить её студент не может",
+    reviewed.length === 1 &&
+      graded[0]?.status === "graded" &&
+      graded[0]?.grade === 91,
+    JSON.stringify(graded[0]),
+  );
+
+  // Тест: ключи скрыты до сдачи, балл считает сервер
+  const philosophy = app.tests.find((t) => t.subjectId === "philosophy")!;
+  const reviewBefore = await asUser(
+    studentUid,
+    `select * from public.test_review('${philosophy.id}')`,
+  );
+  const keysDirect = await asUser<{ n: number }>(
+    studentUid,
+    "select count(*)::int as n from public.test_question_keys",
+  );
+  const allRight = Object.fromEntries(
+    app.testQuestions
+      .filter((q) => q.testId === philosophy.id)
+      .map((q) => [
+        q.id,
+        app.testKeys.find((k) => k.questionId === q.id)!.correct,
+      ]),
+  );
+  const submitted = await asUser<{ score: number; correct_count: number }>(
+    studentUid,
+    `select score, correct_count from public.submit_test('${philosophy.id}', '${JSON.stringify(allRight)}'::jsonb, false)`,
+  );
+  const reviewAfter = await asUser(
+    studentUid,
+    `select * from public.test_review('${philosophy.id}')`,
+  );
+  check(
+    "тест: ключи недоступны до сдачи, балл считает сервер, разбор — после",
+    reviewBefore.length === 0 &&
+      keysDirect[0].n === 0 &&
+      submitted[0]?.score === 100 &&
+      reviewAfter.length === Object.keys(allRight).length,
+    `до ${reviewBefore.length}, после ${reviewAfter.length}, балл ${submitted[0]?.score}`,
+  );
+  check(
+    "тест нельзя сдать повторно",
+    await denied(
+      studentUid,
+      `select public.submit_test('${philosophy.id}', '{}'::jsonb, false)`,
+    ),
+  );
+
+  const questionsJson = JSON.stringify([
+    { text: "2 + 2?", options: ["3", "4"], correct: [1] },
+  ]);
+  const published = await asUser<{ id: string }>(
+    teacherUid,
+    `select public.publish_test('Квиз', 'algo', 'SE-2402', 10::smallint, '${questionsJson}'::jsonb) as id`,
+  );
+  const publishedRows = await one<{ status: string; q: number; k: number }>(`
+    select t.status::text as status,
+           (select count(*)::int from public.test_questions where test_id = t.id) as q,
+           (select count(*)::int from public.test_question_keys k
+              join public.test_questions q on q.id = k.question_id where q.test_id = t.id) as k
+    from public.tests t where t.id = '${published[0].id}'`);
+  check(
+    "publish_test: тест, вопросы и ключи одной транзакцией",
+    publishedRows.status === "active" &&
+      publishedRows.q === 1 &&
+      publishedRows.k === 1,
+  );
+  check(
+    "publish_test: чужую дисциплину опубликовать нельзя",
+    await denied(
+      teacherUid,
+      `select public.publish_test('X', 'philosophy', 'CS-2401', 10::smallint, '${questionsJson}'::jsonb)`,
+    ),
+  );
+
+  // Storage: папки по ролям
+  await pg.exec(
+    "insert into storage.buckets (id, name) values ('materials', 'materials'), ('submissions', 'submissions') on conflict do nothing",
+  );
+  const lab4 = demoUuid(3, 3);
+  const recursion = demoUuid(3, 2);
+  const ownPath = `${lab4}/ST-24002/solution.py`;
+  const uploadOwn = !(await denied(
+    studentUid,
+    `insert into storage.objects (bucket_id, name) values ('submissions', '${ownPath}')`,
+  ));
+  const uploadForeign = await denied(
+    studentUid,
+    `insert into storage.objects (bucket_id, name) values ('submissions', '${lab4}/ST-24001/x.py')`,
+  );
+  const uploadOtherGroup = await denied(
+    studentUid,
+    `insert into storage.objects (bucket_id, name) values ('submissions', '${recursion}/ST-24002/x.py')`,
+  );
+  const teacherSees = async () =>
+    (
+      await asUser<{ n: number }>(
+        teacherUid,
+        `select count(*)::int as n from storage.objects where name = '${ownPath}'`,
+      )
+    )[0].n;
+  const beforeSubmission = await teacherSees();
+  await asUser(
+    studentUid,
+    `insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes)
+     values ('${lab4}', 'ST-24002', 'solution.py', '${ownPath}', 120)`,
+  );
+  const afterSubmission = await teacherSees();
+  check(
+    "Storage: студент грузит только в свою папку своего задания; преподаватель видит файл после сдачи",
+    uploadOwn &&
+      uploadForeign &&
+      uploadOtherGroup &&
+      beforeSubmission === 0 &&
+      afterSubmission === 1,
+    `своя ${uploadOwn}, чужая запрещена ${uploadForeign}, другая группа запрещена ${uploadOtherGroup}, преподаватель ${beforeSubmission}→${afterSubmission}`,
+  );
+
+  const materialPath = "T-001/lecture.pdf";
+  const materialOwn = !(await denied(
+    teacherUid,
+    `insert into storage.objects (bucket_id, name) values ('materials', '${materialPath}')`,
+  ));
+  const materialForeign = await denied(
+    teacherUid,
+    `insert into storage.objects (bucket_id, name) values ('materials', 'T-002/x.pdf')`,
+  );
+  const studentSees = async () =>
+    (
+      await asUser<{ n: number }>(
+        studentUid,
+        `select count(*)::int as n from storage.objects where name = '${materialPath}'`,
+      )
+    )[0].n;
+  const hiddenBefore = await studentSees();
+  await asUser(
+    teacherUid,
+    `insert into public.materials (teacher_id, group_id, category, name, storage_path, size_bytes)
+     values ('T-001', 'CS-2401', 'lecture', 'Лекция.pdf', '${materialPath}', 1000)`,
+  );
+  check(
+    "Storage: материалы — в папку преподавателя; студент видит файл своей группы",
+    materialOwn &&
+      materialForeign &&
+      hiddenBefore === 0 &&
+      (await studentSees()) === 1,
+  );
+
+  // Материал к заданию: группа и дисциплина — из задания, чужое задание нельзя
+  const attached = await asUser<{ group_id: string; subject_id: string }>(
+    teacherUid,
+    `insert into public.materials (teacher_id, assignment_id, category, name, storage_path, size_bytes)
+     values ('T-001', '${lab4}', 'lab', 'ТЗ_Лаб_04.pdf', 'T-001/tz4.pdf', 500)
+     returning group_id, subject_id`,
+  );
+  const studentSeesTz = await asUser<{ n: number }>(
+    studentUid,
+    `select count(*)::int as n from public.materials where assignment_id = '${lab4}'`,
+  );
+  check(
+    "материал к заданию: группа и дисциплина из задания, студент видит ТЗ, чужое задание — нельзя",
+    attached[0]?.group_id === "CS-2401" &&
+      attached[0]?.subject_id === "algo" &&
+      studentSeesTz[0].n === 1 &&
+      (await denied(
+        teacherUid,
+        `insert into public.materials (teacher_id, assignment_id, category, name, storage_path, size_bytes)
+         values ('T-001', '${demoUuid(3, 4)}', 'lab', 'x.pdf', 'T-001/x.pdf', 1)`,
+      )),
+    JSON.stringify(attached[0]),
+  );
+
+  // Деканат
+  const request = !(await denied(
+    studentUid,
+    `insert into public.dean_requests (student_id, type, purpose, language, format)
+     values ('ST-24002', 'transcript', 'Стажировка', 'en', 'electronic')`,
+  ));
+  const forgedReady = await denied(
+    studentUid,
+    `insert into public.dean_requests (student_id, type, purpose, language, format, status)
+     values ('ST-24002', 'transcript', 'X', 'en', 'electronic', 'ready')`,
+  );
+  const nextId = await one<{ id: number }>(
+    "select max(id)::int as id from public.dean_requests",
+  );
+  check(
+    "деканат: студент подаёт заявку, но не может сам сделать её готовой",
+    request && forgedReady && nextId.id === 1052,
+    `новая заявка R-${nextId.id}`,
+  );
+
+  // Справочники админки: учебный план, старосты, кураторы
+  const planRows = (
+    await pg.query(`select ${COLUMNS.curriculum} from public.curriculum`)
+  ).rows as Rows["curriculum"];
+  check(
+    "маппинг: учебный план из БД = учебный план приложения",
+    same(planRows.map(mapCurriculum), app.curriculum),
+    `${planRows.length} строк`,
+  );
+  let wrongHeadman = false;
+  try {
+    await pg.exec(
+      "update public.groups set headman_id = 'ST-24004' where id = 'CS-2401'",
+    );
+  } catch {
+    wrongHeadman = true;
+  }
+  await pg.exec(
+    "update public.students set group_id = 'CS-2402' where id = 'ST-24001'",
+  );
+  const moved = await one<{ h: string | null }>(
+    "select headman_id as h from public.groups where id = 'CS-2401'",
+  );
+  await pg.exec(`
+    update public.students set group_id = 'CS-2401' where id = 'ST-24001';
+    update public.groups set headman_id = 'ST-24001' where id = 'CS-2401';`);
+  const teacherEdit = await asUser<{ id: string }>(
+    teacherUid,
+    "update public.groups set program = 'X' where id = 'CS-2401' returning id",
+  );
+  check(
+    "группы: староста только из своей группы, перевод снимает старосту, преподаватель не правит группы",
+    wrongHeadman && moved.h === null && teacherEdit.length === 0,
+  );
+  await pg.exec(`
+    update public.groups set curator_id = null, headman_id = null;
+    update public.rooms set building = 'Главный корпус', type = 'lecture';`);
+  const directoriesSql = readFileSync(
+    join(root, "seed_directories.sql"),
+    "utf8",
+  );
+  await pg.exec(directoriesSql);
+  await pg.exec(directoriesSql);
+  const dirRows = {
+    groups: (await pg.query(`select ${COLUMNS.groups} from public.groups`))
+      .rows as Rows["groups"],
+    rooms: (await pg.query(`select ${COLUMNS.rooms} from public.rooms`))
+      .rows as Rows["rooms"],
+  };
+  check(
+    "seed_directories.sql: кураторы, старосты, корпуса и типы как в приложении",
+    byId(dirRows.groups.map(mapGroup)) === byId(app.groups) &&
+      byId(dirRows.rooms.map(mapRoom)) === byId(app.rooms),
+  );
+
+  // Конфликты расписания: тот же текст в базе и в приложении, триггер
+  // пропускает конфликт только с conflict_ack
+  await pg.exec(
+    "insert into public.rooms (id, name, capacity) values ('tiny', 'Переговорная', 5)",
+  );
+  const withTiny = {
+    ...app,
+    rooms: [
+      ...app.rooms,
+      {
+        id: "tiny",
+        name: "Переговорная",
+        capacity: 5,
+        building: "Главный корпус",
+        type: "Лекционная" as const,
+      },
+    ],
+  };
+  const clash = app.lessons.find((l) => l.group === "CS-2401")!;
+  const other = app.groups.find((g) => g.id !== clash.group)!.id;
+  const cases: LessonInput[] = [
+    // Преподаватель и аудитория заняты другой группой
+    { ...clash, group: other },
+    // У группы уже есть пара + аудитория мала
+    { ...clash, teacherId: "T-012", roomId: "tiny" },
+  ];
+  let sameText = true;
+  for (const input of cases) {
+    const dbText = (
+      await pg.query<{ c: string }>(
+        "select c from public.lesson_conflicts($1, $2, $3, $4, $5) as c",
+        [input.day, input.slot, input.group, input.teacherId, input.roomId],
+      )
+    ).rows
+      .map((r) => r.c)
+      .sort();
+    const appText = lessonConflictDetails(withTiny, input)
+      .map((c) => c.text)
+      .sort();
+    if (JSON.stringify(dbText) !== JSON.stringify(appText)) {
+      sameText = false;
+      console.log("  база:", dbText, "\n  приложение:", appText);
+    }
+  }
+  check("конфликты расписания: база и приложение пишут одно и то же", sameText);
+  const insertClash = (ack: boolean) =>
+    `insert into public.lessons (day, slot, group_id, subject_id, teacher_id, room_id, type, conflict_ack)
+     values (${clash.day}, ${clash.slot}, '${other}', '${clash.subjectId}', '${clash.teacherId}', '${clash.roomId}', 'lecture', ${ack})`;
+  let blocked = "";
+  try {
+    await pg.exec(insertClash(false));
+  } catch (e) {
+    blocked = String(e);
+  }
+  await pg.exec(insertClash(true));
+  let dayLocked = false;
+  try {
+    await pg.exec(
+      "update public.lessons set day = (day + 1) % 6 where id in (select lesson_id from public.attendance limit 1)",
+    );
+  } catch (e) {
+    dayLocked = /отметки посещаемости/.test(String(e));
+  }
+  check(
+    "конфликты расписания: без подтверждения — ошибка, с conflict_ack — сохраняется; день пары с отметками не меняется",
+    /Конфликт расписания/.test(blocked) && dayLocked,
+    blocked.split("\n")[0].slice(0, 160),
+  );
+  await pg.exec(
+    "delete from public.lessons where conflict_ack; delete from public.rooms where id = 'tiny';",
+  );
+
+  // Тестовые аккаунты: supabase/link-test-accounts.sql (дважды — повтор безопасен)
+  const adminUid = "00000000-0000-0000-0000-000000000004";
+  await pg.exec(
+    `insert into auth.users (id, email, email_confirmed_at) values ('${adminUid}', 'admin@blk.edu', now())`,
+  );
+  const linkSql = readFileSync(join(root, "link-test-accounts.sql"), "utf8");
+  await pg.exec(linkSql);
+  const accounts = (await pg.exec(linkSql)).at(-1)?.rows as {
+    email: string;
+    role: string;
+    linked_to: string;
+    confirmed: boolean;
+  }[];
+  const account = (email: string) =>
+    accounts.find((a) => a.email.toLowerCase() === email) ?? null;
+  check(
+    "link-test-accounts.sql: роли и привязка тестовых аккаунтов",
+    accounts.length === 3 &&
+      account("admin@blk.edu")?.role === "admin" &&
+      account("b.sarsenbaev@blk.edu")?.role === "teacher" &&
+      account("b.sarsenbaev@blk.edu")?.linked_to === "T-001" &&
+      account("d.seitkazy@blk.edu")?.role === "student" &&
+      account("d.seitkazy@blk.edu")?.linked_to === "ST-24002" &&
+      accounts.every((a) => a.confirmed),
+    accounts.map((a) => `${a.email}→${a.role}/${a.linked_to}`).join(", "),
+  );
+
+  // Архив и журнал массовых действий (под админом admin@blk.edu)
+  const gradesBefore = await one<{ n: number }>(
+    "select count(*)::int as n from public.grades where student_id = 'ST-24013'",
+  );
+  await asUser(
+    adminUid,
+    "update public.students set archived_at = now() where id in ('ST-24013', 'ST-24019')",
+  );
+  const archivedState = await one<{ archived: number; grades: number }>(`
+    select (select count(*)::int from public.students where archived_at is not null) as archived,
+           (select count(*)::int from public.grades where student_id = 'ST-24013') as grades`);
+  const teacherWithLessons = await denied(
+    adminUid,
+    "update public.teachers set archived_at = now() where id = 'T-001'",
+  );
+  await asUser(
+    adminUid,
+    "update public.teachers set archived_at = now() where id = 'T-010'",
+  );
+  await asUser(
+    adminUid,
+    "select public.log_export('students', array['ST-24001', 'ST-24002'])",
+  );
+  const exportDenied = await denied(
+    teacherUid,
+    "select public.log_export('students', array['ST-24001'])",
+  );
+  const auditRows = (
+    await pg.query(
+      `select ${COLUMNS.audit} from public.audit_log where actor_id = '${adminUid}' order by id`,
+    )
+  ).rows as Rows["audit"];
+  const feed = mapActivity(auditRows, app.subjects).map((a) => a.text);
+  check(
+    "архив: студент скрыт, оценки на месте; преподавателя с парами в архив нельзя",
+    archivedState.archived === 2 &&
+      archivedState.grades === gradesBefore.n &&
+      gradesBefore.n > 0 &&
+      teacherWithLessons,
+    JSON.stringify(archivedState),
+  );
+  check(
+    "журнал: архив и выгрузка в Excel пишутся в audit_log, выгрузку пишет только админ",
+    feed.includes("Студент Айбек Жаксылыков перенесён в архив") &&
+      feed.includes(
+        "Преподаватель Литвинов Андрей Сергеевич перенесён в архив",
+      ) &&
+      feed.includes("Выгрузка в Excel: 2 студента") &&
+      exportDenied,
+    feed.join(" | "),
+  );
+
+  // Импорт: ИИН в базе, действия INVITE/IMPORT в журнале
+  let badIin = false;
+  try {
+    await pg.exec(
+      "update public.students set iin = '12345' where id = 'ST-24001'",
+    );
+  } catch {
+    badIin = true;
+  }
+  await pg.exec(`
+    update public.students set iin = '040512345605' where id = 'ST-24001';
+    insert into public.audit_log (actor_id, action, table_name, record_id, new_data) values
+      ('${adminUid}', 'INVITE', 'students', 'ST-24001',
+       '{"email": "a.nurlanova@blk.edu", "full_name": "Алия Нурланова", "status": "sent"}'),
+      ('${adminUid}', 'IMPORT', 'teachers', null, '{"added": 3, "skipped": 1}');`);
+  const importFeed = mapActivity(
+    (
+      await pg.query(
+        `select ${COLUMNS.audit} from public.audit_log where action in ('INVITE', 'IMPORT') order by id`,
+      )
+    ).rows as Rows["audit"],
+    app.subjects,
+  ).map((a) => a.text);
+  check(
+    "импорт: ИИН проверяется базой, INVITE и IMPORT пишутся в журнал",
+    badIin &&
+      importFeed.includes(
+        "Приглашение отправлено: Алия Нурланова (a.nurlanova@blk.edu)",
+      ) &&
+      importFeed.includes(
+        "Импорт из Excel: добавлено 3 преподавателя, пропущено 1",
+      ),
+    importFeed.join(" | "),
+  );
+
+  // Проверка строк импорта (та же функция — в браузере и на сервере)
+  const parsed = parseTable(
+    await readXlsx(
+      buildWorkbook([
+        {
+          name: "Студенты",
+          header: ["ФИО", "Email", "ИИН", "Группа"],
+          rows: [
+            ["Новый Студент", "new1@blk.edu", "40512345605", "CS-2401"],
+            ["Второй Новый", "NEW1@blk.edu", "", "CS-2401"],
+            ["Без Группы", "new3@blk.edu", "", "XX-0000"],
+            ["Старый Email", "a.nurlanova@blk.edu", "", "CS-2401"],
+            ["Плохой Иин", "new5@blk.edu", "040512345678", "CS-2401"],
+            ["", "", "", ""],
+          ],
+        },
+      ]),
+    ),
+    "students",
+  );
+  const rowsChecked = parsed.ok
+    ? validateStudents(app, parsed.rows)
+    : [];
+  const errorsOf = (n: number) =>
+    rowsChecked.find((r) => r.row === n)?.errors.join(" ") ?? "";
+  check(
+    "импорт: .xlsx читается, ИИН без ведущего нуля, дубли, группа и ИИН проверяются",
+    rowsChecked.length === 5 &&
+      rowsChecked[0].input?.iin === "040512345605" &&
+      /повторяется \(строка 2\)/.test(errorsOf(3)) &&
+      /Группы XX-0000 нет/.test(errorsOf(4)) &&
+      /уже есть в базе: ST-24001/.test(errorsOf(5)) &&
+      /контрольная цифра/.test(errorsOf(6)) &&
+      assignIds(
+        "students",
+        app.students.map((s) => s.id),
+        2,
+      ).every((id) => !app.students.some((s) => s.id === id)),
+    rowsChecked
+      .map((r) => `${r.row}: ${r.errors.join("; ") || "OK"}`)
+      .join(" | "),
+  );
+
+  // Realtime
+  const published_tables = (
+    await pg.query<{ tablename: string }>(
+      "select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1",
+    )
+  ).rows.map((r) => r.tablename);
+  check(
+    "Realtime: оценки, посещаемость, сдачи, тесты, справки в публикации",
+    [
+      "attendance",
+      "grades",
+      "submissions",
+      "test_results",
+      "tests",
+      "dean_requests",
+    ].every((t) => published_tables.includes(t)),
+    published_tables.join(", "),
+  );
+
+  console.log(results.join("\n"));
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

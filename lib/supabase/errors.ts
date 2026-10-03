@@ -1,0 +1,50 @@
+/**
+ * Ошибки Supabase на сервере: PostgrestError — не `instanceof Error` и при
+ * 401 приходит с пустым message, AuthError — Error с code/status. Достаём
+ * причину из любой из них, чтобы она попала в ответ, тост и лог.
+ */
+export type ErrorInfo = {
+  message: string;
+  code?: string;
+  status?: number;
+};
+
+type Raw = {
+  message?: unknown;
+  code?: unknown;
+  status?: unknown;
+  details?: unknown;
+  hint?: unknown;
+};
+
+export function errorInfo(e: unknown): ErrorInfo {
+  const raw = (e && typeof e === "object" ? e : {}) as Raw;
+  const code = typeof raw.code === "string" && raw.code ? raw.code : undefined;
+  const status = typeof raw.status === "number" ? raw.status : undefined;
+  const parts = [raw.message, raw.details, raw.hint].filter(
+    (p): p is string => typeof p === "string" && p.trim() !== "",
+  );
+  let message = parts.join(" — ") || (typeof e === "string" ? e : "");
+
+  // Неверный секретный ключ: шлюз Supabase отвечает 401 до базы и Auth
+  if (status === 401 || /invalid api key/i.test(message))
+    message =
+      "Supabase отклонил секретный ключ (401 Invalid API key). Проверьте SUPABASE_SECRET_KEY в .env.local: Project Settings → API Keys → Secret keys, скопируйте ключ этого проекта целиком и перезапустите npm run dev";
+  else if (code === "42501" || /permission denied/i.test(message))
+    message = `Нет прав в базе: ${message}`;
+  else if (!message)
+    message = `Неизвестная ошибка Supabase${status ? ` (HTTP ${status})` : ""}${code ? `, код ${code}` : ""}`;
+
+  return { message, code, status };
+}
+
+/** Записать ошибку в терминал сервера с контекстом и вернуть её описание. */
+export function logError(where: string, e: unknown): ErrorInfo {
+  const info = errorInfo(e);
+  console.error(`[${where}]`, info.message, {
+    code: info.code,
+    status: info.status,
+    raw: e,
+  });
+  return info;
+}

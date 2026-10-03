@@ -1,0 +1,1569 @@
+/**
+ * Реализация DataApi поверх Supabase: тот же интерфейс, что у localStorage,
+ * поэтому компоненты не меняются. Данные читаются под сессией пользователя —
+ * что видно, решает RLS (админ видит всё).
+ *
+ * Снимок базы держится в памяти; после каждой записи перечитываются
+ * затронутые таблицы и audit_log (лента «Последние действия»).
+ */
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/env";
+import {
+  assertUniqueEmail,
+  checkTeacherArchive,
+  checkCurriculum,
+  checkLesson,
+  checkLessonDayChange,
+  checkGroup,
+  checkGroupDelete,
+  checkRoom,
+  checkRoomDelete,
+  DataError,
+  nextRoomId,
+  type DataApi,
+} from "./api";
+import {
+  BUCKETS,
+  materialPath,
+  submissionPath,
+  type FileKind,
+  type OnProgress,
+} from "./files";
+import { nextStudentId, nextTeacherId } from "./selectors";
+import type { ImportReport, InviteResult } from "./import";
+import type { DataStatus, SessionUser, StatusSource } from "./store";
+import {
+  COLUMNS,
+  DOCUMENT_TYPE_TO_DB,
+  LESSON_TYPE_TO_DB,
+  MATERIAL_CATEGORY_TO_DB,
+  mapDatabase,
+  mapDeanRequest,
+  mapLesson,
+  mapMaterial,
+  mapNotification,
+  mapSubmission,
+  mapTestResult,
+  NOTIFICATION_TYPE_TO_DB,
+  recipientToDb,
+  REQUEST_FORMAT_TO_DB,
+  ROOM_TYPE_TO_DB,
+  STUDENT_STATUS_TO_DB,
+  TEACHER_STATUS_TO_DB,
+  type DeanRequestRow,
+  type LessonRow,
+  type MaterialRow,
+  type NotificationRow,
+  type Rows,
+  type SubmissionRow,
+  type TestResultRow,
+} from "./supabase-map";
+import type {
+  CurriculumInput,
+  Database,
+  GroupInput,
+  Lesson,
+  LessonInput,
+  RoomInput,
+  Student,
+  StudentInput,
+  Teacher,
+  TeacherInput,
+} from "./types";
+
+type TableKey = keyof Rows;
+type Order = [column: string, ascending: boolean][];
+
+const TABLES: Record<
+  TableKey,
+  { table: string; order: Order; limit?: number }
+> = {
+  groups: {
+    table: "groups",
+    order: [
+      ["created_at", true],
+      ["id", true],
+    ],
+  },
+  rooms: { table: "rooms", order: [["id", true]] },
+  subjects: { table: "subjects", order: [["id", true]] },
+  curriculum: {
+    table: "curriculum",
+    order: [
+      ["group_id", true],
+      ["semester", true],
+      ["subject_id", true],
+    ],
+  },
+  // Новые сверху, как в localStorage
+  students: {
+    table: "students",
+    order: [
+      ["created_at", false],
+      ["id", true],
+    ],
+  },
+  teachers: {
+    table: "teachers",
+    order: [
+      ["created_at", false],
+      ["id", true],
+    ],
+  },
+  teacherSubjects: {
+    table: "teacher_subjects",
+    order: [
+      ["teacher_id", true],
+      ["subject_id", true],
+    ],
+  },
+  lessons: {
+    table: "lessons",
+    order: [
+      ["day", true],
+      ["slot", true],
+      ["group_id", true],
+    ],
+  },
+  grades: {
+    table: "grades",
+    order: [
+      ["student_id", true],
+      ["subject_id", true],
+    ],
+  },
+  attendance: {
+    table: "attendance",
+    order: [
+      ["date", true],
+      ["lesson_id", true],
+      ["student_id", true],
+    ],
+  },
+  notifications: {
+    table: "notifications",
+    order: [
+      ["created_at", false],
+      ["id", true],
+    ],
+  },
+  // Лента на дашборде — последние записи, не вся история
+  audit: { table: "audit_log", order: [["id", false]], limit: 30 },
+  materials: {
+    table: "materials",
+    order: [
+      ["created_at", false],
+      ["id", true],
+    ],
+  },
+  assignments: {
+    table: "assignments",
+    order: [
+      ["deadline", true],
+      ["id", true],
+    ],
+  },
+  submissions: {
+    table: "submissions",
+    order: [
+      ["submitted_at", false],
+      ["id", true],
+    ],
+  },
+  tests: {
+    table: "tests",
+    order: [
+      ["created_at", false],
+      ["id", true],
+    ],
+  },
+  testQuestions: {
+    table: "test_questions",
+    order: [
+      ["test_id", true],
+      ["position", true],
+    ],
+  },
+  testKeys: { table: "test_question_keys", order: [["question_id", true]] },
+  testResults: {
+    table: "test_results",
+    order: [
+      ["submitted_at", true],
+      ["id", true],
+    ],
+  },
+  deanRequests: {
+    table: "dean_requests",
+    order: [
+      ["created_at", false],
+      ["id", false],
+    ],
+  },
+};
+
+/** Таблица в публикации supabase_realtime → что перечитать при изменении. */
+const REALTIME: Record<string, TableKey[]> = {
+  attendance: ["attendance"],
+  grades: ["grades"],
+  assignments: ["assignments"],
+  submissions: ["submissions"],
+  materials: ["materials"],
+  tests: ["tests", "testQuestions", "testKeys"],
+  test_results: ["testResults"],
+  notifications: ["notifications"],
+  dean_requests: ["deanRequests"],
+};
+
+/** Сколько ждём «Отменить», прежде чем удалить файл материала из Storage. */
+const UNDO_MS = 10_000;
+
+const ALL_TABLES = Object.keys(TABLES) as TableKey[];
+
+// Колонки для восстановления после «Отменить» (без генерируемого grades.final)
+const RAW_GRADE_COLUMNS =
+  "id, student_id, subject_id, semester, rk1, rk2, exam, updated_by, updated_at";
+
+function emptyRows(): Rows {
+  return {
+    groups: [],
+    rooms: [],
+    subjects: [],
+    curriculum: [],
+    students: [],
+    teachers: [],
+    teacherSubjects: [],
+    lessons: [],
+    grades: [],
+    attendance: [],
+    notifications: [],
+    audit: [],
+    materials: [],
+    assignments: [],
+    submissions: [],
+    tests: [],
+    testQuestions: [],
+    testKeys: [],
+    testResults: [],
+    deanRequests: [],
+  };
+}
+
+type PgError = {
+  code?: string;
+  message?: string;
+  name?: string;
+  /** Ошибки Storage */
+  statusCode?: string;
+  status?: number;
+};
+
+/** Ошибка Supabase/сети → DataError с понятным текстом для тоста. */
+export function toDataError(
+  e: unknown,
+  overrides: Record<string, string> = {},
+): DataError {
+  if (e instanceof DataError) return e;
+  const err = (e ?? {}) as PgError;
+  const code = err.code ?? "";
+  const message = err.message ?? "";
+  if (overrides[code]) return new DataError(overrides[code]);
+  if (code === "23505") return new DataError("Такая запись уже существует");
+  if (code === "23503")
+    return new DataError("Запись связана с другими данными");
+  if (code === "42501" || code === "PGRST301" || code === "PGRST303")
+    return new DataError("Недостаточно прав для этого действия");
+  if (/row-level security/i.test(message) || String(err.statusCode) === "403")
+    return new DataError("Недостаточно прав для этого действия");
+  if (String(err.statusCode) === "404" || /not found/i.test(message))
+    return new DataError("Файл не найден в хранилище");
+  if (String(err.statusCode) === "413" || /maximum allowed size/i.test(message))
+    return new DataError("Файл больше допустимого размера");
+  // raise exception из триггеров — сообщение уже на русском
+  if (code === "P0001" && message) return new DataError(message);
+  if (e instanceof TypeError || /fetch|network/i.test(message))
+    return new DataError("Нет соединения с сервером Supabase");
+  return new DataError(
+    message
+      ? `Ошибка базы данных: ${message}`
+      : "Неизвестная ошибка базы данных",
+  );
+}
+
+type Result<T> = { data: T | null; error: PgError | null };
+
+/** Дождаться запроса и вернуть data или бросить DataError. */
+async function run<T>(
+  query: PromiseLike<Result<T>>,
+  overrides?: Record<string, string>,
+): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw toDataError(error, overrides);
+  return data as T;
+}
+
+const NOT_FOUND = "Запись не найдена или недостаточно прав";
+
+export type SupabaseData = {
+  store: {
+    getSnapshot: () => Database;
+    getServerSnapshot: () => Database;
+    subscribe: (listener: () => void) => () => void;
+  };
+  status: StatusSource;
+  api: DataApi;
+};
+
+/**
+ * @param getClient — клиент создаётся лениво, только в браузере
+ *   (провайдер рендерится и на сервере).
+ */
+export function createSupabaseData(
+  getClient: () => SupabaseClient,
+): SupabaseData {
+  const EMPTY = mapDatabase(emptyRows());
+  const LOADING: DataStatus = { state: "loading" };
+
+  let rows = emptyRows();
+  let snapshot = EMPTY;
+  let status: DataStatus = LOADING;
+  let started = false;
+  let loadSeq = 0;
+  const listeners = new Set<() => void>();
+
+  // Удалённые записи со связанными строками — для «Отменить» в тосте
+  const trash = new Map<string, Record<string, unknown[]>>();
+
+  const emit = () => listeners.forEach((l) => l());
+  const db = () => snapshot;
+
+  function setRows(patch: Partial<Rows>) {
+    rows = { ...rows, ...patch };
+    snapshot = mapDatabase(rows);
+  }
+
+  function currentUser(): SessionUser | null {
+    return status.state === "ready" ? status.user : null;
+  }
+
+  /** Все строки таблицы (постранично: у PostgREST лимит строк на ответ). */
+  async function selectAll<T>(
+    table: string,
+    columns: string,
+    order: Order,
+    filter?: (q: Filter) => Filter,
+  ): Promise<T[]> {
+    const out: T[] = [];
+    let total = Infinity;
+    while (out.length < total) {
+      let q = getClient()
+        .from(table)
+        .select(
+          columns,
+          out.length === 0 ? { count: "exact" } : undefined,
+        ) as unknown as Filter;
+      if (filter) q = filter(q);
+      for (const [column, ascending] of order)
+        q = q.order(column, { ascending });
+      const { data, error, count } = await q.range(
+        out.length,
+        out.length + 999,
+      );
+      if (error) throw toDataError(error);
+      if (count !== null) total = count;
+      if (!data?.length) break;
+      out.push(...(data as T[]));
+    }
+    return out;
+  }
+
+  async function fetchTable<K extends TableKey>(key: K): Promise<Rows[K]> {
+    const { table, order, limit } = TABLES[key];
+    if (limit) {
+      let q = getClient().from(table).select(COLUMNS[key]) as unknown as Filter;
+      for (const [column, ascending] of order)
+        q = q.order(column, { ascending });
+      return run(q.limit(limit)) as Promise<Rows[K]>;
+    }
+    return selectAll(table, COLUMNS[key], order) as Promise<Rows[K]>;
+  }
+
+  async function fetchRows(keys: TableKey[]): Promise<Partial<Rows>> {
+    const entries = await Promise.all(
+      keys.map(async (k) => [k, await fetchTable(k)] as const),
+    );
+    return Object.fromEntries(entries);
+  }
+
+  async function loadUser(): Promise<SessionUser | null> {
+    const client = getClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error) {
+      if (error.name === "AuthSessionMissingError") return null;
+      throw toDataError(error);
+    }
+    if (!data) return null;
+    const id = data.claims.sub;
+    const profile = await run<{
+      role: SessionUser["role"];
+      full_name: string;
+      email: string | null;
+    } | null>(
+      client
+        .from("profiles")
+        .select("role, full_name, email")
+        .eq("id", id)
+        .maybeSingle(),
+    );
+    const [teacher, student] = await Promise.all([
+      run<{ id: string } | null>(
+        client.from("teachers").select("id").eq("profile_id", id).maybeSingle(),
+      ),
+      run<{ id: string } | null>(
+        client.from("students").select("id").eq("profile_id", id).maybeSingle(),
+      ),
+    ]);
+    return {
+      id,
+      email: profile?.email ?? data.claims.email ?? "",
+      name: profile?.full_name ?? "",
+      role: profile?.role ?? "student",
+      teacherId: teacher?.id ?? null,
+      studentId: student?.id ?? null,
+    };
+  }
+
+  // ---------- Realtime: изменения других пользователей (оценки, отметки…)
+  let channel: RealtimeChannel | null = null;
+  const pendingKeys = new Set<TableKey>();
+  let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Пачка событий → одно перечитывание затронутых таблиц. */
+  function scheduleRefresh(keys: TableKey[]) {
+    keys.forEach((k) => pendingKeys.add(k));
+    if (pendingTimer) return;
+    pendingTimer = setTimeout(async () => {
+      const batch = [...pendingKeys];
+      pendingKeys.clear();
+      pendingTimer = null;
+      try {
+        setRows(await fetchRows(batch));
+        emit();
+      } catch {
+        // Сеть моргнула — следующее событие или запись перечитают данные
+      }
+    }, 250);
+  }
+
+  function subscribeRealtime(userId: string) {
+    unsubscribeRealtime();
+    let next = getClient().channel(`db:${userId}`);
+    for (const [table, keys] of Object.entries(REALTIME))
+      next = next.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table },
+        () => scheduleRefresh(keys),
+      );
+    channel = next.subscribe();
+  }
+
+  function unsubscribeRealtime() {
+    if (channel) void getClient().removeChannel(channel);
+    channel = null;
+  }
+
+  async function load() {
+    const seq = ++loadSeq;
+    if (status.state !== "loading") {
+      status = LOADING;
+      emit();
+    }
+    try {
+      const user = await loadUser();
+      if (seq !== loadSeq) return;
+      if (!user) {
+        unsubscribeRealtime();
+        setRows(emptyRows());
+        status = { state: "signed-out" };
+      } else {
+        const all = await fetchRows(ALL_TABLES);
+        if (seq !== loadSeq) return;
+        setRows(all);
+        status = { state: "ready", user };
+        subscribeRealtime(user.id);
+      }
+    } catch (e) {
+      if (seq !== loadSeq) return;
+      status = { state: "error", message: toDataError(e).message };
+    }
+    emit();
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    void load();
+    getClient().auth.onAuthStateChange((event, session) => {
+      const changed =
+        event === "SIGNED_OUT" ||
+        (event === "SIGNED_IN" && session?.user.id !== currentUser()?.id);
+      // Внутри колбэка нельзя ждать запросов Supabase — откладываем
+      if (changed) setTimeout(() => void load(), 0);
+    });
+  }
+
+  /** Перечитать таблицы после записи (+ ленту действий). */
+  async function refresh(keys: TableKey[]) {
+    try {
+      setRows(await fetchRows([...keys, "audit"]));
+    } catch {
+      throw new DataError(
+        "Изменения сохранены, но список не обновился — обновите страницу",
+      );
+    }
+    emit();
+  }
+
+  function requireUser(): SessionUser {
+    const user = currentUser();
+    if (!user) throw new DataError("Сессия истекла — войдите снова");
+    return user;
+  }
+
+  const client = () => getClient();
+
+  function requireTeacher() {
+    const id = requireUser().teacherId;
+    if (!id) throw new DataError("Учётная запись не привязана к преподавателю");
+    return id;
+  }
+
+  function requireStudent() {
+    const id = requireUser().studentId;
+    if (!id) throw new DataError("Учётная запись не привязана к студенту");
+    return id;
+  }
+
+  /**
+   * Загрузка в Storage по подписанной ссылке через XHR — ради прогресса
+   * (fetch в supabase-js его не сообщает). Формат запроса — как у
+   * storage.uploadToSignedUrl().
+   */
+  async function uploadFile(
+    kind: FileKind,
+    path: string,
+    file: File,
+    onProgress?: OnProgress,
+  ) {
+    const { data, error } = await client()
+      .storage.from(BUCKETS[kind])
+      .createSignedUploadUrl(path);
+    if (error || !data) throw toDataError(error);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", data.signedUrl);
+      if (SUPABASE_PUBLISHABLE_KEY)
+        xhr.setRequestHeader("apikey", SUPABASE_PUBLISHABLE_KEY);
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable)
+          onProgress?.(Math.min(99, (e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) return resolve();
+        let body: PgError = { statusCode: String(xhr.status) };
+        try {
+          body = { ...body, ...JSON.parse(xhr.responseText) };
+        } catch {}
+        reject(toDataError(body));
+      };
+      xhr.onerror = () =>
+        reject(new DataError("Нет соединения с сервером Supabase"));
+      const body = new FormData();
+      body.append("cacheControl", "3600");
+      body.append("", file);
+      xhr.send(body);
+    });
+    onProgress?.(100);
+  }
+
+  function removeFile(kind: FileKind, path: string) {
+    void client().storage.from(BUCKETS[kind]).remove([path]);
+  }
+
+  // Материалы, удалённые «с отменой»: файл стирается, когда окно отмены прошло
+  const pendingRemovals = new Map<string, ReturnType<typeof setTimeout>>();
+
+  // ---------- Строки для записи
+
+  function studentRow(patch: Partial<StudentInput>) {
+    const row: Record<string, unknown> = {};
+    if (patch.name !== undefined) row.full_name = patch.name;
+    if (patch.email !== undefined) row.email = patch.email;
+    if (patch.group !== undefined) row.group_id = patch.group;
+    if (patch.iin !== undefined) row.iin = patch.iin || null;
+    if (patch.status !== undefined)
+      row.status = STUDENT_STATUS_TO_DB[patch.status];
+    // course не хранится: он берётся из группы
+    return row;
+  }
+
+  function teacherRow(patch: Partial<TeacherInput>) {
+    const row: Record<string, unknown> = {};
+    if (patch.name !== undefined) row.full_name = patch.name;
+    if (patch.email !== undefined) row.email = patch.email;
+    if (patch.phone !== undefined) row.phone = patch.phone || null;
+    if (patch.department !== undefined) row.department = patch.department;
+    if (patch.position !== undefined) row.position = patch.position;
+    if (patch.status !== undefined)
+      row.status = TEACHER_STATUS_TO_DB[patch.status];
+    return row;
+  }
+
+  function groupRow(patch: Partial<GroupInput>) {
+    const row: Record<string, unknown> = {};
+    if (patch.id !== undefined) row.id = patch.id;
+    if (patch.course !== undefined) row.course = patch.course;
+    if (patch.program !== undefined) row.program = patch.program;
+    if (patch.curatorId !== undefined) row.curator_id = patch.curatorId;
+    if (patch.headmanId !== undefined) row.headman_id = patch.headmanId;
+    return row;
+  }
+
+  function roomRow(patch: Partial<RoomInput>) {
+    const row: Record<string, unknown> = {};
+    if (patch.name !== undefined) row.name = patch.name;
+    if (patch.capacity !== undefined) row.capacity = patch.capacity;
+    if (patch.building !== undefined) row.building = patch.building;
+    if (patch.type !== undefined) row.type = ROOM_TYPE_TO_DB[patch.type];
+    return row;
+  }
+
+  function curriculumRow(patch: Partial<CurriculumInput>) {
+    const row: Record<string, unknown> = {};
+    if (patch.group !== undefined) row.group_id = patch.group;
+    if (patch.semester !== undefined) row.semester = patch.semester;
+    if (patch.subjectId !== undefined) row.subject_id = patch.subjectId;
+    if (patch.teacherId !== undefined) row.teacher_id = patch.teacherId;
+    if (patch.hours !== undefined) row.hours = patch.hours;
+    if (patch.credits !== undefined) row.credits = patch.credits;
+    return row;
+  }
+
+  async function setTeacherSubjects(teacherId: string, subjectIds: string[]) {
+    await run(
+      client().from("teacher_subjects").delete().eq("teacher_id", teacherId),
+    );
+    if (subjectIds.length)
+      await run(
+        client()
+          .from("teacher_subjects")
+          .insert(
+            subjectIds.map((s) => ({ teacher_id: teacherId, subject_id: s })),
+          ),
+      );
+  }
+
+  async function insertAll(table: string, list: unknown[] | undefined) {
+    if (list?.length) await run(client().from(table).insert(list));
+  }
+
+  /** Запрос к серверным обработчикам админки (секретный ключ — только там). */
+  async function postAdmin<T>(path: string, body: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new DataError("Нет соединения с сервером");
+    }
+    const data = (await res.json().catch(() => null)) as
+      (T & { error?: string }) | null;
+    if (!res.ok || !data)
+      throw new DataError(data?.error ?? `Ошибка сервера (${res.status})`);
+    return data;
+  }
+
+  const EMAIL_TAKEN = { "23505": "Такой email уже используется" };
+  function lessonRow(input: LessonInput) {
+    return {
+      day: input.day,
+      slot: input.slot,
+      group_id: input.group,
+      subject_id: input.subjectId,
+      teacher_id: input.teacherId,
+      room_id: input.roomId,
+      type: LESSON_TYPE_TO_DB[input.type],
+    };
+  }
+
+  const api: DataApi = {
+    source: "supabase",
+    getSnapshot: db,
+    getStudents: () => db().students,
+    getStudent: (id) => db().students.find((s) => s.id === id),
+    getTeachers: () => db().teachers,
+    getTeacher: (id) => db().teachers.find((t) => t.id === id),
+    getGroups: () => db().groups,
+    getRooms: () => db().rooms,
+    getSubjects: () => db().subjects,
+    getCurriculum: () => db().curriculum,
+    getLessons: () => db().lessons,
+    getGrades: () => db().grades,
+    getAttendance: () => db().attendance,
+    getNotifications: () => db().notifications,
+
+    // ---------- Студенты
+    async createStudent(input) {
+      assertUniqueEmail(db().students, input.email);
+      const id = nextStudentId(db());
+      await run(
+        client()
+          .from("students")
+          .insert({ id, ...studentRow(input) }),
+        EMAIL_TAKEN,
+      );
+      await refresh(["students"]);
+      return (
+        db().students.find((s) => s.id === id) ?? {
+          ...input,
+          id,
+          archivedAt: null,
+        }
+      );
+    },
+
+    async updateStudent(id, patch) {
+      if (patch.email) assertUniqueEmail(db().students, patch.email, id);
+      const row = studentRow(patch);
+      if (!Object.keys(row).length) return;
+      const updated = await run(
+        client().from("students").update(row).eq("id", id).select("id"),
+        EMAIL_TAKEN,
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      // Перевод в другую группу снимает старосту (триггер в базе)
+      await refresh(patch.group ? ["students", "groups"] : ["students"]);
+    },
+
+    async deleteStudents(ids) {
+      const removed = db().students.filter((s) => ids.includes(s.id));
+      // Оценки и посещаемость удалятся каскадом — сохраняем их для отмены
+      const [students, grades, attendance] = await Promise.all([
+        run(client().from("students").select("*").in("id", ids)),
+        selectAll<{ student_id: string }>(
+          "grades",
+          RAW_GRADE_COLUMNS,
+          [["id", true]],
+          (q) => q.in("student_id", ids),
+        ),
+        selectAll<{ student_id: string }>(
+          "attendance",
+          "*",
+          TABLES.attendance.order,
+          (q) => q.in("student_id", ids),
+        ),
+      ]);
+      const deleted = await run(
+        client().from("students").delete().in("id", ids).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      for (const row of (students ?? []) as { id: string }[])
+        trash.set(`student:${row.id}`, {
+          students: [row],
+          grades: grades.filter((g) => g.student_id === row.id),
+          attendance: attendance.filter((a) => a.student_id === row.id),
+          // Староста снимается (on delete set null) — вернём при отмене
+          headOf: db()
+            .groups.filter((g) => g.headmanId === row.id)
+            .map((g) => g.id),
+        });
+      await refresh(["students", "grades", "attendance", "groups"]);
+      return removed;
+    },
+
+    async restoreStudents(students: Student[]) {
+      const saved = students.map((s) => trash.get(`student:${s.id}`));
+      await insertAll(
+        "students",
+        students.map(
+          (s, i) =>
+            saved[i]?.students[0] ?? {
+              id: s.id,
+              ...studentRow(s),
+            },
+        ),
+      );
+      await insertAll(
+        "grades",
+        saved.flatMap((t) => t?.grades ?? []),
+      );
+      await insertAll(
+        "attendance",
+        saved.flatMap((t) => t?.attendance ?? []),
+      );
+      for (const [i, s] of students.entries())
+        for (const groupId of (saved[i]?.headOf ?? []) as string[])
+          await run(
+            client()
+              .from("groups")
+              .update({ headman_id: s.id })
+              .eq("id", groupId),
+          );
+      students.forEach((s) => trash.delete(`student:${s.id}`));
+      await refresh(["students", "grades", "attendance", "groups"]);
+    },
+
+    async updateStudents(ids, patch) {
+      const row = studentRow(patch);
+      if (!ids.length || !Object.keys(row).length) return;
+      const updated = await run(
+        client().from("students").update(row).in("id", ids).select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      // Перевод снимает старосту (триггер), курс берётся из группы
+      await refresh(["students", "groups"]);
+    },
+
+    async archiveStudents(ids) {
+      const archived = db().students.filter((s) => ids.includes(s.id));
+      const updated = await run(
+        client()
+          .from("students")
+          .update({ archived_at: new Date().toISOString() })
+          .in("id", ids)
+          .select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["students"]);
+      return archived;
+    },
+
+    async unarchiveStudents(ids) {
+      await run(
+        client().from("students").update({ archived_at: null }).in("id", ids),
+      );
+      await refresh(["students"]);
+    },
+
+    // ---------- Преподаватели
+    async createTeacher(input) {
+      assertUniqueEmail(db().teachers, input.email);
+      const id = nextTeacherId(db().teachers);
+      await run(
+        client()
+          .from("teachers")
+          .insert({ id, ...teacherRow(input) }),
+        EMAIL_TAKEN,
+      );
+      await setTeacherSubjects(id, input.subjectIds);
+      await refresh(["teachers", "teacherSubjects"]);
+      return (
+        db().teachers.find((t) => t.id === id) ?? {
+          ...input,
+          id,
+          archivedAt: null,
+        }
+      );
+    },
+
+    async updateTeacher(id, patch) {
+      if (patch.email) assertUniqueEmail(db().teachers, patch.email, id);
+      const row = teacherRow(patch);
+      if (Object.keys(row).length) {
+        const updated = await run(
+          client().from("teachers").update(row).eq("id", id).select("id"),
+          EMAIL_TAKEN,
+        );
+        if (!updated?.length) throw new DataError(NOT_FOUND);
+      }
+      if (patch.subjectIds) await setTeacherSubjects(id, patch.subjectIds);
+      await refresh(["teachers", "teacherSubjects"]);
+    },
+
+    async deleteTeacher(id) {
+      const teacher = db().teachers.find((t) => t.id === id);
+      if (!teacher) throw new DataError("Преподаватель не найден");
+      const lessons = db().lessons.filter((l) => l.teacherId === id).length;
+      if (lessons > 0)
+        throw new DataError(
+          `У преподавателя ${lessons} занятий в расписании — сначала переназначьте их`,
+        );
+      const [raw, links, curriculum] = await Promise.all([
+        run(client().from("teachers").select("*").eq("id", id)),
+        run(
+          client()
+            .from("teacher_subjects")
+            .select("teacher_id, subject_id")
+            .eq("teacher_id", id),
+        ),
+        run(client().from("curriculum").select("id").eq("teacher_id", id)),
+      ]);
+      const deleted = await run(
+        client().from("teachers").delete().eq("id", id).select("id"),
+        {
+          "23503":
+            "Преподаватель указан в заданиях или тестах — сначала переназначьте их",
+        },
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      trash.set(`teacher:${id}`, {
+        teachers: raw ?? [],
+        teacher_subjects: links ?? [],
+        curriculum: curriculum ?? [],
+        curatorOf: db()
+          .groups.filter((g) => g.curatorId === id)
+          .map((g) => g.id),
+      });
+      await refresh(["teachers", "teacherSubjects", "groups", "curriculum"]);
+      return teacher;
+    },
+
+    async restoreTeacher(teacher: Teacher) {
+      // Позиция в списке восстановится сама: created_at сохранён
+      const saved = trash.get(`teacher:${teacher.id}`);
+      await insertAll(
+        "teachers",
+        saved?.teachers ?? [{ id: teacher.id, ...teacherRow(teacher) }],
+      );
+      if (saved) await insertAll("teacher_subjects", saved.teacher_subjects);
+      else await setTeacherSubjects(teacher.id, teacher.subjectIds);
+      const curriculumIds = (saved?.curriculum ?? []).map(
+        (c) => (c as { id: string }).id,
+      );
+      if (curriculumIds.length)
+        await run(
+          client()
+            .from("curriculum")
+            .update({ teacher_id: teacher.id })
+            .in("id", curriculumIds),
+        );
+      const curatorOf = (saved?.curatorOf ?? []) as string[];
+      if (curatorOf.length)
+        await run(
+          client()
+            .from("groups")
+            .update({ curator_id: teacher.id })
+            .in("id", curatorOf),
+        );
+      trash.delete(`teacher:${teacher.id}`);
+      await refresh(["teachers", "teacherSubjects", "groups", "curriculum"]);
+    },
+
+    async updateTeachers(ids, patch) {
+      const row = teacherRow(patch);
+      if (!ids.length || !Object.keys(row).length) return;
+      const updated = await run(
+        client().from("teachers").update(row).in("id", ids).select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["teachers"]);
+    },
+
+    async archiveTeachers(ids) {
+      checkTeacherArchive(db(), ids);
+      const archived = db().teachers.filter((t) => ids.includes(t.id));
+      const updated = await run(
+        client()
+          .from("teachers")
+          .update({ archived_at: new Date().toISOString() })
+          .in("id", ids)
+          .select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["teachers"]);
+      return archived;
+    },
+
+    async unarchiveTeachers(ids) {
+      await run(
+        client().from("teachers").update({ archived_at: null }).in("id", ids),
+      );
+      await refresh(["teachers"]);
+    },
+
+    async importPeople(kind, rows) {
+      const report = await postAdmin<ImportReport>("/api/admin/import", {
+        kind,
+        rows,
+      });
+      await refresh(
+        kind === "teachers" ? ["teachers", "teacherSubjects"] : ["students"],
+      );
+      return report;
+    },
+
+    async invitePeople(kind, ids) {
+      const { results } = await postAdmin<{ results: InviteResult[] }>(
+        "/api/admin/invite",
+        { kind, ids },
+      );
+      await refresh([kind]);
+      return results;
+    },
+
+    async logExport(list, ids) {
+      await run(client().rpc("log_export", { p_table: list, p_ids: ids }));
+      await refresh([]);
+    },
+
+    // ---------- Группы
+    async createGroup(input) {
+      checkGroup(db(), input, true);
+      await run(client().from("groups").insert(groupRow(input)), {
+        "23505": `Группа ${input.id} уже существует`,
+      });
+      await refresh(["groups"]);
+      return db().groups.find((g) => g.id === input.id) ?? { ...input };
+    },
+
+    async updateGroup(id, patch) {
+      const current = db().groups.find((g) => g.id === id);
+      if (!current) throw new DataError("Группа не найдена");
+      checkGroup(db(), { ...current, ...patch, id }, false);
+      const row = groupRow({ ...patch, id: undefined });
+      if (!Object.keys(row).length) return;
+      const updated = await run(
+        client().from("groups").update(row).eq("id", id).select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      // Курс студентов берётся из группы
+      await refresh(["groups", "students"]);
+    },
+
+    async deleteGroup(id) {
+      const group = db().groups.find((g) => g.id === id);
+      if (!group) throw new DataError("Группа не найдена");
+      checkGroupDelete(db(), id);
+      // Учебный план удалится каскадом — сохраняем для отмены
+      const curriculum = await run(
+        client().from("curriculum").select("*").eq("group_id", id),
+      );
+      const deleted = await run(
+        client().from("groups").delete().eq("id", id).select("id"),
+        { "23503": "Группа связана с другими данными — удалить нельзя" },
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      trash.set(`group:${id}`, { curriculum: curriculum ?? [] });
+      await refresh(["groups", "curriculum"]);
+      return group;
+    },
+
+    async restoreGroup(group) {
+      await run(client().from("groups").insert(groupRow(group)));
+      await insertAll("curriculum", trash.get(`group:${group.id}`)?.curriculum);
+      trash.delete(`group:${group.id}`);
+      await refresh(["groups", "curriculum"]);
+    },
+
+    // ---------- Аудитории
+    async createRoom(input) {
+      checkRoom(db(), input);
+      const id = nextRoomId(db(), input.name);
+      await run(
+        client()
+          .from("rooms")
+          .insert({ id, ...roomRow(input) }),
+      );
+      await refresh(["rooms"]);
+      return db().rooms.find((r) => r.id === id) ?? { ...input, id };
+    },
+
+    async updateRoom(id, patch) {
+      const current = db().rooms.find((r) => r.id === id);
+      if (!current) throw new DataError("Аудитория не найдена");
+      checkRoom(db(), { ...current, ...patch }, id);
+      const row = roomRow(patch);
+      if (!Object.keys(row).length) return;
+      const updated = await run(
+        client().from("rooms").update(row).eq("id", id).select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["rooms"]);
+    },
+
+    async deleteRoom(id) {
+      const room = db().rooms.find((r) => r.id === id);
+      if (!room) throw new DataError("Аудитория не найдена");
+      checkRoomDelete(db(), id);
+      const deleted = await run(
+        client().from("rooms").delete().eq("id", id).select("id"),
+        {
+          "23503":
+            "В аудитории есть пары по расписанию — сначала перенесите их",
+        },
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      await refresh(["rooms"]);
+      return room;
+    },
+
+    async restoreRoom(room) {
+      await run(
+        client()
+          .from("rooms")
+          .insert({ id: room.id, ...roomRow(room) }),
+      );
+      await refresh(["rooms"]);
+    },
+
+    // ---------- Учебный план
+    async createCurriculumItem(input) {
+      checkCurriculum(db(), input);
+      const row = await run(
+        client()
+          .from("curriculum")
+          .insert(curriculumRow(input))
+          .select("id")
+          .single(),
+        {
+          "23505": `Дисциплина уже есть в плане ${input.group} на ${input.semester} семестр`,
+        },
+      );
+      const id = (row as unknown as { id: string }).id;
+      await refresh(["curriculum"]);
+      return db().curriculum.find((c) => c.id === id) ?? { ...input, id };
+    },
+
+    async updateCurriculumItem(id, patch) {
+      const current = db().curriculum.find((c) => c.id === id);
+      if (!current) throw new DataError("Запись учебного плана не найдена");
+      checkCurriculum(db(), { ...current, ...patch }, id);
+      const row = curriculumRow(patch);
+      if (!Object.keys(row).length) return;
+      const updated = await run(
+        client().from("curriculum").update(row).eq("id", id).select("id"),
+        { "23505": "Такая дисциплина уже есть в плане на этот семестр" },
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["curriculum"]);
+    },
+
+    async deleteCurriculumItem(id) {
+      const item = db().curriculum.find((c) => c.id === id);
+      if (!item) throw new DataError("Запись учебного плана не найдена");
+      const deleted = await run(
+        client().from("curriculum").delete().eq("id", id).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      await refresh(["curriculum"]);
+      return item;
+    },
+
+    async restoreCurriculumItem(item) {
+      await run(
+        client()
+          .from("curriculum")
+          .insert({ id: item.id, ...curriculumRow(item) }),
+      );
+      await refresh(["curriculum"]);
+    },
+
+    // ---------- Расписание
+    async createLesson(input, options = {}) {
+      checkLesson(db(), input, options);
+      // Триггер в базе повторяет проверку (если расписание успели изменить)
+      const row = await run(
+        client()
+          .from("lessons")
+          .insert({
+            ...lessonRow(input),
+            conflict_ack: Boolean(options.confirmConflicts),
+          })
+          .select(COLUMNS.lessons)
+          .single(),
+      );
+      await refresh(["lessons"]);
+      return mapLesson(row as unknown as LessonRow);
+    },
+
+    async updateLesson(id, input, options = {}) {
+      const lesson = db().lessons.find((l) => l.id === id);
+      if (!lesson) throw new DataError("Занятие не найдено");
+      checkLessonDayChange(db(), lesson, input);
+      checkLesson(db(), input, options, id);
+      const updated = await run(
+        client()
+          .from("lessons")
+          .update({
+            ...lessonRow(input),
+            conflict_ack: Boolean(options.confirmConflicts),
+          })
+          .eq("id", id)
+          .select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["lessons"]);
+    },
+
+    async deleteLesson(id) {
+      const lesson = db().lessons.find((l) => l.id === id);
+      if (!lesson) throw new DataError("Занятие не найдено");
+      const attendance = await selectAll(
+        "attendance",
+        "*",
+        TABLES.attendance.order,
+        (q) => q.eq("lesson_id", id),
+      );
+      const deleted = await run(
+        client().from("lessons").delete().eq("id", id).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      trash.set(`lesson:${id}`, { attendance });
+      await refresh(["lessons", "attendance"]);
+      return lesson;
+    },
+
+    async restoreLesson(lesson: Lesson) {
+      // Возвращаем как было — конфликт, если он появился, будет виден в сетке
+      await run(
+        client()
+          .from("lessons")
+          .insert({ id: lesson.id, ...lessonRow(lesson), conflict_ack: true }),
+      );
+      await insertAll(
+        "attendance",
+        trash.get(`lesson:${lesson.id}`)?.attendance,
+      );
+      trash.delete(`lesson:${lesson.id}`);
+      await refresh(["lessons", "attendance"]);
+    },
+
+    // ---------- Журнал
+    async saveAttendance(lessonId, date, entries) {
+      const user = requireUser();
+      await run(
+        client()
+          .from("attendance")
+          .delete()
+          .eq("lesson_id", lessonId)
+          .eq("date", date),
+      );
+      await insertAll(
+        "attendance",
+        entries.map((e) => ({
+          lesson_id: lessonId,
+          date,
+          student_id: e.studentId,
+          present: e.present,
+          score: e.score ?? null,
+          marked_by: user.id,
+        })),
+      );
+      await refresh(["attendance"]);
+    },
+
+    // ---------- Оповещения
+    async sendNotification(input) {
+      const user = requireUser();
+      const row = await run(
+        client()
+          .from("notifications")
+          .insert({
+            title: input.title,
+            message: input.message,
+            type: NOTIFICATION_TYPE_TO_DB[input.type],
+            ...recipientToDb(input.recipient),
+            author_id: user.id,
+          })
+          .select(COLUMNS.notifications)
+          .single(),
+      );
+      await refresh(["notifications"]);
+      return mapNotification(row as unknown as NotificationRow);
+    },
+
+    async markNotificationDelivered(id) {
+      await run(
+        client()
+          .from("notifications")
+          .update({ status: "delivered" })
+          .eq("id", id),
+      );
+      await refresh(["notifications"]);
+    },
+
+    // ---------- Материалы и задания
+    async uploadMaterial(
+      { file, category, group, assignmentId = null },
+      onProgress,
+    ) {
+      const teacherId = requireTeacher();
+      const id = crypto.randomUUID();
+      const path = materialPath(teacherId, id, file.name);
+      await uploadFile("material", path, file, onProgress);
+      let row: MaterialRow;
+      try {
+        row = await run(
+          client()
+            .from("materials")
+            .insert({
+              id,
+              teacher_id: teacherId,
+              // Группу и дисциплину по заданию подставит триггер в базе
+              group_id: group,
+              assignment_id: assignmentId,
+              category: MATERIAL_CATEGORY_TO_DB[category],
+              name: file.name,
+              storage_path: path,
+              size_bytes: file.size,
+            })
+            .select(COLUMNS.materials)
+            .single(),
+        );
+      } catch (e) {
+        removeFile("material", path);
+        throw e;
+      }
+      await refresh(["materials"]);
+      return mapMaterial(row);
+    },
+
+    async deleteMaterial(id) {
+      const material = db().materials.find((m) => m.id === id);
+      if (!material) throw new DataError("Материал не найден");
+      const deleted = await run(
+        client().from("materials").delete().eq("id", id).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      pendingRemovals.set(
+        id,
+        setTimeout(() => {
+          pendingRemovals.delete(id);
+          removeFile("material", material.storagePath);
+        }, UNDO_MS),
+      );
+      await refresh(["materials"]);
+      return material;
+    },
+
+    async restoreMaterial(material) {
+      clearTimeout(pendingRemovals.get(material.id));
+      pendingRemovals.delete(material.id);
+      await run(
+        client().from("materials").insert({
+          id: material.id,
+          teacher_id: material.teacherId,
+          group_id: material.group,
+          subject_id: material.subjectId,
+          assignment_id: material.assignmentId,
+          category: MATERIAL_CATEGORY_TO_DB[material.category],
+          name: material.name,
+          storage_path: material.storagePath,
+          size_bytes: material.size,
+          created_at: material.createdAt,
+        }),
+      );
+      await refresh(["materials"]);
+    },
+
+    async submitSolution(assignmentId, file, onProgress) {
+      const studentId = requireStudent();
+      const existing = db().submissions.find(
+        (s) => s.assignmentId === assignmentId && s.studentId === studentId,
+      );
+      if (existing?.status === "Проверено")
+        throw new DataError("Работа уже оценена — пересдача закрыта");
+      const path = submissionPath(
+        assignmentId,
+        studentId,
+        crypto.randomUUID(),
+        file.name,
+      );
+      await uploadFile("submission", path, file, onProgress);
+      let row: SubmissionRow;
+      try {
+        // Пересдача перезаписывает прежнюю сдачу и сбрасывает проверку
+        row = await run(
+          client()
+            .from("submissions")
+            .upsert(
+              {
+                assignment_id: assignmentId,
+                student_id: studentId,
+                file_name: file.name,
+                storage_path: path,
+                size_bytes: file.size,
+                status: "submitted",
+                grade: null,
+                feedback: null,
+                reviewed_by: null,
+                reviewed_at: null,
+                submitted_at: new Date().toISOString(),
+              },
+              { onConflict: "assignment_id,student_id" },
+            )
+            .select(COLUMNS.submissions)
+            .single(),
+        );
+      } catch (e) {
+        removeFile("submission", path);
+        throw e;
+      }
+      if (existing) removeFile("submission", existing.storagePath);
+      await refresh(["submissions"]);
+      return mapSubmission(row);
+    },
+
+    async reviewSubmission(id, review) {
+      const user = requireUser();
+      const row =
+        review.decision === "accept"
+          ? {
+              status: "graded",
+              grade: review.grade,
+              feedback: review.comment || null,
+            }
+          : { status: "returned", grade: null, feedback: review.comment };
+      const updated = await run(
+        client()
+          .from("submissions")
+          .update({
+            ...row,
+            reviewed_by: user.id,
+            reviewed_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+          .select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["submissions"]);
+    },
+
+    async getFileUrl(kind, storagePath, fileName) {
+      const { data, error } = await client()
+        .storage.from(BUCKETS[kind])
+        .createSignedUrl(storagePath, 300, { download: fileName });
+      if (error || !data) {
+        const e = toDataError(error);
+        throw e.message === "Файл не найден в хранилище"
+          ? new DataError(
+              "Файла нет в хранилище: у демо-записей из seed есть только метаданные",
+            )
+          : e;
+      }
+      return data.signedUrl;
+    },
+
+    // ---------- Тесты
+    async publishTest(input) {
+      const id = await run<string>(
+        client().rpc("publish_test", {
+          p_title: input.title,
+          p_subject_id: input.subjectId,
+          p_group_id: input.group,
+          p_time_limit: input.timeLimit,
+          p_questions: input.questions,
+        }),
+        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+      );
+      await refresh(["tests", "testQuestions", "testKeys"]);
+      const test = db().tests.find((t) => t.id === id);
+      if (!test) throw new DataError(NOT_FOUND);
+      return test;
+    },
+
+    async finishTest(id) {
+      const updated = await run(
+        client()
+          .from("tests")
+          .update({ status: "finished", finished_at: new Date().toISOString() })
+          .eq("id", id)
+          .select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["tests"]);
+    },
+
+    async submitTest(testId, answers, timedOut) {
+      const row = await run<TestResultRow>(
+        client().rpc("submit_test", {
+          p_test_id: testId,
+          p_answers: answers,
+          p_timed_out: timedOut,
+        }),
+        { "23505": "Тест уже сдан" },
+      );
+      await refresh(["testResults"]);
+      return mapTestResult(row);
+    },
+
+    async getTestReview(testId) {
+      const rows = await run<
+        { question_id: string; correct_options: number[] }[]
+      >(client().rpc("test_review", { p_test_id: testId }));
+      return (rows ?? []).map((r) => ({
+        questionId: r.question_id,
+        correct: r.correct_options,
+      }));
+    },
+
+    // ---------- Деканат
+    async createDeanRequest(input) {
+      const studentId = requireStudent();
+      const row = await run<DeanRequestRow>(
+        client()
+          .from("dean_requests")
+          .insert({
+            student_id: studentId,
+            type: DOCUMENT_TYPE_TO_DB[input.type],
+            purpose: input.purpose,
+            language: input.language,
+            format: REQUEST_FORMAT_TO_DB[input.format],
+          })
+          .select(COLUMNS.deanRequests)
+          .single(),
+      );
+      await refresh(["deanRequests"]);
+      return mapDeanRequest(row);
+    },
+
+    reload: load,
+
+    async resetDemoData() {
+      throw new DataError(
+        "Данные хранятся в Supabase — сброс из интерфейса отключён. Перезалейте supabase/seed.sql",
+      );
+    },
+  };
+
+  return {
+    store: {
+      getSnapshot: db,
+      getServerSnapshot: () => EMPTY,
+      subscribe(listener) {
+        listeners.add(listener);
+        start();
+        return () => listeners.delete(listener);
+      },
+    },
+    status: {
+      getStatus: () => status,
+      getServerStatus: () => LOADING,
+      subscribe(listener) {
+        listeners.add(listener);
+        start();
+        return () => listeners.delete(listener);
+      },
+      retry: () => void load(),
+    },
+    api,
+  };
+}
+
+type Page = {
+  data: unknown[] | null;
+  error: PgError | null;
+  count: number | null;
+};
+
+/** Нужная часть конструктора запросов PostgREST (без сгенерированных типов схемы). */
+interface Filter {
+  in(column: string, values: readonly unknown[]): Filter;
+  eq(column: string, value: unknown): Filter;
+  order(column: string, options: { ascending: boolean }): Filter;
+  limit(count: number): PromiseLike<Page>;
+  range(from: number, to: number): PromiseLike<Page>;
+}

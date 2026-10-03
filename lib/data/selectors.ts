@@ -1,0 +1,492 @@
+import {
+  addDays,
+  formatRoom,
+  SLOTS,
+  toMinutes,
+  weekdayIndex,
+} from "./calendar";
+import { attendancePercent, computeGpa, finalScore } from "./grading";
+import type {
+  AttendanceRecord,
+  Database,
+  Group,
+  Lesson,
+  LessonInput,
+  Student,
+  Teacher,
+} from "./types";
+
+// ─── Справочники ───────────────────────────────────────────────────────────
+
+export function subjectName(db: Database, id: string) {
+  return db.subjects.find((s) => s.id === id)?.name ?? "—";
+}
+
+export function roomName(db: Database, id: string) {
+  return db.rooms.find((r) => r.id === id)?.name ?? id;
+}
+
+/** «Сарсенбаев Бауржан Каиратович» → «Сарсенбаев Б. К.» */
+export function shortName(name: string) {
+  const [last, ...rest] = name.trim().split(/\s+/);
+  return [last, ...rest.map((p) => `${p[0]}.`)].join(" ");
+}
+
+/** Фамилия отдельно, имя-отчество отдельно — для обращений. */
+export function splitName(name: string) {
+  const [lastName, ...rest] = name.trim().split(/\s+/);
+  return { lastName, firstName: rest.join(" ") };
+}
+
+export function studentName(db: Database, id: string) {
+  return db.students.find((s) => s.id === id)?.name ?? "Неизвестный студент";
+}
+
+// ─── Студенты / преподаватели ──────────────────────────────────────────────
+
+/** Не отчисленные и не в архиве: активные и в академическом отпуске. */
+export function enrolledStudents(db: Database) {
+  return db.students.filter((s) => s.status !== "Отчислен" && !s.archivedAt);
+}
+
+/** Студенты, которые ходят на занятия группы. */
+export function groupRoster(db: Database, groupId: string): Student[] {
+  return db.students.filter(
+    (s) => s.group === groupId && s.status === "Активен" && !s.archivedAt,
+  );
+}
+
+/** Преподаватели, которые сейчас работают (не «Неактивен», не в архиве). */
+export function workingTeachers(db: Database) {
+  return db.teachers.filter((t) => t.status !== "Неактивен" && !t.archivedAt);
+}
+
+export function teacherWeeklyLoad(db: Database, teacherId: string) {
+  return db.lessons.filter((l) => l.teacherId === teacherId).length;
+}
+
+export function nextStudentId(db: Database, now = new Date()) {
+  const max = db.students.reduce(
+    (acc, s) => Math.max(acc, Number(s.id.slice(-3)) || 0),
+    0,
+  );
+  const year = String(now.getFullYear()).slice(-2);
+  return `ST-${year}${String(max + 1).padStart(3, "0")}`;
+}
+
+export function nextTeacherId(teachers: Teacher[]) {
+  const max = teachers.reduce(
+    (acc, t) => Math.max(acc, Number(t.id.slice(2)) || 0),
+    0,
+  );
+  return `T-${String(max + 1).padStart(3, "0")}`;
+}
+
+// ─── Занятия ───────────────────────────────────────────────────────────────
+
+/** Занятие с подставленными названиями — то, что показывает UI. */
+export type LessonView = Lesson & {
+  subject: string;
+  /** Короткое ФИО преподавателя: «Сарсенбаев Б. К.» */
+  teacher: string;
+  /** Короткое название аудитории: «402», «Спортзал» */
+  room: string;
+};
+
+export function lessonView(db: Database, lesson: Lesson): LessonView {
+  const teacher = db.teachers.find((t) => t.id === lesson.teacherId);
+  return {
+    ...lesson,
+    subject: subjectName(db, lesson.subjectId),
+    teacher: teacher ? shortName(teacher.name) : "—",
+    room: roomName(db, lesson.roomId),
+  };
+}
+
+function byTime(a: Lesson, b: Lesson) {
+  return a.day - b.day || a.slot - b.slot;
+}
+
+export function groupLessons(db: Database, groupId: string): LessonView[] {
+  return db.lessons
+    .filter((l) => l.group === groupId)
+    .sort(byTime)
+    .map((l) => lessonView(db, l));
+}
+
+export function teacherLessons(db: Database, teacherId: string): LessonView[] {
+  return db.lessons
+    .filter((l) => l.teacherId === teacherId)
+    .sort(byTime)
+    .map((l) => lessonView(db, l));
+}
+
+// ─── Конфликты расписания ──────────────────────────────────────────────────
+
+export type ConflictKind = "teacher" | "room" | "group" | "capacity";
+
+export type LessonConflict = {
+  kind: ConflictKind;
+  /** «Ахметова Г. Р. в это время ведёт Базы данных у CS-2402, ауд. 305» */
+  text: string;
+  /** Пара, с которой конфликт (нет у вместимости) */
+  lessonId?: string;
+};
+
+/**
+ * Конфликты пары в том же дне и слоте — те же правила и слова, что
+ * public.lesson_conflicts() в базе (миграция schedule_conflicts):
+ * преподаватель у другой группы, аудитория у другой группы, вторая пара
+ * у группы, аудитория меньше числа активных студентов группы.
+ */
+export function lessonConflictDetails(
+  db: Database,
+  input: LessonInput,
+  ignoreId?: string,
+): LessonConflict[] {
+  const out: LessonConflict[] = [];
+  const sameTime = db.lessons.filter(
+    (l) => l.id !== ignoreId && l.day === input.day && l.slot === input.slot,
+  );
+  for (const l of sameTime) {
+    const v = lessonView(db, l);
+    const room = formatRoom(v.room);
+    if (l.teacherId === input.teacherId && l.group !== input.group)
+      out.push({
+        kind: "teacher",
+        lessonId: l.id,
+        text: `${v.teacher} в это время ведёт ${v.subject} у ${l.group}, ${room}`,
+      });
+    if (l.roomId === input.roomId && l.group !== input.group)
+      out.push({
+        kind: "room",
+        lessonId: l.id,
+        text: `Аудитория ${v.room} занята: ${v.subject} у ${l.group} (${v.teacher})`,
+      });
+    if (l.group === input.group)
+      out.push({
+        kind: "group",
+        lessonId: l.id,
+        text: `У ${l.group} в это время уже есть пара: ${v.subject}, ${room}`,
+      });
+  }
+  const room = db.rooms.find((r) => r.id === input.roomId);
+  const students = groupRoster(db, input.group).length;
+  if (room && room.capacity < students)
+    out.push({
+      kind: "capacity",
+      text: `Аудитория ${room.name} мала для ${input.group}: мест ${room.capacity}, студентов ${students}`,
+    });
+  return out;
+}
+
+/**
+ * Конфликты во всём расписании: по паре — её конфликты, count — сколько
+ * всего (столкновение двух пар считается один раз).
+ */
+export function scheduleConflicts(db: Database) {
+  const byLesson = new Map<string, LessonConflict[]>();
+  const seen = new Set<string>();
+  for (const lesson of db.lessons) {
+    const list = lessonConflictDetails(db, lesson, lesson.id);
+    if (!list.length) continue;
+    byLesson.set(lesson.id, list);
+    for (const c of list)
+      seen.add(
+        c.lessonId
+          ? `${c.kind}:${[lesson.id, c.lessonId].sort().join("|")}`
+          : `${c.kind}:${lesson.id}`,
+      );
+  }
+  return { byLesson, count: seen.size };
+}
+
+/**
+ * Свободные в этот день и пару аудитории, где хватает мест группе —
+ * от самой тесной подходящей к самой просторной.
+ */
+export function freeRooms(
+  db: Database,
+  day: number,
+  slot: number,
+  group: string,
+  ignoreId?: string,
+) {
+  const busy = new Set(
+    db.lessons
+      .filter((l) => l.id !== ignoreId && l.day === day && l.slot === slot)
+      .map((l) => l.roomId),
+  );
+  const students = groupRoster(db, group).length;
+  return db.rooms
+    .filter((r) => !busy.has(r.id) && r.capacity >= students)
+    .sort((a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name));
+}
+
+export type LessonStatus = "done" | "live" | "upcoming";
+
+export function lessonStatus(
+  lesson: Pick<Lesson, "slot">,
+  nowMin: number,
+): LessonStatus {
+  const { start, end } = SLOTS[lesson.slot];
+  if (nowMin >= toMinutes(end)) return "done";
+  if (nowMin >= toMinutes(start)) return "live";
+  return "upcoming";
+}
+
+/**
+ * Ближайший учебный день по списку занятий: сегодня, затем вперёд
+ * (direction = 1) или назад (direction = -1). daysAhead < 0 — день в прошлом.
+ */
+export function nearestDay<T extends Lesson>(
+  lessons: T[],
+  now: Date,
+  { includeToday = true, direction = 1 as 1 | -1 } = {},
+): { daysAhead: number; date: Date; lessons: T[] } | null {
+  for (let step = includeToday ? 0 : 1; step < 8; step++) {
+    const offset = step * direction;
+    const date = addDays(now, offset);
+    const day = weekdayIndex(date);
+    if (day === -1) continue;
+    const list = lessons.filter((l) => l.day === day).sort(byTime);
+    if (list.length) return { daysAhead: offset, date, lessons: list };
+  }
+  return null;
+}
+
+export type NextLesson<T extends Lesson = LessonView> = {
+  lesson: T;
+  live: boolean;
+  daysAhead: number;
+};
+
+/** Текущая пара, иначе ближайшая следующая (в пределах недели). */
+export function findNextLesson<T extends Lesson>(
+  lessons: T[],
+  now: Date,
+): NextLesson<T> | null {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  for (let offset = 0; offset < 8; offset++) {
+    const day = weekdayIndex(addDays(now, offset));
+    if (day === -1) continue;
+    const list = lessons.filter((l) => l.day === day).sort(byTime);
+    for (const l of list) {
+      if (offset === 0) {
+        const status = lessonStatus(l, nowMin);
+        if (status === "done") continue;
+        return { lesson: l, live: status === "live", daysAhead: 0 };
+      }
+      return { lesson: l, live: false, daysAhead: offset };
+    }
+  }
+  return null;
+}
+
+// ─── Посещаемость ──────────────────────────────────────────────────────────
+
+export function attendanceFor(db: Database, lessonId: string, date: string) {
+  return db.attendance.filter(
+    (r) => r.lessonId === lessonId && r.date === date,
+  );
+}
+
+function summarize(records: AttendanceRecord[]) {
+  const attended = records.filter((r) => r.present).length;
+  return {
+    attended,
+    total: records.length,
+    percent: attendancePercent(attended, records.length),
+  };
+}
+
+/** Посещаемость группы; можно ограничить занятиями одного преподавателя. */
+export function groupAttendance(
+  db: Database,
+  groupId: string,
+  teacherId?: string,
+) {
+  const lessonIds = new Set(
+    db.lessons
+      .filter(
+        (l) => l.group === groupId && (!teacherId || l.teacherId === teacherId),
+      )
+      .map((l) => l.id),
+  );
+  const rosterIds = new Set(groupRoster(db, groupId).map((s) => s.id));
+  return summarize(
+    db.attendance.filter(
+      (r) => lessonIds.has(r.lessonId) && rosterIds.has(r.studentId),
+    ),
+  );
+}
+
+export function studentAttendance(
+  db: Database,
+  studentId: string,
+  lessonIds?: Set<string>,
+) {
+  return summarize(
+    db.attendance.filter(
+      (r) =>
+        r.studentId === studentId && (!lessonIds || lessonIds.has(r.lessonId)),
+    ),
+  );
+}
+
+// ─── Материалы ─────────────────────────────────────────────────────────────
+
+/**
+ * Дисциплина материала без задания — основная у преподавателя для группы
+ * (по числу пар), как триггер materials_sync_assignment в базе.
+ */
+export function materialSubject(
+  db: Database,
+  teacherId: string,
+  group: string | null,
+): string | null {
+  const counts = new Map<string, number>();
+  for (const l of db.lessons)
+    if (l.teacherId === teacherId && (group === null || l.group === group))
+      counts.set(l.subjectId, (counts.get(l.subjectId) ?? 0) + 1);
+  return (
+    [...counts].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    )[0]?.[0] ?? null
+  );
+}
+
+/**
+ * Материалы, которые видит студент: для его группы и общие («все группы»)
+ * от преподавателей, у которых есть пары с его группой — как RLS в базе.
+ */
+export function studentMaterials(db: Database, studentId: string) {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  return db.materials.filter(
+    (m) =>
+      m.group === group ||
+      (m.group === null &&
+        db.lessons.some(
+          (l) => l.teacherId === m.teacherId && l.group === group,
+        )),
+  );
+}
+
+// ─── Успеваемость ──────────────────────────────────────────────────────────
+
+export type SubjectResult = {
+  subjectId: string;
+  subject: string;
+  teacher: string;
+  credits: number;
+  rk1: number;
+  rk2: number;
+  exam: number;
+  final: number;
+  attended: number;
+  total: number;
+};
+
+/** Дисциплины студента: оценки, кредиты, преподаватель и посещаемость. */
+export function studentResults(
+  db: Database,
+  studentId: string,
+): SubjectResult[] {
+  const student = db.students.find((s) => s.id === studentId);
+  if (!student) return [];
+  const lessons = db.lessons.filter((l) => l.group === student.group);
+  const subjectIds = [...new Set(lessons.map((l) => l.subjectId))];
+
+  return subjectIds.flatMap((subjectId) => {
+    const grade = db.grades.find(
+      (g) => g.studentId === studentId && g.subjectId === subjectId,
+    );
+    const subject = db.subjects.find((s) => s.id === subjectId);
+    if (!grade || !subject) return [];
+    const subjectLessons = lessons.filter((l) => l.subjectId === subjectId);
+    const teacher = db.teachers.find(
+      (t) => t.id === subjectLessons[0]?.teacherId,
+    );
+    const { attended, total } = studentAttendance(
+      db,
+      studentId,
+      new Set(subjectLessons.map((l) => l.id)),
+    );
+    return [
+      {
+        subjectId,
+        subject: subject.name,
+        teacher: teacher ? shortName(teacher.name) : "—",
+        credits: subject.credits,
+        rk1: grade.rk1,
+        rk2: grade.rk2,
+        exam: grade.exam,
+        final: finalScore(grade),
+        attended,
+        total,
+      },
+    ];
+  });
+}
+
+export function studentGpa(db: Database, studentId: string) {
+  return computeGpa(studentResults(db, studentId));
+}
+
+// ─── Группы и учебный план ─────────────────────────────────────────────────
+
+/** Группа для админки: куратор, староста, численность и посещаемость. */
+export type GroupView = Group & {
+  curator: Teacher | null;
+  /** Староста — только если он всё ещё в этой группе */
+  headman: Student | null;
+  /** Не отчисленные студенты */
+  students: number;
+  /** Средняя посещаемость, %; null — отметок ещё нет */
+  attendance: number | null;
+};
+
+export function groupView(db: Database, group: Group): GroupView {
+  const att = groupAttendance(db, group.id);
+  return {
+    ...group,
+    curator: db.teachers.find((t) => t.id === group.curatorId) ?? null,
+    headman:
+      db.students.find(
+        (s) => s.id === group.headmanId && s.group === group.id,
+      ) ?? null,
+    students: enrolledStudents(db).filter((s) => s.group === group.id).length,
+    attendance: att.total ? att.percent : null,
+  };
+}
+
+/** Учебный план группы: по семестрам, внутри — по названию дисциплины. */
+export function groupCurriculum(db: Database, groupId: string) {
+  return db.curriculum
+    .filter((c) => c.group === groupId)
+    .sort(
+      (a, b) =>
+        a.semester - b.semester ||
+        subjectName(db, a.subjectId).localeCompare(
+          subjectName(db, b.subjectId),
+          "ru",
+        ),
+    );
+}
+
+/** «3 студента», «5 преподавателей» — для журнала и тостов. */
+export function peopleLabel(list: "students" | "teachers", n: number) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  const form =
+    m10 === 1 && m100 !== 11
+      ? 0
+      : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)
+        ? 1
+        : 2;
+  const words =
+    list === "students"
+      ? ["студент", "студента", "студентов"]
+      : ["преподаватель", "преподавателя", "преподавателей"];
+  return `${n} ${words[form]}`;
+}

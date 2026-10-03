@@ -1,0 +1,27 @@
+/**
+ * Единый источник данных BLK_WEB.
+ *
+ * - types / seed        — схема и демо-данные
+ * - calendar / grading  — сетка пар и шкала оценок
+ * - selectors           — производные величины (нагрузка, посещаемость, GPA…)
+ * - api / store         — чтение/запись; сейчас localStorage, позже — бэкенд
+ * - provider            — React-контекст и хуки (useDatabase, useDataApi, …)
+ */
+export * from "./types";
+export * from "./calendar";
+export * from "./grading";
+export * from "./selectors";
+export * from "./files";
+export * from "./import";
+export {
+  DataError,
+  GROUP_ID_RE,
+  LessonConflictError,
+  type LessonSaveOptions,
+  isCorrectAnswer,
+  type AttendanceEntry,
+  type DataApi,
+  type MaterialInput,
+  type TestAnswers,
+} from "./api";
+export { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";

@@ -1,0 +1,346 @@
+export const LESSON_TYPES = ["Лекция", "Практика", "Лабораторная"] as const;
+export type LessonType = (typeof LESSON_TYPES)[number];
+
+export const STUDENT_STATUSES = ["Активен", "Академ", "Отчислен"] as const;
+export type StudentStatus = (typeof STUDENT_STATUSES)[number];
+
+export const TEACHER_STATUSES = ["Активен", "В отпуске", "Неактивен"] as const;
+export type TeacherStatus = (typeof TEACHER_STATUSES)[number];
+
+export const COURSES = [1, 2, 3, 4];
+
+export type Group = {
+  /** Код группы — он же первичный ключ: «CS-2401». */
+  id: string;
+  course: number;
+  program: string;
+  /** Куратор — преподаватель */
+  curatorId: string | null;
+  /** Староста — студент этой группы */
+  headmanId: string | null;
+};
+export type GroupInput = Group;
+
+export const ROOM_TYPES = [
+  "Лекционная",
+  "Компьютерный класс",
+  "Спортзал",
+] as const;
+export type RoomType = (typeof ROOM_TYPES)[number];
+
+export type Room = {
+  id: string;
+  /** Короткое отображение: «402», «Спортзал». */
+  name: string;
+  capacity: number;
+  building: string;
+  type: RoomType;
+};
+export type RoomInput = Omit<Room, "id">;
+
+export type Subject = {
+  id: string;
+  name: string;
+  credits: number;
+};
+
+export type Student = {
+  id: string;
+  name: string;
+  email: string;
+  group: string;
+  course: number;
+  status: StudentStatus;
+  /** ИИН — 12 цифр; необязателен */
+  iin: string | null;
+  /** В архиве (ISO): скрыт из списков, оценки и посещаемость сохранены */
+  archivedAt: string | null;
+};
+export type StudentInput = Omit<Student, "id" | "archivedAt">;
+/** Массовое изменение выбранных студентов */
+export type StudentBulkPatch = Partial<Pick<Student, "group" | "status">>;
+
+export const DEPARTMENTS = [
+  "Информационные системы",
+  "Программная инженерия",
+  "Компьютерная инженерия",
+  "Математика",
+  "Иностранные языки",
+  "Гуманитарные науки",
+  "Физическое воспитание",
+];
+
+export const POSITIONS = [
+  "Профессор",
+  "Доцент",
+  "Старший преподаватель",
+  "Преподаватель",
+  "Ассистент",
+];
+
+export type Teacher = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  department: string;
+  position: string;
+  subjectIds: string[];
+  status: TeacherStatus;
+  /** В архиве (ISO): скрыт из списков и выбора преподавателя */
+  archivedAt: string | null;
+};
+export type TeacherInput = Omit<Teacher, "id" | "archivedAt">;
+/** Массовое изменение выбранных преподавателей */
+export type TeacherBulkPatch = Partial<Pick<Teacher, "department" | "status">>;
+
+export type Lesson = {
+  id: string;
+  /** 0 = Пн … 5 = Сб */
+  day: number;
+  /** Индекс пары в SLOTS */
+  slot: number;
+  group: string;
+  subjectId: string;
+  type: LessonType;
+  teacherId: string;
+  roomId: string;
+};
+export type LessonInput = Omit<Lesson, "id">;
+
+/** Дисциплина в учебном плане группы на семестр. */
+export type CurriculumItem = {
+  id: string;
+  group: string;
+  /** 1–12 */
+  semester: number;
+  subjectId: string;
+  /** Ведущий преподаватель */
+  teacherId: string | null;
+  hours: number;
+  credits: number;
+};
+export type CurriculumInput = Omit<CurriculumItem, "id">;
+
+/** 1 кредит ECTS = 30 академических часов. */
+export const HOURS_PER_CREDIT = 30;
+export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/** Оценки студента по дисциплине за текущий семестр. */
+export type Grade = {
+  studentId: string;
+  subjectId: string;
+  rk1: number;
+  rk2: number;
+  exam: number;
+};
+
+/** Отметка в журнале: одна запись на студента, занятие и дату. */
+export type AttendanceRecord = {
+  lessonId: string;
+  /** ISO-дата занятия: YYYY-MM-DD */
+  date: string;
+  studentId: string;
+  present: boolean;
+  /** Оценка за занятие 0–100 (необязательна). */
+  score?: number;
+  /** Когда запись сохранена (ISO). */
+  markedAt: string;
+};
+
+export const NOTIFICATION_TYPES = ["Инфо", "Важное", "Срочное"] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export type DeliveryStatus = "Отправлено" | "Доставлено";
+
+/** "students" | "teachers" | "group:CS-2401" */
+export type Recipient = string;
+
+/** Рассылка из центра оповещений. */
+export type Notification = {
+  id: string;
+  title: string;
+  message: string;
+  type: NotificationType;
+  recipient: Recipient;
+  /** Когда отправлено (ISO). */
+  createdAt: string;
+  status: DeliveryStatus;
+};
+export type NotificationInput = Pick<
+  Notification,
+  "title" | "message" | "type" | "recipient"
+>;
+
+// ─── Задания, материалы, сдачи ─────────────────────────────────────────────
+
+export const MATERIAL_CATEGORIES = [
+  "Силлабус",
+  "Лекция",
+  "Лабораторная",
+] as const;
+export type MaterialCategory = (typeof MATERIAL_CATEGORIES)[number];
+
+/** Учебный материал преподавателя; файл — в Storage (bucket «materials»). */
+export type Material = {
+  id: string;
+  teacherId: string;
+  /** null — для всех групп преподавателя */
+  group: string | null;
+  /** Дисциплина (из задания или основная у преподавателя для группы) */
+  subjectId: string | null;
+  /** Файл ТЗ к заданию; null — просто материал */
+  assignmentId: string | null;
+  category: MaterialCategory;
+  /** Исходное имя файла */
+  name: string;
+  storagePath: string;
+  size: number;
+  createdAt: string;
+};
+
+export type Assignment = {
+  id: string;
+  subjectId: string;
+  group: string;
+  teacherId: string;
+  title: string;
+  /** ISO */
+  deadline: string;
+};
+
+export const SUBMISSION_STATUSES = [
+  "На проверке",
+  "Проверено",
+  "На доработке",
+] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
+/** Сдача решения студентом; файл — в Storage (bucket «submissions»). */
+export type Submission = {
+  id: string;
+  assignmentId: string;
+  studentId: string;
+  fileName: string;
+  storagePath: string;
+  size: number;
+  status: SubmissionStatus;
+  grade: number | null;
+  feedback: string;
+  /** ISO */
+  submittedAt: string;
+};
+
+export type ReviewInput =
+  | { decision: "accept"; grade: number; comment: string }
+  | { decision: "return"; comment: string };
+
+// ─── Тесты ─────────────────────────────────────────────────────────────────
+
+export type TestStatus = "Активен" | "Завершен";
+
+export type Test = {
+  id: string;
+  title: string;
+  subjectId: string;
+  group: string;
+  teacherId: string;
+  timeLimit: number;
+  status: TestStatus;
+  /** Когда запущена сессия (ISO) */
+  startedAt: string;
+};
+
+/** Вопрос без правильных ответов — их студент не видит. */
+export type TestQuestion = {
+  id: string;
+  testId: string;
+  position: number;
+  text: string;
+  options: string[];
+};
+
+/** Правильные варианты (индексы с 0). Доступны только автору теста. */
+export type TestKey = { questionId: string; correct: number[] };
+
+export type TestResult = {
+  id: string;
+  testId: string;
+  studentId: string;
+  /** id вопроса → выбранные варианты */
+  answers: Record<string, number[]>;
+  correct: number;
+  total: number;
+  score: number;
+  timedOut: boolean;
+  submittedAt: string;
+};
+
+export type TestInput = {
+  title: string;
+  subjectId: string;
+  group: string;
+  timeLimit: number;
+  questions: { text: string; options: string[]; correct: number[] }[];
+};
+
+// ─── Цифровой деканат ──────────────────────────────────────────────────────
+
+export const DOCUMENT_TYPES = ["Справка с места учебы", "Транскрипт"] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+export const REQUEST_LANGUAGES = {
+  ru: "Русский",
+  kk: "Казахский",
+  en: "Английский",
+} as const;
+export type RequestLanguage = keyof typeof REQUEST_LANGUAGES;
+
+export type DeanRequest = {
+  /** «R-1043» */
+  id: string;
+  studentId: string;
+  type: DocumentType;
+  purpose: string;
+  language: RequestLanguage;
+  format: "Электронный" | "Бумажный";
+  status: "В обработке" | "Готово" | "Отклонено";
+  createdAt: string;
+};
+export type DeanRequestInput = Pick<
+  DeanRequest,
+  "type" | "purpose" | "language" | "format"
+>;
+
+/** Запись ленты «Последние действия» (в Supabase — из audit_log). */
+export type ActivityEntry = {
+  id: string;
+  text: string;
+  /** ISO */
+  at: string;
+};
+
+export type Database = {
+  version: number;
+  students: Student[];
+  teachers: Teacher[];
+  groups: Group[];
+  rooms: Room[];
+  subjects: Subject[];
+  curriculum: CurriculumItem[];
+  lessons: Lesson[];
+  grades: Grade[];
+  attendance: AttendanceRecord[];
+  /** Новые сверху. */
+  notifications: Notification[];
+  /** Новые сверху. */
+  activity: ActivityEntry[];
+  materials: Material[];
+  assignments: Assignment[];
+  submissions: Submission[];
+  tests: Test[];
+  testQuestions: TestQuestion[];
+  testKeys: TestKey[];
+  testResults: TestResult[];
+  deanRequests: DeanRequest[];
+};

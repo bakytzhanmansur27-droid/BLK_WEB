@@ -1,0 +1,749 @@
+/**
+ * Генерирует supabase/seed.sql из единого источника демо-данных (lib/data/seed.ts).
+ *
+ *   npm run db:seed-sql
+ *
+ * Приложение (localStorage) и база получают одних и тех же людей, группы,
+ * расписание, оценки и посещаемость. Меняете демо-данные — перегенерируйте seed.
+ * Перед записью файл проверяет согласованность данных и падает при ошибке.
+ */
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  attendancePercent,
+  computeGpa,
+  finalScore,
+  groupRoster,
+  lessonConflictDetails,
+  letter,
+  parseIsoDate,
+  studentResults,
+  weekdayIndex,
+  type Database,
+} from "../lib/data";
+import { createSeed, DATA_VERSION } from "../lib/data/seed";
+import {
+  DOCUMENT_TYPE_TO_DB,
+  LESSON_TYPE_TO_DB as LESSON_TYPE,
+  MATERIAL_CATEGORY_TO_DB,
+  NOTIFICATION_TYPE_TO_DB,
+  recipientToDb,
+  REQUEST_FORMAT_TO_DB,
+  REQUEST_STATUS_TO_DB,
+  requestNumber,
+  ROOM_TYPE_TO_DB,
+  SUBMISSION_STATUS_TO_DB,
+  STUDENT_STATUS_TO_DB as STUDENT_STATUS,
+  TEACHER_STATUS_TO_DB as TEACHER_STATUS,
+} from "../lib/data/supabase-map";
+
+const SUPABASE_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "supabase",
+);
+const OUT = join(SUPABASE_DIR, "seed.sql");
+/** Только модули кабинетов — для базы, залитой прежним seed.sql. */
+const OUT_MODULES = join(SUPABASE_DIR, "seed_modules.sql");
+/** Кураторы, старосты, корпуса и типы аудиторий — для базы с прежним seed. */
+const OUT_DIRECTORIES = join(SUPABASE_DIR, "seed_directories.sql");
+
+// Приложение хранит русские подписи, база — значения enum: соответствие
+// общее с Supabase-реализацией DataApi (lib/data/supabase-map.ts).
+
+/** «L-001» → стабильный uuid: перегенерация seed не меняет id занятий. */
+function lessonUuid(id: string) {
+  const n = Number(id.replace(/\D/g, ""));
+  if (!Number.isInteger(n)) throw new Error(`Неожиданный id занятия: ${id}`);
+  return `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+}
+
+// ─── SQL-литералы ──────────────────────────────────────────────────────────
+type Value = string | number | boolean | null | undefined | { raw: string };
+function lit(v: Value): string {
+  if (v === null || v === undefined) return "null";
+  if (typeof v === "object") return v.raw;
+  if (typeof v === "number") return String(v);
+  if (typeof v === "boolean") return v ? "true" : "false";
+  return `'${v.replace(/'/g, "''")}'`;
+}
+const cast = (value: string, type: string) => ({
+  raw: `${lit(value)}::${type}`,
+});
+
+function insert(
+  table: string,
+  columns: string[],
+  rows: Value[][],
+  chunk = 500,
+) {
+  if (!rows.length) return "";
+  const parts: string[] = [];
+  for (let i = 0; i < rows.length; i += chunk) {
+    const values = rows
+      .slice(i, i + chunk)
+      .map((r) => `  (${r.map(lit).join(", ")})`)
+      .join(",\n");
+    parts.push(
+      `insert into public.${table} (${columns.join(", ")}) values\n${values};`,
+    );
+  }
+  return parts.join("\n\n");
+}
+
+// ─── Проверки согласованности ──────────────────────────────────────────────
+function validate(db: Database) {
+  const errors: string[] = [];
+  const has = <T extends { id: string }>(list: T[], id: string) =>
+    list.some((x) => x.id === id);
+
+  for (const s of db.students) {
+    if (!has(db.groups, s.group))
+      errors.push(`Студент ${s.id}: нет группы ${s.group}`);
+  }
+  for (const n of db.notifications) {
+    const { group_id } = recipientToDb(n.recipient);
+    if (group_id && !has(db.groups, group_id))
+      errors.push(`Рассылка «${n.title}»: нет группы ${group_id}`);
+  }
+  const teaches = (teacherId: string, group: string, subjectId: string) =>
+    db.lessons.some(
+      (l) =>
+        l.teacherId === teacherId &&
+        l.group === group &&
+        l.subjectId === subjectId,
+    );
+  for (const a of db.assignments) {
+    if (!teaches(a.teacherId, a.group, a.subjectId))
+      errors.push(
+        `Задание «${a.title}»: ${a.teacherId} не ведёт ${a.subjectId} у ${a.group}`,
+      );
+  }
+  for (const s of db.submissions) {
+    const a = db.assignments.find((x) => x.id === s.assignmentId);
+    const st = db.students.find((x) => x.id === s.studentId);
+    if (!a || !st) errors.push(`Сдача ${s.id}: нет задания или студента`);
+    else if (st.group !== a.group)
+      errors.push(`Сдача ${s.id}: ${st.id} не из группы ${a.group}`);
+  }
+  for (const t of db.tests) {
+    if (!teaches(t.teacherId, t.group, t.subjectId))
+      errors.push(
+        `Тест «${t.title}»: ${t.teacherId} не ведёт ${t.subjectId} у ${t.group}`,
+      );
+  }
+  for (const r of db.testResults) {
+    const t = db.tests.find((x) => x.id === r.testId);
+    const st = db.students.find((x) => x.id === r.studentId);
+    if (!t || st?.group !== t.group)
+      errors.push(`Результат ${r.id}: студент не из группы теста`);
+  }
+  for (const m of db.materials) {
+    const a = db.assignments.find((x) => x.id === m.assignmentId);
+    if (
+      m.assignmentId &&
+      (a?.teacherId !== m.teacherId ||
+        a.group !== m.group ||
+        a.subjectId !== m.subjectId)
+    )
+      errors.push(
+        `Материал «${m.name}»: задание не того преподавателя/группы/дисциплины`,
+      );
+    if (m.group && !has(db.groups, m.group))
+      errors.push(`Материал «${m.name}»: нет группы ${m.group}`);
+  }
+  for (const g of db.groups) {
+    if (g.curatorId && !has(db.teachers, g.curatorId))
+      errors.push(`Группа ${g.id}: нет куратора ${g.curatorId}`);
+    const head = db.students.find((x) => x.id === g.headmanId);
+    if (g.headmanId && head?.group !== g.id)
+      errors.push(`Группа ${g.id}: староста ${g.headmanId} не из группы`);
+  }
+  const planKeys = new Set<string>();
+  for (const c of db.curriculum) {
+    const key = `${c.group}:${c.subjectId}:${c.semester}`;
+    if (planKeys.has(key)) errors.push(`Учебный план: повтор ${key}`);
+    planKeys.add(key);
+    if (!has(db.groups, c.group) || !has(db.subjects, c.subjectId))
+      errors.push(`Учебный план ${key}: нет группы или дисциплины`);
+    if (c.teacherId && !has(db.teachers, c.teacherId))
+      errors.push(`Учебный план ${key}: нет преподавателя ${c.teacherId}`);
+  }
+  for (const t of db.teachers) {
+    for (const sub of t.subjectIds)
+      if (!has(db.subjects, sub))
+        errors.push(`Преподаватель ${t.id}: нет дисциплины ${sub}`);
+  }
+  for (const l of db.lessons) {
+    if (!has(db.groups, l.group))
+      errors.push(`Занятие ${l.id}: нет группы ${l.group}`);
+    if (!has(db.subjects, l.subjectId))
+      errors.push(`Занятие ${l.id}: нет дисциплины ${l.subjectId}`);
+    if (!has(db.teachers, l.teacherId))
+      errors.push(`Занятие ${l.id}: нет преподавателя ${l.teacherId}`);
+    if (!has(db.rooms, l.roomId))
+      errors.push(`Занятие ${l.id}: нет аудитории ${l.roomId}`);
+  }
+  // Демо-расписание без конфликтов — иначе seed.sql не пройдёт триггер
+  // lessons_check_conflicts (та же проверка, что lessonConflictDetails)
+  for (const l of db.lessons)
+    for (const c of lessonConflictDetails(db, l, l.id))
+      errors.push(`Конфликт расписания ${l.id}: ${c.text}`);
+  // Оценки есть у каждого активного студента по каждой дисциплине его группы
+  for (const s of db.students.filter((x) => x.status === "Активен")) {
+    const subjects = new Set(
+      db.lessons.filter((l) => l.group === s.group).map((l) => l.subjectId),
+    );
+    for (const sub of subjects)
+      if (!db.grades.some((g) => g.studentId === s.id && g.subjectId === sub))
+        errors.push(`Нет оценок: ${s.id} × ${sub}`);
+  }
+  for (const g of db.grades) {
+    if (!has(db.students, g.studentId))
+      errors.push(`Оценка: нет студента ${g.studentId}`);
+    for (const v of [g.rk1, g.rk2, g.exam])
+      if (v < 0 || v > 100)
+        errors.push(`Оценка вне 0–100: ${g.studentId} × ${g.subjectId}`);
+  }
+  // Посещаемость: студент из группы занятия, дата совпадает с днём недели (как триггер в БД)
+  const today = new Date();
+  for (const r of db.attendance) {
+    const lesson = db.lessons.find((l) => l.id === r.lessonId);
+    const student = db.students.find((s) => s.id === r.studentId);
+    if (!lesson || !student) {
+      errors.push(`Посещаемость: битая ссылка ${r.lessonId} / ${r.studentId}`);
+      continue;
+    }
+    if (student.group !== lesson.group)
+      errors.push(
+        `Посещаемость: ${r.studentId} не из группы занятия ${r.lessonId}`,
+      );
+    const date = parseIsoDate(r.date);
+    if (weekdayIndex(date) !== lesson.day)
+      errors.push(
+        `Посещаемость: ${r.date} не совпадает с днём занятия ${r.lessonId}`,
+      );
+    if (date > today) errors.push(`Посещаемость в будущем: ${r.date}`);
+  }
+
+  if (errors.length) {
+    throw new Error(
+      `Демо-данные несогласованы (${errors.length}):\n  ${errors.slice(0, 20).join("\n  ")}`,
+    );
+  }
+}
+
+// ─── Генерация ─────────────────────────────────────────────────────────────
+/** Кураторы и старосты — после преподавателей и студентов (ссылки из groups). */
+function groupLinksSql(db: Database) {
+  return db.groups
+    .filter((g) => g.curatorId || g.headmanId)
+    .map(
+      (g) =>
+        `update public.groups set curator_id = ${lit(g.curatorId)}, headman_id = ${lit(g.headmanId)} where id = ${lit(g.id)};`,
+    )
+    .join("\n");
+}
+
+function generate(db: Database) {
+  const sections = [
+    // Кураторы и старосты — ниже, когда преподаватели и студенты уже есть
+    insert(
+      "groups",
+      ["id", "course", "program"],
+      db.groups.map((g) => [g.id, g.course, g.program]),
+    ),
+    insert(
+      "rooms",
+      ["id", "name", "capacity", "building", "type"],
+      db.rooms.map((r) => [
+        r.id,
+        r.name,
+        r.capacity,
+        r.building,
+        cast(ROOM_TYPE_TO_DB[r.type], "public.room_type"),
+      ]),
+    ),
+    insert(
+      "subjects",
+      ["id", "name", "credits"],
+      db.subjects.map((s) => [s.id, s.name, s.credits]),
+    ),
+    insert(
+      "teachers",
+      ["id", "full_name", "email", "phone", "department", "position", "status"],
+      db.teachers.map((t) => [
+        t.id,
+        t.name,
+        t.email,
+        t.phone || null,
+        t.department,
+        t.position,
+        cast(TEACHER_STATUS[t.status], "public.teacher_status"),
+      ]),
+    ),
+    insert(
+      "teacher_subjects",
+      ["teacher_id", "subject_id"],
+      db.teachers.flatMap((t) => t.subjectIds.map((s) => [t.id, s])),
+    ),
+    insert(
+      "students",
+      ["id", "full_name", "email", "group_id", "status"],
+      db.students.map((s) => [
+        s.id,
+        s.name,
+        s.email,
+        s.group,
+        cast(STUDENT_STATUS[s.status], "public.student_status"),
+      ]),
+    ),
+    groupLinksSql(db),
+    insert(
+      "curriculum",
+      [
+        "id",
+        "group_id",
+        "subject_id",
+        "teacher_id",
+        "semester",
+        "hours",
+        "credits",
+      ],
+      db.curriculum.map((c) => [
+        cast(c.id, "uuid"),
+        c.group,
+        c.subjectId,
+        c.teacherId,
+        c.semester,
+        c.hours,
+        c.credits,
+      ]),
+    ),
+    insert(
+      "lessons",
+      [
+        "id",
+        "day",
+        "slot",
+        "group_id",
+        "subject_id",
+        "teacher_id",
+        "room_id",
+        "type",
+      ],
+      db.lessons.map((l) => [
+        cast(lessonUuid(l.id), "uuid"),
+        l.day,
+        l.slot,
+        l.group,
+        l.subjectId,
+        l.teacherId,
+        l.roomId,
+        cast(LESSON_TYPE[l.type], "public.lesson_type"),
+      ]),
+    ),
+    // final не вставляем — это generated column (та же формула, что finalScore)
+    insert(
+      "grades",
+      ["student_id", "subject_id", "semester", "rk1", "rk2", "exam"],
+      db.grades.map((g) => [g.studentId, g.subjectId, 1, g.rk1, g.rk2, g.exam]),
+    ),
+    insert(
+      "attendance",
+      ["lesson_id", "date", "student_id", "present", "score", "marked_at"],
+      db.attendance.map((r) => [
+        cast(lessonUuid(r.lessonId), "uuid"),
+        cast(r.date, "date"),
+        r.studentId,
+        r.present,
+        r.score ?? null,
+        cast(`${r.markedAt}+05:00`, "timestamptz"),
+      ]),
+    ),
+  ];
+  return `-- =============================================================================
+-- Демо-данные BLK_WEB. СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts
+-- (DATA_VERSION ${DATA_VERSION}) — не править вручную, а перегенерировать:
+--   npm run db:seed-sql
+--
+-- Рассчитан на пустую базу после миграций (supabase db reset выполняет его сам).
+-- Учётные записи (auth.users / profiles) не создаются — после регистрации и
+-- подтверждения email они привязываются к записям по email (link_person()).
+-- =============================================================================
+
+begin;
+
+do $$
+begin
+  if exists (select 1 from public.students) or exists (select 1 from public.lessons) then
+    raise exception 'seed.sql рассчитан на пустую базу: в students/lessons уже есть данные';
+  end if;
+end;
+$$;
+
+${sections.filter(Boolean).join("\n\n")}
+
+${notificationsSql(db)}
+
+${moduleSections(db)}
+
+-- Заполнение базы — не действие пользователя: убираем записи аудита от seed
+truncate public.audit_log;
+
+commit;
+`;
+}
+
+/** История рассылок центра оповещений (автор — не пользователь, null). */
+function notificationsSql(db: Database) {
+  return insert(
+    "notifications",
+    [
+      "title",
+      "message",
+      "type",
+      "audience",
+      "group_id",
+      "status",
+      "created_at",
+    ],
+    db.notifications.map((n) => {
+      const { audience, group_id } = recipientToDb(n.recipient);
+      return [
+        n.title,
+        n.message,
+        cast(NOTIFICATION_TYPE_TO_DB[n.type], "public.notification_type"),
+        cast(audience, "public.notification_audience"),
+        group_id,
+        cast(
+          n.status === "Доставлено" ? "delivered" : "sent",
+          "public.notification_status",
+        ),
+        cast(n.createdAt, "timestamptz"),
+      ];
+    }),
+  );
+}
+
+const json = (v: unknown) => cast(JSON.stringify(v), "jsonb");
+const smallintArray = (v: number[]) => cast(`{${v.join(",")}}`, "smallint[]");
+
+/** Модули кабинетов: материалы, задания и сдачи, тесты, справки деканата. */
+function moduleSections(db: Database) {
+  return [
+    insert(
+      "assignments",
+      ["id", "subject_id", "group_id", "teacher_id", "title", "deadline"],
+      db.assignments.map((a) => [
+        cast(a.id, "uuid"),
+        a.subjectId,
+        a.group,
+        a.teacherId,
+        a.title,
+        cast(a.deadline, "timestamptz"),
+      ]),
+    ),
+    insert(
+      "materials",
+      [
+        "id",
+        "teacher_id",
+        "group_id",
+        "subject_id",
+        "assignment_id",
+        "category",
+        "name",
+        "storage_path",
+        "size_bytes",
+        "created_at",
+      ],
+      db.materials.map((m) => [
+        cast(m.id, "uuid"),
+        m.teacherId,
+        m.group,
+        m.subjectId,
+        m.assignmentId === null ? null : cast(m.assignmentId, "uuid"),
+        cast(MATERIAL_CATEGORY_TO_DB[m.category], "public.material_category"),
+        m.name,
+        m.storagePath,
+        m.size,
+        cast(m.createdAt, "timestamptz"),
+      ]),
+    ),
+    // reviewed_by — null: проверяющих учётных записей в seed нет
+    insert(
+      "submissions",
+      [
+        "id",
+        "assignment_id",
+        "student_id",
+        "file_name",
+        "storage_path",
+        "size_bytes",
+        "status",
+        "grade",
+        "feedback",
+        "submitted_at",
+        "reviewed_at",
+      ],
+      db.submissions.map((s) => [
+        cast(s.id, "uuid"),
+        cast(s.assignmentId, "uuid"),
+        s.studentId,
+        s.fileName,
+        s.storagePath,
+        s.size,
+        cast(SUBMISSION_STATUS_TO_DB[s.status], "public.submission_status"),
+        s.grade,
+        s.feedback || null,
+        cast(s.submittedAt, "timestamptz"),
+        s.status === "На проверке" ? null : cast(s.submittedAt, "timestamptz"),
+      ]),
+    ),
+    insert(
+      "tests",
+      [
+        "id",
+        "title",
+        "subject_id",
+        "group_id",
+        "teacher_id",
+        "time_limit_min",
+        "status",
+        "created_at",
+        "started_at",
+        "finished_at",
+      ],
+      db.tests.map((t) => [
+        cast(t.id, "uuid"),
+        t.title,
+        t.subjectId,
+        t.group,
+        t.teacherId,
+        t.timeLimit,
+        cast(
+          t.status === "Активен" ? "active" : "finished",
+          "public.test_status",
+        ),
+        cast(t.startedAt, "timestamptz"),
+        cast(t.startedAt, "timestamptz"),
+        t.status === "Активен"
+          ? null
+          : {
+              raw: `${lit(t.startedAt)}::timestamptz + interval '${t.timeLimit} minutes'`,
+            },
+      ]),
+    ),
+    insert(
+      "test_questions",
+      ["id", "test_id", "position", "text", "options"],
+      db.testQuestions.map((q) => [
+        cast(q.id, "uuid"),
+        cast(q.testId, "uuid"),
+        q.position,
+        q.text,
+        json(q.options),
+      ]),
+    ),
+    insert(
+      "test_question_keys",
+      ["question_id", "correct_options"],
+      db.testKeys.map((k) => [
+        cast(k.questionId, "uuid"),
+        smallintArray(k.correct),
+      ]),
+    ),
+    insert(
+      "test_results",
+      [
+        "id",
+        "test_id",
+        "student_id",
+        "answers",
+        "correct_count",
+        "total",
+        "score",
+        "timed_out",
+        "submitted_at",
+      ],
+      db.testResults.map((r) => [
+        cast(r.id, "uuid"),
+        cast(r.testId, "uuid"),
+        r.studentId,
+        json(r.answers),
+        r.correct,
+        r.total,
+        r.score,
+        r.timedOut,
+        cast(r.submittedAt, "timestamptz"),
+      ]),
+    ),
+    // id — identity («R-1043» → 1043): задаём явно и сдвигаем счётчик
+    insert(
+      "dean_requests",
+      [
+        "id",
+        "student_id",
+        "type",
+        "purpose",
+        "language",
+        "format",
+        "status",
+        "created_at",
+        "updated_at",
+        "ready_at",
+      ],
+      db.deanRequests.map((r) => [
+        requestNumber(r.id),
+        r.studentId,
+        cast(DOCUMENT_TYPE_TO_DB[r.type], "public.dean_request_type"),
+        r.purpose,
+        r.language,
+        cast(REQUEST_FORMAT_TO_DB[r.format], "public.dean_request_format"),
+        cast(REQUEST_STATUS_TO_DB[r.status], "public.dean_request_status"),
+        cast(r.createdAt, "timestamptz"),
+        cast(r.createdAt, "timestamptz"),
+        r.status === "Готово" ? cast(r.createdAt, "timestamptz") : null,
+      ]),
+    ).replace(
+      "insert into public.dean_requests (id, student_id, type, purpose, language, format, status, created_at, updated_at, ready_at) values",
+      "insert into public.dean_requests (id, student_id, type, purpose, language, format, status, created_at, updated_at, ready_at) overriding system value values",
+    ),
+    `select setval(pg_get_serial_sequence('public.dean_requests', 'id'), (select max(id) from public.dean_requests));`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Для базы, где уже лежит прежний seed.sql: добавляет только модули кабинетов. */
+function generateModules(db: Database) {
+  return `-- =============================================================================
+-- Модули кабинетов BLK_WEB (материалы, задания, сдачи, тесты, справки, рассылки).
+-- СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts (DATA_VERSION ${DATA_VERSION}).
+--
+-- Для базы, куда уже залит прежний seed.sql (без этих таблиц). Выполнять после
+-- миграции 20261001120000_cabinets.sql. Для пустой базы — просто seed.sql.
+-- =============================================================================
+
+begin;
+
+do $$
+begin
+  if not exists (select 1 from public.students) then
+    raise exception 'Сначала залейте seed.sql — в базе нет студентов';
+  end if;
+  if exists (select 1 from public.assignments) or exists (select 1 from public.tests)
+     or exists (select 1 from public.materials) or exists (select 1 from public.dean_requests) then
+    raise exception 'Модули уже заполнены: в assignments/tests/materials/dean_requests есть данные';
+  end if;
+end;
+$$;
+
+-- Рассылки — только если истории ещё нет (её могли вставить вручную)
+do $$
+begin
+  if not exists (select 1 from public.notifications) then
+${notificationsSql(db)}
+  end if;
+end;
+$$;
+
+${moduleSections(db)}
+
+-- Заполнение базы — не действие пользователя: убираем записи аудита от seed
+delete from public.audit_log where actor_id is null
+  and table_name in ('submissions', 'tests', 'dean_requests');
+
+commit;
+`;
+}
+
+/**
+ * Для базы с прежним seed после миграции 20261003120000_admin_directories.sql:
+ * кураторы, старосты, корпуса и типы аудиторий как в приложении.
+ * Только обновления существующих строк — повторный запуск ничего не ломает.
+ */
+function generateDirectories(db: Database) {
+  const rooms = db.rooms
+    .map(
+      (r) =>
+        `update public.rooms set building = ${lit(r.building)}, type = ${lit(ROOM_TYPE_TO_DB[r.type])}::public.room_type where id = ${lit(r.id)};`,
+    )
+    .join("\n");
+  const curators = db.groups
+    .map(
+      (g) =>
+        `update public.groups set curator_id = ${lit(g.curatorId)} where id = ${lit(g.id)} and exists (select 1 from public.teachers where id = ${lit(g.curatorId)});`,
+    )
+    .join("\n");
+  const headmen = db.groups
+    .filter((g) => g.headmanId)
+    .map(
+      (g) =>
+        `update public.groups set headman_id = ${lit(g.headmanId)} where id = ${lit(g.id)} and exists (select 1 from public.students where id = ${lit(g.headmanId)} and group_id = ${lit(g.id)});`,
+    )
+    .join("\n");
+  return `-- =============================================================================
+-- Справочники BLK_WEB: кураторы и старосты групп, корпуса и типы аудиторий.
+-- СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts (DATA_VERSION ${DATA_VERSION}).
+--
+-- Для базы, куда уже залит прежний seed.sql. Выполнять после миграции
+-- 20261003120000_admin_directories.sql. Повторный запуск безопасен.
+-- Для пустой базы — просто seed.sql.
+-- =============================================================================
+
+begin;
+
+${rooms}
+
+${curators}
+
+${headmen}
+
+-- Заполнение справочников — не действие пользователя
+delete from public.audit_log where actor_id is null
+  and table_name in ('groups', 'rooms', 'curriculum');
+
+commit;
+`;
+}
+
+// ─── Запуск ────────────────────────────────────────────────────────────────
+const db = createSeed();
+validate(db);
+writeFileSync(OUT, generate(db), "utf8");
+writeFileSync(OUT_MODULES, generateModules(db), "utf8");
+writeFileSync(OUT_DIRECTORIES, generateDirectories(db), "utf8");
+
+// Сводка — чтобы сразу видеть, что в базе будут те же цифры, что в приложении
+const daniyar = studentResults(db, "ST-24002");
+const attended = daniyar.reduce((a, r) => a + r.attended, 0);
+const total = daniyar.reduce((a, r) => a + r.total, 0);
+const scale = [
+  ...new Set(
+    daniyar.map((r) => `${r.subject}: ${r.final} → ${letter(r.final).letter}`),
+  ),
+];
+
+console.log(`supabase/seed.sql записан (DATA_VERSION ${DATA_VERSION})
+  группы ${db.groups.length}, аудитории ${db.rooms.length}, дисциплины ${db.subjects.length}
+  преподаватели ${db.teachers.length}, студенты ${db.students.length}, занятия ${db.lessons.length}
+  оценки ${db.grades.length}, отметки посещаемости ${db.attendance.length}, рассылки ${db.notifications.length}
+  материалы ${db.materials.length}, задания ${db.assignments.length}, сдачи ${db.submissions.length}
+  тесты ${db.tests.length} (вопросов ${db.testQuestions.length}, результатов ${db.testResults.length}), справки ${db.deanRequests.length}
+supabase/seed_modules.sql — то же без базовых таблиц, для уже заполненной базы
+supabase/seed_directories.sql — кураторы, старосты, корпуса (${db.curriculum.length} строк учебного плана уже в базе)
+
+Данияр (ST-24002): GPA ${computeGpa(daniyar).toFixed(2)}, посещаемость ${attended}/${total} = ${attendancePercent(attended, total)}%
+  ${scale.join("\n  ")}
+
+Группы Сарсенбаева (T-001) — те же люди, что в админке:
+  CS-2401: ${groupRoster(db, "CS-2401")
+    .map((s) => s.name)
+    .join(", ")}
+  SE-2402: ${groupRoster(db, "SE-2402")
+    .map((s) => s.name)
+    .join(", ")}
+Проверка итога: finalScore(95,96,97) = ${finalScore({ rk1: 95, rk2: 96, exam: 97 })}`);

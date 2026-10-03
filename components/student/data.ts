@@ -1,0 +1,306 @@
+"use client";
+
+import {
+  academicStanding,
+  attendancePercent,
+  byNewest,
+  computeGpa,
+  formatClock,
+  formatShortDate,
+  groupLessons,
+  REQUEST_LANGUAGES,
+  shortName,
+  studentMaterials,
+  studentResults,
+  subjectName,
+  type Database,
+  type DeanRequest as DeanRequestRecord,
+  type MaterialCategory,
+} from "@/lib/data";
+import { useDatabase, useSessionIds } from "@/lib/data/provider";
+
+export { DOCUMENT_TYPES, type DocumentType } from "@/lib/data";
+
+/** Срок действия студенческого билета (демо). */
+export const STUDENT_CARD_VALID_UNTIL = "30.06.2027";
+
+/** Id студента, чей кабинет открыт (сессия Supabase или демо). */
+export function useStudentId() {
+  // Кабинет рендерится только после RoleGate — id уже есть
+  return useSessionIds().studentId ?? "";
+}
+
+/**
+ * Студент, чей кабинет открыт, со всем, что нужно кабинету:
+ * профиль, группа, расписание, дисциплины с оценками, GPA и посещаемость.
+ * Всё считается из общей базы — web- и мобильная версии видят одно и то же.
+ */
+export function useCurrentStudent() {
+  const db = useDatabase();
+  const id = useStudentId();
+  const student = db.students.find((s) => s.id === id) ?? db.students[0];
+  const group = db.groups.find((g) => g.id === student.group);
+  const results = studentResults(db, student.id);
+  const attended = results.reduce((a, r) => a + r.attended, 0);
+  const total = results.reduce((a, r) => a + r.total, 0);
+
+  return {
+    student,
+    program: group?.program ?? "",
+    lessons: groupLessons(db, student.group),
+    results,
+    /** null — оценок пока нет (не 0.00) */
+    gpa: results.length ? computeGpa(results) : null,
+    /** Бейдж «Отличник» / «Хорошист» / «Есть задолженности» или null */
+    standing: academicStanding(results),
+    credits: results.reduce((a, r) => a + r.credits, 0),
+    attendance: {
+      attended,
+      total,
+      percent: attendancePercent(attended, total),
+    },
+  };
+}
+
+export type CurrentStudent = ReturnType<typeof useCurrentStudent>;
+
+// ─── Задания ───────────────────────────────────────────────────────────────
+
+export type AssignmentStatus =
+  "Не сдано" | "Загрузка" | "На проверке" | "Оценено";
+
+/** Задание глазами студента: задание группы + его сдача. */
+export type Assignment = {
+  id: string;
+  subject: string;
+  title: string;
+  deadline: string;
+  /** Срок сдачи (ISO) — для деления на ближайшие и просроченные */
+  deadlineAt: string;
+  status: AssignmentStatus;
+  file?: string;
+  progress?: number;
+  grade?: number;
+  feedback?: string;
+  /** Файлы ТЗ, прикреплённые преподавателем */
+  files: AttachedFile[];
+};
+
+/** Файл из Storage, который можно скачать. */
+export type AttachedFile = {
+  id: string;
+  name: string;
+  size: number;
+  storagePath: string;
+};
+
+export const ACCEPTED_SOLUTIONS = [
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".zip",
+  ".py",
+  ".cpp",
+  ".java",
+  ".ipynb",
+  ".sql",
+  ".txt",
+];
+export const MAX_SOLUTION_MB = 20;
+
+/** Загрузки, идущие прямо сейчас: id задания → файл и прогресс. */
+export type UploadState = Record<string, { file: string; progress: number }>;
+
+/**
+ * Задания группы студента. Возвращённые на доработку снова «Не сдано»
+ * (можно пересдать), комментарий преподавателя сохраняется.
+ * Порядок: несданные — по ближайшему сроку, остальные — новые сверху.
+ */
+export function studentAssignments(
+  db: Database,
+  studentId: string,
+  uploads: UploadState,
+): Assignment[] {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  const list = db.assignments
+    .filter((a) => a.group === group)
+    .map((a) => {
+      const s = db.submissions.find(
+        (x) => x.assignmentId === a.id && x.studentId === studentId,
+      );
+      const upload = uploads[a.id];
+      const status: AssignmentStatus = upload
+        ? "Загрузка"
+        : !s || s.status === "На доработке"
+          ? "Не сдано"
+          : s.status === "Проверено"
+            ? "Оценено"
+            : "На проверке";
+      return {
+        id: a.id,
+        subject: subjectName(db, a.subjectId),
+        title: a.title,
+        deadline: `${formatShortDate(a.deadline)}, ${formatClock(a.deadline)}`,
+        deadlineAt: a.deadline,
+        status,
+        file: upload?.file ?? s?.fileName,
+        progress: upload?.progress,
+        grade: s?.grade ?? undefined,
+        feedback: s?.feedback || undefined,
+        files: db.materials
+          .filter((m) => m.assignmentId === a.id)
+          .map(({ id, name, size, storagePath }) => ({
+            id,
+            name,
+            size,
+            storagePath,
+          })),
+      };
+    });
+  const open = list
+    .filter((a) => a.status === "Не сдано")
+    .sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt));
+  const rest = list
+    .filter((a) => a.status !== "Не сдано")
+    .sort(byNewest((a) => a.deadlineAt));
+  return [...open, ...rest];
+}
+
+/** Несданное задание, срок которого уже прошёл. */
+export function isOverdue(a: Assignment, now: Date | null) {
+  return (
+    now !== null &&
+    a.status === "Не сдано" &&
+    Date.parse(a.deadlineAt) <= now.getTime()
+  );
+}
+
+/**
+ * Несданные задания: ближайшие (срок впереди, по возрастанию) и просроченные
+ * (сначала самые свежие). now = null на сервере — списки пустые до гидратации.
+ */
+export function splitDeadlines(assignments: Assignment[], now: Date | null) {
+  if (!now) return { upcoming: [], overdue: [] };
+  const pending = assignments.filter((a) => a.status === "Не сдано");
+  const at = (a: Assignment) => Date.parse(a.deadlineAt);
+  return {
+    upcoming: pending
+      .filter((a) => at(a) > now.getTime())
+      .sort((a, b) => at(a) - at(b)),
+    overdue: pending
+      .filter((a) => at(a) <= now.getTime())
+      .sort((a, b) => at(b) - at(a)),
+  };
+}
+
+// ─── Материалы ─────────────────────────────────────────────────────────────
+
+export type StudentMaterial = AttachedFile & {
+  category: MaterialCategory;
+  subject: string;
+  /** «Сарсенбаев Б. К.» */
+  teacher: string;
+  date: string;
+  /** Задание, к которому это ТЗ */
+  assignment: string | null;
+};
+
+/** Материалы группы студента, новые сверху. */
+export function useStudentMaterials(): StudentMaterial[] {
+  const db = useDatabase();
+  const studentId = useStudentId();
+  return studentMaterials(db, studentId)
+    .sort(byNewest((m) => m.createdAt))
+    .map((m) => {
+      const teacher = db.teachers.find((t) => t.id === m.teacherId);
+      return {
+        id: m.id,
+        name: m.name,
+        size: m.size,
+        storagePath: m.storagePath,
+        category: m.category,
+        subject: m.subjectId ? subjectName(db, m.subjectId) : "Общие",
+        teacher: teacher ? shortName(teacher.name) : "",
+        date: formatShortDate(m.createdAt),
+        assignment:
+          db.assignments.find((a) => a.id === m.assignmentId)?.title ?? null,
+      };
+    });
+}
+
+// ─── Тест ──────────────────────────────────────────────────────────────────
+
+/** Вопрос без правильного ответа — ключи студенту не приходят. */
+export type TestQuestion = { id: string; text: string; options: string[] };
+
+export type ActiveTest = {
+  id: string;
+  title: string;
+  subject: string;
+  /** «Бекова А. М.» */
+  teacher: string;
+  minutes: number;
+  questions: TestQuestion[];
+};
+
+/**
+ * Тест, который сейчас идёт у группы студента: сначала ещё не сданный
+ * (самый свежий), иначе — последний сданный, чтобы показать результат.
+ */
+export function activeTest(db: Database, studentId: string): ActiveTest | null {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  const active = db.tests
+    .filter((t) => t.group === group && t.status === "Активен")
+    .sort(byNewest((t) => t.startedAt));
+  const resultOf = (id: string) =>
+    db.testResults.find((r) => r.testId === id && r.studentId === studentId);
+  // Все сданы — показываем последний сданный (только что сданный не «уезжает»)
+  const test =
+    active.find((t) => !resultOf(t.id)) ??
+    [...active].sort(byNewest((t) => resultOf(t.id)!.submittedAt))[0];
+  if (!test) return null;
+  const teacher = db.teachers.find((t) => t.id === test.teacherId);
+  return {
+    id: test.id,
+    title: test.title,
+    subject: subjectName(db, test.subjectId),
+    teacher: teacher ? shortName(teacher.name) : "",
+    minutes: test.timeLimit,
+    questions: db.testQuestions
+      .filter((q) => q.testId === test.id)
+      .sort((a, b) => a.position - b.position)
+      .map(({ id, text, options }) => ({ id, text, options })),
+  };
+}
+
+export function useActiveTest() {
+  return activeTest(useDatabase(), useStudentId());
+}
+
+// ─── Деканат ───────────────────────────────────────────────────────────────
+
+/** Заявка в таблице: язык и дата — уже в виде для показа. */
+export type DeanRequest = Omit<
+  DeanRequestRecord,
+  "language" | "studentId" | "createdAt"
+> & {
+  language: string;
+  date: string;
+};
+
+export function useDeanRequests(): DeanRequest[] {
+  const db = useDatabase();
+  const studentId = useStudentId();
+  return db.deanRequests
+    .filter((r) => r.studentId === studentId)
+    .sort(byNewest((r) => r.createdAt))
+    .map((r) => ({
+      id: r.id,
+      type: r.type,
+      purpose: r.purpose,
+      format: r.format,
+      status: r.status,
+      language: REQUEST_LANGUAGES[r.language],
+      date: formatShortDate(r.createdAt),
+    }));
+}

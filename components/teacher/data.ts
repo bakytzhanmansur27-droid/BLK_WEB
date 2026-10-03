@@ -1,0 +1,113 @@
+"use client";
+
+import {
+  groupAttendance,
+  groupRoster,
+  isoDate,
+  nearestDay,
+  splitName,
+  type Database,
+  type LessonView,
+  type Student,
+} from "@/lib/data";
+import { useDatabase, useSessionIds } from "@/lib/data/provider";
+
+/** Занятие в кабинете преподавателя — занятие из общего расписания с названиями. */
+export type TodayLesson = LessonView;
+
+export type GroupInfo = {
+  id: string;
+  course: number;
+  /** Дисциплины, которые преподаватель ведёт у группы */
+  subject: string;
+  /** Посещаемость на парах этого преподавателя, % */
+  attendance: number;
+  students: Student[];
+};
+
+/** Группы, у которых преподаватель ведёт занятия. */
+export function teacherGroups(db: Database, teacherId: string): GroupInfo[] {
+  const lessons = db.lessons.filter((l) => l.teacherId === teacherId);
+  const groupIds = [...new Set(lessons.map((l) => l.group))].sort();
+  return groupIds.map((id) => {
+    const subjects = [
+      ...new Set(
+        lessons
+          .filter((l) => l.group === id)
+          .map(
+            (l) => db.subjects.find((s) => s.id === l.subjectId)?.name ?? "—",
+          ),
+      ),
+    ];
+    return {
+      id,
+      course: db.groups.find((g) => g.id === id)?.course ?? 1,
+      subject: subjects.join(", "),
+      attendance: groupAttendance(db, id, teacherId).percent,
+      students: groupRoster(db, id),
+    };
+  });
+}
+
+export type WorkDay = {
+  lessons: LessonView[];
+  date: Date;
+  /** YYYY-MM-DD — ключ для записей журнала */
+  iso: string;
+  isToday: boolean;
+  /** «сегодня», «завтра», «четверг» */
+  label: string;
+};
+
+/**
+ * Учебный день кабинета: сегодня, а если сегодня пар нет — ближайший
+ * следующий (direction = 1, для плана) или последний прошедший
+ * (direction = -1, для журнала: отмечать будущие пары нельзя).
+ */
+export function teacherWorkDay(
+  lessons: LessonView[],
+  now: Date,
+  direction: 1 | -1 = 1,
+): WorkDay | null {
+  const day = nearestDay(lessons, now, { direction });
+  if (!day) return null;
+  const label =
+    day.daysAhead === 0
+      ? "сегодня"
+      : day.daysAhead === 1
+        ? "завтра"
+        : day.daysAhead === -1
+          ? "вчера"
+          : day.date.toLocaleDateString("ru-RU", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            });
+  return {
+    lessons: day.lessons,
+    date: day.date,
+    iso: isoDate(day.date),
+    isToday: day.daysAhead === 0,
+    label,
+  };
+}
+
+/** Id преподавателя, чей кабинет открыт (сессия Supabase или демо). */
+export function useTeacherId() {
+  // Кабинет рендерится только после RoleGate — id уже есть
+  return useSessionIds().teacherId ?? "";
+}
+
+/** Преподаватель, чей кабинет открыт. */
+export function useCurrentTeacher() {
+  const db = useDatabase();
+  const id = useTeacherId();
+  const teacher = db.teachers.find((t) => t.id === id);
+  const { lastName, firstName } = splitName(teacher?.name ?? "Преподаватель");
+  return { id, teacher, lastName, firstName };
+}
+
+/** Группы текущего преподавателя — для тестов, заданий и отчетов. */
+export function useTeacherGroups() {
+  return teacherGroups(useDatabase(), useTeacherId());
+}

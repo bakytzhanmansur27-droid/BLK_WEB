@@ -1,0 +1,99 @@
+@AGENTS.md
+
+# BLK_WEB (Blvck.App)
+
+Платформа управления учебным процессом: админка, кабинет преподавателя, кабинет студента (веб + мобильный). Next.js 16 (App Router), React 19, Tailwind v4, TypeScript. Бэкенд — Supabase (Postgres + Auth + RLS): админка и оба кабинета работают с базой, файлы — в Supabase Storage, изменения других пользователей приходят через Realtime. Без ключей в `.env.local` всё приложение работает на локальных демо-данных (localStorage).
+
+Next.js 16 отличается от привычного: перед кодом сверяйся с `node_modules/next/dist/docs/` (см. AGENTS.md выше).
+
+## Структура
+
+| Маршрут | Файлы | Что это |
+|---|---|---|
+| `/`, `/students`, `/teachers`, `/groups`, `/rooms`, `/curriculum`, `/schedule`, `/notifications`, `/settings` | `app/(dashboard)/*` + `components/{students,teachers,groups,rooms,curriculum,schedule,notifications,settings}`, `components/dashboard-main.tsx` | Админка. Общий layout с сайдбаром — `app/(dashboard)/layout.tsx` + `components/sidebar.tsx` |
+| `/login` | `app/login`, `components/auth` | Вход/регистрация, выбор роли, приветственный splash → редирект по роли |
+| `/auth/accept` | `app/auth/accept`, `components/auth/accept-invite.tsx` | Ссылка из письма-приглашения: задать пароль → свой кабинет |
+| `/api/admin/import`, `/api/admin/invite` | `app/api/admin/*`, `lib/supabase/{admin,invite}.ts` | Route Handlers админки с секретным ключом |
+| `/teacher` | `app/teacher`, `components/teacher` | Кабинет преподавателя: вкладки Обзор / Журнал / Тесты / Задания & Файлы / Отчеты, QR-отметка |
+| `/student` | `app/student`, `components/student` | Кабинет студента (веб), 6 вкладок |
+| `/m/student` | `app/m/student`, `components/student-mobile` | Мобильная версия кабинета студента. Навигация: Главная (следующая пара, компактный тест, «Ближайшие пары» → «Всё расписание»), Дедлайны (бейдж — просроченные), QR-сканер в центре, Задания (сдача файлов), Профиль |
+
+- Группа `(dashboard)` не влияет на URL; сайдбар есть только у админки. `/login`, `/teacher`, `/student`, `/m/*` — без сайдбара.
+- Корневой `app/layout.tsx`: шрифт Geist (latin + cyrillic), `lang="ru"`, `<Toaster />`. Иконка вкладки — `app/icon.svg`.
+- `page.tsx` — серверные компоненты: `metadata` + рендер одного клиентского `*-view`/`*-portal` компонента. Интерактив — в `components/**` с `"use client"`.
+
+### Данные — единый источник `lib/data`
+- `types.ts` (схема: students, teachers, groups, rooms, subjects, curriculum, lessons, grades, attendance, notifications, activity, materials, assignments, submissions, tests, testQuestions, testKeys, testResults, deanRequests), `seed.ts` + `seed-modules.ts` (демо-данные с постоянными uuid, `DATA_VERSION`), `files.ts` (пути объектов Storage), `calendar.ts` (`DAYS`, `SLOTS`, даты), `grading.ts` (единая шкала `GRADE_SCALE`, `letter`, `finalScore`, `computeGpa`), `selectors.ts` (производные: `lessonView`, `groupRoster`, `teacherWeeklyLoad`, `groupAttendance`, `studentResults`, `findNextLesson`…), `session.ts` (демо-пользователи `CURRENT_TEACHER_ID`, `CURRENT_STUDENT_ID`).
+- Связи — по id: занятие хранит `subjectId`/`teacherId`/`roomId`/`group`; названия подставляет `lessonView()`. Не дублируй имена/списки в модулях.
+- Чтение в компонентах — хуки из `@/lib/data/provider` (`useDatabase`, `useStudents`, …); запись — только через `useDataApi()` (`createStudent`, `updateStudent`, `deleteStudents`, `createLesson`, `saveAttendance`, `resetDemoData`…). Мутации возвращают Promise и бросают `DataError` — ловить и показывать тостом.
+- Две реализации `DataApi` с одним интерфейсом, выбираются `<DataProvider source>`:
+  - `store.ts` + `api.ts` — localStorage (`blk:data`), сервер/гидратация видят seed. При несовместимом изменении seed/схемы — поднять `DATA_VERSION`.
+  - `supabase.ts` — Supabase под сессией пользователя (что видно — решает RLS). Снимок в памяти; после записи перечитываются затронутые таблицы. Ошибки PostgREST → `DataError` (`toDataError`). Удаление сохраняет каскадно удаляемые строки для «Отменить». Соответствие колонок и enum (рус. ↔ англ.) — **только** в `supabase-map.ts`, его же использует `scripts/seed.ts`.
+- Один корневой `DataProvider` (`app/layout.tsx`): Supabase, если заданы ключи, иначе localStorage. Разделы закрыты `components/role-gate.tsx` (`<RoleGate role="admin|teacher|student">` в layout каждого раздела): скелетон / ошибка с «Повторить» / «Войдите» / «Нет доступа». Кабинет открыт, только если к учётной записи привязана запись преподавателя/студента.
+- Чей кабинет — `useSessionIds()` (в Supabase — `teachers/students.profile_id`, иначе константы `session.ts`); в компонентах — `useTeacherId()` / `useStudentId()`. Привязка — триггер `link_person()` по совпадению подтверждённого email.
+- Вход — `signInWithPassword` в `auth-card.tsx`, кабинет выбирается по фактической роли из `profiles` (`ROLE_HOME` в `lib/supabase/home.ts`). После входа — `api.reload()`. Вошедший на `/login` уходит в свой кабинет: редирект в `lib/supabase/proxy.ts` + проверка при монтировании `AuthCard` (страница из кеша роутера).
+- Выход — только через `useSignOut()` (`components/ui/use-sign-out.ts`): сначала `auth.signOut()`, потом переход на `/login`. Не делать «Выйти» ссылкой на `/login` — сессия останется, и proxy вернёт в кабинет.
+- Файлы: `api.uploadMaterial` / `api.submitSolution` (загрузка по подписанной ссылке через XHR ради прогресса), скачивание — `api.getFileUrl` (временная ссылка с исходным именем). Ключи Storage — `{id}.{ext}`, кириллица только в таблицах.
+- Материалы: `materials.assignment_id` — файл ТЗ к заданию; группу и дисциплину подставляет триггер `materials_sync_assignment` (в localStorage — так же в `api.uploadMaterial`). Что видит студент — `studentMaterials()` (как RLS). Студенту: ТЗ в карточке задания (`attached-files.tsx`), вкладка «Материалы» (`materials-tab.tsx`), в мобильной — переключатель на экране «Задания».
+- Справочники админки: группа — куратор (`curatorId`) и староста (`headmanId`, только студент этой группы — триггер `validate_group_headman`; перевод студента снимает старосту); аудитория — корпус и тип (`ROOM_TYPES`); учебный план (`curriculum`) — группа × семестр × дисциплина, часы и кредиты (1 кредит = `HOURS_PER_CREDIT` ч), ведущий преподаватель (даёт ему доступ к группе по RLS: `teaches_group`/`teaches_subject`). Проверки — `checkGroup`/`checkRoom`/`checkCurriculum` в `api.ts`, общие для обеих реализаций. Удаляются только пустые группы и незанятые аудитории. Сводка группы — `groupView()`.
+- Тесты: публикация — RPC `publish_test`, сдача — `submit_test` (балл считает сервер), разбор — `test_review` (ключи только после сдачи). Студент ключей не видит.
+- Время из БД показывать через `formatClock`/`formatShortDate`/`daysAgo` (`calendar.ts`, пояс Asia/Almaty) — иначе сервер и браузер разойдутся при гидратации.
+- Счётчики и итоги (GPA, посещаемость, нагрузка, число получателей) **считаются** селекторами, не хардкодятся. Проценты посещаемости — `attendancePercent` (округление вниз).
+- Пустые данные — не ноль: без оценок GPA = `null` → «—» и «Пока нет оценок» (строки `grades` без единой оценки отбрасываются в `mapDatabase`), без отметок посещаемость — «—». Бейдж успеваемости — только `academicStanding()` (`grading.ts`): «Отличник» — все итоги ≥ 90, «Хорошист» — все ≥ 75, «Есть задолженности» — итог < 50 после экзамена, иначе бейджа нет.
+- Дедлайны студента — `splitDeadlines()` / `isOverdue()` (`components/student/data.ts`): «Ближайшие» — только несданные с будущим сроком, просроченные — отдельно с красной пометкой «Просрочено» (веб, мобильная, карточки заданий).
+- Конфликты расписания (в одном дне и паре: преподаватель или аудитория у другой группы, вторая пара у группы, мест меньше, чем активных студентов) — `lessonConflictDetails()` / `scheduleConflicts()` в `selectors.ts`; в базе те же правила и тексты — `public.lesson_conflicts()` и триггер `lessons_check_conflicts`. Сохранить пару с конфликтом можно только явно: `createLesson/updateLesson(…, { confirmConflicts: true })` → `lessons.conflict_ack`. Иначе — `LessonConflictError` со списком. Подсказка свободных аудиторий — `freeRooms()`. День пары с отметками посещаемости менять нельзя.
+- Архив вместо удаления (студенты, преподаватели): `archivedAt` / `archived_at`; `archiveStudents`/`unarchiveStudents`, `archiveTeachers`/`unarchiveTeachers`. Оценки, посещаемость и сдачи остаются; архивные не входят в `enrolledStudents`/`groupRoster`/`workingTeachers` и в списки выбора. Преподавателя с парами в архив нельзя (`checkTeacherArchive` + триггер `protect_teacher_archive`). Массовые действия — `updateStudents`/`updateTeachers` и `components/ui/bulk-bar.tsx` (`BulkBar`, `ArchiveToggle`, `downloadXlsx`). Все изменения пишет триггер `audit` (тексты ленты — `activityText`: архив, перевод, статус, кафедра), выгрузку в Excel — RPC `log_export` (`api.logExport`, действие `EXPORT`). `.xlsx` собирает `lib/xlsx.ts` без зависимостей.
+- Импорт и приглашения: колонки шаблона = колонки экспорта (`IMPORT_COLUMNS`), проверка строк — `validateImport()` в `lib/data/import.ts` (одна и та же в браузере для предпросмотра и на сервере перед записью: обязательные поля, email, ИИН с контрольной цифрой, группа, дубли в файле и в базе). Чтение .xlsx/.csv и шаблоны — `lib/xlsx.ts` (без зависимостей), UI — `components/import`. В Supabase `api.importPeople`/`api.invitePeople` ходят в Route Handlers: записи пишутся под сессией админа (audit видит, кто), аккаунты — `auth.admin.inviteUserByEmail` секретным ключом, затем привязка `profile_id` и роль; в audit_log — `INVITE` и `IMPORT`. «Добавить студента/преподавателя» тоже приглашает; в карточке — «Отправить приглашение повторно».
+- **Секретный ключ** `SUPABASE_SECRET_KEY` — только в `lib/supabase/admin.ts` (`import "server-only"`), только в Route Handlers после `requireAdmin()` (сессия + роль admin + проверка Origin). Никогда не делать его `NEXT_PUBLIC_` и не импортировать admin.ts из клиентских модулей.
+- Журнал преподавателя пишет в `attendance` за сегодня или последний прошедший учебный день — будущие пары отмечать нельзя.
+- `components/*/data.ts` — только представления поверх базы (карточки тестов, сдачи с ФИО, задания студента, активный тест). Моков модулей больше нет. Имитации остались только у QR-отметки и импорта файлов на дашборде.
+
+### Общие UI-модули (`components/ui`)
+- `modal.tsx` — `Modal` (`size="md" | "lg"`, `closeOnBackdrop`), `Field`, `ModalActions`, классы `fieldClass`, `selectClass`, `primaryButtonClass`, `secondaryButtonClass`.
+- `avatar.tsx` — `Avatar` с инициалами (стабильный цвет по `seed`).
+- `pagination.tsx` — футер таблицы «1–10 из N».
+- `use-now.ts` — `useNow()`: текущее время, `null` на сервере/при гидратации.
+
+## Правила стиля
+
+- **Цвета** — только токены `blk-*` из `tailwind.config.ts`: `bg #0a0a0c`, `card #131316`, `border #222226`, `accent #e2a8b8`, `text #f3f3f5`, `muted #8a8a93`. Промежуточные поверхности, уже принятые в проекте: `#17171b` (вложенные карточки/поля), `#1f1f24`, `#26262c` (треки прогресс-баров). Ошибка/опасность — `#ff5c8a`/`#ff8fae`; успех — `emerald-300`; предупреждение — `amber-300`.
+- **Иконки** — только `lucide-react`. Без эмодзи. Перед использованием имени иконки проверь, что оно экспортируется (в lucide 1.x часть имён переименована).
+- **Уведомления** — `toast` из `sonner` (стилизованный `<Toaster />` уже в корневом layout). Удаление — с `action: { label: "Отменить" }`, где уместно.
+- **Модалки** — только через `components/ui/modal.tsx`; не писать свой оверлей.
+- **Кнопки/поля** — `primaryButtonClass` / `secondaryButtonClass` / `fieldClass`. В панелях фильтров для `<select>` — `selectClass` (не `${fieldClass} w-auto`: `w-full` из `fieldClass` перебивает `w-auto`).
+- Скругления: карточки `rounded-2xl`, поля/кнопки `rounded-xl`, бейджи `rounded-full`. Акцентная кнопка — розовая с тёмным текстом `#1a1014`.
+- Интерфейс на русском; даты/время через `toLocaleString("ru-RU", …)`.
+- Кастомные анимации (`blk-fade-in`, `blk-card-in`, `blk-rise`, `blk-progress`, `blk-scan`, классы `.blk-neon`, `.blk-glow`) — в `app/globals.css`; уважай `prefers-reduced-motion` (`motion-safe:`).
+
+## Грабли, на которые уже наступали
+
+- **Гидратация.** Не вычисляй время/случайные значения при рендере на сервере: используй `useNow()` (null на сервере), `useSyncExternalStore` с серверным снапшотом или генерацию внутри обработчиков/модалок, открываемых по клику.
+- **`position: fixed` внутри `backdrop-blur`.** Элемент с `backdrop-filter` становится containing block — оверлей внутри карточки со стеклом растянется только на карточку. Рендерить оверлеи вне таких контейнеров.
+- **Вкладки кабинетов** держат панели смонтированными через атрибут `hidden` — так не теряются несохранённые отметки, загрузки и таймер теста. Не заменять на условный рендер.
+- **Скрытый `<input type="file">` не класть внутрь кликабельной drop-зоны**, которая вызывает `input.click()`: клик всплывает и открывает диалог повторно.
+- Мобильные страницы `/m/*`: тосты подняты над нижней навигацией (`mobileOffset` в `components/toaster.tsx`); отступы под safe-area через `env(safe-area-inset-*)`. Камера (`getUserMedia`) работает только по HTTPS/localhost.
+
+## Проверка
+
+```bash
+npx tsc --noEmit -p .
+npx eslint app components lib scripts
+npm run db:seed-sql      # supabase/seed.sql из lib/data/seed.ts
+npm run db:verify-seed   # миграции + seed + маппинг + сценарии RLS/Storage/RPC в PGlite (без сети)
+```
+
+### Тестовые аккаунты (Supabase)
+
+Пароли в репозиторий не кладём — спросить у владельца проекта.
+
+| Email | Роль | Запись |
+|---|---|---|
+| `admin@blk.edu` | admin | — (открывает админку `/`) |
+| `b.sarsenbaev@blk.edu` | teacher | `T-001` — Сарсенбаев Б. К. (`/teacher`) |
+| `d.seitkazy@blk.edu` | student | `ST-24002` — Данияр Сейтказы, CS-2401 (`/student`, `/m/student`) |
+
+Создаются в Dashboard → Authentication → Add user (Auto Confirm), затем `supabase/link-test-accounts.sql` в SQL Editor назначает роли и привязывает записи (повторный запуск безопасен; проверяется в `db:verify-seed`).
+
+Supabase: схема — `supabase/migrations/`; демо-данные — `supabase/seed.sql` (пустая база), для базы со старым seed — `supabase/seed_modules.sql` (модули кабинетов) и `supabase/seed_directories.sql` (кураторы, старосты, корпуса); проверка удалённой базы — `scripts/verify-remote.sql` (SQL Editor).
+
+Prettier запускать **только на изменённые файлы**, не на весь `components/`. Если `tsc` ругается на `.next/types/...` после переноса страниц — это устаревшие типы старой сборки: `.next/types` можно удалить, актуальные лежат в `.next/dev/types`.
