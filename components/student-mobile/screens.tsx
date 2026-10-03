@@ -4,7 +4,10 @@ import {
   ArrowRight,
   BookOpen,
   CalendarClock,
+  Calculator,
   ChevronRight,
+  Pencil,
+  Settings,
   CircleAlert,
   CircleCheck,
   Clock,
@@ -48,6 +51,8 @@ import { useNow } from "@/components/ui/use-now";
 import { AttachedFiles } from "@/components/student/attached-files";
 import { useMaterialsView } from "@/components/student/materials-tab";
 import { IdCard } from "@/components/student/student-header";
+import { Avatar } from "@/components/ui/avatar";
+import { useMyProfile } from "./my-profile";
 import {
   GPA_PENDING,
   ScoreDetails,
@@ -713,13 +718,40 @@ export function TasksScreen({
 
 // ─── Профиль ────────────────────────────────────────────────────────────────
 
-export function ProfileScreen() {
+export type ProfileSection = "edit" | "gpa" | "settings";
+
+export function ProfileScreen({
+  onOpen,
+}: {
+  onOpen: (section: ProfileSection) => void;
+}) {
   const { signOut, pending: signingOut } = useSignOut();
   const { student, program, results, gpa, credits, attendance } =
     useCurrentStudent();
+  const { profile } = useMyProfile();
 
   return (
     <div className="flex flex-col gap-4">
+      <button
+        type="button"
+        onClick={() => onOpen("edit")}
+        className="flex items-center gap-3 rounded-2xl bg-blk-card p-3.5 text-left"
+      >
+        <Avatar seed={student.id} name={student.name} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">
+            {profile?.nickname ?? student.name}
+          </div>
+          <div className="truncate text-xs text-blk-muted">
+            {profile?.nickname ? student.name : "Фото и ник"}
+          </div>
+        </div>
+        <span className="flex items-center gap-1 text-xs text-blk-accent">
+          <Pencil className="size-3.5" />
+          Изменить
+        </span>
+      </button>
+
       <IdCard large />
 
       <div className="grid grid-cols-3 gap-2">
@@ -776,6 +808,26 @@ export function ProfileScreen() {
           )}
         </ul>
       </section>
+
+      <div className="divide-y divide-blk-border rounded-2xl bg-blk-card">
+        {(
+          [
+            ["gpa", "Калькулятор GPA", Calculator],
+            ["settings", "Настройки", Settings],
+          ] as const
+        ).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onOpen(id)}
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
+          >
+            <Icon className="size-4 text-blk-accent" />
+            <span className="flex-1">{label}</span>
+            <ChevronRight className="size-4 text-blk-muted" />
+          </button>
+        ))}
+      </div>
 
       <div className="flex flex-col gap-2">
         <div className="rounded-2xl bg-blk-card px-4 py-3 text-xs text-blk-muted">

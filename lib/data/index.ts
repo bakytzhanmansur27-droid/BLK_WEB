@@ -14,6 +14,7 @@ export * from "./selectors";
 export * from "./files";
 export * from "./import";
 export * from "./attendance";
+export * from "./profile";
 export {
   DataError,
   GROUP_ID_RE,

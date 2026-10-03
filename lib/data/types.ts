@@ -55,6 +55,8 @@ export type Student = {
   iin: string | null;
   /** В архиве (ISO): скрыт из списков, оценки и посещаемость сохранены */
   archivedAt: string | null;
+  /** Фото: путь в бакете avatars (в демо — data: URL); нет — инициалы */
+  avatarPath?: string | null;
 };
 export type StudentInput = Omit<Student, "id" | "archivedAt">;
 /** Массовое изменение выбранных студентов */

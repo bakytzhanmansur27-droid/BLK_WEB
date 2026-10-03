@@ -1,3 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useDataApi, useDatabase } from "@/lib/data/provider";
+
 const avatarGradients = [
   "from-[#f7e1e7] to-[#b98796]",
   "from-[#d9c6f5] to-[#8a74b3]",
@@ -22,11 +27,61 @@ function avatarGradient(seed: string) {
   return avatarGradients[hash % avatarGradients.length];
 }
 
-/** Круглый аватар с инициалами; цвет стабилен для одного seed. */
-export function Avatar({ seed, name }: { seed: string; name: string }) {
+/** Ссылка на фото студента (seed — id студента); null — фото нет. */
+function useAvatarUrl(seed: string) {
+  const db = useDatabase();
+  const api = useDataApi();
+  const path = db.students.find((s) => s.id === seed)?.avatarPath ?? null;
+  const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    api.getAvatarUrl(path).then(
+      (url) => active && setLoaded({ path, url }),
+      () => active && setLoaded(null),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, path]);
+
+  return path && loaded?.path === path ? loaded.url : null;
+}
+
+const sizeClass = { sm: "size-9 text-xs", lg: "size-20 text-2xl" };
+
+/**
+ * Круглый аватар: фото студента, если он его загрузил, иначе инициалы
+ * (цвет стабилен для одного seed).
+ */
+export function Avatar({
+  seed,
+  name,
+  size = "sm",
+}: {
+  seed: string;
+  name: string;
+  size?: keyof typeof sizeClass;
+}) {
+  const url = useAvatarUrl(seed);
+  const [broken, setBroken] = useState<string | null>(null);
+
+  if (url && broken !== url)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- временная ссылка Storage / data: URL
+      <img
+        src={url}
+        alt=""
+        onError={() => setBroken(url)}
+        className={`${sizeClass[size]} shrink-0 rounded-full object-cover`}
+      />
+    );
   return (
     <div
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-xs font-semibold text-[#1a1014] ${avatarGradient(seed)}`}
+      className={`flex ${sizeClass[size]} shrink-0 items-center justify-center rounded-full bg-linear-to-br font-semibold text-[#1a1014] ${avatarGradient(seed)}`}
     >
       {initials(name)}
     </div>

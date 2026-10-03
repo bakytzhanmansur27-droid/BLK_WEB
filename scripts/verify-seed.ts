@@ -20,6 +20,7 @@ import {
   addDays,
   isoDate,
   lessonConflictDetails,
+  nicknameError,
   SLOTS,
   studentAttendance,
   weekdayIndex,
@@ -1180,6 +1181,100 @@ async function main() {
            values ('ST-24002', '${foreign}', 2, 90, '${teacherUid}')`,
         )),
       foreign ?? "нет чужих дисциплин",
+    );
+  }
+
+  // 14. Профиль студента: ник, настройки, аватар (бакет avatars)
+  {
+    const rpcError = async (uid: string, sql: string) => {
+      try {
+        await asUser(uid, sql);
+        return "";
+      } catch (e) {
+        return String((e as Error).message);
+      }
+    };
+    const saved = await asUser<{
+      r: { nickname: string; settings: { theme: string } };
+    }>(
+      studentUid,
+      `select public.update_my_profile('Даник', '{"theme":"light","notify":{"grades":false}}') as r`,
+    );
+    const link = await rpcError(
+      studentUid,
+      "select public.update_my_profile('мой сайт blk.kz', null)",
+    );
+    const short = await rpcError(
+      studentUid,
+      "select public.update_my_profile('Д', null)",
+    );
+    const kept = await one<{
+      nickname: string;
+      theme: string;
+      full_name: string;
+    }>(
+      `select p.nickname, p.settings->>'theme' as theme, s.full_name
+         from public.profiles p join public.students s on s.profile_id = p.id
+        where p.id = '${studentUid}'`,
+    );
+    check(
+      "профиль: ник и настройки через RPC; ссылки и 1 символ отклоняются; ФИО не меняется",
+      saved[0].r.nickname === "Даник" &&
+        saved[0].r.settings.theme === "light" &&
+        /без ссылок/.test(link) &&
+        /от 2 до 20/.test(short) &&
+        kept.nickname === "Даник" &&
+        kept.full_name === "Данияр Сейтказы" &&
+        nicknameError("мой сайт blk.kz") !== null &&
+        nicknameError("Д") !== null &&
+        nicknameError("Даник") === null,
+      `${link} · ${short}`,
+    );
+
+    const own = `${studentUid}/11111111-2222-4333-8444-555555555555.jpg`;
+    const foreignPath = `${teacherUid}/11111111-2222-4333-8444-555555555555.jpg`;
+    const uploadOwn = !(await denied(
+      studentUid,
+      `insert into storage.objects (bucket_id, name, owner) values ('avatars', '${own}', '${studentUid}')`,
+    ));
+    const uploadForeign = await denied(
+      studentUid,
+      `insert into storage.objects (bucket_id, name, owner) values ('avatars', '${foreignPath}', '${studentUid}')`,
+    );
+    const badPath = await rpcError(
+      studentUid,
+      `select public.set_my_avatar('${foreignPath}')`,
+    );
+    await asUser(studentUid, `select public.set_my_avatar('${own}')`);
+    const teacherSees = await asUser<{ avatar_path: string; n: number }>(
+      teacherUid,
+      `select avatar_path, (select count(*)::int from storage.objects where bucket_id = 'avatars') as n
+         from public.students where id = 'ST-24002'`,
+    );
+    const teacherSets = await rpcError(
+      teacherUid,
+      `select public.set_my_avatar(null)`,
+    );
+    const removed = await asUser<{ old: string }>(
+      studentUid,
+      "select public.set_my_avatar(null) as old",
+    );
+    check(
+      "аватар: загрузка только в свою папку, путь — только свой, преподаватель видит фото, удаление возвращает старый путь",
+      uploadOwn &&
+        uploadForeign &&
+        /Недопустимый путь/.test(badPath) &&
+        teacherSees[0]?.avatar_path === own &&
+        teacherSees[0]?.n === 1 &&
+        /только студент/.test(teacherSets) &&
+        removed[0].old === own,
+      JSON.stringify({
+        uploadOwn,
+        uploadForeign,
+        badPath,
+        teacherSees,
+        teacherSets,
+      }),
     );
   }
 

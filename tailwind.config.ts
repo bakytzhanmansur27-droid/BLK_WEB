@@ -5,13 +5,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Значения — в app/globals.css (тёмная тема и data-theme="light")
         blk: {
-          bg: "#0a0a0c",
-          card: "#131316",
-          border: "#222226",
-          accent: "#e2a8b8",
-          text: "#f3f3f5",
-          muted: "#8a8a93",
+          bg: "var(--blk-bg)",
+          card: "var(--blk-card)",
+          border: "var(--blk-border)",
+          accent: "var(--blk-accent)",
+          text: "var(--blk-text)",
+          muted: "var(--blk-muted)",
         },
       },
     },

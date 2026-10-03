@@ -31,6 +31,7 @@ import {
   type OnProgress,
 } from "./files";
 import { CURRENT_SEMESTER } from "./grading";
+import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
 import type { ImportReport, InviteResult } from "./import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
@@ -524,6 +525,52 @@ export function createSupabaseData(
       );
     }
     emit();
+  }
+
+  // ---------- Аватары: временные ссылки пачкой (список из 30 студентов —
+  // один запрос), кеш на время жизни ссылки
+  const AVATAR_TTL_SEC = 3600;
+  const avatarUrls = new Map<string, { url: Promise<string>; until: number }>();
+  let avatarQueue: {
+    path: string;
+    resolve: (url: string) => void;
+    reject: (e: unknown) => void;
+  }[] = [];
+
+  function flushAvatars() {
+    const batch = avatarQueue;
+    avatarQueue = [];
+    client()
+      .storage.from("avatars")
+      .createSignedUrls(
+        batch.map((b) => b.path),
+        AVATAR_TTL_SEC,
+      )
+      .then(({ data, error }) => {
+        for (const b of batch) {
+          const url = data?.find((d) => d.path === b.path)?.signedUrl;
+          if (url && !error) b.resolve(url);
+          else {
+            avatarUrls.delete(b.path);
+            b.reject(toDataError(error ?? { statusCode: "404" }));
+          }
+        }
+      });
+  }
+
+  function getAvatarUrl(path: string): Promise<string> {
+    const cached = avatarUrls.get(path);
+    if (cached && cached.until > Date.now()) return cached.url;
+    const url = new Promise<string>((resolve, reject) => {
+      if (!avatarQueue.length) setTimeout(flushAvatars, 30);
+      avatarQueue.push({ path, resolve, reject });
+    });
+    // Ссылку обновляем заранее, за 5 минут до истечения
+    avatarUrls.set(path, {
+      url,
+      until: Date.now() + (AVATAR_TTL_SEC - 300) * 1000,
+    });
+    return url;
   }
 
   function requireUser(): SessionUser {
@@ -1235,6 +1282,92 @@ export function createSupabaseData(
     },
 
     // ---------- Журнал
+    // ---------- Профиль студента (миграция student_profile)
+    async getMyProfile() {
+      const user = requireUser();
+      const row = await run<{
+        email: string | null;
+        nickname: string | null;
+        settings: unknown;
+      } | null>(
+        client()
+          .from("profiles")
+          .select("email, nickname, settings")
+          .eq("id", user.id)
+          .maybeSingle(),
+      );
+      return {
+        email: row?.email ?? user.email,
+        nickname: row?.nickname ?? null,
+        settings: readSettings(row?.settings),
+      };
+    },
+
+    async updateMyProfile(patch) {
+      const user = requireUser();
+      if (patch.nickname !== undefined) {
+        const error = nicknameError(patch.nickname);
+        if (error) throw new DataError(error);
+      }
+      const row = await run<{ nickname: string | null; settings: unknown }>(
+        client().rpc("update_my_profile", {
+          p_nickname: patch.nickname ?? null,
+          p_settings: patch.settings ?? null,
+        }),
+      );
+      return {
+        email: user.email,
+        nickname: row.nickname,
+        settings: readSettings(row.settings),
+      };
+    },
+
+    async uploadAvatar(image) {
+      const user = requireUser();
+      const path = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await client()
+        .storage.from("avatars")
+        .upload(path, image, { contentType: "image/jpeg" });
+      if (error) throw toDataError(error);
+      const old = await run<string | null>(
+        client().rpc("set_my_avatar", { p_path: path }),
+      ).catch(async (e) => {
+        await client().storage.from("avatars").remove([path]);
+        throw e;
+      });
+      if (old) void client().storage.from("avatars").remove([old]);
+      await refresh(["students"]);
+    },
+
+    async removeAvatar() {
+      const old = await run<string | null>(
+        client().rpc("set_my_avatar", { p_path: null }),
+      );
+      if (old) void client().storage.from("avatars").remove([old]);
+      await refresh(["students"]);
+    },
+
+    getAvatarUrl,
+
+    async changePassword(current, next) {
+      const user = requireUser();
+      // Сначала проверяем текущий пароль — сменить его с чужого телефона нельзя
+      const check = await client().auth.signInWithPassword({
+        email: user.email,
+        password: current,
+      });
+      if (check.error) throw new DataError("Текущий пароль неверный");
+      const { error } = await client().auth.updateUser({ password: next });
+      if (error)
+        throw new DataError(
+          /different from the old/i.test(error.message)
+            ? "Новый пароль должен отличаться от текущего"
+            : /at least|weak|short/i.test(error.message)
+              ? "Пароль слишком простой — минимум 8 символов"
+              : `Пароль не изменён: ${error.message}`,
+        );
+    },
+
     async saveGrades(subjectId, entries) {
       checkGrades(db(), subjectId, entries);
       const user = requireUser();

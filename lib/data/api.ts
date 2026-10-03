@@ -18,6 +18,12 @@ import {
 } from "./attendance";
 import { byNewest, isoDate, SLOTS, toMinutes, weekdayIndex } from "./calendar";
 import {
+  nicknameError,
+  readSettings,
+  type AppSettings,
+  type MyProfile,
+} from "./profile";
+import {
   assignIds,
   validateImport,
   type ImportKind,
@@ -183,6 +189,20 @@ export type DataApi = {
   deleteLesson: (id: string) => Promise<Lesson>;
   /** «Отменить» удаление: пара возвращается как была, даже с конфликтом. */
   restoreLesson: (lesson: Lesson) => Promise<void>;
+
+  // Профиль студента в мобильном приложении (lib/data/profile.ts)
+  getMyProfile: () => Promise<MyProfile>;
+  /** Ник ("" — убрать) и/или настройки; null/undefined — не менять. */
+  updateMyProfile: (patch: {
+    nickname?: string;
+    settings?: AppSettings;
+  }) => Promise<MyProfile>;
+  /** Фото уже обрезано и сжато (JPEG AVATAR_SIZE²). */
+  uploadAvatar: (image: Blob) => Promise<void>;
+  removeAvatar: () => Promise<void>;
+  /** Ссылка на фото по avatarPath (временная, с кешем). */
+  getAvatarUrl: (path: string) => Promise<string>;
+  changePassword: (current: string, next: string) => Promise<void>;
 
   // Ведомость: РК1/РК2/экзамен по дисциплине (null — не выставлено).
   // Только переданные студенты; преподаватель — лишь своих дисциплин.
@@ -452,6 +472,23 @@ function writeQrSessions(sessions: LocalQrSession[]) {
   } catch {
     // Хранилище недоступно — сессия живёт до перезагрузки вкладки
   }
+}
+
+/** Ник и настройки в демо-режиме (в Supabase — profiles). */
+const PROFILE_KEY = "blk:my-profile";
+
+function readLocalProfile(d: Database): MyProfile {
+  let saved: { nickname?: string | null; settings?: unknown } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "{}");
+  } catch {
+    // Хранилище недоступно — значения по умолчанию
+  }
+  return {
+    email: d.students.find((s) => s.id === CURRENT_STUDENT_ID)?.email ?? "",
+    nickname: saved.nickname ?? null,
+    settings: readSettings(saved.settings),
+  };
 }
 
 function openQrSession(id: string) {
@@ -939,6 +976,73 @@ export function createDataApi(store: DataStore): DataApi {
         d.lessons.some((l) => l.id === lesson.id)
           ? d
           : { ...d, lessons: [...d.lessons, lesson] },
+      );
+    },
+
+    async getMyProfile() {
+      return readLocalProfile(db());
+    },
+
+    async updateMyProfile(patch) {
+      if (patch.nickname !== undefined) {
+        const error = nicknameError(patch.nickname);
+        if (error) throw new DataError(error);
+      }
+      const current = readLocalProfile(db());
+      const next: MyProfile = {
+        ...current,
+        nickname:
+          patch.nickname === undefined
+            ? current.nickname
+            : patch.nickname.trim() || null,
+        settings: patch.settings ?? current.settings,
+      };
+      try {
+        localStorage.setItem(
+          PROFILE_KEY,
+          JSON.stringify({ nickname: next.nickname, settings: next.settings }),
+        );
+      } catch {
+        throw new DataError(
+          "Не удалось сохранить — хранилище браузера недоступно",
+        );
+      }
+      return next;
+    },
+
+    async uploadAvatar(image) {
+      // Демо: фото хранится прямо в записи студента (data: URL ~20 КБ)
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () =>
+          reject(new DataError("Не удалось прочитать фото"));
+        reader.readAsDataURL(image);
+      });
+      update((d) => ({
+        ...d,
+        students: d.students.map((s) =>
+          s.id === CURRENT_STUDENT_ID ? { ...s, avatarPath: dataUrl } : s,
+        ),
+      }));
+    },
+
+    async removeAvatar() {
+      update((d) => ({
+        ...d,
+        students: d.students.map((s) =>
+          s.id === CURRENT_STUDENT_ID ? { ...s, avatarPath: null } : s,
+        ),
+      }));
+    },
+
+    async getAvatarUrl(path) {
+      return path;
+    },
+
+    async changePassword() {
+      throw new DataError(
+        "В демо-режиме пароля нет — он меняется при входе через Supabase",
       );
     },
 

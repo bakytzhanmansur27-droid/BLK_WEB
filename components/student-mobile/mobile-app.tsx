@@ -2,6 +2,7 @@
 
 import {
   CalendarClock,
+  ChevronLeft,
   ClipboardList,
   House,
   ScanQrCode,
@@ -26,11 +27,18 @@ import {
   ProfileScreen,
   ScheduleScreen,
   TasksScreen,
+  type ProfileSection,
 } from "./screens";
+import { GpaCalculator } from "./gpa-calculator";
+import { MyProfileProvider, useMyProfile } from "./my-profile";
+import { ProfileEditScreen } from "./profile-edit";
+import { SettingsScreen } from "./settings-screen";
 import { useOnline } from "./use-online";
 
-// «Расписание» — не в навигации: открывается ссылкой «Всё расписание» с главной
-type Screen = "home" | "deadlines" | "schedule" | "tasks" | "profile";
+// Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
+// edit / gpa / settings — из Профиля (кнопка «Назад» возвращает в него)
+type Screen =
+  "home" | "deadlines" | "schedule" | "tasks" | "profile" | ProfileSection;
 
 const TITLES: Record<Screen, string> = {
   home: "Главная",
@@ -38,7 +46,12 @@ const TITLES: Record<Screen, string> = {
   schedule: "Расписание",
   tasks: "Задания",
   profile: "Профиль",
+  edit: "Редактировать профиль",
+  gpa: "Калькулятор GPA",
+  settings: "Настройки",
 };
+
+const PROFILE_SECTIONS: Screen[] = ["edit", "gpa", "settings"];
 
 function NavButton({
   icon: Icon,
@@ -81,7 +94,16 @@ function NavButton({
 }
 
 export function MobileStudentApp() {
+  return (
+    <MyProfileProvider>
+      <MobileShell />
+    </MyProfileProvider>
+  );
+}
+
+function MobileShell() {
   const now = useNow();
+  const { profile } = useMyProfile();
   const online = useOnline();
   const session = useTestSession();
   const [screen, setScreen] = useState<Screen>("home");
@@ -119,7 +141,7 @@ export function MobileStudentApp() {
           <Avatar seed={student.id} name={student.name} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-base font-semibold">
-              Привет, {firstName}
+              Привет, {profile?.nickname ?? firstName}
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-blk-muted">
               {student.group} · {student.course} курс ·
@@ -160,6 +182,16 @@ export function MobileStudentApp() {
 
       <main className="flex-1 px-4 pt-4 pb-28">
         <h1 className="sr-only">{TITLES[screen]}</h1>
+        {PROFILE_SECTIONS.includes(screen) && (
+          <button
+            type="button"
+            onClick={() => go("profile")}
+            className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
+          >
+            <ChevronLeft className="size-4" />
+            Профиль
+          </button>
+        )}
         {screen !== "home" && (
           <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
             {TITLES[screen]}
@@ -188,7 +220,16 @@ export function MobileStudentApp() {
           <TasksScreen assignments={assignments} onSubmit={submit} />
         </div>
         <div hidden={screen !== "profile"}>
-          <ProfileScreen />
+          <ProfileScreen onOpen={go} />
+        </div>
+        <div hidden={screen !== "edit"}>
+          <ProfileEditScreen onDone={() => go("profile")} />
+        </div>
+        <div hidden={screen !== "gpa"}>
+          <GpaCalculator />
+        </div>
+        <div hidden={screen !== "settings"}>
+          <SettingsScreen />
         </div>
       </main>
 
@@ -232,7 +273,7 @@ export function MobileStudentApp() {
           <NavButton
             icon={UserRound}
             label="Профиль"
-            active={screen === "profile"}
+            active={screen === "profile" || PROFILE_SECTIONS.includes(screen)}
             onClick={() => go("profile")}
           />
         </div>

@@ -158,6 +158,7 @@ export type StudentRow = {
   status: keyof typeof STUDENT_STATUS_FROM_DB;
   iin: string | null;
   archived_at: string | null;
+  avatar_path: string | null;
 };
 export type TeacherRow = {
   id: string;
@@ -320,7 +321,8 @@ export const COLUMNS = {
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
   curriculum: "id, group_id, semester, subject_id, teacher_id, hours, credits",
-  students: "id, full_name, email, group_id, status, iin, archived_at",
+  students:
+    "id, full_name, email, group_id, status, iin, archived_at, avatar_path",
   teachers:
     "id, full_name, email, phone, department, position, status, archived_at",
   teacherSubjects: "teacher_id, subject_id",
@@ -384,6 +386,8 @@ export function mapStudent(r: StudentRow, groups: Group[]): Student {
     status: STUDENT_STATUS_FROM_DB[r.status],
     iin: r.iin,
     archivedAt: r.archived_at,
+    // Нет фото — поля нет (как в демо-данных)
+    ...(r.avatar_path ? { avatarPath: r.avatar_path } : {}),
   };
 }
 
