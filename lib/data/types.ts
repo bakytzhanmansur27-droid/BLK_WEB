@@ -136,6 +136,8 @@ export type Grade = {
   rk1: number | null;
   rk2: number | null;
   exam: number | null;
+  /** Когда ведомость менялась (ISO) — для «новых оценок» в мобилке */
+  updatedAt?: string;
 };
 
 export type AttendanceStatus = "present" | "late" | "absent" | "excused";
@@ -240,6 +242,8 @@ export type Submission = {
   feedback: string;
   /** ISO */
   submittedAt: string;
+  /** Когда проверено (ISO); нет — ещё не проверено */
+  reviewedAt?: string;
 };
 
 export type ReviewInput =

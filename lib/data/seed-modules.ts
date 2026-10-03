@@ -253,6 +253,7 @@ export const demoSubmissions: Submission[] = submissionRows.map(
       grade,
       feedback,
       submittedAt: at(date, time),
+      ...(status === "На проверке" ? {} : { reviewedAt: at(date, time) }),
     };
   },
 );

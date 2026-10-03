@@ -1067,7 +1067,10 @@ export function createDataApi(store: DataStore): DataApi {
       const changed = new Set(entries.map(key));
       update((d) => ({
         ...d,
-        grades: [...d.grades.filter((g) => !changed.has(key(g))), ...entries],
+        grades: [
+          ...d.grades.filter((g) => !changed.has(key(g))),
+          ...entries.map((g) => ({ ...g, updatedAt: now() })),
+        ],
       }));
     },
 
@@ -1396,12 +1399,14 @@ export function createDataApi(store: DataStore): DataApi {
                   status: "Проверено",
                   grade: review.grade,
                   feedback: review.comment,
+                  reviewedAt: now(),
                 }
               : {
                   ...s,
                   status: "На доработке",
                   grade: null,
                   feedback: review.comment,
+                  reviewedAt: now(),
                 },
         ),
       }));

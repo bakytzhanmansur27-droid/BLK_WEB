@@ -187,6 +187,7 @@ export type GradeRow = {
   rk1: number | null;
   rk2: number | null;
   exam: number | null;
+  updated_at?: string | null;
 };
 export type AttendanceRow = {
   lesson_id: string;
@@ -249,6 +250,7 @@ export type SubmissionRow = {
   grade: number | null;
   feedback: string | null;
   submitted_at: string;
+  reviewed_at: string | null;
 };
 export type TestRow = {
   id: string;
@@ -327,7 +329,7 @@ export const COLUMNS = {
     "id, full_name, email, phone, department, position, status, archived_at",
   teacherSubjects: "teacher_id, subject_id",
   lessons: "id, day, slot, group_id, subject_id, teacher_id, room_id, type",
-  grades: "student_id, subject_id, rk1, rk2, exam",
+  grades: "student_id, subject_id, rk1, rk2, exam, updated_at",
   attendance:
     "lesson_id, date, student_id, present, status, method, score, marked_at",
   notifications:
@@ -337,7 +339,7 @@ export const COLUMNS = {
     "id, teacher_id, group_id, subject_id, assignment_id, category, name, storage_path, size_bytes, created_at",
   assignments: "id, subject_id, group_id, teacher_id, title, deadline",
   submissions:
-    "id, assignment_id, student_id, file_name, storage_path, size_bytes, status, grade, feedback, submitted_at",
+    "id, assignment_id, student_id, file_name, storage_path, size_bytes, status, grade, feedback, submitted_at, reviewed_at",
   tests:
     "id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at, created_at",
   testQuestions: "id, test_id, position, text, options",
@@ -424,6 +426,7 @@ export const mapGrade = (r: GradeRow): Grade => ({
   rk1: r.rk1,
   rk2: r.rk2,
   exam: r.exam,
+  ...(r.updated_at ? { updatedAt: r.updated_at } : {}),
 });
 
 export function mapAttendance(r: AttendanceRow): AttendanceRecord {
@@ -503,6 +506,7 @@ export const mapSubmission = (r: SubmissionRow): Submission => ({
   grade: r.grade,
   feedback: r.feedback ?? "",
   submittedAt: r.submitted_at,
+  ...(r.reviewed_at ? { reviewedAt: r.reviewed_at } : {}),
 });
 
 /** Черновики не показываем: тест публикуется сразу активным. */

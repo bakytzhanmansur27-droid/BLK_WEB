@@ -226,6 +226,9 @@ export type StudentMaterial = AttachedFile & {
   date: string;
   /** Задание, к которому это ТЗ */
   assignment: string | null;
+  assignmentId: string | null;
+  /** ISO — для сортировки «новые сверху» */
+  createdAt: string;
 };
 
 /** Материалы группы студента, новые сверху. */
@@ -247,6 +250,8 @@ export function useStudentMaterials(): StudentMaterial[] {
         date: formatShortDate(m.createdAt),
         assignment:
           db.assignments.find((a) => a.id === m.assignmentId)?.title ?? null,
+        assignmentId: m.assignmentId ?? null,
+        createdAt: m.createdAt,
       };
     });
 }
@@ -326,4 +331,44 @@ export function useDeanRequests(): DeanRequest[] {
       language: REQUEST_LANGUAGES[r.language],
       date: formatShortDate(r.createdAt),
     }));
+}
+
+// ─── Новые оценки (бейдж «Оценки» в мобилке) ───────────────────────────────
+
+/** Без отметки «просмотрено» новыми считаются оценки за столько дней. */
+export const NEW_GRADES_DAYS = 7;
+
+/**
+ * Когда студенту выставляли оценки: РК/экзамен (ведомость), проверенные
+ * работы, баллы за занятия. Тесты не считаем — результат студент видит сам
+ * при сдаче.
+ */
+export function gradeEvents(db: Database, studentId: string): string[] {
+  return [
+    ...db.grades
+      .filter((g) => g.studentId === studentId && g.updatedAt)
+      .map((g) => g.updatedAt!),
+    ...db.submissions
+      .filter(
+        (s) =>
+          s.studentId === studentId && s.status === "Проверено" && s.reviewedAt,
+      )
+      .map((s) => s.reviewedAt!),
+    ...db.attendance
+      .filter((r) => r.studentId === studentId && r.score !== undefined)
+      .map((r) => r.markedAt),
+  ];
+}
+
+/** Сколько оценок появилось после последнего просмотра «Оценок». */
+export function countNewGrades(
+  events: string[],
+  seenAt: string | undefined,
+  now: Date | null,
+) {
+  if (!now) return 0;
+  const since = seenAt
+    ? Date.parse(seenAt)
+    : now.getTime() - NEW_GRADES_DAYS * 86_400_000;
+  return events.filter((at) => Date.parse(at) > since).length;
 }

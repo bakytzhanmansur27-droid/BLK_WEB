@@ -27,6 +27,8 @@ export const NOTIFY_LABEL: Record<NotifyKind, string> = {
 export type AppSettings = {
   notify: Record<NotifyKind, boolean>;
   language: LanguageSetting;
+  /** Когда открывал «Оценки» (ISO) — оценки позже считаются новыми */
+  gradesSeenAt?: string;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -40,6 +42,9 @@ export function readSettings(raw: unknown): AppSettings {
   return {
     notify: { ...DEFAULT_SETTINGS.notify, ...(s.notify ?? {}) },
     language: s.language === "kk" ? "kk" : "ru",
+    ...(typeof s.gradesSeenAt === "string"
+      ? { gradesSeenAt: s.gradesSeenAt }
+      : {}),
   };
 }
 

@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  CalendarClock,
+  BookOpen,
   ChevronLeft,
-  ClipboardList,
+  GraduationCap,
   House,
   ScanQrCode,
   UserRound,
@@ -16,43 +16,56 @@ import { formatClock, type QrMarkResult } from "@/lib/data";
 import { Avatar } from "@/components/ui/avatar";
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useNow } from "@/components/ui/use-now";
-import { splitDeadlines, useCurrentStudent } from "@/components/student/data";
+import {
+  countNewGrades,
+  gradeEvents,
+  useCurrentStudent,
+  useStudentId,
+} from "@/components/student/data";
+import { useDatabase } from "@/lib/data/provider";
 import { useAssignments } from "@/components/student/use-solution-upload";
 import { useTestSession } from "@/components/student/use-test-session";
 import { MobileTest } from "./mobile-test";
 import { QrScanner } from "./qr-scanner";
 import {
-  DeadlinesScreen,
   HomeScreen,
   ProfileScreen,
   ScheduleScreen,
-  TasksScreen,
   type ProfileSection,
 } from "./screens";
 import { GpaCalculator } from "./gpa-calculator";
+import { GradesScreen } from "./grades-screen";
+import { pendingByUrgency, StudyScreen } from "./study-screen";
 import { MyProfileProvider, useMyProfile } from "./my-profile";
 import { ProfileEditScreen } from "./profile-edit";
 import { SettingsScreen } from "./settings-screen";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
 
+// Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
-// edit / gpa / settings — из Профиля (кнопка «Назад» возвращает в него)
+// «Калькулятор GPA» — из «Оценок», edit / settings — из «Профиля».
 type Screen =
-  "home" | "deadlines" | "schedule" | "tasks" | "profile" | ProfileSection;
+  "home" | "grades" | "study" | "schedule" | "profile" | "gpa" | ProfileSection;
 
 const TITLES: Record<Screen, string> = {
   home: "Главная",
-  deadlines: "Дедлайны",
+  grades: "Оценки",
+  study: "Учёба",
   schedule: "Расписание",
-  tasks: "Задания",
   profile: "Профиль",
-  edit: "Редактировать профиль",
   gpa: "Калькулятор GPA",
+  edit: "Редактировать профиль",
   settings: "Настройки",
 };
 
-const PROFILE_SECTIONS: Screen[] = ["edit", "gpa", "settings"];
+/** Вложенные экраны: куда ведёт «Назад» */
+const PARENT: Partial<Record<Screen, Screen>> = {
+  gpa: "grades",
+  edit: "profile",
+  settings: "profile",
+  schedule: "home",
+};
 
 function NavButton({
   icon: Icon,
@@ -104,7 +117,9 @@ export function MobileStudentApp() {
 
 function MobileShell() {
   const now = useNow();
-  const { profile } = useMyProfile();
+  const { profile, settings } = useMyProfile();
+  const db = useDatabase();
+  const studentId = useStudentId();
   const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const session = useTestSession();
@@ -117,7 +132,13 @@ function MobileShell() {
   const { student, gpa } = useCurrentStudent();
   const firstName = student.name.split(" ")[0];
   const pending = assignments.filter((a) => a.status === "Не сдано").length;
-  const overdue = splitDeadlines(assignments, now).overdue.length;
+  const urgent = pendingByUrgency(assignments, now)[0] ?? null;
+  const newGrades = countNewGrades(
+    gradeEvents(db, studentId),
+    settings.gradesSeenAt,
+    now,
+  );
+  const parent = PARENT[screen];
 
   function go(next: Screen) {
     setScreen(next);
@@ -161,7 +182,7 @@ function MobileShell() {
           </div>
           <button
             type="button"
-            onClick={() => go("profile")}
+            onClick={() => go("grades")}
             className="flex flex-col items-center rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5"
             aria-label={
               gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)}`
@@ -184,14 +205,14 @@ function MobileShell() {
 
       <main className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-28"}`}>
         <h1 className="sr-only">{TITLES[screen]}</h1>
-        {PROFILE_SECTIONS.includes(screen) && (
+        {parent && (
           <button
             type="button"
-            onClick={() => go("profile")}
+            onClick={() => go(parent)}
             className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
           >
             <ChevronLeft className="size-4" />
-            Профиль
+            {TITLES[parent]}
           </button>
         )}
         {screen !== "home" && (
@@ -204,25 +225,27 @@ function MobileShell() {
             now={now}
             session={session}
             markedAt={markedAt}
+            urgent={urgent}
             onTest={openTest}
             onSchedule={() => go("schedule")}
+            onStudy={() => go("study")}
           />
         </div>
-        <div hidden={screen !== "deadlines"}>
-          <DeadlinesScreen
-            now={now}
-            assignments={assignments}
-            onOpen={() => go("tasks")}
+        <div hidden={screen !== "grades"}>
+          <GradesScreen
+            active={screen === "grades"}
+            newCount={newGrades}
+            onCalculator={() => go("gpa")}
           />
+        </div>
+        <div hidden={screen !== "study"}>
+          <StudyScreen assignments={assignments} now={now} onSubmit={submit} />
         </div>
         <div hidden={screen !== "schedule"}>
           <ScheduleScreen now={now} />
         </div>
-        <div hidden={screen !== "tasks"}>
-          <TasksScreen assignments={assignments} onSubmit={submit} />
-        </div>
         <div hidden={screen !== "profile"}>
-          <ProfileScreen onOpen={go} />
+          <ProfileScreen onOpen={go} onGrades={() => go("grades")} />
         </div>
         <div hidden={screen !== "edit"}>
           <ProfileEditScreen onDone={() => go("profile")} />
@@ -251,12 +274,11 @@ function MobileShell() {
             onClick={() => go("home")}
           />
           <NavButton
-            icon={CalendarClock}
-            label="Дедлайны"
-            active={screen === "deadlines"}
-            badge={overdue}
-            danger
-            onClick={() => go("deadlines")}
+            icon={GraduationCap}
+            label="Оценки"
+            active={screen === "grades" || screen === "gpa"}
+            badge={newGrades}
+            onClick={() => go("grades")}
           />
           <div className="flex flex-1 justify-center">
             <button
@@ -269,16 +291,18 @@ function MobileShell() {
             </button>
           </div>
           <NavButton
-            icon={ClipboardList}
-            label="Задания"
-            active={screen === "tasks"}
+            icon={BookOpen}
+            label="Учёба"
+            active={screen === "study"}
             badge={pending}
-            onClick={() => go("tasks")}
+            onClick={() => go("study")}
           />
           <NavButton
             icon={UserRound}
             label="Профиль"
-            active={screen === "profile" || PROFILE_SECTIONS.includes(screen)}
+            active={
+              screen === "profile" || screen === "edit" || screen === "settings"
+            }
             onClick={() => go("profile")}
           />
         </div>
