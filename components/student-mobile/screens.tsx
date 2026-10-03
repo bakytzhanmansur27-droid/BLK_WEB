@@ -31,7 +31,6 @@ import {
   findNextLesson,
   formatRoom,
   lessonStatus,
-  letter,
   nearestDay,
   SLOTS,
   weekdayIndex,
@@ -49,6 +48,11 @@ import { useNow } from "@/components/ui/use-now";
 import { AttachedFiles } from "@/components/student/attached-files";
 import { useMaterialsView } from "@/components/student/materials-tab";
 import { IdCard } from "@/components/student/student-header";
+import {
+  GPA_PENDING,
+  ScoreDetails,
+  SubjectScore,
+} from "@/components/student/subject-progress";
 import { fileIcon } from "@/components/ui/file-icon";
 import { useOpenFile } from "@/components/ui/use-open-file";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -740,28 +744,35 @@ export function ProfileScreen() {
         ))}
       </div>
 
+      {gpa === null && (
+        <p className="-mt-2 px-1 text-center text-[11px] text-blk-muted">
+          GPA {GPA_PENDING}
+        </p>
+      )}
+
       <section className="rounded-2xl bg-blk-card p-4">
         <h3 className="text-sm font-medium">Оценки за семестр</h3>
         <ul className="mt-2 divide-y divide-blk-border">
-          {results.map((g) => {
-            const score = g.final;
-            return (
-              <li
-                key={g.subject}
-                className="flex items-center justify-between gap-3 py-2.5 text-sm"
-              >
-                <span className="truncate text-[#e4e4e9]">{g.subject}</span>
-                <span className="shrink-0 tabular-nums">
-                  <span className="text-blk-muted">{score}</span>{" "}
-                  <span className="font-semibold text-blk-accent">
-                    {letter(score).letter}
+          {results.map((g) => (
+            <li key={g.subjectId}>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <ChevronRight className="size-3.5 shrink-0 text-blk-muted transition-transform group-open:rotate-90" />
+                    <span className="truncate text-[#e4e4e9]">{g.subject}</span>
                   </span>
-                </span>
-              </li>
-            );
-          })}
+                  <SubjectScore result={g} />
+                </summary>
+                <div className="pb-3 pl-5">
+                  <ScoreDetails result={g} />
+                </div>
+              </details>
+            </li>
+          ))}
           {results.length === 0 && (
-            <li className="py-3 text-sm text-blk-muted">Пока нет оценок</li>
+            <li className="py-3 text-sm text-blk-muted">
+              В расписании группы пока нет дисциплин
+            </li>
           )}
         </ul>
       </section>

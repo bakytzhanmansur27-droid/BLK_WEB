@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { Modal } from "@/components/ui/modal";
 import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
+import { GPA_PENDING } from "./subject-progress";
 
 /** gpa = null — оценок ещё нет: пустое кольцо и «—», а не 0.00. */
 function GpaRing({ gpa }: { gpa: number | null }) {
@@ -19,7 +20,7 @@ function GpaRing({ gpa }: { gpa: number | null }) {
       }}
       role="img"
       aria-label={
-        gpa === null ? "GPA: оценок пока нет" : `GPA ${gpa.toFixed(2)} из 4.00`
+        gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)} из 4.00`
       }
     >
       <div className="flex size-[78px] flex-col items-center justify-center rounded-full bg-blk-card">
@@ -124,8 +125,8 @@ export function StudentHeader() {
         <div>
           <div className="text-xs text-blk-muted">Текущий GPA</div>
           {gpa === null ? (
-            <div className="mt-1 text-sm font-medium text-[#c9c9cf]">
-              Пока нет оценок
+            <div className="mt-1 max-w-44 text-xs text-[#c9c9cf]">
+              Появится после первой итоговой оценки
             </div>
           ) : (
             standing && (

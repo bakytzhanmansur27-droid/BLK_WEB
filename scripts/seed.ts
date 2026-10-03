@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import {
   attendancePercent,
   computeGpa,
+  finalResults,
   finalScore,
   groupRoster,
   lessonConflictDetails,
@@ -203,7 +204,7 @@ function validate(db: Database) {
     if (!has(db.students, g.studentId))
       errors.push(`Оценка: нет студента ${g.studentId}`);
     for (const v of [g.rk1, g.rk2, g.exam])
-      if (v < 0 || v > 100)
+      if (v !== null && (v < 0 || v > 100))
         errors.push(`Оценка вне 0–100: ${g.studentId} × ${g.subjectId}`);
   }
   // Посещаемость: студент из группы занятия, дата совпадает с днём недели (как триггер в БД)
@@ -723,7 +724,10 @@ const attended = daniyar.reduce((a, r) => a + r.attended, 0);
 const total = daniyar.reduce((a, r) => a + r.total, 0);
 const scale = [
   ...new Set(
-    daniyar.map((r) => `${r.subject}: ${r.final} → ${letter(r.final).letter}`),
+    daniyar.map(
+      (r) =>
+        `${r.subject}: ${r.final ?? "—"} → ${r.final === null ? "—" : letter(r.final).letter}`,
+    ),
   ),
 ];
 
@@ -736,7 +740,7 @@ console.log(`supabase/seed.sql записан (DATA_VERSION ${DATA_VERSION})
 supabase/seed_modules.sql — то же без базовых таблиц, для уже заполненной базы
 supabase/seed_directories.sql — кураторы, старосты, корпуса (${db.curriculum.length} строк учебного плана уже в базе)
 
-Данияр (ST-24002): GPA ${computeGpa(daniyar).toFixed(2)}, посещаемость ${attended}/${total} = ${attendancePercent(attended, total)}%
+Данияр (ST-24002): GPA ${computeGpa(finalResults(daniyar)).toFixed(2)}, посещаемость ${attended}/${total} = ${attendancePercent(attended, total)}%
   ${scale.join("\n  ")}
 
 Группы Сарсенбаева (T-001) — те же люди, что в админке:

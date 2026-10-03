@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookCheck,
   CalendarClock,
   ChartColumn,
   Check,
@@ -17,6 +18,7 @@ import { useRef, useState } from "react";
 import { AssignmentsSection } from "./assignments-section";
 import { AttendanceJournal } from "./attendance-journal";
 import { CurrentLesson } from "./current-lesson";
+import { GradebookSection } from "./gradebook-section";
 import {
   teacherGroups,
   teacherWorkDay,
@@ -41,11 +43,13 @@ import { TeacherHeader } from "./teacher-header";
 import { TestsSection } from "./tests-section";
 import { useNow } from "@/components/ui/use-now";
 
-type Tab = "overview" | "journal" | "tests" | "assignments" | "reports";
+type Tab =
+  "overview" | "journal" | "gradebook" | "tests" | "assignments" | "reports";
 
 const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
   { id: "journal", label: "Журнал", icon: NotebookPen },
+  { id: "gradebook", label: "Ведомость", icon: BookCheck },
   { id: "tests", label: "Тесты", icon: ClipboardList },
   { id: "assignments", label: "Задания & Файлы", icon: FolderOpen },
   { id: "reports", label: "Отчеты", icon: ChartColumn },
@@ -348,6 +352,15 @@ export function TeacherDashboard() {
           qrOpen={qrOpen}
           onQrOpenChange={setQrOpen}
         />
+      </div>
+
+      <div
+        id="panel-gradebook"
+        role="tabpanel"
+        aria-labelledby="tab-gradebook"
+        hidden={tab !== "gradebook"}
+      >
+        <GradebookSection />
       </div>
 
       <div

@@ -31,6 +31,40 @@ export function finalScore(g: { rk1: number; rk2: number; exam: number }) {
   return Math.round(g.rk1 * 0.3 + g.rk2 * 0.3 + g.exam * 0.4);
 }
 
+/** Семестр ведомости (grades.semester) — как в демо-данных. */
+export const CURRENT_SEMESTER = 1;
+
+/** Итог — только когда выставлены РК1, РК2 и экзамен; иначе null. */
+export function gradeFinal(g: {
+  rk1: number | null;
+  rk2: number | null;
+  exam: number | null;
+}): number | null {
+  return g.rk1 === null || g.rk2 === null || g.exam === null
+    ? null
+    : finalScore({ rk1: g.rk1, rk2: g.rk2, exam: g.exam });
+}
+
+/** Колонки ведомости. */
+export const GRADE_PARTS = ["rk1", "rk2", "exam"] as const;
+export type GradePart = (typeof GRADE_PARTS)[number];
+
+export const GRADE_PART_LABEL: Record<GradePart, string> = {
+  rk1: "РК1",
+  rk2: "РК2",
+  exam: "Экзамен",
+};
+
+/**
+ * Период, за который подсказывается средний балл (недели семестра от
+ * SEMESTER_START): РК1 — 1–7, РК2 — 8–15, экзамен — весь семестр.
+ */
+export const GRADE_PERIOD_WEEKS: Record<GradePart, [number, number]> = {
+  rk1: [1, 7],
+  rk2: [8, 15],
+  exam: [1, 15],
+};
+
 /** GPA — средний балл буквенных оценок, взвешенный по кредитам. */
 export function computeGpa(rows: { credits: number; final: number }[]) {
   const credits = rows.reduce((a, r) => a + r.credits, 0);

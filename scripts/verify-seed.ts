@@ -14,15 +14,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   attendancePercent,
-  computeGpa,
-  finalScore,
+  gradeFinal,
   GRADE_SCALE,
+  studentGpa,
   addDays,
   isoDate,
   lessonConflictDetails,
   SLOTS,
   studentAttendance,
-  studentResults,
   weekdayIndex,
   type Lesson,
   type LessonInput,
@@ -37,10 +36,12 @@ import {
   COLUMNS,
   mapActivity,
   mapCurriculum,
+  mapGrade,
   mapDatabase,
   mapGroup,
   mapRoom,
   type AuditRow,
+  type GradeRow,
   type Rows,
 } from "../lib/data/supabase-map";
 
@@ -133,7 +134,7 @@ async function main() {
     const g = app.grades.find(
       (x) => x.studentId === r.student_id && x.subjectId === r.subject_id,
     )!;
-    return finalScore(g) !== r.final;
+    return gradeFinal(g) !== r.final;
   });
   check(
     `итоговые баллы БД = finalScore() (${dbFinals.length} оценок)`,
@@ -150,7 +151,7 @@ async function main() {
   select round(sum((${scaleCase}) * s.credits) / sum(s.credits), 2)::text as gpa
   from public.grades g join public.subjects s on s.id = g.subject_id
   where g.student_id = 'ST-24002'`);
-  const appGpa = computeGpa(studentResults(app, "ST-24002")).toFixed(2);
+  const appGpa = studentGpa(app, "ST-24002")!.toFixed(2);
   check(
     "GPA Данияра в БД = в приложении",
     gpa.gpa === appGpa,
@@ -237,7 +238,7 @@ async function main() {
     JSON.stringify(mapped.lessons.map(lessonKey).sort()) ===
       JSON.stringify(app.lessons.map(lessonKey).sort()),
   );
-  const mappedGpa = computeGpa(studentResults(mapped, "ST-24002")).toFixed(2);
+  const mappedGpa = studentGpa(mapped, "ST-24002")!.toFixed(2);
   const mappedAtt = studentAttendance(mapped, "ST-24002");
   check(
     "маппинг: GPA и посещаемость Данияра по данным из БД",
@@ -1141,6 +1142,45 @@ async function main() {
         texts.filter(Boolean).join(" | "),
       );
     }
+  }
+
+  // 13. Ведомость: преподаватель выставляет РК по своей дисциплине, итог — только с экзаменом
+  {
+    const own = lessonT1[0].subjectId;
+    const foreign = app.lessons.find(
+      (l) =>
+        l.group === "CS-2401" &&
+        !app.lessons.some(
+          (x) => x.teacherId === "T-001" && x.subjectId === l.subjectId,
+        ),
+    )?.subjectId;
+    await asUser(
+      teacherUid,
+      `insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
+       values ('ST-24002', '${own}', 1, 81, null, null, '${teacherUid}')
+       on conflict (student_id, subject_id, semester)
+       do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam`,
+    );
+    const row = await one<GradeRow & { final: number | null }>(
+      `select student_id, subject_id, rk1, rk2, exam, final from public.grades
+        where student_id = 'ST-24002' and subject_id = '${own}' and semester = 1`,
+    );
+    const g = mapGrade(row);
+    check(
+      "ведомость: преподаватель ставит РК1 без экзамена — итога нет ни в БД, ни в приложении",
+      row.rk1 === 81 && row.final === null && gradeFinal(g) === null,
+      JSON.stringify(row),
+    );
+    check(
+      "ведомость: оценку по чужой дисциплине поставить нельзя",
+      !foreign ||
+        (await denied(
+          teacherUid,
+          `insert into public.grades (student_id, subject_id, semester, rk1, updated_by)
+           values ('ST-24002', '${foreign}', 2, 90, '${teacherUid}')`,
+        )),
+      foreign ?? "нет чужих дисциплин",
+    );
   }
 
   // Realtime

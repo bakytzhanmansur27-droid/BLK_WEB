@@ -127,12 +127,13 @@ export const HOURS_PER_CREDIT = 30;
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /** Оценки студента по дисциплине за текущий семестр. */
+/** Ведомость: null — ещё не выставлено (итог появится, когда есть все три). */
 export type Grade = {
   studentId: string;
   subjectId: string;
-  rk1: number;
-  rk2: number;
-  exam: number;
+  rk1: number | null;
+  rk2: number | null;
+  exam: number | null;
 };
 
 export type AttendanceStatus = "present" | "late" | "absent" | "excused";

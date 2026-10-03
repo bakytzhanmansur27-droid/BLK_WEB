@@ -1,5 +1,5 @@
 import {
-  finalScore,
+  gradeFinal,
   groupRoster,
   letter,
   parseIsoDate,
@@ -14,10 +14,12 @@ export type ReportContext = { db: Database; teacherId: string };
 
 export type PerformanceRow = {
   name: string;
-  rk1: number;
-  rk2: number;
-  exam: number;
-  final: number;
+  /** null — не выставлено */
+  rk1: number | null;
+  rk2: number | null;
+  exam: number | null;
+  /** null — итога ещё нет */
+  final: number | null;
   letter: string;
 };
 
@@ -64,7 +66,7 @@ export function performance(
       (x) => x.studentId === s.id && x.subjectId === subjectId,
     );
     if (!g) return [];
-    const final = finalScore(g);
+    const final = gradeFinal(g);
     return [
       {
         name: s.name,
@@ -72,7 +74,7 @@ export function performance(
         rk2: g.rk2,
         exam: g.exam,
         final,
-        letter: letter(final).letter,
+        letter: final === null ? "—" : letter(final).letter,
       },
     ];
   });
@@ -129,7 +131,8 @@ export function sessionSummary(
   groupIds: string[],
 ): SessionRow[] {
   return groupIds.map((group) => {
-    const perf = performance(ctx, group);
+    // Средний итог, успеваемость и качество — по выставленным итогам
+    const perf = performance(ctx, group).filter((r) => r.final !== null);
     const att = attendance(ctx, group);
     const share = (pred: (r: PerformanceRow) => boolean) =>
       perf.length
@@ -138,9 +141,9 @@ export function sessionSummary(
     return {
       group,
       students: perf.length,
-      avg: average(perf.map((r) => r.final)),
-      passRate: share((r) => r.final >= PASS_SCORE),
-      quality: share((r) => r.final >= QUALITY_SCORE),
+      avg: average(perf.map((r) => r.final!)),
+      passRate: share((r) => r.final! >= PASS_SCORE),
+      quality: share((r) => r.final! >= QUALITY_SCORE),
       attendance: average(att.map((r) => r.percent)),
     };
   });
@@ -170,10 +173,10 @@ export function buildReport(
       rows: performance(ctx, group).map((r, i) => [
         i + 1,
         r.name,
-        r.rk1,
-        r.rk2,
-        r.exam,
-        r.final,
+        r.rk1 ?? "—",
+        r.rk2 ?? "—",
+        r.exam ?? "—",
+        r.final ?? "—",
         r.letter,
       ]),
     };

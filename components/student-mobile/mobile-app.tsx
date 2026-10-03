@@ -13,6 +13,7 @@ import {
 import { useCallback, useState } from "react";
 import { formatClock, type QrMarkResult } from "@/lib/data";
 import { Avatar } from "@/components/ui/avatar";
+import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useNow } from "@/components/ui/use-now";
 import { splitDeadlines, useCurrentStudent } from "@/components/student/data";
 import { useAssignments } from "@/components/student/use-solution-upload";
@@ -139,7 +140,7 @@ export function MobileStudentApp() {
             onClick={() => go("profile")}
             className="flex flex-col items-center rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5"
             aria-label={
-              gpa === null ? "GPA: оценок пока нет" : `GPA ${gpa.toFixed(2)}`
+              gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)}`
             }
           >
             <span className="text-base leading-none font-bold text-blk-accent">

@@ -1,7 +1,10 @@
 "use client";
 
-import { GRADE_SCALE, letter } from "@/lib/data";
+import { ChevronRight } from "lucide-react";
+import { Fragment, useState } from "react";
+import { averageScore, GRADE_SCALE, letter } from "@/lib/data";
 import { useCurrentStudent } from "./data";
+import { GPA_PENDING, ScoreDetails } from "./subject-progress";
 
 function letterColor(l: string) {
   if (l.startsWith("A"))
@@ -21,9 +24,22 @@ const SCALE = GRADE_SCALE.slice(0, 6).map((row, i) => {
 
 export function GradesTab() {
   const { results, gpa, credits } = useCurrentStudent();
-  const avgScore = results.length
-    ? Math.round(results.reduce((a, g) => a + g.final, 0) / results.length)
-    : 0;
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const finals = results.flatMap((g) => (g.final === null ? [] : [g.final]));
+  const avgFinal = finals.length
+    ? Math.round(finals.reduce((a, f) => a + f, 0) / finals.length)
+    : null;
+  // Итогов нет — текущий средний по всем баллам за занятия, задания и тесты
+  const avgCurrent = averageScore(results.flatMap((g) => g.items));
+
+  function toggle(id: string) {
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -49,40 +65,80 @@ export function GradesTab() {
             </thead>
             <tbody>
               {results.map((g) => {
-                const score = g.final;
-                const l = letter(score);
+                const l = g.final === null ? null : letter(g.final);
+                const expanded = open.has(g.subjectId);
                 return (
-                  <tr
-                    key={g.subject}
-                    className="border-b border-blk-border/70 last:border-0 hover:bg-[#17171b]"
-                  >
-                    <td className="py-3 pr-4 pl-6">
-                      <div className="font-medium">{g.subject}</div>
-                      <div className="text-xs text-blk-muted">{g.teacher}</div>
-                    </td>
-                    <td className="py-3 pr-4 text-center text-[#c9c9cf]">
-                      {g.credits}
-                    </td>
-                    <td className="py-3 pr-4 text-center tabular-nums">
-                      {g.rk1}
-                    </td>
-                    <td className="py-3 pr-4 text-center tabular-nums">
-                      {g.rk2}
-                    </td>
-                    <td className="py-3 pr-4 text-center tabular-nums">
-                      {g.exam}
-                    </td>
-                    <td className="py-3 pr-4 text-center font-semibold tabular-nums">
-                      {score}
-                    </td>
-                    <td className="py-3 pr-6 text-center">
-                      <span
-                        className={`inline-flex min-w-12 justify-center rounded-full border px-2 py-0.5 text-xs font-semibold ${letterColor(l.letter)}`}
-                      >
-                        {l.letter} · {l.points.toFixed(2)}
-                      </span>
-                    </td>
-                  </tr>
+                  <Fragment key={g.subjectId}>
+                    <tr className="border-b border-blk-border/70 last:border-0 hover:bg-[#17171b]">
+                      <td className="py-3 pr-4 pl-6">
+                        <button
+                          type="button"
+                          onClick={() => toggle(g.subjectId)}
+                          aria-expanded={expanded}
+                          className="flex items-start gap-1.5 text-left"
+                        >
+                          <ChevronRight
+                            className={`mt-0.5 size-4 shrink-0 text-blk-muted transition-transform ${expanded ? "rotate-90" : ""}`}
+                          />
+                          <span>
+                            <span className="block font-medium">
+                              {g.subject}
+                            </span>
+                            <span className="block text-xs text-blk-muted">
+                              {g.teacher} · баллов: {g.items.length}
+                            </span>
+                          </span>
+                        </button>
+                      </td>
+                      <td className="py-3 pr-4 text-center text-[#c9c9cf]">
+                        {g.credits}
+                      </td>
+                      <td className="py-3 pr-4 text-center tabular-nums">
+                        {g.rk1 ?? "—"}
+                      </td>
+                      <td className="py-3 pr-4 text-center tabular-nums">
+                        {g.rk2 ?? "—"}
+                      </td>
+                      <td className="py-3 pr-4 text-center tabular-nums">
+                        {g.exam ?? "—"}
+                      </td>
+                      <td className="py-3 pr-4 text-center font-semibold tabular-nums">
+                        {g.final ?? (
+                          <span
+                            title="Текущий средний балл за занятия, задания и тесты"
+                            className="font-normal"
+                          >
+                            {g.current ?? "—"}
+                            {g.current !== null && (
+                              <span className="block text-[10px] text-blk-muted">
+                                текущий средний
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-6 text-center">
+                        {l ? (
+                          <span
+                            className={`inline-flex min-w-12 justify-center rounded-full border px-2 py-0.5 text-xs font-semibold ${letterColor(l.letter)}`}
+                          >
+                            {l.letter} · {l.points.toFixed(2)}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-blk-muted">
+                            после экзамена
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                    {expanded && (
+                      <tr className="border-b border-blk-border/70 bg-[#17171b]/60">
+                        <td colSpan={7} className="py-3 pr-6 pl-12">
+                          <ScoreDetails result={g} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
               {results.length === 0 && (
@@ -91,8 +147,7 @@ export function GradesTab() {
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    Пока нет оценок — они появятся после первого рубежного
-                    контроля
+                    В расписании группы пока нет дисциплин
                   </td>
                 </tr>
               )}
@@ -108,6 +163,9 @@ export function GradesTab() {
             {gpa === null ? "—" : gpa.toFixed(2)}
             <span className="text-lg font-normal text-blk-muted"> / 4.00</span>
           </div>
+          {gpa === null && (
+            <p className="mt-1 text-xs text-blk-muted">GPA {GPA_PENDING}</p>
+          )}
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
             <div
               className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent"
@@ -120,12 +178,17 @@ export function GradesTab() {
               <dd className="font-medium">{credits}</dd>
             </div>
             <div>
-              <dt className="text-xs text-blk-muted">Средний балл</dt>
-              <dd className="font-medium">{results.length ? avgScore : "—"}</dd>
+              <dt className="text-xs text-blk-muted">
+                {avgFinal === null && avgCurrent !== null
+                  ? "Текущий средний"
+                  : "Средний итог"}
+              </dt>
+              <dd className="font-medium">{avgFinal ?? avgCurrent ?? "—"}</dd>
             </div>
           </dl>
           <p className="mt-4 text-xs text-blk-muted">
-            GPA — среднее баллов по буквенным оценкам, взвешенное по кредитам.
+            GPA — среднее баллов по буквенным оценкам итогов, взвешенное по
+            кредитам. Текущие баллы за занятия, задания и тесты в GPA не входят.
           </p>
         </section>
 

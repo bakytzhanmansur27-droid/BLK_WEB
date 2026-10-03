@@ -86,11 +86,15 @@ function preview(
 ): { label: string; value: string }[] {
   if (kind === "performance") {
     const rows = performance(ctx, group);
+    const finals = rows.flatMap((r) => (r.final === null ? [] : [r.final]));
     return [
-      { label: "Средний итог", value: String(avg(rows.map((r) => r.final))) },
+      {
+        label: "Средний итог",
+        value: finals.length ? String(avg(finals)) : "—",
+      },
       {
         label: "Оценки A/B",
-        value: String(rows.filter((r) => r.final >= QUALITY_SCORE).length),
+        value: String(finals.filter((f) => f >= QUALITY_SCORE).length),
       },
       { label: "Студентов", value: String(rows.length) },
     ];

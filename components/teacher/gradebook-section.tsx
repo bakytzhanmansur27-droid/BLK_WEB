@@ -1,0 +1,312 @@
+"use client";
+
+import { BookCheck, Save } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Avatar } from "@/components/ui/avatar";
+import { primaryButtonClass, selectClass } from "@/components/ui/modal";
+import {
+  averageScore,
+  formatShortDate,
+  GRADE_PART_LABEL,
+  GRADE_PARTS,
+  gradeFinal,
+  gradePeriod,
+  groupRoster,
+  letter,
+  studentScoreItems,
+  subjectName,
+  type Grade,
+  type GradePart,
+} from "@/lib/data";
+import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { useTeacherId } from "./data";
+
+type Row = Record<GradePart, string>;
+type Draft = Record<string, Row>;
+
+const toText = (v: number | null) => (v === null ? "" : String(v));
+const toValue = (v: string) => (v === "" ? null : Number(v));
+const isValid = (v: string) =>
+  v === "" ||
+  (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100);
+
+const PERIOD_TEXT = Object.fromEntries(
+  GRADE_PARTS.map((p) => {
+    const { from, to } = gradePeriod(p);
+    return [
+      p,
+      p === "exam"
+        ? "весь семестр"
+        : `${formatShortDate(from)} – ${formatShortDate(to)}`,
+    ];
+  }),
+) as Record<GradePart, string>;
+
+/**
+ * Ведомость преподавателя: РК1, РК2 и экзамен по своей дисциплине у группы.
+ * Под каждой клеткой — средний балл за занятия, задания и тесты за период
+ * этой колонки и «Подставить»: поле заполняется, решение и сохранение —
+ * за преподавателем.
+ */
+export function GradebookSection() {
+  const db = useDatabase();
+  const api = useDataApi();
+  const teacherId = useTeacherId();
+
+  // Дисциплины преподавателя у групп: по расписанию и учебному плану
+  const pairs = [
+    ...new Set(
+      [
+        ...db.lessons.filter((l) => l.teacherId === teacherId),
+        ...db.curriculum
+          .filter((c) => c.teacherId === teacherId)
+          .map((c) => ({ group: c.group, subjectId: c.subjectId })),
+      ].map((x) => `${x.group}|${x.subjectId}`),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "ru"));
+
+  const [picked, setPicked] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [saving, setSaving] = useState(false);
+  const key = picked && pairs.includes(picked) ? picked : pairs[0];
+
+  if (!key)
+    return (
+      <section className="rounded-2xl border border-blk-border bg-blk-card px-6 py-12 text-center text-sm text-blk-muted">
+        У вас нет дисциплин в расписании — ведомость пуста
+      </section>
+    );
+
+  const [group, subjectId] = key.split("|");
+  const students = groupRoster(db, group);
+  const stored: Draft = Object.fromEntries(
+    students.map((s) => {
+      const g = db.grades.find(
+        (x) => x.studentId === s.id && x.subjectId === subjectId,
+      );
+      return [
+        s.id,
+        {
+          rk1: toText(g?.rk1 ?? null),
+          rk2: toText(g?.rk2 ?? null),
+          exam: toText(g?.exam ?? null),
+        },
+      ];
+    }),
+  );
+  const draft = drafts[key] ?? stored;
+  const row = (id: string) => draft[id] ?? { rk1: "", rk2: "", exam: "" };
+  const changed = students.filter(
+    (s) => JSON.stringify(row(s.id)) !== JSON.stringify(stored[s.id]),
+  );
+  const invalid = students.some((s) =>
+    GRADE_PARTS.some((p) => !isValid(row(s.id)[p])),
+  );
+
+  function setCell(studentId: string, part: GradePart, value: string) {
+    setDrafts((prev) => {
+      const current = prev[key] ?? stored;
+      return {
+        ...prev,
+        [key]: {
+          ...current,
+          [studentId]: { ...row(studentId), [part]: value },
+        },
+      };
+    });
+  }
+
+  async function save() {
+    if (invalid) {
+      toast.error("Ведомость не сохранена", {
+        description: "Оценка — целое число от 0 до 100",
+      });
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.saveGrades(
+        subjectId,
+        changed.map((s): Grade => ({
+          studentId: s.id,
+          subjectId,
+          rk1: toValue(row(s.id).rk1),
+          rk2: toValue(row(s.id).rk2),
+          exam: toValue(row(s.id).exam),
+        })),
+      );
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      toast.success("Ведомость сохранена", {
+        description: `${group} · ${subjectName(db, subjectId)} · студентов: ${changed.length}`,
+      });
+    } catch (e) {
+      toast.error("Ведомость не сохранена", {
+        description: (e as Error).message,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-blk-border bg-blk-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
+        <div className="flex items-center gap-3">
+          <BookCheck className="size-5 text-blk-accent" />
+          <h2 className="text-lg font-medium">Ведомость</h2>
+        </div>
+        <select
+          aria-label="Группа и дисциплина"
+          value={key}
+          onChange={(e) => setPicked(e.target.value)}
+          className={selectClass}
+        >
+          {pairs.map((p) => {
+            const [g, s] = p.split("|");
+            return (
+              <option key={p} value={p}>
+                {g} · {subjectName(db, s)}
+              </option>
+            );
+          })}
+        </select>
+      </div>
+
+      <p className="px-6 pt-4 text-xs text-blk-muted">
+        Под клеткой — средний балл студента за занятия, задания и тесты за
+        период колонки (РК1: {PERIOD_TEXT.rk1}; РК2: {PERIOD_TEXT.rk2}; экзамен:{" "}
+        {PERIOD_TEXT.exam}). «Подставить» только заполняет поле — оценку решаете
+        и сохраняете вы. Итог = 30% РК1 + 30% РК2 + 40% экзамен.
+      </p>
+
+      <div className="overflow-x-auto px-3 py-3">
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <thead>
+            <tr className="text-xs text-blk-muted">
+              <th className="px-3 py-2 font-medium">Студент</th>
+              {GRADE_PARTS.map((p) => (
+                <th key={p} className="px-2 py-2 text-center font-medium">
+                  {GRADE_PART_LABEL[p]}
+                </th>
+              ))}
+              <th className="px-3 py-2 text-center font-medium">Итог</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((s) => {
+              const r = row(s.id);
+              const items = studentScoreItems(db, s.id, subjectId);
+              const final = GRADE_PARTS.every((p) => isValid(r[p]))
+                ? gradeFinal({
+                    rk1: toValue(r.rk1),
+                    rk2: toValue(r.rk2),
+                    exam: toValue(r.exam),
+                  })
+                : null;
+              return (
+                <tr
+                  key={s.id}
+                  className="border-t border-blk-border/60 align-top hover:bg-[#17171b]"
+                >
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-3">
+                      <Avatar seed={s.id} name={s.name} />
+                      <span className="truncate font-medium">{s.name}</span>
+                    </div>
+                  </td>
+                  {GRADE_PARTS.map((p) => {
+                    const hint = averageScore(items, gradePeriod(p));
+                    const value = r[p];
+                    const bad = !isValid(value);
+                    return (
+                      <td key={p} className="px-2 py-2.5 text-center">
+                        <input
+                          inputMode="numeric"
+                          aria-label={`${GRADE_PART_LABEL[p]}: ${s.name}`}
+                          aria-invalid={bad}
+                          value={value}
+                          placeholder="—"
+                          onChange={(e) =>
+                            setCell(
+                              s.id,
+                              p,
+                              e.target.value.replace(/[^\d]/g, "").slice(0, 3),
+                            )
+                          }
+                          className={`w-16 rounded-lg border bg-[#17171b] px-2 py-1.5 text-center tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
+                            bad
+                              ? "border-[#ff5c8a]/60 text-[#ff8fae]"
+                              : "border-blk-border"
+                          }`}
+                        />
+                        <div
+                          className="mt-1 text-[10px] leading-tight text-blk-muted"
+                          title={
+                            hint === null
+                              ? `За период ${GRADE_PART_LABEL[p]} баллов за занятия, задания и тесты нет`
+                              : `Средний балл за занятия, задания и тесты за этот период: ${hint}`
+                          }
+                        >
+                          {hint === null ? (
+                            "нет баллов"
+                          ) : (
+                            <>
+                              ср. за период: {hint}
+                              {String(hint) !== value && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCell(s.id, p, String(hint))}
+                                  className="block w-full text-blk-accent hover:underline"
+                                >
+                                  Подставить
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    );
+                  })}
+                  <td className="px-3 py-2.5 text-center">
+                    {final === null ? (
+                      <span className="text-xs text-blk-muted">—</span>
+                    ) : (
+                      <span className="font-semibold tabular-nums">
+                        {final}{" "}
+                        <span className="text-blk-accent">
+                          {letter(final).letter}
+                        </span>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blk-border px-6 py-4">
+        <span className="text-xs text-blk-muted">
+          {changed.length
+            ? `Несохранённые изменения: ${changed.length} студент(ов)`
+            : "Пустая клетка — оценка ещё не выставлена"}
+        </span>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={!changed.length || saving}
+          className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`}
+        >
+          <Save className="size-4" />
+          Сохранить ведомость
+        </button>
+      </div>
+    </section>
+  );
+}

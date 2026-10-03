@@ -1,0 +1,87 @@
+import {
+  formatShortDate,
+  GRADE_PART_LABEL,
+  GRADE_PARTS,
+  letter,
+  SCORE_KIND_LABEL,
+  type SubjectResult,
+} from "@/lib/data";
+
+/** Сводка по предмету: итог с буквой, иначе текущий средний балл. */
+export function SubjectScore({ result }: { result: SubjectResult }) {
+  if (result.final !== null)
+    return (
+      <span className="shrink-0 tabular-nums">
+        <span className="text-blk-muted">{result.final}</span>{" "}
+        <span className="font-semibold text-blk-accent">
+          {letter(result.final).letter}
+        </span>
+      </span>
+    );
+  if (result.current !== null)
+    return (
+      <span
+        className="shrink-0 text-right tabular-nums"
+        title="Текущий средний балл за занятия, задания и тесты"
+      >
+        <span className="font-semibold">{result.current}</span>
+        <span className="block text-[10px] leading-tight text-blk-muted">
+          текущий средний
+        </span>
+      </span>
+    );
+  return <span className="shrink-0 text-blk-muted">—</span>;
+}
+
+/** Детали: РК1/РК2/экзамен (если выставлены) и баллы — что, балл, дата. */
+export function ScoreDetails({ result }: { result: SubjectResult }) {
+  const graded = GRADE_PARTS.filter((p) => result[p] !== null);
+  return (
+    <div className="flex flex-col gap-2">
+      {graded.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {GRADE_PARTS.map((p) => (
+            <span
+              key={p}
+              className="rounded-full border border-blk-border px-2.5 py-0.5 text-[#c9c9cf]"
+            >
+              {GRADE_PART_LABEL[p]}:{" "}
+              <span className="font-semibold text-blk-text tabular-nums">
+                {result[p] ?? "—"}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+      {result.items.length ? (
+        <ul className="flex flex-col">
+          {result.items.map((item, i) => (
+            <li
+              key={`${item.kind}:${item.title}:${item.date}:${i}`}
+              className="flex items-center gap-3 py-1.5 text-xs"
+            >
+              <span className="w-14 shrink-0 text-blk-muted tabular-nums">
+                {formatShortDate(item.date)}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[#c9c9cf]">
+                <span className="text-blk-muted">
+                  {SCORE_KIND_LABEL[item.kind]} ·{" "}
+                </span>
+                {item.title}
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums">
+                {item.score}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-blk-muted">
+          Баллов за занятия, задания и тесты пока нет
+        </p>
+      )}
+    </div>
+  );
+}
+
+export const GPA_PENDING = "появится после первой итоговой оценки";

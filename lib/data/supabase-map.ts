@@ -417,9 +417,9 @@ export const mapLesson = (r: LessonRow): Lesson => ({
 export const mapGrade = (r: GradeRow): Grade => ({
   studentId: r.student_id,
   subjectId: r.subject_id,
-  rk1: r.rk1 ?? 0,
-  rk2: r.rk2 ?? 0,
-  exam: r.exam ?? 0,
+  rk1: r.rk1,
+  rk2: r.rk2,
+  exam: r.exam,
 });
 
 export function mapAttendance(r: AttendanceRow): AttendanceRecord {

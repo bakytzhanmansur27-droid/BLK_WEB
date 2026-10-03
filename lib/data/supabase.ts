@@ -12,6 +12,7 @@ import {
   assertUniqueEmail,
   checkTeacherArchive,
   checkCurriculum,
+  checkGrades,
   checkLesson,
   checkLessonDayChange,
   checkGroup,
@@ -29,6 +30,7 @@ import {
   type FileKind,
   type OnProgress,
 } from "./files";
+import { CURRENT_SEMESTER } from "./grading";
 import { nextStudentId, nextTeacherId } from "./selectors";
 import type { ImportReport, InviteResult } from "./import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
@@ -1233,6 +1235,30 @@ export function createSupabaseData(
     },
 
     // ---------- Журнал
+    async saveGrades(subjectId, entries) {
+      checkGrades(db(), subjectId, entries);
+      const user = requireUser();
+      if (entries.length)
+        await run(
+          client()
+            .from("grades")
+            .upsert(
+              entries.map((g) => ({
+                student_id: g.studentId,
+                subject_id: g.subjectId,
+                semester: CURRENT_SEMESTER,
+                rk1: g.rk1,
+                rk2: g.rk2,
+                exam: g.exam,
+                updated_by: user.id,
+              })),
+              { onConflict: "student_id,subject_id,semester" },
+            ),
+          { "42501": "Оценки ставит преподаватель этой дисциплины у группы" },
+        );
+      await refresh(["grades"]);
+    },
+
     async saveAttendance(lessonId, date, entries) {
       const user = requireUser();
       if (entries.length)

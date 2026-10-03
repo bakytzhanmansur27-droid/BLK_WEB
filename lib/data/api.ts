@@ -46,6 +46,7 @@ import type {
   Database,
   DeanRequest,
   DeanRequestInput,
+  Grade,
   Group,
   GroupInput,
   Lesson,
@@ -182,6 +183,10 @@ export type DataApi = {
   deleteLesson: (id: string) => Promise<Lesson>;
   /** «Отменить» удаление: пара возвращается как была, даже с конфликтом. */
   restoreLesson: (lesson: Lesson) => Promise<void>;
+
+  // Ведомость: РК1/РК2/экзамен по дисциплине (null — не выставлено).
+  // Только переданные студенты; преподаватель — лишь своих дисциплин.
+  saveGrades: (subjectId: string, entries: Grade[]) => Promise<void>;
 
   // Журнал. Сохраняет только переданные строки (вручную), остальные не трогает.
   saveAttendance: (
@@ -379,6 +384,19 @@ export function nextRoomId(db: Database, name: string) {
   let id = base;
   for (let n = 2; db.rooms.some((r) => r.id === id); n++) id = `${base}-${n}`;
   return id;
+}
+
+/** Ведомость: целые 0–100 или пусто; студенты — этой дисциплины. */
+export function checkGrades(db: Database, subjectId: string, entries: Grade[]) {
+  for (const g of entries) {
+    if (g.subjectId !== subjectId)
+      throw new DataError("Оценки разных дисциплин сохраняются отдельно");
+    for (const v of [g.rk1, g.rk2, g.exam])
+      if (v !== null && !(Number.isInteger(v) && v >= 0 && v <= 100))
+        throw new DataError("Оценка — целое число от 0 до 100");
+    const student = db.students.find((s) => s.id === g.studentId);
+    if (!student) throw new DataError("Студент не найден");
+  }
 }
 
 export function checkCurriculum(
@@ -922,6 +940,27 @@ export function createDataApi(store: DataStore): DataApi {
           ? d
           : { ...d, lessons: [...d.lessons, lesson] },
       );
+    },
+
+    async saveGrades(subjectId, entries) {
+      checkGrades(db(), subjectId, entries);
+      const teaches =
+        db().lessons.some(
+          (l) =>
+            l.teacherId === CURRENT_TEACHER_ID && l.subjectId === subjectId,
+        ) ||
+        db().curriculum.some(
+          (c) =>
+            c.teacherId === CURRENT_TEACHER_ID && c.subjectId === subjectId,
+        );
+      if (!teaches)
+        throw new DataError("Оценки ставит преподаватель этой дисциплины");
+      const key = (g: Grade) => `${g.studentId}:${g.subjectId}`;
+      const changed = new Set(entries.map(key));
+      update((d) => ({
+        ...d,
+        grades: [...d.grades.filter((g) => !changed.has(key(g))), ...entries],
+      }));
     },
 
     async saveAttendance(lessonId, date, entries) {

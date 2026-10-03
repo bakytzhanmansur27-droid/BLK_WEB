@@ -1,11 +1,21 @@
 import {
   addDays,
+  almatyDate,
   formatRoom,
+  isoDate,
+  parseIsoDate,
+  SEMESTER_START,
   SLOTS,
   toMinutes,
   weekdayIndex,
 } from "./calendar";
-import { attendancePercent, computeGpa, finalScore } from "./grading";
+import {
+  attendancePercent,
+  computeGpa,
+  GRADE_PERIOD_WEEKS,
+  gradeFinal,
+  type GradePart,
+} from "./grading";
 import type {
   AttendanceRecord,
   Database,
@@ -374,20 +384,126 @@ export function studentMaterials(db: Database, studentId: string) {
 
 // ─── Успеваемость ──────────────────────────────────────────────────────────
 
+/** Текущая оценка: балл за занятие, задание или тест (0–100). */
+export type ScoreItem = {
+  kind: "lesson" | "assignment" | "test";
+  title: string;
+  score: number;
+  /** YYYY-MM-DD по Алматы */
+  date: string;
+};
+
+export const SCORE_KIND_LABEL: Record<ScoreItem["kind"], string> = {
+  lesson: "Занятие",
+  assignment: "Задание",
+  test: "Тест",
+};
+
+/**
+ * Текущие баллы студента по дисциплине: за занятия (журнал пар,
+ * attendance.score), проверенные задания (submissions.grade) и тесты
+ * (test_results.score). Новые сверху.
+ */
+export function studentScoreItems(
+  db: Database,
+  studentId: string,
+  subjectId: string,
+): ScoreItem[] {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  const lessons = new Map(
+    db.lessons
+      .filter((l) => l.group === group && l.subjectId === subjectId)
+      .map((l) => [l.id, l]),
+  );
+  const items: ScoreItem[] = [];
+  for (const r of db.attendance) {
+    const lesson = lessons.get(r.lessonId);
+    if (r.studentId !== studentId || !lesson || r.score === undefined) continue;
+    items.push({
+      kind: "lesson",
+      title: lesson.type,
+      score: r.score,
+      date: r.date,
+    });
+  }
+  for (const a of db.assignments) {
+    if (a.group !== group || a.subjectId !== subjectId) continue;
+    const sub = db.submissions.find(
+      (s) =>
+        s.assignmentId === a.id &&
+        s.studentId === studentId &&
+        s.grade !== null,
+    );
+    if (sub)
+      items.push({
+        kind: "assignment",
+        title: a.title,
+        score: sub.grade!,
+        date: almatyDate(sub.submittedAt),
+      });
+  }
+  for (const t of db.tests) {
+    if (t.group !== group || t.subjectId !== subjectId) continue;
+    const res = db.testResults.find(
+      (r) => r.testId === t.id && r.studentId === studentId,
+    );
+    if (res)
+      items.push({
+        kind: "test",
+        title: t.title,
+        score: res.score,
+        date: almatyDate(res.submittedAt),
+      });
+  }
+  return items.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Даты периода части ведомости (GRADE_PERIOD_WEEKS) — YYYY-MM-DD. */
+export function gradePeriod(part: GradePart) {
+  const [fromWeek, toWeek] = GRADE_PERIOD_WEEKS[part];
+  const start = parseIsoDate(SEMESTER_START);
+  return {
+    from: isoDate(addDays(start, (fromWeek - 1) * 7)),
+    to: isoDate(addDays(start, toWeek * 7 - 1)),
+  };
+}
+
+/** Средний балл (округлённый) — по всем баллам или за период; null — баллов нет. */
+export function averageScore(
+  items: ScoreItem[],
+  period?: { from: string; to: string },
+): number | null {
+  const list = period
+    ? items.filter((i) => i.date >= period.from && i.date <= period.to)
+    : items;
+  return list.length
+    ? Math.round(list.reduce((a, i) => a + i.score, 0) / list.length)
+    : null;
+}
+
 export type SubjectResult = {
   subjectId: string;
   subject: string;
   teacher: string;
   credits: number;
-  rk1: number;
-  rk2: number;
-  exam: number;
-  final: number;
+  /** null — не выставлено */
+  rk1: number | null;
+  rk2: number | null;
+  exam: number | null;
+  /** Итог — только когда выставлены РК1, РК2 и экзамен */
+  final: number | null;
+  /** Текущие баллы за занятия, задания и тесты */
+  items: ScoreItem[];
+  /** Текущий средний балл по ним; null — баллов нет */
+  current: number | null;
   attended: number;
   total: number;
 };
 
-/** Дисциплины студента: оценки, кредиты, преподаватель и посещаемость. */
+/**
+ * Дисциплины студента (все предметы из расписания его группы): ведомость,
+ * текущие баллы, кредиты, преподаватель и посещаемость.
+ */
 export function studentResults(
   db: Database,
   studentId: string,
@@ -402,7 +518,7 @@ export function studentResults(
       (g) => g.studentId === studentId && g.subjectId === subjectId,
     );
     const subject = db.subjects.find((s) => s.id === subjectId);
-    if (!grade || !subject) return [];
+    if (!subject) return [];
     const subjectLessons = lessons.filter((l) => l.subjectId === subjectId);
     const teacher = db.teachers.find(
       (t) => t.id === subjectLessons[0]?.teacherId,
@@ -412,16 +528,19 @@ export function studentResults(
       studentId,
       new Set(subjectLessons.map((l) => l.id)),
     );
+    const items = studentScoreItems(db, studentId, subjectId);
     return [
       {
         subjectId,
         subject: subject.name,
         teacher: teacher ? shortName(teacher.name) : "—",
         credits: subject.credits,
-        rk1: grade.rk1,
-        rk2: grade.rk2,
-        exam: grade.exam,
-        final: finalScore(grade),
+        rk1: grade?.rk1 ?? null,
+        rk2: grade?.rk2 ?? null,
+        exam: grade?.exam ?? null,
+        final: grade ? gradeFinal(grade) : null,
+        items,
+        current: averageScore(items),
         attended,
         total,
       },
@@ -429,8 +548,17 @@ export function studentResults(
   });
 }
 
+/** Дисциплины с итоговой оценкой — только они входят в GPA и бейдж. */
+export function finalResults(results: SubjectResult[]) {
+  return results.flatMap((r) =>
+    r.final === null ? [] : [{ ...r, final: r.final, exam: r.exam ?? 0 }],
+  );
+}
+
+/** GPA по итоговым оценкам; null — итоговых ещё нет. */
 export function studentGpa(db: Database, studentId: string) {
-  return computeGpa(studentResults(db, studentId));
+  const finals = finalResults(studentResults(db, studentId));
+  return finals.length ? computeGpa(finals) : null;
 }
 
 // ─── Группы и учебный план ─────────────────────────────────────────────────

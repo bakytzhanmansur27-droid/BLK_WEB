@@ -41,6 +41,13 @@ export function isoDate(date: Date) {
   return `${y}-${m}-${d}`;
 }
 
+/** Дата события (ISO со временем) по Алматы: YYYY-MM-DD. */
+export function almatyDate(iso: string) {
+  return iso.length === 10
+    ? iso
+    : new Date(iso).toLocaleDateString("sv-SE", { timeZone: APP_TIME_ZONE });
+}
+
 export function addDays(date: Date, days: number) {
   const next = new Date(date);
   next.setDate(date.getDate() + days);

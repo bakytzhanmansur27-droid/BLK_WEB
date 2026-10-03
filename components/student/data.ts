@@ -6,6 +6,7 @@ import {
   attendanceStatus,
   byNewest,
   computeGpa,
+  finalResults,
   formatClock,
   formatShortDate,
   groupLessons,
@@ -42,6 +43,7 @@ export function useCurrentStudent() {
   const student = db.students.find((s) => s.id === id) ?? db.students[0];
   const group = db.groups.find((g) => g.id === student.group);
   const results = studentResults(db, student.id);
+  const finals = finalResults(results);
   const attended = results.reduce((a, r) => a + r.attended, 0);
   const total = results.reduce((a, r) => a + r.total, 0);
   const own = db.attendance.filter((r) => r.studentId === student.id);
@@ -59,10 +61,10 @@ export function useCurrentStudent() {
     program: group?.program ?? "",
     lessons: groupLessons(db, student.group),
     results,
-    /** null — оценок пока нет (не 0.00) */
-    gpa: results.length ? computeGpa(results) : null,
+    /** Только по итоговым оценкам; null — итоговых ещё нет (не 0.00) */
+    gpa: finals.length ? computeGpa(finals) : null,
     /** Бейдж «Отличник» / «Хорошист» / «Есть задолженности» или null */
-    standing: academicStanding(results),
+    standing: academicStanding(finals),
     credits: results.reduce((a, r) => a + r.credits, 0),
     attendance: {
       attended,
