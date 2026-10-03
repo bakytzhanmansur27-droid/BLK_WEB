@@ -15,3 +15,14 @@ export function requireSupabaseEnv() {
   }
   return { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY };
 }
+
+/** Локальный адрес по умолчанию, если NEXT_PUBLIC_SITE_URL не задан. */
+const LOCAL_SITE_URL = "http://localhost:3000";
+
+/**
+ * Адрес сайта для ссылок в письмах (приглашения, подтверждение email):
+ * NEXT_PUBLIC_SITE_URL (на Vercel — адрес продакшена), иначе локальный.
+ */
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() || LOCAL_SITE_URL
+).replace(/\/+$/, "");

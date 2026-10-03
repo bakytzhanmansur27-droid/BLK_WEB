@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       kind,
       ids,
       actorId: auth.userId,
-      origin: siteOrigin(request),
+      origin: siteOrigin(),
     });
     return NextResponse.json({ results });
   } catch (e) {

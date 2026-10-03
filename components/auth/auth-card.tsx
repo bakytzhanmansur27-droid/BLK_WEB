@@ -36,7 +36,7 @@ import {
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
 import { ROLE_HOME, signedInHome } from "@/lib/supabase/home";
 import { WelcomeSplash } from "./welcome-splash";
 
@@ -393,7 +393,7 @@ export function AuthCard() {
       password: values.password,
       options: {
         data: { full_name: values.name.trim().replace(/\s+/g, " ") },
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${SITE_URL}/login`,
       },
     });
     setSubmitting(false);

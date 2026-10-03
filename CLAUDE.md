@@ -96,4 +96,19 @@ npm run db:verify-seed   # миграции + seed + маппинг + сцена
 
 Supabase: схема — `supabase/migrations/`; демо-данные — `supabase/seed.sql` (пустая база), для базы со старым seed — `supabase/seed_modules.sql` (модули кабинетов) и `supabase/seed_directories.sql` (кураторы, старосты, корпуса); проверка удалённой базы — `scripts/verify-remote.sql` (SQL Editor).
 
+## Деплой на Vercel
+
+В Vercel → Project → Settings → Environment Variables задать (образец — `.env.example`):
+
+| Переменная | Где используется |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | клиент и сервер |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | клиент и сервер (доступ ограничен RLS) |
+| `SUPABASE_SECRET_KEY` | **только сервер** (`lib/supabase/admin.ts`, Route Handlers). Без префикса `NEXT_PUBLIC_` — иначе ключ попадёт в бандл браузера |
+| `NEXT_PUBLIC_SITE_URL` | адрес сайта для ссылок в письмах (`SITE_URL` в `lib/supabase/env.ts`), например `https://your-app.vercel.app`. Без неё — `http://localhost:3000` |
+
+`NEXT_PUBLIC_*` подставляются при сборке — после их изменения нужен Redeploy.
+
+После деплоя в Supabase → Authentication → URL Configuration: **Site URL** = адрес Vercel, в **Redirect URLs** добавить `https://<адрес>/auth/accept` и `https://<адрес>/login` (для превью-деплоев можно `https://*-<team>.vercel.app/**`). Иначе ссылки из писем будут вести на localhost.
+
 Prettier запускать **только на изменённые файлы**, не на весь `components/`. Если `tsc` ругается на `.next/types/...` после переноса страниц — это устаревшие типы старой сборки: `.next/types` можно удалить, актуальные лежат в `.next/dev/types`.

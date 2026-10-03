@@ -216,7 +216,7 @@ export async function POST(request: Request) {
           kind,
           ids: inserted.map((r) => r.id),
           actorId: auth.userId,
-          origin: siteOrigin(request),
+          origin: siteOrigin(),
         });
     } catch (e) {
       inviteFailure = logError("api/admin/import: приглашения", e).message;

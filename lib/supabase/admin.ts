@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { requireSupabaseEnv } from "./env";
+import { requireSupabaseEnv, SITE_URL } from "./env";
 import { createClient } from "./server";
 
 /**
@@ -58,11 +58,7 @@ export async function requireAdmin(request: Request) {
   return { ok: true, supabase, userId } as const;
 }
 
-/** Адрес сайта для ссылки из письма: env → Origin запроса → URL запроса. */
-export function siteOrigin(request: Request) {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    request.headers.get("origin") ??
-    new URL(request.url).origin
-  ).replace(/\/$/, "");
+/** Адрес сайта для ссылки из письма — NEXT_PUBLIC_SITE_URL, иначе http://localhost:3000. */
+export function siteOrigin() {
+  return SITE_URL;
 }
