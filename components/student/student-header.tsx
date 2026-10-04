@@ -37,14 +37,16 @@ export function IdCard({ large = false }: { large?: boolean }) {
   const { student } = useCurrentStudent();
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-zinc-800/60 bg-linear-to-br from-[#1c1c21] via-[#141417] to-[#0f0f12] ${
+      className={`relative isolate transform-gpu overflow-hidden rounded-2xl border border-zinc-800/60 bg-linear-to-br from-[#1c1c21] via-[#141417] to-[#0f0f12] ${
         large ? "p-6" : "p-3.5"
       }`}
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-blk-accent/15 blur-2xl"
-      />
+        className="pointer-events-none absolute inset-0 isolate overflow-hidden rounded-[inherit]"
+      >
+        <div className="absolute -top-10 -right-10 size-32 rounded-full bg-blk-accent/15 blur-2xl" />
+      </div>
       <div className="relative flex items-center gap-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">

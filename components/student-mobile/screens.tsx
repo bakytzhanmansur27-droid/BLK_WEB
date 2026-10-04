@@ -82,11 +82,13 @@ export function HomeScreen({
   return (
     <div className="flex flex-col gap-4">
       {/* Next lesson */}
-      <section className="relative overflow-hidden rounded-3xl border border-blk-border bg-linear-to-br from-[#1c1c21] to-[#121215] p-5">
+      <section className="relative isolate transform-gpu overflow-hidden rounded-3xl border border-blk-border bg-linear-to-br from-[#1c1c21] to-[#121215] p-5">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-16 -right-12 size-48 rounded-full bg-blk-accent/15 blur-3xl"
-        />
+          className="pointer-events-none absolute inset-0 isolate overflow-hidden rounded-[inherit]"
+        >
+          <div className="absolute -top-16 -right-12 size-48 rounded-full bg-blk-accent/15 blur-3xl" />
+        </div>
         {!now ? (
           <div className="h-36 animate-pulse rounded-2xl bg-[#17171b]" />
         ) : next ? (
