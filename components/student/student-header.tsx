@@ -43,10 +43,8 @@ export function IdCard({ large = false }: { large?: boolean }) {
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 isolate overflow-hidden rounded-[inherit]"
-      >
-        <div className="absolute -top-10 -right-10 size-32 rounded-full bg-blk-accent/15 blur-2xl" />
-      </div>
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,rgba(226,168,184,0.16),transparent_55%)]"
+      />
       <div className="relative flex items-center gap-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">

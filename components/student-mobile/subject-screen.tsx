@@ -75,10 +75,8 @@ function SubjectHero({ result }: { result: SubjectResult }) {
     <section className="relative isolate transform-gpu overflow-hidden rounded-2xl border border-blk-accent/25 bg-linear-to-br from-[#1d1418] to-blk-card p-4">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 isolate overflow-hidden rounded-[inherit]"
-      >
-        <div className="absolute -top-16 -right-10 size-44 rounded-full bg-blk-accent/10 blur-3xl" />
-      </div>
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,rgba(226,168,184,0.11),transparent_60%)]"
+      />
       <div className="relative flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-xl leading-tight font-semibold tracking-tight">
