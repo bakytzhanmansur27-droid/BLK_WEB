@@ -28,6 +28,7 @@ import {
   type WorkDay,
 } from "./data";
 import {
+  almatyMinutes,
   findNextLesson,
   formatRoom,
   lessonStatus,
@@ -226,7 +227,8 @@ export function TeacherDashboard() {
   const db = useDatabase();
   const { id: teacherId } = useCurrentTeacher();
   const now = useNow();
-  const nowMin = now ? now.getHours() * 60 + now.getMinutes() : null;
+  // Время вуза (Алматы) — как проверки отметки по QR в базе
+  const nowMin = now ? almatyMinutes(now) : null;
 
   const lessons = teacherLessons(db, teacherId);
   const groups = teacherGroups(db, teacherId);

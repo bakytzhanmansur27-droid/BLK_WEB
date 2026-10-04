@@ -495,6 +495,14 @@ export function createSupabaseData(
         setRows(emptyRows());
         status = { state: "signed-out" };
       } else {
+        // Отметки по QR на закончившихся парах закрываются сами (не отметившиеся
+        // — absent). Обычно это делает pg_cron; здесь — на случай, если его нет.
+        await getClient()
+          .rpc("close_expired_attendance_sessions")
+          .then(
+            () => {},
+            () => {},
+          );
         const all = await fetchRows(ALL_TABLES);
         if (seq !== loadSeq) return;
         setRows(all);
@@ -1439,13 +1447,16 @@ export function createSupabaseData(
         lesson_id: string;
         date: string;
         started_at: string;
+        ends_at: string;
       }>(client().rpc("open_attendance_session", { p_lesson_id: lessonId }));
-      await refresh([]);
+      // Могли закрыться закончившиеся пары — их absent уже в attendance
+      await refresh(["attendance"]);
       return {
         id: row.id,
         lessonId: row.lesson_id,
         date: row.date,
         startedAt: row.started_at,
+        endsAt: row.ends_at,
       };
     },
 
@@ -1457,7 +1468,7 @@ export function createSupabaseData(
     },
 
     async closeAttendanceSession(sessionId) {
-      const row = await run<Record<string, number>>(
+      const row = await run<Record<string, number> & { auto_closed?: boolean }>(
         client().rpc("close_attendance_session", { p_session_id: sessionId }),
       );
       await refresh(["attendance"]);
@@ -1467,6 +1478,7 @@ export function createSupabaseData(
         absent: row.absent ?? 0,
         excused: row.excused ?? 0,
         autoAbsent: row.auto_absent ?? 0,
+        autoClosed: row.auto_closed ?? false,
       };
     },
 

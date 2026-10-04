@@ -6,7 +6,14 @@ import {
   QrCode,
   Users,
 } from "lucide-react";
-import { DAYS, SLOTS, toMinutes, type NextLesson } from "@/lib/data";
+import {
+  DAYS,
+  QR_OPEN_ERRORS,
+  qrWindow,
+  SLOTS,
+  toMinutes,
+  type NextLesson,
+} from "@/lib/data";
 import type { TodayLesson } from "./data";
 import {
   primaryButtonClass,
@@ -60,6 +67,14 @@ export function CurrentLesson({
   const dayOver = !isToday;
   const progress =
     isLive && nowMin !== null ? ((nowMin - start) / (end - start)) * 100 : 0;
+  // Отметку по QR открывают только во время пары (за 10 мин до начала — можно)
+  const qrState =
+    isToday && nowMin !== null ? qrWindow(lesson.slot, nowMin) : null;
+  const qrHint = !isToday
+    ? "Отметка по QR — в день пары"
+    : qrState && qrState !== "open"
+      ? QR_OPEN_ERRORS[qrState]
+      : null;
 
   return (
     <section className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-blk-border bg-linear-to-br from-[#1a1a1f] to-[#121215] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_40px_-16px_rgba(226,168,184,0.3)]">
@@ -161,8 +176,8 @@ export function CurrentLesson({
           <button
             type="button"
             onClick={() => onShowQr(lesson)}
-            disabled={!isToday}
-            title={isToday ? undefined : "Отметка по QR — в день пары"}
+            disabled={qrHint !== null}
+            title={qrHint ?? undefined}
             className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             <QrCode className="size-4" />
@@ -170,6 +185,11 @@ export function CurrentLesson({
           </button>
         </div>
       </div>
+      {isToday && qrHint && (
+        <p className="relative mt-2 text-right text-xs text-blk-muted">
+          {qrHint}
+        </p>
+      )}
     </section>
   );
 }

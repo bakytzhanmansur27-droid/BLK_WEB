@@ -662,7 +662,7 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       const what = `${str(row.group_id)} · ${subject}`;
       if (r.action === "INSERT") return `Открыта отметка по QR: ${what}`;
       const late = Number(row.late) || 0;
-      return `Отметка по QR завершена: ${what} — присутствовали ${Number(row.present) || 0}${
+      return `Отметка по QR завершена${row.auto_closed ? " автоматически" : ""}: ${what} — присутствовали ${Number(row.present) || 0}${
         late ? `, опоздали ${late}` : ""
       }, отсутствовали ${Number(row.absent) || 0}`;
     }

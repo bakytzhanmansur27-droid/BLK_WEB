@@ -1,15 +1,44 @@
 import { SITE_URL } from "../supabase/env";
+import { almatyIso, almatyMinutes, SLOTS, toMinutes } from "./calendar";
 import type { AttendanceRecord, AttendanceStatus } from "./types";
 
 /**
  * Посещаемость по QR — общие правила для приложения (localStorage) и базы
- * (supabase/migrations/20261007120000_qr_attendance.sql).
+ * (supabase/migrations/20261007120000_qr_attendance.sql,
+ * 20261011120000_attendance_time_rules.sql — правила по времени).
  */
 
 /** Как часто меняется токен в QR. Принимается текущее и предыдущее окно. */
-export const QR_ROTATE_SEC = 15;
+export const QR_ROTATE_SEC = 5;
 /** Позже стольких минут от начала пары — «Опоздал». */
 export const LATE_AFTER_MIN = 15;
+/** За сколько минут до начала пары можно открыть отметку по QR. */
+export const QR_OPEN_BEFORE_MIN = 10;
+
+/**
+ * Можно ли сейчас открыть отметку по QR на пару (время — Алматы):
+ * before — раньше чем за 10 минут до начала, after — пара закончилась.
+ * День пары проверяется отдельно. now — момент или минуты от полуночи по Алматы.
+ */
+export type QrWindow = "before" | "open" | "after";
+
+export function qrWindow(slot: number, now: Date | number): QrWindow {
+  const min = typeof now === "number" ? now : almatyMinutes(now);
+  if (min < toMinutes(SLOTS[slot].start) - QR_OPEN_BEFORE_MIN) return "before";
+  if (min >= toMinutes(SLOTS[slot].end)) return "after";
+  return "open";
+}
+
+/** Подсказка у неактивной кнопки — те же тексты, что у open_attendance_session. */
+export const QR_OPEN_ERRORS = {
+  before: `Пара ещё не началась — отметку по QR можно открыть за ${QR_OPEN_BEFORE_MIN} минут до начала`,
+  after: "Пара уже закончилась — отметка по QR недоступна",
+} as const satisfies Record<Exclude<QrWindow, "open">, string>;
+
+/** Конец пары в день date (YYYY-MM-DD) — момент автозакрытия сессии. */
+export function lessonEndsAt(date: string, slot: number) {
+  return new Date(almatyIso(date, SLOTS[slot].end));
+}
 
 export const ATTENDANCE_STATUSES = [
   "present",
@@ -31,6 +60,7 @@ export const QR_ERRORS = {
   notQr: "Это не QR посещаемости Blvck.App",
   badToken: "Неверный QR-код — отсканируйте код с экрана преподавателя",
   closed: "Отметка на эту пару уже закрыта",
+  ended: "Пара уже закончилась — обратитесь к преподавателю",
   expired: "QR устарел — отсканируйте ещё раз",
   wrongGroup: "Это не ваша группа",
   inactive: "Ваша запись студента неактивна — обратитесь в деканат",
@@ -94,6 +124,8 @@ export type AttendanceSession = {
   /** YYYY-MM-DD */
   date: string;
   startedAt: string;
+  /** Конец пары (ISO): в этот момент сессия закроется сама */
+  endsAt: string;
 };
 
 export type AttendanceToken = {
@@ -106,6 +138,8 @@ export type AttendanceToken = {
 export type AttendanceSummary = Record<AttendanceStatus, number> & {
   /** Сколько не отметившихся получили «Отсутствовал» */
   autoAbsent: number;
+  /** Сессию закрыло автоматически по окончании пары */
+  autoClosed: boolean;
 };
 
 /** Ответ студенту после успешной отметки. */

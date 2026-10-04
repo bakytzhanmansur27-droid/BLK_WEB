@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { primaryButtonClass } from "@/components/ui/modal";
 import { statusTone } from "@/components/ui/attendance-tone";
+import { useNow } from "@/components/ui/use-now";
 import { AttendanceQrScreen } from "./attendance-qr-screen";
 import type { WorkDay } from "./data";
 import {
@@ -16,6 +17,8 @@ import {
   formatClock,
   groupRoster,
   isPresentStatus,
+  QR_OPEN_ERRORS,
+  qrWindow,
   SLOTS,
   type AttendanceRecord,
   type AttendanceStatus,
@@ -70,6 +73,7 @@ export function AttendanceJournal({
   // Несохраненные правки по всем парам дня: переключение вкладок их не теряет
   const [drafts, setDrafts] = useState<Record<string, Journal>>({});
   const closeQr = useCallback(() => onQrOpenChange(false), [onQrOpenChange]);
+  const now = useNow();
 
   const lessons = day?.lessons ?? [];
   const lesson = lessons.find((l) => l.id === lessonId) ?? lessons[0];
@@ -102,6 +106,13 @@ export function AttendanceJournal({
   const markedCount = students.filter(
     (s) => entry(s.id).attendance !== null,
   ).length;
+  // QR — только в день пары и во время неё (за 10 мин до начала — можно)
+  const qrState = now ? qrWindow(lesson.slot, now) : null;
+  const qrHint = !day.isToday
+    ? "Отметка по QR — только в день пары"
+    : qrState && qrState !== "open"
+      ? QR_OPEN_ERRORS[qrState]
+      : null;
   const isDirty =
     drafts[key] !== undefined &&
     JSON.stringify(drafts[key]) !== JSON.stringify(stored);
@@ -249,13 +260,14 @@ export function AttendanceJournal({
             <CheckCheck className="size-4" />
             Отметить всех присутствующими
           </button>
+          {day.isToday && qrHint && (
+            <span className="text-xs text-blk-muted">{qrHint}</span>
+          )}
           <button
             type="button"
             onClick={() => onQrOpenChange(true)}
-            disabled={!day.isToday}
-            title={
-              day.isToday ? undefined : "Отметка по QR — только в день пары"
-            }
+            disabled={qrHint !== null}
+            title={qrHint ?? undefined}
             className="flex items-center gap-1.5 rounded-lg bg-blk-accent px-3 py-1.5 text-xs font-medium text-[#1a1014] shadow-[0_6px_18px_-8px_rgba(226,168,184,0.8)] transition-colors hover:bg-[#ecbac8] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <QrCode className="size-4" />

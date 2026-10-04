@@ -1081,17 +1081,15 @@ async function main() {
 
   // 12. Посещаемость по QR: сессия, подписанный токен, отметка только через RPC
   {
-    const today = await one<{ d: string; dow: number; t: string }>(
-      `select (now() at time zone 'Asia/Almaty')::date::text as d,
-              extract(isodow from (now() at time zone 'Asia/Almaty'))::int - 1 as dow,
-              to_char(now() at time zone 'Asia/Almaty', 'HH24:MI') as t`,
+    // Часы подменяются (attendance_now), поэтому день любой; в воскресенье — суббота
+    // (не будущий день: validate_attendance_date сверяет с настоящим now())
+    const today = await one<{ d: string; dow: number }>(
+      `select d::text as d, extract(isodow from d)::int - 1 as dow
+         from (select (now() at time zone 'Asia/Almaty')::date
+                      + case when extract(isodow from now() at time zone 'Asia/Almaty') = 7
+                             then -1 else 0 end as d) x`,
     );
-    if (today.dow > 5) {
-      check(
-        "QR-посещаемость: сценарии пропущены (воскресенье — пар нет)",
-        true,
-      );
-    } else {
+    {
       // Пара T-001 у CS-2401 сегодня (служебно, в свободный слот)
       const subjectId = lessonT1[0].subjectId;
       const free = await one<{ slot: number; room: string }>(`
@@ -1110,6 +1108,42 @@ async function main() {
         values (${today.dow}, ${free.slot}, 'CS-2401', '${subjectId}', 'T-001', '${free.room}', 'lecture', true)
         returning id`)
       ).id;
+
+      // Часы для правил по времени: attendance_now() подменяется (Алматы, UTC+5)
+      const setClock = (iso: string | null) =>
+        pg.exec(`create or replace function public.attendance_now()
+          returns timestamptz language sql stable set search_path = ''
+          as $$ select ${iso ? `'${iso}'::timestamptz` : "now()"} $$`);
+      const at = (time: string, shiftMin: number) =>
+        new Date(
+          Date.parse(`${today.d}T${time}:00+05:00`) + shiftMin * 60_000,
+        ).toISOString();
+      const lessonStart = SLOTS[free.slot].start;
+      const lessonEnd = SLOTS[free.slot].end;
+      const openErr = async () => {
+        try {
+          await asUser(
+            teacherUid,
+            `select public.open_attendance_session('${lessonId}')`,
+          );
+          return "";
+        } catch (e) {
+          return String((e as Error).message);
+        }
+      };
+      await setClock(at(lessonStart, -15));
+      const tooEarly = await openErr();
+      await setClock(at(lessonEnd, 0));
+      const tooLate = await openErr();
+      check(
+        "QR: сессию можно открыть только с −10 мин до конца пары (Алматы)",
+        /Пара ещё не началась/.test(tooEarly) &&
+          /Пара уже закончилась/.test(tooLate),
+        `${tooEarly} | ${tooLate}`,
+      );
+      // Дальше — за 5 минут до начала: открыть можно, отметка — «Присутствовал»
+      const clockNow = at(lessonStart, -5);
+      await setClock(clockNow);
 
       check(
         "QR: студент не может вставить отметку напрямую",
@@ -1146,9 +1180,11 @@ async function main() {
         )
       )[0].t.token;
       check(
-        "QR: преподаватель открывает сессию (повторно — ту же) и получает токен",
+        "QR: преподаватель открывает сессию (повторно — ту же) и получает токен (окно 5 с)",
         again.id === session.id &&
-          new RegExp(`^${session.id}\\.\\d+\\.[0-9a-f]{24}$`).test(token),
+          new RegExp(`^${session.id}\\.\\d+\\.[0-9a-f]{24}$`).test(token) &&
+          Number(token.split(".")[1]) ===
+            Math.floor(Date.parse(clockNow) / 1000 / 5),
         token,
       );
 
@@ -1191,14 +1227,7 @@ async function main() {
 
       const ok = await mark(studentUid, token);
       const twice = await mark(studentUid, token);
-      const expected =
-        today.t >
-        SLOTS[free.slot].start.replace(/^(\d+):(\d+)$/, (_, h, m) => {
-          const min = Number(h) * 60 + Number(m) + 15;
-          return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-        })
-          ? "late"
-          : "present";
+      const expected = "present";
       check(
         "QR: подпись, срок токена, «не QR» и чужая группа отклоняются по-русски",
         /Неверный QR-код/.test(String(badForged)) &&
@@ -1208,7 +1237,7 @@ async function main() {
         [badForged, badStale, badText, badGroup].map(String).join(" | "),
       );
       check(
-        "QR: студент отмечается (позже 15 мин — late), повторный скан — та же отметка (already)",
+        "QR: студент отмечается (до начала + 15 мин — present), повторный скан — та же отметка (already)",
         typeof ok === "object" &&
           ok.status === expected &&
           ok.already === false &&
@@ -1288,6 +1317,83 @@ async function main() {
         `${JSON.stringify(summary)} из ${roster.n} · ${afterClose}`,
       );
 
+      // Автозакрытие: вторая сессия на ту же пару, преподаватель «забыл» завершить.
+      // У одного студента отметки нет — по окончании пары он получит absent.
+      await setClock(at(lessonStart, 30));
+      await pg.exec(
+        `delete from public.attendance where lesson_id = '${lessonId}' and date = '${today.d}' and student_id = '${mate.id}'`,
+      );
+      const session2 = (
+        await asUser<{ s: { id: string; ends_at: string } }>(
+          teacherUid,
+          `select public.open_attendance_session('${lessonId}') as s`,
+        )
+      )[0].s;
+      const token2 = (
+        await asUser<{ t: { token: string } }>(
+          teacherUid,
+          `select public.attendance_token('${session2.id}') as t`,
+        )
+      )[0].t.token;
+      const claim2 = (
+        await anon<{ c: string }>(
+          `select public.claim_attendance_token('${token2}') as c`,
+        )
+      )[0].c;
+      await setClock(at(lessonEnd, 1));
+      const afterEnd = await mark(mateUid, token2);
+      const afterEndClaim = await mark(mateUid, token2, claim2);
+      // Никто ничего не вызывал — закрывает cron/любая RPC; здесь — явно
+      await one(`select public.close_expired_attendance_sessions()`);
+      const closed2 = await one<{
+        closed_at: string;
+        auto_closed: boolean;
+      }>(
+        `select closed_at::text, auto_closed from public.attendance_sessions where id = '${session2.id}'`,
+      );
+      const mateRow = await one<{
+        status: string;
+        method: string;
+        marked_by: string | null;
+      }>(
+        `select status::text, method::text, marked_by::text from public.attendance
+          where lesson_id = '${lessonId}' and date = '${today.d}' and student_id = '${mate.id}'`,
+      );
+      const summary2 = (
+        await asUser<{ s: Record<string, number | boolean> }>(
+          teacherUid,
+          `select public.close_attendance_session('${session2.id}') as s`,
+        )
+      )[0].s;
+      let tokenAfterEnd = "";
+      try {
+        await asUser(
+          teacherUid,
+          `select public.attendance_token('${session2.id}')`,
+        );
+      } catch (e) {
+        tokenAfterEnd = String((e as Error).message);
+      }
+      check(
+        "QR: в конце пары сессия закрывается сама (не отметившимся — absent), отметка после конца — «Пара уже закончилась»",
+        Date.parse(session2.ends_at) === Date.parse(at(lessonEnd, 0)) &&
+          /Пара уже закончилась — обратитесь к преподавателю/.test(
+            String(afterEnd),
+          ) &&
+          /Пара уже закончилась — обратитесь к преподавателю/.test(
+            String(afterEndClaim),
+          ) &&
+          closed2.auto_closed === true &&
+          Date.parse(closed2.closed_at) === Date.parse(at(lessonEnd, 0)) &&
+          mateRow.status === "absent" &&
+          mateRow.method === "qr" &&
+          mateRow.marked_by === null &&
+          summary2.auto_closed === true &&
+          /завершена автоматически/.test(tokenAfterEnd),
+        `${afterEnd} | ${JSON.stringify(afterEndClaim)} | ${JSON.stringify(closed2)} | ${JSON.stringify(mateRow)} | ${JSON.stringify(summary2)} | ${tokenAfterEnd}`,
+      );
+      await setClock(null);
+
       const audit = await pg.query<AuditRow>(
         `select id, action, table_name, record_id, old_data, new_data, created_at
            from public.audit_log
@@ -1301,7 +1407,12 @@ async function main() {
         ) &&
           texts.some((t) => t?.startsWith("Открыта отметка по QR: CS-2401")) &&
           texts.some((t) => t?.includes("изменена вручную: Уваж. причина")) &&
-          texts.some((t) => t?.startsWith("Отметка по QR завершена: CS-2401")),
+          texts.some((t) =>
+            t?.startsWith("Отметка по QR завершена: CS-2401"),
+          ) &&
+          texts.some((t) =>
+            t?.startsWith("Отметка по QR завершена автоматически: CS-2401"),
+          ),
         texts.filter(Boolean).join(" | "),
       );
     }

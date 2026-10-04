@@ -3,7 +3,7 @@
 import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { QR_ERRORS, type QrMarkResult } from "@/lib/data";
+import { QR_ERRORS, QR_ROTATE_SEC, type QrMarkResult } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { AttendError, AttendSuccess } from "./attend-result";
 
@@ -60,8 +60,8 @@ export function AttendView({
             <AttendError message={state.message} />
             {state.message === QR_ERRORS.expired && (
               <p className="mt-3 max-w-xs text-center text-xs text-blk-muted">
-                Код на экране меняется каждые 15 секунд — наведите камеру ещё
-                раз или откройте сканер в приложении
+                Код на экране меняется каждые {QR_ROTATE_SEC} секунд — наведите
+                камеру ещё раз или откройте сканер в приложении
               </p>
             )}
           </>

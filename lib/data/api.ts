@@ -8,15 +8,25 @@ import {
   attendanceWindow,
   isPresentStatus,
   LATE_AFTER_MIN,
+  lessonEndsAt,
   QR_ERRORS,
+  QR_OPEN_ERRORS,
   QR_ROTATE_SEC,
+  qrWindow,
   signAttendance,
   type AttendanceSession,
   type AttendanceSummary,
   type AttendanceToken,
   type QrMarkResult,
 } from "./attendance";
-import { byNewest, isoDate, SLOTS, toMinutes, weekdayIndex } from "./calendar";
+import {
+  almatyMinutes,
+  byNewest,
+  isoDate,
+  SLOTS,
+  toMinutes,
+  weekdayIndex,
+} from "./calendar";
 import {
   nicknameError,
   readSettings,
@@ -558,7 +568,12 @@ export function checkTeacherArchive(db: Database, ids: string[]) {
  * Сессии QR-отметки в демо-режиме — отдельно от снимка базы, в localStorage
  * (чтобы вкладка студента в этом же браузере могла проверить токен).
  */
-type LocalQrSession = AttendanceSession & { secret: string; closedAt?: string };
+type LocalQrSession = AttendanceSession & {
+  secret: string;
+  closedAt?: string;
+  /** Закрыта автоматически по окончании пары */
+  autoClosed?: boolean;
+};
 const QR_SESSIONS_KEY = "blk:qr-sessions";
 
 function readQrSessions(): LocalQrSession[] {
@@ -594,14 +609,6 @@ function readLocalProfile(d: Database): MyProfile {
   };
 }
 
-function openQrSession(id: string) {
-  const session = readQrSessions().find((s) => s.id === id);
-  if (!session) throw new DataError("Сессия отметки не найдена");
-  if (session.closedAt)
-    throw new DataError("Отметка на эту пару уже завершена");
-  return session;
-}
-
 export function createDataApi(store: DataStore): DataApi {
   const db = store.getSnapshot;
   const update = store.update;
@@ -618,6 +625,100 @@ export function createDataApi(store: DataStore): DataApi {
   // Учебный план удалённых групп — для «Отменить»
   const trash = new Map<string, CurriculumItem[]>();
   const now = () => new Date().toISOString();
+
+  /** Итог отметки по паре за день сессии. */
+  const qrCounts = (lessonId: string, date: string) => {
+    const counts = { present: 0, late: 0, absent: 0, excused: 0 };
+    for (const r of db().attendance)
+      if (r.lessonId === lessonId && r.date === date)
+        counts[r.status ?? (r.present ? "present" : "absent")]++;
+    return counts;
+  };
+
+  /**
+   * Закрыть сессию: не отметившимся — «Отсутствовал» (как
+   * finish_attendance_session в базе). auto — по окончании пары.
+   */
+  function finishQrSession(
+    session: LocalQrSession,
+    auto: boolean,
+  ): AttendanceSummary {
+    const lesson = db().lessons.find((l) => l.id === session.lessonId);
+    const closedAt =
+      auto && lesson
+        ? lessonEndsAt(session.date, lesson.slot).toISOString()
+        : now();
+    writeQrSessions(
+      readQrSessions().map((s) =>
+        s.id === session.id ? { ...s, closedAt, autoClosed: auto } : s,
+      ),
+    );
+    if (!lesson)
+      return {
+        ...qrCounts(session.lessonId, session.date),
+        autoAbsent: 0,
+        autoClosed: auto,
+      };
+    const markedAt = now();
+    let autoAbsent = 0;
+    update((d) => {
+      const marked = new Set(
+        d.attendance
+          .filter((r) => r.lessonId === lesson.id && r.date === session.date)
+          .map((r) => r.studentId),
+      );
+      const absent = d.students
+        .filter(
+          (s) =>
+            s.group === lesson.group &&
+            s.status === "Активен" &&
+            !s.archivedAt &&
+            !marked.has(s.id),
+        )
+        .map((s): AttendanceRecord => ({
+          lessonId: lesson.id,
+          date: session.date,
+          studentId: s.id,
+          present: false,
+          status: "absent",
+          method: "qr",
+          markedAt,
+        }));
+      autoAbsent = absent.length;
+      return logActivity(
+        { ...d, attendance: [...d.attendance, ...absent] },
+        `Отметка по QR завершена${auto ? " автоматически" : ""}: ${lesson.group}`,
+      );
+    });
+    return {
+      ...qrCounts(lesson.id, session.date),
+      autoAbsent,
+      autoClosed: auto,
+    };
+  }
+
+  /** Закрыть сессии, чья пара уже закончилась (close_expired_attendance_sessions). */
+  function closeExpiredQrSessions() {
+    const at = Date.now();
+    for (const s of readQrSessions()) {
+      if (s.closedAt) continue;
+      const lesson = db().lessons.find((l) => l.id === s.lessonId);
+      if (lesson && at >= lessonEndsAt(s.date, lesson.slot).getTime())
+        finishQrSession(s, true);
+    }
+  }
+
+  /** Своя открытая сессия (как own_open_session). */
+  function ownOpenQrSession(id: string) {
+    closeExpiredQrSessions();
+    const session = readQrSessions().find((s) => s.id === id);
+    if (!session) throw new DataError("Сессия отметки не найдена");
+    if (session.autoClosed)
+      throw new DataError("Пара закончилась — отметка завершена автоматически");
+    if (session.closedAt)
+      throw new DataError("Отметка на эту пару уже завершена");
+    return session;
+  }
 
   return {
     source: "local",
@@ -1202,6 +1303,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async openAttendanceSession(lessonId) {
+      closeExpiredQrSessions();
       const lesson = db().lessons.find((l) => l.id === lessonId);
       if (!lesson) throw new DataError("Пара не найдена");
       if (lesson.teacherId !== CURRENT_TEACHER_ID)
@@ -1213,17 +1315,24 @@ export function createDataApi(store: DataStore): DataApi {
         throw new DataError(
           "Эта пара не сегодня — отметка по QR доступна только в день занятия",
         );
+      const window = qrWindow(lesson.slot, today);
+      if (window !== "open") throw new DataError(QR_OPEN_ERRORS[window]);
       const date = isoDate(today);
       const sessions = readQrSessions();
       const open = sessions.find(
         (s) => s.lessonId === lessonId && s.date === date && !s.closedAt,
       );
-      if (open) return open;
+      if (open)
+        return {
+          ...open,
+          endsAt: lessonEndsAt(date, lesson.slot).toISOString(),
+        };
       const session: LocalQrSession = {
         id: crypto.randomUUID(),
         lessonId,
         date,
         startedAt: now(),
+        endsAt: lessonEndsAt(date, lesson.slot).toISOString(),
         secret: crypto.randomUUID().replace(/-/g, ""),
       };
       writeQrSessions([...sessions, session]);
@@ -1232,7 +1341,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async getAttendanceToken(sessionId) {
-      const session = openQrSession(sessionId);
+      const session = ownOpenQrSession(sessionId);
       const window = attendanceWindow();
       const signature = await signAttendance(
         session.secret,
@@ -1246,59 +1355,24 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async closeAttendanceSession(sessionId) {
-      const session = openQrSession(sessionId);
-      const lesson = db().lessons.find((l) => l.id === session.lessonId);
-      if (!lesson) throw new DataError("Пара не найдена");
-      writeQrSessions(
-        readQrSessions().map((s) =>
-          s.id === sessionId ? { ...s, closedAt: now() } : s,
-        ),
-      );
-      const markedAt = now();
-      let autoAbsent = 0;
-      update((d) => {
-        const marked = new Set(
-          d.attendance
-            .filter((r) => r.lessonId === lesson.id && r.date === session.date)
-            .map((r) => r.studentId),
-        );
-        const absent = d.students
-          .filter(
-            (s) =>
-              s.group === lesson.group &&
-              s.status === "Активен" &&
-              !s.archivedAt &&
-              !marked.has(s.id),
-          )
-          .map((s): AttendanceRecord => ({
-            lessonId: lesson.id,
-            date: session.date,
-            studentId: s.id,
-            present: false,
-            status: "absent",
-            method: "qr",
-            markedAt,
-          }));
-        autoAbsent = absent.length;
-        return logActivity(
-          { ...d, attendance: [...d.attendance, ...absent] },
-          `Отметка по QR завершена: ${lesson.group}`,
-        );
-      });
-      const summary: AttendanceSummary = {
-        present: 0,
-        late: 0,
-        absent: 0,
-        excused: 0,
-        autoAbsent,
-      };
-      for (const r of db().attendance)
-        if (r.lessonId === lesson.id && r.date === session.date)
-          summary[r.status ?? (r.present ? "present" : "absent")]++;
-      return summary;
+      closeExpiredQrSessions();
+      const session = readQrSessions().find((s) => s.id === sessionId);
+      if (!session) throw new DataError("Сессия отметки не найдена");
+      if (session.closedAt) {
+        // Пара закончилась и сессию закрыло само — не ошибка, отдаём итог
+        if (session.autoClosed)
+          return {
+            ...qrCounts(session.lessonId, session.date),
+            autoAbsent: 0,
+            autoClosed: true,
+          };
+        throw new DataError("Отметка на эту пару уже завершена");
+      }
+      return finishQrSession(session, false);
     },
 
     async markAttendanceByQr(token) {
+      closeExpiredQrSessions();
       const student = db().students.find((s) => s.id === CURRENT_STUDENT_ID);
       if (!student) throw new DataError(QR_ERRORS.notStudent);
       const [sessionId, rawWindow, signature] = token.split(".");
@@ -1312,6 +1386,12 @@ export function createDataApi(store: DataStore): DataApi {
       )
         throw new DataError(QR_ERRORS.badToken);
       const today = new Date();
+      const sessionLesson = db().lessons.find((l) => l.id === session.lessonId);
+      if (
+        sessionLesson &&
+        today >= lessonEndsAt(session.date, sessionLesson.slot)
+      )
+        throw new DataError(QR_ERRORS.ended);
       if (session.closedAt || session.date !== isoDate(today))
         throw new DataError(QR_ERRORS.closed);
       const current = attendanceWindow();
@@ -1348,7 +1428,7 @@ export function createDataApi(store: DataStore): DataApi {
         };
       }
 
-      const nowMin = today.getHours() * 60 + today.getMinutes();
+      const nowMin = almatyMinutes(today);
       const status: AttendanceStatus =
         nowMin > toMinutes(start) + LATE_AFTER_MIN ? "late" : "present";
       const markedAt = now();

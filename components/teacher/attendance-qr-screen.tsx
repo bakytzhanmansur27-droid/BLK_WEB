@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -20,7 +20,6 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import { statusTone } from "@/components/ui/attendance-tone";
-import { useNow } from "@/components/ui/use-now";
 import {
   ATTENDANCE_STATUS_LABEL,
   ATTENDANCE_STATUSES,
@@ -50,9 +49,10 @@ type Student = { id: string; name: string };
 
 /**
  * Полноэкранная отметка по QR: открывает (или продолжает) сессию в базе,
- * каждые 15 секунд берёт новый подписанный токен. Отметки студентов
- * приходят через Realtime. «Свернуть» оставляет сессию открытой,
+ * каждые QR_ROTATE_SEC секунд берёт новый подписанный токен. Отметки
+ * студентов приходят через Realtime. «Свернуть» оставляет сессию открытой,
  * «Завершить» закрывает её — не отметившиеся получают «Отсутствовал».
+ * В конце пары сессия закрывается сама (в базе — тоже), экран закрывается.
  */
 export function AttendanceQrScreen({
   lesson,
@@ -67,11 +67,17 @@ export function AttendanceQrScreen({
 }) {
   const api = useDataApi();
   const db = useDatabase();
-  const now = useNow();
+  // Обратный отсчёт до смены кода — посекундно (useNow тикает раз в 30 с)
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [session, setSession] = useState<AttendanceSession | null>(null);
   const [token, setToken] = useState<AttendanceToken | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const lessonGroup = lesson.group;
 
   // Открыть сессию (повторное открытие продолжает уже открытую)
   useEffect(() => {
@@ -94,8 +100,11 @@ export function AttendanceQrScreen({
     if (!session) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    const load = () =>
-      api.getAttendanceToken(session.id).then(
+    const endsAt = new Date(session.endsAt).getTime();
+    const load = () => {
+      // Пара закончилась — дальше сессию закрывает таймер ниже
+      if (Date.now() >= endsAt) return;
+      return api.getAttendanceToken(session.id).then(
         (t) => {
           if (!active) return;
           setToken(t);
@@ -103,17 +112,50 @@ export function AttendanceQrScreen({
           timer = setTimeout(load, Math.max(1000, wait));
         },
         (e: Error) => {
-          if (!active) return;
+          if (!active || Date.now() >= endsAt) return;
           toast.error("QR не обновился", { description: e.message });
           timer = setTimeout(load, 3000);
         },
       );
+    };
     void load();
     return () => {
       active = false;
       clearTimeout(timer);
     };
   }, [api, session]);
+
+  const finish = useCallback(async () => {
+    if (!session) return;
+    setFinishing(true);
+    try {
+      const sum = await api.closeAttendanceSession(session.id);
+      toast.success(
+        sum.autoClosed
+          ? "Пара закончилась — отметка завершена автоматически"
+          : "Отметка завершена",
+        {
+          description: `${lessonGroup}: присутствовали ${sum.present}${
+            sum.late ? `, опоздали ${sum.late}` : ""
+          }, отсутствовали ${sum.absent}${sum.excused ? `, уваж. ${sum.excused}` : ""}`,
+        },
+      );
+      onFinished();
+    } catch (e) {
+      setFinishing(false);
+      toast.error("Отметка не завершена", {
+        description: (e as Error).message,
+      });
+    }
+  }, [api, session, lessonGroup, onFinished]);
+
+  // Конец пары: сессия закрывается сама (в базе — тоже), показываем итог
+  useEffect(() => {
+    if (!session) return;
+    const wait = new Date(session.endsAt).getTime() - Date.now();
+    const timer = setTimeout(() => void finish(), Math.max(0, wait) + 500);
+    return () => clearTimeout(timer);
+  }, [session, finish]);
 
   useEffect(() => {
     const sync = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -145,14 +187,12 @@ export function AttendanceQrScreen({
   const percent = students.length ? (marked.length / students.length) * 100 : 0;
   const slot = SLOTS[lesson.slot];
   const secondsLeft =
-    token && now
+    token && now !== null
       ? Math.max(
           0,
           Math.min(
             QR_ROTATE_SEC,
-            Math.ceil(
-              (new Date(token.expiresAt).getTime() - now.getTime()) / 1000,
-            ),
+            Math.ceil((new Date(token.expiresAt).getTime() - now) / 1000),
           ),
         )
       : QR_ROTATE_SEC;
@@ -170,25 +210,6 @@ export function AttendanceQrScreen({
       ]);
     } catch (e) {
       toast.error("Статус не изменён", { description: (e as Error).message });
-    }
-  }
-
-  async function finish() {
-    if (!session) return;
-    setFinishing(true);
-    try {
-      const sum = await api.closeAttendanceSession(session.id);
-      toast.success("Отметка завершена", {
-        description: `${lesson.group}: присутствовали ${sum.present}${
-          sum.late ? `, опоздали ${sum.late}` : ""
-        }, отсутствовали ${sum.absent}${sum.excused ? `, уваж. ${sum.excused}` : ""}`,
-      });
-      onFinished();
-    } catch (e) {
-      setFinishing(false);
-      toast.error("Отметка не завершена", {
-        description: (e as Error).message,
-      });
     }
   }
 
@@ -364,6 +385,7 @@ export function AttendanceQrScreen({
                     <span className="relative size-2 rounded-full bg-blk-accent" />
                   </span>
                   Ожидаем сканирования · позже {slot.start} + 15 мин — «Опоздал»
+                  · в {slot.end} отметка завершится сама
                 </>
               )}
             </div>

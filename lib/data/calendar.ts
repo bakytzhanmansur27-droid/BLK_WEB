@@ -79,6 +79,11 @@ export const APP_TIME_ZONE = "Asia/Almaty";
 export const almatyIso = (date: string, time: string) =>
   `${date}T${time}:00+05:00`;
 
+/** Минуты от полуночи по Алматы (UTC+5, как almatyIso). */
+export function almatyMinutes(date: Date) {
+  return (date.getUTCHours() * 60 + date.getUTCMinutes() + 5 * 60) % (24 * 60);
+}
+
 /** «12:45» по времени вуза. */
 export function formatClock(iso: string) {
   return new Date(iso).toLocaleTimeString("ru-RU", {
