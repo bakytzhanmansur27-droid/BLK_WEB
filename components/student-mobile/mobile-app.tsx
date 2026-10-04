@@ -232,7 +232,7 @@ function MobileShell() {
 
       <main
         ref={paneRef}
-        className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-28"}`}
+        className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
       >
         <h1 className="sr-only">{TITLES[screen]}</h1>
         {parent && (

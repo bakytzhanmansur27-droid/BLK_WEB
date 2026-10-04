@@ -117,7 +117,7 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${size === "full" ? "" : "p-4"}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${size === "full" ? "" : "p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"}`}
       onMouseDown={(e) =>
         closeOnBackdrop && e.target === e.currentTarget && onClose()
       }

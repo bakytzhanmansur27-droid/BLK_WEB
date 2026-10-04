@@ -22,6 +22,13 @@ export const metadata: Metadata = {
     template: "%s · Blvck.App",
   },
   description: "Blvck.App Platform",
+  // Ярлык на экране «Домой» (iOS): без адресной строки, контент под статус-баром
+  appleWebApp: {
+    capable: true,
+    title: "BLK.",
+    statusBarStyle: "black-translucent",
+  },
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

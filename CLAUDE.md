@@ -20,7 +20,7 @@ Next.js 16 отличается от привычного: перед кодом
 | `/m/attend?t=…` | `app/m/attend`, `components/student-mobile/attend-view.tsx` | Отметка по ссылке из QR преподавателя (открывает и обычная камера телефона). Без входа proxy ведёт на `/login?next=…` и возвращает сюда |
 
 - Группа `(dashboard)` не влияет на URL; сайдбар есть только у админки. `/login`, `/teacher`, `/student`, `/m/*` — без сайдбара.
-- Корневой `app/layout.tsx`: шрифт Geist (latin + cyrillic), `lang="ru"`, `<Toaster />`. Иконка вкладки — `app/icon.svg`.
+- Корневой `app/layout.tsx`: шрифт Geist (latin + cyrillic), `lang="ru"`, `<Toaster />`. Иконки — из `public/icon-source.png` (1024×1024): `app/favicon.ico`, `app/icon.png` (192), `app/apple-icon.png` (180), `public/icons/icon-{192,512}.png` для `app/manifest.ts`. PWA: manifest (`start_url` `/m/student`, standalone) и `appleWebApp` (black-translucent, «BLK.») в корневом layout; под чёлку/полоску «домой» — `env(safe-area-inset-*)`.
 - `page.tsx` — серверные компоненты: `metadata` + рендер одного клиентского `*-view`/`*-portal` компонента. Интерактив — в `components/**` с `"use client"`.
 
 ### Данные — единый источник `lib/data`
