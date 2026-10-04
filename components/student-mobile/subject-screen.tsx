@@ -2,6 +2,7 @@
 
 import {
   CalendarCheck,
+  ChartLine,
   Check,
   FileText,
   Lightbulb,
@@ -11,7 +12,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   addDays,
   almatyDate,
@@ -27,7 +28,6 @@ import {
   letter,
   parseIsoDate,
   SCORE_KIND_LABEL,
-  SEMESTER_START,
   type GradePart,
   type ScoreItem,
   type SubjectResult,
@@ -295,17 +295,10 @@ function Insight({ result }: { result: SubjectResult }) {
 const W = 320;
 const H = 140;
 const PAD = { l: 26, r: 8, t: 10, b: 20 };
-const DAY_MS = 86_400_000;
-
-function dayOf(date: string) {
-  return Math.max(
-    0,
-    Math.round(
-      (parseIsoDate(date).getTime() - parseIsoDate(SEMESTER_START).getTime()) /
-        DAY_MS,
-    ),
-  );
-}
+/** Меньше — вместо графика плашка: несколько точек ничего не говорят о динамике. */
+const MIN_CHART_POINTS = 5;
+/** Минимальный шаг между оценками по X: значки (до 12 px) не налезают друг на друга. */
+const MIN_STEP = 18;
 
 /** Метка точки: форма + заливка различают тип (не только цвет). */
 function Mark({
@@ -357,22 +350,39 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
   const avg1 = averageScore(items, first);
   const avg2 = averageScore(items, second);
 
-  const lastDay = Math.max(
-    dayOf(second.to),
-    ...items.map((i) => dayOf(i.date)),
-  );
-  const x = (date: string) =>
-    PAD.l + (dayOf(date) / lastDay) * (W - PAD.l - PAD.r);
-  const y = (score: number) => PAD.t + (1 - score / 100) * (H - PAD.t - PAD.b);
-  const midX = x(second.from);
-
-  // Линия текущего среднего: среднее всех баллов на каждую дату
+  // Ось X — порядковый номер оценки, а не дата: оценки за одну неделю не слипаются.
+  // Если точек больше, чем помещается с шагом MIN_STEP, график шире экрана и
+  // прокручивается по горизонтали (начинаем с последних оценок).
   const chrono = [...items].sort((a, b) => a.date.localeCompare(b.date));
-  const trend = chrono.map((it, i) => ({
-    x: x(it.date),
+  const n = chrono.length;
+  const width = Math.max(W, PAD.l + PAD.r + n * MIN_STEP);
+  const step = (width - PAD.l - PAD.r) / Math.max(n, 1);
+  const x = (i: number) => PAD.l + step * (i + 0.5);
+  const y = (score: number) => PAD.t + (1 - score / 100) * (H - PAD.t - PAD.b);
+
+  // Граница половин — между последней оценкой 1-й половины и первой 2-й
+  const split = chrono.findIndex((it) => it.date >= second.from);
+  const firstCount = split === -1 ? n : split;
+  const midX = PAD.l + step * firstCount;
+
+  // Линия текущего среднего: среднее всех баллов после каждой оценки
+  const trend = chrono.map((_, i) => ({
+    x: x(i),
     y: y(averageScore(chrono.slice(0, i + 1))!),
   }));
-  const selected = items.find((i) => i.id === picked) ?? null;
+  const pickedIndex = chrono.findIndex((i) => i.id === picked);
+  const selected = pickedIndex === -1 ? null : chrono[pickedIndex];
+  // Выбранный значок рисуется последним — поверх соседей
+  const order =
+    pickedIndex === -1
+      ? chrono.map((_, i) => i)
+      : [...chrono.keys()].filter((i) => i !== pickedIndex).concat(pickedIndex);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [width]);
 
   return (
     <section className="rounded-2xl bg-blk-card p-4">
@@ -390,68 +400,85 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
         </div>
       </div>
 
-      {items.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-[#17171b] px-3 py-6 text-center text-xs text-blk-muted">
-          Баллов пока нет — график появится после первой оценки
-        </p>
+      {n < MIN_CHART_POINTS ? (
+        <div className="mt-3 flex flex-col items-center gap-1 rounded-xl bg-[#17171b] px-3 py-6 text-center">
+          <ChartLine className="size-5 text-blk-muted" />
+          <p className="text-xs text-[#c9c9cf]">Пока мало оценок для графика</p>
+          <p className="text-[11px] text-blk-muted">
+            {n === 0
+              ? `График появится после ${MIN_CHART_POINTS}-й оценки`
+              : `Оценок: ${n} из ${MIN_CHART_POINTS} — график появится после ${MIN_CHART_POINTS}-й`}
+          </p>
+        </div>
       ) : (
-        <div data-no-swipe className="mt-2">
+        <div className="mt-2">
           <p className="h-4 truncate text-[11px] text-[#c9c9cf]">
             {selected
-              ? `${formatShortDate(selected.date)} · ${SCORE_KIND_LABEL[selected.kind]} · ${selected.title} — ${selected.score}`
-              : "Нажмите на точку — покажем балл"}
+              ? `${pickedIndex + 1}-я · ${formatShortDate(selected.date)} · ${SCORE_KIND_LABEL[selected.kind]} · ${selected.title} — ${selected.score}`
+              : "Нажмите на точку — покажем балл и дату"}
           </p>
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            className="mt-1 w-full"
-            role="img"
-            aria-label={`Баллы по времени: ${items.length}, текущий средний ${averageScore(items)}`}
+          <div
+            ref={scrollRef}
+            data-no-swipe
+            className="mt-1 overflow-x-auto overscroll-x-contain"
           >
-            {[0, 50, 75, 100].map((v) => (
-              <g key={v}>
+            <svg
+              viewBox={`0 0 ${width} ${H}`}
+              className={width > W ? "block" : "block w-full"}
+              style={width > W ? { width } : undefined}
+              role="img"
+              aria-label={`Баллы по порядку: ${n}, текущий средний ${averageScore(items)}`}
+            >
+              {[0, 50, 75, 100].map((v) => (
+                <g key={v}>
+                  <line
+                    x1={PAD.l}
+                    x2={width - PAD.r}
+                    y1={y(v)}
+                    y2={y(v)}
+                    className="stroke-[#222226]"
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={PAD.l - 6}
+                    y={y(v) + 3}
+                    textAnchor="end"
+                    className="fill-blk-muted text-[9px]"
+                  >
+                    {v}
+                  </text>
+                </g>
+              ))}
+              {firstCount > 0 && firstCount < n && (
                 <line
-                  x1={PAD.l}
-                  x2={W - PAD.r}
-                  y1={y(v)}
-                  y2={y(v)}
-                  className="stroke-[#222226]"
-                  strokeWidth={1}
+                  x1={midX}
+                  x2={midX}
+                  y1={PAD.t}
+                  y2={H - PAD.b}
+                  className="stroke-[#3a3a42]"
+                  strokeDasharray="3 3"
                 />
+              )}
+              {firstCount > 0 && (
                 <text
-                  x={PAD.l - 6}
-                  y={y(v) + 3}
-                  textAnchor="end"
+                  x={(PAD.l + midX) / 2}
+                  y={H - 6}
+                  textAnchor="middle"
                   className="fill-blk-muted text-[9px]"
                 >
-                  {v}
+                  1-я половина
                 </text>
-              </g>
-            ))}
-            <line
-              x1={midX}
-              x2={midX}
-              y1={PAD.t}
-              y2={H - PAD.b}
-              className="stroke-[#3a3a42]"
-              strokeDasharray="3 3"
-            />
-            <text
-              x={(PAD.l + midX) / 2}
-              y={H - 6}
-              textAnchor="middle"
-              className="fill-blk-muted text-[9px]"
-            >
-              1-я половина
-            </text>
-            <text
-              x={(midX + W - PAD.r) / 2}
-              y={H - 6}
-              textAnchor="middle"
-              className="fill-blk-muted text-[9px]"
-            >
-              2-я половина
-            </text>
-            {trend.length > 1 && (
+              )}
+              {firstCount < n && (
+                <text
+                  x={(midX + width - PAD.r) / 2}
+                  y={H - 6}
+                  textAnchor="middle"
+                  className="fill-blk-muted text-[9px]"
+                >
+                  2-я половина
+                </text>
+              )}
               <polyline
                 points={trend.map((p) => `${p.x},${p.y}`).join(" ")}
                 fill="none"
@@ -459,30 +486,34 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
                 strokeWidth={2}
                 strokeLinejoin="round"
               />
-            )}
-            {chrono.map((it) => (
-              <g
-                key={it.id}
-                onClick={() => setPicked(it.id === picked ? null : it.id)}
-                className="cursor-pointer"
-              >
-                <circle
-                  cx={x(it.date)}
-                  cy={y(it.score)}
-                  r={11}
-                  fill="transparent"
-                />
-                <Mark
-                  kind={it.kind}
-                  x={x(it.date)}
-                  y={y(it.score)}
-                  size={it.id === picked ? 6 : 4.5}
-                />
-              </g>
-            ))}
-          </svg>
+              {order.map((i) => {
+                const it = chrono[i];
+                return (
+                  <g
+                    key={it.id}
+                    onClick={() => setPicked(it.id === picked ? null : it.id)}
+                    className="cursor-pointer"
+                  >
+                    <rect
+                      x={x(i) - step / 2}
+                      y={PAD.t - 6}
+                      width={step}
+                      height={H - PAD.t - PAD.b + 12}
+                      fill="transparent"
+                    />
+                    <Mark
+                      kind={it.kind}
+                      x={x(i)}
+                      y={y(it.score)}
+                      size={it.id === picked ? 6 : 4.5}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
           <p className="text-[10px] text-blk-muted">
-            Линия — текущий средний балл на дату
+            Точки — оценки по порядку, линия — текущий средний балл
           </p>
         </div>
       )}
