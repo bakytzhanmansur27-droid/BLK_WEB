@@ -16,33 +16,89 @@ type Status =
 
 /** Минимальный тип для BarcodeDetector — его нет в стандартных lib.dom. */
 type BarcodeDetectorLike = {
-  detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+  detect: (source: HTMLCanvasElement) => Promise<{ rawValue: string }[]>;
 };
 type BarcodeDetectorCtor = new (opts: {
   formats: string[];
 }) => BarcodeDetectorLike;
 
-/** Распознаватель кадра: BarcodeDetector, иначе jsQR (iOS Safari, Firefox). */
+/** Ширина копии кадра для распознавания: показываем HD, разбираем маленькую. */
+const DECODE_WIDTH = 640;
+
+/** HD с задней камеры; ideal, а не exact — иначе OverconstrainedError. */
+const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+  video: {
+    facingMode: "environment",
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+    frameRate: { ideal: 30 },
+  },
+  audio: false,
+};
+
+async function openCamera(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
+  } catch (e) {
+    // Нет разрешения — повтор не поможет; иначе старый браузер не понял ограничения
+    if ((e as Error).name === "NotAllowedError") throw e;
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" },
+      audio: false,
+    });
+  }
+}
+
+/** Непрерывная автофокусировка, если камера её умеет (Chrome на Android). */
+function enableContinuousFocus(stream: MediaStream) {
+  const track = stream.getVideoTracks()[0];
+  const caps = track?.getCapabilities?.() as
+    (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+  if (!caps?.focusMode?.includes("continuous")) return;
+  track
+    .applyConstraints({
+      advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+    })
+    .catch(() => {});
+}
+
+/**
+ * Распознаватель кадра: BarcodeDetector, иначе jsQR (iOS Safari, Firefox).
+ * Оба разбирают уменьшенную копию кадра на canvas — HD-кадр целиком
+ * тормозит на слабых телефонах.
+ */
 async function createDecoder(): Promise<
   (video: HTMLVideoElement) => Promise<string | null>
 > {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("canvas 2d недоступен");
+  const draw = (video: HTMLVideoElement) => {
+    if (!video.videoWidth) return false;
+    const scale = Math.min(1, DECODE_WIDTH / video.videoWidth);
+    const w = Math.round(video.videoWidth * scale);
+    const h = Math.round(video.videoHeight * scale);
+    // Присваивание размера очищает canvas — только при смене (поворот экрана)
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
+    return true;
+  };
+
   const Ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
     .BarcodeDetector;
   if (Ctor) {
     const detector = new Ctor({ formats: ["qr_code"] });
-    return async (video) =>
-      (await detector.detect(video).catch(() => []))[0]?.rawValue ?? null;
+    return async (video) => {
+      if (!draw(video)) return null;
+      return (
+        (await detector.detect(canvas).catch(() => []))[0]?.rawValue ?? null
+      );
+    };
   }
   const jsQR = (await import("jsqr")).default;
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   return async (video) => {
-    if (!ctx || !video.videoWidth) return null;
-    // Уменьшенный кадр — быстрее и достаточно для QR на экране
-    const scale = Math.min(1, 640 / video.videoWidth);
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (!draw(video)) return null;
     const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
     return (
       jsQR(image.data, image.width, image.height, {
@@ -118,14 +174,14 @@ export function QrScanner({
     let timer: ReturnType<typeof setInterval> | null = null;
     let cancelled = false;
 
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
+    openCamera()
       .then(async (s) => {
         if (cancelled) {
           s.getTracks().forEach((t) => t.stop());
           return;
         }
         stream = s;
+        enableContinuousFocus(s);
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = s;
