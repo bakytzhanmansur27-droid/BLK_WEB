@@ -11,7 +11,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { formatClock, type QrMarkResult } from "@/lib/data";
 import { Avatar } from "@/components/ui/avatar";
 import { GPA_PENDING } from "@/components/student/subject-progress";
@@ -35,18 +35,30 @@ import {
 } from "./screens";
 import { GpaCalculator } from "./gpa-calculator";
 import { GradesScreen } from "./grades-screen";
+import { SubjectScreen } from "./subject-screen";
 import { pendingByUrgency, StudyScreen } from "./study-screen";
 import { MyProfileProvider, useMyProfile } from "./my-profile";
 import { ProfileEditScreen } from "./profile-edit";
 import { SettingsScreen } from "./settings-screen";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
+import { useSwipeNav } from "./use-swipe-nav";
 
 // Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
-// «Калькулятор GPA» — из «Оценок», edit / settings — из «Профиля».
+// «Калькулятор GPA» и экран предмета — из «Оценок», edit / settings — из «Профиля».
 type Screen =
-  "home" | "grades" | "study" | "schedule" | "profile" | "gpa" | ProfileSection;
+  | "home"
+  | "grades"
+  | "study"
+  | "schedule"
+  | "profile"
+  | "gpa"
+  | "subject"
+  | ProfileSection;
+
+/** Вкладки, между которыми листают свайпом (QR не участвует). */
+const SWIPE_TABS: Screen[] = ["home", "grades", "study", "profile"];
 
 const TITLES: Record<Screen, string> = {
   home: "Главная",
@@ -55,6 +67,7 @@ const TITLES: Record<Screen, string> = {
   schedule: "Расписание",
   profile: "Профиль",
   gpa: "Калькулятор GPA",
+  subject: "Предмет",
   edit: "Редактировать профиль",
   settings: "Настройки",
 };
@@ -62,6 +75,7 @@ const TITLES: Record<Screen, string> = {
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = {
   gpa: "grades",
+  subject: "grades",
   edit: "profile",
   settings: "profile",
   schedule: "home",
@@ -128,8 +142,11 @@ function MobileShell() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [markedAt, setMarkedAt] = useState<string | null>(null);
+  const [subjectId, setSubjectId] = useState<string | null>(null);
+  const paneRef = useRef<HTMLElement>(null);
 
-  const { student, gpa } = useCurrentStudent();
+  const { student, gpa, results } = useCurrentStudent();
+  const subject = results.find((r) => r.subjectId === subjectId) ?? null;
   const firstName = student.name.split(" ")[0];
   const pending = assignments.filter((a) => a.status === "Не сдано").length;
   const urgent = pendingByUrgency(assignments, now)[0] ?? null;
@@ -144,6 +161,16 @@ function MobileShell() {
     setScreen(next);
     window.scrollTo({ top: 0 });
   }
+
+  // Свайп: на вкладках — к соседней, на вложенном экране вправо — «Назад»
+  const tab = SWIPE_TABS.indexOf(screen);
+  const prev = tab >= 0 ? SWIPE_TABS[tab - 1] : parent;
+  const next = tab >= 0 ? SWIPE_TABS[tab + 1] : undefined;
+  useSwipeNav(paneRef, {
+    enabled: !keyboardOpen && !scannerOpen && !testOpen,
+    onPrev: prev ? () => go(prev) : null,
+    onNext: next ? () => go(next) : null,
+  });
 
   const closeScanner = useCallback(() => setScannerOpen(false), []);
   const handleMarked = useCallback((result: QrMarkResult) => {
@@ -203,7 +230,10 @@ function MobileShell() {
         )}
       </header>
 
-      <main className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-28"}`}>
+      <main
+        ref={paneRef}
+        className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-28"}`}
+      >
         <h1 className="sr-only">{TITLES[screen]}</h1>
         {parent && (
           <button
@@ -215,7 +245,7 @@ function MobileShell() {
             {TITLES[parent]}
           </button>
         )}
-        {screen !== "home" && (
+        {screen !== "home" && screen !== "subject" && (
           <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
             {TITLES[screen]}
           </div>
@@ -236,7 +266,14 @@ function MobileShell() {
             active={screen === "grades"}
             newCount={newGrades}
             onCalculator={() => go("gpa")}
+            onSubject={(id) => {
+              setSubjectId(id);
+              go("subject");
+            }}
           />
+        </div>
+        <div hidden={screen !== "subject"}>
+          {subject && <SubjectScreen result={subject} now={now} />}
         </div>
         <div hidden={screen !== "study"}>
           <StudyScreen assignments={assignments} now={now} onSubmit={submit} />
@@ -276,7 +313,9 @@ function MobileShell() {
           <NavButton
             icon={GraduationCap}
             label="Оценки"
-            active={screen === "grades" || screen === "gpa"}
+            active={
+              screen === "grades" || screen === "gpa" || screen === "subject"
+            }
             badge={newGrades}
             onClick={() => go("grades")}
           />

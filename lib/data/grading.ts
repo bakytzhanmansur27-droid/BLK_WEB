@@ -26,9 +26,36 @@ export function letter(score: number): { letter: string; points: number } {
   return { letter: row.letter, points: row.points };
 }
 
-/** Итог = 30% РК1 + 30% РК2 + 40% экзамен. */
+/**
+ * Правила оценивания — единственное место формул итога (рейтинга) и
+ * текущего среднего; позже — из настроек учреждения. Доли в сумме = 1.
+ */
+export const GRADING_POLICY = {
+  /** Доли РК1, РК2 и экзамена в итоге дисциплины. */
+  weights: { rk1: 0.3, rk2: 0.3, exam: 0.4 },
+} as const;
+
+/** Итог = Σ доля × балл по GRADING_POLICY.weights (сейчас 30/30/40). */
 export function finalScore(g: { rk1: number; rk2: number; exam: number }) {
-  return Math.round(g.rk1 * 0.3 + g.rk2 * 0.3 + g.exam * 0.4);
+  const w = GRADING_POLICY.weights;
+  return Math.round(g.rk1 * w.rk1 + g.rk2 * w.rk2 + g.exam * w.exam);
+}
+
+/** «Итог = 30% РК1 + 30% РК2 + 40% экзамен» — подпись формулы для экранов. */
+export function finalFormulaLabel() {
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const w = GRADING_POLICY.weights;
+  return `Итог = ${pct(w.rk1)} РК1 + ${pct(w.rk2)} РК2 + ${pct(w.exam)} экзамен`;
+}
+
+/**
+ * Текущий средний — простое среднее текущих баллов (занятия, задания,
+ * тесты), округлённое; null — баллов нет (не 0).
+ */
+export function currentAverage(items: { score: number }[]): number | null {
+  return items.length
+    ? Math.round(items.reduce((a, i) => a + i.score, 0) / items.length)
+    : null;
 }
 
 /** Семестр ведомости (grades.semester) — как в демо-данных. */
@@ -64,6 +91,56 @@ export const GRADE_PERIOD_WEEKS: Record<GradePart, [number, number]> = {
   rk2: [8, 15],
   exam: [1, 15],
 };
+
+type GradeParts = Record<GradePart, number | null>;
+
+/**
+ * Минимальный балл, который нужно получить на каждой невыставленной части,
+ * чтобы итог дал букву не ниже points. Перебор 0–100 через finalScore и
+ * letter — формулы не дублируются. null — недостижимо даже со 100;
+ * 0 — уже гарантировано.
+ */
+export function minScoreForLetter(g: GradeParts, points: number) {
+  for (let x = 0; x <= 100; x++) {
+    const final = finalScore({
+      rk1: g.rk1 ?? x,
+      rk2: g.rk2 ?? x,
+      exam: g.exam ?? x,
+    });
+    if (letter(final).points >= points) return x;
+  }
+  return null;
+}
+
+export type GradeInsight = {
+  /** Невыставленные части — на них нужен балл */
+  missing: GradePart[];
+  /** Лучшая буква шкалы (A) и нужный для неё балл; null — недостижима */
+  top: { letter: string; need: number | null };
+  /** Лучшая достижимая буква, когда top недостижима */
+  best: { letter: string; need: number } | null;
+};
+
+/**
+ * Подсказка «что нужно для буквы»: для A — минимум на оставшихся частях;
+ * если A недостижима — лучшая достижимая буква. null — итог уже выставлен.
+ */
+export function gradeInsight(g: GradeParts): GradeInsight | null {
+  const missing = GRADE_PARTS.filter((p) => g[p] === null);
+  if (!missing.length) return null;
+  const [first, ...rest] = GRADE_SCALE;
+  const need = minScoreForLetter(g, first.points);
+  let best: GradeInsight["best"] = null;
+  if (need === null)
+    for (const row of rest) {
+      const n = minScoreForLetter(g, row.points);
+      if (n !== null) {
+        best = { letter: row.letter, need: n };
+        break;
+      }
+    }
+  return { missing, top: { letter: first.letter, need }, best };
+}
 
 /** GPA — средний балл буквенных оценок, взвешенный по кредитам. */
 export function computeGpa(rows: { credits: number; final: number }[]) {

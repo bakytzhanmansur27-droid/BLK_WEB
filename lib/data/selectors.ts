@@ -9,9 +9,11 @@ import {
   toMinutes,
   weekdayIndex,
 } from "./calendar";
+import { ATTENDANCE_STATUS_LABEL, attendanceStatus } from "./attendance";
 import {
   attendancePercent,
   computeGpa,
+  currentAverage,
   GRADE_PERIOD_WEEKS,
   gradeFinal,
   type GradePart,
@@ -386,11 +388,17 @@ export function studentMaterials(db: Database, studentId: string) {
 
 /** Текущая оценка: балл за занятие, задание или тест (0–100). */
 export type ScoreItem = {
+  /** Стабильный ключ: занятие+дата, id сдачи или результата теста */
+  id: string;
   kind: "lesson" | "assignment" | "test";
   title: string;
   score: number;
   /** YYYY-MM-DD по Алматы */
   date: string;
+  /** Подробности: «8 из 10 верно», «Опоздал», «45 из 50» */
+  detail?: string;
+  /** Комментарий преподавателя (к заданию) */
+  comment?: string;
 };
 
 export const SCORE_KIND_LABEL: Record<ScoreItem["kind"], string> = {
@@ -420,10 +428,12 @@ export function studentScoreItems(
     const lesson = lessons.get(r.lessonId);
     if (r.studentId !== studentId || !lesson || r.score === undefined) continue;
     items.push({
+      id: `${r.lessonId}:${r.date}`,
       kind: "lesson",
       title: lesson.type,
       score: r.score,
       date: r.date,
+      detail: ATTENDANCE_STATUS_LABEL[attendanceStatus(r)],
     });
   }
   for (const a of db.assignments) {
@@ -436,6 +446,7 @@ export function studentScoreItems(
     );
     if (sub)
       items.push({
+        id: sub.id,
         kind: "assignment",
         title:
           a.maxScore === 100
@@ -443,6 +454,8 @@ export function studentScoreItems(
             : `${a.title} (${sub.grade} из ${a.maxScore})`,
         score: Math.round((sub.grade! * 100) / a.maxScore),
         date: almatyDate(sub.submittedAt),
+        detail: `${sub.grade} из ${a.maxScore}`,
+        comment: sub.feedback || undefined,
       });
   }
   for (const t of db.tests) {
@@ -452,10 +465,12 @@ export function studentScoreItems(
     );
     if (res)
       items.push({
+        id: res.id,
         kind: "test",
         title: t.title,
         score: res.score,
         date: almatyDate(res.submittedAt),
+        detail: `${res.correct} из ${res.total} верно${res.timedOut ? " · время вышло" : ""}`,
       });
   }
   return items.sort((a, b) => b.date.localeCompare(a.date));
@@ -479,9 +494,7 @@ export function averageScore(
   const list = period
     ? items.filter((i) => i.date >= period.from && i.date <= period.to)
     : items;
-  return list.length
-    ? Math.round(list.reduce((a, i) => a + i.score, 0) / list.length)
-    : null;
+  return currentAverage(list);
 }
 
 export type SubjectResult = {

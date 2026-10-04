@@ -84,4 +84,15 @@ export function ScoreDetails({ result }: { result: SubjectResult }) {
   );
 }
 
+/** Цвет буквы/балла: A — зелёный, B — акцент, C — янтарь, ниже — красный. */
+export function letterColor(l: string) {
+  if (l.startsWith("A"))
+    return "text-emerald-300 bg-emerald-400/10 border-emerald-400/20";
+  if (l.startsWith("B"))
+    return "text-blk-accent bg-blk-accent/10 border-blk-accent/25";
+  if (l.startsWith("C"))
+    return "text-amber-300 bg-amber-400/10 border-amber-400/20";
+  return "text-[#ff8fae] bg-[#ff5c8a]/10 border-[#ff5c8a]/20";
+}
+
 export const GPA_PENDING = "появится после первой итоговой оценки";

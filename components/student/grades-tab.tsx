@@ -2,19 +2,14 @@
 
 import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
-import { averageScore, GRADE_SCALE, letter } from "@/lib/data";
+import {
+  averageScore,
+  finalFormulaLabel,
+  GRADE_SCALE,
+  letter,
+} from "@/lib/data";
 import { useCurrentStudent } from "./data";
-import { GPA_PENDING, ScoreDetails } from "./subject-progress";
-
-function letterColor(l: string) {
-  if (l.startsWith("A"))
-    return "text-emerald-300 bg-emerald-400/10 border-emerald-400/20";
-  if (l.startsWith("B"))
-    return "text-blk-accent bg-blk-accent/10 border-blk-accent/25";
-  if (l.startsWith("C"))
-    return "text-amber-300 bg-amber-400/10 border-amber-400/20";
-  return "text-[#ff8fae] bg-[#ff5c8a]/10 border-[#ff5c8a]/20";
-}
+import { GPA_PENDING, letterColor, ScoreDetails } from "./subject-progress";
 
 /** Верх шкалы для подсказки — из единой GRADE_SCALE. */
 const SCALE = GRADE_SCALE.slice(0, 6).map((row, i) => {
@@ -46,9 +41,7 @@ export function GradesTab() {
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
           <h2 className="text-lg font-medium">Успеваемость · 1 семестр</h2>
-          <span className="text-xs text-blk-muted">
-            Итог = 30% РК1 + 30% РК2 + 40% экзамен
-          </span>
+          <span className="text-xs text-blk-muted">{finalFormulaLabel()}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">

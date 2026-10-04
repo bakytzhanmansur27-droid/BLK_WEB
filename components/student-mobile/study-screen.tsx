@@ -350,7 +350,10 @@ export function StudyScreen({
         </div>
       </section>
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div
+        data-no-swipe
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {FILTERS.map((f) => (
           <button
             key={f.id}

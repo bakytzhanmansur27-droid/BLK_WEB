@@ -341,7 +341,7 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div data-no-swipe className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {DAYS.map((d, i) => {
           const active = i === day;
           return (

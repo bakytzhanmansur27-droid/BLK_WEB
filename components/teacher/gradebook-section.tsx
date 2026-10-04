@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import {
   averageScore,
+  finalFormulaLabel,
   formatShortDate,
   GRADE_PART_LABEL,
   GRADE_PARTS,
@@ -181,7 +182,7 @@ export function GradebookSection() {
         Под клеткой — средний балл студента за занятия, задания и тесты за
         период колонки (РК1: {PERIOD_TEXT.rk1}; РК2: {PERIOD_TEXT.rk2}; экзамен:{" "}
         {PERIOD_TEXT.exam}). «Подставить» только заполняет поле — оценку решаете
-        и сохраняете вы. Итог = 30% РК1 + 30% РК2 + 40% экзамен.
+        и сохраняете вы. {finalFormulaLabel()}.
       </p>
 
       <div className="overflow-x-auto px-3 py-3">

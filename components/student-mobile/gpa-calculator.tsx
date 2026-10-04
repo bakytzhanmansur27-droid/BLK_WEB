@@ -5,11 +5,13 @@ import { useState } from "react";
 import { useCurrentStudent } from "@/components/student/data";
 import {
   computeGpa,
+  finalFormulaLabel,
   finalScore,
   GRADE_PART_LABEL,
   GRADE_PARTS,
   GRADE_SCALE,
   letter,
+  minScoreForLetter,
   type GradePart,
   type SubjectResult,
 } from "@/lib/data";
@@ -22,16 +24,6 @@ const GOAL_LETTERS = GRADE_SCALE.filter((r) => r.points > 0);
 
 const parse = (v: string | undefined) =>
   v === undefined || v === "" ? null : Math.min(100, Number(v));
-
-/**
- * Минимальный балл за экзамен для буквы — перебором через finalScore и
- * letter (формулы не дублируются). null — даже 100 не хватит.
- */
-function examForLetter(rk1: number, rk2: number, points: number) {
-  for (let exam = 0; exam <= 100; exam++)
-    if (letter(finalScore({ rk1, rk2, exam })).points >= points) return exam;
-  return null;
-}
 
 /**
  * Калькулятор GPA: реальные РК1/РК2/экзамен подставлены и не меняются,
@@ -142,7 +134,7 @@ export function GpaCalculator() {
           const l = final === null ? null : letter(final);
           const need =
             mode === "goal" && rk1 !== null && rk2 !== null && r.exam === null
-              ? examForLetter(rk1, rk2, goalPoints)
+              ? minScoreForLetter({ rk1, rk2, exam: null }, goalPoints)
               : undefined;
           return (
             <li key={r.subjectId} className="rounded-2xl bg-blk-card p-3.5">
@@ -222,8 +214,8 @@ export function GpaCalculator() {
         })}
       </ul>
       <p className="px-1 text-center text-[11px] text-blk-muted">
-        Расчёт только на этом экране — в ведомость ничего не сохраняется. Итог =
-        30% РК1 + 30% РК2 + 40% экзамен.
+        Расчёт только на этом экране — в ведомость ничего не сохраняется.{" "}
+        {finalFormulaLabel()}.
       </p>
     </div>
   );

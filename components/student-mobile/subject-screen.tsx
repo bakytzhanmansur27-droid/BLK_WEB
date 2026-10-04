@@ -1,0 +1,679 @@
+"use client";
+
+import {
+  CalendarCheck,
+  Check,
+  FileText,
+  Lightbulb,
+  ListChecks,
+  MessageSquareText,
+  TrendingDown,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import {
+  addDays,
+  almatyDate,
+  averageScore,
+  finalFormulaLabel,
+  formatShortDate,
+  GRADE_PART_LABEL,
+  GRADE_PARTS,
+  GRADE_PERIOD_WEEKS,
+  gradeInsight,
+  gradePeriod,
+  isoDate,
+  letter,
+  parseIsoDate,
+  SCORE_KIND_LABEL,
+  SEMESTER_START,
+  type GradePart,
+  type ScoreItem,
+  type SubjectResult,
+} from "@/lib/data";
+import { letterColor } from "@/components/student/subject-progress";
+import { Modal } from "@/components/ui/modal";
+
+const KIND_ICON: Record<ScoreItem["kind"], LucideIcon> = {
+  lesson: CalendarCheck,
+  assignment: FileText,
+  test: ListChecks,
+};
+
+/**
+ * Экран предмета во вкладке «Оценки»: итог с кольцом, путь семестра
+ * (РК1 → РК2 → Экзамен → Итог), подсказка «что нужно для буквы», динамика
+ * текущих баллов и лента всех оценок по неделям.
+ */
+export function SubjectScreen({
+  result,
+  now,
+}: {
+  result: SubjectResult;
+  now: Date | null;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <SubjectHero result={result} />
+      <SemesterPath result={result} />
+      <Insight result={result} />
+      <Dynamics items={result.items} />
+      <GradeFeed items={result.items} now={now} />
+    </div>
+  );
+}
+
+// ─── Шапка ─────────────────────────────────────────────────────────────────
+
+function SubjectHero({ result }: { result: SubjectResult }) {
+  const value = result.final ?? result.current;
+  const l = result.final !== null ? letter(result.final).letter : null;
+  const R = 40;
+  const C = 2 * Math.PI * R;
+  return (
+    <section className="relative overflow-hidden rounded-2xl border border-blk-accent/25 bg-linear-to-br from-[#1d1418] to-blk-card p-4">
+      <div className="pointer-events-none absolute -top-16 -right-10 size-44 rounded-full bg-blk-accent/10 blur-3xl" />
+      <div className="relative flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl leading-tight font-semibold tracking-tight">
+            {result.subject}
+          </h2>
+          <p className="mt-1 truncate text-xs text-blk-muted">
+            {result.teacher} · {result.credits} кр.
+          </p>
+          <p className="mt-3 text-[11px] text-blk-muted">
+            {result.final !== null
+              ? "Итог по дисциплине"
+              : value !== null
+                ? "Текущий балл — итог появится после экзамена"
+                : "Баллов пока нет"}
+          </p>
+        </div>
+        <div className="relative size-24 shrink-0">
+          <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+            <circle
+              cx="50"
+              cy="50"
+              r={R}
+              fill="none"
+              strokeWidth="7"
+              className="stroke-[#26262c]"
+            />
+            {value !== null && (
+              <circle
+                cx="50"
+                cy="50"
+                r={R}
+                fill="none"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={C}
+                strokeDashoffset={C * (1 - value / 100)}
+                className={`motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700 ${
+                  result.final !== null
+                    ? "stroke-blk-accent"
+                    : "stroke-blk-accent/60"
+                }`}
+              />
+            )}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-2xl leading-none font-bold tabular-nums">
+              {value ?? "—"}
+            </span>
+            <span
+              className={`mt-1 text-[10px] ${l ? "font-semibold text-blk-accent" : "text-blk-muted"}`}
+            >
+              {l ?? (value !== null ? "текущий" : "нет баллов")}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Путь семестра ─────────────────────────────────────────────────────────
+
+type Step = { key: GradePart | "final"; label: string; value: number | null };
+
+function SemesterPath({ result }: { result: SubjectResult }) {
+  const steps: Step[] = [
+    ...GRADE_PARTS.map((p) => ({
+      key: p,
+      label: GRADE_PART_LABEL[p],
+      value: result[p],
+    })),
+    { key: "final", label: "Итог", value: result.final },
+  ];
+  // Текущий этап — первый невыставленный
+  const current = steps.findIndex((s) => s.value === null);
+
+  return (
+    <section className="rounded-2xl bg-blk-card p-4">
+      <h3 className="text-sm font-medium">Путь семестра</h3>
+      <ol
+        data-no-swipe
+        className="-mx-4 mt-3 flex overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {steps.map((s, i) => {
+          const done = s.value !== null;
+          const active = i === current;
+          const weeks = s.key === "final" ? null : GRADE_PERIOD_WEEKS[s.key];
+          return (
+            <li
+              key={s.key}
+              className="relative flex min-w-[72px] flex-1 flex-col items-center text-center"
+            >
+              {i > 0 && (
+                <span
+                  aria-hidden
+                  className={`absolute top-[18px] right-1/2 left-[-50%] -z-0 border-t-2 ${
+                    done || active
+                      ? "border-blk-accent/60"
+                      : "border-dashed border-[#2e2e35]"
+                  }`}
+                />
+              )}
+              <span
+                className={`relative flex size-9 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+                  done
+                    ? s.key === "final"
+                      ? "bg-blk-accent text-[#1a1014]"
+                      : "bg-blk-accent/15 text-blk-accent ring-1 ring-blk-accent/40"
+                    : active
+                      ? "bg-blk-bg text-blk-accent ring-2 ring-blk-accent motion-safe:animate-pulse"
+                      : "border border-dashed border-[#3a3a42] bg-blk-card text-blk-muted"
+                }`}
+              >
+                {done ? s.value : active ? <span>•</span> : i + 1}
+              </span>
+              <span
+                className={`mt-1.5 text-[11px] ${active ? "font-medium text-blk-text" : done ? "text-[#c9c9cf]" : "text-blk-muted"}`}
+              >
+                {s.label}
+              </span>
+              <span className="text-[10px] text-blk-muted">
+                {done && s.key === "final" ? (
+                  <span className="font-semibold text-blk-accent">
+                    {letter(s.value!).letter}
+                  </span>
+                ) : done ? (
+                  <Check className="mx-auto size-3 text-emerald-300" />
+                ) : active ? (
+                  "сейчас"
+                ) : weeks ? (
+                  `нед. ${weeks[0]}–${weeks[1]}`
+                ) : (
+                  "—"
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+// ─── Подсказка ─────────────────────────────────────────────────────────────
+
+/** «на экзамене», «на РК2 и экзамене» */
+function onParts(parts: GradePart[]) {
+  const names = parts.map((p) =>
+    p === "exam" ? "экзамене" : GRADE_PART_LABEL[p],
+  );
+  const last = names.pop()!;
+  return `на ${names.length ? `${names.join(", ")} и ` : ""}${last}`;
+}
+
+function Insight({ result }: { result: SubjectResult }) {
+  const insight = gradeInsight(result);
+  let text: ReactNode;
+  let tone = "border-blk-accent/25 bg-blk-accent/[0.07]";
+
+  if (!insight) {
+    const l = letter(result.final!);
+    text = (
+      <>
+        Дисциплина закрыта: итог <b className="tabular-nums">{result.final}</b>{" "}
+        — <b className="text-blk-accent">{l.letter}</b> ({l.points.toFixed(2)} к
+        GPA)
+      </>
+    );
+  } else {
+    const where = onParts(insight.missing);
+    const avg = insight.missing.length > 1 ? " в среднем" : "";
+    const { top, best } = insight;
+    if (top.need === 0)
+      text = (
+        <>
+          <b className="text-emerald-300">{top.letter}</b> уже гарантирована —
+          при любом результате {where}
+        </>
+      );
+    else if (top.need !== null)
+      text = (
+        <>
+          Чтобы получить <b className="text-blk-accent">{top.letter}</b>,{" "}
+          {where} нужно{avg} <b className="tabular-nums">≥ {top.need}</b>
+        </>
+      );
+    else if (best && best.letter !== "F") {
+      tone = "border-amber-300/25 bg-amber-300/[0.06]";
+      text = (
+        <>
+          {top.letter} уже недостижима,{" "}
+          <b className="text-blk-accent">{best.letter}</b> — от{" "}
+          <b className="tabular-nums">{best.need}</b>
+          {avg} {where}
+        </>
+      );
+    } else {
+      tone = "border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.07]";
+      text = <>Даже 100 {where} не дадут зачёт — обратитесь к преподавателю</>;
+    }
+  }
+
+  return (
+    <section className={`flex gap-3 rounded-2xl border p-4 ${tone}`}>
+      <Lightbulb className="mt-0.5 size-5 shrink-0 text-blk-accent" />
+      <div className="min-w-0 text-sm text-[#e4e4e9]">
+        <p>{text}</p>
+        <p className="mt-1 text-[11px] text-blk-muted">{finalFormulaLabel()}</p>
+      </div>
+    </section>
+  );
+}
+
+// ─── Динамика ──────────────────────────────────────────────────────────────
+
+const W = 320;
+const H = 140;
+const PAD = { l: 26, r: 8, t: 10, b: 20 };
+const DAY_MS = 86_400_000;
+
+function dayOf(date: string) {
+  return Math.max(
+    0,
+    Math.round(
+      (parseIsoDate(date).getTime() - parseIsoDate(SEMESTER_START).getTime()) /
+        DAY_MS,
+    ),
+  );
+}
+
+/** Метка точки: форма + заливка различают тип (не только цвет). */
+function Mark({
+  kind,
+  x,
+  y,
+  size = 4.5,
+}: {
+  kind: ScoreItem["kind"];
+  x: number;
+  y: number;
+  size?: number;
+}) {
+  if (kind === "assignment")
+    return (
+      <rect
+        x={x - size}
+        y={y - size}
+        width={size * 2}
+        height={size * 2}
+        rx={1.5}
+        className="fill-blk-text stroke-blk-card"
+        strokeWidth={2}
+      />
+    );
+  if (kind === "test")
+    return (
+      <path
+        d={`M${x} ${y - size - 1}L${x + size + 1} ${y}L${x} ${y + size + 1}L${x - size - 1} ${y}Z`}
+        className="fill-blk-card stroke-blk-accent"
+        strokeWidth={2}
+      />
+    );
+  return (
+    <circle
+      cx={x}
+      cy={y}
+      r={size}
+      className="fill-blk-accent stroke-blk-card"
+      strokeWidth={2}
+    />
+  );
+}
+
+function Dynamics({ items }: { items: ScoreItem[] }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const first = gradePeriod("rk1");
+  const second = gradePeriod("rk2");
+  const avg1 = averageScore(items, first);
+  const avg2 = averageScore(items, second);
+
+  const lastDay = Math.max(
+    dayOf(second.to),
+    ...items.map((i) => dayOf(i.date)),
+  );
+  const x = (date: string) =>
+    PAD.l + (dayOf(date) / lastDay) * (W - PAD.l - PAD.r);
+  const y = (score: number) => PAD.t + (1 - score / 100) * (H - PAD.t - PAD.b);
+  const midX = x(second.from);
+
+  // Линия текущего среднего: среднее всех баллов на каждую дату
+  const chrono = [...items].sort((a, b) => a.date.localeCompare(b.date));
+  const trend = chrono.map((it, i) => ({
+    x: x(it.date),
+    y: y(averageScore(chrono.slice(0, i + 1))!),
+  }));
+  const selected = items.find((i) => i.id === picked) ?? null;
+
+  return (
+    <section className="rounded-2xl bg-blk-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">Динамика</h3>
+        <div className="flex gap-2.5 text-[10px] text-blk-muted">
+          {(["lesson", "assignment", "test"] as const).map((k) => (
+            <span key={k} className="flex items-center gap-1">
+              <svg viewBox="0 0 12 12" className="size-3">
+                <Mark kind={k} x={6} y={6} size={3.5} />
+              </svg>
+              {SCORE_KIND_LABEL[k]}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="mt-3 rounded-xl bg-[#17171b] px-3 py-6 text-center text-xs text-blk-muted">
+          Баллов пока нет — график появится после первой оценки
+        </p>
+      ) : (
+        <div data-no-swipe className="mt-2">
+          <p className="h-4 truncate text-[11px] text-[#c9c9cf]">
+            {selected
+              ? `${formatShortDate(selected.date)} · ${SCORE_KIND_LABEL[selected.kind]} · ${selected.title} — ${selected.score}`
+              : "Нажмите на точку — покажем балл"}
+          </p>
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            className="mt-1 w-full"
+            role="img"
+            aria-label={`Баллы по времени: ${items.length}, текущий средний ${averageScore(items)}`}
+          >
+            {[0, 50, 75, 100].map((v) => (
+              <g key={v}>
+                <line
+                  x1={PAD.l}
+                  x2={W - PAD.r}
+                  y1={y(v)}
+                  y2={y(v)}
+                  className="stroke-[#222226]"
+                  strokeWidth={1}
+                />
+                <text
+                  x={PAD.l - 6}
+                  y={y(v) + 3}
+                  textAnchor="end"
+                  className="fill-blk-muted text-[9px]"
+                >
+                  {v}
+                </text>
+              </g>
+            ))}
+            <line
+              x1={midX}
+              x2={midX}
+              y1={PAD.t}
+              y2={H - PAD.b}
+              className="stroke-[#3a3a42]"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={(PAD.l + midX) / 2}
+              y={H - 6}
+              textAnchor="middle"
+              className="fill-blk-muted text-[9px]"
+            >
+              1-я половина
+            </text>
+            <text
+              x={(midX + W - PAD.r) / 2}
+              y={H - 6}
+              textAnchor="middle"
+              className="fill-blk-muted text-[9px]"
+            >
+              2-я половина
+            </text>
+            {trend.length > 1 && (
+              <polyline
+                points={trend.map((p) => `${p.x},${p.y}`).join(" ")}
+                fill="none"
+                className="stroke-blk-accent/40"
+                strokeWidth={2}
+                strokeLinejoin="round"
+              />
+            )}
+            {chrono.map((it) => (
+              <g
+                key={it.id}
+                onClick={() => setPicked(it.id === picked ? null : it.id)}
+                className="cursor-pointer"
+              >
+                <circle
+                  cx={x(it.date)}
+                  cy={y(it.score)}
+                  r={11}
+                  fill="transparent"
+                />
+                <Mark
+                  kind={it.kind}
+                  x={x(it.date)}
+                  y={y(it.score)}
+                  size={it.id === picked ? 6 : 4.5}
+                />
+              </g>
+            ))}
+          </svg>
+          <p className="text-[10px] text-blk-muted">
+            Линия — текущий средний балл на дату
+          </p>
+        </div>
+      )}
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <HalfTile
+          label="1-я половина"
+          weeks={GRADE_PERIOD_WEEKS.rk1}
+          value={avg1}
+        />
+        <HalfTile
+          label="2-я половина"
+          weeks={GRADE_PERIOD_WEEKS.rk2}
+          value={avg2}
+          prev={avg1}
+        />
+      </div>
+    </section>
+  );
+}
+
+function HalfTile({
+  label,
+  weeks,
+  value,
+  prev = null,
+}: {
+  label: string;
+  weeks: [number, number];
+  value: number | null;
+  prev?: number | null;
+}) {
+  const delta = value !== null && prev !== null ? value - prev : null;
+  return (
+    <div className="rounded-xl bg-[#17171b] px-3 py-2.5">
+      <div className="text-[10px] text-blk-muted">
+        {label} · нед. {weeks[0]}–{weeks[1]}
+      </div>
+      <div className="mt-0.5 flex items-baseline gap-2">
+        <span className="text-xl font-semibold tabular-nums">
+          {value ?? "—"}
+        </span>
+        {delta !== null && delta !== 0 && (
+          <span
+            className={`flex items-center gap-0.5 text-[11px] tabular-nums ${delta > 0 ? "text-emerald-300" : "text-[#ff8fae]"}`}
+          >
+            {delta > 0 ? (
+              <TrendingUp className="size-3" />
+            ) : (
+              <TrendingDown className="size-3" />
+            )}
+            {delta > 0 ? `+${delta}` : delta}
+          </span>
+        )}
+      </div>
+      <div className="text-[10px] text-blk-muted">средний текущий</div>
+    </div>
+  );
+}
+
+// ─── Лента оценок ──────────────────────────────────────────────────────────
+
+/** Понедельник недели даты YYYY-MM-DD */
+function mondayOf(date: string) {
+  const d = parseIsoDate(date);
+  return isoDate(addDays(d, -((d.getDay() + 6) % 7)));
+}
+
+/** «Эта неделя», «Прошлая неделя», иначе месяц: «Сентябрь». */
+function feedGroup(date: string, now: Date | null) {
+  if (now) {
+    const thisWeek = mondayOf(almatyDate(now.toISOString()));
+    const week = mondayOf(date);
+    if (week === thisWeek) return "Эта неделя";
+    if (week === isoDate(addDays(parseIsoDate(thisWeek), -7)))
+      return "Прошлая неделя";
+  }
+  const month = parseIsoDate(date).toLocaleDateString("ru-RU", {
+    month: "long",
+  });
+  return month.charAt(0).toUpperCase() + month.slice(1);
+}
+
+function ScoreChip({ score }: { score: number }) {
+  return (
+    <span
+      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-sm font-semibold tabular-nums ${letterColor(letter(score).letter)}`}
+    >
+      {score}
+    </span>
+  );
+}
+
+function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
+  const [open, setOpen] = useState<ScoreItem | null>(null);
+  // items уже «новые сверху» — группы идут подряд
+  const groups: { label: string; items: ScoreItem[] }[] = [];
+  for (const it of items) {
+    const label = feedGroup(it.date, now);
+    const last = groups.at(-1);
+    if (last?.label === label) last.items.push(it);
+    else groups.push({ label, items: [it] });
+  }
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="px-1 text-sm font-medium">Все оценки</h3>
+      {items.length === 0 && (
+        <p className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
+          Баллов за занятия, задания и тесты пока нет
+        </p>
+      )}
+      {groups.map((g) => (
+        <div key={g.label} className="flex flex-col gap-1.5">
+          <div className="px-1 pt-1 text-[11px] font-medium tracking-wide text-blk-muted uppercase">
+            {g.label}
+          </div>
+          {g.items.map((it) => {
+            const Icon = KIND_ICON[it.kind];
+            return (
+              <button
+                key={it.id}
+                type="button"
+                onClick={() => setOpen(it)}
+                className="flex items-center gap-3 rounded-2xl bg-blk-card px-3.5 py-3 text-left active:bg-[#17171b]"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#17171b] text-blk-accent">
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-[#e4e4e9]">
+                    {it.title}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-blk-muted">
+                    {SCORE_KIND_LABEL[it.kind]} · {formatShortDate(it.date)}
+                    {it.comment && (
+                      <MessageSquareText
+                        className="size-3 text-blk-accent"
+                        aria-label="Есть комментарий"
+                      />
+                    )}
+                  </span>
+                </span>
+                <ScoreChip score={it.score} />
+              </button>
+            );
+          })}
+        </div>
+      ))}
+
+      {open && (
+        <Modal
+          title={SCORE_KIND_LABEL[open.kind]}
+          onClose={() => setOpen(null)}
+        >
+          <div className="flex flex-col gap-4 px-6 py-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-base font-medium">{open.title}</div>
+                <div className="mt-0.5 text-xs text-blk-muted">
+                  {parseIsoDate(open.date).toLocaleDateString("ru-RU", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-3xl leading-none font-bold tabular-nums">
+                  {open.score}
+                </div>
+                <div className="mt-1 text-xs font-semibold text-blk-accent">
+                  {letter(open.score).letter}
+                </div>
+              </div>
+            </div>
+            {open.detail && (
+              <div className="rounded-xl bg-[#17171b] px-3.5 py-2.5 text-sm text-[#c9c9cf]">
+                {open.detail}
+              </div>
+            )}
+            <div>
+              <div className="text-xs font-medium text-[#c9c9cf]">
+                Комментарий преподавателя
+              </div>
+              <p
+                className={`mt-1 text-sm whitespace-pre-line ${open.comment ? "text-blk-text" : "text-blk-muted"}`}
+              >
+                {open.comment ?? "—"}
+              </p>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}

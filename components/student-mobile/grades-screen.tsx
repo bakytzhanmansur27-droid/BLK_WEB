@@ -5,24 +5,25 @@ import { useEffect, useRef } from "react";
 import { useCurrentStudent } from "@/components/student/data";
 import {
   GPA_PENDING,
-  ScoreDetails,
   SubjectScore,
 } from "@/components/student/subject-progress";
 import { useMyProfile } from "./my-profile";
 
 /**
  * «Оценки»: GPA и статус успеваемости, по предметам — текущий балл,
- * РК1/РК2/экзамен, итог и буква, внутри — баллы за занятия, задания и тесты.
+ * РК1/РК2/экзамен, итог и буква; нажатие — экран предмета (subject-screen).
  * Пока экран открыт (active), оценки отмечаются просмотренными (бейдж гаснет).
  */
 export function GradesScreen({
   active,
   newCount,
   onCalculator,
+  onSubject,
 }: {
   active: boolean;
   newCount: number;
   onCalculator: () => void;
+  onSubject: (subjectId: string) => void;
 }) {
   const { results, gpa, standing, credits } = useCurrentStudent();
   const { profile, settings, update } = useMyProfile();
@@ -88,25 +89,24 @@ export function GradesScreen({
 
       <ul className="flex flex-col gap-2">
         {results.map((g) => (
-          <li key={g.subjectId} className="rounded-2xl bg-blk-card">
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
-                <ChevronRight className="size-4 shrink-0 text-blk-muted transition-transform group-open:rotate-90" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[#e4e4e9]">
-                    {g.subject}
-                  </span>
-                  <span className="block truncate text-[11px] text-blk-muted">
-                    РК1 {g.rk1 ?? "—"} · РК2 {g.rk2 ?? "—"} · экзамен{" "}
-                    {g.exam ?? "—"}
-                  </span>
+          <li key={g.subjectId}>
+            <button
+              type="button"
+              onClick={() => onSubject(g.subjectId)}
+              className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[#e4e4e9]">
+                  {g.subject}
                 </span>
-                <SubjectScore result={g} />
-              </summary>
-              <div className="px-4 pb-3 pl-11">
-                <ScoreDetails result={g} />
-              </div>
-            </details>
+                <span className="block truncate text-[11px] text-blk-muted">
+                  РК1 {g.rk1 ?? "—"} · РК2 {g.rk2 ?? "—"} · экзамен{" "}
+                  {g.exam ?? "—"}
+                </span>
+              </span>
+              <SubjectScore result={g} />
+              <ChevronRight className="size-4 shrink-0 text-blk-muted" />
+            </button>
           </li>
         ))}
         {results.length === 0 && (
