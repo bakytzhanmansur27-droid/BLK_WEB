@@ -104,6 +104,8 @@ export type PastLesson = {
   marked: boolean;
   /** Отсутствовали (без уважительной причины) */
   absent: number;
+  /** Кто отсутствовал (id студентов) */
+  absentIds: string[];
 };
 
 /**
@@ -138,11 +140,15 @@ export function lastPastLesson(
   if (!found) return null;
   const iso = isoDate(found.date);
   const records = attendanceFor(db, found.lesson.id, iso);
+  const absentIds = records
+    .filter((r) => attendanceStatus(r) === "absent")
+    .map((r) => r.studentId);
   return {
     lesson: found.lesson,
     iso,
     marked: records.length > 0,
-    absent: records.filter((r) => attendanceStatus(r) === "absent").length,
+    absent: absentIds.length,
+    absentIds,
   };
 }
 

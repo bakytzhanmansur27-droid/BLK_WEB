@@ -1,23 +1,42 @@
 import type { LessonView, SubjectResult } from "@/lib/data";
 
 /**
- * Что Blink знает о студенте — снимок того, что студент и так видит в
- * мобилке. Собирает useBlinkContext() теми же функциями, что и экраны;
- * настоящему ИИ-API этот снимок уйдёт как контекст запроса.
+ * Что Blink знает о пользователе — снимок того, что он и так видит в своей
+ * мобилке (только свои данные: права те же, что в кабинете). Собирают
+ * обёртки экрана теми же функциями, что и экраны; настоящему ИИ-API этот
+ * снимок уйдёт как контекст запроса. Роль различает два набора ответов.
  */
-export type BlinkContext = {
+export type BlinkContext = StudentBlinkContext | TeacherBlinkContext;
+
+export type BlinkRole = BlinkContext["role"];
+
+type BaseContext = {
   now: Date;
-  /** Ник, иначе имя — для обращения */
+  /** Ник / имя — для обращения */
   name: string;
-  group: string;
-  /** Расписание группы на неделю */
+  /** Пары на неделю: группы студента или свои пары преподавателя */
   lessons: LessonView[];
+};
+
+export type StudentBlinkContext = BaseContext & {
+  role: "student";
+  group: string;
   /** Дисциплины: РК, итог, текущий средний (studentResults) */
   results: SubjectResult[];
   /** null — итоговых оценок ещё нет */
   gpa: number | null;
   /** Несданные задания: просроченные первыми, затем по сроку (pendingByUrgency) */
   deadlines: BlinkDeadline[];
+};
+
+export type TeacherBlinkContext = BaseContext & {
+  role: "teacher";
+  /** Сдачи по своим заданиям, ждущие проверки (submissionViews) */
+  toReview: BlinkSubmission[];
+  /** Последняя прошедшая пара (lastPastLesson) с отсутствовавшими */
+  lastLesson: BlinkPastLesson | null;
+  /** Успеваемость: группа × своя дисциплина */
+  groups: BlinkGroupStats[];
 };
 
 export type BlinkDeadline = {
@@ -33,12 +52,51 @@ export type BlinkDeadline = {
   left: string;
 };
 
-/** Экран мобилки, куда ведёт кнопка под ответом. */
-export type BlinkTarget = "schedule" | "grades" | "study";
+export type BlinkSubmission = {
+  id: string;
+  studentId: string;
+  student: string;
+  group: string;
+  assignment: string;
+  /** «28 сент., 21:14» */
+  submittedAt: string;
+  /** Сдано после срока */
+  late: boolean;
+};
+
+export type BlinkPerson = { id: string; name: string };
+
+export type BlinkPastLesson = {
+  lesson: LessonView;
+  /** YYYY-MM-DD */
+  iso: string;
+  /** Журнал пары заполнен */
+  marked: boolean;
+  absent: BlinkPerson[];
+};
+
+export type BlinkGroupStats = {
+  group: string;
+  subject: string;
+  /** Средний по группе; null — баллов нет */
+  average: number | null;
+  /** Итог, иначе текущий средний; null — баллов нет */
+  students: (BlinkPerson & { score: number | null })[];
+};
+
+/** Куда ведёт кнопка под ответом (адреса — у обёртки экрана своей роли). */
+export type BlinkTarget =
+  "schedule" | "grades" | "study" | "qr" | "journal" | "review" | "gradebook";
 
 /** Визуальный блок ответа — экран рисует его карточками. */
 export type BlinkCard =
-  | { kind: "lessons"; title: string; lessons: BlinkLesson[] }
+  | {
+      kind: "lessons";
+      title: string;
+      lessons: BlinkLesson[];
+      /** Что показать под предметом: преподавателя (студенту) или группу */
+      who: "teacher" | "group";
+    }
   | { kind: "grades"; results: SubjectResult[] }
   | { kind: "deadlines"; items: BlinkDeadline[] }
   | {
@@ -48,7 +106,10 @@ export type BlinkCard =
       minutes: number;
       /** После этого отметка уже «опоздал» */
       lateAfter: number;
-    };
+    }
+  | { kind: "absent"; title: string; students: BlinkPerson[] }
+  | { kind: "submissions"; items: BlinkSubmission[] }
+  | { kind: "groups"; items: BlinkGroupStats[]; behindBelow: number };
 
 export type BlinkLesson = LessonView & { live?: boolean };
 
@@ -65,7 +126,7 @@ export type BlinkHint = { text: string; question: string };
 
 /**
  * Ассистент: вопрос + контекст → ответ. Сейчас — локальные правила
- * (local.ts), позже — ИИ-API с той же сигнатурой; экрану всё равно.
+ * (local.ts), позже — ИИ-API с той же сигнатурой для обеих ролей.
  */
 export type BlinkEngine = (
   question: string,

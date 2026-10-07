@@ -25,6 +25,7 @@ import {
   nextDayLabel,
 } from "@/components/teacher/current-lesson";
 import type { TodayLesson } from "@/components/teacher/data";
+import { BlinkEntry } from "@/components/blink/blink-screen";
 import { plural } from "./format";
 import type { TeacherDay } from "./use-teacher-day";
 
@@ -57,6 +58,11 @@ export function TodayScreen({
         day={day}
         onQr={onQr}
         onJournal={onJournal}
+      />
+
+      <BlinkEntry
+        href="/m/teacher/blink"
+        hint="Пары, пропуски, проверка, успеваемость"
       />
 
       {toReview > 0 && (

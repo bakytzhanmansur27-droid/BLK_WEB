@@ -10,7 +10,7 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal, primaryButtonClass } from "@/components/ui/modal";
 import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
@@ -49,6 +49,30 @@ const TITLES: Record<Screen, string> = {
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = { settings: "profile" };
 
+/** Что открывается ссылкой /m/teacher#… (кнопки ответов Blink). */
+type HashTarget = "journal" | "review" | "qr";
+const HASH_TARGETS: HashTarget[] = ["journal", "review", "qr"];
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function useHashTarget(): HashTarget | null {
+  const hash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash.slice(1),
+    () => "",
+  ) as HashTarget;
+  return HASH_TARGETS.includes(hash) ? hash : null;
+}
+
+/** Адрес без #… — после того как экран из ссылки открыт или закрыт. */
+function clearHash() {
+  if (window.location.hash)
+    window.history.replaceState(null, "", window.location.pathname);
+}
+
 export function MobileTeacherApp() {
   return (
     <MyProfileProvider>
@@ -64,10 +88,20 @@ function MobileShell() {
   const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const day = useTeacherDay(now);
-  const [screen, setScreen] = useState<Screen>("today");
+  const hashTarget = useHashTarget();
+  // null — экран ещё не выбирали: из адреса (/m/teacher#journal), иначе «Сегодня»
+  const [picked, setScreen] = useState<Screen | null>(null);
+  const screen =
+    picked ??
+    (hashTarget === "journal" || hashTarget === "review"
+      ? hashTarget
+      : "today");
   const [pickedLessonId, setPickedLessonId] = useState<string | null>(null);
-  const [qrLesson, setQrLesson] = useState<TodayLesson | null>(null);
-  const [qrHint, setQrHint] = useState<string | null>(null);
+  const [openedQr, setQrLesson] = useState<TodayLesson | null>(null);
+  const [openedHint, setQrHint] = useState<string | null>(null);
+  // /m/teacher#qr — QR на текущую пару (или подсказка, когда можно), пока не закрыли
+  const [hashQrClosed, setHashQrClosed] = useState(false);
+  const hashQr = hashTarget === "qr" && !hashQrClosed && now !== null;
   const paneRef = useRef<HTMLElement>(null);
   const parent = PARENT[screen];
 
@@ -82,9 +116,13 @@ function MobileShell() {
       ? pickedLessonId
       : focusId) ?? null;
   const journal = useAttendanceJournal(day.journalDay, journalLessonId);
+  const qrLesson = openedQr ?? (hashQr ? day.qrLesson : null);
+  const qrHint =
+    openedHint ?? (hashQr && !day.qrLesson ? day.qrUnavailable() : null);
 
   function go(next: Screen) {
     setScreen(next);
+    clearHash();
     window.scrollTo({ top: 0 });
   }
 
@@ -99,12 +137,20 @@ function MobileShell() {
     else setQrHint(day.qrUnavailable());
   }
 
-  const closeQr = useCallback(() => setQrLesson(null), []);
-  const closeHint = useCallback(() => setQrHint(null), []);
+  const closeQr = useCallback(() => {
+    setQrLesson(null);
+    setHashQrClosed(true);
+    clearHash();
+  }, []);
+  const closeHint = useCallback(() => {
+    setQrHint(null);
+    setHashQrClosed(true);
+    clearHash();
+  }, []);
   function finishQr() {
     // Итог сессии уже в базе — черновик этой пары в журнале больше не нужен
     if (qrLesson) journal?.discardDraft(qrLesson.id);
-    setQrLesson(null);
+    closeQr();
   }
 
   // Свайп: на вкладках — к соседней, на вложенном экране вправо — «Назад»

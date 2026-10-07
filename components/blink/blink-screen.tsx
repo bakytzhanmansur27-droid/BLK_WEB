@@ -11,6 +11,8 @@ import {
   SendHorizontal,
   Sparkles,
   User,
+  UserX,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,22 +26,30 @@ import {
   type BlinkAnswer,
   type BlinkCard,
   type BlinkContext,
+  type BlinkRole,
   type BlinkTarget,
 } from "@/lib/blink";
-import { isOverdue, useCurrentStudent } from "@/components/student/data";
 import { SubjectScore } from "@/components/student/subject-progress";
-import { useAssignments } from "@/components/student/use-solution-upload";
+import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
+import { Avatar } from "@/components/ui/avatar";
 import { Modal } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
-import { MyProfileProvider, useMyProfile } from "./my-profile";
-import { pendingByUrgency, timeLeft } from "./study-screen";
-import { useSwipeNav } from "./use-swipe-nav";
 
-/** Кнопка под ответом → экран мобилки (/m/student#…, см. mobile-app.tsx). */
-const TARGET_HREF: Record<BlinkTarget, string> = {
-  schedule: "/m/student#schedule",
-  grades: "/m/student#grades",
-  study: "/m/student#study",
+/**
+ * Экран Blink — общий для мобилок студента (/m/student/blink) и
+ * преподавателя (/m/teacher/blink). Обёртка роли даёт снимок данных
+ * (contextAt) и адреса кнопок под ответами; ответы — lib/blink.
+ */
+export type BlinkScreenProps = {
+  role: BlinkRole;
+  /** Снимок данных пользователя на момент now */
+  contextAt: (now: Date) => BlinkContext;
+  /** Кнопка под ответом → адрес; цели без адреса — без кнопки */
+  hrefs: Partial<Record<BlinkTarget, string>>;
+  /** Куда «Назад», если открыли не из приложения */
+  home: string;
+  /** Подзаголовок: «твой учебный ассистент» */
+  tagline: string;
 };
 
 type Message =
@@ -49,47 +59,16 @@ type Message =
 
 const messageId = (id: number) => `blink-msg-${id}`;
 
-export function BlinkApp() {
-  return (
-    <MyProfileProvider>
-      <BlinkScreen />
-    </MyProfileProvider>
-  );
-}
-
-/**
- * Снимок данных студента для Blink — теми же функциями, что и экраны
- * мобилки (useCurrentStudent, задания по срочности, timeLeft).
- */
-function useBlinkContext() {
-  const { student, lessons, results, gpa } = useCurrentStudent();
-  const { assignments } = useAssignments();
-  const { profile } = useMyProfile();
-  const name = profile?.nickname ?? student.name.split(" ")[0];
-
-  return (now: Date): BlinkContext => ({
-    now,
-    name,
-    group: student.group,
-    lessons,
-    results,
-    gpa,
-    deadlines: pendingByUrgency(assignments, now).map((a) => ({
-      id: a.id,
-      title: a.title,
-      subject: a.subject,
-      deadlineAt: a.deadlineAt,
-      deadline: a.deadline,
-      overdue: isOverdue(a, now),
-      left: timeLeft(a.deadlineAt, now),
-    })),
-  });
-}
-
-function BlinkScreen() {
+export function BlinkScreen({
+  role,
+  contextAt,
+  hrefs,
+  home,
+  tagline,
+}: BlinkScreenProps) {
   const router = useRouter();
   const now = useNow();
-  const contextAt = useBlinkContext();
+  const chips = BLINK_CHIPS[role];
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -101,7 +80,7 @@ function BlinkScreen() {
 
   function back() {
     if (window.history.length > 1) router.back();
-    else router.replace("/m/student");
+    else router.replace(home);
   }
 
   useSwipeNav(paneRef, {
@@ -132,8 +111,8 @@ function BlinkScreen() {
       reply = await answer(text, contextAt(new Date()));
     } catch {
       reply = {
-        text: "Не получилось ответить — попробуй ещё раз.",
-        suggestions: BLINK_CHIPS,
+        text: `Не получилось ответить — ${role === "student" ? "попробуй" : "попробуйте"} ещё раз.`,
+        suggestions: chips,
       };
     }
     setMessages((list) =>
@@ -170,7 +149,7 @@ function BlinkScreen() {
           <div className="min-w-0 flex-1">
             <h1 className="text-base leading-tight font-semibold">Blink</h1>
             <div className="flex items-center gap-1.5 truncate text-sm text-blk-muted">
-              твой учебный ассистент ·
+              {tagline} ·
               <span className="flex items-center gap-1 text-emerald-300">
                 <span className="size-1.5 rounded-full bg-emerald-300" />
                 онлайн
@@ -216,7 +195,7 @@ function BlinkScreen() {
                 <ArrowRight className="size-4 shrink-0 text-blk-accent" />
               </button>
             )}
-            <Chips onPick={ask} disabled={busy} wrap />
+            <Chips chips={chips} onPick={ask} disabled={busy} wrap />
           </div>
         )}
 
@@ -244,7 +223,13 @@ function BlinkScreen() {
               ))}
             </div>
           ) : (
-            <BlinkReply key={m.id} answer={m.answer} onPick={ask} busy={busy} />
+            <BlinkReply
+              key={m.id}
+              answer={m.answer}
+              hrefs={hrefs}
+              onPick={ask}
+              busy={busy}
+            />
           ),
         )}
         <div ref={endRef} />
@@ -254,7 +239,7 @@ function BlinkScreen() {
       <div className="sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         {messages.length > 0 && (
           <div className="pt-2.5">
-            <Chips onPick={ask} disabled={busy} />
+            <Chips chips={chips} onPick={ask} disabled={busy} />
           </div>
         )}
         <form onSubmit={submit} className="flex items-center gap-2 px-3 pt-2.5">
@@ -304,17 +289,14 @@ function BlinkScreen() {
                       className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-sm active:bg-[#17171b]"
                     >
                       <Clock className="size-4 shrink-0 text-blk-muted" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {q.text}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate">{q.text}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="py-4 text-center text-sm text-blk-muted">
-                Здесь появятся твои вопросы. История живёт, пока открыт этот
-                экран.
+                Здесь появятся вопросы. История живёт, пока открыт этот экран.
               </p>
             )}
           </div>
@@ -355,6 +337,23 @@ function BlinkScreen() {
   );
 }
 
+/** Карточка «Спроси Blink» на главном экране мобилки. */
+export function BlinkEntry({ href, hint }: { href: string; hint: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3.5 active:scale-[0.99]"
+    >
+      <BlinkMark />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold">Спроси Blink</div>
+        <div className="truncate text-sm text-blk-muted">{hint}</div>
+      </div>
+      <Sparkles className="size-4 shrink-0 text-blk-accent" />
+    </Link>
+  );
+}
+
 /** Знак Blink: искра на акцентном градиенте. */
 export function BlinkMark({ large = false }: { large?: boolean }) {
   return (
@@ -370,10 +369,12 @@ export function BlinkMark({ large = false }: { large?: boolean }) {
 }
 
 function Chips({
+  chips,
   onPick,
   disabled,
   wrap = false,
 }: {
+  chips: string[];
   onPick: (question: string) => void;
   disabled: boolean;
   /** true — в несколько строк (пустой экран), иначе — лента */
@@ -388,7 +389,7 @@ function Chips({
           : "flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]"
       }
     >
-      {BLINK_CHIPS.map((chip) => (
+      {chips.map((chip) => (
         <button
           key={chip}
           type="button"
@@ -405,13 +406,16 @@ function Chips({
 
 function BlinkReply({
   answer,
+  hrefs,
   onPick,
   busy,
 }: {
   answer: BlinkAnswer;
+  hrefs: BlinkScreenProps["hrefs"];
   onPick: (question: string) => void;
   busy: boolean;
 }) {
+  const href = answer.action && hrefs[answer.action.target];
   return (
     <div className="flex max-w-[92%] flex-col gap-2 self-start motion-safe:animate-[blk-fade-in_0.25s_ease-out]">
       <div className="flex items-end gap-2">
@@ -425,9 +429,9 @@ function BlinkReply({
           <ReplyCard card={answer.card} />
         </div>
       )}
-      {answer.action && (
+      {answer.action && href && (
         <Link
-          href={TARGET_HREF[answer.action.target]}
+          href={href}
           className="ml-11 flex items-center gap-1 self-start px-1 py-1 text-sm font-medium text-blk-accent"
         >
           {answer.action.label}
@@ -480,7 +484,8 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{l.subject}</div>
               <div className="truncate text-sm text-blk-muted">
-                {formatRoom(l.room)} · {l.teacher}
+                {formatRoom(l.room)} ·{" "}
+                {card.who === "group" ? l.group : l.teacher}
               </div>
             </div>
             {l.live && (
@@ -543,6 +548,111 @@ function ReplyCard({ card }: { card: BlinkCard }) {
           </li>
         ))}
       </ul>
+    );
+
+  if (card.kind === "absent")
+    return (
+      <div className="rounded-2xl border border-blk-border bg-blk-card">
+        <div className="flex items-center gap-2 border-b border-blk-border px-3.5 py-2.5 text-sm text-blk-muted">
+          <UserX className="size-4 shrink-0 text-[#ff8fae]" />
+          <span className="truncate">{card.title}</span>
+        </div>
+        <ul className="divide-y divide-blk-border">
+          {card.students.map((s) => (
+            <li
+              key={s.id}
+              className="flex items-center gap-3 px-3.5 py-2.5 text-sm"
+            >
+              <Avatar seed={s.id} name={s.name} />
+              <span className="min-w-0 flex-1 truncate">{s.name}</span>
+              <span className="shrink-0 text-sm text-[#ff8fae]">
+                Отсутствовал
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+
+  if (card.kind === "submissions")
+    return (
+      <ul className="flex flex-col gap-2">
+        {card.items.map((s) => (
+          <li
+            key={s.id}
+            className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card px-3.5 py-3"
+          >
+            <Avatar seed={s.studentId} name={s.student} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">{s.student}</div>
+              <div className="truncate text-sm text-blk-muted">
+                {s.assignment} · {s.group}
+              </div>
+            </div>
+            <span
+              className={`shrink-0 text-right text-sm ${s.late ? "text-amber-300" : "text-blk-muted"}`}
+            >
+              {s.submittedAt}
+              {s.late && <span className="block">после срока</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+
+  if (card.kind === "groups")
+    return (
+      <div className="flex flex-col gap-2">
+        {card.items.map((g) => {
+          const behind = g.students
+            .filter((s) => s.score !== null && s.score < card.behindBelow)
+            .sort((a, b) => a.score! - b.score!);
+          return (
+            <div
+              key={`${g.group}:${g.subject}`}
+              className="rounded-2xl border border-blk-border bg-blk-card px-3.5 py-3"
+            >
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-sm font-medium">
+                    <Users className="size-4 shrink-0 text-blk-accent" />
+                    {g.group}
+                  </div>
+                  <div className="truncate text-sm text-blk-muted">
+                    {g.subject}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-xl font-semibold tabular-nums">
+                    {g.average ?? "—"}
+                  </div>
+                  <div className="text-sm text-blk-muted">средний</div>
+                </div>
+              </div>
+              {behind.length > 0 ? (
+                <ul className="mt-2.5 flex flex-col gap-1 border-t border-blk-border pt-2.5">
+                  {behind.map((s) => (
+                    <li key={s.id} className="flex items-center gap-2 text-sm">
+                      <span className="min-w-0 flex-1 truncate text-[#c9c9cf]">
+                        {s.name}
+                      </span>
+                      <span className="shrink-0 font-semibold text-[#ff8fae] tabular-nums">
+                        {s.score}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                g.average !== null && (
+                  <div className="mt-2 text-sm text-emerald-300">
+                    Отстающих нет
+                  </div>
+                )
+              )}
+            </div>
+          );
+        })}
+      </div>
     );
 
   // «Я опаздываю»: идущая (или ближайшая сегодня) пара
