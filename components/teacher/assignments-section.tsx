@@ -304,7 +304,7 @@ export function AssignmentsSection() {
             onDrop={handleDrop}
             className={`flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-all outline-none focus-visible:border-blk-accent ${
               isDragging
-                ? "border-blk-accent bg-blk-accent/5 shadow-[0_0_0_4px_rgba(226,168,184,0.08),0_12px_40px_-12px_rgba(226,168,184,0.35)]"
+                ? "border-blk-accent bg-blk-accent/5 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-blk-accent)_8%,transparent),0_12px_40px_-12px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent)]"
                 : "border-[#3a3a42] bg-[#141417] hover:border-blk-accent/60"
             }`}
           >
@@ -365,7 +365,7 @@ export function AssignmentsSection() {
                       <div className="mt-1.5 flex items-center gap-2">
                         <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#26262c]">
                           <div
-                            className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent transition-[width] duration-150"
+                            className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-150"
                             style={{ width: `${m.progress}%` }}
                           />
                         </div>
@@ -526,7 +526,7 @@ export function AssignmentsSection() {
                         onClick={() => setReviewing(s)}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                           pending
-                            ? "bg-blk-accent text-[#1a1014] hover:bg-[#ecbac8]"
+                            ? "bg-blk-accent text-[#1a1014] hover:bg-(--blk-accent-hover)"
                             : "border border-blk-border text-[#c9c9cf] hover:border-blk-accent/40 hover:text-blk-accent"
                         }`}
                       >

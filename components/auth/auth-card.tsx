@@ -28,7 +28,7 @@ import {
   CURRENT_STUDENT_ID,
   CURRENT_TEACHER_ID,
   pairsLabel,
-  SLOTS,
+  slots,
   splitName,
   weekdayIndex,
   type Database,
@@ -67,7 +67,7 @@ function studentWelcome(db: Database, ids: SessionIds) {
   const group = db.students.find((s) => s.id === ids.studentId)?.group;
   const first = todayLessons(db, (l) => l.group === group)[0];
   return first
-    ? `Добро пожаловать в Blvck.App! Твоя первая пара начинается в ${SLOTS[first.slot].start}.`
+    ? `Добро пожаловать в Blvck.App! Твоя первая пара начинается в ${slots()[first.slot].start}.`
     : "Добро пожаловать в Blvck.App! Сегодня пар нет — хорошего дня.";
 }
 
@@ -542,7 +542,7 @@ export function AuthCard() {
           <button
             type="submit"
             disabled={submitting}
-            className="group mt-1 flex items-center justify-center gap-2 rounded-xl bg-blk-accent py-3 text-sm font-semibold text-[#1a1014] shadow-[0_10px_30px_-10px_rgba(226,168,184,0.8)] transition hover:bg-[#ecbac8] disabled:cursor-wait disabled:opacity-80"
+            className="group mt-1 flex items-center justify-center gap-2 rounded-xl bg-blk-accent py-3 text-sm font-semibold text-[#1a1014] shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
           >
             {submitting ? (
               <>

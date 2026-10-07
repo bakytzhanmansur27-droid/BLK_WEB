@@ -11,7 +11,7 @@ import {
   QR_OPEN_ERRORS,
   qrButtonHint,
   qrWindow,
-  SLOTS,
+  slots,
   toMinutes,
   type NextLesson,
 } from "@/lib/data";
@@ -59,7 +59,7 @@ export function CurrentLesson({
   }
 
   const { lesson } = next;
-  const slot = SLOTS[lesson.slot];
+  const slot = slots()[lesson.slot];
   const start = toMinutes(slot.start);
   const end = toMinutes(slot.end);
   const isToday = next.daysAhead === 0;
@@ -84,7 +84,7 @@ export function CurrentLesson({
       : null;
 
   return (
-    <section className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-blk-border bg-linear-to-br from-[#1a1a1f] to-[#121215] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_40px_-16px_rgba(226,168,184,0.3)]">
+    <section className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-blk-border bg-linear-to-br from-[#1a1a1f] to-[#121215] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_40px_-16px_color-mix(in_srgb,var(--color-blk-accent)_30%,transparent)]">
       <div
         aria-hidden
         className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-blk-accent/10 blur-3xl"
@@ -148,7 +148,7 @@ export function CurrentLesson({
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
                 <div
-                  className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent transition-[width] duration-700"
+                  className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-700"
                   style={{ width: `${progress}%` }}
                 />
               </div>

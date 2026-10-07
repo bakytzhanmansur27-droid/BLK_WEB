@@ -9,7 +9,7 @@ const config: Config = {
           bg: "#0a0a0c",
           card: "#131316",
           border: "#222226",
-          accent: "#e2a8b8",
+          // accent — CSS-переменная (@theme в globals.css): цвет из настроек учреждения
           text: "#f3f3f5",
           muted: "#8a8a93",
         },

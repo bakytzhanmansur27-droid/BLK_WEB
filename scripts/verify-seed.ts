@@ -14,15 +14,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   attendanceCode,
+  DEFAULT_INSTITUTION,
+  institutionError,
+  weightedFinal,
   attendancePercent,
   gradeFinal,
-  GRADE_SCALE,
+  gradeScale,
   studentGpa,
   addDays,
   isoDate,
   lessonConflictDetails,
   nicknameError,
-  SLOTS,
+  slots,
   studentAttendance,
   weekdayIndex,
   type Lesson,
@@ -147,8 +150,10 @@ async function main() {
       .join(", "),
   );
 
-  // 3. GPA Данияра, посчитанный SQL по той же шкале GRADE_SCALE
-  const scaleCase = `case ${GRADE_SCALE.map((r) => `when g.final >= ${r.min} then ${r.points}`).join(" ")} end`;
+  // 3. GPA Данияра, посчитанный SQL по той же шкале gradeScale()
+  const scaleCase = `case ${gradeScale()
+    .map((r) => `when g.final >= ${r.min} then ${r.points}`)
+    .join(" ")} end`;
   const gpa = await one<{ gpa: string }>(`
   select round(sum((${scaleCase}) * s.credits) / sum(s.credits), 2)::text as gpa
   from public.grades g join public.subjects s on s.id = g.subject_id
@@ -190,6 +195,7 @@ async function main() {
               testKeys: "test_question_keys",
               testResults: "test_results",
               deanRequests: "dean_requests",
+              institution: "institution_settings",
             }[k as string] ?? k;
           const res = await pg.query(
             `select ${COLUMNS[k]} from public.${table}`,
@@ -200,7 +206,7 @@ async function main() {
               Object.entries(r as object).map(([key, v]) => [
                 key,
                 v instanceof Date
-                  ? key === "date"
+                  ? /^(date|semester[12]_(start|end))$/.test(key)
                     ? v.toISOString().slice(0, 10)
                     : v.toISOString()
                   : v,
@@ -219,6 +225,12 @@ async function main() {
     const m = mapped.students.find((x) => x.id === s.id);
     return JSON.stringify(m) !== JSON.stringify(s);
   });
+  check(
+    "настройки учреждения: значения по умолчанию в БД = DEFAULT_INSTITUTION (как прежние константы)",
+    JSON.stringify({ ...mapped.institution, updatedAt: null }) ===
+      JSON.stringify(DEFAULT_INSTITUTION),
+    JSON.stringify(mapped.institution),
+  );
   check(
     "маппинг: студенты из БД = студенты приложения",
     diffStudents.length === 0,
@@ -1119,8 +1131,8 @@ async function main() {
         new Date(
           Date.parse(`${today.d}T${time}:00+05:00`) + shiftMin * 60_000,
         ).toISOString();
-      const lessonStart = SLOTS[free.slot].start;
-      const lessonEnd = SLOTS[free.slot].end;
+      const lessonStart = slots()[free.slot].start;
+      const lessonEnd = slots()[free.slot].end;
       const openErr = async () => {
         try {
           await asUser(
@@ -1636,6 +1648,149 @@ async function main() {
         teacherSees,
         teacherSets,
       }),
+    );
+  }
+
+  // Настройки учреждения: читают все, меняет админ; доли → пересчёт итогов
+  // без «новых оценок»; время пар → slot_start/slot_end (QR)
+  {
+    const settingsError = async (uid: string, sql: string) => {
+      try {
+        await asUser(uid, sql);
+        return "";
+      } catch (e) {
+        return String((e as Error).message);
+      }
+    };
+    const studentReads = await asUser<{ n: number }>(
+      studentUid,
+      "select count(*)::int as n from public.institution_settings",
+    );
+    const teacherUpdated = await asUser<{ id: boolean }>(
+      teacherUid,
+      "update public.institution_settings set name = 'X' returning id",
+    );
+    const before = await one<{ updated: string; audit: number }>(
+      `select max(updated_at)::text as updated,
+              (select count(*)::int from public.audit_log where table_name = 'grades') as audit
+         from public.grades`,
+    );
+    await asUser(
+      adminUid,
+      "update public.institution_settings set weight_rk1 = 20, weight_rk2 = 20, weight_exam = 60, name = 'Колледж связи', short_name = 'КС'",
+    );
+    const grades = (
+      await pg.query<GradeRow & { final: number | null }>(
+        "select student_id, subject_id, rk1, rk2, exam, final from public.grades",
+      )
+    ).rows;
+    const complete = grades.filter(
+      (g) => g.rk1 !== null && g.rk2 !== null && g.exam !== null,
+    );
+    const wrongFinal = complete.filter(
+      (g) =>
+        g.final !==
+        weightedFinal(
+          { rk1: g.rk1!, rk2: g.rk2!, exam: g.exam! },
+          { rk1: 20, rk2: 20, exam: 60 },
+        ),
+    );
+    const after = await one<{ updated: string; audit: number }>(
+      `select max(updated_at)::text as updated,
+              (select count(*)::int from public.audit_log where table_name = 'grades') as audit
+         from public.grades`,
+    );
+    const settingsAudit = (
+      await pg.query<AuditRow>(
+        `select ${COLUMNS.audit} from public.audit_log
+          where table_name = 'institution_settings' order by id`,
+      )
+    ).rows;
+    const auditText = activityText(settingsAudit.at(-1)!, mapped.subjects);
+    check(
+      "настройки учреждения: читают все, меняет только админ; новые доли пересчитывают итоги (без «новых оценок» и строк аудита оценок), в журнале — одна запись",
+      studentReads[0]?.n === 1 &&
+        teacherUpdated.length === 0 &&
+        complete.length > 0 &&
+        wrongFinal.length === 0 &&
+        before.updated === after.updated &&
+        before.audit === after.audit &&
+        settingsAudit.length === 1 &&
+        auditText ===
+          `Настройки учреждения изменены: название и оформление, формула итога (пересчитано итогов: ${Number(
+            settingsAudit[0].new_data?.recalculated,
+          )})` &&
+        Number(settingsAudit[0].new_data?.recalculated) > 0,
+      `${auditText} · неверных итогов ${wrongFinal.length} из ${complete.length}`,
+    );
+
+    const badSum = await settingsError(
+      adminUid,
+      "update public.institution_settings set weight_exam = 50",
+    );
+    const badSlots = await settingsError(
+      adminUid,
+      `update public.institution_settings set slots = '[{"start": "08:30", "end": "09:50"}]'`,
+    );
+    const badScale = await settingsError(
+      adminUid,
+      `update public.institution_settings set grade_scale = '[{"letter": "A", "min": 50, "points": 4}, {"letter": "B", "min": 60, "points": 3}, {"letter": "F", "min": 0, "points": 0}]'`,
+    );
+    const badAdmission = await settingsError(
+      adminUid,
+      "update public.institution_settings set final_formula = 'admission', weight_rk1 = 25, weight_rk2 = 15",
+    );
+    const okInput = { ...DEFAULT_INSTITUTION };
+    check(
+      "настройки учреждения: сумма долей, занятые пары, порядок шкалы и формула допуска проверяются базой теми же текстами",
+      badSum === "Сумма долей — 100% (сейчас 90%)" &&
+        /есть занятия на \d+-й паре/.test(badSlots) &&
+        badScale === "Баллы «от» идут по убыванию без повторов" &&
+        badAdmission === "В формуле допуска РК1 и РК2 весят одинаково" &&
+        institutionError({
+          ...okInput,
+          weights: { rk1: 30, rk2: 30, exam: 50 },
+        }) === "Сумма долей — 100% (сейчас 110%)" &&
+        institutionError(okInput) === null,
+      [badSum, badSlots, badScale, badAdmission].join(" | "),
+    );
+
+    // Сдвиг расписания звонков: QR-окна и «опоздал» считаются от новых пар
+    await asUser(
+      adminUid,
+      `update public.institution_settings
+          set slots = jsonb_set(slots, '{0}', '{"start": "08:00", "end": "09:20"}')`,
+    );
+    const shifted = await one<{ start: string; ends: string }>(
+      "select public.slot_start(0::smallint)::text as start, public.lesson_ends_at('2026-10-05', 0::smallint)::text as ends",
+    );
+    const lessonSlotError = await settingsError(
+      adminUid,
+      `insert into public.lessons (day, slot, group_id, subject_id, teacher_id, room_id, type, conflict_ack)
+       select 5, 9, 'CS-2401', subject_id, teacher_id, room_id, type, true from public.lessons limit 1`,
+    );
+    check(
+      "настройки учреждения: время пар для QR (slot_start/lesson_ends_at) берётся из настроек; пары вне расписания звонков нет",
+      shifted.start === "08:00:00" &&
+        Date.parse(shifted.ends) === Date.parse("2026-10-05T09:20:00+05:00") &&
+        /Такой пары нет в расписании звонков \(пар: 6\)/.test(lessonSlotError),
+      `${JSON.stringify(shifted)} · ${lessonSlotError}`,
+    );
+
+    // Вернуть значения по умолчанию (итоги пересчитаются обратно)
+    await asUser(
+      adminUid,
+      `update public.institution_settings
+          set weight_rk1 = 30, weight_rk2 = 30, weight_exam = 40, name = '', short_name = '',
+              slots = jsonb_set(slots, '{0}', '{"start": "08:30", "end": "09:50"}')`,
+    );
+    const restored = await one<{ n: number }>(
+      "select count(*)::int as n from public.grades where final is distinct from round(0.3 * rk1 + 0.3 * rk2 + 0.4 * exam)",
+    );
+    check(
+      "настройки учреждения: возврат к 30/30/40 возвращает прежние итоги",
+      restored.n === 0,
+      `расходится ${restored.n}`,
     );
   }
 

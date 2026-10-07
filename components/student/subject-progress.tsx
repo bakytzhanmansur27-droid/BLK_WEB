@@ -1,4 +1,6 @@
 import {
+  gradeScale,
+  maxGpa,
   formatShortDate,
   GRADE_PART_LABEL,
   GRADE_PARTS,
@@ -85,13 +87,18 @@ export function ScoreDetails({ result }: { result: SubjectResult }) {
 }
 
 /** Цвет буквы/балла: A — зелёный, B — акцент, C — янтарь, ниже — красный. */
+/**
+ * Цвет буквы — по её GPA относительно максимума шкалы учреждения (буквы
+ * могут быть любые): A/A- — зелёный, B — акцент, C — жёлтый, ниже — красный.
+ */
 export function letterColor(l: string) {
-  if (l.startsWith("A"))
+  const points = gradeScale().find((r) => r.letter === l)?.points ?? 0;
+  const ratio = points / maxGpa();
+  if (ratio >= 0.9)
     return "text-emerald-300 bg-emerald-400/10 border-emerald-400/20";
-  if (l.startsWith("B"))
+  if (ratio >= 0.6)
     return "text-blk-accent bg-blk-accent/10 border-blk-accent/25";
-  if (l.startsWith("C"))
-    return "text-amber-300 bg-amber-400/10 border-amber-400/20";
+  if (ratio >= 0.4) return "text-amber-300 bg-amber-400/10 border-amber-400/20";
   return "text-[#ff8fae] bg-[#ff5c8a]/10 border-[#ff5c8a]/20";
 }
 

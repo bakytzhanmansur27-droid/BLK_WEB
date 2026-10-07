@@ -5,6 +5,12 @@ import {
   type OnProgress,
 } from "./files";
 import {
+  institutionError,
+  LOGO_MAX_BYTES,
+  LOGO_TYPES,
+  type InstitutionInput,
+} from "./institution";
+import {
   attendanceCode,
   attendanceWindow,
   isPresentStatus,
@@ -28,7 +34,7 @@ import {
   almatyMinutes,
   byNewest,
   isoDate,
-  SLOTS,
+  slots,
   toMinutes,
   weekdayIndex,
 } from "./calendar";
@@ -222,6 +228,12 @@ export type DataApi = {
   getAvatarUrl: (path: string) => Promise<string>;
   changePassword: (current: string, next: string) => Promise<void>;
 
+  // Настройки учреждения (lib/data/institution.ts) — только админ.
+  // Изменение формулы итога пересчитывает grades.final в базе (в audit_log — сколько).
+  updateInstitution: (input: InstitutionInput) => Promise<void>;
+  /** Логотип: файл → Storage (branding), null — убрать. */
+  setInstitutionLogo: (file: File | null) => Promise<void>;
+
   // Ведомость: РК1/РК2/экзамен по дисциплине (null — не выставлено).
   // Только переданные студенты; преподаватель — лишь своих дисциплин.
   saveGrades: (subjectId: string, entries: Grade[]) => Promise<void>;
@@ -357,6 +369,14 @@ export function checkLesson(
   options: LessonSaveOptions = {},
   ignoreId?: string,
 ) {
+  if (
+    !Number.isInteger(input.slot) ||
+    input.slot < 0 ||
+    input.slot >= slots().length
+  )
+    throw new DataError(
+      `Такой пары нет в расписании звонков (пар: ${slots().length})`,
+    );
   if (options.confirmConflicts) return;
   const conflicts = lessonConflictDetails(db, input, ignoreId);
   if (conflicts.length) throw new LessonConflictError(conflicts);
@@ -375,6 +395,25 @@ export function checkLessonDayChange(
     throw new DataError(
       "У пары есть отметки посещаемости — день недели менять нельзя",
     );
+}
+
+/** Сколько пар занято в расписании (номер последней занятой пары). */
+export function usedSlotCount(db: Database) {
+  return db.lessons.reduce((n, l) => Math.max(n, l.slot + 1), 0);
+}
+
+/** Проверка настроек учреждения — общая для обеих реализаций. */
+export function checkInstitution(db: Database, input: InstitutionInput) {
+  const error = institutionError(input, usedSlotCount(db));
+  if (error) throw new DataError(error);
+}
+
+/** Логотип: формат и размер — как ограничения бакета branding. */
+export function checkLogo(file: File) {
+  if (!LOGO_TYPES.includes(file.type))
+    throw new DataError("Логотип — PNG, JPEG, WebP или SVG");
+  if (file.size > LOGO_MAX_BYTES)
+    throw new DataError("Логотип — не больше 1 МБ");
 }
 
 export function assertUniqueEmail(
@@ -729,7 +768,7 @@ export function createDataApi(store: DataStore): DataApi {
       throw new DataError(QR_ERRORS.wrongGroup);
     if (student.archivedAt || student.status !== "Активен")
       throw new DataError(QR_ERRORS.inactive);
-    const start = SLOTS[lesson.slot].start;
+    const start = slots()[lesson.slot].start;
     const subject =
       db().subjects.find((s) => s.id === lesson.subjectId)?.name ??
       lesson.subjectId;
@@ -1317,6 +1356,44 @@ export function createDataApi(store: DataStore): DataApi {
 
     async getAvatarUrl(path) {
       return path;
+    },
+
+    async updateInstitution(input) {
+      checkInstitution(db(), input);
+      update((d) =>
+        logActivity(
+          {
+            ...d,
+            institution: { ...d.institution, ...input, updatedAt: now() },
+          },
+          "Настройки учреждения изменены",
+        ),
+      );
+    },
+
+    async setInstitutionLogo(file) {
+      if (file) checkLogo(file);
+      // Демо: логотип хранится в настройках как data: URL
+      const logoPath = file
+        ? await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () =>
+              reject(new DataError("Не удалось прочитать файл"));
+            reader.readAsDataURL(file);
+          })
+        : null;
+      update((d) =>
+        logActivity(
+          {
+            ...d,
+            institution: { ...d.institution, logoPath, updatedAt: now() },
+          },
+          logoPath
+            ? "Логотип учреждения обновлён"
+            : "Логотип учреждения удалён",
+        ),
+      );
     },
 
     async changePassword() {

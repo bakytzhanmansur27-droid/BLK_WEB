@@ -27,7 +27,8 @@ export function Toaster() {
       }
       toastOptions={{
         classNames: {
-          toast: "shadow-[0_8px_30px_-12px_rgba(226,168,184,0.35)]!",
+          toast:
+            "shadow-[0_8px_30px_-12px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent)]!",
           description: "text-blk-muted!",
         },
       }}

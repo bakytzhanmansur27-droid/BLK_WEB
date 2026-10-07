@@ -32,7 +32,7 @@ import {
   type AttendanceToken,
   formatClock,
   formatRoom,
-  SLOTS,
+  slots,
   type AttendanceStatus,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
@@ -185,7 +185,7 @@ export function AttendanceQrScreen({
     );
   const others = students.filter((s) => !marked.includes(s));
   const percent = students.length ? (marked.length / students.length) * 100 : 0;
-  const slot = SLOTS[lesson.slot];
+  const slot = slots()[lesson.slot];
   const secondsLeft =
     token && now !== null
       ? Math.max(
@@ -350,12 +350,11 @@ export function AttendanceQrScreen({
                 cy="20"
                 r={RING_R}
                 fill="none"
-                stroke="#e2a8b8"
                 strokeWidth="4"
                 strokeLinecap="round"
                 strokeDasharray={RING_C}
                 strokeDashoffset={RING_C * (1 - secondsLeft / QR_ROTATE_SEC)}
-                className="transition-[stroke-dashoffset] duration-1000 ease-linear"
+                className="stroke-blk-accent transition-[stroke-dashoffset] duration-1000 ease-linear"
               />
             </svg>
             <div className="text-xs">
@@ -385,7 +384,7 @@ export function AttendanceQrScreen({
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#26262c]">
               <div
-                className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent transition-[width] duration-500"
+                className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-500"
                 style={{ width: `${percent}%` }}
               />
             </div>

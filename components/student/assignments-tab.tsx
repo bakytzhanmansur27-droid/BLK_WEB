@@ -199,7 +199,7 @@ export function AssignmentsTab({
                 </div>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#26262c]">
                   <div
-                    className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent transition-[width] duration-150"
+                    className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-150"
                     style={{ width: `${a.progress ?? 0}%` }}
                   />
                 </div>

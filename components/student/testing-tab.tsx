@@ -198,7 +198,7 @@ export function TestingTab({ session }: { session: TestSession }) {
         </div>
         <div className="h-1 bg-[#26262c]">
           <div
-            className="h-full bg-linear-to-r from-[#9c7c88] to-blk-accent transition-[width] duration-300"
+            className="h-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-300"
             style={{ width: `${((current + 1) / total) * 100}%` }}
           />
         </div>
@@ -343,7 +343,7 @@ export function TestingTab({ session }: { session: TestSession }) {
                   type="button"
                   onClick={session.finish}
                   disabled={session.submitting}
-                  className="flex-1 rounded-lg bg-blk-accent py-1.5 font-medium text-[#1a1014] hover:bg-[#ecbac8] disabled:cursor-wait disabled:opacity-80"
+                  className="flex-1 rounded-lg bg-blk-accent py-1.5 font-medium text-[#1a1014] hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
                 >
                   {session.submitting ? "Отправка..." : "Завершить"}
                 </button>

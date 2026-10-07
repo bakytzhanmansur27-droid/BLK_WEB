@@ -3,7 +3,7 @@ import {
   groupRoster,
   letter,
   parseIsoDate,
-  PASS_SCORE,
+  passScore,
   QUALITY_SCORE,
   subjectName,
   type Database,
@@ -142,7 +142,7 @@ export function sessionSummary(
       group,
       students: perf.length,
       avg: average(perf.map((r) => r.final!)),
-      passRate: share((r) => r.final! >= PASS_SCORE),
+      passRate: share((r) => r.final! >= passScore()),
       quality: share((r) => r.final! >= QUALITY_SCORE),
       attendance: average(att.map((r) => r.percent)),
     };

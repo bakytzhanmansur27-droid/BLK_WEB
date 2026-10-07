@@ -9,7 +9,7 @@ import {
   groupCurriculum,
   groupLessons,
   shortName,
-  SLOTS,
+  slots,
   subjectName,
   type GroupView,
   type StudentStatus,
@@ -168,7 +168,7 @@ export function GroupCard({
                         className="flex items-center gap-4 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm"
                       >
                         <span className="w-24 shrink-0 text-xs text-blk-muted tabular-nums">
-                          {SLOTS[l.slot].start}–{SLOTS[l.slot].end}
+                          {slots()[l.slot].start}–{slots()[l.slot].end}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-medium">

@@ -1,51 +1,41 @@
+import { institution, weightedFinal } from "./institution";
+
 /**
- * Единая балльно-рейтинговая шкала (кредитная технология РК).
+ * Шкала букв из настроек учреждения (по умолчанию — казахстанская A…F).
  * Используется и в кабинете студента (GPA), и в отчетах преподавателя.
  */
-export const GRADE_SCALE = [
-  { letter: "A", min: 95, points: 4.0 },
-  { letter: "A-", min: 90, points: 3.67 },
-  { letter: "B+", min: 85, points: 3.33 },
-  { letter: "B", min: 80, points: 3.0 },
-  { letter: "B-", min: 75, points: 2.67 },
-  { letter: "C+", min: 70, points: 2.33 },
-  { letter: "C", min: 65, points: 2.0 },
-  { letter: "C-", min: 60, points: 1.67 },
-  { letter: "D+", min: 55, points: 1.33 },
-  { letter: "D", min: 50, points: 1.0 },
-  { letter: "F", min: 0, points: 0 },
-] as const;
+export const gradeScale = () => institution().scale;
 
-/** Минимальный итог для зачета дисциплины. */
-export const PASS_SCORE = 50;
+/** Минимальный итог для зачета — нижняя граница первой буквы с GPA > 0 (D = 50). */
+export function passScore() {
+  const passing = gradeScale().filter((r) => r.points > 0);
+  return passing.at(-1)?.min ?? 50;
+}
 /** Итог «хорошо и отлично» — для показателя качества знаний. */
 export const QUALITY_SCORE = 75;
 
 export function letter(score: number): { letter: string; points: number } {
-  const row = GRADE_SCALE.find((r) => score >= r.min) ?? GRADE_SCALE.at(-1)!;
+  const scale = gradeScale();
+  const row = scale.find((r) => score >= r.min) ?? scale.at(-1)!;
   return { letter: row.letter, points: row.points };
 }
 
 /**
- * Правила оценивания — единственное место формул итога (рейтинга) и
- * текущего среднего; позже — из настроек учреждения. Доли в сумме = 1.
+ * Итог по долям из настроек учреждения (по умолчанию 30/30/40) — как
+ * public.grade_final() в базе. Формула «рейтинг допуска» хранится с равными
+ * долями РК1 и РК2, поэтому считается так же.
  */
-export const GRADING_POLICY = {
-  /** Доли РК1, РК2 и экзамена в итоге дисциплины. */
-  weights: { rk1: 0.3, rk2: 0.3, exam: 0.4 },
-} as const;
-
-/** Итог = Σ доля × балл по GRADING_POLICY.weights (сейчас 30/30/40). */
 export function finalScore(g: { rk1: number; rk2: number; exam: number }) {
-  const w = GRADING_POLICY.weights;
-  return Math.round(g.rk1 * w.rk1 + g.rk2 * w.rk2 + g.exam * w.exam);
+  return weightedFinal(g, institution().weights);
 }
 
-/** «Итог = 30% РК1 + 30% РК2 + 40% экзамен» — подпись формулы для экранов. */
+/** Подпись формулы итога для экранов. */
 export function finalFormulaLabel() {
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
-  const w = GRADING_POLICY.weights;
-  return `Итог = ${pct(w.rk1)} РК1 + ${pct(w.rk2)} РК2 + ${pct(w.exam)} экзамен`;
+  const { weights: w, formula } = institution();
+  const pct = (v: number) => `${String(v).replace(".", ",")}%`;
+  return formula === "admission"
+    ? `Итог = ${pct(w.rk1 + w.rk2)} рейтинга допуска ((РК1 + РК2) / 2) + ${pct(w.exam)} экзамен`
+    : `Итог = ${pct(w.rk1)} РК1 + ${pct(w.rk2)} РК2 + ${pct(w.exam)} экзамен`;
 }
 
 /**
@@ -83,14 +73,14 @@ export const GRADE_PART_LABEL: Record<GradePart, string> = {
 };
 
 /**
- * Период, за который подсказывается средний балл (недели семестра от
- * SEMESTER_START): РК1 — 1–7, РК2 — 8–15, экзамен — весь семестр.
+ * Период, за который подсказывается средний балл (недели от начала текущего
+ * семестра, недели РК — из настроек): РК1 — 1…неделя РК1, РК2 — следующая…
+ * неделя РК2, экзамен — весь период (по умолчанию 1–7, 8–15, 1–15).
  */
-export const GRADE_PERIOD_WEEKS: Record<GradePart, [number, number]> = {
-  rk1: [1, 7],
-  rk2: [8, 15],
-  exam: [1, 15],
-};
+export function gradePeriodWeeks(): Record<GradePart, [number, number]> {
+  const { rk1Week, rk2Week } = institution();
+  return { rk1: [1, rk1Week], rk2: [rk1Week + 1, rk2Week], exam: [1, rk2Week] };
+}
 
 type GradeParts = Record<GradePart, number | null>;
 
@@ -128,11 +118,12 @@ export type GradeInsight = {
 export function gradeInsight(g: GradeParts): GradeInsight | null {
   const missing = GRADE_PARTS.filter((p) => g[p] === null);
   if (!missing.length) return null;
-  const [first, ...rest] = GRADE_SCALE;
+  const [first, ...rest] = gradeScale();
   const need = minScoreForLetter(g, first.points);
   let best: GradeInsight["best"] = null;
+  // Только буквы с GPA > 0: «лучшая достижимая F» — не подсказка
   if (need === null)
-    for (const row of rest) {
+    for (const row of rest.filter((r) => r.points > 0)) {
       const n = minScoreForLetter(g, row.points);
       if (n !== null) {
         best = { letter: row.letter, need: n };
@@ -162,7 +153,7 @@ export type Standing = {
 
 /**
  * Статус успеваемости для бейджа — по дисциплинам с оценками:
- * «Есть задолженности» — итог ниже PASS_SCORE после экзамена;
+ * «Есть задолженности» — итог ниже passScore() после экзамена;
  * «Отличник» — все итоги ≥ 90 (A-/A); «Хорошист» — все ≥ 75 (не ниже B-).
  * Оценок нет или средние результаты — бейджа нет (null).
  */
@@ -170,7 +161,7 @@ export function academicStanding(
   rows: { final: number; exam: number }[],
 ): Standing | null {
   if (!rows.length) return null;
-  if (rows.some((r) => r.exam > 0 && r.final < PASS_SCORE))
+  if (rows.some((r) => r.exam > 0 && r.final < passScore()))
     return { label: "Есть задолженности", tone: "debt" };
   if (rows.every((r) => r.final >= EXCELLENT_SCORE))
     return { label: "Отличник", tone: "excellent" };
@@ -183,3 +174,6 @@ export function academicStanding(
 export function attendancePercent(attended: number, total: number) {
   return total ? Math.floor((attended / total) * 100) : 0;
 }
+
+/** Максимальный GPA — у верхней буквы шкалы (по умолчанию 4.00). */
+export const maxGpa = () => gradeScale()[0]?.points ?? 4;

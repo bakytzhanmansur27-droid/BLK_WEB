@@ -4,6 +4,7 @@ import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
+import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { useCurrentTeacher } from "./data";
 
@@ -49,6 +50,10 @@ export function TeacherHeader({ now }: { now: Date | null }) {
         <span className="bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-3xl font-bold tracking-tight text-transparent">
           BLK.
         </span>
+        <InstitutionBadge
+          short
+          className="max-w-44 border-l border-blk-border pl-5 max-sm:hidden"
+        />
         <div className="border-l border-blk-border pl-5">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
             {now ? greeting(now.getHours()) : "Здравствуйте"}, {firstName}

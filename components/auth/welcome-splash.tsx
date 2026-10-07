@@ -23,7 +23,7 @@ export function WelcomeSplash({
         className="pointer-events-none absolute top-1/2 left-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blk-accent/15 blur-[120px]"
       />
 
-      <div className="relative w-full max-w-md rounded-3xl border border-zinc-800/50 bg-blk-card/80 px-8 pt-9 pb-8 text-center shadow-[0_30px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-20px_rgba(226,168,184,0.35),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
+      <div className="relative w-full max-w-md rounded-3xl border border-zinc-800/50 bg-blk-card/80 px-8 pt-9 pb-8 text-center shadow-[0_30px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-20px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
         <h2 className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]">
           Blvck<span className="text-blk-accent">.</span>App
         </h2>
@@ -46,7 +46,7 @@ export function WelcomeSplash({
 
         <div className="mt-7 h-1 overflow-hidden rounded-full bg-[#26262c]">
           <div
-            className="h-full origin-left rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent shadow-[0_0_12px_rgba(226,168,184,0.8)] animate-[blk-progress_linear_forwards]"
+            className="h-full origin-left rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent shadow-[0_0_12px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] animate-[blk-progress_linear_forwards]"
             style={{ animationDuration: `${durationMs}ms` }}
           />
         </div>

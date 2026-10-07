@@ -252,7 +252,7 @@ export function ReportsSection() {
                       onClick={() => handleExport(card, format)}
                       className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition disabled:cursor-wait disabled:opacity-60 ${
                         format === "pdf"
-                          ? "bg-blk-accent text-[#1a1014] shadow-[0_8px_24px_-12px_rgba(226,168,184,0.7)] hover:bg-[#ecbac8]"
+                          ? "bg-blk-accent text-[#1a1014] shadow-[0_8px_24px_-12px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] hover:bg-(--blk-accent-hover)"
                           : "border border-blk-border text-[#e4e4e9] hover:border-blk-accent/40 hover:text-blk-accent"
                       }`}
                     >

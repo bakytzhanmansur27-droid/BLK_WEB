@@ -311,7 +311,7 @@ export function DashboardMain() {
         {stats.map(({ label, value, hint, icon: Icon }) => (
           <div
             key={label}
-            className="relative overflow-hidden rounded-2xl border border-[#2a2a30] bg-linear-to-b from-[#1a1a1f] to-[#121215] px-6 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_30px_-12px_rgba(226,168,184,0.25)]"
+            className="relative overflow-hidden rounded-2xl border border-[#2a2a30] bg-linear-to-b from-[#1a1a1f] to-[#121215] px-6 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_30px_-12px_color-mix(in_srgb,var(--color-blk-accent)_25%,transparent)]"
           >
             <div className="flex items-center gap-2 text-sm text-[#d4d4da]">
               <Icon className="size-4 text-blk-accent" strokeWidth={2.25} />
@@ -416,7 +416,7 @@ export function DashboardMain() {
         onDrop={handleDrop}
         className={`mt-3 flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-all outline-none focus-visible:border-blk-accent ${
           isDragging
-            ? "border-blk-accent bg-blk-accent/5 shadow-[0_0_0_4px_rgba(226,168,184,0.08),0_12px_40px_-12px_rgba(226,168,184,0.35)]"
+            ? "border-blk-accent bg-blk-accent/5 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-blk-accent)_8%,transparent),0_12px_40px_-12px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent)]"
             : "border-[#3a3a42] bg-[#141417]"
         } ${upload ? "cursor-default" : "cursor-pointer hover:border-blk-accent/60"}`}
       >

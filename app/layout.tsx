@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { InstitutionSync } from "@/components/institution-sync";
 import { Toaster } from "@/components/toaster";
 import { BackForwardGuard } from "@/components/ui/back-forward-guard";
+import { accentBootScript } from "@/lib/data/institution";
 import { DataProvider } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import "./globals.css";
@@ -36,9 +38,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ru"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // Акцент учреждения ставит скрипт ниже (style на <html>) до гидратации
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: accentBootScript() }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <DataProvider source={isSupabaseConfigured ? "supabase" : "local"}>
+          {/* Раньше children: настройки учреждения нужны им при рендере */}
+          <InstitutionSync />
           {children}
         </DataProvider>
         <Toaster />

@@ -3,19 +3,23 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import {
+  maxGpa,
   averageScore,
   finalFormulaLabel,
-  GRADE_SCALE,
+  gradeScale,
   letter,
 } from "@/lib/data";
 import { useCurrentStudent } from "./data";
 import { GPA_PENDING, letterColor, ScoreDetails } from "./subject-progress";
 
-/** Верх шкалы для подсказки — из единой GRADE_SCALE. */
-const SCALE = GRADE_SCALE.slice(0, 6).map((row, i) => {
-  const max = i === 0 ? 100 : GRADE_SCALE[i - 1].min - 1;
-  return [row.letter, `${row.min}–${max}`, row.points.toFixed(2)];
-});
+/** Верх шкалы для подсказки — из шкалы учреждения (gradeScale()). */
+const scaleRows = () =>
+  gradeScale()
+    .slice(0, 6)
+    .map((row, i, all) => {
+      const max = i === 0 ? 100 : all[i - 1].min - 1;
+      return [row.letter, `${row.min}–${max}`, row.points.toFixed(2)];
+    });
 
 export function GradesTab() {
   const { results, gpa, credits } = useCurrentStudent();
@@ -154,15 +158,18 @@ export function GradesTab() {
           <div className="text-sm text-blk-muted">GPA за семестр</div>
           <div className="mt-2 text-5xl font-bold tracking-tight">
             {gpa === null ? "—" : gpa.toFixed(2)}
-            <span className="text-lg font-normal text-blk-muted"> / 4.00</span>
+            <span className="text-lg font-normal text-blk-muted">
+              {" "}
+              / {maxGpa().toFixed(2)}
+            </span>
           </div>
           {gpa === null && (
             <p className="mt-1 text-xs text-blk-muted">GPA {GPA_PENDING}</p>
           )}
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
             <div
-              className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent"
-              style={{ width: `${((gpa ?? 0) / 4) * 100}%` }}
+              className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
+              style={{ width: `${((gpa ?? 0) / maxGpa()) * 100}%` }}
             />
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -188,7 +195,7 @@ export function GradesTab() {
         <section className="rounded-2xl border border-blk-border bg-blk-card p-5">
           <div className="text-sm text-blk-muted">Шкала оценивания</div>
           <ul className="mt-3 flex flex-col gap-1.5 text-sm">
-            {SCALE.map(([l, range, pts]) => (
+            {scaleRows().map(([l, range, pts]) => (
               <li key={l} className="flex items-center justify-between">
                 <span
                   className={`inline-flex min-w-9 justify-center rounded-md border px-1.5 text-xs font-semibold ${letterColor(l)}`}

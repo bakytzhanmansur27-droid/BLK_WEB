@@ -33,8 +33,8 @@ import {
   formatRoom,
   lessonStatus,
   parseIsoDate,
-  SEMESTER_START,
-  SLOTS,
+  semesterStart,
+  slots,
   teacherLessons,
   type LessonStatus,
 } from "@/lib/data";
@@ -88,7 +88,7 @@ function TodaySchedule({
         {lessons.map((l) => {
           const status =
             nowMin === null || !day?.isToday ? null : lessonStatus(l, nowMin);
-          const slot = SLOTS[l.slot];
+          const slot = slots()[l.slot];
           return (
             <li key={l.id}>
               <button
@@ -200,7 +200,7 @@ function GroupsList({
                 </div>
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#26262c]">
                   <div
-                    className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent"
+                    className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
                     style={{ width: `${g.attendance}%` }}
                   />
                 </div>
@@ -233,7 +233,7 @@ export function TeacherDashboard() {
   const lessons = teacherLessons(db, teacherId);
   const groups = teacherGroups(db, teacherId);
   // До гидратации времени нет — считаем от начала семестра, после подставится реальная дата
-  const base = now ?? parseIsoDate(SEMESTER_START);
+  const base = now ?? parseIsoDate(semesterStart());
   // План на ближайший учебный день и журнал за сегодня / последний прошедший день
   const day = teacherWorkDay(lessons, base, 1);
   const journalDay = teacherWorkDay(lessons, base, -1);

@@ -341,7 +341,7 @@ export function QrScanner({
                   <LoaderCircle className="size-10 animate-spin text-blk-accent" />
                 </span>
               ) : (
-                <span className="absolute inset-x-4 top-4 h-0.5 rounded-full bg-blk-accent shadow-[0_0_16px_rgba(226,168,184,0.9)] motion-safe:animate-[blk-scan_2.2s_ease-in-out_infinite_alternate]" />
+                <span className="absolute inset-x-4 top-4 h-0.5 rounded-full bg-blk-accent shadow-[0_0_16px_color-mix(in_srgb,var(--color-blk-accent)_90%,transparent)] motion-safe:animate-[blk-scan_2.2s_ease-in-out_infinite_alternate]" />
               )}
             </div>
             {status.kind === "error" && (

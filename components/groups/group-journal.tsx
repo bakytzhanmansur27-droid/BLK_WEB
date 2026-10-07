@@ -12,7 +12,7 @@ import {
   DAYS,
   formatClock,
   formatShortDate,
-  SLOTS,
+  slots,
   subjectName,
   type AttendanceRecord,
   type AttendanceStatus,
@@ -91,7 +91,8 @@ export function GroupJournal({ groupId }: { groupId: string }) {
       </select>
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
-          {lesson.type} · {SLOTS[lesson.slot].start}–{SLOTS[lesson.slot].end}
+          {lesson.type} · {slots()[lesson.slot].start}–
+          {slots()[lesson.slot].end}
         </span>
         {ATTENDANCE_STATUSES.filter((s) => counts[s] > 0).map((s) => (
           <span key={s} className={`rounded-full px-2.5 py-1 ${statusTone[s]}`}>

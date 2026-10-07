@@ -5,7 +5,7 @@ import {
   DAYS,
   formatRoom,
   pairsLabel,
-  SLOTS,
+  slots,
   weekdayIndex,
   type LessonType,
 } from "@/lib/data";
@@ -37,7 +37,7 @@ export function ScheduleTab({ now }: { now: Date | null }) {
               key={d.full}
               className={`rounded-2xl border bg-blk-card ${
                 isToday
-                  ? "border-blk-accent/40 shadow-[0_12px_40px_-20px_rgba(226,168,184,0.5)]"
+                  ? "border-blk-accent/40 shadow-[0_12px_40px_-20px_color-mix(in_srgb,var(--color-blk-accent)_50%,transparent)]"
                   : "border-blk-border"
               }`}
             >
@@ -65,7 +65,7 @@ export function ScheduleTab({ now }: { now: Date | null }) {
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="flex items-center gap-1 text-[#c9c9cf] tabular-nums">
                         <Clock className="size-3" />
-                        {SLOTS[l.slot].start}–{SLOTS[l.slot].end}
+                        {slots()[l.slot].start}–{slots()[l.slot].end}
                       </span>
                       <span className="text-blk-muted">{l.type}</span>
                     </div>

@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  Building2,
   BellRing,
   Eye,
   EyeOff,
@@ -21,6 +22,7 @@ import {
   Volume2,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DataError } from "@/lib/data";
@@ -66,8 +68,6 @@ const initialSettings: Settings = {
 };
 
 const ROLES = ["Суперадмин", "Администратор", "Методист"];
-const ACADEMIC_YEARS = ["2025–2026", "2026–2027", "2027–2028"];
-const SEMESTERS = ["Осенний", "Весенний"] as const;
 
 const demoSessions: Session[] = [
   {
@@ -154,7 +154,7 @@ function Switch({
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blk-accent ${
         checked
-          ? "border-blk-accent/60 bg-blk-accent/80 shadow-[0_0_14px_-2px_rgba(226,168,184,0.6)]"
+          ? "border-blk-accent/60 bg-blk-accent/80 shadow-[0_0_14px_-2px_color-mix(in_srgb,var(--color-blk-accent)_60%,transparent)]"
           : "border-blk-border bg-[#1f1f24]"
       }`}
     >
@@ -651,65 +651,16 @@ export function SettingsView() {
           {tab === "platform" && (
             <>
               <Card
-                title="Параметры вуза и платформы"
-                description="Влияют на расписание, отчеты и шапку писем"
+                title="Учреждение"
+                description="Название, логотип, акцентный цвет, звонки, шкала оценок, формула итога и учебный год"
               >
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <Field label="Название платформы" error={platformNameError}>
-                      <input
-                        value={draft.platform.name}
-                        onChange={(e) =>
-                          update("platform", "name", e.target.value)
-                        }
-                        className={fieldClass}
-                      />
-                    </Field>
-                  </div>
-                  <Field label="Академический год">
-                    <select
-                      value={draft.platform.year}
-                      onChange={(e) =>
-                        update("platform", "year", e.target.value)
-                      }
-                      className={fieldClass}
-                    >
-                      {ACADEMIC_YEARS.map((y) => (
-                        <option key={y}>{y}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-[#c9c9cf]">
-                      Семестр
-                    </span>
-                    <div
-                      role="radiogroup"
-                      aria-label="Семестр"
-                      className="grid grid-cols-2 gap-2"
-                    >
-                      {SEMESTERS.map((s) => {
-                        const active = draft.platform.semester === s;
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            onClick={() => update("platform", "semester", s)}
-                            className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
-                              active
-                                ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                                : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
-                            }`}
-                          >
-                            {s}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+                <Link
+                  href="/institution"
+                  className={`${secondaryButtonClass} w-fit`}
+                >
+                  <Building2 className="size-4 text-blk-accent" />
+                  Открыть настройки учреждения
+                </Link>
               </Card>
               <DemoDataCard />
             </>

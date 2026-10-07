@@ -15,6 +15,7 @@ export * from "./files";
 export * from "./import";
 export * from "./attendance";
 export * from "./profile";
+export * from "./institution";
 export {
   ASSIGNMENT_DESCRIPTION_MAX,
   ASSIGNMENT_TITLE_MAX,

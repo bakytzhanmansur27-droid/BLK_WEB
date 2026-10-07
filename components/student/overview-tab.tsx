@@ -20,7 +20,7 @@ import {
   formatRoom,
   formatShortDate,
   isPresentStatus,
-  SLOTS,
+  slots,
 } from "@/lib/data";
 import { primaryButtonClass } from "@/components/ui/modal";
 import { splitDeadlines, useCurrentStudent, type Assignment } from "./data";
@@ -43,7 +43,7 @@ function TestBanner({
   // Тестов у группы сейчас нет — баннер не показываем
   if (!test) return null;
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] via-[#16141a] to-[#121215] p-6 shadow-[0_16px_50px_-20px_rgba(226,168,184,0.45)] sm:p-7">
+    <section className="relative overflow-hidden rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] via-[#16141a] to-[#121215] p-6 shadow-[0_16px_50px_-20px_color-mix(in_srgb,var(--color-blk-accent)_45%,transparent)] sm:p-7">
       <div
         aria-hidden
         className="pointer-events-none absolute -top-24 -right-10 size-72 rounded-full bg-blk-accent/20 blur-3xl"
@@ -145,8 +145,8 @@ function NextLessonCard({ now }: { now: Date | null }) {
           <div className="mt-auto flex flex-col gap-1.5 pt-4 text-sm text-[#c9c9cf]">
             <span className="flex items-center gap-2">
               <Clock className="size-4 text-blk-accent" />
-              {next.lesson.slot + 1} пара · {SLOTS[next.lesson.slot].start}–
-              {SLOTS[next.lesson.slot].end}
+              {next.lesson.slot + 1} пара · {slots()[next.lesson.slot].start}–
+              {slots()[next.lesson.slot].end}
             </span>
             <span className="flex items-center gap-2">
               <MapPin className="size-4 text-blk-accent" />
@@ -184,7 +184,7 @@ function AttendanceCard() {
         <div
           className="relative flex size-20 shrink-0 items-center justify-center rounded-full"
           style={{
-            background: `conic-gradient(#e2a8b8 ${percent}%, #26262c ${percent}% 100%)`,
+            background: `conic-gradient(var(--color-blk-accent) ${percent}%, #26262c ${percent}% 100%)`,
           }}
         >
           <div className="flex size-[66px] items-center justify-center rounded-full bg-blk-card text-xl font-bold">

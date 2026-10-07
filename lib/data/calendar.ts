@@ -1,3 +1,5 @@
+import { institution, longBreakAfterIndex } from "./institution";
+
 export const DAYS = [
   { short: "Пн", full: "Понедельник" },
   { short: "Вт", full: "Вторник" },
@@ -7,20 +9,28 @@ export const DAYS = [
   { short: "Сб", full: "Суббота" },
 ];
 
-export const SLOTS = [
-  { start: "08:30", end: "09:50" },
-  { start: "10:00", end: "11:20" },
-  { start: "11:30", end: "12:50" },
-  { start: "13:30", end: "14:50" },
-  { start: "15:00", end: "16:20" },
-  { start: "16:30", end: "17:50" },
-];
+/** Пары по расписанию звонков учреждения (настройки, по умолчанию 08:30–17:50). */
+export const slots = () => institution().slots;
 
-/** Большой перерыв идёт после этой пары (индекс в SLOTS). */
-export const LUNCH_AFTER_SLOT = 2;
+/** После какой пары большая перемена (индекс в slots()); -1 — нет. */
+export const lunchAfterSlot = () => longBreakAfterIndex(institution().slots);
 
-/** Понедельник первой учебной недели — от него считаются даты занятий в демо-журнале. */
-export const SEMESTER_START = "2026-08-31";
+/**
+ * Текущий семестр по дате: тот, в который попадает now, иначе последний
+ * начавшийся, иначе первый. index — 1 или 2 (в учебном году).
+ */
+export function currentSemester(now = new Date()) {
+  const today = isoDate(now);
+  const list = institution().semesters;
+  let i = 0;
+  list.forEach((s, k) => {
+    if (s.start <= today) i = k;
+  });
+  return { index: i + 1, ...list[i] };
+}
+
+/** Понедельник первой недели текущего семестра (YYYY-MM-DD) — от него считаются недели РК. */
+export const semesterStart = (now?: Date) => currentSemester(now).start;
 
 export function toMinutes(time: string) {
   const [h, m] = time.split(":").map(Number);

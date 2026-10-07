@@ -1,7 +1,14 @@
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 
+/* Акцент учреждения (lib/data/institution.ts ACCENTS) — меняет InstitutionSync */
+@theme {
+  --color-blk-accent: #e2a8b8;
+}
+
 :root {
+  --blk-accent-hover: #ecbac8;
+  --blk-accent-deep: #9c7c88;
   --background: #0a0a0c;
   --foreground: #f3f3f5;
   color-scheme: dark;
@@ -28,7 +35,18 @@ body {
  * (никаких maximum-scale / user-scalable=no).
  */
 @media (max-width: 767px), (pointer: coarse) {
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="file"],
+    [type="color"],
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="image"],
+    [type="hidden"]
+  ),
   textarea,
   select,
   [contenteditable]:not([contenteditable="false"]) {
@@ -81,20 +99,20 @@ body {
   0%,
   100% {
     text-shadow:
-      0 0 10px rgba(226, 168, 184, 0.65),
-      0 0 28px rgba(226, 168, 184, 0.35);
+      0 0 10px color-mix(in srgb, var(--color-blk-accent) 65%, transparent),
+      0 0 28px color-mix(in srgb, var(--color-blk-accent) 35%, transparent);
   }
   50% {
     text-shadow:
-      0 0 14px rgba(226, 168, 184, 0.95),
-      0 0 48px rgba(226, 168, 184, 0.55);
+      0 0 14px color-mix(in srgb, var(--color-blk-accent) 95%, transparent),
+      0 0 48px color-mix(in srgb, var(--color-blk-accent) 55%, transparent);
   }
 }
 
 .blk-neon {
   text-shadow:
-    0 0 10px rgba(226, 168, 184, 0.65),
-    0 0 28px rgba(226, 168, 184, 0.35);
+    0 0 10px color-mix(in srgb, var(--color-blk-accent) 65%, transparent),
+    0 0 28px color-mix(in srgb, var(--color-blk-accent) 35%, transparent);
   animation: blk-neon 2.4s ease-in-out infinite;
 }
 
@@ -102,20 +120,20 @@ body {
   0%,
   100% {
     box-shadow:
-      0 0 0 1px rgba(226, 168, 184, 0.55),
-      0 0 28px rgba(226, 168, 184, 0.35);
+      0 0 0 1px color-mix(in srgb, var(--color-blk-accent) 55%, transparent),
+      0 0 28px color-mix(in srgb, var(--color-blk-accent) 35%, transparent);
   }
   50% {
     box-shadow:
-      0 0 0 1px rgba(226, 168, 184, 0.85),
-      0 0 56px rgba(226, 168, 184, 0.6);
+      0 0 0 1px color-mix(in srgb, var(--color-blk-accent) 85%, transparent),
+      0 0 56px color-mix(in srgb, var(--color-blk-accent) 60%, transparent);
   }
 }
 
 .blk-glow {
   box-shadow:
-    0 0 0 1px rgba(226, 168, 184, 0.55),
-    0 0 28px rgba(226, 168, 184, 0.35);
+    0 0 0 1px color-mix(in srgb, var(--color-blk-accent) 55%, transparent),
+    0 0 28px color-mix(in srgb, var(--color-blk-accent) 35%, transparent);
   animation: blk-glow 2.4s ease-in-out infinite;
 }
 

@@ -168,7 +168,7 @@ function AvatarCropper({
               onChange={(e) =>
                 setCrop(clamp({ ...crop, zoom: Number(e.target.value) }))
               }
-              className="flex-1 accent-[#e2a8b8]"
+              className="flex-1 accent-blk-accent"
             />
           </label>
           <p className="text-xs text-blk-muted">

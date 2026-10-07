@@ -16,7 +16,9 @@ import {
   checkTeacherArchive,
   checkCurriculum,
   checkGrades,
+  checkInstitution,
   checkLesson,
+  checkLogo,
   checkLessonDayChange,
   checkGroup,
   checkGroupDelete,
@@ -28,12 +30,14 @@ import {
 } from "./api";
 import {
   BUCKETS,
+  fileExtension,
   materialPath,
   submissionPath,
   type FileKind,
   type OnProgress,
 } from "./files";
 import type { QrMarkResult } from "./attendance";
+import { BRANDING_BUCKET } from "./institution";
 import { CURRENT_SEMESTER } from "./grading";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
@@ -41,6 +45,7 @@ import type { ImportReport, InviteResult } from "./import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
 import {
   COLUMNS,
+  institutionToDb,
   DOCUMENT_TYPE_TO_DB,
   LESSON_TYPE_TO_DB,
   MATERIAL_CATEGORY_TO_DB,
@@ -89,6 +94,8 @@ const TABLES: Record<
   TableKey,
   { table: string; order: Order; limit?: number }
 > = {
+  // Одна строка — сортировать нечего
+  institution: { table: "institution_settings", order: [] },
   groups: {
     table: "groups",
     order: [
@@ -214,6 +221,7 @@ const TABLES: Record<
 
 /** Таблица в публикации supabase_realtime → что перечитать при изменении. */
 const REALTIME: Record<string, TableKey[]> = {
+  institution_settings: ["institution"],
   attendance: ["attendance"],
   grades: ["grades"],
   assignments: ["assignments"],
@@ -236,6 +244,7 @@ const RAW_GRADE_COLUMNS =
 
 function emptyRows(): Rows {
   return {
+    institution: [],
     groups: [],
     rooms: [],
     subjects: [],
@@ -1397,6 +1406,57 @@ export function createSupabaseData(
     },
 
     getAvatarUrl,
+
+    // ---------- Настройки учреждения (миграция institution_settings)
+    async updateInstitution(input) {
+      checkInstitution(db(), input);
+      await run(
+        client()
+          .from("institution_settings")
+          .update(institutionToDb(input))
+          .eq("id", true)
+          .select("updated_at")
+          .single(),
+        {
+          PGRST116: "Изменять настройки учреждения может только администратор",
+        },
+      );
+      // Итоги могли пересчитаться — перечитываем и ведомость
+      await refresh(["institution", "grades"]);
+    },
+
+    async setInstitutionLogo(file) {
+      const old = db().institution.logoPath;
+      let path: string | null = null;
+      if (file) {
+        checkLogo(file);
+        path = `logo/${crypto.randomUUID()}${fileExtension(file.name)}`;
+        const { error } = await client()
+          .storage.from(BRANDING_BUCKET)
+          .upload(path, file, { contentType: file.type });
+        if (error) throw toDataError(error);
+      }
+      try {
+        await run(
+          client()
+            .from("institution_settings")
+            .update({ logo_path: path })
+            .eq("id", true)
+            .select("updated_at")
+            .single(),
+          {
+            PGRST116:
+              "Изменять настройки учреждения может только администратор",
+          },
+        );
+      } catch (e) {
+        if (path) await client().storage.from(BRANDING_BUCKET).remove([path]);
+        throw e;
+      }
+      if (old && !old.startsWith("data:"))
+        void client().storage.from(BRANDING_BUCKET).remove([old]);
+      await refresh(["institution"]);
+    },
 
     async changePassword(current, next) {
       const user = requireUser();

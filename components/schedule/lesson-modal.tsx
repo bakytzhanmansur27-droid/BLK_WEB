@@ -17,7 +17,7 @@ import {
   LESSON_TYPES,
   lessonConflictDetails,
   shortName,
-  SLOTS,
+  slots,
   workingTeachers,
   type LessonInput,
   type LessonSaveOptions,
@@ -216,7 +216,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               onChange={(e) => update("slot", Number(e.target.value))}
               className={fieldClass}
             >
-              {SLOTS.map((s, i) => (
+              {slots().map((s, i) => (
                 <option key={s.start} value={i}>
                   {i + 1} пара · {s.start}–{s.end}
                 </option>

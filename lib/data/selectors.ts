@@ -4,8 +4,8 @@ import {
   formatRoom,
   isoDate,
   parseIsoDate,
-  SEMESTER_START,
-  SLOTS,
+  semesterStart,
+  slots,
   toMinutes,
   weekdayIndex,
 } from "./calendar";
@@ -14,7 +14,7 @@ import {
   attendancePercent,
   computeGpa,
   currentAverage,
-  GRADE_PERIOD_WEEKS,
+  gradePeriodWeeks,
   gradeFinal,
   type GradePart,
 } from "./grading";
@@ -241,7 +241,7 @@ export function lessonStatus(
   lesson: Pick<Lesson, "slot">,
   nowMin: number,
 ): LessonStatus {
-  const { start, end } = SLOTS[lesson.slot];
+  const { start, end } = slots()[lesson.slot];
   if (nowMin >= toMinutes(end)) return "done";
   if (nowMin >= toMinutes(start)) return "live";
   return "upcoming";
@@ -516,10 +516,10 @@ export function studentScoreItems(
   return items.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Даты периода части ведомости (GRADE_PERIOD_WEEKS) — YYYY-MM-DD. */
+/** Даты периода части ведомости (gradePeriodWeeks()) — YYYY-MM-DD. */
 export function gradePeriod(part: GradePart) {
-  const [fromWeek, toWeek] = GRADE_PERIOD_WEEKS[part];
-  const start = parseIsoDate(SEMESTER_START);
+  const [fromWeek, toWeek] = gradePeriodWeeks()[part];
+  const start = parseIsoDate(semesterStart());
   return {
     from: isoDate(addDays(start, (fromWeek - 1) * 7)),
     to: isoDate(addDays(start, toWeek * 7 - 1)),

@@ -23,7 +23,7 @@ import {
   formatRoom,
   lessonStatus,
   nearestDay,
-  SLOTS,
+  slots,
   weekdayIndex,
   type LessonType,
   type LessonView,
@@ -85,7 +85,7 @@ export function HomeScreen({
       <section className="relative isolate transform-gpu overflow-hidden rounded-3xl border border-blk-border bg-linear-to-br from-[#1c1c21] to-[#121215] p-5">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,rgba(226,168,184,0.16),transparent_60%)]"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_16%,transparent),transparent_60%)]"
         />
         {!now ? (
           <div className="h-36 animate-pulse rounded-2xl bg-[#17171b]" />
@@ -127,7 +127,7 @@ export function HomeScreen({
                   {next.lesson.slot + 1} пара
                 </div>
                 <div className="mt-0.5 text-2xl font-semibold tabular-nums">
-                  {SLOTS[next.lesson.slot].start}
+                  {slots()[next.lesson.slot].start}
                 </div>
               </div>
             </div>
@@ -285,10 +285,10 @@ function UpcomingLessons({
                 <div
                   className={`text-sm font-semibold ${live ? "text-blk-accent" : ""}`}
                 >
-                  {SLOTS[l.slot].start}
+                  {slots()[l.slot].start}
                 </div>
                 <div className="text-[10px] text-blk-muted">
-                  {SLOTS[l.slot].end}
+                  {slots()[l.slot].end}
                 </div>
               </div>
               <div className="min-w-0 flex-1">
@@ -387,10 +387,10 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
           >
             <div className="w-12 shrink-0 text-center">
               <div className="text-sm font-semibold tabular-nums">
-                {SLOTS[l.slot].start}
+                {slots()[l.slot].start}
               </div>
               <div className="text-[11px] text-blk-muted tabular-nums">
-                {SLOTS[l.slot].end}
+                {slots()[l.slot].end}
               </div>
             </div>
             <div className="min-w-0 flex-1 border-l border-blk-border pl-3">

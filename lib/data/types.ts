@@ -1,3 +1,4 @@
+import type { Institution } from "./institution";
 export const LESSON_TYPES = ["Лекция", "Практика", "Лабораторная"] as const;
 export type LessonType = (typeof LESSON_TYPES)[number];
 
@@ -100,7 +101,7 @@ export type Lesson = {
   id: string;
   /** 0 = Пн … 5 = Сб */
   day: number;
-  /** Индекс пары в SLOTS */
+  /** Индекс пары в slots() */
   slot: number;
   group: string;
   subjectId: string;
@@ -352,6 +353,8 @@ export type ActivityEntry = {
 
 export type Database = {
   version: number;
+  /** Настройки учреждения (одна запись) */
+  institution: Institution;
   students: Student[];
   teachers: Teacher[];
   groups: Group[];

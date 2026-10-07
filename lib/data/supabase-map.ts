@@ -3,6 +3,13 @@
  * Чистые функции без клиента — их проверяет scripts/verify-seed.ts.
  */
 import { ATTENDANCE_STATUS_LABEL } from "./attendance";
+import {
+  ACCENT_IDS,
+  DEFAULT_INSTITUTION,
+  type AccentId,
+  type Institution,
+  type InstitutionInput,
+} from "./institution";
 import { DATA_VERSION } from "./seed";
 import { peopleLabel } from "./selectors";
 import type {
@@ -295,7 +302,113 @@ export type DeanRequestRow = {
   created_at: string;
 };
 
+/** institution_settings: одна строка (id = true). */
+export type InstitutionRow = {
+  name: string;
+  short_name: string;
+  logo_path: string | null;
+  accent: string;
+  kind: Institution["kind"];
+  bell: {
+    first_start: string;
+    duration: number;
+    break: number;
+    long_break: number;
+    long_break_after: number;
+    count: number;
+  };
+  slots: { start: string; end: string }[];
+  grade_scale: { min: number; letter: string; points: number }[];
+  weight_rk1: number | string;
+  weight_rk2: number | string;
+  weight_exam: number | string;
+  final_formula: Institution["formula"];
+  semester1_start: string;
+  semester1_end: string;
+  semester2_start: string;
+  semester2_end: string;
+  rk1_week: number;
+  rk2_week: number;
+  updated_at: string | null;
+};
+
+export function mapInstitution(r: InstitutionRow | undefined): Institution {
+  if (!r) return DEFAULT_INSTITUTION;
+  return {
+    name: r.name,
+    shortName: r.short_name,
+    logoPath: r.logo_path,
+    accent: (ACCENT_IDS as string[]).includes(r.accent)
+      ? (r.accent as AccentId)
+      : "rose",
+    kind: r.kind,
+    bell: {
+      firstStart: r.bell.first_start,
+      duration: r.bell.duration,
+      breakMin: r.bell.break,
+      longBreak: r.bell.long_break,
+      longBreakAfter: r.bell.long_break_after,
+      count: r.bell.count,
+    },
+    slots: r.slots.map(({ start, end }) => ({ start, end })),
+    scale: r.grade_scale.map(({ letter, min, points }) => ({
+      letter,
+      min,
+      points: Number(points),
+    })),
+    // numeric приходит строкой
+    weights: {
+      rk1: Number(r.weight_rk1),
+      rk2: Number(r.weight_rk2),
+      exam: Number(r.weight_exam),
+    },
+    formula: r.final_formula,
+    semesters: [
+      { start: r.semester1_start, end: r.semester1_end },
+      { start: r.semester2_start, end: r.semester2_end },
+    ],
+    rk1Week: r.rk1_week,
+    rk2Week: r.rk2_week,
+    updatedAt: r.updated_at,
+  };
+}
+
+/** Поля формы → колонки institution_settings (без логотипа — отдельный RPC). */
+export function institutionToDb(i: InstitutionInput) {
+  return {
+    name: i.name.trim(),
+    short_name: i.shortName.trim(),
+    accent: i.accent,
+    kind: i.kind,
+    bell: {
+      first_start: i.bell.firstStart,
+      duration: i.bell.duration,
+      break: i.bell.breakMin,
+      long_break: i.bell.longBreak,
+      long_break_after: i.bell.longBreakAfter,
+      count: i.bell.count,
+    },
+    slots: i.slots.map(({ start, end }) => ({ start, end })),
+    grade_scale: i.scale.map((r) => ({
+      min: r.min,
+      letter: r.letter.trim(),
+      points: r.points,
+    })),
+    weight_rk1: i.weights.rk1,
+    weight_rk2: i.weights.rk2,
+    weight_exam: i.weights.exam,
+    final_formula: i.formula,
+    semester1_start: i.semesters[0].start,
+    semester1_end: i.semesters[0].end,
+    semester2_start: i.semesters[1].start,
+    semester2_end: i.semesters[1].end,
+    rk1_week: i.rk1Week,
+    rk2_week: i.rk2Week,
+  };
+}
+
 export type Rows = {
+  institution: InstitutionRow[];
   groups: GroupRow[];
   rooms: RoomRow[];
   subjects: SubjectRow[];
@@ -321,6 +434,8 @@ export type Rows = {
 // ---------- Колонки запросов (в одном месте с типами строк)
 
 export const COLUMNS = {
+  institution:
+    "name, short_name, logo_path, accent, kind, bell, slots, grade_scale, weight_rk1, weight_rk2, weight_exam, final_formula, semester1_start, semester1_end, semester2_start, semester2_end, rk1_week, rk2_week, updated_at",
   groups: "id, course, program, curator_id, headman_id",
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
@@ -655,6 +770,41 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
         str(row.subject_id);
       return `Учебный план ${str(row.group_id)} · ${subject} ${verb}`;
     }
+    case "institution_settings": {
+      // Что поменялось — разделы экрана «Настройки учреждения»
+      const parts: [string, string[]][] = [
+        [
+          "название и оформление",
+          ["name", "short_name", "logo_path", "accent", "kind"],
+        ],
+        ["расписание звонков", ["slots", "bell"]],
+        ["шкала оценок", ["grade_scale"]],
+        [
+          "формула итога",
+          ["weight_rk1", "weight_rk2", "weight_exam", "final_formula"],
+        ],
+        [
+          "учебный год",
+          [
+            "semester1_start",
+            "semester1_end",
+            "semester2_start",
+            "semester2_end",
+            "rk1_week",
+            "rk2_week",
+          ],
+        ],
+      ];
+      const differs = (k: string) =>
+        JSON.stringify(was[k] ?? null) !== JSON.stringify(row[k] ?? null);
+      const list = parts
+        .filter(([, keys]) => keys.some(differs))
+        .map(([label]) => label);
+      const recalculated = Number(row.recalculated) || 0;
+      return `Настройки учреждения изменены${list.length ? `: ${list.join(", ")}` : ""}${
+        recalculated ? ` (пересчитано итогов: ${recalculated})` : ""
+      }`;
+    }
     case "attendance_sessions": {
       const subject =
         subjects.find((s) => s.id === row.subject_id)?.name ??
@@ -705,6 +855,7 @@ export function mapDatabase(rows: Rows): Database {
     .sort((a, b) => byRu(a.name, b.name));
   return {
     version: DATA_VERSION,
+    institution: mapInstitution(rows.institution[0]),
     groups,
     rooms: rows.rooms.map(mapRoom),
     subjects,

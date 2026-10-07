@@ -12,7 +12,7 @@ export const fieldClass = `w-full ${fieldBase}`;
 export const selectClass = `w-auto ${fieldBase}`;
 
 export const primaryButtonClass =
-  "flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-[#1a1014] shadow-[0_8px_24px_-10px_rgba(226,168,184,0.7)] transition-colors hover:bg-[#ecbac8]";
+  "flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-[#1a1014] shadow-[0_8px_24px_-10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] transition-colors hover:bg-(--blk-accent-hover)";
 
 export const secondaryButtonClass =
   "flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text";
@@ -126,7 +126,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-full w-full ${sizeClass[size]} overflow-y-auto border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_rgba(226,168,184,0.04)]`}
+        className={`max-h-full w-full ${sizeClass[size]} overflow-y-auto border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_color-mix(in_srgb,var(--color-blk-accent)_4%,transparent)]`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-blk-border bg-blk-card px-6 py-4">
           <h2 id={titleId} className="text-lg font-medium">

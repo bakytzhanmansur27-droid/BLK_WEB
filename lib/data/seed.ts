@@ -1,10 +1,5 @@
-import {
-  addDays,
-  isoDate,
-  parseIsoDate,
-  SEMESTER_START,
-  SLOTS,
-} from "./calendar";
+import { addDays, isoDate, parseIsoDate } from "./calendar";
+import { DEFAULT_INSTITUTION } from "./institution";
 import {
   buildDemoTests,
   demoAssignments,
@@ -545,7 +540,7 @@ const FIXED_ABSENCES: Record<string, [string, number][]> = {
 const SEED_WEEKS = 4;
 
 function buildAttendance(): AttendanceRecord[] {
-  const start = parseIsoDate(SEMESTER_START);
+  const start = parseIsoDate(DEFAULT_INSTITUTION.semesters[0].start);
   const records: AttendanceRecord[] = [];
   const ordered = [...lessons].sort((a, b) => a.day - b.day || a.slot - b.slot);
 
@@ -553,7 +548,7 @@ function buildAttendance(): AttendanceRecord[] {
     const seenSubject = new Set<string>();
     for (const l of ordered) {
       const date = isoDate(addDays(start, week * 7 + l.day));
-      const markedAt = `${date}T${SLOTS[l.slot].end}:00`;
+      const markedAt = `${date}T${DEFAULT_INSTITUTION.slots[l.slot].end}:00`;
       const firstOfSubject = !seenSubject.has(`${l.group}:${l.subjectId}`);
       seenSubject.add(`${l.group}:${l.subjectId}`);
 
@@ -708,6 +703,7 @@ export function createSeed(): Database {
   );
   return {
     version: DATA_VERSION,
+    institution: DEFAULT_INSTITUTION,
     students,
     teachers,
     groups,

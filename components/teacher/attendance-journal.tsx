@@ -20,7 +20,7 @@ import {
   QR_OPEN_ERRORS,
   qrButtonHint,
   qrWindow,
-  SLOTS,
+  slots,
   type AttendanceRecord,
   type AttendanceStatus,
 } from "@/lib/data";
@@ -250,8 +250,8 @@ export function AttendanceJournal({
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-4 text-sm">
         <div className="text-[#c9c9cf]">
           <span className="text-blk-muted">
-            {lesson.type} · {SLOTS[lesson.slot].start}–{SLOTS[lesson.slot].end}{" "}
-            ·{" "}
+            {lesson.type} · {slots()[lesson.slot].start}–
+            {slots()[lesson.slot].end} ·{" "}
           </span>
           Присутствуют{" "}
           <span className="font-medium text-blk-text tabular-nums">
@@ -273,7 +273,7 @@ export function AttendanceJournal({
             onClick={() => onQrOpenChange(true)}
             disabled={qrHint !== null}
             title={qrHint ?? undefined}
-            className="flex items-center gap-1.5 rounded-lg bg-blk-accent px-3 py-1.5 text-xs font-medium text-[#1a1014] shadow-[0_6px_18px_-8px_rgba(226,168,184,0.8)] transition-colors hover:bg-[#ecbac8] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-blk-accent px-3 py-1.5 text-xs font-medium text-[#1a1014] shadow-[0_6px_18px_-8px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition-colors hover:bg-(--blk-accent-hover) disabled:cursor-not-allowed disabled:opacity-50"
           >
             <QrCode className="size-4" />
             Отметить посещаемость

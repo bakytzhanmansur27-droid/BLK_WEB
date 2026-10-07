@@ -4,6 +4,8 @@ import { Award, CircleAlert, LogOut, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
+import { InstitutionBadge } from "@/components/ui/institution-badge";
+import { maxGpa } from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { Modal } from "@/components/ui/modal";
 import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
@@ -11,23 +13,27 @@ import { GPA_PENDING } from "./subject-progress";
 
 /** gpa = null — оценок ещё нет: пустое кольцо и «—», а не 0.00. */
 function GpaRing({ gpa }: { gpa: number | null }) {
-  const pct = ((gpa ?? 0) / 4) * 100;
+  const pct = ((gpa ?? 0) / maxGpa()) * 100;
   return (
     <div
       className="relative flex size-[92px] shrink-0 items-center justify-center rounded-full"
       style={{
-        background: `conic-gradient(#e2a8b8 ${pct}%, #26262c ${pct}% 100%)`,
+        background: `conic-gradient(var(--color-blk-accent) ${pct}%, #26262c ${pct}% 100%)`,
       }}
       role="img"
       aria-label={
-        gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)} из 4.00`
+        gpa === null
+          ? `GPA ${GPA_PENDING}`
+          : `GPA ${gpa.toFixed(2)} из ${maxGpa().toFixed(2)}`
       }
     >
       <div className="flex size-[78px] flex-col items-center justify-center rounded-full bg-blk-card">
         <span className="text-2xl leading-none font-bold tracking-tight">
           {gpa === null ? "—" : gpa.toFixed(2)}
         </span>
-        <span className="mt-1 text-[10px] text-blk-muted">из 4.00</span>
+        <span className="mt-1 text-[10px] text-blk-muted">
+          из {maxGpa().toFixed(2)}
+        </span>
       </div>
     </div>
   );
@@ -43,14 +49,21 @@ export function IdCard({ large = false }: { large?: boolean }) {
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,rgba(226,168,184,0.16),transparent_55%)]"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_16%,transparent),transparent_55%)]"
       />
       <div className="relative flex items-center gap-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-sm font-bold text-transparent">
-              BLK.
-            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-sm font-bold text-transparent">
+                BLK.
+              </span>
+              <InstitutionBadge
+                size="sm"
+                short
+                className="border-l border-blk-border pl-2"
+              />
+            </div>
             <span className="text-[10px] tracking-wider text-blk-muted uppercase">
               Student ID
             </span>

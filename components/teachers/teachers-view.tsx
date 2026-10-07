@@ -536,7 +536,7 @@ export function TeachersView() {
                         </span>
                         <div className="h-1 overflow-hidden rounded-full bg-[#26262c]">
                           <div
-                            className="h-full rounded-full bg-linear-to-r from-[#9c7c88] to-blk-accent"
+                            className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
                             style={{
                               width: `${Math.min(100, (load / MAX_LOAD) * 100)}%`,
                             }}

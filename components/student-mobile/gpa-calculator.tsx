@@ -9,7 +9,7 @@ import {
   finalScore,
   GRADE_PART_LABEL,
   GRADE_PARTS,
-  GRADE_SCALE,
+  gradeScale,
   letter,
   minScoreForLetter,
   type GradePart,
@@ -20,7 +20,8 @@ type Mode = "forecast" | "goal";
 type Inputs = Record<string, Partial<Record<GradePart, string>>>;
 
 /** Буквы для цели — без F */
-const GOAL_LETTERS = GRADE_SCALE.filter((r) => r.points > 0);
+/** Буквы для цели — шкала учреждения без F. */
+const goalLetters = () => gradeScale().filter((r) => r.points > 0);
 
 const parse = (v: string | undefined) =>
   v === undefined || v === "" ? null : Math.min(100, Number(v));
@@ -33,7 +34,7 @@ export function GpaCalculator() {
   const { results } = useCurrentStudent();
   const [mode, setMode] = useState<Mode>("forecast");
   const [inputs, setInputs] = useState<Inputs>({});
-  const [goal, setGoal] = useState<string>(GOAL_LETTERS[0].letter);
+  const [goal, setGoal] = useState<string>(goalLetters()[0].letter);
 
   const value = (r: SubjectResult, p: GradePart) =>
     r[p] ?? parse(inputs[r.subjectId]?.[p]);
@@ -60,7 +61,7 @@ export function GpaCalculator() {
     x.final === null ? [] : [{ credits: x.r.credits, final: x.final }],
   );
   const gpa = complete.length ? computeGpa(complete) : null;
-  const goalPoints = GOAL_LETTERS.find((l) => l.letter === goal)?.points ?? 4;
+  const goalPoints = goalLetters().find((l) => l.letter === goal)?.points ?? 4;
 
   return (
     <div className="flex flex-col gap-4">
@@ -107,7 +108,7 @@ export function GpaCalculator() {
             Хочу получить по предмету букву
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {GOAL_LETTERS.map((l) => (
+            {goalLetters().map((l) => (
               <button
                 key={l.letter}
                 type="button"

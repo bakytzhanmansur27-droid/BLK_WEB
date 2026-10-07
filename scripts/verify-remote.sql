@@ -12,7 +12,7 @@ counts as (
          (select count(*) from public.grades) as grades,
          (select count(*) from public.attendance) as attendance
 ),
--- Шкала = GRADE_SCALE из lib/data/grading.ts
+-- Шкала по умолчанию = DEFAULT_SCALE из lib/data/institution.ts (эталон GPA — для неё)
 gpa as (
   select round(sum((case when g.final >= 95 then 4.0 when g.final >= 90 then 3.67
                          when g.final >= 85 then 3.33 when g.final >= 80 then 3.0
@@ -34,9 +34,13 @@ select 'таблицы: 5/6/11/12/23/39/160/1060' as "проверка",
               lessons, grades, attendance) as "факт"
 from counts
 union all
-select 'final = round(0,3·РК1 + 0,3·РК2 + 0,4·экзамен)',
+select 'настройки учреждения: одна запись',
+       case when count(*) = 1 then 'PASS' else 'FAIL' end, count(*) || ' строк'
+from public.institution_settings
+union all
+select 'final = grade_final() (доли из настроек учреждения)',
        case when count(*) = 0 then 'PASS' else 'FAIL' end, count(*) || ' расхождений'
-from public.grades where final <> round(0.3 * rk1 + 0.3 * rk2 + 0.4 * exam)
+from public.grades where final is distinct from public.grade_final(rk1, rk2, exam)
 union all
 select 'GPA Данияра (ST-24002) = 3.85',
        case when value = 3.85 then 'PASS' else 'FAIL' end, value::text

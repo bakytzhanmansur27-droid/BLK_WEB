@@ -436,7 +436,7 @@ export function AssignmentModal({
                               return next;
                             })
                           }
-                          className="size-4 accent-[#e2a8b8]"
+                          className="size-4 accent-blk-accent"
                         />
                         <span className="min-w-0 flex-1 truncate">
                           {m.name}

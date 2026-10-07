@@ -1,4 +1,5 @@
 import { createSeed, DATA_VERSION } from "./seed";
+import { DEFAULT_INSTITUTION } from "./institution";
 import type { Database } from "./types";
 
 export const STORAGE_KEY = "blk:data";
@@ -54,7 +55,12 @@ function readStorage(): Database | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Database;
     // Несовместимая версия схемы — начинаем с чистого seed
-    return parsed?.version === DATA_VERSION ? parsed : null;
+    if (parsed?.version !== DATA_VERSION) return null;
+    // Сохранено до настроек учреждения — значения по умолчанию
+    return {
+      ...parsed,
+      institution: { ...DEFAULT_INSTITUTION, ...parsed.institution },
+    };
   } catch {
     return null;
   }

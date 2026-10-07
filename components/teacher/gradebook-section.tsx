@@ -32,17 +32,19 @@ const isValid = (v: string) =>
   v === "" ||
   (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100);
 
-const PERIOD_TEXT = Object.fromEntries(
-  GRADE_PARTS.map((p) => {
-    const { from, to } = gradePeriod(p);
-    return [
-      p,
-      p === "exam"
-        ? "весь семестр"
-        : `${formatShortDate(from)} – ${formatShortDate(to)}`,
-    ];
-  }),
-) as Record<GradePart, string>;
+/** Периоды колонок — от настроек учреждения (недели РК, начало семестра). */
+const periodText = () =>
+  Object.fromEntries(
+    GRADE_PARTS.map((p) => {
+      const { from, to } = gradePeriod(p);
+      return [
+        p,
+        p === "exam"
+          ? "весь семестр"
+          : `${formatShortDate(from)} – ${formatShortDate(to)}`,
+      ];
+    }),
+  ) as Record<GradePart, string>;
 
 /**
  * Ведомость преподавателя: РК1, РК2 и экзамен по своей дисциплине у группы.
@@ -180,9 +182,9 @@ export function GradebookSection() {
 
       <p className="px-6 pt-4 text-xs text-blk-muted">
         Под клеткой — средний балл студента за занятия, задания и тесты за
-        период колонки (РК1: {PERIOD_TEXT.rk1}; РК2: {PERIOD_TEXT.rk2}; экзамен:{" "}
-        {PERIOD_TEXT.exam}). «Подставить» только заполняет поле — оценку решаете
-        и сохраняете вы. {finalFormulaLabel()}.
+        период колонки (РК1: {periodText().rk1}; РК2: {periodText().rk2};
+        экзамен: {periodText().exam}). «Подставить» только заполняет поле —
+        оценку решаете и сохраняете вы. {finalFormulaLabel()}.
       </p>
 
       <div className="overflow-x-auto px-3 py-3">

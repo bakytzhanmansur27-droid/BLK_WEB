@@ -21,9 +21,9 @@ import {
   formatRoom,
   LESSON_TYPES,
   lessonView,
-  LUNCH_AFTER_SLOT,
+  lunchAfterSlot,
   scheduleConflicts,
-  SLOTS,
+  slots,
   type Lesson,
   type LessonConflict,
   type LessonInput,
@@ -81,7 +81,7 @@ function LessonCard({
   onDelete: () => void;
 }) {
   const style = typeStyles[lesson.type];
-  const slot = SLOTS[lesson.slot];
+  const slot = slots()[lesson.slot];
   const conflictText = conflicts.map((c) => c.text).join("\n");
 
   return (
@@ -188,8 +188,8 @@ function AddSlotButton({
 }
 
 function LunchBreak({ className = "" }: { className?: string }) {
-  const from = SLOTS[LUNCH_AFTER_SLOT].end;
-  const to = SLOTS[LUNCH_AFTER_SLOT + 1].start;
+  const from = slots()[lunchAfterSlot()].end;
+  const to = slots()[lunchAfterSlot() + 1].start;
   return (
     <div
       className={`flex items-center justify-center gap-2 border-b border-blk-border bg-[#101013] py-2 text-xs text-blk-muted ${className}`}
@@ -253,7 +253,7 @@ export function ScheduleView() {
     if (view === "day") setSelectedDay(values.day);
     setModal(null);
 
-    const slot = SLOTS[values.slot];
+    const slot = slots()[values.slot];
     const description = `${lessonView(db, { ...values, id: "" }).subject} · ${values.group} · ${DAYS[values.day].short}, ${slot.start}–${slot.end}`;
     if (options.confirmConflicts)
       toast.warning(
@@ -404,7 +404,7 @@ export function ScheduleView() {
                 </div>
               ))}
 
-              {SLOTS.map((slot, slotIdx) => (
+              {slots().map((slot, slotIdx) => (
                 <Fragment key={slot.start}>
                   <div className="border-b border-blk-border px-3 py-3">
                     <div className="text-xs font-medium text-[#c9c9cf]">
@@ -445,7 +445,7 @@ export function ScheduleView() {
                       </div>
                     );
                   })}
-                  {slotIdx === LUNCH_AFTER_SLOT && (
+                  {slotIdx === lunchAfterSlot() && (
                     <LunchBreak className="col-span-7" />
                   )}
                 </Fragment>
@@ -486,7 +486,7 @@ export function ScheduleView() {
           </div>
 
           <div className="mt-4 overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-            {SLOTS.map((slot, slotIdx) => {
+            {slots().map((slot, slotIdx) => {
               const items = lessonsAt(activeDay, slotIdx);
               return (
                 <Fragment key={slot.start}>
@@ -529,7 +529,7 @@ export function ScheduleView() {
                       )}
                     </div>
                   </div>
-                  {slotIdx === LUNCH_AFTER_SLOT && <LunchBreak />}
+                  {slotIdx === lunchAfterSlot() && <LunchBreak />}
                 </Fragment>
               );
             })}

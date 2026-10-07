@@ -3,6 +3,7 @@
 import {
   Bell,
   BookOpenCheck,
+  Building2,
   CalendarDays,
   ChartNoAxesColumn,
   DoorOpen,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 
 const navItems: { label: string; icon: LucideIcon; href?: string }[] = [
@@ -26,6 +28,7 @@ const navItems: { label: string; icon: LucideIcon; href?: string }[] = [
   { label: "Учебные планы", icon: BookOpenCheck, href: "/curriculum" },
   { label: "Расписание", icon: CalendarDays, href: "/schedule" },
   { label: "Оповещения", icon: Bell, href: "/notifications" },
+  { label: "Учреждение", icon: Building2, href: "/institution" },
   { label: "Настройки", icon: Settings, href: "/settings" },
 ];
 
@@ -53,8 +56,9 @@ export function Sidebar() {
           BLK.
         </span>
       </Link>
+      <InstitutionBadge className="mt-4 px-3" />
 
-      <nav className="mt-12 flex flex-col gap-1.5">
+      <nav className="mt-10 flex flex-col gap-1.5">
         {navItems.map(({ label, icon: Icon, href }) => {
           const content = (
             <>
@@ -85,7 +89,7 @@ export function Sidebar() {
               className={`${itemBase} ${active ? itemActive : itemIdle}`}
             >
               {active && (
-                <span className="absolute top-1/2 -left-4 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-blk-accent shadow-[0_0_10px_rgba(226,168,184,0.7)]" />
+                <span className="absolute top-1/2 -left-4 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-blk-accent shadow-[0_0_10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)]" />
               )}
               {content}
             </Link>

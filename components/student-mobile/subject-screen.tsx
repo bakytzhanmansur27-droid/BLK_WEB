@@ -21,7 +21,7 @@ import {
   formatShortDate,
   GRADE_PART_LABEL,
   GRADE_PARTS,
-  GRADE_PERIOD_WEEKS,
+  gradePeriodWeeks,
   gradeInsight,
   gradePeriod,
   isoDate,
@@ -75,7 +75,7 @@ function SubjectHero({ result }: { result: SubjectResult }) {
     <section className="relative isolate transform-gpu overflow-hidden rounded-2xl border border-blk-accent/25 bg-linear-to-br from-[#1d1418] to-blk-card p-4">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,rgba(226,168,184,0.11),transparent_60%)]"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_11%,transparent),transparent_60%)]"
       />
       <div className="relative flex items-center gap-4">
         <div className="min-w-0 flex-1">
@@ -163,7 +163,7 @@ function SemesterPath({ result }: { result: SubjectResult }) {
         {steps.map((s, i) => {
           const done = s.value !== null;
           const active = i === current;
-          const weeks = s.key === "final" ? null : GRADE_PERIOD_WEEKS[s.key];
+          const weeks = s.key === "final" ? null : gradePeriodWeeks()[s.key];
           return (
             <li
               key={s.key}
@@ -263,7 +263,7 @@ function Insight({ result }: { result: SubjectResult }) {
           {where} нужно{avg} <b className="tabular-nums">≥ {top.need}</b>
         </>
       );
-    else if (best && best.letter !== "F") {
+    else if (best) {
       tone = "border-amber-300/25 bg-amber-300/[0.06]";
       text = (
         <>
@@ -521,12 +521,12 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <HalfTile
           label="1-я половина"
-          weeks={GRADE_PERIOD_WEEKS.rk1}
+          weeks={gradePeriodWeeks().rk1}
           value={avg1}
         />
         <HalfTile
           label="2-я половина"
-          weeks={GRADE_PERIOD_WEEKS.rk2}
+          weeks={gradePeriodWeeks().rk2}
           value={avg2}
           prev={avg1}
         />

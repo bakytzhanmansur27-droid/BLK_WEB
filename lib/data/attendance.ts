@@ -1,5 +1,5 @@
 import { SITE_URL } from "../supabase/env";
-import { almatyIso, almatyMinutes, SLOTS, toMinutes } from "./calendar";
+import { almatyIso, almatyMinutes, slots, toMinutes } from "./calendar";
 import type { AttendanceRecord, AttendanceStatus } from "./types";
 
 /**
@@ -25,8 +25,9 @@ export type QrWindow = "before" | "open" | "after";
 
 export function qrWindow(slot: number, now: Date | number): QrWindow {
   const min = typeof now === "number" ? now : almatyMinutes(now);
-  if (min < toMinutes(SLOTS[slot].start) - QR_OPEN_BEFORE_MIN) return "before";
-  if (min >= toMinutes(SLOTS[slot].end)) return "after";
+  if (min < toMinutes(slots()[slot].start) - QR_OPEN_BEFORE_MIN)
+    return "before";
+  if (min >= toMinutes(slots()[slot].end)) return "after";
   return "open";
 }
 
@@ -39,7 +40,7 @@ export function qrButtonHint(
   state: Exclude<QrWindow, "open"> | "otherDay",
   dayLabel = "в день пары",
 ) {
-  const { start, end } = SLOTS[slot];
+  const { start, end } = slots()[slot];
   if (state === "after") return "Пара уже закончилась";
   if (state === "before") {
     const from = toMinutes(start) - QR_OPEN_BEFORE_MIN;
@@ -57,7 +58,7 @@ export const QR_OPEN_ERRORS = {
 
 /** Конец пары в день date (YYYY-MM-DD) — момент автозакрытия сессии. */
 export function lessonEndsAt(date: string, slot: number) {
-  return new Date(almatyIso(date, SLOTS[slot].end));
+  return new Date(almatyIso(date, slots()[slot].end));
 }
 
 export const ATTENDANCE_STATUSES = [

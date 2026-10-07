@@ -1,0 +1,423 @@
+/**
+ * Настройки учреждения — одна запись на базу (таблица institution_settings,
+ * миграция 20261013120000_institution_settings). Отсюда читают время пар,
+ * шкала букв, веса итога и учебный год.
+ *
+ * Активные настройки — модульное значение: его выставляет <InstitutionSync>
+ * из снимка базы при каждом рендере (до дочерних компонентов), поэтому
+ * slots(), letter(), finalScore() и др. можно вызывать без db. На сервере и в
+ * скриптах — значения по умолчанию (= прежние константы).
+ */
+
+export type InstitutionKind = "college" | "university";
+
+export type BellSlot = { start: string; end: string };
+
+/** Параметры генератора звонков (сами пары — в slots, их можно править). */
+export type BellParams = {
+  /** Начало первой пары, HH:MM */
+  firstStart: string;
+  /** Длительность пары, мин */
+  duration: number;
+  /** Обычная перемена, мин */
+  breakMin: number;
+  /** Большая перемена, мин */
+  longBreak: number;
+  /** Большая перемена — после этой пары (1…count-1; 0 — нет) */
+  longBreakAfter: number;
+  /** Количество пар */
+  count: number;
+};
+
+export type ScaleRow = { min: number; letter: string; points: number };
+
+/**
+ * weighted — Итог = РК1 × w1 + РК2 × w2 + экзамен × w3;
+ * admission — рейтинг допуска (РК1 + РК2) / 2 × (100 − w3) + экзамен × w3
+ * (то же самое при w1 = w2 — так и хранится).
+ */
+export type FinalFormula = "weighted" | "admission";
+
+export type Semester = { start: string; end: string };
+
+export const ACCENTS = {
+  rose: {
+    label: "Розовый",
+    accent: "#e2a8b8",
+    hover: "#ecbac8",
+    deep: "#9c7c88",
+  },
+  lilac: {
+    label: "Лавандовый",
+    accent: "#c3b1e1",
+    hover: "#d2c4ea",
+    deep: "#85789c",
+  },
+  sky: {
+    label: "Небесный",
+    accent: "#a8c8e2",
+    hover: "#bcd6ec",
+    deep: "#788fa0",
+  },
+  mint: {
+    label: "Мятный",
+    accent: "#a8dcc4",
+    hover: "#bde6d3",
+    deep: "#779a8a",
+  },
+  sand: {
+    label: "Песочный",
+    accent: "#e2c8a0",
+    hover: "#ecd6b6",
+    deep: "#9c8a70",
+  },
+  coral: {
+    label: "Коралловый",
+    accent: "#eba595",
+    hover: "#f2b9ac",
+    deep: "#a3786e",
+  },
+} as const;
+export type AccentId = keyof typeof ACCENTS;
+export const ACCENT_IDS = Object.keys(ACCENTS) as AccentId[];
+
+export type Institution = {
+  /** Полное название; пусто — не задано (в шапках не показывается) */
+  name: string;
+  shortName: string;
+  /** Путь в бакете branding (в демо — data: URL); null — без логотипа */
+  logoPath: string | null;
+  accent: AccentId;
+  kind: InstitutionKind;
+  bell: BellParams;
+  slots: BellSlot[];
+  scale: ScaleRow[];
+  /** Доли итога в процентах (сумма 100) */
+  weights: { rk1: number; rk2: number; exam: number };
+  formula: FinalFormula;
+  semesters: [Semester, Semester];
+  /** Неделя РК1 / РК2 (от начала семестра) */
+  rk1Week: number;
+  rk2Week: number;
+  updatedAt: string | null;
+};
+
+export type InstitutionInput = Omit<Institution, "logoPath" | "updatedAt">;
+
+export const KIND_LABEL: Record<InstitutionKind, string> = {
+  college: "Колледж",
+  university: "Университет",
+};
+
+/** Пресеты генератора звонков. */
+export const BELL_PRESETS: Record<InstitutionKind, BellParams> = {
+  college: {
+    firstStart: "08:30",
+    duration: 80,
+    breakMin: 10,
+    longBreak: 20,
+    longBreakAfter: 3,
+    count: 6,
+  },
+  university: {
+    firstStart: "08:00",
+    duration: 50,
+    breakMin: 10,
+    longBreak: 30,
+    longBreakAfter: 4,
+    count: 8,
+  },
+};
+
+/** Казахстанская кредитная шкала (как было в GRADE_SCALE). */
+export const DEFAULT_SCALE: ScaleRow[] = [
+  { letter: "A", min: 95, points: 4.0 },
+  { letter: "A-", min: 90, points: 3.67 },
+  { letter: "B+", min: 85, points: 3.33 },
+  { letter: "B", min: 80, points: 3.0 },
+  { letter: "B-", min: 75, points: 2.67 },
+  { letter: "C+", min: 70, points: 2.33 },
+  { letter: "C", min: 65, points: 2.0 },
+  { letter: "C-", min: 60, points: 1.67 },
+  { letter: "D+", min: 55, points: 1.33 },
+  { letter: "D", min: 50, points: 1.0 },
+  { letter: "F", min: 0, points: 0 },
+];
+
+/** Пределы — те же check в базе. */
+export const MAX_SLOTS = 12;
+export const MAX_SCALE_ROWS = 20;
+export const INSTITUTION_NAME_MAX = 200;
+export const INSTITUTION_SHORT_MAX = 40;
+
+/**
+ * Значения по умолчанию = прежние константы приложения (сетка пар
+ * 08:30–17:50, шкала A…F, 30/30/40, семестр с 31 августа, РК — 7 и 15 недели).
+ */
+export const DEFAULT_INSTITUTION: Institution = {
+  name: "",
+  shortName: "",
+  logoPath: null,
+  accent: "rose",
+  kind: "university",
+  bell: {
+    firstStart: "08:30",
+    duration: 80,
+    breakMin: 10,
+    longBreak: 40,
+    longBreakAfter: 3,
+    count: 6,
+  },
+  slots: [
+    { start: "08:30", end: "09:50" },
+    { start: "10:00", end: "11:20" },
+    { start: "11:30", end: "12:50" },
+    { start: "13:30", end: "14:50" },
+    { start: "15:00", end: "16:20" },
+    { start: "16:30", end: "17:50" },
+  ],
+  scale: DEFAULT_SCALE,
+  weights: { rk1: 30, rk2: 30, exam: 40 },
+  formula: "weighted",
+  semesters: [
+    { start: "2026-08-31", end: "2026-12-27" },
+    { start: "2027-01-18", end: "2027-05-30" },
+  ],
+  rk1Week: 7,
+  rk2Week: 15,
+  updatedAt: null,
+};
+
+/** Ключ кеша акцента: вне blk:* — переживает выход, вход в цветах учреждения. */
+export const ACCENT_STORAGE_KEY = "blk-accent";
+
+/**
+ * Скрипт в <head>: акцент из кеша до первой отрисовки (без вспышки розового).
+ * Строится из ACCENTS на сервере.
+ */
+export function accentBootScript() {
+  const map = Object.fromEntries(
+    Object.entries(ACCENTS).map(([id, a]) => [id, [a.accent, a.hover, a.deep]]),
+  );
+  return `try{var m=${JSON.stringify(map)}[localStorage.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var s=document.documentElement.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);}}catch(e){}`;
+}
+
+// ─── Активные настройки ────────────────────────────────────────────────────
+
+let active: Institution = DEFAULT_INSTITUTION;
+
+/** Текущие настройки учреждения (вне React — те, что выставил InstitutionSync). */
+export function institution(): Institution {
+  return active;
+}
+
+/** Выставить активные настройки (InstitutionSync, скрипты проверки). */
+export function setActiveInstitution(next: Institution) {
+  active = next;
+}
+
+// ─── Время ────────────────────────────────────────────────────────────────
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const minutesOf = (time: string) => {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+export const clockOf = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Пары по параметрам генератора; null — выходит за полночь. */
+export function generateSlots(p: BellParams): BellSlot[] | null {
+  if (!TIME_RE.test(p.firstStart)) return null;
+  const out: BellSlot[] = [];
+  let t = minutesOf(p.firstStart);
+  for (let i = 0; i < p.count; i++) {
+    const end = t + p.duration;
+    if (end >= 24 * 60) return null;
+    out.push({ start: clockOf(t), end: clockOf(end) });
+    t = end + (i + 1 === p.longBreakAfter ? p.longBreak : p.breakMin);
+  }
+  return out;
+}
+
+/**
+ * Индекс пары, после которой самая длинная перемена (большая); -1 — все
+ * перемены одинаковые. Считается по самим парам — работает и после ручной правки.
+ */
+export function longBreakAfterIndex(slots: BellSlot[]): number {
+  const gaps = slots
+    .slice(1)
+    .map((s, i) => minutesOf(s.start) - minutesOf(slots[i].end));
+  if (gaps.length < 2) return -1;
+  const max = Math.max(...gaps);
+  return max > Math.min(...gaps) ? gaps.indexOf(max) : -1;
+}
+
+// ─── Итог ─────────────────────────────────────────────────────────────────
+
+/**
+ * Итог по долям в процентах. Целочисленно (доли — с шагом 0,5%), с
+ * округлением половины вверх — как round(numeric) в public.grade_final().
+ */
+export function weightedFinal(
+  g: { rk1: number; rk2: number; exam: number },
+  w: Institution["weights"],
+) {
+  const n =
+    g.rk1 * Math.round(w.rk1 * 10) +
+    g.rk2 * Math.round(w.rk2 * 10) +
+    g.exam * Math.round(w.exam * 10);
+  return Math.floor((n + 500) / 1000);
+}
+
+// ─── Проверки (те же правила — триггер institution_settings_validate) ───────
+
+export type InstitutionErrors = Partial<
+  Record<
+    "name" | "shortName" | "bell" | "slots" | "scale" | "weights" | "year",
+    string
+  >
+>;
+
+const isHalfStep = (v: number) =>
+  Number.isFinite(v) && Math.round(v * 2) === v * 2;
+
+/**
+ * Ошибки по разделам; пустой объект — всё в порядке.
+ * usedSlots — сколько пар занято в расписании (нельзя убрать занятую пару).
+ */
+export function institutionErrors(
+  i: InstitutionInput,
+  usedSlots = 0,
+): InstitutionErrors {
+  const e: InstitutionErrors = {};
+  if (i.name.trim().length > INSTITUTION_NAME_MAX)
+    e.name = `Название — до ${INSTITUTION_NAME_MAX} символов`;
+  if (i.shortName.trim().length > INSTITUTION_SHORT_MAX)
+    e.shortName = `Короткое название — до ${INSTITUTION_SHORT_MAX} символов`;
+
+  const b = i.bell;
+  if (
+    !TIME_RE.test(b.firstStart) ||
+    ![b.duration, b.breakMin, b.longBreak, b.longBreakAfter, b.count].every(
+      Number.isInteger,
+    ) ||
+    b.duration < 20 ||
+    b.duration > 240 ||
+    b.breakMin < 0 ||
+    b.breakMin > 120 ||
+    b.longBreak < 0 ||
+    b.longBreak > 180 ||
+    b.count < 1 ||
+    b.count > MAX_SLOTS ||
+    b.longBreakAfter < 0 ||
+    b.longBreakAfter >= Math.max(b.count, 1)
+  )
+    e.bell =
+      "Проверьте генератор: пара 20–240 мин, перемены 0–180 мин, пар 1–12, большая перемена — после одной из пар";
+
+  if (i.slots.length < 1 || i.slots.length > MAX_SLOTS)
+    e.slots = `Пар — от 1 до ${MAX_SLOTS}`;
+  else if (i.slots.some((s) => !TIME_RE.test(s.start) || !TIME_RE.test(s.end)))
+    e.slots = "Время пары — ЧЧ:ММ";
+  else if (i.slots.some((s) => minutesOf(s.start) >= minutesOf(s.end)))
+    e.slots = "Конец пары должен быть позже начала";
+  else if (
+    i.slots.some(
+      (s, k) => k > 0 && minutesOf(s.start) < minutesOf(i.slots[k - 1].end),
+    )
+  )
+    e.slots = "Пары идут по порядку и не пересекаются";
+  else if (i.slots.length < usedSlots)
+    e.slots = `В расписании есть занятия на ${usedSlots}-й паре — сначала перенесите их`;
+
+  const sc = i.scale;
+  if (sc.length < 2 || sc.length > MAX_SCALE_ROWS)
+    e.scale = `В шкале — от 2 до ${MAX_SCALE_ROWS} строк`;
+  else if (sc.some((r) => !r.letter.trim() || r.letter.trim().length > 3))
+    e.scale = "Буква — от 1 до 3 символов";
+  else if (new Set(sc.map((r) => r.letter.trim())).size !== sc.length)
+    e.scale = "Буквы в шкале не должны повторяться";
+  else if (
+    sc.some(
+      (r) =>
+        !Number.isInteger(r.min) ||
+        r.min < 0 ||
+        r.min > 100 ||
+        !Number.isFinite(r.points) ||
+        r.points < 0 ||
+        r.points > 5,
+    )
+  )
+    e.scale = "Балл — целое 0–100, GPA — от 0 до 5";
+  else if (sc.some((r, k) => k > 0 && r.min >= sc[k - 1].min))
+    e.scale = "Баллы «от» идут по убыванию без повторов";
+  else if (sc.some((r, k) => k > 0 && r.points > sc[k - 1].points))
+    e.scale = "GPA не может расти при меньшем балле";
+  else if (sc.at(-1)!.min !== 0)
+    e.scale = "Последняя строка шкалы — от 0 баллов";
+
+  const w = i.weights;
+  if (![w.rk1, w.rk2, w.exam].every((v) => isHalfStep(v) && v >= 0 && v <= 100))
+    e.weights = "Доли — от 0 до 100% с шагом 0,5";
+  else if (w.rk1 + w.rk2 + w.exam !== 100)
+    e.weights = `Сумма долей — 100% (сейчас ${w.rk1 + w.rk2 + w.exam}%)`;
+  else if (i.formula === "admission" && w.rk1 !== w.rk2)
+    e.weights = "В формуле допуска РК1 и РК2 весят одинаково";
+
+  const [s1, s2] = i.semesters;
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  if (![s1.start, s1.end, s2.start, s2.end].every((d) => DATE_RE.test(d)))
+    e.year = "Укажите даты обоих семестров";
+  else if (!(s1.start < s1.end && s1.end < s2.start && s2.start < s2.end))
+    e.year =
+      "Семестры идут по порядку: начало раньше конца, второй после первого";
+  else if (
+    !Number.isInteger(i.rk1Week) ||
+    !Number.isInteger(i.rk2Week) ||
+    i.rk1Week < 1 ||
+    i.rk1Week >= i.rk2Week ||
+    i.rk2Week > 30
+  )
+    e.year = "Неделя РК1 — раньше недели РК2 (1–30)";
+  return e;
+}
+
+/** Первая ошибка текстом — для DataError. */
+export function institutionError(i: InstitutionInput, usedSlots = 0) {
+  return Object.values(institutionErrors(i, usedSlots))[0] ?? null;
+}
+
+/** Изменились правила, по которым считаются итоги и буквы. */
+export function gradingChanged(a: InstitutionInput, b: InstitutionInput) {
+  return (
+    a.formula !== b.formula ||
+    a.weights.rk1 !== b.weights.rk1 ||
+    a.weights.rk2 !== b.weights.rk2 ||
+    a.weights.exam !== b.weights.exam ||
+    JSON.stringify(a.scale) !== JSON.stringify(b.scale)
+  );
+}
+
+// ─── Логотип ──────────────────────────────────────────────────────────────
+
+/** Публичный бакет логотипа (в демо — data: URL прямо в logoPath). */
+export const BRANDING_BUCKET = "branding";
+export const LOGO_MAX_BYTES = 1024 * 1024;
+export const LOGO_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/svg+xml",
+];
+
+/** Адрес картинки логотипа; null — логотипа нет. */
+export function logoUrl(path: string | null, supabaseUrl?: string) {
+  if (!path) return null;
+  if (path.startsWith("data:")) return path;
+  return supabaseUrl
+    ? `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/${BRANDING_BUCKET}/${path}`
+    : null;
+}

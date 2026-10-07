@@ -324,7 +324,7 @@ function MobileShell() {
               type="button"
               onClick={() => setScannerOpen(true)}
               aria-label="QR-сканер посещаемости"
-              className="-mt-6 mb-1.5 flex size-14 items-center justify-center rounded-2xl bg-blk-accent text-[#1a1014] shadow-[0_10px_30px_-8px_rgba(226,168,184,0.9)] ring-4 ring-blk-bg active:scale-95"
+              className="-mt-6 mb-1.5 flex size-14 items-center justify-center rounded-2xl bg-blk-accent text-[#1a1014] shadow-[0_10px_30px_-8px_color-mix(in_srgb,var(--color-blk-accent)_90%,transparent)] ring-4 ring-blk-bg active:scale-95"
             >
               <ScanQrCode className="size-7" />
             </button>
