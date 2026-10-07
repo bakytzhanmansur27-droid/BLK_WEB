@@ -6,7 +6,7 @@ import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { accentBootScript } from "@/lib/data/institution";
 import { DataProvider } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
+import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -45,6 +45,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
+        {/* Фон с первого кадра — как у системной заставки, без белой вспышки */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `html,body{background:${APP_BACKGROUND}}`,
+          }}
+        />
         <script dangerouslySetInnerHTML={{ __html: accentBootScript() }} />
         {/* Заставка мобилки: решение до первой отрисовки (MobileIntro) */}
         <script dangerouslySetInnerHTML={{ __html: introBootScript() }} />

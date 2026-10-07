@@ -81,15 +81,24 @@ export const IOS_STARTUP_IMAGES: { url: string; media: string }[] =
 /** Ключ sessionStorage: заставка «Blvck.App» уже была в этой сессии. */
 export const INTRO_SEEN_KEY = "blk:intro-seen";
 
+/** html-атрибут: заставку играем (решение introBootScript). */
+export const INTRO_PLAY_ATTR = "data-blk-intro";
+/** html-атрибут: первый кадр показан — анимации заставки идут. */
+export const INTRO_GO_ATTR = "data-blk-intro-go";
+
 /**
  * До первой отрисовки (в <head>): играть ли заставку мобилки. Только первая
  * загрузка документа за сессию и только если это сам кабинет — открыли
  * /login (холодный старт без входа), отметку /m/attend или перезагрузили —
- * уже не играем. Решение — html[data-blk-intro="play"], без него
- * заставка скрыта CSS (globals.css): не мелькает при переходах.
+ * уже не играем. Решение — html[INTRO_PLAY_ATTR], без него заставка скрыта
+ * (стили в components/ui/mobile-intro.tsx): не мелькает при переходах.
+ * Через два кадра — INTRO_GO_ATTR: анимации стартуют, когда страница уже
+ * на экране, а не под системной заставкой, и не ждут JS-бандла.
  */
 export function introBootScript() {
   const homes = JSON.stringify([STUDENT_MOBILE_HOME, TEACHER_MOBILE_HOME]);
   const key = JSON.stringify(INTRO_SEEN_KEY);
-  return `try{var s=sessionStorage;if(!s.getItem(${key})){s.setItem(${key},"1");if(${homes}.indexOf(location.pathname)>=0)document.documentElement.setAttribute("data-blk-intro","play")}}catch(e){}`;
+  const play = JSON.stringify(INTRO_PLAY_ATTR);
+  const go = JSON.stringify(INTRO_GO_ATTR);
+  return `try{var s=sessionStorage,d=document.documentElement;if(!s.getItem(${key})){s.setItem(${key},"1");if(${homes}.indexOf(location.pathname)>=0){d.setAttribute(${play},"");requestAnimationFrame(function(){requestAnimationFrame(function(){d.setAttribute(${go},"")})})}}}catch(e){}`;
 }
