@@ -64,7 +64,10 @@ export function IdCard({ large = false }: { large?: boolean }) {
                 className="border-l border-blk-border pl-2"
               />
             </div>
-            <span className="text-[10px] tracking-wider text-blk-muted uppercase">
+            {/* large — билет в мобилке: текст не меньше 14px */}
+            <span
+              className={`shrink-0 text-blk-muted uppercase ${large ? "text-sm" : "text-[10px] tracking-wider"}`}
+            >
               Student ID
             </span>
           </div>
@@ -73,10 +76,14 @@ export function IdCard({ large = false }: { large?: boolean }) {
           >
             {student.name}
           </div>
-          <div className="font-mono text-[11px] text-blk-accent">
+          <div
+            className={`font-mono text-blk-accent ${large ? "text-sm" : "text-[11px]"}`}
+          >
             {student.id}
           </div>
-          <div className="mt-1 text-[10px] text-blk-muted">
+          <div
+            className={`mt-1 text-blk-muted ${large ? "text-sm" : "text-[10px]"}`}
+          >
             Действителен до {STUDENT_CARD_VALID_UNTIL}
           </div>
         </div>

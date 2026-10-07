@@ -82,10 +82,10 @@ function SubjectHero({ result }: { result: SubjectResult }) {
           <h2 className="text-xl leading-tight font-semibold tracking-tight">
             {result.subject}
           </h2>
-          <p className="mt-1 truncate text-xs text-blk-muted">
+          <p className="mt-1 truncate text-sm text-blk-muted">
             {result.teacher} · {result.credits} кр.
           </p>
-          <p className="mt-3 text-[11px] text-blk-muted">
+          <p className="mt-3 text-sm text-blk-muted">
             {result.final !== null
               ? "Итог по дисциплине"
               : value !== null
@@ -126,7 +126,7 @@ function SubjectHero({ result }: { result: SubjectResult }) {
               {value ?? "—"}
             </span>
             <span
-              className={`mt-1 text-[10px] ${l ? "font-semibold text-blk-accent" : "text-blk-muted"}`}
+              className={`mt-1 text-sm ${l ? "font-semibold text-blk-accent" : "text-blk-muted"}`}
             >
               {l ?? (value !== null ? "текущий" : "нет баллов")}
             </span>
@@ -180,7 +180,7 @@ function SemesterPath({ result }: { result: SubjectResult }) {
                 />
               )}
               <span
-                className={`relative flex size-9 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+                className={`relative flex size-9 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
                   done
                     ? s.key === "final"
                       ? "bg-blk-accent text-[#1a1014]"
@@ -193,11 +193,11 @@ function SemesterPath({ result }: { result: SubjectResult }) {
                 {done ? s.value : active ? <span>•</span> : i + 1}
               </span>
               <span
-                className={`mt-1.5 text-[11px] ${active ? "font-medium text-blk-text" : done ? "text-[#c9c9cf]" : "text-blk-muted"}`}
+                className={`mt-1.5 text-sm ${active ? "font-medium text-blk-text" : done ? "text-[#c9c9cf]" : "text-blk-muted"}`}
               >
                 {s.label}
               </span>
-              <span className="text-[10px] text-blk-muted">
+              <span className="text-sm text-blk-muted">
                 {done && s.key === "final" ? (
                   <span className="font-semibold text-blk-accent">
                     {letter(s.value!).letter}
@@ -284,7 +284,7 @@ function Insight({ result }: { result: SubjectResult }) {
       <Lightbulb className="mt-0.5 size-5 shrink-0 text-blk-accent" />
       <div className="min-w-0 text-sm text-[#e4e4e9]">
         <p>{text}</p>
-        <p className="mt-1 text-[11px] text-blk-muted">{finalFormulaLabel()}</p>
+        <p className="mt-1 text-sm text-blk-muted">{finalFormulaLabel()}</p>
       </div>
     </section>
   );
@@ -293,8 +293,8 @@ function Insight({ result }: { result: SubjectResult }) {
 // ─── Динамика ──────────────────────────────────────────────────────────────
 
 const W = 320;
-const H = 140;
-const PAD = { l: 26, r: 8, t: 10, b: 20 };
+const H = 150;
+const PAD = { l: 32, r: 8, t: 10, b: 26 };
 /** Меньше — вместо графика плашка: несколько точек ничего не говорят о динамике. */
 const MIN_CHART_POINTS = 5;
 /** Минимальный шаг между оценками по X: значки (до 12 px) не налезают друг на друга. */
@@ -388,7 +388,7 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
     <section className="rounded-2xl bg-blk-card p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">Динамика</h3>
-        <div className="flex gap-2.5 text-[10px] text-blk-muted">
+        <div className="flex gap-2.5 text-sm text-blk-muted">
           {(["lesson", "assignment", "test"] as const).map((k) => (
             <span key={k} className="flex items-center gap-1">
               <svg viewBox="0 0 12 12" className="size-3">
@@ -403,8 +403,8 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
       {n < MIN_CHART_POINTS ? (
         <div className="mt-3 flex flex-col items-center gap-1 rounded-xl bg-[#17171b] px-3 py-6 text-center">
           <ChartLine className="size-5 text-blk-muted" />
-          <p className="text-xs text-[#c9c9cf]">Пока мало оценок для графика</p>
-          <p className="text-[11px] text-blk-muted">
+          <p className="text-sm text-[#c9c9cf]">Пока мало оценок для графика</p>
+          <p className="text-sm text-blk-muted">
             {n === 0
               ? `График появится после ${MIN_CHART_POINTS}-й оценки`
               : `Оценок: ${n} из ${MIN_CHART_POINTS} — график появится после ${MIN_CHART_POINTS}-й`}
@@ -412,7 +412,7 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
         </div>
       ) : (
         <div className="mt-2">
-          <p className="h-4 truncate text-[11px] text-[#c9c9cf]">
+          <p className="h-5 truncate text-sm text-[#c9c9cf]">
             {selected
               ? `${pickedIndex + 1}-я · ${formatShortDate(selected.date)} · ${SCORE_KIND_LABEL[selected.kind]} · ${selected.title} — ${selected.score}`
               : "Нажмите на точку — покажем балл и дату"}
@@ -441,9 +441,9 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
                   />
                   <text
                     x={PAD.l - 6}
-                    y={y(v) + 3}
+                    y={y(v) + 5}
                     textAnchor="end"
-                    className="fill-blk-muted text-[9px]"
+                    className="fill-blk-muted text-sm"
                   >
                     {v}
                   </text>
@@ -462,9 +462,9 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
               {firstCount > 0 && (
                 <text
                   x={(PAD.l + midX) / 2}
-                  y={H - 6}
+                  y={H - 7}
                   textAnchor="middle"
-                  className="fill-blk-muted text-[9px]"
+                  className="fill-blk-muted text-sm"
                 >
                   1-я половина
                 </text>
@@ -472,9 +472,9 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
               {firstCount < n && (
                 <text
                   x={(midX + width - PAD.r) / 2}
-                  y={H - 6}
+                  y={H - 7}
                   textAnchor="middle"
-                  className="fill-blk-muted text-[9px]"
+                  className="fill-blk-muted text-sm"
                 >
                   2-я половина
                 </text>
@@ -512,7 +512,7 @@ function Dynamics({ items }: { items: ScoreItem[] }) {
               })}
             </svg>
           </div>
-          <p className="text-[10px] text-blk-muted">
+          <p className="text-sm text-blk-muted">
             Точки — оценки по порядку, линия — текущий средний балл
           </p>
         </div>
@@ -549,7 +549,7 @@ function HalfTile({
   const delta = value !== null && prev !== null ? value - prev : null;
   return (
     <div className="rounded-xl bg-[#17171b] px-3 py-2.5">
-      <div className="text-[10px] text-blk-muted">
+      <div className="text-sm text-blk-muted">
         {label} · нед. {weeks[0]}–{weeks[1]}
       </div>
       <div className="mt-0.5 flex items-baseline gap-2">
@@ -558,7 +558,7 @@ function HalfTile({
         </span>
         {delta !== null && delta !== 0 && (
           <span
-            className={`flex items-center gap-0.5 text-[11px] tabular-nums ${delta > 0 ? "text-emerald-300" : "text-[#ff8fae]"}`}
+            className={`flex items-center gap-0.5 text-sm tabular-nums ${delta > 0 ? "text-emerald-300" : "text-[#ff8fae]"}`}
           >
             {delta > 0 ? (
               <TrendingUp className="size-3" />
@@ -569,7 +569,7 @@ function HalfTile({
           </span>
         )}
       </div>
-      <div className="text-[10px] text-blk-muted">средний текущий</div>
+      <div className="text-sm text-blk-muted">средний текущий</div>
     </div>
   );
 }
@@ -628,7 +628,7 @@ function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
       )}
       {groups.map((g) => (
         <div key={g.label} className="flex flex-col gap-1.5">
-          <div className="px-1 pt-1 text-[11px] font-medium tracking-wide text-blk-muted uppercase">
+          <div className="px-1 pt-1 text-sm font-medium tracking-wide text-blk-muted uppercase">
             {g.label}
           </div>
           {g.items.map((it) => {
@@ -647,7 +647,7 @@ function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
                   <span className="block truncate text-sm text-[#e4e4e9]">
                     {it.title}
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-blk-muted">
+                  <span className="flex items-center gap-1.5 text-sm text-blk-muted">
                     {SCORE_KIND_LABEL[it.kind]} · {formatShortDate(it.date)}
                     {it.comment && (
                       <MessageSquareText
@@ -673,7 +673,7 @@ function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-base font-medium">{open.title}</div>
-                <div className="mt-0.5 text-xs text-blk-muted">
+                <div className="mt-0.5 text-sm text-blk-muted">
                   {parseIsoDate(open.date).toLocaleDateString("ru-RU", {
                     weekday: "long",
                     day: "numeric",
@@ -685,7 +685,7 @@ function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
                 <div className="text-3xl leading-none font-bold tabular-nums">
                   {open.score}
                 </div>
-                <div className="mt-1 text-xs font-semibold text-blk-accent">
+                <div className="mt-1 text-sm font-semibold text-blk-accent">
                   {letter(open.score).letter}
                 </div>
               </div>
@@ -696,7 +696,7 @@ function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
               </div>
             )}
             <div>
-              <div className="text-xs font-medium text-[#c9c9cf]">
+              <div className="text-sm font-medium text-[#c9c9cf]">
                 Комментарий преподавателя
               </div>
               <p

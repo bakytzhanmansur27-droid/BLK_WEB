@@ -93,7 +93,7 @@ export function HomeScreen({
           <div className="relative">
             <div className="flex items-center justify-between">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ${
                   next.live
                     ? "bg-blk-accent/15 text-blk-accent"
                     : "bg-[#1f1f24] text-[#c9c9cf]"
@@ -104,7 +104,7 @@ export function HomeScreen({
                 )}
                 {next.live ? "Идёт сейчас" : "Следующая пара"}
               </span>
-              <span className="text-xs text-blk-muted">
+              <span className="text-sm text-blk-muted">
                 {dayLabel(next.daysAhead, next.lesson.day)} · {next.lesson.type}
               </span>
             </div>
@@ -113,7 +113,7 @@ export function HomeScreen({
             </h2>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="rounded-2xl bg-[#0f0f12]/70 px-3.5 py-3">
-                <div className="flex items-center gap-1 text-[11px] text-blk-muted">
+                <div className="flex items-center gap-1 text-sm text-blk-muted">
                   <MapPin className="size-3" />
                   Кабинет
                 </div>
@@ -122,7 +122,7 @@ export function HomeScreen({
                 </div>
               </div>
               <div className="rounded-2xl bg-[#0f0f12]/70 px-3.5 py-3">
-                <div className="flex items-center gap-1 text-[11px] text-blk-muted">
+                <div className="flex items-center gap-1 text-sm text-blk-muted">
                   <Clock className="size-3" />
                   {next.lesson.slot + 1} пара
                 </div>
@@ -171,7 +171,7 @@ export function HomeScreen({
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{urgent.title}</div>
             <div
-              className={`truncate text-xs ${isOverdue(urgent, now) ? "text-[#ff8fae]" : "text-blk-muted"}`}
+              className={`truncate text-sm ${isOverdue(urgent, now) ? "text-[#ff8fae]" : "text-blk-muted"}`}
             >
               {urgent.subject} · {timeLeft(urgent.deadlineAt, now)}
             </div>
@@ -184,7 +184,7 @@ export function HomeScreen({
       {session.test && (
         <section className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[11px] font-medium text-blk-accent">
+            <div className="truncate text-sm font-medium text-blk-accent">
               {session.status === "finished"
                 ? "Тест завершён"
                 : "Активный тест"}{" "}
@@ -200,13 +200,13 @@ export function HomeScreen({
               className="shrink-0 rounded-xl bg-[#0f0f12]/70 px-2.5 py-1.5 text-sm font-semibold tabular-nums"
             >
               {session.result.score}
-              <span className="text-xs font-normal text-blk-muted">/100</span>
+              <span className="text-sm font-normal text-blk-muted">/100</span>
             </span>
           ) : (
             <button
               type="button"
               onClick={onTest}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blk-accent/15 px-3 py-2 text-xs font-semibold text-blk-accent active:scale-[0.98]"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blk-accent/15 px-3 py-2 text-sm font-semibold text-blk-accent active:scale-[0.98]"
             >
               {session.status === "running" ? (
                 <>
@@ -265,7 +265,7 @@ function UpcomingLessons({
     <section>
       <div className="flex items-baseline justify-between px-1">
         <h3 className="text-sm font-medium">Ближайшие пары</h3>
-        {day && <span className="text-xs text-blk-muted">{day.label}</span>}
+        {day && <span className="text-sm text-blk-muted">{day.label}</span>}
       </div>
       <div className="mt-2 flex flex-col gap-2">
         {!now && <div className="h-16 animate-pulse rounded-2xl bg-blk-card" />}
@@ -287,7 +287,7 @@ function UpcomingLessons({
                 >
                   {slots()[l.slot].start}
                 </div>
-                <div className="text-[10px] text-blk-muted">
+                <div className="text-sm text-blk-muted">
                   {slots()[l.slot].end}
                 </div>
               </div>
@@ -300,12 +300,12 @@ function UpcomingLessons({
                     {l.subject}
                   </span>
                 </div>
-                <div className="truncate text-xs text-blk-muted">
+                <div className="truncate text-sm text-blk-muted">
                   {l.type} · {formatRoom(l.room)} · {l.teacher}
                 </div>
               </div>
               {live && (
-                <span className="shrink-0 rounded-full bg-blk-accent/15 px-2 py-0.5 text-[10px] font-medium text-blk-accent">
+                <span className="shrink-0 rounded-full bg-blk-accent/15 px-2 py-0.5 text-sm font-medium text-blk-accent">
                   Сейчас
                 </span>
               )}
@@ -320,7 +320,7 @@ function UpcomingLessons({
         <button
           type="button"
           onClick={onSchedule}
-          className="flex items-center justify-center gap-1 py-1.5 text-xs text-blk-accent"
+          className="flex items-center justify-center gap-1 py-1.5 text-sm text-blk-accent"
         >
           Всё расписание
           <ArrowRight className="size-3.5" />
@@ -358,7 +358,7 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
             >
               <span className="text-sm font-semibold">{d.short}</span>
               <span
-                className={`text-[10px] ${active ? "text-[#1a1014]/70" : "text-blk-muted"}`}
+                className={`text-sm ${active ? "text-[#1a1014]/70" : "text-blk-muted"}`}
               >
                 {weekLessons.filter((l) => l.day === i).length} пар.
               </span>
@@ -389,17 +389,17 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
               <div className="text-sm font-semibold tabular-nums">
                 {slots()[l.slot].start}
               </div>
-              <div className="text-[11px] text-blk-muted tabular-nums">
+              <div className="text-sm text-blk-muted tabular-nums">
                 {slots()[l.slot].end}
               </div>
             </div>
             <div className="min-w-0 flex-1 border-l border-blk-border pl-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-blk-muted">
+              <div className="flex items-center gap-1.5 text-sm text-blk-muted">
                 <span className={`size-1.5 rounded-full ${typeDot[l.type]}`} />
                 {l.type}
               </div>
               <div className="mt-0.5 text-sm font-medium">{l.subject}</div>
-              <div className="mt-1 text-xs text-blk-muted">
+              <div className="mt-1 text-sm text-blk-muted">
                 {formatRoom(l.room)} · {l.teacher}
               </div>
             </div>
@@ -443,11 +443,11 @@ export function ProfileScreen({
           <div className="truncate text-sm font-medium">
             {profile?.nickname ?? student.name}
           </div>
-          <div className="truncate text-xs text-blk-muted">
+          <div className="truncate text-sm text-blk-muted">
             {profile?.nickname ? student.name : "Фото и ник"}
           </div>
         </div>
-        <span className="flex items-center gap-1 text-xs text-blk-accent">
+        <span className="flex items-center gap-1 text-sm text-blk-accent">
           <Pencil className="size-3.5" />
           Изменить
         </span>
@@ -474,13 +474,13 @@ export function ProfileScreen({
             className="rounded-2xl bg-blk-card px-3 py-3 text-center active:bg-[#17171b]"
           >
             <div className="text-lg font-semibold">{s.value}</div>
-            <div className="text-[10px] text-blk-muted">{s.label}</div>
+            <div className="text-sm text-blk-muted">{s.label}</div>
           </button>
         ))}
       </div>
 
       {gpa === null && (
-        <p className="-mt-2 px-1 text-center text-[11px] text-blk-muted">
+        <p className="-mt-2 px-1 text-center text-sm text-blk-muted">
           GPA {GPA_PENDING}
         </p>
       )}
@@ -498,7 +498,7 @@ export function ProfileScreen({
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="rounded-2xl bg-blk-card px-4 py-3 text-xs text-blk-muted">
+        <div className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
           {student.email} · {program}
         </div>
         <Link

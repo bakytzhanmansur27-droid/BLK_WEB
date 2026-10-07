@@ -33,7 +33,7 @@ export function AttachedFiles({
               <div className={`truncate ${compact ? "text-xs" : "text-sm"}`}>
                 {f.name}
               </div>
-              <div className="text-[11px] text-blk-muted">
+              <div className="text-xs text-blk-muted">
                 ТЗ · {formatSize(f.size)}
               </div>
             </div>

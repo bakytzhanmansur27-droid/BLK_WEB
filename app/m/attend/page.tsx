@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { ATTEND_CLAIM_COOKIE } from "@/lib/data/attendance";
 import { RoleGate } from "@/components/role-gate";
@@ -6,11 +6,6 @@ import { AttendView } from "@/components/student-mobile/attend-view";
 
 export const metadata: Metadata = {
   title: "Отметка посещаемости",
-};
-
-export const viewport: Viewport = {
-  themeColor: "#0a0a0c",
-  viewportFit: "cover",
 };
 
 /**

@@ -19,7 +19,7 @@ export function AttendSuccess({ result }: { result: QrMarkResult }) {
         {formatClock(result.markedAt)}
       </p>
       {late && (
-        <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-medium text-amber-300">
+        <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-sm font-medium text-amber-300">
           <Clock className="size-3.5" />
           Опоздание — больше 15 минут от начала пары
         </span>

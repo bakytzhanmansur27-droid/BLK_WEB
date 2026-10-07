@@ -102,7 +102,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex flex-1 flex-col items-center gap-1 py-2 text-[10px] transition-colors ${
+      className={`relative flex flex-1 flex-col items-center gap-1 py-2 text-sm transition-colors ${
         active ? "text-blk-accent" : "text-blk-muted"
       }`}
     >
@@ -110,7 +110,7 @@ function NavButton({
       {label}
       {badge ? (
         <span
-          className={`absolute top-1 left-1/2 ml-2 min-w-4 rounded-full px-1 text-[9px] leading-4 font-semibold ${
+          className={`absolute top-0.5 left-1/2 ml-2 min-w-5 rounded-full px-1.5 text-sm leading-5 font-semibold ${
             danger ? "bg-[#ff5c8a] text-white" : "bg-blk-accent text-[#1a1014]"
           }`}
         >
@@ -193,7 +193,7 @@ function MobileShell() {
             <div className="truncate text-base font-semibold">
               Привет, {profile?.nickname ?? firstName}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-blk-muted">
+            <div className="flex items-center gap-1.5 text-sm text-blk-muted">
               {student.group} · {student.course} курс ·
               <span
                 className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
@@ -218,13 +218,11 @@ function MobileShell() {
             <span className="text-base leading-none font-bold text-blk-accent">
               {gpa === null ? "—" : gpa.toFixed(2)}
             </span>
-            <span className="mt-0.5 text-[9px] text-blk-muted uppercase">
-              GPA
-            </span>
+            <span className="mt-0.5 text-sm text-blk-muted uppercase">GPA</span>
           </button>
         </div>
         {!online && (
-          <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[11px] text-amber-200">
+          <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
             Нет соединения — показаны последние сохраненные данные
           </div>
         )}

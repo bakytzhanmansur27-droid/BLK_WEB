@@ -65,7 +65,7 @@ export function MobileTest({
                     {i + 1}. {q.text}
                   </div>
                   {ok === false && (
-                    <div className="mt-1 text-xs text-emerald-300">
+                    <div className="mt-1 text-sm text-emerald-300">
                       {correctText(session, q)}
                     </div>
                   )}
@@ -108,7 +108,7 @@ export function MobileTest({
           <ChevronDown className="size-5" />
         </button>
         <div className="text-center">
-          <div className="text-xs text-blk-muted">{test.subject}</div>
+          <div className="text-sm text-blk-muted">{test.subject}</div>
           <div className="text-sm font-medium">
             {current + 1} / {total}
           </div>

@@ -59,7 +59,7 @@ export function AttendView({
           <>
             <AttendError message={state.message} />
             {state.message === QR_ERRORS.expired && (
-              <p className="mt-3 max-w-xs text-center text-xs text-blk-muted">
+              <p className="mt-3 max-w-xs text-center text-sm text-blk-muted">
                 Код на экране меняется каждые {QR_ROTATE_SEC} секунд — наведите
                 камеру ещё раз или откройте сканер в приложении
               </p>

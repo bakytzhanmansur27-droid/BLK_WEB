@@ -52,11 +52,11 @@ export function GradesScreen({
           <div className="text-4xl leading-none font-bold tabular-nums text-blk-accent">
             {gpa === null ? "—" : gpa.toFixed(2)}
           </div>
-          <div className="mt-1 text-[10px] text-blk-muted uppercase">GPA</div>
+          <div className="mt-1 text-sm text-blk-muted uppercase">GPA</div>
         </div>
         <div className="min-w-0 flex-1 text-sm">
           {gpa === null ? (
-            <span className="text-xs text-blk-muted">GPA {GPA_PENDING}</span>
+            <span className="text-sm text-blk-muted">GPA {GPA_PENDING}</span>
           ) : standing ? (
             <span
               className={`flex items-center gap-1.5 font-medium ${
@@ -73,14 +73,14 @@ export function GradesScreen({
           ) : (
             <span className="text-[#c9c9cf]">Без статуса</span>
           )}
-          <div className="mt-0.5 text-xs text-blk-muted">
+          <div className="mt-0.5 text-sm text-blk-muted">
             {credits} кредитов · {results.length} предметов
           </div>
         </div>
         <button
           type="button"
           onClick={onCalculator}
-          className="flex shrink-0 flex-col items-center gap-1 rounded-xl bg-[#0f0f12]/70 px-3 py-2 text-[11px] text-blk-accent"
+          className="flex shrink-0 flex-col items-center gap-1 rounded-xl bg-[#0f0f12]/70 px-3 py-2 text-sm text-blk-accent"
         >
           <Calculator className="size-5" />
           Калькулятор
@@ -99,7 +99,7 @@ export function GradesScreen({
                 <span className="block truncate text-[#e4e4e9]">
                   {g.subject}
                 </span>
-                <span className="block truncate text-[11px] text-blk-muted">
+                <span className="block truncate text-sm text-blk-muted">
                   РК1 {g.rk1 ?? "—"} · РК2 {g.rk2 ?? "—"} · экзамен{" "}
                   {g.exam ?? "—"}
                 </span>

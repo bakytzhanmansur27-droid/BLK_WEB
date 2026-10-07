@@ -32,7 +32,7 @@ body {
  * На телефонах и планшетах (узкий экран или сенсорный ввод) все поля ввода —
  * не меньше 16px. Правило вне @layer, поэтому сильнее утилит Tailwind
  * (text-xs/text-sm на полях). Масштабирование страницы не запрещаем
- * (никаких maximum-scale / user-scalable=no).
+ * (maximum-scale / user-scalable=no — только в мобилке /m, app/m/layout.tsx).
  */
 @media (max-width: 767px), (pointer: coarse) {
   input:not(
@@ -52,6 +52,30 @@ body {
   [contenteditable]:not([contenteditable="false"]) {
     font-size: 16px;
   }
+}
+
+/*
+ * Мобилка /m (app/m/layout.tsx, [data-blk-mobile]) — как приложение:
+ * pan-x pan-y оставляет прокрутку и свайпы, но запрещает pinch и двойной тап.
+ * На каждом элементе, а не только на корне: внутренний скролл-контейнер
+ * (чипы, график) иначе снова разрешил бы зум. В @layer base — touch-none
+ * и другие утилиты сильнее. Gesture-события iOS гасит ZoomLock.
+ */
+@layer base {
+  html:has([data-blk-mobile]),
+  html:has([data-blk-mobile]) * {
+    touch-action: pan-x pan-y;
+  }
+}
+
+/*
+ * Без зума текст в мобилке — не меньше 14px. В components/student-mobile
+ * мельче text-sm не пишем; text-xs общих компонентов (модалки, материалы,
+ * итоги по предмету) здесь становится 14px.
+ */
+html:has([data-blk-mobile]) {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: calc(1.25 / 0.875);
 }
 
 /* Welcome splash (страница входа) */

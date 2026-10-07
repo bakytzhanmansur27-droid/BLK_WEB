@@ -27,7 +27,7 @@ export function SubjectScore({ result }: { result: SubjectResult }) {
         title="Текущий средний балл за занятия, задания и тесты"
       >
         <span className="font-semibold">{result.current}</span>
-        <span className="block text-[10px] leading-tight text-blk-muted">
+        <span className="block text-xs leading-tight text-blk-muted">
           текущий средний
         </span>
       </span>

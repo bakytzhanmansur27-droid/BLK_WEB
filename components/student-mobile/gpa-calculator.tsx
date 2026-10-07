@@ -92,11 +92,11 @@ export function GpaCalculator() {
 
       {mode === "forecast" ? (
         <section className="rounded-2xl border border-blk-accent/30 bg-blk-accent/10 p-4 text-center">
-          <div className="text-xs text-blk-muted">Прогноз GPA за семестр</div>
+          <div className="text-sm text-blk-muted">Прогноз GPA за семестр</div>
           <div className="mt-1 text-4xl font-bold tabular-nums">
             {gpa === null ? "—" : gpa.toFixed(2)}
           </div>
-          <div className="mt-1 text-xs text-blk-muted">
+          <div className="mt-1 text-sm text-blk-muted">
             {complete.length
               ? `по ${complete.length} из ${rows.length} предметов`
               : "Введите недостающие оценки — появится прогноз"}
@@ -104,7 +104,7 @@ export function GpaCalculator() {
         </section>
       ) : (
         <section className="rounded-2xl bg-blk-card p-4">
-          <div className="text-xs text-blk-muted">
+          <div className="text-sm text-blk-muted">
             Хочу получить по предмету букву
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -124,7 +124,7 @@ export function GpaCalculator() {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[11px] text-blk-muted">
+          <p className="mt-2 text-sm text-blk-muted">
             Ниже — минимум на экзамене при ваших РК1 и РК2.
           </p>
         </section>
@@ -152,7 +152,7 @@ export function GpaCalculator() {
                       </span>
                     </>
                   ) : (
-                    <span className="text-xs text-blk-muted">
+                    <span className="text-sm text-blk-muted">
                       {r.credits} кр.
                     </span>
                   )}
@@ -162,7 +162,7 @@ export function GpaCalculator() {
                 {GRADE_PARTS.map((p) => {
                   const real = r[p];
                   return (
-                    <label key={p} className="text-[10px] text-blk-muted">
+                    <label key={p} className="text-sm text-blk-muted">
                       {GRADE_PART_LABEL[p]}
                       {real !== null ? (
                         <span
@@ -188,7 +188,7 @@ export function GpaCalculator() {
                 })}
               </div>
               {mode === "goal" && (
-                <p className="mt-2 text-xs">
+                <p className="mt-2 text-sm">
                   {r.exam !== null ? (
                     <span className="text-blk-muted">
                       Итог уже выставлен{l ? `: ${l.letter}` : ""}
@@ -214,7 +214,7 @@ export function GpaCalculator() {
           );
         })}
       </ul>
-      <p className="px-1 text-center text-[11px] text-blk-muted">
+      <p className="px-1 text-center text-sm text-blk-muted">
         Расчёт только на этом экране — в ведомость ничего не сохраняется.{" "}
         {finalFormulaLabel()}.
       </p>

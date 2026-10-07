@@ -38,7 +38,7 @@ function Group({
 }) {
   return (
     <section>
-      <h3 className="flex items-center gap-1.5 px-1 text-xs font-medium text-blk-muted">
+      <h3 className="flex items-center gap-1.5 px-1 text-sm font-medium text-blk-muted">
         <Icon className="size-3.5" />
         {title}
       </h3>
@@ -135,7 +135,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
           className={fieldClass}
         />
       ))}
-      {error && <p className="text-xs text-[#ff8fae]">{error}</p>}
+      {error && <p className="text-sm text-[#ff8fae]">{error}</p>}
       <button
         type="submit"
         disabled={!ready || saving}
@@ -229,7 +229,7 @@ export function SettingsScreen() {
           >
             Русский
             {settings.language === "ru" && (
-              <span className="text-xs text-blk-accent">выбран</span>
+              <span className="text-sm text-blk-accent">выбран</span>
             )}
           </button>
           <div
@@ -237,7 +237,7 @@ export function SettingsScreen() {
             className="flex w-full items-center justify-between border-t border-blk-border px-4 py-3 text-sm text-blk-muted"
           >
             Қазақша
-            <span className="rounded-full bg-[#26262c] px-2 py-0.5 text-[10px]">
+            <span className="rounded-full bg-[#26262c] px-2 py-0.5 text-sm">
               скоро
             </span>
           </div>

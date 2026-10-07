@@ -157,7 +157,7 @@ function AvatarCropper({
               }
             />
           </div>
-          <label className="flex w-full items-center gap-3 text-xs text-blk-muted">
+          <label className="flex w-full items-center gap-3 text-sm text-blk-muted">
             Масштаб
             <input
               type="range"
@@ -171,7 +171,7 @@ function AvatarCropper({
               className="flex-1 accent-blk-accent"
             />
           </label>
-          <p className="text-xs text-blk-muted">
+          <p className="text-sm text-blk-muted">
             Перетащите фото, чтобы выбрать, что попадёт в круг
           </p>
         </div>
@@ -287,7 +287,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
             e.target.value = "";
           }}
         />
-        <p className="text-center text-[11px] text-blk-muted">
+        <p className="text-center text-sm text-blk-muted">
           Фото видят преподаватели в журнале и при отметке по QR
         </p>
       </section>
@@ -296,7 +296,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
         <label className="text-sm font-medium" htmlFor="nickname">
           Ник
         </label>
-        <p className="mt-0.5 text-xs text-blk-muted">
+        <p className="mt-0.5 text-sm text-blk-muted">
           Только для приветствия «Привет, …». В журналах, ведомостях и
           студенческом билете остаётся ФИО: {student.name}
         </p>
@@ -309,7 +309,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
           aria-invalid={Boolean(error)}
           className={`${fieldClass} mt-3 ${error ? "border-[#ff5c8a]/60" : ""}`}
         />
-        <div className="mt-1.5 flex justify-between text-[11px]">
+        <div className="mt-1.5 flex justify-between text-sm">
           <span className={error ? "text-[#ff8fae]" : "text-blk-muted"}>
             {error ?? "2–20 символов, без ссылок. Пусто — имя из ФИО"}
           </span>

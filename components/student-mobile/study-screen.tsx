@@ -66,20 +66,20 @@ const anchor = (id: string) => `study-${id}`;
 function StatusChip({ a }: { a: Assignment }) {
   if (a.status === "Оценено")
     return (
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+      <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-sm font-medium text-emerald-300">
         <CircleCheck className="size-3" />
         Проверено · {a.grade}/{a.maxScore}
       </span>
     );
   if (a.status === "На проверке")
     return (
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+      <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-sm font-medium text-amber-300">
         <Hourglass className="size-3" />
         Сдано
       </span>
     );
   return (
-    <span className="shrink-0 rounded-full bg-[#26262c] px-2 py-0.5 text-[11px] text-[#c9c9cf]">
+    <span className="shrink-0 rounded-full bg-[#26262c] px-2 py-0.5 text-sm text-[#c9c9cf]">
       Не сдано
     </span>
   );
@@ -117,7 +117,7 @@ function AssignmentItem({
             <StatusChip a={a} />
           </div>
           <div
-            className={`mt-1 flex items-center gap-1 text-xs ${overdue ? "text-[#ff8fae]" : "text-blk-muted"}`}
+            className={`mt-1 flex items-center gap-1 text-sm ${overdue ? "text-[#ff8fae]" : "text-blk-muted"}`}
           >
             <CalendarClock className="size-3.5" />
             до {a.deadline}
@@ -129,7 +129,7 @@ function AssignmentItem({
       </div>
 
       {a.description && (
-        <p className="mt-2 text-xs whitespace-pre-line text-[#c9c9cf]">
+        <p className="mt-2 text-sm whitespace-pre-line text-[#c9c9cf]">
           {a.description}
         </p>
       )}
@@ -137,13 +137,13 @@ function AssignmentItem({
       <AttachedFiles files={a.files} compact />
 
       {a.status === "Оценено" && a.feedback && (
-        <p className="mt-2 rounded-xl bg-[#17171b] px-3 py-2 text-xs text-[#c9c9cf]">
+        <p className="mt-2 rounded-xl bg-[#17171b] px-3 py-2 text-sm text-[#c9c9cf]">
           {a.feedback}
         </p>
       )}
 
       {a.status === "На проверке" && a.file && (
-        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-[#c9c9cf]">
+        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-[#c9c9cf]">
           <FileText className="size-3.5 shrink-0 text-blk-accent" />
           <span className="truncate">{a.file}</span>
         </div>
@@ -151,7 +151,7 @@ function AssignmentItem({
 
       {a.status === "Загрузка" && (
         <div className="mt-3">
-          <div className="flex justify-between text-xs text-[#c9c9cf]">
+          <div className="flex justify-between text-sm text-[#c9c9cf]">
             <span className="truncate">{a.file}</span>
             <span className="tabular-nums">{Math.round(a.progress ?? 0)}%</span>
           </div>
@@ -199,7 +199,7 @@ function AssignmentItem({
       )}
 
       {a.status === "Не сдано" && !beforeDeadline && now && (
-        <p className="mt-2 text-xs text-[#ff8fae]">
+        <p className="mt-2 text-sm text-[#ff8fae]">
           Срок сдачи прошёл — обратитесь к преподавателю
         </p>
       )}
@@ -216,7 +216,7 @@ function MaterialItem({ m }: { m: StudentMaterial }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm">{m.name}</div>
-        <div className="truncate text-[11px] text-blk-muted">
+        <div className="truncate text-sm text-blk-muted">
           <span className="text-blk-accent/90">{m.category}</span> ·{" "}
           {formatSize(m.size)} · {m.date}
         </div>
@@ -310,7 +310,7 @@ export function StudyScreen({
   return (
     <div className="flex flex-col gap-4">
       <section>
-        <h3 className="px-1 text-xs font-medium text-blk-muted">
+        <h3 className="px-1 text-sm font-medium text-blk-muted">
           Скоро сдавать
         </h3>
         <div className="mt-2 flex flex-col gap-2">
@@ -329,12 +329,12 @@ export function StudyScreen({
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{a.title}</div>
-                  <div className="truncate text-xs text-blk-muted">
+                  <div className="truncate text-sm text-blk-muted">
                     {a.subject}
                   </div>
                 </div>
                 <span
-                  className={`shrink-0 text-xs font-medium ${late ? "text-[#ff8fae]" : "text-blk-accent"}`}
+                  className={`shrink-0 text-sm font-medium ${late ? "text-[#ff8fae]" : "text-blk-accent"}`}
                 >
                   {now ? timeLeft(a.deadlineAt, now) : a.deadline}
                 </span>
@@ -360,7 +360,7 @@ export function StudyScreen({
             type="button"
             aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${
               filter === f.id
                 ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
                 : "border-blk-border text-[#c9c9cf]"
@@ -396,11 +396,11 @@ export function StudyScreen({
                 {subject}
               </span>
               {pending > 0 && (
-                <span className="rounded-full bg-blk-accent/15 px-2 py-0.5 text-[10px] font-medium text-blk-accent">
+                <span className="rounded-full bg-blk-accent/15 px-2 py-0.5 text-sm font-medium text-blk-accent">
                   не сдано {pending}
                 </span>
               )}
-              <span className="text-xs text-blk-muted tabular-nums">
+              <span className="text-sm text-blk-muted tabular-nums">
                 {list.length}
               </span>
             </button>

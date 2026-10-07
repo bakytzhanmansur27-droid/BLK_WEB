@@ -279,7 +279,7 @@ export function QrScanner({
       <div className="relative z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <div>
           <div className="text-sm font-medium">Сканер посещаемости</div>
-          <div className="text-xs text-blk-muted">
+          <div className="text-sm text-blk-muted">
             QR с экрана преподавателя
           </div>
         </div>
