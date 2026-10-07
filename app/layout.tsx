@@ -6,6 +6,7 @@ import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { accentBootScript } from "@/lib/data/institution";
 import { DataProvider } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,6 +30,8 @@ export const metadata: Metadata = {
     capable: true,
     title: "BLK.",
     statusBarStyle: "black-translucent",
+    // Стартовый экран — ровный фон приложения, дальше заставка MobileIntro
+    startupImage: IOS_STARTUP_IMAGES,
   },
   other: { "apple-mobile-web-app-capable": "yes" },
 };
@@ -43,6 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: accentBootScript() }} />
+        {/* Заставка мобилки: решение до первой отрисовки (MobileIntro) */}
+        <script dangerouslySetInnerHTML={{ __html: introBootScript() }} />
       </head>
       <body className="min-h-full flex flex-col">
         <DataProvider source={isSupabaseConfigured ? "supabase" : "local"}>

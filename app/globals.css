@@ -176,3 +176,124 @@ html:has([data-blk-mobile]) {
     animation: none;
   }
 }
+
+/*
+ * Заставка мобилки «Blvck.App» (components/ui/mobile-intro.tsx). Видна,
+ * только если introBootScript() (lib/pwa.ts) поставил html[data-blk-intro]:
+ * холодный старт, один раз за сессию. Буквы по одной (шаг 50 мс), точка —
+ * акцент со вспышкой; data-state="wait" — данные ещё грузятся, точка
+ * пульсирует; "leave" — надпись растворяется, приложение проявляется.
+ */
+.blk-intro {
+  display: none;
+  transition: opacity 380ms ease;
+}
+
+html[data-blk-intro="play"] .blk-intro {
+  display: flex;
+}
+
+.blk-intro[data-state="leave"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.blk-intro-word {
+  transition:
+    transform 380ms cubic-bezier(0.4, 0, 0.2, 1),
+    filter 380ms ease;
+}
+
+.blk-intro[data-state="leave"] .blk-intro-word {
+  transform: scale(1.06);
+  filter: blur(6px);
+}
+
+.blk-intro-letter {
+  display: inline-block;
+  opacity: 0;
+  animation: blk-intro-letter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 50ms);
+}
+
+.blk-intro-dot {
+  animation:
+    blk-intro-letter 300ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    blk-intro-flash 900ms ease-out both;
+  animation-delay: calc(var(--i) * 50ms), calc(var(--i) * 50ms + 120ms);
+}
+
+.blk-intro[data-state="wait"] .blk-intro-dot {
+  opacity: 1;
+  animation: blk-intro-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes blk-intro-letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes blk-intro-flash {
+  0% {
+    text-shadow: none;
+  }
+  30% {
+    text-shadow:
+      0 0 14px color-mix(in srgb, var(--color-blk-accent) 95%, transparent),
+      0 0 40px color-mix(in srgb, var(--color-blk-accent) 60%, transparent);
+  }
+  100% {
+    text-shadow: 0 0 10px
+      color-mix(in srgb, var(--color-blk-accent) 35%, transparent);
+  }
+}
+
+@keyframes blk-intro-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    text-shadow: 0 0 10px
+      color-mix(in srgb, var(--color-blk-accent) 35%, transparent);
+  }
+  50% {
+    opacity: 0.5;
+    text-shadow: 0 0 18px
+      color-mix(in srgb, var(--color-blk-accent) 60%, transparent);
+  }
+}
+
+@keyframes blk-intro-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Без движения: надпись целиком коротко проявляется и растворяется */
+@media (prefers-reduced-motion: reduce) {
+  .blk-intro-letter,
+  .blk-intro-dot,
+  .blk-intro[data-state="wait"] .blk-intro-dot {
+    animation: blk-intro-fade 240ms ease-out both;
+  }
+
+  .blk-intro,
+  .blk-intro-word {
+    transition: opacity 250ms ease;
+  }
+
+  .blk-intro[data-state="leave"] .blk-intro-word {
+    transform: none;
+    filter: none;
+  }
+}

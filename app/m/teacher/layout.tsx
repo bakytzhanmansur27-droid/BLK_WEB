@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { RoleGate } from "@/components/role-gate";
+import { MobileIntro } from "@/components/ui/mobile-intro";
 import { TEACHER_MANIFEST_PATH } from "@/lib/pwa";
 
 export const metadata: Metadata = {
@@ -10,5 +11,11 @@ export const metadata: Metadata = {
 
 /** Мобильный кабинет преподавателя: с Supabase — только вошедшему преподавателю. */
 export default function Layout({ children }: { children: ReactNode }) {
-  return <RoleGate role="teacher">{children}</RoleGate>;
+  return (
+    <>
+      {/* Холодный старт: «Blvck.App» поверх загрузки */}
+      <MobileIntro />
+      <RoleGate role="teacher">{children}</RoleGate>
+    </>
+  );
 }
