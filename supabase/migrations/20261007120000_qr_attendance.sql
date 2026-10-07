@@ -19,7 +19,6 @@
 
 create type public.attendance_status as enum ('present', 'late', 'absent', 'excused');
 create type public.attendance_method as enum ('qr', 'manual');
-
 -- Время начала пары по индексу слота — как SLOTS в lib/data/calendar.ts
 create function public.slot_start(p_slot smallint)
 returns time
