@@ -11,7 +11,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { formatClock, type QrMarkResult } from "@/lib/data";
 import { Avatar } from "@/components/ui/avatar";
 import { GPA_PENDING } from "@/components/student/subject-progress";
@@ -57,6 +57,23 @@ type Screen =
   | "subject"
   | ProfileSection;
 
+/** Экраны, которые открываются ссылкой /m/student#… (кнопки ответов Blink). */
+const HASH_SCREENS: Screen[] = ["schedule", "grades", "study"];
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function useHashScreen(): Screen | null {
+  const hash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash.slice(1),
+    () => "",
+  ) as Screen;
+  return HASH_SCREENS.includes(hash) ? hash : null;
+}
+
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["home", "grades", "study", "profile"];
 
@@ -97,7 +114,10 @@ function MobileShell() {
   const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const session = useTestSession();
-  const [screen, setScreen] = useState<Screen>("home");
+  // null — экран ещё не выбирали: из адреса (/m/student#grades), иначе главная
+  const [picked, setScreen] = useState<Screen | null>(null);
+  const hashScreen = useHashScreen();
+  const screen = picked ?? hashScreen ?? "home";
   const { assignments, submit } = useAssignments();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
@@ -119,6 +139,9 @@ function MobileShell() {
 
   function go(next: Screen) {
     setScreen(next);
+    // Экран из адреса (#grades) больше не нужен — без hash и перезагрузка ведёт на главную
+    if (window.location.hash)
+      window.history.replaceState(null, "", window.location.pathname);
     window.scrollTo({ top: 0 });
   }
 

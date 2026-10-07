@@ -12,6 +12,7 @@ import {
   LogOut,
   MapPin,
   Play,
+  Sparkles,
   Timer,
   User,
 } from "lucide-react";
@@ -37,6 +38,7 @@ import { IdCard } from "@/components/student/student-header";
 import { Avatar } from "@/components/ui/avatar";
 import { useMyProfile } from "./my-profile";
 import { timeLeft } from "./study-screen";
+import { BlinkMark } from "./blink-screen";
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import {
@@ -142,6 +144,21 @@ export function HomeScreen({
           </p>
         )}
       </section>
+
+      {/* Blink — ассистент: отдельный экран /m/student/blink */}
+      <Link
+        href="/m/student/blink"
+        className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3.5 active:scale-[0.99]"
+      >
+        <BlinkMark />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold">Спроси Blink</div>
+          <div className="truncate text-sm text-blk-muted">
+            Пары, оценки, дедлайны — одним вопросом
+          </div>
+        </div>
+        <Sparkles className="size-4 shrink-0 text-blk-accent" />
+      </Link>
 
       {/* Отметка после скана (сам сканер — в центре нижней навигации) */}
       {markedAt && (
