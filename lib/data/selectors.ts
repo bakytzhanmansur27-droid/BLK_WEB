@@ -295,6 +295,46 @@ export function findNextLesson<T extends Lesson>(
   return null;
 }
 
+/** «Ближайшие дни» для предупреждения админу — столько учебных дней (Пн–Сб). */
+export const SCHEDULE_LOOKAHEAD_DAYS = 3;
+
+export type ScheduleGap = {
+  group: string;
+  /** Активных студентов в группе */
+  students: number;
+  /** Ближайшая пара позже окна; null — в расписании группы пар нет */
+  next: NextLesson<Lesson> | null;
+};
+
+/**
+ * Группы с активными студентами, у которых нет ни одной пары в ближайшие
+ * `days` учебных дня (сегодня — только ещё не закончившиеся пары).
+ */
+export function groupsWithoutUpcomingLessons(
+  db: Database,
+  now: Date,
+  days = SCHEDULE_LOOKAHEAD_DAYS,
+): ScheduleGap[] {
+  const active = enrolledStudents(db).filter((s) => s.status === "Активен");
+  return db.groups
+    .flatMap((g) => {
+      const students = active.filter((s) => s.group === g.id).length;
+      if (students === 0) return [];
+      const next = findNextLesson(
+        db.lessons.filter((l) => l.group === g.id),
+        now,
+      );
+      if (next) {
+        let studyDays = 0;
+        for (let offset = 0; offset < next.daysAhead; offset++)
+          if (weekdayIndex(addDays(now, offset)) !== -1) studyDays++;
+        if (studyDays < days) return [];
+      }
+      return [{ group: g.id, students, next }];
+    })
+    .sort((a, b) => a.group.localeCompare(b.group, "ru"));
+}
+
 // ─── Посещаемость ──────────────────────────────────────────────────────────
 
 export function attendanceFor(db: Database, lessonId: string, date: string) {

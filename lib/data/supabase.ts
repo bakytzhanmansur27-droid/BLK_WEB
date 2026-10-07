@@ -33,6 +33,7 @@ import {
   type FileKind,
   type OnProgress,
 } from "./files";
+import type { QrMarkResult } from "./attendance";
 import { CURRENT_SEMESTER } from "./grading";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
@@ -312,6 +313,29 @@ async function run<T>(
 }
 
 const NOT_FOUND = "Запись не найдена или недостаточно прав";
+
+/** Ответ mark_attendance_qr / mark_attendance_code. */
+type QrMarkRow = {
+  subject: string;
+  group: string;
+  slot: number;
+  start: string;
+  status: AttendanceStatus;
+  marked_at: string;
+  already: boolean;
+};
+
+function toQrMarkResult(row: QrMarkRow): QrMarkResult {
+  return {
+    subject: row.subject,
+    group: row.group,
+    slot: row.slot,
+    start: row.start,
+    status: row.status,
+    markedAt: row.marked_at,
+    already: row.already,
+  };
+}
 
 export type SupabaseData = {
   store: {
@@ -1461,10 +1485,12 @@ export function createSupabaseData(
     },
 
     async getAttendanceToken(sessionId) {
-      const row = await run<{ token: string; expires_at: string }>(
-        client().rpc("attendance_token", { p_session_id: sessionId }),
-      );
-      return { token: row.token, expiresAt: row.expires_at };
+      const row = await run<{
+        token: string;
+        code: string;
+        expires_at: string;
+      }>(client().rpc("attendance_token", { p_session_id: sessionId }));
+      return { token: row.token, code: row.code, expiresAt: row.expires_at };
     },
 
     async closeAttendanceSession(sessionId) {
@@ -1483,30 +1509,24 @@ export function createSupabaseData(
     },
 
     async markAttendanceByQr(token, claim) {
-      const row = await run<{
-        subject: string;
-        group: string;
-        slot: number;
-        start: string;
-        status: AttendanceStatus;
-        marked_at: string;
-        already: boolean;
-      }>(
+      const row = await run<QrMarkRow>(
         client().rpc("mark_attendance_qr", {
           p_token: token,
           p_claim: claim ?? null,
         }),
       );
       await refresh(["attendance"]);
-      return {
-        subject: row.subject,
-        group: row.group,
-        slot: row.slot,
-        start: row.start,
-        status: row.status,
-        markedAt: row.marked_at,
-        already: row.already,
-      };
+      return toQrMarkResult(row);
+    },
+
+    async markAttendanceByCode(code) {
+      // Неверный код приходит как { error } — так база сохраняет попытку
+      const row = await run<QrMarkRow | { error: string }>(
+        client().rpc("mark_attendance_code", { p_code: code }),
+      );
+      if ("error" in row) throw new DataError(row.error);
+      await refresh(["attendance"]);
+      return toQrMarkResult(row);
     },
 
     // ---------- Оповещения

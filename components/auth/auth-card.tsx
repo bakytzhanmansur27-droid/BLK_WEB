@@ -309,7 +309,8 @@ export function AuthCard() {
     setSubmitting(true);
     const supabase = createClient();
     const fail = async (title: string, description: string) => {
-      await supabase.auth.signOut();
+      // local — не выкидывать этот аккаунт на других устройствах
+      await supabase.auth.signOut({ scope: "local" });
       setSubmitting(false);
       toast.error(title, { description });
     };
@@ -488,7 +489,13 @@ export function AuthCard() {
             value={values.identifier}
             onChange={(e) => update("identifier", e.target.value)}
             placeholder={roleMeta.placeholder}
+            // name/id + autocomplete — iOS/Android предлагают сохранённый пароль
+            id="username"
+            name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             autoFocus
           />
 
@@ -500,6 +507,8 @@ export function AuthCard() {
             value={values.password}
             onChange={(e) => update("password", e.target.value)}
             placeholder="••••••••"
+            id="password"
+            name="password"
             autoComplete="current-password"
             trailing={
               <PasswordToggle

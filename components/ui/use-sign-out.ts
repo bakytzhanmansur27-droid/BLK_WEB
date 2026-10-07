@@ -25,7 +25,8 @@ function clearLocalData() {
 }
 
 /**
- * «Выйти»: завершает сессию Supabase (отзывает refresh-токен и чистит куки),
+ * «Выйти»: завершает сессию Supabase на этом устройстве (отзывает его
+ * refresh-токен и чистит куки; другие устройства остаются в аккаунте),
  * чистит локальные данные и полностью перезагружает приложение на /login.
  * location.replace, а не router: снимок данных в памяти исчезает, а запись
  * кабинета в истории заменяется входом — «Назад» не покажет кабинет
@@ -39,7 +40,9 @@ export function useSignOut() {
     if (pending) return;
     setPending(true);
     if (isSupabaseConfigured) {
-      const { error } = await createClient().auth.signOut();
+      // Только это устройство: выход на ноутбуке не должен выкидывать
+      // студента из приложения на телефоне (scope по умолчанию — global)
+      const { error } = await createClient().auth.signOut({ scope: "local" });
       if (error) {
         setPending(false);
         toast.error("Не удалось выйти", {

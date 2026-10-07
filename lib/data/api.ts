@@ -5,10 +5,15 @@ import {
   type OnProgress,
 } from "./files";
 import {
+  attendanceCode,
   attendanceWindow,
   isPresentStatus,
   LATE_AFTER_MIN,
   lessonEndsAt,
+  normalizeAttendanceCode,
+  QR_CODE_ATTEMPTS_WINDOW_MS,
+  QR_CODE_ERRORS,
+  QR_CODE_MAX_ATTEMPTS,
   QR_ERRORS,
   QR_OPEN_ERRORS,
   QR_ROTATE_SEC,
@@ -241,6 +246,8 @@ export type DataApi = {
     token: string,
     claim?: string | null,
   ) => Promise<QrMarkResult>;
+  /** Студент: отметиться запасным кодом с экрана преподавателя. Ошибки — QR_CODE_ERRORS. */
+  markAttendanceByCode: (code: string) => Promise<QrMarkResult>;
 
   // Оповещения
   sendNotification: (input: NotificationInput) => Promise<Notification>;
@@ -575,6 +582,8 @@ type LocalQrSession = AttendanceSession & {
   autoClosed?: boolean;
 };
 const QR_SESSIONS_KEY = "blk:qr-sessions";
+/** Неверные коды по студентам (как attendance_code_attempts) — до перезагрузки. */
+const codeAttempts = new Map<string, number[]>();
 
 function readQrSessions(): LocalQrSession[] {
   try {
@@ -706,6 +715,72 @@ export function createDataApi(store: DataStore): DataApi {
       if (lesson && at >= lessonEndsAt(s.date, lesson.slot).getTime())
         finishQrSession(s, true);
     }
+  }
+
+  /** Отметить студента в открытой сессии (как attendance_mark_student). */
+  function markQrStudent(
+    student: Student,
+    session: LocalQrSession,
+  ): QrMarkResult {
+    const today = new Date();
+    const lesson = db().lessons.find((l) => l.id === session.lessonId);
+    if (!lesson) throw new DataError(QR_ERRORS.closed);
+    if (student.group !== lesson.group)
+      throw new DataError(QR_ERRORS.wrongGroup);
+    if (student.archivedAt || student.status !== "Активен")
+      throw new DataError(QR_ERRORS.inactive);
+    const start = SLOTS[lesson.slot].start;
+    const subject =
+      db().subjects.find((s) => s.id === lesson.subjectId)?.name ??
+      lesson.subjectId;
+    const existing = db().attendance.find(
+      (r) =>
+        r.lessonId === lesson.id &&
+        r.date === session.date &&
+        r.studentId === student.id,
+    );
+    if (existing) {
+      const was = existing.status ?? (existing.present ? "present" : "absent");
+      if (!isPresentStatus(was)) throw new DataError(QR_ERRORS.teacherMarked);
+      return {
+        subject,
+        group: lesson.group,
+        slot: lesson.slot,
+        start,
+        status: was,
+        markedAt: existing.markedAt,
+        already: true,
+      };
+    }
+
+    const nowMin = almatyMinutes(today);
+    const status: AttendanceStatus =
+      nowMin > toMinutes(start) + LATE_AFTER_MIN ? "late" : "present";
+    const markedAt = now();
+    update((d) => ({
+      ...d,
+      attendance: [
+        ...d.attendance,
+        {
+          lessonId: lesson.id,
+          date: session.date,
+          studentId: student.id,
+          present: true,
+          status,
+          method: "qr",
+          markedAt,
+        },
+      ],
+    }));
+    return {
+      subject,
+      group: lesson.group,
+      slot: lesson.slot,
+      start,
+      status,
+      markedAt,
+      already: false,
+    };
   }
 
   /** Своя открытая сессия (как own_open_session). */
@@ -1350,6 +1425,7 @@ export function createDataApi(store: DataStore): DataApi {
       );
       return {
         token: `${session.id}.${window}.${signature}`,
+        code: await attendanceCode(session.secret, session.id, window),
         expiresAt: new Date((window + 1) * QR_ROTATE_SEC * 1000).toISOString(),
       };
     },
@@ -1397,65 +1473,47 @@ export function createDataApi(store: DataStore): DataApi {
       const current = attendanceWindow();
       if (window !== current && window !== current - 1)
         throw new DataError(QR_ERRORS.expired);
-      const lesson = db().lessons.find((l) => l.id === session.lessonId);
-      if (!lesson) throw new DataError(QR_ERRORS.closed);
-      if (student.group !== lesson.group)
-        throw new DataError(QR_ERRORS.wrongGroup);
-      if (student.archivedAt || student.status !== "Активен")
-        throw new DataError(QR_ERRORS.inactive);
-      const start = SLOTS[lesson.slot].start;
-      const subject =
-        db().subjects.find((s) => s.id === lesson.subjectId)?.name ??
-        lesson.subjectId;
-      const existing = db().attendance.find(
-        (r) =>
-          r.lessonId === lesson.id &&
-          r.date === session.date &&
-          r.studentId === student.id,
-      );
-      if (existing) {
-        const was =
-          existing.status ?? (existing.present ? "present" : "absent");
-        if (!isPresentStatus(was)) throw new DataError(QR_ERRORS.teacherMarked);
-        return {
-          subject,
-          group: lesson.group,
-          slot: lesson.slot,
-          start,
-          status: was,
-          markedAt: existing.markedAt,
-          already: true,
-        };
-      }
+      return markQrStudent(student, session);
+    },
 
-      const nowMin = almatyMinutes(today);
-      const status: AttendanceStatus =
-        nowMin > toMinutes(start) + LATE_AFTER_MIN ? "late" : "present";
-      const markedAt = now();
-      update((d) => ({
-        ...d,
-        attendance: [
-          ...d.attendance,
-          {
-            lessonId: lesson.id,
-            date: session.date,
-            studentId: student.id,
-            present: true,
-            status,
-            method: "qr",
-            markedAt,
-          },
-        ],
-      }));
-      return {
-        subject,
-        group: lesson.group,
-        slot: lesson.slot,
-        start,
-        status,
-        markedAt,
-        already: false,
-      };
+    async markAttendanceByCode(raw) {
+      closeExpiredQrSessions();
+      const student = db().students.find((s) => s.id === CURRENT_STUDENT_ID);
+      if (!student) throw new DataError(QR_ERRORS.notStudent);
+      const code = normalizeAttendanceCode(raw);
+      if (!code) throw new DataError(QR_CODE_ERRORS.format);
+      const today = new Date();
+      const attempts = (codeAttempts.get(student.id) ?? []).filter(
+        (t) => t > today.getTime() - QR_CODE_ATTEMPTS_WINDOW_MS,
+      );
+      codeAttempts.set(student.id, attempts);
+      if (attempts.length >= QR_CODE_MAX_ATTEMPTS)
+        throw new DataError(QR_CODE_ERRORS.tooMany);
+
+      // Открытые сегодня сессии пар группы студента
+      const open = readQrSessions().filter((s) => {
+        const lesson = db().lessons.find((l) => l.id === s.lessonId);
+        return (
+          !s.closedAt &&
+          s.date === isoDate(today) &&
+          lesson?.group === student.group &&
+          today < lessonEndsAt(s.date, lesson.slot)
+        );
+      });
+      if (open.length === 0) throw new DataError(QR_CODE_ERRORS.noSession);
+      const current = attendanceWindow();
+      let stale = false;
+      for (const session of open) {
+        for (const w of [current, current - 1])
+          if ((await attendanceCode(session.secret, session.id, w)) === code)
+            return markQrStudent(student, session);
+        for (let w = current - 12; w <= current - 2; w++)
+          if ((await attendanceCode(session.secret, session.id, w)) === code)
+            stale = true;
+      }
+      if (stale) throw new DataError(QR_CODE_ERRORS.stale);
+      attempts.push(today.getTime());
+      throw new DataError(QR_CODE_ERRORS.wrong);
     },
 
     async sendNotification(input) {

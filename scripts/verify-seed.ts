@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  attendanceCode,
   attendancePercent,
   gradeFinal,
   GRADE_SCALE,
@@ -1246,6 +1247,92 @@ async function main() {
         `${JSON.stringify(ok)} · ${twice}`,
       );
 
+      // Запасной код: тот же, что attendanceCode() в браузере, отмечает
+      // одногруппника; неверный — { error } и попытка; 10 неверных — блок
+      const tokenRow = (
+        await asUser<{ t: { token: string; code: string } }>(
+          teacherUid,
+          `select public.attendance_token('${session.id}') as t`,
+        )
+      )[0].t;
+      const { secret } = await one<{ secret: string }>(
+        `select secret from public.attendance_sessions where id = '${sid}'`,
+      );
+      const jsCode = await attendanceCode(
+        secret,
+        sid,
+        Number(tokenRow.token.split(".")[1]),
+      );
+      const markCode = async (uid: string, code: string) => {
+        try {
+          const rows = await asUser<{
+            r: { status?: string; already?: boolean; error?: string };
+          }>(uid, `select public.mark_attendance_code('${code}') as r`);
+          return rows[0].r;
+        } catch (e) {
+          return String((e as Error).message);
+        }
+      };
+      const codeUid = "00000000-0000-0000-0000-00000000000b";
+      const codeMate = await one<{ id: string; email: string }>(
+        `select id, email from public.students
+          where group_id = 'CS-2401' and status = 'active' and archived_at is null
+            and profile_id is null and id <> 'ST-24002'
+          order by id desc limit 1`,
+      );
+      await pg.exec(
+        `insert into auth.users (id, email, email_confirmed_at) values ('${codeUid}', '${codeMate.email}', now())`,
+      );
+      const wrongCode = String(
+        (Number(tokenRow.code) + 1) % 1_000_000,
+      ).padStart(6, "0");
+      const codeWrong = await markCode(codeUid, wrongCode);
+      const codeFormat = await markCode(codeUid, "12ab");
+      const codeOtherGroup = await markCode(otherUid, tokenRow.code);
+      const codeOk = await markCode(
+        codeUid,
+        `${tokenRow.code.slice(0, 3)} ${tokenRow.code.slice(3)}`,
+      );
+      const codeTwice = await markCode(codeUid, tokenRow.code);
+      const attempts = await one<{ n: number }>(
+        `select count(*)::int as n from public.attendance_code_attempts where student_id = '${codeMate.id}'`,
+      );
+      await pg.exec(
+        `insert into public.attendance_code_attempts (student_id, created_at)
+         select '${codeMate.id}', '${clockNow}'::timestamptz from generate_series(1, 9)`,
+      );
+      const codeBlocked = await markCode(codeUid, tokenRow.code);
+      await pg.exec(
+        `delete from public.attendance_code_attempts where student_id = '${codeMate.id}'`,
+      );
+      check(
+        "QR-код: 6 цифр как в браузере, отмечает (повторно — already), неверный — { error } и попытка, 10 неверных — блок, чужая группа — нет отметки",
+        /^\d{6}$/.test(tokenRow.code) &&
+          jsCode === tokenRow.code &&
+          typeof codeWrong === "object" &&
+          /Неверный код/.test(String(codeWrong.error)) &&
+          /6 цифр/.test(String(codeFormat)) &&
+          /нет открытой отметки/.test(String(codeOtherGroup)) &&
+          typeof codeOk === "object" &&
+          codeOk.status === expected &&
+          codeOk.already === false &&
+          typeof codeTwice === "object" &&
+          codeTwice.already === true &&
+          attempts.n === 1 &&
+          /Слишком много неверных кодов/.test(String(codeBlocked)),
+        [
+          codeWrong,
+          codeFormat,
+          codeOtherGroup,
+          codeOk,
+          codeTwice,
+          attempts.n,
+          codeBlocked,
+        ]
+          .map((v) => JSON.stringify(v))
+          .join(" | "),
+      );
+
       // Обычная камера без входа: proxy (anon) меняет свежий токен на пропуск,
       // после входа отметка по пропуску — даже когда токен уже истёк
       const anon = async <T>(sql: string) => {
@@ -1310,9 +1397,9 @@ async function main() {
       check(
         "QR: «Завершить» ставит остальным absent и закрывает сессию",
         summary.excused === 1 &&
-          summary[expected] === 1 &&
-          summary.absent === roster.n - 2 &&
-          summary.auto_absent === roster.n - 2 &&
+          summary[expected] === 2 &&
+          summary.absent === roster.n - 3 &&
+          summary.auto_absent === roster.n - 3 &&
           /уже закрыта/.test(String(afterClose)),
         `${JSON.stringify(summary)} из ${roster.n} · ${afterClose}`,
       );

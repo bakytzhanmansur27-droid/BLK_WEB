@@ -15,6 +15,8 @@ export async function updateSession(request: NextRequest) {
 
   const { url, key } = requireSupabaseEnv();
   let response = NextResponse.next({ request });
+  /** Supabase сам обновил токены в этом запросе (куки уже в ответе) */
+  let refreshed = false;
 
   const supabase = createServerClient(url, key, {
     cookies: {
@@ -22,6 +24,7 @@ export async function updateSession(request: NextRequest) {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet, headers) {
+        refreshed = true;
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value),
         );
@@ -76,6 +79,9 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
+  if (data?.claims.sub && !refreshed)
+    renewSessionCookies(request, response, data.claims.exp);
+
   // Возвращать именно этот response: в нём обновлённые куки сессии.
   return response;
 
@@ -84,4 +90,47 @@ export async function updateSession(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;
   }
+}
+
+/** Куки сессии @supabase/ssr: sb-<проект>-auth-token и его части .0, .1… */
+const AUTH_COOKIE = /^sb-.+-auth-token(?:.d+)?$/;
+/** Отметка «куки уже переписаны сервером сегодня» */
+const RENEWED_COOKIE = "blk_auth_renewed";
+const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+
+/**
+ * Чтобы студент не вылетал из аккаунта (особенно PWA на iPhone): браузерный
+ * клиент Supabase пишет куки сессии из JS, а Safari (ITP) живёт такие куки
+ * не дольше 7 дней. Раз в сутки при открытии страницы переписываем те же
+ * значения из ответа сервера — у таких кук срок полный (400 дней).
+ * Только пока access-токен свежий (> 10 мин): тогда клиент его не обновляет
+ * параллельно, и мы не вернём старый refresh-токен поверх нового.
+ */
+function renewSessionCookies(
+  request: NextRequest,
+  response: NextResponse,
+  exp: number | undefined,
+) {
+  if (request.cookies.has(RENEWED_COOKIE)) return;
+  const dest = request.headers.get("sec-fetch-dest");
+  if (request.method !== "GET" || (dest && dest !== "document")) return;
+  if (!exp || exp * 1000 - Date.now() < 10 * 60_000) return;
+  const secure = request.nextUrl.protocol === "https:";
+  const auth = request.cookies.getAll().filter((c) => AUTH_COOKIE.test(c.name));
+  if (auth.length === 0) return;
+  for (const { name, value } of auth)
+    response.cookies.set(name, value, {
+      path: "/",
+      sameSite: "lax",
+      httpOnly: false,
+      secure,
+      maxAge: COOKIE_MAX_AGE,
+    });
+  response.cookies.set(RENEWED_COOKIE, "1", {
+    path: "/",
+    sameSite: "lax",
+    httpOnly: true,
+    secure,
+    maxAge: 24 * 60 * 60,
+  });
 }

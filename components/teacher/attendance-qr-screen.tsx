@@ -305,17 +305,34 @@ export function AttendanceQrScreen({
                     width: 72,
                     excavate: true,
                   }}
-                  className="size-[min(62vh,44vw)] max-lg:size-[min(70vw,60vh)]"
+                  className="size-[min(56vh,44vw)] max-lg:size-[min(70vw,54vh)]"
                 />
               </div>
             ) : (
-              <div className="flex size-[min(62vh,44vw)] items-center justify-center text-[#0a0a0c] max-lg:size-[min(70vw,60vh)]">
+              <div className="flex size-[min(56vh,44vw)] items-center justify-center text-[#0a0a0c] max-lg:size-[min(70vw,54vh)]">
                 <LoaderCircle className="size-10 animate-spin" />
               </div>
             )}
           </div>
-          <div className="mt-3 text-xl font-bold tracking-tight">
-            BLK<span className="text-blk-accent">.</span>
+          {/* Запасной код — если у студента не сканирует камера */}
+          <div className="mt-4 text-center">
+            <div className="text-xs text-blk-muted">
+              Не сканируется? Код для ввода вручную
+            </div>
+            <div className="mt-1 font-mono text-4xl font-semibold tracking-[0.2em] tabular-nums">
+              {token ? (
+                <span
+                  key={token.code}
+                  className="inline-block motion-safe:animate-[blk-fade-in_400ms_ease-out]"
+                >
+                  {token.code.slice(0, 3)}
+                  <span className="text-blk-accent"> </span>
+                  {token.code.slice(3)}
+                </span>
+              ) : (
+                <span className="text-blk-muted">··· ···</span>
+              )}
+            </div>
           </div>
 
           <div className="mt-4 flex items-center gap-3 rounded-full border border-blk-border bg-[#17171b] py-1.5 pr-4 pl-1.5">

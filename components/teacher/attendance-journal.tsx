@@ -18,6 +18,7 @@ import {
   groupRoster,
   isPresentStatus,
   QR_OPEN_ERRORS,
+  qrButtonHint,
   qrWindow,
   SLOTS,
   type AttendanceRecord,
@@ -112,6 +113,12 @@ export function AttendanceJournal({
     ? "Отметка по QR — только в день пары"
     : qrState && qrState !== "open"
       ? QR_OPEN_ERRORS[qrState]
+      : null;
+  // Видимая подпись у неактивной кнопки (title — подробнее)
+  const qrLabel = !day.isToday
+    ? qrButtonHint(lesson.slot, "after")
+    : qrState && qrState !== "open"
+      ? qrButtonHint(lesson.slot, qrState)
       : null;
   const isDirty =
     drafts[key] !== undefined &&
@@ -260,9 +267,7 @@ export function AttendanceJournal({
             <CheckCheck className="size-4" />
             Отметить всех присутствующими
           </button>
-          {day.isToday && qrHint && (
-            <span className="text-xs text-blk-muted">{qrHint}</span>
-          )}
+          {qrLabel && <span className="text-xs text-blk-muted">{qrLabel}</span>}
           <button
             type="button"
             onClick={() => onQrOpenChange(true)}

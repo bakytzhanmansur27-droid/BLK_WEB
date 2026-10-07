@@ -5,7 +5,8 @@ import type { AttendanceRecord, AttendanceStatus } from "./types";
 /**
  * Посещаемость по QR — общие правила для приложения (localStorage) и базы
  * (supabase/migrations/20261007120000_qr_attendance.sql,
- * 20261011120000_attendance_time_rules.sql — правила по времени).
+ * 20261011120000_attendance_time_rules.sql — правила по времени,
+ * 20261012120000_attendance_code.sql — запасной код).
  */
 
 /** Как часто меняется токен в QR. Принимается текущее и предыдущее окно. */
@@ -29,7 +30,26 @@ export function qrWindow(slot: number, now: Date | number): QrWindow {
   return "open";
 }
 
-/** Подсказка у неактивной кнопки — те же тексты, что у open_attendance_session. */
+/**
+ * Видимая подпись у неактивной кнопки «Отметить посещаемость».
+ * otherDay — пара не сегодня (dayLabel — «завтра», «в пятницу»…).
+ */
+export function qrButtonHint(
+  slot: number,
+  state: Exclude<QrWindow, "open"> | "otherDay",
+  dayLabel = "в день пары",
+) {
+  const { start, end } = SLOTS[slot];
+  if (state === "after") return "Пара уже закончилась";
+  if (state === "before") {
+    const from = toMinutes(start) - QR_OPEN_BEFORE_MIN;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `Пара ещё не началась · доступно сегодня ${pad(Math.floor(from / 60))}:${pad(from % 60)}–${end}`;
+  }
+  return `Доступно во время пары · ${dayLabel} ${start}–${end}`;
+}
+
+/** Подробная подсказка (title) — те же тексты, что у open_attendance_session. */
 export const QR_OPEN_ERRORS = {
   before: `Пара ещё не началась — отметку по QR можно открыть за ${QR_OPEN_BEFORE_MIN} минут до начала`,
   after: "Пара уже закончилась — отметка по QR недоступна",
@@ -68,6 +88,21 @@ export const QR_ERRORS = {
   teacherMarked:
     "Преподаватель уже поставил отметку на этой паре — обратитесь к нему",
 } as const;
+
+/** Ошибки ввода кода — те же тексты, что в mark_attendance_code. */
+export const QR_CODE_ERRORS = {
+  format: "Код — 6 цифр под QR на экране преподавателя",
+  wrong: "Неверный код — проверьте цифры на экране преподавателя",
+  stale: "Код устарел — введите новый с экрана преподавателя",
+  tooMany:
+    "Слишком много неверных кодов — подождите 10 минут или отсканируйте QR",
+  noSession:
+    "Сейчас у вашей группы нет открытой отметки — если пара закончилась, обратитесь к преподавателю",
+} as const;
+
+/** Не больше QR_CODE_MAX_ATTEMPTS неверных кодов за 10 минут на студента. */
+export const QR_CODE_MAX_ATTEMPTS = 10;
+export const QR_CODE_ATTEMPTS_WINDOW_MS = 10 * 60_000;
 
 /** Статус записи; у старых записей (только present) — из present. */
 export function attendanceStatus(r: AttendanceRecord): AttendanceStatus {
@@ -118,6 +153,30 @@ export async function signAttendance(
     .slice(0, 24);
 }
 
+/**
+ * Запасной 6-значный код того же окна — как public.attendance_code():
+ * первые 28 бит sha256 по модулю 10^6.
+ */
+export async function attendanceCode(
+  secret: string,
+  sessionId: string,
+  window: number,
+) {
+  const data = new TextEncoder().encode(
+    `${secret}:code:${sessionId}:${window}`,
+  );
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  const bits =
+    ((hash[0] << 20) | (hash[1] << 12) | (hash[2] << 4) | (hash[3] >> 4)) >>> 0;
+  return String(bits % 1_000_000).padStart(6, "0");
+}
+
+/** Введённый код без пробелов; null — не 6 цифр. */
+export function normalizeAttendanceCode(raw: string) {
+  const code = raw.replace(/\s/g, "");
+  return /^\d{6}$/.test(code) ? code : null;
+}
+
 export type AttendanceSession = {
   id: string;
   lessonId: string;
@@ -130,6 +189,8 @@ export type AttendanceSession = {
 
 export type AttendanceToken = {
   token: string;
+  /** Запасной код для ручного ввода (6 цифр), меняется вместе с токеном */
+  code: string;
   /** Когда токен сменится (ISO) */
   expiresAt: string;
 };

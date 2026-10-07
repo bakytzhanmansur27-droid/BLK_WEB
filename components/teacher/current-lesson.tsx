@@ -9,6 +9,7 @@ import {
 import {
   DAYS,
   QR_OPEN_ERRORS,
+  qrButtonHint,
   qrWindow,
   SLOTS,
   toMinutes,
@@ -74,6 +75,12 @@ export function CurrentLesson({
     ? "Отметка по QR — в день пары"
     : qrState && qrState !== "open"
       ? QR_OPEN_ERRORS[qrState]
+      : null;
+  // Видимая подпись у неактивной кнопки (title — подробнее)
+  const qrLabel = !isToday
+    ? qrButtonHint(lesson.slot, "otherDay", dayLabel(next))
+    : qrState && qrState !== "open"
+      ? qrButtonHint(lesson.slot, qrState)
       : null;
 
   return (
@@ -185,9 +192,9 @@ export function CurrentLesson({
           </button>
         </div>
       </div>
-      {isToday && qrHint && (
+      {qrLabel && (
         <p className="relative mt-2 text-right text-xs text-blk-muted">
-          {qrHint}
+          {qrLabel}
         </p>
       )}
     </section>

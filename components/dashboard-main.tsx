@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  CalendarX2,
   ChartNoAxesColumn,
   CircleUserRound,
   Download,
@@ -15,6 +16,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import {
   useRef,
   useState,
@@ -28,11 +30,15 @@ import { ImportModal } from "@/components/import/import-modal";
 import { downloadTemplate } from "@/components/import/templates";
 import { useNow } from "@/components/ui/use-now";
 import {
+  DAYS,
   daysAgo,
   enrolledStudents,
   formatClock,
   formatShortDate,
+  groupsWithoutUpcomingLessons,
   parseTable,
+  peopleLabel,
+  SCHEDULE_LOOKAHEAD_DAYS,
   workingTeachers,
   type Database,
   type ImportKind,
@@ -116,6 +122,8 @@ export function DashboardMain() {
   const db = useDatabase();
   const now = useNow();
   const stats = computeStats(db);
+  // Время — только в браузере (useNow), иначе разойдётся гидратация
+  const scheduleGaps = now ? groupsWithoutUpcomingLessons(db, now) : [];
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   // Лента: в Supabase — audit_log (импорт, приглашения, правки)
@@ -317,6 +325,43 @@ export function DashboardMain() {
           </div>
         ))}
       </section>
+
+      {scheduleGaps.length > 0 && (
+        <section
+          aria-label="Группы без расписания"
+          className="mt-5 rounded-2xl border border-amber-300/25 bg-amber-300/5 px-5 py-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-amber-300">
+              <CalendarX2 className="size-4" />
+              Нет расписания на ближайшие {SCHEDULE_LOOKAHEAD_DAYS} учебных дня
+            </div>
+            <Link
+              href="/schedule"
+              className="text-sm text-blk-accent/90 transition-colors hover:text-blk-accent hover:underline"
+            >
+              Открыть расписание
+            </Link>
+          </div>
+          <ul className="mt-2 space-y-1 text-sm text-[#d4d4da]">
+            {scheduleGaps.map(({ group, students, next }) => (
+              <li key={group}>
+                У группы{" "}
+                <span className="font-medium text-blk-text">{group}</span> нет
+                расписания на ближайшие дни
+                <span className="text-blk-muted">
+                  {" · "}
+                  {next
+                    ? `ближайшая пара — ${DAYS[next.lesson.day].full.toLowerCase()}`
+                    : "в расписании нет ни одной пары"}
+                  {" · "}
+                  {peopleLabel("students", students)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Data import */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
