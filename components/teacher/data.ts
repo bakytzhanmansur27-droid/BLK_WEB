@@ -1,6 +1,10 @@
 "use client";
 
 import {
+  almatyMinutes,
+  attendanceFor,
+  attendanceStatus,
+  lessonStatus,
   groupAttendance,
   groupRoster,
   isoDate,
@@ -89,6 +93,56 @@ export function teacherWorkDay(
     iso: isoDate(day.date),
     isToday: day.daysAhead === 0,
     label,
+  };
+}
+
+export type PastLesson = {
+  lesson: LessonView;
+  /** YYYY-MM-DD */
+  iso: string;
+  /** Журнал пары заполнен (есть хоть одна отметка) */
+  marked: boolean;
+  /** Отсутствовали (без уважительной причины) */
+  absent: number;
+};
+
+/**
+ * Последняя прошедшая пара преподавателя: закончившаяся сегодня (время —
+ * Алматы, как у QR) или последняя в прошлый учебный день.
+ */
+export function lastPastLesson(
+  db: Database,
+  lessons: LessonView[],
+  now: Date,
+): PastLesson | null {
+  const today = nearestDay(lessons, now, { direction: -1 });
+  const nowMin = almatyMinutes(now);
+  let found: { lesson: LessonView; date: Date } | null = null;
+  if (today?.daysAhead === 0) {
+    const done = today.lessons.filter(
+      (l) => lessonStatus(l, nowMin) === "done",
+    );
+    if (done.length) found = { lesson: done[done.length - 1], date: now };
+  }
+  if (!found) {
+    const prev = nearestDay(lessons, now, {
+      direction: -1,
+      includeToday: false,
+    });
+    if (prev)
+      found = {
+        lesson: prev.lessons[prev.lessons.length - 1],
+        date: prev.date,
+      };
+  }
+  if (!found) return null;
+  const iso = isoDate(found.date);
+  const records = attendanceFor(db, found.lesson.id, iso);
+  return {
+    lesson: found.lesson,
+    iso,
+    marked: records.length > 0,
+    absent: records.filter((r) => attendanceStatus(r) === "absent").length,
   };
 }
 

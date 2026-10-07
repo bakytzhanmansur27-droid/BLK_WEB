@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -36,8 +36,10 @@ import {
   type AttendanceStatus,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { useWakeLock } from "@/components/ui/use-wake-lock";
 import type { TodayLesson } from "./data";
 
+const noop = () => () => {};
 const RING_R = 16;
 const RING_C = 2 * Math.PI * RING_R;
 
@@ -77,7 +79,15 @@ export function AttendanceQrScreen({
   const [token, setToken] = useState<AttendanceToken | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  // На iPhone Fullscreen API нет — кнопку не показываем
+  const canFullscreen = useSyncExternalStore(
+    noop,
+    () => document.fullscreenEnabled,
+    () => false,
+  );
   const lessonGroup = lesson.group;
+  // Пока открыт QR, экран не гаснет (проектор, телефон на столе)
+  useWakeLock();
 
   // Открыть сессию (повторное открытие продолжает уже открытую)
   useEffect(() => {
@@ -242,7 +252,7 @@ export function AttendanceQrScreen({
           onChange={(e) =>
             void setStatus(s.id, e.target.value as AttendanceStatus)
           }
-          className={`shrink-0 rounded-lg border-0 px-2 py-1 text-xs outline-none ${
+          className={`max-w-32 shrink-0 rounded-lg border-0 px-2 py-1 text-xs outline-none ${
             status ? statusTone[status] : "bg-[#0f0f12] text-blk-muted"
           }`}
         >
@@ -264,7 +274,7 @@ export function AttendanceQrScreen({
       size="full"
       closeOnBackdrop={false}
     >
-      <div className="grid min-h-[calc(100dvh-65px)] gap-6 p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
+      <div className="grid min-h-[calc(100dvh-65px)] gap-6 p-6 max-sm:p-4 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
         {/* QR */}
         <div className="flex flex-col items-center justify-center">
           <div className="text-center">
@@ -287,7 +297,7 @@ export function AttendanceQrScreen({
             </div>
           </div>
 
-          <div className="blk-glow mt-6 rounded-3xl bg-white p-5">
+          <div className="blk-glow mt-6 rounded-3xl bg-white p-5 max-sm:p-3">
             {token ? (
               <div
                 key={token.token}
@@ -305,11 +315,11 @@ export function AttendanceQrScreen({
                     width: 72,
                     excavate: true,
                   }}
-                  className="size-[min(56vh,44vw)] max-lg:size-[min(70vw,54vh)]"
+                  className="size-[min(56vh,44vw)] max-lg:size-[min(78vw,54vh)]"
                 />
               </div>
             ) : (
-              <div className="flex size-[min(56vh,44vw)] items-center justify-center text-[#0a0a0c] max-lg:size-[min(70vw,54vh)]">
+              <div className="flex size-[min(56vh,44vw)] items-center justify-center text-[#0a0a0c] max-lg:size-[min(78vw,54vh)]">
                 <LoaderCircle className="size-10 animate-spin" />
               </div>
             )}
@@ -364,7 +374,7 @@ export function AttendanceQrScreen({
                   {secondsLeft} сек
                 </span>
               </div>
-              <div className="text-[10px] text-blk-muted">
+              <div className="text-xs text-blk-muted">
                 Отсканируйте камерой телефона или в приложении
               </div>
             </div>
@@ -418,18 +428,20 @@ export function AttendanceQrScreen({
           </ul>
 
           <div className="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-blk-border pt-4">
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              className={secondaryButtonClass}
-            >
-              {fullscreen ? (
-                <Minimize className="size-4" />
-              ) : (
-                <Maximize className="size-4" />
-              )}
-              {fullscreen ? "Обычный режим" : "На весь экран"}
-            </button>
+            {canFullscreen && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className={secondaryButtonClass}
+              >
+                {fullscreen ? (
+                  <Minimize className="size-4" />
+                ) : (
+                  <Maximize className="size-4" />
+                )}
+                {fullscreen ? "Обычный режим" : "На весь экран"}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

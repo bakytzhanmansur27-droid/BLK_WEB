@@ -9,8 +9,14 @@ export const ROLE_HOME = {
 
 export type Role = keyof typeof ROLE_HOME;
 
-/** Мобильный кабинет студента — для входа с телефона. */
+/** Мобильные кабинеты — для входа с телефона. */
 export const STUDENT_MOBILE_HOME = "/m/student";
+export const TEACHER_MOBILE_HOME = "/m/teacher";
+
+const MOBILE_HOME: Partial<Record<Role, string>> = {
+  student: STUDENT_MOBILE_HOME,
+  teacher: TEACHER_MOBILE_HOME,
+};
 
 /**
  * Телефон по User-Agent: iPhone, Android-телефоны (у планшетов Android нет
@@ -23,15 +29,15 @@ export function isPhoneUserAgent(ua: string | null | undefined) {
   );
 }
 
-/** Кабинет роли; студенту с телефона — мобильная версия. */
+/** Кабинет роли; студенту и преподавателю с телефона — мобильная версия. */
 export function roleHome(role: Role, phone: boolean) {
-  return role === "student" && phone ? STUDENT_MOBILE_HOME : ROLE_HOME[role];
+  return (phone && MOBILE_HOME[role]) || ROLE_HOME[role];
 }
 
 /**
  * Кабинет вошедшего пользователя по роли из profiles; null — сессии нет.
  * Работает и с серверным (proxy), и с браузерным клиентом. phone — вход с
- * телефона (студент попадёт в /m/student).
+ * телефона (студент и преподаватель попадут в /m/*).
  */
 export async function signedInHome(
   supabase: SupabaseClient,

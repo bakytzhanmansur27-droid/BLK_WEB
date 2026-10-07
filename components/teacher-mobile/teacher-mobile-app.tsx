@@ -1,0 +1,270 @@
+"use client";
+
+import {
+  CalendarDays,
+  ChevronLeft,
+  ClipboardCheck,
+  NotebookPen,
+  QrCode,
+  UserRound,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { Modal, primaryButtonClass } from "@/components/ui/modal";
+import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
+import { useNow } from "@/components/ui/use-now";
+import { AttendanceQrScreen } from "@/components/teacher/attendance-qr-screen";
+import { useCurrentTeacher, type TodayLesson } from "@/components/teacher/data";
+import { useAttendanceJournal } from "@/components/teacher/use-attendance-journal";
+import { MyProfileProvider } from "@/components/student-mobile/my-profile";
+import { SettingsScreen } from "@/components/student-mobile/settings-screen";
+import { useKeyboardOpen } from "@/components/student-mobile/use-keyboard-open";
+import { useOnline } from "@/components/student-mobile/use-online";
+import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
+import { groupRoster, QR_OPEN_BEFORE_MIN } from "@/lib/data";
+import { useDatabase } from "@/lib/data/provider";
+import { JournalScreen } from "./journal-screen";
+import { ProfileScreen } from "./profile-screen";
+import { ReviewScreen } from "./review-screen";
+import { TodayScreen } from "./today-screen";
+import { useTeacherDay } from "./use-teacher-day";
+
+// Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль.
+// Создание заданий, тестов и ведомость РК — только в полной версии (/teacher).
+type Screen = "today" | "journal" | "review" | "profile" | "settings";
+
+/** Вкладки, между которыми листают свайпом (QR не участвует). */
+const SWIPE_TABS: Screen[] = ["today", "journal", "review", "profile"];
+
+const TITLES: Record<Screen, string> = {
+  today: "Сегодня",
+  journal: "Журнал",
+  review: "Проверка",
+  profile: "Профиль",
+  settings: "Настройки",
+};
+
+/** Вложенные экраны: куда ведёт «Назад» */
+const PARENT: Partial<Record<Screen, Screen>> = { settings: "profile" };
+
+export function MobileTeacherApp() {
+  return (
+    <MyProfileProvider>
+      <MobileShell />
+    </MyProfileProvider>
+  );
+}
+
+function MobileShell() {
+  const now = useNow();
+  const db = useDatabase();
+  const { teacher, lastName, firstName } = useCurrentTeacher();
+  const keyboardOpen = useKeyboardOpen();
+  const online = useOnline();
+  const day = useTeacherDay(now);
+  const [screen, setScreen] = useState<Screen>("today");
+  const [pickedLessonId, setPickedLessonId] = useState<string | null>(null);
+  const [qrLesson, setQrLesson] = useState<TodayLesson | null>(null);
+  const [qrHint, setQrHint] = useState<string | null>(null);
+  const paneRef = useRef<HTMLElement>(null);
+  const parent = PARENT[screen];
+
+  // Журнал по умолчанию — на текущей/следующей паре дня (как в веб-кабинете)
+  const dayLessons = day.journalDay?.lessons ?? [];
+  const focusId =
+    day.next && dayLessons.some((l) => l.id === day.next!.lesson.id)
+      ? day.next.lesson.id
+      : dayLessons[0]?.id;
+  const journalLessonId =
+    (pickedLessonId && dayLessons.some((l) => l.id === pickedLessonId)
+      ? pickedLessonId
+      : focusId) ?? null;
+  const journal = useAttendanceJournal(day.journalDay, journalLessonId);
+
+  function go(next: Screen) {
+    setScreen(next);
+    window.scrollTo({ top: 0 });
+  }
+
+  function openJournal(lesson?: TodayLesson) {
+    if (lesson && dayLessons.some((l) => l.id === lesson.id))
+      setPickedLessonId(lesson.id);
+    go("journal");
+  }
+
+  function openQr() {
+    if (day.qrLesson) setQrLesson(day.qrLesson);
+    else setQrHint(day.qrUnavailable());
+  }
+
+  const closeQr = useCallback(() => setQrLesson(null), []);
+  const closeHint = useCallback(() => setQrHint(null), []);
+  function finishQr() {
+    // Итог сессии уже в базе — черновик этой пары в журнале больше не нужен
+    if (qrLesson) journal?.discardDraft(qrLesson.id);
+    setQrLesson(null);
+  }
+
+  // Свайп: на вкладках — к соседней, на вложенном экране вправо — «Назад»
+  const tab = SWIPE_TABS.indexOf(screen);
+  const prev = tab >= 0 ? SWIPE_TABS[tab - 1] : parent;
+  const next = tab >= 0 ? SWIPE_TABS[tab + 1] : undefined;
+  useSwipeNav(paneRef, {
+    enabled: !keyboardOpen && !qrLesson,
+    onPrev: prev ? () => go(prev) : null,
+    onNext: next ? () => go(next) : null,
+  });
+
+  const name = teacher?.name ?? "Преподаватель";
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
+      <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
+        <div className="flex items-center gap-3">
+          <Avatar seed={teacher?.id ?? ""} name={name} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-base font-semibold">
+              {firstName ? `Здравствуйте, ${firstName}` : lastName}
+            </div>
+            <div className="flex items-center gap-1.5 text-sm text-blk-muted">
+              Преподаватель ·
+              <span
+                className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+              >
+                {online ? (
+                  <Wifi className="size-3" />
+                ) : (
+                  <WifiOff className="size-3" />
+                )}
+                {online ? "онлайн" : "офлайн"}
+              </span>
+            </div>
+          </div>
+        </div>
+        {!online && (
+          <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+            Нет соединения — показаны последние сохраненные данные
+          </div>
+        )}
+      </header>
+
+      <main
+        ref={paneRef}
+        className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
+      >
+        <h1 className="sr-only">{TITLES[screen]}</h1>
+        {parent && (
+          <button
+            type="button"
+            onClick={() => go(parent)}
+            className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
+          >
+            <ChevronLeft className="size-4" />
+            {TITLES[parent]}
+          </button>
+        )}
+        {screen !== "today" && (
+          <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
+            {TITLES[screen]}
+          </div>
+        )}
+        {/* Экраны остаются смонтированными: несохранённый журнал не теряется */}
+        <div hidden={screen !== "today"}>
+          <TodayScreen
+            now={now}
+            day={day}
+            onQr={openQr}
+            onJournal={openJournal}
+            onReview={() => go("review")}
+          />
+        </div>
+        <div hidden={screen !== "journal"}>
+          <JournalScreen
+            journal={journal}
+            keyboardOpen={keyboardOpen}
+            onLessonChange={setPickedLessonId}
+          />
+        </div>
+        <div hidden={screen !== "review"}>
+          <ReviewScreen />
+        </div>
+        <div hidden={screen !== "profile"}>
+          <ProfileScreen onSettings={() => go("settings")} />
+        </div>
+        <div hidden={screen !== "settings"}>
+          <SettingsScreen notifications={false} email={teacher?.email} />
+        </div>
+      </main>
+
+      {/* Пока открыта клавиатура — навигация скрыта, чтобы не закрывать поле */}
+      <nav
+        aria-label="Навигация"
+        hidden={keyboardOpen}
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+      >
+        <div className="flex items-end px-2">
+          <NavButton
+            icon={CalendarDays}
+            label="Сегодня"
+            active={screen === "today"}
+            onClick={() => go("today")}
+          />
+          <NavButton
+            icon={NotebookPen}
+            label="Журнал"
+            active={screen === "journal"}
+            onClick={() => go("journal")}
+          />
+          <NavCenterButton
+            icon={QrCode}
+            label="QR-отметка посещаемости"
+            onClick={openQr}
+          />
+          <NavButton
+            icon={ClipboardCheck}
+            label="Проверка"
+            active={screen === "review"}
+            badge={day.toReview}
+            onClick={() => go("review")}
+          />
+          <NavButton
+            icon={UserRound}
+            label="Профиль"
+            active={screen === "profile" || screen === "settings"}
+            onClick={() => go("profile")}
+          />
+        </div>
+      </nav>
+
+      {qrLesson && (
+        <AttendanceQrScreen
+          key={qrLesson.id}
+          lesson={qrLesson}
+          students={groupRoster(db, qrLesson.group)}
+          onClose={closeQr}
+          onFinished={finishQr}
+        />
+      )}
+      {qrHint && (
+        <Modal title="QR-отметка" onClose={closeHint}>
+          <div className="flex flex-col gap-4 px-6 py-5">
+            <p className="text-sm leading-relaxed text-[#c9c9cf]">{qrHint}</p>
+            <p className="text-sm text-blk-muted">
+              QR можно открыть за {QR_OPEN_BEFORE_MIN} минут до начала пары и до
+              её конца.
+            </p>
+            <button
+              type="button"
+              onClick={closeHint}
+              className={`${primaryButtonClass} h-12 justify-center`}
+            >
+              Понятно
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

@@ -21,14 +21,16 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 
-function formatDuration(minutes: number) {
+/** «1 ч 20 мин» */
+export function formatDuration(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (h === 0) return `${m} мин`;
   return m === 0 ? `${h} ч` : `${h} ч ${m} мин`;
 }
 
-function dayLabel(next: NextLesson<TodayLesson>) {
+/** День ближайшей пары не сегодня: «завтра», «пятница». */
+export function nextDayLabel(next: NextLesson<TodayLesson>) {
   if (next.daysAhead === 1) return "завтра";
   return DAYS[next.lesson.day].full.toLowerCase();
 }
@@ -78,7 +80,7 @@ export function CurrentLesson({
       : null;
   // Видимая подпись у неактивной кнопки (title — подробнее)
   const qrLabel = !isToday
-    ? qrButtonHint(lesson.slot, "otherDay", dayLabel(next))
+    ? qrButtonHint(lesson.slot, "otherDay", nextDayLabel(next))
     : qrState && qrState !== "open"
       ? qrButtonHint(lesson.slot, qrState)
       : null;
@@ -106,7 +108,7 @@ export function CurrentLesson({
               </span>
             )}
             {dayOver
-              ? `Следующая пара · ${dayLabel(next)}`
+              ? `Следующая пара · ${nextDayLabel(next)}`
               : isLive
                 ? "Идёт сейчас"
                 : "Следующая пара"}

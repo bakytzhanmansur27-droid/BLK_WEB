@@ -128,7 +128,9 @@ export function Modal({
         aria-labelledby={titleId}
         className={`max-h-full w-full ${sizeClass[size]} overflow-y-auto border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_color-mix(in_srgb,var(--color-blk-accent)_4%,transparent)]`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-blk-border bg-blk-card px-6 py-4">
+        <div
+          className={`sticky top-0 z-10 flex items-center justify-between border-b border-blk-border bg-blk-card px-6 py-4 ${size === "full" ? "pt-[max(1rem,env(safe-area-inset-top))]" : ""}`}
+        >
           <h2 id={titleId} className="text-lg font-medium">
             {title}
           </h2>

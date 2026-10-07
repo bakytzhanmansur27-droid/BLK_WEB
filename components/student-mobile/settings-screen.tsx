@@ -152,7 +152,17 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
  * Настройки приложения. Сохраняются в profiles.settings (одинаковые на всех
  * устройствах); в демо-режиме — в браузере.
  */
-export function SettingsScreen() {
+/**
+ * Настройки мобилки. Преподавателю (/m/teacher) — без уведомлений студента
+ * (notifications=false) и с email из его записи (в демо профиль общий).
+ */
+export function SettingsScreen({
+  notifications = true,
+  email,
+}: {
+  notifications?: boolean;
+  email?: string;
+} = {}) {
   const { profile, settings, update } = useMyProfile();
   const { signOut, pending: signingOut } = useSignOut();
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -172,7 +182,7 @@ export function SettingsScreen() {
       <Group icon={KeyRound} title="Аккаунт">
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
           <span className="text-blk-muted">Email</span>
-          <span className="truncate">{profile?.email ?? "…"}</span>
+          <span className="truncate">{email ?? profile?.email ?? "…"}</span>
         </div>
         <div>
           <button
@@ -202,21 +212,23 @@ export function SettingsScreen() {
         </button>
       </Group>
 
-      <Group icon={Bell} title="Уведомления">
-        {NOTIFY_KINDS.map((kind) => (
-          <Switch
-            key={kind}
-            label={NOTIFY_LABEL[kind]}
-            checked={settings.notify[kind]}
-            onChange={(v) =>
-              void save({
-                ...settings,
-                notify: { ...settings.notify, [kind]: v },
-              })
-            }
-          />
-        ))}
-      </Group>
+      {notifications && (
+        <Group icon={Bell} title="Уведомления">
+          {NOTIFY_KINDS.map((kind) => (
+            <Switch
+              key={kind}
+              label={NOTIFY_LABEL[kind]}
+              checked={settings.notify[kind]}
+              onChange={(v) =>
+                void save({
+                  ...settings,
+                  notify: { ...settings.notify, [kind]: v },
+                })
+              }
+            />
+          ))}
+        </Group>
+      )}
 
       <Group icon={Languages} title="Язык">
         <div role="radiogroup" aria-label="Язык">

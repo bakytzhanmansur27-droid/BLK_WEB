@@ -39,6 +39,7 @@ import { useTeacherGroups, useTeacherId } from "./data";
 import { fileIcon } from "@/components/ui/file-icon";
 import { useOpenFile } from "@/components/ui/use-open-file";
 import { ReviewModal, type ReviewResult } from "./review-modal";
+import { useReviewSubmission } from "./use-review";
 import { AssignmentsList } from "./assignments-list";
 
 const statusStyles: Record<SubmissionStatus, string> = {
@@ -72,6 +73,7 @@ export function AssignmentsSection() {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const closeReview = useCallback(() => setReviewing(null), []);
+  const review = useReviewSubmission();
 
   const materials = [...uploads, ...materialViews(db, teacherId)];
   const myAssignments = db.assignments
@@ -205,24 +207,7 @@ export function AssignmentsSection() {
   }
 
   async function handleReview(result: ReviewResult) {
-    if (!reviewing) return;
-    const s = reviewing;
-    try {
-      await api.reviewSubmission(s.id, result);
-    } catch (e) {
-      toastDataError(e, "Проверка не сохранена");
-      return;
-    }
-    setReviewing(null);
-    if (result.decision === "accept") {
-      toast.success(`Работа проверена · ${result.grade}/${s.maxScore}`, {
-        description: `${s.student} · ${s.assignment}`,
-      });
-    } else {
-      toast("Работа возвращена на доработку", {
-        description: `${s.student} получит комментарий: «${result.comment}»`,
-      });
-    }
+    if (reviewing && (await review(reviewing, result))) setReviewing(null);
   }
 
   const visible = submissions.filter(

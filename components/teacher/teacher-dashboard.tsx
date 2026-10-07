@@ -14,7 +14,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { AssignmentsSection } from "./assignments-section";
 import { AttendanceJournal } from "./attendance-journal";
 import { CurrentLesson } from "./current-lesson";
@@ -43,6 +43,8 @@ import { ReportsSection } from "./reports-section";
 import { TeacherHeader } from "./teacher-header";
 import { TestsSection } from "./tests-section";
 import { useNow } from "@/components/ui/use-now";
+import { MobileVersionBanner } from "@/components/ui/mobile-banner";
+import { TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
 
 type Tab =
   "overview" | "journal" | "gradebook" | "tests" | "assignments" | "reports";
@@ -55,6 +57,21 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "assignments", label: "Задания & Файлы", icon: FolderOpen },
   { id: "reports", label: "Отчеты", icon: ChartColumn },
 ];
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+/** Вкладка из адреса: /teacher#gradebook — ссылки из мобилки (/m/teacher). */
+function useHashTab(): Tab | null {
+  const hash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash.slice(1),
+    () => "",
+  );
+  return tabs.some((t) => t.id === hash) ? (hash as Tab) : null;
+}
 
 const statusBadge: Record<LessonStatus, { label: string; className: string }> =
   {
@@ -240,7 +257,10 @@ export function TeacherDashboard() {
   const dayLessons = journalDay?.lessons ?? [];
   const next = findNextLesson(lessons, base);
   const todayCount = day?.isToday ? day.lessons.length : 0;
-  const [tab, setTab] = useState<Tab>("overview");
+  // Выбранная вручную вкладка главнее вкладки из адреса
+  const [picked, setTab] = useState<Tab | null>(null);
+  const hashTab = useHashTab();
+  const tab = picked ?? hashTab ?? "overview";
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -278,6 +298,7 @@ export function TeacherDashboard() {
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
       <TeacherHeader now={now} />
+      <MobileVersionBanner href={TEACHER_MOBILE_HOME} />
 
       <div
         ref={tabsRef}
