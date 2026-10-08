@@ -155,18 +155,20 @@ function sheetXml(s: Sheet) {
   const text = s.textColumns ?? [];
   const footer = s.footer ?? [];
   const rows = tableRows(s);
-  // Ширина — по таблице и итогам; длинная шапка отчёта просто выходит вправо
-  const widths = s.header.map((_, col) =>
+  // Ширина — по таблице и итогам; длинная шапка отчёта просто выходит вправо.
+  // Заголовок жирный (кириллица в нём ~1,2 ширины символа) и с кнопкой
+  // автофильтра (~3 символа) — иначе «Экзаме…»
+  const widths = s.header.map((h, col) =>
     Math.min(
       60,
       Math.max(
         8,
-        ...[s.header, ...s.rows, ...footer].map(
-          (r) => String(r[col] ?? "").length + 2,
-        ),
+        Math.ceil(h.length * 1.2) + 5,
+        ...[...s.rows, ...footer].map((r) => String(r[col] ?? "").length + 2),
       ),
     ),
   );
+  const warn = new Set((s.warn ?? []).map(([r, c]) => `${r}:${c}`));
   const isDanger = (v: Cell, c: number) =>
     s.danger !== undefined &&
     s.danger.columns.includes(c) &&
@@ -180,7 +182,13 @@ function sheetXml(s: Sheet) {
     rowXml(rows.header, s.header, () => 1),
     ...s.rows.map((row, i) =>
       rowXml(rows.header + 1 + i, row, (v, c) =>
-        isDanger(v, c) ? 3 : text.includes(c) ? 2 : 0,
+        isDanger(v, c)
+          ? 3
+          : warn.has(`${i}:${c}`)
+            ? 6
+            : text.includes(c)
+              ? 2
+              : 0,
       ),
     ),
     // Итоги — через пустую строку, вне автофильтра: сортировка их не тронет
@@ -237,21 +245,22 @@ const workbookRels = (sheets: number) =>
 
 // Стили ячеек: 0 — обычный, 1 — заголовки таблицы (жирный, серый фон, линия
 // снизу), 2 — текст (формат «@»), 3 — ниже порога (красный фон и текст),
-// 4 — название отчёта (жирный 14), 5 — итоги (жирный)
+// 4 — название отчёта (жирный 14), 5 — итоги (жирный), 6 — внимание (жёлтый)
 const STYLES =
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
   `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-  `<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
-  `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor indexed="64"/></patternFill></fill></fills>` +
+  `<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF9C5700"/><name val="Calibri"/></font></fonts>` +
+  `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/><bgColor indexed="64"/></patternFill></fill></fills>` +
   `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-  `<cellXfs count="6">` +
+  `<cellXfs count="7">` +
   `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
   `<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>` +
   `<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
   `<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>` +
   `<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
   `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+  `<xf numFmtId="0" fontId="4" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"/>` +
   `</cellXfs>` +
   `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
   `</styleSheet>`;
@@ -268,6 +277,8 @@ export type Sheet = {
   footer?: Cell[][];
   /** Подсветка: числа ниже below в этих колонках (с 0) — красным */
   danger?: { columns: number[]; below: number };
+  /** Ячейки [строка данных, колонка] (с 0) — жёлтым, «обратите внимание» */
+  warn?: [number, number][];
 };
 
 /** Имя листа: до 31 символа, без []:*?/\ */

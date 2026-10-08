@@ -33,7 +33,9 @@ export type AttendanceRow = {
   name: string;
   attended: number;
   missed: number;
-  /** null — отметок ещё нет */
+  /** Проведённые пары группы по дисциплине без отметки студента */
+  notMarked: number;
+  /** От отмеченных пар; null — отметок ещё нет */
   percent: number | null;
 };
 
@@ -111,13 +113,17 @@ export function attendance(
   scope: ReportScope,
 ): AttendanceRow[] {
   const records = attendanceRecords(ctx, scope);
+  // Пара проведена, если в журнале есть хоть одна отметка за эту дату
+  const held = sessionsHeld(ctx, scope);
   return groupRoster(ctx.db, scope.group).map((s) => {
     const own = records.filter((r) => r.studentId === s.id);
     const attended = own.filter((r) => r.present).length;
+    const marked = new Set(own.map((r) => `${r.lessonId}:${r.date}`)).size;
     return {
       name: s.name,
       attended,
       missed: own.length - attended,
+      notMarked: Math.max(0, held - marked),
       percent: own.length ? Math.floor((attended / own.length) * 100) : null,
     };
   });
@@ -215,6 +221,8 @@ export type ReportTable = {
   footer: ReportCell[][];
   /** Колонки с баллами 0–100: ниже passScore() — подсветка в Excel */
   scoreColumns: number[];
+  /** Ячейки [строка, колонка] «обратите внимание» — в Excel жёлтым */
+  warnCells: [number, number][];
   /** Начало имени файла: «Ведомость», затем группа, дисциплина… */
   fileParts: string[];
 };
@@ -268,6 +276,7 @@ export function buildReport(
         [null, "Студентов", rows.length],
       ],
       scoreColumns: [2, 3, 4, 5],
+      warnCells: [],
       fileParts: ["Ведомость", scope.group, subject],
     };
   }
@@ -282,12 +291,20 @@ export function buildReport(
         `Дисциплина: ${subject}`,
         `Период: ${reportPeriod(ctx, s)} · занятий: ${sessionsHeld(ctx, s)}`,
       ],
-      head: ["№", "Студент", "Посещено", "Пропущено", "Посещаемость, %"],
+      head: [
+        "№",
+        "Студент",
+        "Посещено",
+        "Пропущено",
+        "Не отмечено",
+        "Посещаемость, %",
+      ],
       rows: rows.map((r, i) => [
         i + 1,
         r.name,
         r.attended,
         r.missed,
+        r.notMarked,
         r.percent,
       ]),
       footer: [
@@ -296,10 +313,15 @@ export function buildReport(
           "Итого",
           rows.reduce((a, r) => a + r.attended, 0),
           rows.reduce((a, r) => a + r.missed, 0),
+          rows.reduce((a, r) => a + r.notMarked, 0),
           average(known(rows.map((r) => r.percent))),
         ],
       ],
       scoreColumns: [],
+      // % считается от отмеченных: есть неотмеченные пары — проверить журнал
+      warnCells: rows.flatMap((r, i) =>
+        r.notMarked > 0 ? [[i, 5] as [number, number]] : [],
+      ),
       fileParts: ["Посещаемость", s.group, subject],
     };
   }
@@ -307,6 +329,14 @@ export function buildReport(
   const rows = sessionSummary(ctx, scopesOf(ctx, scope.group));
   const avgOf = (pick: (r: SessionRow) => number | null) =>
     average(known(rows.map(pick)));
+  // Посещаемость в «Итого» — только по группам с отметками
+  const groups = new Set(rows.map((r) => r.group));
+  const withData = new Set(
+    rows.filter((r) => r.attendance !== null).map((r) => r.group),
+  );
+  const totalAttendance = avgOf((r) => r.attendance);
+  const groupsWord =
+    groups.size % 10 === 1 && groups.size % 100 !== 11 ? "группы" : "групп";
   return {
     title: "Итоговый отчет сессии",
     meta: [
@@ -330,7 +360,7 @@ export function buildReport(
       r.avg,
       r.passRate,
       r.quality,
-      r.attendance,
+      r.attendance ?? "—",
     ]),
     footer: [
       [
@@ -340,10 +370,15 @@ export function buildReport(
         avgOf((r) => r.avg),
         avgOf((r) => r.passRate),
         avgOf((r) => r.quality),
-        avgOf((r) => r.attendance),
+        totalAttendance === null
+          ? "—"
+          : withData.size < groups.size
+            ? `${totalAttendance} (по ${withData.size} из ${groups.size} ${groupsWord})`
+            : totalAttendance,
       ],
     ],
     scoreColumns: [3],
+    warnCells: [],
     fileParts: ["Итоги_сессии", all ? "Все_группы" : scope.group],
   };
 }
@@ -391,6 +426,7 @@ export function testReport(db: Database, testId: string): ReportTable | null {
       [null, "Время вышло", results.filter((r) => r.timedOut).length],
     ],
     scoreColumns: [2],
+    warnCells: [],
     fileParts: ["Тест", test.group, subject, test.title],
   };
 }

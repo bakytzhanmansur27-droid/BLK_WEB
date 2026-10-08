@@ -51,6 +51,7 @@ export function reportWorkbook(report: ReportTable) {
       rows: report.rows,
       footer: report.footer,
       danger: { columns: report.scoreColumns, below: passScore() },
+      warn: report.warnCells,
     },
   ]);
 }
