@@ -1905,6 +1905,13 @@ export function createSupabaseData(
       return { remainingSec: row.remaining_sec };
     },
 
+    async getTestAttempt(testId) {
+      const row = await run<{ remaining_sec: number } | null>(
+        client().rpc("test_attempt", { p_test_id: testId }),
+      );
+      return row ? { remainingSec: row.remaining_sec } : null;
+    },
+
     async submitTest(testId, answers, timedOut) {
       const row = await run<TestResultRow>(
         client().rpc("submit_test", {

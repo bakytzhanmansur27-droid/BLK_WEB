@@ -309,6 +309,11 @@ export type DataApi = {
    * и возвращает, сколько секунд осталось. Лимит проверяет submit_test().
    */
   startTest: (testId: string) => Promise<{ remainingSec: number }>;
+  /**
+   * Начатый, но не сданный тест: сколько секунд осталось по часам сервера
+   * (null — не начинал). Попытку не создаёт — для продолжения после перезагрузки.
+   */
+  getTestAttempt: (testId: string) => Promise<{ remainingSec: number } | null>;
   /** Балл считает сервер по ключам (в Supabase — submit_test()). */
   submitTest: (
     testId: string,
@@ -643,6 +648,24 @@ function writeQrSessions(sessions: LocalQrSession[]) {
   } catch {
     // Хранилище недоступно — сессия живёт до перезагрузки вкладки
   }
+}
+
+/** Начало тестов в демо-режиме (как test_attempts): `${testId}:${studentId}` → ms. */
+const TEST_ATTEMPTS_KEY = "blk:test-attempts";
+
+function readTestAttempts(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(TEST_ATTEMPTS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+function testRemainingSec(startedAt: number, minutes: number) {
+  return Math.max(
+    0,
+    Math.floor((startedAt + minutes * 60_000 - Date.now()) / 1000),
+  );
 }
 
 /** Ник и настройки в демо-режиме (в Supabase — profiles). */
@@ -1874,8 +1897,37 @@ export function createDataApi(store: DataStore): DataApi {
       const test = db().tests.find((t) => t.id === testId);
       if (!test || test.status !== "Активен")
         throw new DataError("Тест не активен");
-      // Демо: время начала не хранится — лимит считает только браузер
-      return { remainingSec: test.timeLimit * 60 };
+      if (
+        db().testResults.some(
+          (r) => r.testId === testId && r.studentId === CURRENT_STUDENT_ID,
+        )
+      )
+        throw new DataError("Тест уже сдан");
+      // Как start_test(): повторный старт — то же время начала
+      const attempts = readTestAttempts();
+      const key = `${testId}:${CURRENT_STUDENT_ID}`;
+      attempts[key] ??= Date.now();
+      try {
+        localStorage.setItem(TEST_ATTEMPTS_KEY, JSON.stringify(attempts));
+      } catch {
+        // Хранилище недоступно — время начала живёт до перезагрузки
+      }
+      return { remainingSec: testRemainingSec(attempts[key], test.timeLimit) };
+    },
+    async getTestAttempt(testId) {
+      const test = db().tests.find((t) => t.id === testId);
+      const startedAt =
+        readTestAttempts()[`${testId}:${CURRENT_STUDENT_ID}`] ?? null;
+      if (
+        !test ||
+        test.status !== "Активен" ||
+        startedAt === null ||
+        db().testResults.some(
+          (r) => r.testId === testId && r.studentId === CURRENT_STUDENT_ID,
+        )
+      )
+        return null;
+      return { remainingSec: testRemainingSec(startedAt, test.timeLimit) };
     },
     async submitTest(testId, answers, timedOut) {
       const test = db().tests.find((t) => t.id === testId);

@@ -536,9 +536,35 @@ async function main() {
     studentUid,
     `select public.submit_test('${philosophy.id}', '${JSON.stringify(allRight)}'::jsonb, false)`,
   );
+  const attemptBefore = await asUser<{ r: unknown }>(
+    studentUid,
+    `select public.test_attempt('${philosophy.id}') as r`,
+  );
   const started = await asUser<{ r: { remaining_sec: number } }>(
     studentUid,
     `select public.start_test('${philosophy.id}') as r`,
+  );
+  await pg.exec(
+    `update public.test_attempts set started_at = now() - interval '2 minutes'
+      where test_id = '${philosophy.id}'`,
+  );
+  const attemptAfter = await asUser<{ r: { remaining_sec: number } | null }>(
+    studentUid,
+    `select public.test_attempt('${philosophy.id}') as r`,
+  );
+  const attemptOther = await asUser<{ r: unknown }>(
+    teacherUid,
+    `select public.test_attempt('${philosophy.id}') as r`,
+  );
+  check(
+    "test_attempt: не начат — null; начат — остаток по часам сервера; не студенту — null",
+    attemptBefore[0]?.r === null &&
+      Math.abs(
+        (attemptAfter[0]?.r?.remaining_sec ?? 0) -
+          (philosophy.timeLimit * 60 - 120),
+      ) <= 2 &&
+      attemptOther[0]?.r === null,
+    `до ${JSON.stringify(attemptBefore[0]?.r)}, после ${JSON.stringify(attemptAfter[0]?.r)}, преподаватель ${JSON.stringify(attemptOther[0]?.r)}`,
   );
   const submitted = await asUser<{ score: number; correct_count: number }>(
     studentUid,

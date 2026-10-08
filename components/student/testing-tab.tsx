@@ -26,7 +26,15 @@ import {
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-function Intro({ test, onStart }: { test: ActiveTest; onStart: () => void }) {
+function Intro({
+  test,
+  resuming,
+  onStart,
+}: {
+  test: ActiveTest;
+  resuming: boolean;
+  onStart: () => void;
+}) {
   return (
     <section className="mx-auto w-full max-w-2xl rounded-2xl border border-blk-border bg-blk-card p-7 text-center">
       <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blk-accent/10 text-blk-accent">
@@ -56,6 +64,7 @@ function Intro({ test, onStart }: { test: ActiveTest; onStart: () => void }) {
       <button
         type="button"
         onClick={onStart}
+        disabled={resuming}
         className={`${primaryButtonClass} mx-auto mt-6`}
       >
         <Play className="size-4" />
@@ -173,7 +182,13 @@ export function TestingTab({ session }: { session: TestSession }) {
 
   if (!session.test) return <NoTest />;
   if (session.status === "idle")
-    return <Intro test={session.test} onStart={session.start} />;
+    return (
+      <Intro
+        test={session.test}
+        resuming={session.resuming}
+        onStart={session.start}
+      />
+    );
   if (session.status === "finished") return <Results session={session} />;
   const test = session.test;
 

@@ -194,7 +194,9 @@ export function HomeScreen({
             <div className="truncate text-sm font-medium text-blk-accent">
               {session.status === "finished"
                 ? "Тест завершён"
-                : "Активный тест"}{" "}
+                : session.status === "running"
+                  ? "Продолжить тест"
+                  : "Активный тест"}{" "}
               · {session.test.subject}
             </div>
             <div className="truncate text-sm font-semibold">
@@ -213,9 +215,15 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onTest}
+              disabled={session.resuming}
               className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blk-accent/15 px-3 py-2 text-sm font-semibold text-blk-accent active:scale-[0.98]"
             >
-              {session.status === "running" ? (
+              {session.resuming ? (
+                <>
+                  <Timer className="size-3.5" />
+                  <span className="h-4 w-10 animate-pulse rounded bg-blk-accent/20" />
+                </>
+              ) : session.status === "running" ? (
                 <>
                   <Timer className="size-3.5" />
                   <span className="tabular-nums">

@@ -39,7 +39,7 @@ function TestBanner({
   session: TestSession;
   onOpen: () => void;
 }) {
-  const { status, remainingSec, result, test } = session;
+  const { status, remainingSec, result, test, resuming } = session;
   // Тестов у группы сейчас нет — баннер не показываем
   if (!test) return null;
   return (
@@ -91,14 +91,23 @@ function TestBanner({
               <div>
                 <div className="text-[11px] text-blk-muted">Осталось</div>
                 <div className="text-xl font-semibold tabular-nums">
-                  {status === "running"
-                    ? formatTimer(remainingSec)
-                    : `${test.minutes} минут`}
+                  {status === "running" ? (
+                    formatTimer(remainingSec)
+                  ) : resuming ? (
+                    <span className="block h-7 w-16 animate-pulse rounded-md bg-[#26262c]" />
+                  ) : (
+                    `${test.minutes} минут`
+                  )}
                 </div>
               </div>
             </div>
           )}
-          <button type="button" onClick={onOpen} className={primaryButtonClass}>
+          <button
+            type="button"
+            onClick={onOpen}
+            disabled={resuming}
+            className={primaryButtonClass}
+          >
             {status === "finished" ? (
               <>
                 Посмотреть разбор

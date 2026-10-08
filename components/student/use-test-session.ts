@@ -31,6 +31,8 @@ export type TestSession = {
   review: Record<string, number[]> | null;
   /** Сдан, но ключей пока нет: разбор откроется, когда преподаватель завершит тест. */
   reviewLocked: boolean;
+  /** Проверяем, не начат ли тест раньше (после перезагрузки) — ещё не ясно, «Начать» или «Продолжить». */
+  resuming: boolean;
   start: () => void;
   answer: (questionId: string, option: number) => void;
   goTo: (index: number) => void;
@@ -52,6 +54,44 @@ const initial = (testId: string | null): RunState => ({
   answers: {},
   current: 0,
 });
+
+/**
+ * Черновик ответов в браузере: переживает перезагрузку, удаляется после
+ * сдачи (и при выходе — useSignOut чистит ключи `blk:*`).
+ */
+type Draft = Pick<RunState, "answers" | "current">;
+
+const draftKey = (testId: string, studentId: string) =>
+  `blk:test-draft:${testId}:${studentId}`;
+
+function readDraft(testId: string, studentId: string): Draft {
+  try {
+    const d = JSON.parse(
+      localStorage.getItem(draftKey(testId, studentId)) ?? "null",
+    );
+    if (d && typeof d.answers === "object")
+      return { answers: d.answers, current: Number(d.current) || 0 };
+  } catch {
+    // Хранилище недоступно или черновик повреждён — начинаем с чистого
+  }
+  return { answers: {}, current: 0 };
+}
+
+function writeDraft(testId: string, studentId: string, draft: Draft) {
+  try {
+    localStorage.setItem(draftKey(testId, studentId), JSON.stringify(draft));
+  } catch {
+    // Хранилище недоступно — ответы живут до перезагрузки
+  }
+}
+
+function removeDraft(testId: string, studentId: string) {
+  try {
+    localStorage.removeItem(draftKey(testId, studentId));
+  } catch {
+    // Хранилище недоступно
+  }
+}
 
 /**
  * Состояние теста живет на уровне кабинета: баннер в «Обзоре» и вкладка
@@ -76,6 +116,8 @@ export function useTestSession(): TestSession {
     testId: string;
     keys: Record<string, number[]>;
   } | null>(null);
+  /** Тест, для которого уже спросили сервер, не начат ли он раньше. */
+  const [checked, setChecked] = useState<string | null>(null);
 
   // Сменился активный тест (учитель запустил новый) — начинаем с чистого листа
   if (run.testId !== testId) setRun(initial(testId));
@@ -86,6 +128,54 @@ export function useTestSession(): TestSession {
       ? "running"
       : "idle";
   const durationSec = (test?.minutes ?? 0) * 60;
+  const resuming = status === "idle" && !!testId && checked !== testId;
+
+  /** Тест идёт: дедлайн — по остатку с сервера, ответы — из черновика. */
+  function enterRunning(remainingSec: number) {
+    if (!test) return;
+    const t = Date.now();
+    const draft = readDraft(test.id, studentId);
+    setNow(t);
+    setRun((prev) => ({
+      ...prev,
+      running: true,
+      deadline: t + remainingSec * 1000,
+      answers: { ...draft.answers, ...prev.answers },
+      current: Math.min(draft.current, Math.max(0, test.questions.length - 1)),
+    }));
+  }
+  const onResumed = useEffectEvent(enterRunning);
+
+  // После перезагрузки: тест уже начат (start_test вызывался) — продолжаем
+  // с остатком по часам сервера; время вышло — тик сразу сдаст черновик.
+  useEffect(() => {
+    if (!testId || status !== "idle" || checked === testId) return;
+    let cancelled = false;
+    api
+      .getTestAttempt(testId)
+      .then((attempt) => {
+        if (cancelled) return;
+        setChecked(testId);
+        if (attempt) onResumed(attempt.remainingSec);
+      })
+      .catch(() => {
+        if (!cancelled) setChecked(testId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [testId, status, checked, api]);
+
+  // Черновик — при каждом ответе и переходе; после сдачи — удаляем
+  useEffect(() => {
+    if (!testId) return;
+    if (status === "running")
+      writeDraft(testId, studentId, {
+        answers: run.answers,
+        current: run.current,
+      });
+    else if (status === "finished") removeDraft(testId, studentId);
+  }, [status, testId, studentId, run]);
 
   async function submit(timedOut: boolean) {
     if (!test || submitting || stored) return;
@@ -104,6 +194,7 @@ export function useTestSession(): TestSession {
           description: message,
         });
       else toast.success("Тест завершен", { description: message });
+      removeDraft(test.id, studentId);
       setRun((prev) => ({ ...prev, running: false, deadline: null }));
     } catch (e) {
       toastDataError(e, "Ответы не отправлены");
@@ -179,6 +270,7 @@ export function useTestSession(): TestSession {
     review: review?.testId === testId ? review.keys : null,
     reviewLocked:
       review?.testId === testId && Object.keys(review.keys).length === 0,
+    resuming,
     start: () => {
       if (!test || status !== "idle" || starting) return;
       setStarting(true);
@@ -187,14 +279,7 @@ export function useTestSession(): TestSession {
       api
         .startTest(test.id)
         .then(({ remainingSec }) => {
-          const t = Date.now();
-          setNow(t);
-          setRun((prev) => ({
-            ...prev,
-            running: true,
-            deadline: t + remainingSec * 1000,
-            current: 0,
-          }));
+          enterRunning(remainingSec);
           toast.success("Тест начат", {
             description: `${test.questions.length} вопросов · ${Math.ceil(remainingSec / 60)} мин`,
           });
