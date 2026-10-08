@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AcceptInvite } from "@/components/auth/accept-invite";
+import { BlkLogo } from "@/components/ui/blk-logo";
 
 export const metadata: Metadata = {
   title: "Приглашение",
@@ -15,11 +16,7 @@ export default function AcceptInvitePage() {
       </div>
 
       <header className="relative px-6 py-6 sm:px-10">
-        <span className="text-4xl font-bold tracking-tight">
-          <span className="bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-transparent">
-            BLK.
-          </span>
-        </span>
+        <BlkLogo className="text-4xl" />
       </header>
 
       <div className="relative flex flex-1 items-center justify-center px-4 py-8">

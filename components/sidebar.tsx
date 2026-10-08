@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 
@@ -48,13 +49,8 @@ export function Sidebar() {
 
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-blk-border bg-[#0e0e11] px-4 py-8">
-      <Link
-        href="/"
-        className="self-start px-3 text-3xl font-bold tracking-tight"
-      >
-        <span className="bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-transparent">
-          BLK.
-        </span>
+      <Link href="/" className="self-start px-3">
+        <BlkLogo className="text-3xl" />
       </Link>
       <InstitutionBadge className="mt-4 px-3" />
 

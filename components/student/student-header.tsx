@@ -4,6 +4,7 @@ import { Award, CircleAlert, LogOut, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
+import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { maxGpa } from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -51,28 +52,30 @@ export function IdCard({ large = false }: { large?: boolean }) {
         aria-hidden
         className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_16%,transparent),transparent_55%)]"
       />
+      {/* Шапка — на всю ширину билета, а не в колонке рядом с QR: там ей
+          не хватает места и учреждение наезжает на «Student ID» */}
+      <div
+        className={`relative flex items-center justify-between gap-3 ${large ? "mb-4" : "mb-2"}`}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BlkLogo className={`shrink-0 ${large ? "text-base" : "text-sm"}`} />
+          <InstitutionBadge
+            size="sm"
+            short
+            className="overflow-hidden border-l border-blk-border pl-2.5"
+          />
+        </div>
+        {/* large — билет в мобилке: текст не меньше 14px */}
+        <span
+          className={`shrink-0 text-blk-muted uppercase ${large ? "text-sm" : "text-[10px] tracking-wider"}`}
+        >
+          Student ID
+        </span>
+      </div>
       <div className="relative flex items-center gap-3.5">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-sm font-bold text-transparent">
-                BLK.
-              </span>
-              <InstitutionBadge
-                size="sm"
-                short
-                className="border-l border-blk-border pl-2"
-              />
-            </div>
-            {/* large — билет в мобилке: текст не меньше 14px */}
-            <span
-              className={`shrink-0 text-blk-muted uppercase ${large ? "text-sm" : "text-[10px] tracking-wider"}`}
-            >
-              Student ID
-            </span>
-          </div>
           <div
-            className={`mt-2 truncate font-medium ${large ? "text-lg" : "text-sm"}`}
+            className={`font-medium ${large ? "line-clamp-2 text-lg leading-snug wrap-break-word" : "truncate text-sm"}`}
           >
             {student.name}
           </div>
@@ -110,9 +113,7 @@ export function StudentHeader() {
   return (
     <header className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
       <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-5">
-        <span className="hidden bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text pr-2 text-3xl font-bold tracking-tight text-transparent sm:block">
-          BLK.
-        </span>
+        <BlkLogo className="pr-2 text-3xl max-sm:hidden" />
         <Avatar seed={student.id} name={student.name} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">

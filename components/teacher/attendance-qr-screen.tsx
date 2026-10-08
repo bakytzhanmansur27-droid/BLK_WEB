@@ -44,7 +44,7 @@ const RING_R = 16;
 const RING_C = 2 * Math.PI * RING_R;
 
 const LOGO_SRC = `data:image/svg+xml;utf8,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='14' fill='#0a0a0c'/><text x='31' y='40' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='19' text-anchor='middle' fill='#f3f3f5'>BLK<tspan fill='#e2a8b8'>.</tspan></text></svg>",
+  "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='14' fill='#0a0a0c'/><text x='29' y='40' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='19' text-anchor='middle' fill='#f3f3f5'>BLK</text><circle cx='53' cy='37.8' r='2.3' fill='#e2a8b8'/></svg>",
 )}`;
 
 type Student = { id: string; name: string };

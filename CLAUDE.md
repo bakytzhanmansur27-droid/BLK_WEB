@@ -80,6 +80,7 @@ Next.js 16 отличается от привычного: перед кодом
 
 ### Общие UI-модули (`components/ui`)
 - `modal.tsx` — `Modal` (`size="md" | "lg"`, `closeOnBackdrop`), `Field`, `ModalActions`, классы `fieldClass`, `selectClass`, `primaryButtonClass`, `secondaryButtonClass`.
+- `blk-logo.tsx` — `BlkLogo`: логотип «BLK.» с градиентом и круглой точкой (как на заставке); размер — `text-*` в `className`. Не писать «BLK.» текстом — у шрифта точка квадратная.
 - `avatar.tsx` — `Avatar` с инициалами (стабильный цвет по `seed`).
 - `pagination.tsx` — футер таблицы «1–10 из N».
 - `use-now.ts` — `useNow()`: текущее время, `null` на сервере/при гидратации.

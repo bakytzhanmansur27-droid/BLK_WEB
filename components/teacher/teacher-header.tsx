@@ -4,6 +4,7 @@ import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
+import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { useCurrentTeacher } from "./data";
@@ -47,9 +48,7 @@ export function TeacherHeader({ now }: { now: Date | null }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-5">
-        <span className="bg-linear-to-br from-[#f7e1e7] via-[#d9a9b6] to-[#8f6f7a] bg-clip-text text-3xl font-bold tracking-tight text-transparent">
-          BLK.
-        </span>
+        <BlkLogo className="text-3xl" />
         <InstitutionBadge
           short
           className="max-w-44 border-l border-blk-border pl-5 max-sm:hidden"
