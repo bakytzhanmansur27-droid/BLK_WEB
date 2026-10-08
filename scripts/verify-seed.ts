@@ -75,6 +75,11 @@ async function main() {
   create role authenticated nologin;
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
+  -- Как в Supabase: права выдаются при создании объекта, а revoke в
+  -- миграциях их отнимает (grant после миграций затёр бы revoke)
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
 
   -- Storage и Realtime (как в Supabase, в минимальном объёме)
   create schema storage;
@@ -99,10 +104,6 @@ async function main() {
   for (const file of readdirSync(join(root, "migrations")).sort()) {
     await pg.exec(readFileSync(join(root, "migrations", file), "utf8"));
   }
-  await pg.exec(
-    `grant select, insert, update, delete on all tables in schema public to anon, authenticated;`,
-  );
-
   const seedSql = readFileSync(join(root, "seed.sql"), "utf8");
   await pg.exec(seedSql);
   check("seed.sql применяется к чистой базе после миграций", true);
@@ -531,22 +532,77 @@ async function main() {
         app.testKeys.find((k) => k.questionId === q.id)!.correct,
       ]),
   );
+  const notStarted = await denied(
+    studentUid,
+    `select public.submit_test('${philosophy.id}', '${JSON.stringify(allRight)}'::jsonb, false)`,
+  );
+  const started = await asUser<{ r: { remaining_sec: number } }>(
+    studentUid,
+    `select public.start_test('${philosophy.id}') as r`,
+  );
   const submitted = await asUser<{ score: number; correct_count: number }>(
     studentUid,
     `select score, correct_count from public.submit_test('${philosophy.id}', '${JSON.stringify(allRight)}'::jsonb, false)`,
+  );
+  const reviewActive = await asUser(
+    studentUid,
+    `select * from public.test_review('${philosophy.id}')`,
+  );
+  await pg.exec(
+    `update public.tests set status = 'finished' where id = '${philosophy.id}'`,
   );
   const reviewAfter = await asUser(
     studentUid,
     `select * from public.test_review('${philosophy.id}')`,
   );
+  await pg.exec(
+    `update public.tests set status = 'active' where id = '${philosophy.id}'`,
+  );
   check(
-    "тест: ключи недоступны до сдачи, балл считает сервер, разбор — после",
+    "тест: сдать — только после start_test; ключи — после сдачи и завершения теста; балл считает сервер",
     reviewBefore.length === 0 &&
       keysDirect[0].n === 0 &&
+      notStarted &&
+      started[0]?.r.remaining_sec === philosophy.timeLimit * 60 &&
       submitted[0]?.score === 100 &&
+      reviewActive.length === 0 &&
       reviewAfter.length === Object.keys(allRight).length,
-    `до ${reviewBefore.length}, после ${reviewAfter.length}, балл ${submitted[0]?.score}`,
+    `без старта запрещено ${notStarted}, осталось ${started[0]?.r.remaining_sec} с, до ${reviewBefore.length}, активен ${reviewActive.length}, завершён ${reviewAfter.length}, балл ${submitted[0]?.score}`,
   );
+
+  // Лимит времени: позже лимита + 30 с ответы не засчитываются
+  {
+    const late = await one<{ t: string; q: string }>(`
+      with t as (
+        insert into public.tests (title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+        values ('Лимит', '${philosophy.subjectId}', 'CS-2401', '${philosophy.teacherId}', 5, 'active', now())
+        returning id
+      ), q as (
+        insert into public.test_questions (test_id, position, text, options)
+        select id, 1, '2 + 2?', '["3", "4"]' from t
+        returning id
+      ), k as (
+        insert into public.test_question_keys (question_id, correct_options)
+        select id, '{1}' from q
+      )
+      select (select id::text from t) as t, (select id::text from q) as q`);
+    await asUser(studentUid, `select public.start_test('${late.t}')`);
+    await pg.exec(
+      `update public.test_attempts
+          set started_at = now() - interval '5 minutes 31 seconds'
+        where test_id = '${late.t}'`,
+    );
+    const result = await asUser<{ score: number; timed_out: boolean }>(
+      studentUid,
+      `select score, timed_out from public.submit_test('${late.t}', '{"${late.q}": [1]}'::jsonb, false)`,
+    );
+    await pg.exec(`delete from public.tests where id = '${late.t}'`);
+    check(
+      "тест: сдача позже лимита + 30 с — балл 0, «время вышло»",
+      result[0]?.score === 0 && result[0]?.timed_out === true,
+      JSON.stringify(result[0]),
+    );
+  }
   check(
     "тест нельзя сдать повторно",
     await denied(
@@ -1812,6 +1868,31 @@ async function main() {
     ].every((t) => published_tables.includes(t)),
     published_tables.join(", "),
   );
+
+  // scripts/rls-test.sql — тот же скрипт, что запускают в SQL Editor
+  {
+    const rows = ((
+      await pg.exec(
+        readFileSync(join(root, "..", "scripts", "rls-test.sql"), "utf8"),
+      )
+    ).at(-1)?.rows ?? []) as {
+      result: string;
+      area: string;
+      check_name: string;
+      detail: string | null;
+    }[];
+    const notPassed = rows.filter((r) => r.result !== "PASS");
+    check(
+      "rls-test.sql: все проверки ролей проходят",
+      rows.length > 0 && !notPassed.some((r) => r.result === "FAIL"),
+      `${rows.length - notPassed.length} из ${rows.length}` +
+        notPassed
+          .map(
+            (r) => `\n    ${r.result} ${r.area}: ${r.check_name} — ${r.detail}`,
+          )
+          .join(""),
+    );
+  }
 
   console.log(results.join("\n"));
   process.exit(failed ? 1 : 0);

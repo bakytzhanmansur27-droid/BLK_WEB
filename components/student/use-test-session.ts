@@ -29,6 +29,8 @@ export type TestSession = {
   submitting: boolean;
   /** Правильные варианты после сдачи: id вопроса → индексы. */
   review: Record<string, number[]> | null;
+  /** Сдан, но ключей пока нет: разбор откроется, когда преподаватель завершит тест. */
+  reviewLocked: boolean;
   start: () => void;
   answer: (questionId: string, option: number) => void;
   goTo: (index: number) => void;
@@ -69,6 +71,7 @@ export function useTestSession(): TestSession {
   const [run, setRun] = useState<RunState>(() => initial(testId));
   const [now, setNow] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [review, setReview] = useState<{
     testId: string;
     keys: Record<string, number[]>;
@@ -174,19 +177,30 @@ export function useTestSession(): TestSession {
       : null,
     submitting,
     review: review?.testId === testId ? review.keys : null,
+    reviewLocked:
+      review?.testId === testId && Object.keys(review.keys).length === 0,
     start: () => {
-      if (!test || status !== "idle") return;
-      const t = Date.now();
-      setNow(t);
-      setRun((prev) => ({
-        ...prev,
-        running: true,
-        deadline: t + durationSec * 1000,
-        current: 0,
-      }));
-      toast.success("Тест начат", {
-        description: `${test.questions.length} вопросов · ${test.minutes} минут`,
-      });
+      if (!test || status !== "idle" || starting) return;
+      setStarting(true);
+      // Время начала фиксирует сервер (повторный старт — то же время):
+      // таймер — по оставшимся секундам с сервера, лимит проверяет submit_test
+      api
+        .startTest(test.id)
+        .then(({ remainingSec }) => {
+          const t = Date.now();
+          setNow(t);
+          setRun((prev) => ({
+            ...prev,
+            running: true,
+            deadline: t + remainingSec * 1000,
+            current: 0,
+          }));
+          toast.success("Тест начат", {
+            description: `${test.questions.length} вопросов · ${Math.ceil(remainingSec / 60)} мин`,
+          });
+        })
+        .catch((e) => toastDataError(e, "Тест не начат"))
+        .finally(() => setStarting(false));
     },
     answer: (questionId, option) => {
       if (status !== "running" || submitting) return;

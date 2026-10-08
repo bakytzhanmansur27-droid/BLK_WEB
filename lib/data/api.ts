@@ -304,13 +304,18 @@ export type DataApi = {
   // Тесты
   publishTest: (input: TestInput) => Promise<Test>;
   finishTest: (id: string) => Promise<void>;
+  /**
+   * Студент начинает тест: сервер запоминает время начала (повторно — то же)
+   * и возвращает, сколько секунд осталось. Лимит проверяет submit_test().
+   */
+  startTest: (testId: string) => Promise<{ remainingSec: number }>;
   /** Балл считает сервер по ключам (в Supabase — submit_test()). */
   submitTest: (
     testId: string,
     answers: TestAnswers,
     timedOut: boolean,
   ) => Promise<TestResult>;
-  /** Правильные ответы для разбора — только после сдачи теста. */
+  /** Правильные ответы для разбора — после сдачи и завершения теста ([] — пока нельзя). */
   getTestReview: (testId: string) => Promise<TestKey[]>;
 
   // Деканат
@@ -1865,6 +1870,13 @@ export function createDataApi(store: DataStore): DataApi {
         ),
       }));
     },
+    async startTest(testId) {
+      const test = db().tests.find((t) => t.id === testId);
+      if (!test || test.status !== "Активен")
+        throw new DataError("Тест не активен");
+      // Демо: время начала не хранится — лимит считает только браузер
+      return { remainingSec: test.timeLimit * 60 };
+    },
     async submitTest(testId, answers, timedOut) {
       const test = db().tests.find((t) => t.id === testId);
       if (!test || test.status !== "Активен")
@@ -1905,6 +1917,9 @@ export function createDataApi(store: DataStore): DataApi {
         )
       )
         throw new DataError("Разбор доступен после сдачи теста");
+      // Как test_review(): ключи — только когда преподаватель завершил тест
+      if (db().tests.find((t) => t.id === testId)?.status !== "Завершен")
+        return [];
       const ids = new Set(
         db()
           .testQuestions.filter((q) => q.testId === testId)

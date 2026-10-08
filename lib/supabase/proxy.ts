@@ -46,7 +46,7 @@ export async function updateSession(request: NextRequest) {
 
   // Ссылка из QR посещаемости без входа — на вход и потом обратно.
   // Токен в QR живёт секунды, а вход дольше: пока студент не вошёл, меняем
-  // свежий токен на одноразовый пропуск (10 мин) в httpOnly-куке браузера.
+  // свежий токен на одноразовый пропуск (3 мин, attendance_claim_ttl) в httpOnly-куке браузера.
   if (pathname === "/m/attend" && !data?.claims.sub) {
     const redirect = withCookies(
       NextResponse.redirect(new URL(loginHref(pathname + search), request.url)),
@@ -62,7 +62,7 @@ export async function updateSession(request: NextRequest) {
           sameSite: "lax",
           secure: request.nextUrl.protocol === "https:",
           path: "/m/attend",
-          maxAge: 600,
+          maxAge: 180,
         });
     }
     return redirect;

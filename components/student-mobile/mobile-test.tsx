@@ -44,6 +44,11 @@ export function MobileTest({
             из 100 · верно {r.correct} из {r.total}
           </div>
         </div>
+        {session.reviewLocked && (
+          <p className="mt-6 text-center text-sm text-blk-muted">
+            Правильные ответы откроются, когда преподаватель завершит тест
+          </p>
+        )}
         <ul className="mt-8 flex flex-col gap-2">
           {test.questions.map((q, i) => {
             // null — разбор ещё загружается

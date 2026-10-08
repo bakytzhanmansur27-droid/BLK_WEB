@@ -1,0 +1,581 @@
+-- =============================================================================
+-- Проверка RLS под разными ролями — для Supabase SQL Editor (и db:verify-seed).
+--
+-- Запуск: вставить файл целиком в SQL Editor → Run. Результат — таблица
+-- PASS / FAIL / SKIP. Данные не меняются: каждая попытка записи выполняется
+-- в подтранзакции и откатывается.
+--
+-- Нужны тестовые аккаунты (supabase/link-test-accounts.sql):
+--   admin@blk.edu, b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002)
+-- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
+-- Миграция 20261014120000_rls_hardening должна быть применена.
+-- =============================================================================
+
+drop table if exists pg_temp.rls_results;
+create temp table rls_results (
+  n serial primary key,
+  area text not null,
+  check_name text not null,
+  result text not null,
+  detail text
+);
+
+-- Войти как пользователь (email) или как anon (null) — до конца подтранзакции
+create or replace function pg_temp.login(p_email text)
+returns uuid
+language plpgsql
+as $$
+declare
+  v_uid uuid;
+begin
+  if p_email is null then
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform set_config('request.jwt.claims', '{"role": "anon"}', true);
+    set local role anon;
+    return null;
+  end if;
+  select id into v_uid from auth.users where lower(email) = lower(p_email);
+  if v_uid is null then
+    raise exception 'Нет пользователя % — создайте тестовые аккаунты', p_email;
+  end if;
+  perform set_config('request.jwt.claim.sub', v_uid::text, true);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_uid, 'role', 'authenticated', 'email', p_email)::text, true);
+  set local role authenticated;
+  return v_uid;
+end;
+$$;
+
+-- Выполнить запрос от имени пользователя и откатить: 'ok:<строк>' или 'error: <текст>'
+create or replace function pg_temp.run(p_email text, p_sql text)
+returns text
+language plpgsql
+as $$
+declare
+  v_n bigint;
+begin
+  begin
+    perform pg_temp.login(p_email);
+    execute p_sql;
+    get diagnostics v_n = row_count;
+    raise exception 'ok:%', v_n;
+  exception when others then
+    return case when sqlerrm like 'ok:%' then sqlerrm else 'error: ' || sqlerrm end;
+  end;
+end;
+$$;
+
+-- Первое значение запроса от имени пользователя (с откатом) или 'error: <текст>'
+create or replace function pg_temp.val(p_email text, p_sql text)
+returns text
+language plpgsql
+as $$
+declare
+  v text;
+begin
+  begin
+    perform pg_temp.login(p_email);
+    execute p_sql into v;
+    raise exception 'ok:%', coalesce(v, 'null');
+  exception when others then
+    return case when sqlerrm like 'ok:%' then substr(sqlerrm, 4) else 'error: ' || sqlerrm end;
+  end;
+end;
+$$;
+
+-- Записать результат: true — PASS, false — FAIL, null — SKIP
+create or replace function pg_temp.check(p_area text, p_name text, p_ok boolean, p_detail text default null)
+returns void
+language sql
+as $$
+  insert into pg_temp.rls_results (area, check_name, result, detail)
+  values (p_area, p_name,
+          case when p_ok then 'PASS' when p_ok is null then 'SKIP' else 'FAIL' end,
+          p_detail)
+$$;
+
+-- Запрет: ошибка доступа или 0 затронутых строк
+create or replace function pg_temp.denied(p_result text)
+returns boolean
+language sql
+as $$ select p_result = 'ok:0' or p_result like 'error:%' $$;
+
+-- Последняя прошедшая (или сегодняшняя) дата для дня недели пары (0 = Пн), Алматы
+create or replace function pg_temp.last_date(p_day smallint)
+returns date
+language sql
+as $$
+  select d - ((extract(isodow from d)::int - 1 - p_day + 7) % 7)
+    from (select (now() at time zone 'Asia/Almaty')::date as d) x
+$$;
+
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm constant text := 'admin@blk.edu';
+
+  v_sid text;
+  v_suid uuid;
+  v_sgroup text;
+  v_tid text;
+  v_tuid uuid;
+
+  v_s_lesson public.lessons;
+  v_assign_open uuid;
+  v_assign_other uuid;
+  v_other_path text;
+  v_graded_path text;
+  v_t_lesson public.lessons;
+  v_t_student text;
+  v_t_sub public.submissions;
+  v_foreign_subject text;
+
+  r text;
+  v text;
+  v_err text;
+  v_n int;
+  v_gid uuid;
+
+  v_test uuid;
+  v_test2 uuid;
+  v_q uuid;
+  v_q2 uuid;
+  t_nostart text;
+  t_remaining int;
+  t_late_score int;
+  t_late_flag boolean;
+  t_review_active int;
+  t_ok_score int;
+  t_review_finished int;
+begin
+  -- ---------------------------------------------------------------------------
+  -- Подготовка: кто есть кто и данные для сценариев (от postgres)
+  -- ---------------------------------------------------------------------------
+  select s.id, s.profile_id, s.group_id into v_sid, v_suid, v_sgroup
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id, t.profile_id into v_tid, v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  perform pg_temp.check('setup', 'тестовый студент привязан к записи', v_sid is not null,
+    coalesce(v_sid || ' · ' || v_sgroup, 'нет — запустите supabase/link-test-accounts.sql'));
+  perform pg_temp.check('setup', 'тестовый преподаватель привязан к записи', v_tid is not null,
+    coalesce(v_tid, 'нет — запустите supabase/link-test-accounts.sql'));
+  perform pg_temp.check('setup', 'тестовый админ — роль admin',
+    exists (select 1 from public.profiles p join auth.users u on u.id = p.id
+             where lower(u.email) = adm and p.role = 'admin'));
+  if v_sid is null or v_tid is null then
+    return;
+  end if;
+
+  select * into v_s_lesson from public.lessons where group_id = v_sgroup order by day, slot limit 1;
+  select a.id into v_assign_open from public.assignments a
+   where a.group_id = v_sgroup
+     and not exists (select 1 from public.submissions s
+                      where s.assignment_id = a.id and s.student_id = v_sid and s.status = 'graded')
+   order by a.created_at desc limit 1;
+  select id into v_assign_other from public.assignments
+   where id is distinct from v_assign_open order by created_at limit 1;
+  select storage_path into v_other_path from public.submissions
+   where student_id <> v_sid order by (assignment_id = v_assign_open) desc limit 1;
+  select storage_path into v_graded_path from public.submissions
+   where student_id = v_sid and status = 'graded' limit 1;
+
+  select * into v_t_lesson from public.lessons where teacher_id = v_tid order by day, slot limit 1;
+  select id into v_t_student from public.students
+   where group_id = v_t_lesson.group_id and status = 'active' and archived_at is null
+   order by id limit 1;
+  select s.* into v_t_sub from public.submissions s
+    join public.assignments a on a.id = s.assignment_id
+   where a.teacher_id = v_tid limit 1;
+  select s.id into v_foreign_subject from public.subjects s
+   where not exists (select 1 from public.lessons l
+                      where l.group_id = v_t_lesson.group_id and l.subject_id = s.id and l.teacher_id = v_tid)
+     and not exists (select 1 from public.curriculum c
+                      where c.group_id = v_t_lesson.group_id and c.subject_id = s.id and c.teacher_id = v_tid)
+   limit 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Студент: видит только своё
+  -- ---------------------------------------------------------------------------
+  v := pg_temp.val(stu, format('select count(*) from public.grades where student_id <> %L', v_sid));
+  perform pg_temp.check('student', 'чужие оценки не видны', v = '0', v);
+  v := pg_temp.val(stu, format('select count(*) from public.attendance where student_id <> %L', v_sid));
+  perform pg_temp.check('student', 'чужая посещаемость не видна', v = '0', v);
+  v := pg_temp.val(stu, format('select count(*) from public.submissions where student_id <> %L', v_sid));
+  perform pg_temp.check('student', 'чужие сдачи не видны', v = '0', v);
+  v := pg_temp.val(stu, format('select count(*) from public.test_results where student_id <> %L', v_sid));
+  perform pg_temp.check('student', 'чужие результаты тестов не видны', v = '0', v);
+  v := pg_temp.val(stu, format('select count(*) from public.dean_requests where student_id <> %L', v_sid));
+  perform pg_temp.check('student', 'чужие заявки в деканат не видны', v = '0', v);
+  v := pg_temp.val(stu, 'select count(*) from public.students');
+  perform pg_temp.check('student', 'в students — только своя запись', v = '1', v);
+  v := pg_temp.val(stu, 'select count(*) from public.profiles');
+  perform pg_temp.check('student', 'в profiles — только свой профиль', v = '1', v);
+  v := pg_temp.val(stu, 'select count(*) from public.test_question_keys');
+  perform pg_temp.check('student', 'ключи тестов не видны', v = '0', v);
+  v := pg_temp.val(stu, 'select count(*) from public.audit_log');
+  perform pg_temp.check('student', 'audit_log не виден', v = '0', v);
+  r := pg_temp.run(stu, 'select secret from public.attendance_sessions');
+  perform pg_temp.check('student', 'секрет QR-сессий не читается', r like 'error:%permission denied%', r);
+
+  -- Студент: не ставит себе оценки и посещаемость
+  r := pg_temp.run(stu, format(
+    'insert into public.grades (student_id, subject_id, semester, rk1) values (%L, %L, 1, 100)',
+    v_sid, coalesce(v_s_lesson.subject_id, (select id from public.subjects limit 1))));
+  perform pg_temp.check('student', 'не может вставить себе оценку', r like 'error:%row-level security%', r);
+  r := pg_temp.run(stu, format('update public.grades set rk1 = 100 where student_id = %L', v_sid));
+  perform pg_temp.check('student', 'не может изменить свою оценку', r = 'ok:0', r);
+  if v_s_lesson.id is not null then
+    r := pg_temp.run(stu, format(
+      'insert into public.attendance (lesson_id, date, student_id, status) values (%L, %L, %L, ''present'')',
+      v_s_lesson.id, pg_temp.last_date(v_s_lesson.day), v_sid));
+    perform pg_temp.check('student', 'не может вставить себе посещаемость', r like 'error:%row-level security%', r);
+    r := pg_temp.run(stu, format('select public.open_attendance_session(%L)', v_s_lesson.id));
+    perform pg_temp.check('student', 'не может открыть QR-сессию', r like 'error:%', r);
+  else
+    perform pg_temp.check('student', 'не может вставить себе посещаемость', null, 'у группы нет пар');
+  end if;
+  r := pg_temp.run(stu, format('update public.attendance set status = ''present'' where student_id = %L', v_sid));
+  perform pg_temp.check('student', 'не может изменить свою посещаемость', r = 'ok:0', r);
+  r := pg_temp.run(stu, format('update public.test_results set score = 100 where student_id = %L', v_sid));
+  perform pg_temp.check('student', 'не может изменить результат теста', r = 'ok:0', r);
+  r := pg_temp.run(stu, format(
+    'insert into public.test_results (test_id, student_id, correct_count, total, score)
+     select id, %L, 1, 1, 100 from public.tests limit 1', v_sid));
+  perform pg_temp.check('student', 'не может вставить результат теста', r like 'error:%row-level security%' or r = 'ok:0', r);
+
+  -- Профиль и роли (п. 8)
+  r := pg_temp.run(stu, 'update public.profiles set role = ''admin'' where id = auth.uid()');
+  perform pg_temp.check('student', 'не может сделать себя админом', r = 'ok:0' or r like 'error:%', r);
+  r := pg_temp.run(stu, 'update public.profiles set full_name = ''X'', email = ''x@x.x'' where id = auth.uid()');
+  perform pg_temp.check('student', 'профиль напрямую не меняется (только update_my_profile)', r = 'ok:0', r);
+  r := pg_temp.run(stu, 'update public.institution_settings set name = ''X''');
+  perform pg_temp.check('student', 'настройки учреждения не меняются', pg_temp.denied(r), r);
+
+  -- audit_log (п. 10)
+  r := pg_temp.run(stu, 'insert into public.audit_log (action, table_name) values (''INSERT'', ''x'')');
+  perform pg_temp.check('student', 'в audit_log не пишет', r like 'error:%', r);
+  r := pg_temp.run(stu, 'delete from public.audit_log');
+  perform pg_temp.check('student', 'из audit_log не удаляет', pg_temp.denied(r), r);
+
+  -- Сдачи: путь, дата, перенос (п. 1–3)
+  if v_assign_open is not null and v_other_path is not null then
+    r := pg_temp.run(stu, format(
+      'insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes)
+       values (%L, %L, ''x.pdf'', %L, 1)
+       on conflict (assignment_id, student_id) do update
+         set storage_path = excluded.storage_path, status = ''submitted'', grade = null, reviewed_by = null',
+      v_assign_open, v_sid, v_other_path));
+    perform pg_temp.check('student', 'п.1: сдача с путём чужого файла отклоняется', r like '%папке своего задания%', r);
+  else
+    perform pg_temp.check('student', 'п.1: сдача с путём чужого файла отклоняется', null, 'нет задания или чужой сдачи');
+  end if;
+  if v_assign_open is not null then
+    v := pg_temp.val(stu, format(
+      'insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes, submitted_at)
+       values (%1$L, %2$L, ''x.pdf'', %1$L || ''/'' || %2$L || ''/rls-test.pdf'', 1, ''2000-01-01'')
+       on conflict (assignment_id, student_id) do update
+         set storage_path = excluded.storage_path, submitted_at = excluded.submitted_at,
+             status = ''submitted'', grade = null, reviewed_by = null
+       returning (submitted_at > now() - interval ''1 minute'')::text',
+      v_assign_open, v_sid));
+    perform pg_temp.check('student', 'п.2: submitted_at ставит сервер', v = 'true', v);
+  else
+    perform pg_temp.check('student', 'п.2: submitted_at ставит сервер', null, 'нет задания без оценки');
+  end if;
+  if v_assign_open is not null and v_assign_other is not null then
+    v_err := null;
+    begin
+      perform pg_temp.login(stu);
+      insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes)
+      values (v_assign_open, v_sid, 'x.pdf', v_assign_open || '/' || v_sid || '/rls-test.pdf', 1)
+      on conflict (assignment_id, student_id) do update
+        set storage_path = excluded.storage_path, status = 'submitted', grade = null, reviewed_by = null;
+      update public.submissions set assignment_id = v_assign_other
+       where assignment_id = v_assign_open and student_id = v_sid;
+      raise exception '__rollback__';
+    exception when others then
+      v_err := sqlerrm;
+    end;
+    perform pg_temp.check('student', 'п.3: сдачу не перенести в другое задание', v_err like '%перенести%', v_err);
+  else
+    perform pg_temp.check('student', 'п.3: сдачу не перенести в другое задание', null, 'нужно два задания');
+  end if;
+
+  -- Storage (п. 9 и чужие файлы)
+  v := pg_temp.val(stu, format(
+    'select count(*) from storage.objects
+      where bucket_id = ''submissions'' and (storage.foldername(name))[2] is distinct from %L', v_sid));
+  perform pg_temp.check('student', 'Storage: чужие файлы сдач не видны', v = '0', v);
+  if v_graded_path is not null then
+    r := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''submissions'' and name = %L', v_graded_path));
+    if r like '%Direct deletion%' then
+      -- Supabase запрещает прямое удаление из storage.objects — проверяем текст политики
+      perform pg_temp.check('student', 'п.9: файл оценённой работы не удалить',
+        exists (select 1 from pg_policies
+                 where schemaname = 'storage' and policyname = 'submissions: student deletes own'
+                   and qual like '%graded%'),
+        'прямое удаление закрыто Supabase; политика содержит проверку graded');
+    else
+      perform pg_temp.check('student', 'п.9: файл оценённой работы не удалить', r = 'ok:0', r);
+    end if;
+  else
+    perform pg_temp.check('student', 'п.9: файл оценённой работы не удалить', null, 'нет оценённой сдачи');
+  end if;
+
+  -- Тесты: старт, лимит времени, ключи после завершения (п. 6)
+  if v_s_lesson.id is not null then
+    begin
+      insert into public.tests (title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+      values ('rls-test', v_s_lesson.subject_id, v_sgroup, v_s_lesson.teacher_id, 1, 'active', now())
+      returning id into v_test;
+      insert into public.test_questions (test_id, position, text, options)
+      values (v_test, 1, '2 + 2?', '["3", "4"]') returning id into v_q;
+      insert into public.test_question_keys (question_id, correct_options) values (v_q, '{1}');
+      insert into public.tests (title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+      values ('rls-test 2', v_s_lesson.subject_id, v_sgroup, v_s_lesson.teacher_id, 1, 'active', now())
+      returning id into v_test2;
+      insert into public.test_questions (test_id, position, text, options)
+      values (v_test2, 1, '2 + 2?', '["3", "4"]') returning id into v_q2;
+      insert into public.test_question_keys (question_id, correct_options) values (v_q2, '{1}');
+
+      perform pg_temp.login(stu);
+      begin
+        perform public.submit_test(v_test, jsonb_build_object(v_q::text, jsonb_build_array(1)), false);
+        t_nostart := 'принято';
+      exception when others then
+        t_nostart := sqlerrm;
+      end;
+      t_remaining := (public.start_test(v_test) ->> 'remaining_sec')::int;
+      reset role;
+
+      update public.test_attempts set started_at = now() - interval '5 minutes' where test_id = v_test;
+
+      perform pg_temp.login(stu);
+      select score, timed_out into t_late_score, t_late_flag
+        from public.submit_test(v_test, jsonb_build_object(v_q::text, jsonb_build_array(1)), false);
+      select count(*) into t_review_active from public.test_review(v_test);
+      perform public.start_test(v_test2);
+      select score into t_ok_score
+        from public.submit_test(v_test2, jsonb_build_object(v_q2::text, jsonb_build_array(1)), false);
+      reset role;
+
+      update public.tests set status = 'finished' where id = v_test2;
+
+      perform pg_temp.login(stu);
+      select count(*) into t_review_finished from public.test_review(v_test2);
+      reset role;
+      raise exception '__rollback__';
+    exception when others then
+      if sqlerrm <> '__rollback__' then
+        v_err := sqlerrm;
+      else
+        v_err := null;
+      end if;
+    end;
+    perform pg_temp.check('student', 'п.6: без start_test тест не сдать', t_nostart like '%не начат%', t_nostart);
+    perform pg_temp.check('student', 'п.6: start_test отдаёт остаток времени', t_remaining between 1 and 60,
+      coalesce(t_remaining::text, v_err));
+    perform pg_temp.check('student', 'п.6: сдача после лимита + 30 с — 0 баллов, «время вышло»',
+      t_late_score = 0 and t_late_flag, coalesce(t_late_score || ' / ' || t_late_flag, v_err));
+    perform pg_temp.check('student', 'п.6: сдача в срок засчитывается', t_ok_score = 100,
+      coalesce(t_ok_score::text, v_err));
+    perform pg_temp.check('student', 'п.6: ключи не отдаются, пока тест активен', t_review_active = 0,
+      coalesce(t_review_active::text, v_err));
+    perform pg_temp.check('student', 'п.6: ключи отдаются после завершения теста', t_review_finished = 1,
+      coalesce(t_review_finished::text, v_err));
+  else
+    perform pg_temp.check('student', 'п.6: тесты', null, 'у группы нет пар — не из чего собрать тест');
+  end if;
+
+  -- Пропуск QR (п. 7)
+  v := pg_temp.val(stu, 'select public.attendance_claim_ttl()::text');
+  perform pg_temp.check('student', 'п.7: пропуск QR живёт 3 минуты', v = '00:03:00', v);
+
+  -- ---------------------------------------------------------------------------
+  -- Без входа (anon)
+  -- ---------------------------------------------------------------------------
+  v := pg_temp.val(null, 'select count(*) from public.grades');
+  perform pg_temp.check('anon', 'оценки не видны', v = '0' or v like 'error:%', v);
+  v := pg_temp.val(null, 'select count(*) from public.students');
+  perform pg_temp.check('anon', 'студенты не видны', v = '0' or v like 'error:%', v);
+  v := pg_temp.val(null, 'select count(*) from public.profiles');
+  perform pg_temp.check('anon', 'профили не видны', v = '0' or v like 'error:%', v);
+  r := pg_temp.run(null, format('select public.student_group(%L)', v_sid));
+  perform pg_temp.check('anon', 'п.11: student_group() недоступна', r like 'error:%permission denied%', r);
+  r := pg_temp.run(null, 'select public.is_admin()');
+  perform pg_temp.check('anon', 'п.11: is_admin() недоступна', r like 'error:%permission denied%', r);
+  r := pg_temp.run(null, 'select public.claim_attendance_token(''x'')');
+  perform pg_temp.check('anon', 'claim_attendance_token доступна (вход по QR камерой)', r like '%QR%', r);
+
+  -- ---------------------------------------------------------------------------
+  -- Преподаватель: только свои группы и дисциплины
+  -- ---------------------------------------------------------------------------
+  v := pg_temp.val(tea,
+    'select count(*) from public.grades g
+      where not public.teaches_subject(public.student_group(g.student_id), g.subject_id)');
+  perform pg_temp.check('teacher', 'видит оценки только своих дисциплин', v = '0', v);
+  v := pg_temp.val(tea,
+    'select count(*) from public.attendance a join public.lessons l on l.id = a.lesson_id
+      where l.teacher_id <> public.current_teacher_id()');
+  perform pg_temp.check('teacher', 'видит посещаемость только своих пар', v = '0', v);
+  v := pg_temp.val(tea, 'select count(*) from public.students where not public.teaches_group(group_id)');
+  perform pg_temp.check('teacher', 'видит студентов только своих групп', v = '0', v);
+  v := pg_temp.val(tea,
+    'select count(*) from public.submissions s
+      where not exists (select 1 from public.assignments a
+                         where a.id = s.assignment_id and a.teacher_id = public.current_teacher_id())');
+  perform pg_temp.check('teacher', 'видит сдачи только по своим заданиям', v = '0', v);
+  v := pg_temp.val(tea,
+    'select count(*) from public.test_question_keys k
+      where not exists (select 1 from public.test_questions q join public.tests t on t.id = q.test_id
+                         where q.id = k.question_id and t.teacher_id = public.current_teacher_id())');
+  perform pg_temp.check('teacher', 'видит ключи только своих тестов', v = '0', v);
+  v := pg_temp.val(tea, 'select count(*) from public.audit_log');
+  perform pg_temp.check('teacher', 'audit_log не виден', v = '0', v);
+  r := pg_temp.run(tea, 'select secret from public.attendance_sessions');
+  perform pg_temp.check('teacher', 'секрет QR-сессий не читается', r like 'error:%permission denied%', r);
+
+  if v_foreign_subject is not null and v_t_student is not null then
+    r := pg_temp.run(tea, format(
+      'insert into public.grades (student_id, subject_id, semester, rk1) values (%L, %L, 1, 90)',
+      v_t_student, v_foreign_subject));
+    perform pg_temp.check('teacher', 'не ставит оценку по чужой дисциплине', r like 'error:%row-level security%', r);
+  else
+    perform pg_temp.check('teacher', 'не ставит оценку по чужой дисциплине', null, 'нет чужой дисциплины');
+  end if;
+  r := pg_temp.run(tea, format('update public.grades set rk1 = 1 where subject_id = %L', v_foreign_subject));
+  perform pg_temp.check('teacher', 'не меняет оценки по чужой дисциплине', r = 'ok:0', r);
+  r := pg_temp.run(tea, 'insert into public.lessons (day, slot, group_id, subject_id, teacher_id, room_id, type)
+                         select 0, 0, group_id, subject_id, teacher_id, room_id, type from public.lessons limit 1');
+  perform pg_temp.check('teacher', 'не меняет расписание', r like 'error:%' or r = 'ok:0', r);
+  r := pg_temp.run(tea, 'update public.profiles set role = ''admin''');
+  perform pg_temp.check('teacher', 'не меняет роли (свою и чужие)', r = 'ok:0', r);
+  r := pg_temp.run(tea, 'update public.institution_settings set name = ''X''');
+  perform pg_temp.check('teacher', 'настройки учреждения не меняются', pg_temp.denied(r), r);
+  r := pg_temp.run(tea, 'delete from public.audit_log');
+  perform pg_temp.check('teacher', 'из audit_log не удаляет', pg_temp.denied(r), r);
+
+  if v_t_lesson.id is not null and v_t_student is not null then
+    -- п. 4: прямая запись в журнал — всегда ручная правка, автор — сам преподаватель
+    v := pg_temp.val(tea, format(
+      'insert into public.attendance (lesson_id, date, student_id, status, method, marked_by)
+       values (%L, %L, %L, ''present'', ''qr'', gen_random_uuid())
+       on conflict (lesson_id, date, student_id) do update
+         set status = ''present'', method = ''qr'', marked_by = gen_random_uuid()
+       returning method::text || ''/'' || (marked_by = auth.uid())::text',
+      v_t_lesson.id, pg_temp.last_date(v_t_lesson.day), v_t_student));
+    perform pg_temp.check('teacher', 'п.4: прямая запись в журнал — method manual, автор — он сам',
+      v = 'manual/true', v);
+
+    -- п. 12: updated_by в ведомости — всегда вошедший
+    v := pg_temp.val(tea, format(
+      'insert into public.grades (student_id, subject_id, semester, rk1, updated_by)
+       values (%L, %L, 1, 50, gen_random_uuid())
+       on conflict (student_id, subject_id, semester) do update
+         set rk1 = 50, updated_by = gen_random_uuid()
+       returning (updated_by = auth.uid())::text',
+      v_t_student, v_t_lesson.subject_id));
+    perform pg_temp.check('teacher', 'п.12: updated_by оценки — сам преподаватель', v = 'true', v);
+
+    -- п. 10: флаг blk.recalc не отключает аудит вне пересчёта
+    v_n := null;
+    v_err := null;
+    begin
+      perform pg_temp.login(tea);
+      perform set_config('blk.recalc', 'on', true);
+      insert into public.grades (student_id, subject_id, semester, rk1)
+      values (v_t_student, v_t_lesson.subject_id, 1, 51)
+      on conflict (student_id, subject_id, semester) do update set rk1 = 51
+      returning id into v_gid;
+      reset role;
+      select count(*) into v_n from public.audit_log
+       where table_name = 'grades' and record_id = v_gid::text and created_at = now();
+      raise exception '__rollback__';
+    exception when others then
+      if sqlerrm <> '__rollback__' then v_err := sqlerrm; end if;
+    end;
+    perform pg_temp.check('teacher', 'п.10: blk.recalc из сессии не отключает аудит', v_n >= 1,
+      coalesce('записей аудита: ' || v_n, v_err));
+  else
+    perform pg_temp.check('teacher', 'п.4/10/12: журнал и ведомость', null, 'у преподавателя нет пар');
+  end if;
+
+  if v_t_sub.id is not null then
+    -- п. 3: при проверке файл, дата и автор сдачи не меняются
+    v := pg_temp.val(tea, format(
+      'update public.submissions
+          set storage_path = ''x/y/z.pdf'', submitted_at = ''2000-01-01'', student_id = %L,
+              file_name = ''подмена.pdf'', status = ''returned'', feedback = ''rls-test'',
+              grade = null, reviewed_by = auth.uid()
+        where id = %L
+       returning (storage_path = %L and student_id = %L and file_name = %L
+                  and submitted_at = %L::timestamptz)::text',
+      v_sid, v_t_sub.id, v_t_sub.storage_path, v_t_sub.student_id, v_t_sub.file_name,
+      v_t_sub.submitted_at));
+    perform pg_temp.check('teacher', 'п.3: при проверке файл, дата и автор сдачи не меняются', v = 'true', v);
+  else
+    perform pg_temp.check('teacher', 'п.3: при проверке файл, дата и автор сдачи не меняются', null, 'нет сдач по заданиям');
+  end if;
+
+  r := pg_temp.run(tea, format(
+    'insert into public.materials (teacher_id, category, name, storage_path, size_bytes)
+     values (%L, ''lecture'', ''x.pdf'', ''T-999/x.pdf'', 1)', v_tid));
+  perform pg_temp.check('teacher', 'п.1: материал с путём вне своей папки отклоняется',
+    r like '%папке преподавателя%', r);
+
+  -- ---------------------------------------------------------------------------
+  -- Админ
+  -- ---------------------------------------------------------------------------
+  r := pg_temp.run(adm, 'update public.institution_settings set name = name');
+  perform pg_temp.check('admin', 'меняет настройки учреждения', r = 'ok:1', r);
+  r := pg_temp.run(adm, format('update public.profiles set role = ''teacher'' where id = %L', v_suid));
+  perform pg_temp.check('admin', 'меняет роли', r = 'ok:1', r);
+  v := pg_temp.val(adm, 'select count(*) from public.audit_log');
+  perform pg_temp.check('admin', 'читает audit_log', v not like 'error:%', v);
+  r := pg_temp.run(adm, 'insert into public.audit_log (action, table_name) values (''INSERT'', ''x'')');
+  perform pg_temp.check('admin', 'audit_log: вставка запрещена', r like 'error:%permission denied%', r);
+  r := pg_temp.run(adm, 'update public.audit_log set action = ''DELETE''');
+  perform pg_temp.check('admin', 'audit_log: изменение запрещено', r like 'error:%permission denied%', r);
+  r := pg_temp.run(adm, 'delete from public.audit_log');
+  perform pg_temp.check('admin', 'audit_log: удаление запрещено', r like 'error:%permission denied%', r);
+  r := pg_temp.run(adm, 'truncate public.audit_log');
+  perform pg_temp.check('admin', 'audit_log: truncate запрещён', r like 'error:%permission denied%', r);
+
+  -- ---------------------------------------------------------------------------
+  -- Схема целиком (от postgres)
+  -- ---------------------------------------------------------------------------
+  select string_agg(relname, ', ') into v from pg_class
+   where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity;
+  perform pg_temp.check('schema', 'RLS включён на всех таблицах public', v is null, coalesce(v, 'все'));
+
+  select string_agg(proname, ', ') into v from pg_proc
+   where pronamespace = 'public'::regnamespace and prosecdef
+     and not exists (select 1 from unnest(coalesce(proconfig, '{}')) c where c like 'search_path=%');
+  perform pg_temp.check('schema', 'у SECURITY DEFINER функций задан search_path', v is null, coalesce(v, 'у всех'));
+
+  select string_agg(proname, ', ' order by proname) into v from pg_proc
+   where pronamespace = 'public'::regnamespace and prosecdef
+     and prorettype <> 'trigger'::regtype
+     and has_function_privilege('anon', oid, 'execute');
+  perform pg_temp.check('schema', 'anon вызывает из SECURITY DEFINER только claim_attendance_token',
+    v = 'claim_attendance_token', v);
+
+  select string_agg(tablename || ': ' || policyname, '; ') into v from pg_policies
+   where schemaname = 'public' and roles @> '{public}';
+  perform pg_temp.check('schema', 'нет политик для роли public (все — authenticated)', v is null, coalesce(v, 'нет'));
+
+  perform pg_temp.check('schema', 'у authenticated нет прав записи в audit_log',
+    not (has_table_privilege('authenticated', 'public.audit_log', 'INSERT')
+         or has_table_privilege('authenticated', 'public.audit_log', 'UPDATE')
+         or has_table_privilege('authenticated', 'public.audit_log', 'DELETE')
+         or has_table_privilege('authenticated', 'public.audit_log', 'TRUNCATE')));
+end;
+$$;
+
+select n, area, result, check_name, detail
+  from pg_temp.rls_results
+ order by (result = 'PASS'), n;

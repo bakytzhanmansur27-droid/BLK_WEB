@@ -1898,6 +1898,13 @@ export function createSupabaseData(
       await refresh(["tests"]);
     },
 
+    async startTest(testId) {
+      const row = await run<{ remaining_sec: number }>(
+        client().rpc("start_test", { p_test_id: testId }),
+      );
+      return { remainingSec: row.remaining_sec };
+    },
+
     async submitTest(testId, answers, timedOut) {
       const row = await run<TestResultRow>(
         client().rpc("submit_test", {

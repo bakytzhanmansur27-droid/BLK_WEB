@@ -91,6 +91,11 @@ function Results({ session }: { session: TestSession }) {
         <h2 className="border-b border-blk-border px-6 py-4 text-lg font-medium">
           Разбор ответов
         </h2>
+        {session.reviewLocked && (
+          <p className="px-6 pt-4 text-sm text-blk-muted">
+            Правильные ответы откроются, когда преподаватель завершит тест
+          </p>
+        )}
         <ol className="flex flex-col gap-3 p-4">
           {test.questions.map((q, i) => {
             const chosen = session.answers[q.id];
