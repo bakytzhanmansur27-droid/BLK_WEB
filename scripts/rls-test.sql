@@ -148,6 +148,11 @@ declare
   t_review_active int;
   t_ok_score int;
   t_review_finished int;
+  t_review_rows text;
+  t_q_direct_finished int;
+  v_test3 uuid;
+  t_q3_direct int;
+  t_review3 int;
 begin
   -- ---------------------------------------------------------------------------
   -- Подготовка: кто есть кто и данные для сценариев (от postgres)
@@ -341,6 +346,12 @@ begin
       insert into public.test_questions (test_id, position, text, options)
       values (v_test2, 1, '2 + 2?', '["3", "4"]') returning id into v_q2;
       insert into public.test_question_keys (question_id, correct_options) values (v_q2, '{1}');
+      -- Третий тест студент не сдаёт
+      insert into public.tests (title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+      values ('rls-test 3', v_s_lesson.subject_id, v_sgroup, v_s_lesson.teacher_id, 1, 'active', now())
+      returning id into v_test3;
+      insert into public.test_questions (test_id, position, text, options)
+      values (v_test3, 1, '3 + 3?', '["6", "7"]');
 
       perform pg_temp.login(stu);
       begin
@@ -357,16 +368,23 @@ begin
       perform pg_temp.login(stu);
       select score, timed_out into t_late_score, t_late_flag
         from public.submit_test(v_test, jsonb_build_object(v_q::text, jsonb_build_array(1)), false);
-      select count(*) into t_review_active from public.test_review(v_test);
+      select count(*) into t_review_active from public.test_review(v_test)
+       where correct_options is not null;
       perform public.start_test(v_test2);
       select score into t_ok_score
         from public.submit_test(v_test2, jsonb_build_object(v_q2::text, jsonb_build_array(1)), false);
       reset role;
 
-      update public.tests set status = 'finished' where id = v_test2;
+      update public.tests set status = 'finished' where id in (v_test2, v_test3);
 
       perform pg_temp.login(stu);
-      select count(*) into t_review_finished from public.test_review(v_test2);
+      select count(*) into t_review_finished from public.test_review(v_test2)
+       where correct_options is not null;
+      select string_agg(format('%s|%s|%s|%s', question_text, question_options, answer, correct_options), '; ')
+        into t_review_rows from public.test_review(v_test2);
+      select count(*) into t_q_direct_finished from public.test_questions where test_id = v_test2;
+      select count(*) into t_q3_direct from public.test_questions where test_id = v_test3;
+      select count(*) into t_review3 from public.test_review(v_test3);
       reset role;
       raise exception '__rollback__';
     exception when others then
@@ -387,6 +405,12 @@ begin
       coalesce(t_review_active::text, v_err));
     perform pg_temp.check('student', 'п.6: ключи отдаются после завершения теста', t_review_finished = 1,
       coalesce(t_review_finished::text, v_err));
+    perform pg_temp.check('student', 'п.6: после завершения разбор — вопрос, варианты, свой ответ и ключ (test_review)',
+      t_review_rows = '2 + 2?|["3", "4"]|{1}|{1}', coalesce(t_review_rows, v_err));
+    perform pg_temp.check('student', 'п.6: вопросы завершённого теста напрямую не читаются (только через test_review)',
+      t_q_direct_finished = 0, coalesce(t_q_direct_finished::text, v_err));
+    perform pg_temp.check('student', 'п.6: без результата вопросы завершённого теста не видны ни напрямую, ни в разборе',
+      t_q3_direct = 0 and t_review3 = 0, coalesce(t_q3_direct || ' / ' || t_review3, v_err));
   else
     perform pg_temp.check('student', 'п.6: тесты', null, 'у группы нет пар — не из чего собрать тест');
   end if;

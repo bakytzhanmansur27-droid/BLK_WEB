@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
-import { isCorrectAnswer } from "@/lib/data";
+import { isCorrectAnswer, type TestReviewQuestion } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useNow } from "@/components/ui/use-now";
 import {
@@ -117,7 +117,7 @@ export function useTestSession(): TestSession {
     testId: string;
     /** Был ли тест завершён, когда спрашивали: завершат — спросим снова. */
     finished: boolean;
-    keys: Record<string, number[]>;
+    questions: TestReviewQuestion[];
   } | null>(null);
   const testFinished = test?.finished ?? false;
   /** Тест, для которого уже спросили сервер, не начат ли он раньше. */
@@ -232,15 +232,9 @@ export function useTestSession(): TestSession {
     let cancelled = false;
     api
       .getTestReview(testId)
-      .then((keys) => {
+      .then((questions) => {
         if (!cancelled)
-          setReview({
-            testId,
-            finished: testFinished,
-            keys: Object.fromEntries(
-              keys.map((k) => [k.questionId, k.correct]),
-            ),
-          });
+          setReview({ testId, finished: testFinished, questions });
       })
       .catch(() => {});
     return () => {
@@ -248,12 +242,38 @@ export function useTestSession(): TestSession {
     };
   }, [status, testId, testFinished, review, api]);
 
-  // Сданный тест: ответы из базы, если в этой вкладке их нет
+  // Сданный тест показываем по разбору: вопросы завершённого теста
+  // студенту приходят только из test_review (RLS test_questions — активные)
+  const loaded = review?.testId === testId ? review : null;
+  const reviewKeys = loaded
+    ? Object.fromEntries(
+        loaded.questions.flatMap((q) => (q.correct ? [[q.id, q.correct]] : [])),
+      )
+    : null;
+  const shownTest =
+    test && loaded?.questions.length
+      ? {
+          ...test,
+          questions: loaded.questions.map(({ id, text, options }) => ({
+            id,
+            text,
+            options,
+          })),
+        }
+      : test;
+
+  // Сданный тест: ответы из разбора (или из базы), если в этой вкладке их нет
   const answers =
     stored && Object.keys(run.answers).length === 0
-      ? Object.fromEntries(
-          Object.entries(stored.answers).map(([q, a]) => [q, a[0]]),
-        )
+      ? loaded
+        ? Object.fromEntries(
+            loaded.questions.flatMap((q) =>
+              q.answer?.length ? [[q.id, q.answer[0]]] : [],
+            ),
+          )
+        : Object.fromEntries(
+            Object.entries(stored.answers).map(([q, a]) => [q, a[0]]),
+          )
       : run.answers;
 
   const remainingSec =
@@ -264,7 +284,7 @@ export function useTestSession(): TestSession {
         : 0;
 
   return {
-    test,
+    test: shownTest,
     status,
     answers,
     current: run.current,
@@ -278,9 +298,8 @@ export function useTestSession(): TestSession {
         }
       : null,
     submitting,
-    review: review?.testId === testId ? review.keys : null,
-    reviewLocked:
-      review?.testId === testId && Object.keys(review.keys).length === 0,
+    review: reviewKeys,
+    reviewLocked: !!reviewKeys && Object.keys(reviewKeys).length === 0,
     resuming,
     start: () => {
       if (!test || status !== "idle" || starting) return;

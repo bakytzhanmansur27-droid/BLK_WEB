@@ -570,30 +570,56 @@ async function main() {
     studentUid,
     `select score, correct_count from public.submit_test('${philosophy.id}', '${JSON.stringify(allRight)}'::jsonb, false)`,
   );
-  const reviewActive = await asUser(
+  type ReviewRow = {
+    question_id: string;
+    question_text: string;
+    question_options: string[];
+    answer: number[] | null;
+    correct_options: number[] | null;
+  };
+  const reviewActive = await asUser<ReviewRow>(
     studentUid,
     `select * from public.test_review('${philosophy.id}')`,
   );
   await pg.exec(
     `update public.tests set status = 'finished' where id = '${philosophy.id}'`,
   );
-  const reviewAfter = await asUser(
+  const reviewAfter = await asUser<ReviewRow>(
     studentUid,
     `select * from public.test_review('${philosophy.id}')`,
+  );
+  // Напрямую вопросы завершённого теста студенту не видны — только через test_review
+  const questionsDirect = await asUser<{ n: number }>(
+    studentUid,
+    `select count(*)::int as n from public.test_questions where test_id = '${philosophy.id}'`,
   );
   await pg.exec(
     `update public.tests set status = 'active' where id = '${philosophy.id}'`,
   );
+  const total = Object.keys(allRight).length;
+  const sameAnswers = (rows: ReviewRow[]) =>
+    rows.every(
+      (r) =>
+        r.question_text.length > 0 &&
+        r.question_options.length >= 2 &&
+        JSON.stringify(r.answer) ===
+          JSON.stringify([...allRight[r.question_id]].sort((a, b) => a - b)),
+    );
   check(
-    "тест: сдать — только после start_test; ключи — после сдачи и завершения теста; балл считает сервер",
+    "тест: сдать — только после start_test; разбор — вопросы и ответ студента, ключи — после завершения теста; балл считает сервер",
     reviewBefore.length === 0 &&
       keysDirect[0].n === 0 &&
       notStarted &&
       started[0]?.r.remaining_sec === philosophy.timeLimit * 60 &&
       submitted[0]?.score === 100 &&
-      reviewActive.length === 0 &&
-      reviewAfter.length === Object.keys(allRight).length,
-    `без старта запрещено ${notStarted}, осталось ${started[0]?.r.remaining_sec} с, до ${reviewBefore.length}, активен ${reviewActive.length}, завершён ${reviewAfter.length}, балл ${submitted[0]?.score}`,
+      reviewActive.length === total &&
+      reviewActive.every((r) => r.correct_options === null) &&
+      sameAnswers(reviewActive) &&
+      reviewAfter.length === total &&
+      reviewAfter.every((r) => r.correct_options?.length) &&
+      sameAnswers(reviewAfter) &&
+      questionsDirect[0].n === 0,
+    `без старта запрещено ${notStarted}, осталось ${started[0]?.r.remaining_sec} с, до ${reviewBefore.length}, активен ${reviewActive.length} (ключей ${reviewActive.filter((r) => r.correct_options).length}), завершён ${reviewAfter.length} (ключей ${reviewAfter.filter((r) => r.correct_options).length}), вопросов напрямую после завершения ${questionsDirect[0].n}, балл ${submitted[0]?.score}`,
   );
 
   // Лимит времени: позже лимита + 30 с ответы не засчитываются

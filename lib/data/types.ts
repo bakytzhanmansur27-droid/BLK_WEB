@@ -294,6 +294,19 @@ export type TestQuestion = {
 /** Правильные варианты (индексы с 0). Доступны только автору теста. */
 export type TestKey = { questionId: string; correct: number[] };
 
+/**
+ * Вопрос в разборе (test_review): студенту — свой ответ, ключ — только после
+ * завершения теста (иначе null); автору — ключ без ответа.
+ */
+export type TestReviewQuestion = {
+  id: string;
+  position: number;
+  text: string;
+  options: string[];
+  answer: number[] | null;
+  correct: number[] | null;
+};
+
 export type TestResult = {
   id: string;
   testId: string;

@@ -97,8 +97,8 @@ import type {
   TeacherInput,
   Test,
   TestInput,
-  TestKey,
   TestResult,
+  TestReviewQuestion,
 } from "./types";
 
 export type MaterialInput = {
@@ -320,8 +320,12 @@ export type DataApi = {
     answers: TestAnswers,
     timedOut: boolean,
   ) => Promise<TestResult>;
-  /** Правильные ответы для разбора — после сдачи и завершения теста ([] — пока нельзя). */
-  getTestReview: (testId: string) => Promise<TestKey[]>;
+  /**
+   * Разбор сданного теста: вопросы, ответ студента, правильные варианты —
+   * только после завершения теста (до этого `correct` = null). Вопросы
+   * завершённого теста студент получает только так (RLS test_questions — активные).
+   */
+  getTestReview: (testId: string) => Promise<TestReviewQuestion[]>;
 
   // Деканат
   createDeanRequest: (input: DeanRequestInput) => Promise<DeanRequest>;
@@ -1963,21 +1967,28 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async getTestReview(testId) {
-      if (
-        !db().testResults.some(
-          (r) => r.testId === testId && r.studentId === CURRENT_STUDENT_ID,
-        )
-      )
-        throw new DataError("Разбор доступен после сдачи теста");
-      // Как test_review(): ключи — только когда преподаватель завершил тест
-      if (db().tests.find((t) => t.id === testId)?.status !== "Завершен")
-        return [];
-      const ids = new Set(
-        db()
-          .testQuestions.filter((q) => q.testId === testId)
-          .map((q) => q.id),
+      const result = db().testResults.find(
+        (r) => r.testId === testId && r.studentId === CURRENT_STUDENT_ID,
       );
-      return db().testKeys.filter((k) => ids.has(k.questionId));
+      // Как test_review(): без сдачи — ничего; ключи — только когда
+      // преподаватель завершил тест
+      if (!result) return [];
+      const keys =
+        db().tests.find((t) => t.id === testId)?.status === "Завершен";
+      return db()
+        .testQuestions.filter((q) => q.testId === testId)
+        .sort((a, b) => a.position - b.position)
+        .map((q) => ({
+          id: q.id,
+          position: q.position,
+          text: q.text,
+          options: q.options,
+          answer: [...(result.answers[q.id] ?? [])].sort((a, b) => a - b),
+          correct: keys
+            ? (db().testKeys.find((k) => k.questionId === q.id)?.correct ??
+              null)
+            : null,
+        }));
     },
 
     async createDeanRequest(input) {

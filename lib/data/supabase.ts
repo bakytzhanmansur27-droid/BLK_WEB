@@ -1927,10 +1927,21 @@ export function createSupabaseData(
 
     async getTestReview(testId) {
       const rows = await run<
-        { question_id: string; correct_options: number[] }[]
+        {
+          question_id: string;
+          question_position: number;
+          question_text: string;
+          question_options: string[];
+          answer: number[] | null;
+          correct_options: number[] | null;
+        }[]
       >(client().rpc("test_review", { p_test_id: testId }));
       return (rows ?? []).map((r) => ({
-        questionId: r.question_id,
+        id: r.question_id,
+        position: r.question_position,
+        text: r.question_text,
+        options: r.question_options,
+        answer: r.answer,
         correct: r.correct_options,
       }));
     },
