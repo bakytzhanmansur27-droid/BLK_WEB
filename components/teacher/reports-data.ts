@@ -1,4 +1,6 @@
 import {
+  APP_TIME_ZONE,
+  currentSemester,
   gradeFinal,
   groupRoster,
   letter,
@@ -6,11 +8,15 @@ import {
   passScore,
   QUALITY_SCORE,
   subjectName,
+  teacherSubjectsByGroup,
   type Database,
 } from "@/lib/data";
 
 /** Отчеты строятся по данным преподавателя: его дисциплины и его пары. */
 export type ReportContext = { db: Database; teacherId: string };
+
+/** Группа × дисциплина, которую ведёт преподаватель. */
+export type ReportScope = { group: string; subjectId: string };
 
 export type PerformanceRow = {
   name: string;
@@ -27,40 +33,55 @@ export type AttendanceRow = {
   name: string;
   attended: number;
   missed: number;
-  percent: number;
+  /** null — отметок ещё нет */
+  percent: number | null;
 };
 
 export type SessionRow = {
   group: string;
+  subject: string;
   students: number;
-  avg: number;
-  passRate: number;
-  quality: number;
-  attendance: number;
+  /** null — итогов ещё нет */
+  avg: number | null;
+  passRate: number | null;
+  quality: number | null;
+  attendance: number | null;
 };
 
-function teacherLessonIds({ db, teacherId }: ReportContext, group: string) {
+/** Группы и дисциплины преподавателя — как teacherSubjectsByGroup() (и RLS). */
+export function teacherScopes({ db, teacherId }: ReportContext) {
+  return teacherSubjectsByGroup(db, teacherId);
+}
+
+/** Все пары «группа × дисциплина» преподавателя в группе или во всех («all»). */
+export function scopesOf(ctx: ReportContext, group: string): ReportScope[] {
+  return teacherScopes(ctx)
+    .filter((g) => group === "all" || g.group === group)
+    .flatMap((g) =>
+      g.subjectIds.map((subjectId) => ({ group: g.group, subjectId })),
+    );
+}
+
+function teacherLessonIds(
+  { db, teacherId }: ReportContext,
+  { group, subjectId }: ReportScope,
+) {
   return new Set(
     db.lessons
-      .filter((l) => l.teacherId === teacherId && l.group === group)
+      .filter(
+        (l) =>
+          l.teacherId === teacherId &&
+          l.group === group &&
+          l.subjectId === subjectId,
+      )
       .map((l) => l.id),
   );
 }
 
-/** Дисциплина, которую преподаватель ведёт у группы (первая, если их несколько). */
-export function teacherSubject(
-  { db, teacherId }: ReportContext,
-  group: string,
-) {
-  return db.lessons.find((l) => l.teacherId === teacherId && l.group === group)
-    ?.subjectId;
-}
-
 export function performance(
   ctx: ReportContext,
-  group: string,
+  { group, subjectId }: ReportScope,
 ): PerformanceRow[] {
-  const subjectId = teacherSubject(ctx, group);
   return groupRoster(ctx.db, group).flatMap((s) => {
     const g = ctx.db.grades.find(
       (x) => x.studentId === s.id && x.subjectId === subjectId,
@@ -80,38 +101,48 @@ export function performance(
   });
 }
 
-export function attendance(ctx: ReportContext, group: string): AttendanceRow[] {
-  const lessonIds = teacherLessonIds(ctx, group);
-  return groupRoster(ctx.db, group).map((s) => {
-    const records = ctx.db.attendance.filter(
-      (r) => r.studentId === s.id && lessonIds.has(r.lessonId),
-    );
-    const attended = records.filter((r) => r.present).length;
+function attendanceRecords(ctx: ReportContext, scope: ReportScope) {
+  const lessonIds = teacherLessonIds(ctx, scope);
+  return ctx.db.attendance.filter((r) => lessonIds.has(r.lessonId));
+}
+
+export function attendance(
+  ctx: ReportContext,
+  scope: ReportScope,
+): AttendanceRow[] {
+  const records = attendanceRecords(ctx, scope);
+  return groupRoster(ctx.db, scope.group).map((s) => {
+    const own = records.filter((r) => r.studentId === s.id);
+    const attended = own.filter((r) => r.present).length;
     return {
       name: s.name,
       attended,
-      missed: records.length - attended,
-      percent: records.length
-        ? Math.floor((attended / records.length) * 100)
-        : 0,
+      missed: own.length - attended,
+      percent: own.length ? Math.floor((attended / own.length) * 100) : null,
     };
   });
 }
 
-/** Сколько проведено занятий с группой (уникальные пары «занятие + дата» в журнале). */
-export function sessionsHeld(ctx: ReportContext, group: string) {
-  const lessonIds = teacherLessonIds(ctx, group);
+/** Сколько проведено занятий (уникальные пары «занятие + дата» в журнале). */
+export function sessionsHeld(ctx: ReportContext, scope: ReportScope) {
   return new Set(
-    ctx.db.attendance
-      .filter((r) => lessonIds.has(r.lessonId))
-      .map((r) => `${r.lessonId}:${r.date}`),
+    attendanceRecords(ctx, scope).map((r) => `${r.lessonId}:${r.date}`),
   ).size;
 }
 
-/** Период, за который есть записи журнала: «31 авг. — 26 сент.» */
-export function reportPeriod({ db }: ReportContext) {
-  if (!db.attendance.length) return "текущий период";
-  const dates = db.attendance.map((r) => r.date).sort();
+const fullDate = (iso: string) =>
+  parseIsoDate(iso).toLocaleDateString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+/** Период, за который есть записи журнала по паре: «31 авг. — 26 сент.» */
+export function reportPeriod(ctx: ReportContext, scope: ReportScope) {
+  const dates = attendanceRecords(ctx, scope)
+    .map((r) => r.date)
+    .sort();
+  if (!dates.length) return "отметок пока нет";
   const fmt = (iso: string) =>
     parseIsoDate(iso).toLocaleDateString("ru-RU", {
       day: "numeric",
@@ -120,100 +151,246 @@ export function reportPeriod({ db }: ReportContext) {
   return `${fmt(dates[0])} — ${fmt(dates[dates.length - 1])}`;
 }
 
+/** «1 семестр (31.08.2026 — 27.12.2026)» — по настройкам учреждения. Не в рендере: зависит от даты. */
+function semesterPeriod() {
+  const s = currentSemester();
+  return `${s.index} семестр (${fullDate(s.start)} — ${fullDate(s.end)})`;
+}
+
+/** «08.10.2026, 14:35» по времени вуза. */
+export function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
 function average(values: number[]) {
   return values.length
     ? Math.round(values.reduce((a, b) => a + b, 0) / values.length)
-    : 0;
+    : null;
 }
+
+const known = <T>(values: (T | null)[]) =>
+  values.filter((v): v is T => v !== null);
 
 export function sessionSummary(
   ctx: ReportContext,
-  groupIds: string[],
+  scopes: ReportScope[],
 ): SessionRow[] {
-  return groupIds.map((group) => {
+  return scopes.map((scope) => {
     // Средний итог, успеваемость и качество — по выставленным итогам
-    const perf = performance(ctx, group).filter((r) => r.final !== null);
-    const att = attendance(ctx, group);
-    const share = (pred: (r: PerformanceRow) => boolean) =>
-      perf.length
-        ? Math.round((perf.filter(pred).length / perf.length) * 100)
-        : 0;
+    const finals = known(performance(ctx, scope).map((r) => r.final));
+    const share = (pred: (final: number) => boolean) =>
+      finals.length
+        ? Math.round((finals.filter(pred).length / finals.length) * 100)
+        : null;
     return {
-      group,
-      students: perf.length,
-      avg: average(perf.map((r) => r.final!)),
-      passRate: share((r) => r.final! >= passScore()),
-      quality: share((r) => r.final! >= QUALITY_SCORE),
-      attendance: average(att.map((r) => r.percent)),
+      group: scope.group,
+      subject: subjectName(ctx.db, scope.subjectId),
+      students: finals.length,
+      avg: average(finals),
+      passRate: share((f) => f >= passScore()),
+      quality: share((f) => f >= QUALITY_SCORE),
+      attendance: average(known(attendance(ctx, scope).map((r) => r.percent))),
     };
   });
 }
 
-/** Таблица отчета: заголовки + строки, общий формат для CSV и печати в PDF. */
+export type ReportCell = string | number | null;
+
+/** Таблица отчета: общий формат для Excel и печати в PDF. */
 export type ReportTable = {
   title: string;
-  subtitle: string;
+  /** Строки под названием: группа, дисциплина, период */
+  meta: string[];
   head: string[];
-  rows: (string | number)[][];
+  /** null — пусто (в PDF — «—») */
+  rows: ReportCell[][];
+  /** Итоги под таблицей */
+  footer: ReportCell[][];
+  /** Колонки с баллами 0–100: ниже passScore() — подсветка в Excel */
+  scoreColumns: number[];
+  /** Начало имени файла: «Ведомость», затем группа, дисциплина… */
+  fileParts: string[];
 };
+
+export type ReportKind = "performance" | "attendance" | "session";
 
 export function buildReport(
   ctx: ReportContext,
-  kind: "performance" | "attendance" | "session",
-  group: string,
-  allGroups: string[],
+  kind: ReportKind,
+  /** Для отчета сессии subjectId не нужен, group может быть «all» */
+  scope: ReportScope,
 ): ReportTable {
-  const period = reportPeriod(ctx);
   if (kind === "performance") {
-    const subject = subjectName(ctx.db, teacherSubject(ctx, group) ?? "");
+    const subject = subjectName(ctx.db, scope.subjectId);
+    const rows = performance(ctx, scope);
+    const col = (pick: (r: PerformanceRow) => number | null) =>
+      average(known(rows.map(pick)));
+    const finals = known(rows.map((r) => r.final));
     return {
       title: "Ведомость успеваемости",
-      subtitle: `Группа ${group} · ${subject} · ${period}`,
+      meta: [
+        `Группа: ${scope.group}`,
+        `Дисциплина: ${subject}`,
+        `Период: ${semesterPeriod()}`,
+      ],
       head: ["№", "Студент", "РК1", "РК2", "Экзамен", "Итог", "Оценка"],
-      rows: performance(ctx, group).map((r, i) => [
+      rows: rows.map((r, i) => [
         i + 1,
         r.name,
-        r.rk1 ?? "—",
-        r.rk2 ?? "—",
-        r.exam ?? "—",
-        r.final ?? "—",
+        r.rk1,
+        r.rk2,
+        r.exam,
+        r.final,
         r.letter,
       ]),
+      footer: [
+        [
+          null,
+          "Средний балл",
+          col((r) => r.rk1),
+          col((r) => r.rk2),
+          col((r) => r.exam),
+          col((r) => r.final),
+          null,
+        ],
+        [
+          null,
+          `Итог ниже ${passScore()}`,
+          finals.filter((f) => f < passScore()).length,
+        ],
+        [null, "Студентов", rows.length],
+      ],
+      scoreColumns: [2, 3, 4, 5],
+      fileParts: ["Ведомость", scope.group, subject],
     };
   }
   if (kind === "attendance") {
+    const s = scope;
+    const subject = subjectName(ctx.db, s.subjectId);
+    const rows = attendance(ctx, s);
     return {
-      title: "Журнал посещаемости за месяц",
-      subtitle: `Группа ${group} · ${period} · занятий: ${sessionsHeld(ctx, group)}`,
+      title: "Журнал посещаемости",
+      meta: [
+        `Группа: ${s.group}`,
+        `Дисциплина: ${subject}`,
+        `Период: ${reportPeriod(ctx, s)} · занятий: ${sessionsHeld(ctx, s)}`,
+      ],
       head: ["№", "Студент", "Посещено", "Пропущено", "Посещаемость, %"],
-      rows: attendance(ctx, group).map((r, i) => [
+      rows: rows.map((r, i) => [
         i + 1,
         r.name,
         r.attended,
         r.missed,
         r.percent,
       ]),
+      footer: [
+        [
+          null,
+          "Итого",
+          rows.reduce((a, r) => a + r.attended, 0),
+          rows.reduce((a, r) => a + r.missed, 0),
+          average(known(rows.map((r) => r.percent))),
+        ],
+      ],
+      scoreColumns: [],
+      fileParts: ["Посещаемость", s.group, subject],
     };
   }
-  const groups = group === "all" ? allGroups : [group];
+  const all = scope.group === "all";
+  const rows = sessionSummary(ctx, scopesOf(ctx, scope.group));
+  const avgOf = (pick: (r: SessionRow) => number | null) =>
+    average(known(rows.map(pick)));
   return {
     title: "Итоговый отчет сессии",
-    subtitle: `${group === "all" ? "Все группы" : `Группа ${group}`} · ${period}`,
+    meta: [
+      all ? "Группы: все" : `Группа: ${scope.group}`,
+      "Дисциплины: все, которые вы ведёте",
+      `Период: ${semesterPeriod()}`,
+    ],
     head: [
       "Группа",
-      "Студентов",
+      "Дисциплина",
+      "Студентов с итогом",
       "Средний балл",
       "Успеваемость, %",
       "Качество, %",
       "Посещаемость, %",
     ],
-    rows: sessionSummary(ctx, groups).map((r) => [
+    rows: rows.map((r) => [
       r.group,
+      r.subject,
       r.students,
       r.avg,
       r.passRate,
       r.quality,
       r.attendance,
     ]),
+    footer: [
+      [
+        "Итого",
+        null,
+        rows.reduce((a, r) => a + r.students, 0),
+        avgOf((r) => r.avg),
+        avgOf((r) => r.passRate),
+        avgOf((r) => r.quality),
+        avgOf((r) => r.attendance),
+      ],
+    ],
+    scoreColumns: [3],
+    fileParts: ["Итоги_сессии", all ? "Все_группы" : scope.group],
+  };
+}
+
+/** Результаты теста: все студенты группы, несдавшие — «не сдавал». */
+export function testReport(db: Database, testId: string): ReportTable | null {
+  const test = db.tests.find((t) => t.id === testId);
+  if (!test) return null;
+  const results = db.testResults.filter((r) => r.testId === testId);
+  const byStudent = new Map(results.map((r) => [r.studentId, r]));
+  // Сдавшие, но уже не в группе (перевод, архив), тоже в отчёте
+  const roster = groupRoster(db, test.group);
+  const rosterIds = new Set(roster.map((s) => s.id));
+  const students = [
+    ...roster,
+    ...db.students.filter((s) => byStudent.has(s.id) && !rosterIds.has(s.id)),
+  ];
+  const subject = subjectName(db, test.subjectId);
+  const questions = db.testQuestions.filter((q) => q.testId === testId).length;
+  const scores = results.map((r) => r.score);
+  return {
+    title: `Результаты теста «${test.title}»`,
+    meta: [
+      `Группа: ${test.group}`,
+      `Дисциплина: ${subject}`,
+      `Дата теста: ${formatDateTime(test.startedAt)} · лимит ${test.timeLimit} мин · вопросов: ${questions}`,
+    ],
+    head: ["№", "Студент", "Балл", "Верно", "Время сдачи", "Время вышло"],
+    rows: students.map((s, i) => {
+      const r = byStudent.get(s.id);
+      return r
+        ? [
+            i + 1,
+            s.name,
+            r.score,
+            `${r.correct} из ${r.total}`,
+            formatDateTime(r.submittedAt),
+            r.timedOut ? "Да" : "Нет",
+          ]
+        : [i + 1, s.name, null, "не сдавал", null, null];
+    }),
+    footer: [
+      [null, "Средний балл", average(scores)],
+      [null, "Сдали", `${results.length} из ${students.length}`],
+      [null, "Время вышло", results.filter((r) => r.timedOut).length],
+    ],
+    scoreColumns: [2],
+    fileParts: ["Тест", test.group, subject, test.title],
   };
 }

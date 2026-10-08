@@ -5,6 +5,7 @@ import {
   CircleStop,
   ClipboardList,
   FileQuestionMark,
+  FileSpreadsheet,
   Plus,
   Timer,
   Users,
@@ -17,6 +18,8 @@ import { primaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useTeacherId } from "./data";
+import { exportExcel } from "./report-export";
+import { testReport } from "./reports-data";
 import { TestBuilderModal, type TestDraft } from "./test-builder-modal";
 import { testSummaries, type TestStatus, type TestSummary } from "./tests-data";
 
@@ -37,9 +40,11 @@ function scoreColor(score: number) {
 function TestCard({
   test,
   onFinish,
+  onExport,
 }: {
   test: TestSummary;
   onFinish: () => void;
+  onExport: () => void;
 }) {
   const active = test.status === "Активен";
   const color = test.avgScore === null ? null : scoreColor(test.avgScore);
@@ -129,6 +134,16 @@ function TestCard({
             Завершить сессию
           </button>
         )}
+        {test.submitted > 0 && (
+          <button
+            type="button"
+            onClick={onExport}
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent"
+          >
+            <FileSpreadsheet className="size-3.5" />
+            Скачать Excel
+          </button>
+        )}
       </div>
     </li>
   );
@@ -185,6 +200,14 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
     });
   }
 
+  function exportResults(test: TestSummary) {
+    const report = testReport(db, test.id);
+    if (!report) return;
+    toast.success("Результаты теста выгружены", {
+      description: `Файл ${exportExcel(report)} сохранен`,
+    });
+  }
+
   return (
     <section className="rounded-2xl border border-blk-border bg-blk-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
@@ -227,7 +250,12 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
       {visible.length > 0 ? (
         <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
           {visible.map((t) => (
-            <TestCard key={t.id} test={t} onFinish={() => finishTest(t)} />
+            <TestCard
+              key={t.id}
+              test={t}
+              onFinish={() => finishTest(t)}
+              onExport={() => exportResults(t)}
+            />
           ))}
         </ul>
       ) : (

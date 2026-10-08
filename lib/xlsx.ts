@@ -1,6 +1,8 @@
 /**
- * Минимальный генератор .xlsx без зависимостей: один лист, жирная шапка,
- * закреплённая первая строка, автофильтр и ширина колонок по содержимому.
+ * Минимальный генератор .xlsx без зависимостей: листы с жирной строкой
+ * заголовков (закреплена, с автофильтром), шириной колонок по содержимому,
+ * необязательной шапкой отчёта над таблицей, итогами под ней и подсветкой
+ * значений ниже порога.
  * Формат — Office Open XML в ZIP без сжатия (метод STORE), его открывают
  * Excel, LibreOffice, Numbers и Google Таблицы.
  */
@@ -126,41 +128,77 @@ function cellXml(value: Cell, ref: string, style: number) {
   return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(value))}</t></is></c>`;
 }
 
-function sheetXml(header: string[], rows: Cell[][], textColumns: number[]) {
-  const all = [header, ...rows];
-  const widths = header.map((_, col) =>
+/** Строка заголовков таблицы (с 1) и последняя строка данных. */
+function tableRows(s: Sheet) {
+  // Шапка отчёта, пустая строка, затем таблица
+  const header = s.preamble?.length ? s.preamble.length + 2 : 1;
+  return { header, last: header + s.rows.length };
+}
+
+/** Диапазон таблицы для автофильтра: «A6:G30». */
+function tableRange(s: Sheet) {
+  const { header, last } = tableRows(s);
+  return `A${header}:${columnName(s.header.length - 1)}${last}`;
+}
+
+function rowXml(
+  r: number,
+  cells: Cell[],
+  style: (v: Cell, c: number) => number,
+) {
+  return `<row r="${r}">${cells
+    .map((v, c) => cellXml(v, `${columnName(c)}${r}`, style(v, c)))
+    .join("")}</row>`;
+}
+
+function sheetXml(s: Sheet) {
+  const text = s.textColumns ?? [];
+  const footer = s.footer ?? [];
+  const rows = tableRows(s);
+  // Ширина — по таблице и итогам; длинная шапка отчёта просто выходит вправо
+  const widths = s.header.map((_, col) =>
     Math.min(
       60,
-      Math.max(8, ...all.map((r) => String(r[col] ?? "").length + 2)),
+      Math.max(
+        8,
+        ...[s.header, ...s.rows, ...footer].map(
+          (r) => String(r[col] ?? "").length + 2,
+        ),
+      ),
     ),
   );
-  const lastRef = `${columnName(header.length - 1)}${all.length}`;
-  const body = all
-    .map(
-      (row, r) =>
-        `<row r="${r + 1}">${row
-          .map((v, c) =>
-            cellXml(
-              v,
-              `${columnName(c)}${r + 1}`,
-              r === 0 ? 1 : textColumns.includes(c) ? 2 : 0,
-            ),
-          )
-          .join("")}</row>`,
-    )
-    .join("");
+  const isDanger = (v: Cell, c: number) =>
+    s.danger !== undefined &&
+    s.danger.columns.includes(c) &&
+    typeof v === "number" &&
+    v < s.danger.below;
+
+  const body = [
+    ...(s.preamble ?? []).map((p, i) =>
+      rowXml(i + 1, [p.text], () => (p.title ? 4 : 0)),
+    ),
+    rowXml(rows.header, s.header, () => 1),
+    ...s.rows.map((row, i) =>
+      rowXml(rows.header + 1 + i, row, (v, c) =>
+        isDanger(v, c) ? 3 : text.includes(c) ? 2 : 0,
+      ),
+    ),
+    // Итоги — через пустую строку, вне автофильтра: сортировка их не тронет
+    ...footer.map((row, i) => rowXml(rows.last + 2 + i, row, () => 5)),
+  ].join("");
+
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${rows.header}" topLeftCell="A${rows.header + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${rows.header + 1}" sqref="A${rows.header + 1}"/></sheetView></sheetViews>` +
     `<cols>${widths
       .map(
         (w, i) =>
-          `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${textColumns.includes(i) ? ' style="2"' : ""}/>`,
+          `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${text.includes(i) ? ' style="2"' : ""}/>`,
       )
       .join("")}</cols>` +
     `<sheetData>${body}</sheetData>` +
-    `<autoFilter ref="A1:${lastRef}"/>` +
+    `<autoFilter ref="${tableRange(s)}"/>` +
     `</worksheet>`
   );
 }
@@ -197,15 +235,24 @@ const workbookRels = (sheets: number) =>
   `<Relationship Id="rId${sheets + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
   `</Relationships>`;
 
-// Стиль 0 — обычный, 1 — жирная шапка, 2 — текстовая ячейка (формат «@»)
+// Стили ячеек: 0 — обычный, 1 — заголовки таблицы (жирный, серый фон, линия
+// снизу), 2 — текст (формат «@»), 3 — ниже порога (красный фон и текст),
+// 4 — название отчёта (жирный 14), 5 — итоги (жирный)
 const STYLES =
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
   `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-  `<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>` +
-  `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
-  `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
+  `<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
+  `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor indexed="64"/></patternFill></fill></fills>` +
+  `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-  `<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>` +
+  `<cellXfs count="6">` +
+  `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+  `<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>` +
+  `<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
+  `<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>` +
+  `<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+  `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+  `</cellXfs>` +
   `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
   `</styleSheet>`;
 
@@ -215,6 +262,12 @@ export type Sheet = {
   rows: Cell[][];
   /** Колонки (с 0) с текстовым форматом: ИИН, телефоны — без потери нулей */
   textColumns?: number[];
+  /** Шапка отчёта над таблицей (по строке в колонке A); title — крупно и жирно */
+  preamble?: { text: string; title?: boolean }[];
+  /** Итоги под таблицей (через пустую строку), жирным */
+  footer?: Cell[][];
+  /** Подсветка: числа ниже below в этих колонках (с 0) — красным */
+  danger?: { columns: number[]; below: number };
 };
 
 /** Имя листа: до 31 символа, без []:*?/\ */
@@ -235,7 +288,7 @@ export function buildWorkbook(sheets: Sheet[]): Uint8Array {
     `<definedNames>${sheets
       .map(
         (s, i) =>
-          `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${names[i].replace(/'/g, "''")}'!$A$1:$${columnName(s.header.length - 1)}$${s.rows.length + 1}</definedName>`,
+          `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${names[i].replace(/'/g, "''")}'!${tableRange(s).replace(/([A-Z]+)(\d+)/g, "$$$1$$$2")}</definedName>`,
       )
       .join("")}</definedNames>` +
     `</workbook>`;
@@ -251,7 +304,7 @@ export function buildWorkbook(sheets: Sheet[]): Uint8Array {
     { name: "xl/styles.xml", data: text(STYLES) },
     ...sheets.map((s, i) => ({
       name: `xl/worksheets/sheet${i + 1}.xml`,
-      data: text(sheetXml(s.header, s.rows, s.textColumns ?? [])),
+      data: text(sheetXml(s)),
     })),
   ]);
 }

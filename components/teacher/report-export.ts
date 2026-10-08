@@ -1,4 +1,10 @@
-import type { ReportTable } from "./reports-data";
+import { almatyDate, institution, passScore } from "@/lib/data";
+import { buildWorkbook, XLSX_MIME } from "@/lib/xlsx";
+import {
+  formatDateTime,
+  type ReportCell,
+  type ReportTable,
+} from "./reports-data";
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -9,24 +15,59 @@ function download(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** CSV с BOM и «;» — Excel в русской локали открывает кириллицу и столбцы корректно. */
-export function exportExcel(report: ReportTable, filename: string) {
-  const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [
-    [report.title],
-    [report.subtitle],
-    [],
-    report.head,
-    ...report.rows,
-  ].map((row) => row.map(escape).join(";"));
-  download(
-    new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }),
-    `${filename}.csv`,
-  );
+/** Часть имени файла: без символов, запрещённых в Windows, пробелы → «_». */
+const filePart = (s: string) =>
+  s
+    .replace(/[\\/:*?"<>|]+/g, "")
+    .trim()
+    .replace(/\s+/g, "_")
+    .slice(0, 60);
+
+/** «Ведомость_SE-2402_Философия_2026-10-09» — дата по времени вуза. */
+export function reportFileName(report: ReportTable) {
+  return [...report.fileParts, almatyDate(new Date().toISOString())]
+    .map(filePart)
+    .filter(Boolean)
+    .join("_");
 }
 
-function escapeHtml(value: string | number) {
-  return String(value)
+/**
+ * Настоящий .xlsx: шапка (учреждение, название, группа, дисциплина, период,
+ * дата выгрузки), закреплённая строка заголовков, итоги внизу, баллы ниже
+ * проходного — красным.
+ */
+export function reportWorkbook(report: ReportTable) {
+  const name = institution().name.trim();
+  return buildWorkbook([
+    {
+      name: report.fileParts[0].replace(/_/g, " "),
+      preamble: [
+        ...(name ? [{ text: name }] : []),
+        { text: report.title, title: true },
+        ...report.meta.map((text) => ({ text })),
+        { text: `Дата выгрузки: ${formatDateTime(new Date().toISOString())}` },
+      ],
+      header: report.head,
+      rows: report.rows,
+      footer: report.footer,
+      danger: { columns: report.scoreColumns, below: passScore() },
+    },
+  ]);
+}
+
+/** Скачать отчет в .xlsx; возвращает имя файла. */
+export function exportExcel(report: ReportTable) {
+  const filename = `${reportFileName(report)}.xlsx`;
+  const bytes = reportWorkbook(report);
+  download(
+    new Blob([bytes.buffer as ArrayBuffer], { type: XLSX_MIME }),
+    filename,
+  );
+  return filename;
+}
+
+function escapeHtml(value: ReportCell) {
+  return String(value ?? "—")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
@@ -53,14 +94,16 @@ export function exportPdf(
   table { width: 100%; border-collapse: collapse; }
   th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
   th { background: #f4eef0; font-weight: 600; }
-  tr:nth-child(even) td { background: #fafafa; }
+  tbody tr:nth-child(even) td { background: #fafafa; }
+  tfoot td { font-weight: 600; background: #f7f7f7; }
   .foot { margin-top: 24px; color: #666; display: flex; justify-content: space-between; }
 </style></head><body>
 <div class="brand">BLK<i></i>Blvck.App</div>
 <h1>${escapeHtml(report.title)}</h1>
-<div class="sub">${escapeHtml(report.subtitle)}</div>
+<div class="sub">${escapeHtml(report.meta.join(" · "))}</div>
 <table><thead><tr>${report.head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
-<tbody>${report.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+<tbody>${report.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody>
+<tfoot>${report.footer.map((r) => `<tr>${report.head.map((_, i) => `<td>${r[i] === null || r[i] === undefined ? "" : escapeHtml(r[i])}</td>`).join("")}</tr>`).join("")}</tfoot></table>
 <div class="foot"><span>Преподаватель: ${escapeHtml(teacherName)}</span><span>Сформировано: ${escapeHtml(generated)}</span></div>
 </body></html>`;
 

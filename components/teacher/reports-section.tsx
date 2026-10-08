@@ -12,20 +12,22 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { fieldClass } from "@/components/ui/modal";
-import { QUALITY_SCORE } from "@/lib/data";
+import { QUALITY_SCORE, subjectName } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
-import { useCurrentTeacher, useTeacherGroups } from "./data";
-import { exportExcel, exportPdf } from "./report-export";
+import { useCurrentTeacher } from "./data";
+import { exportExcel, exportPdf, reportFileName } from "./report-export";
 import {
   attendance,
   buildReport,
   performance,
   reportPeriod,
+  scopesOf,
   sessionSummary,
+  teacherScopes,
   type ReportContext,
+  type ReportKind as Kind,
+  type ReportScope,
 } from "./reports-data";
-
-type Kind = "performance" | "attendance" | "session";
 type Format = "pdf" | "excel";
 
 type ReportCard = {
@@ -34,7 +36,6 @@ type ReportCard = {
   description: string;
   icon: LucideIcon;
   allowAllGroups: boolean;
-  slug: string;
 };
 
 const cards: ReportCard[] = [
@@ -44,7 +45,6 @@ const cards: ReportCard[] = [
     description: "РК1, РК2, экзамен и итоговая оценка по каждому студенту",
     icon: Trophy,
     allowAllGroups: false,
-    slug: "vedomost",
   },
   {
     kind: "attendance",
@@ -52,7 +52,6 @@ const cards: ReportCard[] = [
     description: "Посещения и пропуски на ваших парах",
     icon: CalendarCheck,
     allowAllGroups: false,
-    slug: "poseshchaemost",
   },
   {
     kind: "session",
@@ -60,7 +59,6 @@ const cards: ReportCard[] = [
     description: "Средний балл, успеваемость, качество знаний и посещаемость",
     icon: FileText,
     allowAllGroups: true,
-    slug: "itogi-sessii",
   },
 ];
 
@@ -72,26 +70,25 @@ type ExportRecord = {
   time: string;
 };
 
-function avg(values: number[]) {
-  return values.length
-    ? Math.round(values.reduce((a, b) => a + b, 0) / values.length)
-    : 0;
+function avg(values: (number | null)[]) {
+  const known = values.filter((v): v is number => v !== null);
+  return known.length
+    ? String(Math.round(known.reduce((a, b) => a + b, 0) / known.length))
+    : "—";
 }
+
+const percent = (value: string) => (value === "—" ? value : `${value}%`);
 
 function preview(
   ctx: ReportContext,
   kind: Kind,
-  group: string,
-  allGroups: string[],
+  scope: ReportScope,
 ): { label: string; value: string }[] {
   if (kind === "performance") {
-    const rows = performance(ctx, group);
+    const rows = performance(ctx, scope);
     const finals = rows.flatMap((r) => (r.final === null ? [] : [r.final]));
     return [
-      {
-        label: "Средний итог",
-        value: finals.length ? String(avg(finals)) : "—",
-      },
+      { label: "Средний итог", value: avg(finals) },
       {
         label: "Оценки A/B",
         value: String(finals.filter((f) => f >= QUALITY_SCORE).length),
@@ -100,9 +97,12 @@ function preview(
     ];
   }
   if (kind === "attendance") {
-    const rows = attendance(ctx, group);
+    const rows = attendance(ctx, scope);
     return [
-      { label: "Посещаемость", value: `${avg(rows.map((r) => r.percent))}%` },
+      {
+        label: "Посещаемость",
+        value: percent(avg(rows.map((r) => r.percent))),
+      },
       {
         label: "Пропусков",
         value: String(rows.reduce((a, r) => a + r.missed, 0)),
@@ -113,41 +113,55 @@ function preview(
       },
     ];
   }
-  const rows = sessionSummary(ctx, group === "all" ? allGroups : [group]);
+  const rows = sessionSummary(ctx, scopesOf(ctx, scope.group));
   return [
-    { label: "Средний балл", value: String(avg(rows.map((r) => r.avg))) },
-    { label: "Успеваемость", value: `${avg(rows.map((r) => r.passRate))}%` },
-    { label: "Качество", value: `${avg(rows.map((r) => r.quality))}%` },
+    { label: "Средний балл", value: avg(rows.map((r) => r.avg)) },
+    { label: "Успеваемость", value: percent(avg(rows.map((r) => r.passRate))) },
+    { label: "Качество", value: percent(avg(rows.map((r) => r.quality))) },
   ];
 }
 
 export function ReportsSection() {
   const db = useDatabase();
   const { id: teacherId, teacher } = useCurrentTeacher();
-  const teacherGroupIds = useTeacherGroups().map((g) => g.id);
   const ctx: ReportContext = { db, teacherId };
-  const period = reportPeriod(ctx);
-  const [groups, setGroups] = useState<Record<Kind, string>>(() => ({
-    performance: teacherGroupIds[0] ?? "",
-    attendance: teacherGroupIds[0] ?? "",
-    session: "all",
+  // Группы и дисциплины — как teacherSubjectsByGroup() (расписание + учебный план)
+  const scopes = teacherScopes(ctx);
+  const subjectsOf = (group: string) =>
+    scopes.find((g) => g.group === group)?.subjectIds ?? [];
+  const first: ReportScope = {
+    group: scopes[0]?.group ?? "",
+    subjectId: scopes[0]?.subjectIds[0] ?? "",
+  };
+  const [picked, setPicked] = useState<Record<Kind, ReportScope>>(() => ({
+    performance: first,
+    attendance: first,
+    session: { group: "all", subjectId: "" },
   }));
+  /** Выбор карточки; если дисциплины уже нет у группы — первая из её дисциплин. */
+  const scopeOf = (kind: Kind): ReportScope => {
+    const { group, subjectId } = picked[kind];
+    if (kind === "session") return { group, subjectId };
+    const ids = subjectsOf(group);
+    return {
+      group,
+      subjectId: ids.includes(subjectId) ? subjectId : (ids[0] ?? ""),
+    };
+  };
   const [busy, setBusy] = useState<`${Kind}:${Format}` | null>(null);
   const [history, setHistory] = useState<ExportRecord[]>([]);
 
   function handleExport(card: ReportCard, format: Format) {
     if (busy) return;
-    const group = groups[card.kind];
+    const scope = scopeOf(card.kind);
     setBusy(`${card.kind}:${format}`);
 
     // Небольшая пауза — «формирование» отчета; экспорт идет сразу после нее
     setTimeout(() => {
-      const report = buildReport(ctx, card.kind, group, teacherGroupIds);
-      const groupLabel = group === "all" ? "vse-gruppy" : group;
-      const filename = `${card.slug}_${groupLabel}_${new Date().toISOString().slice(0, 10)}`;
-
-      if (format === "excel") exportExcel(report, filename);
-      else exportPdf(report, filename, teacher?.name ?? "");
+      const report = buildReport(ctx, card.kind, scope);
+      let filename = "";
+      if (format === "excel") filename = exportExcel(report);
+      else exportPdf(report, reportFileName(report), teacher?.name ?? "");
 
       setBusy(null);
       setHistory((prev) =>
@@ -155,7 +169,12 @@ export function ReportsSection() {
           {
             id: crypto.randomUUID(),
             title: card.title,
-            group: group === "all" ? "Все группы" : group,
+            group:
+              scope.group === "all"
+                ? "Все группы"
+                : card.kind === "session"
+                  ? scope.group
+                  : `${scope.group} · ${subjectName(db, scope.subjectId)}`,
             format,
             time: new Date().toLocaleTimeString("ru-RU", {
               hour: "2-digit",
@@ -168,7 +187,7 @@ export function ReportsSection() {
       toast.success(`${card.title} сформирован`, {
         description:
           format === "excel"
-            ? `Файл ${filename}.csv сохранен`
+            ? `Файл ${filename} сохранен`
             : "В окне печати выберите «Сохранить как PDF»",
       });
     }, 600);
@@ -179,7 +198,11 @@ export function ReportsSection() {
       <div className="grid gap-4 lg:grid-cols-3">
         {cards.map((card) => {
           const Icon = card.icon;
-          const group = groups[card.kind];
+          const scope = scopeOf(card.kind);
+          const subjectIds =
+            card.kind === "session" ? [] : subjectsOf(scope.group);
+          // Без группы и дисциплины ведомость и журнал строить не из чего
+          const empty = card.kind !== "session" && !scope.subjectId;
           return (
             <section
               key={card.kind}
@@ -193,7 +216,9 @@ export function ReportsSection() {
                   <h3 className="font-medium">{card.title}</h3>
                   <p className="mt-0.5 text-xs text-blk-muted">
                     {card.description}
-                    {card.kind === "attendance" && ` · ${period}`}
+                    {card.kind === "attendance" &&
+                      !empty &&
+                      ` · ${reportPeriod(ctx, scope)}`}
                   </p>
                 </div>
               </div>
@@ -203,26 +228,63 @@ export function ReportsSection() {
                   Группа
                 </span>
                 <select
-                  value={group}
-                  onChange={(e) =>
-                    setGroups((prev) => ({
+                  value={scope.group}
+                  onChange={(e) => {
+                    const group = e.target.value;
+                    setPicked((prev) => ({
                       ...prev,
-                      [card.kind]: e.target.value,
-                    }))
-                  }
+                      [card.kind]: {
+                        group,
+                        subjectId: subjectsOf(group)[0] ?? "",
+                      },
+                    }));
+                  }}
                   className={fieldClass}
                 >
                   {card.allowAllGroups && (
                     <option value="all">Все группы</option>
                   )}
-                  {teacherGroupIds.map((id) => (
-                    <option key={id}>{id}</option>
+                  {scopes.map((g) => (
+                    <option key={g.group}>{g.group}</option>
                   ))}
                 </select>
               </label>
 
+              {subjectIds.length > 1 ? (
+                <label className="mt-3 flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-[#c9c9cf]">
+                    Дисциплина
+                  </span>
+                  <select
+                    value={scope.subjectId}
+                    onChange={(e) =>
+                      setPicked((prev) => ({
+                        ...prev,
+                        [card.kind]: {
+                          group: scope.group,
+                          subjectId: e.target.value,
+                        },
+                      }))
+                    }
+                    className={fieldClass}
+                  >
+                    {subjectIds.map((id) => (
+                      <option key={id} value={id}>
+                        {subjectName(db, id)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                subjectIds.length === 1 && (
+                  <p className="mt-2 truncate text-xs text-blk-muted">
+                    {subjectName(db, subjectIds[0])}
+                  </p>
+                )
+              )}
+
               <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-blk-border bg-[#17171b] p-3">
-                {preview(ctx, card.kind, group, teacherGroupIds).map((s) => (
+                {preview(ctx, card.kind, scope).map((s) => (
                   <div key={s.label}>
                     <dt className="text-[11px] text-blk-muted">{s.label}</dt>
                     <dd className="mt-0.5 text-lg font-semibold tabular-nums">
@@ -248,7 +310,7 @@ export function ReportsSection() {
                     <button
                       key={format}
                       type="button"
-                      disabled={Boolean(busy)}
+                      disabled={Boolean(busy) || empty}
                       onClick={() => handleExport(card, format)}
                       className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition disabled:cursor-wait disabled:opacity-60 ${
                         format === "pdf"
@@ -292,7 +354,7 @@ export function ReportsSection() {
                   {h.title} · <span className="text-blk-muted">{h.group}</span>
                 </span>
                 <span className="rounded-md border border-blk-border px-1.5 py-0.5 text-[11px] text-blk-muted uppercase">
-                  {h.format === "pdf" ? "PDF" : "CSV"}
+                  {h.format === "pdf" ? "PDF" : "XLSX"}
                 </span>
                 <span className="text-xs text-blk-muted tabular-nums">
                   {h.time}
