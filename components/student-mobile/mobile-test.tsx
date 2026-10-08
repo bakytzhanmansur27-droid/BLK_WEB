@@ -4,17 +4,13 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
-  CircleX,
   Flag,
   Timer,
 } from "lucide-react";
 import { useState } from "react";
 
 import {
-  correctText,
   formatTimer,
-  isRight,
   type TestSession,
 } from "@/components/student/use-test-session";
 
@@ -33,62 +29,8 @@ export function MobileTest({
   if (!test) return null;
   const total = test.questions.length;
 
-  if (session.status === "finished" && session.result) {
-    const r = session.result;
-    return (
-      <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-blk-bg px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <div className="mt-6 text-center">
-          <div className="text-sm text-blk-muted">{test.subject}</div>
-          <div className="mt-2 text-7xl font-bold tabular-nums">{r.score}</div>
-          <div className="text-sm text-blk-muted">
-            из 100 · верно {r.correct} из {r.total}
-          </div>
-        </div>
-        {session.reviewLocked && (
-          <p className="mt-6 text-center text-sm text-blk-muted">
-            Правильные ответы откроются, когда преподаватель завершит тест
-          </p>
-        )}
-        <ul className="mt-8 flex flex-col gap-2">
-          {test.questions.map((q, i) => {
-            // null — разбор ещё загружается
-            const ok = isRight(session, q);
-            return (
-              <li
-                key={q.id}
-                className="flex items-start gap-2.5 rounded-2xl bg-blk-card px-4 py-3 text-sm"
-              >
-                {ok === null ? (
-                  <span className="mt-0.5 size-4 shrink-0" />
-                ) : ok ? (
-                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-300" />
-                ) : (
-                  <CircleX className="mt-0.5 size-4 shrink-0 text-[#ff8fae]" />
-                )}
-                <div>
-                  <div>
-                    {i + 1}. {q.text}
-                  </div>
-                  {ok === false && (
-                    <div className="mt-1 text-sm text-emerald-300">
-                      {correctText(session, q)}
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-6 rounded-2xl bg-blk-accent py-4 text-sm font-semibold text-[#1a1014]"
-        >
-          Готово
-        </button>
-      </div>
-    );
-  }
+  // Сдан — разбор открывается отдельным экраном (test-review-screen.tsx)
+  if (session.status === "finished") return null;
 
   const { current, answers, remainingSec } = session;
   const q = test.questions[current];

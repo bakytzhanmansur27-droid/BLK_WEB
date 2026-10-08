@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { isCorrectAnswer } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { useNow } from "@/components/ui/use-now";
 import {
   activeTest,
   useStudentId,
@@ -102,7 +103,7 @@ export function useTestSession(): TestSession {
   const db = useDatabase();
   const api = useDataApi();
   const studentId = useStudentId();
-  const test = activeTest(db, studentId);
+  const test = activeTest(db, studentId, useNow());
   const testId = test?.id ?? null;
   const stored = db.testResults.find(
     (r) => r.testId === testId && r.studentId === studentId,
@@ -114,8 +115,11 @@ export function useTestSession(): TestSession {
   const [starting, setStarting] = useState(false);
   const [review, setReview] = useState<{
     testId: string;
+    /** Был ли тест завершён, когда спрашивали: завершат — спросим снова. */
+    finished: boolean;
     keys: Record<string, number[]>;
   } | null>(null);
+  const testFinished = test?.finished ?? false;
   /** Тест, для которого уже спросили сервер, не начат ли он раньше. */
   const [checked, setChecked] = useState<string | null>(null);
 
@@ -216,9 +220,15 @@ export function useTestSession(): TestSession {
     return () => clearInterval(id);
   }, [status, submitting]);
 
-  // Разбор ответов подгружается после сдачи (ключи приходят только тогда)
+  // Разбор ответов подгружается после сдачи; ключи сервер отдаёт только
+  // завершённому тесту — когда преподаватель его завершит, спрашиваем снова
   useEffect(() => {
-    if (status !== "finished" || !testId || review?.testId === testId) return;
+    if (
+      status !== "finished" ||
+      !testId ||
+      (review?.testId === testId && review.finished === testFinished)
+    )
+      return;
     let cancelled = false;
     api
       .getTestReview(testId)
@@ -226,6 +236,7 @@ export function useTestSession(): TestSession {
         if (!cancelled)
           setReview({
             testId,
+            finished: testFinished,
             keys: Object.fromEntries(
               keys.map((k) => [k.questionId, k.correct]),
             ),
@@ -235,7 +246,7 @@ export function useTestSession(): TestSession {
     return () => {
       cancelled = true;
     };
-  }, [status, testId, review, api]);
+  }, [status, testId, testFinished, review, api]);
 
   // Сданный тест: ответы из базы, если в этой вкладке их нет
   const answers =

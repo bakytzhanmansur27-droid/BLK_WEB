@@ -187,9 +187,15 @@ export function HomeScreen({
         </button>
       )}
 
-      {/* Тест — компактно, только если у группы идёт тест */}
+      {/* Тест — компактно, только если у группы идёт тест (или недавно сданный — ради разбора).
+          Тап: начать / продолжить / открыть разбор */}
       {session.test && (
-        <section className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3">
+        <button
+          type="button"
+          onClick={onTest}
+          disabled={session.resuming}
+          className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3 text-left active:scale-[0.99]"
+        >
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-blk-accent">
               {session.status === "finished"
@@ -202,22 +208,24 @@ export function HomeScreen({
             <div className="truncate text-sm font-semibold">
               {session.test.title}
             </div>
+            {session.status === "finished" && (
+              <div className="truncate text-sm text-blk-muted">
+                {session.test.finished
+                  ? "Разбор с правильными ответами"
+                  : "Ваши ответы · ключи — после завершения"}
+              </div>
+            )}
           </div>
           {session.status === "finished" && session.result ? (
-            <span
-              title={`Верно ${session.result.correct} из ${session.result.total}`}
-              className="shrink-0 rounded-xl bg-[#0f0f12]/70 px-2.5 py-1.5 text-sm font-semibold tabular-nums"
-            >
-              {session.result.score}
-              <span className="text-sm font-normal text-blk-muted">/100</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <span className="rounded-xl bg-[#0f0f12]/70 px-2.5 py-1.5 text-sm font-semibold tabular-nums">
+                {session.result.score}
+                <span className="text-sm font-normal text-blk-muted">/100</span>
+              </span>
+              <ChevronRight className="size-4 text-blk-muted" />
             </span>
           ) : (
-            <button
-              type="button"
-              onClick={onTest}
-              disabled={session.resuming}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blk-accent/15 px-3 py-2 text-sm font-semibold text-blk-accent active:scale-[0.98]"
-            >
+            <span className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blk-accent/15 px-3 py-2 text-sm font-semibold text-blk-accent">
               {session.resuming ? (
                 <>
                   <Timer className="size-3.5" />
@@ -236,9 +244,9 @@ export function HomeScreen({
                   {session.test.minutes} мин
                 </>
               )}
-            </button>
+            </span>
           )}
-        </section>
+        </button>
       )}
 
       <UpcomingLessons now={now} onSchedule={onSchedule} />

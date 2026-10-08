@@ -275,23 +275,46 @@ export type ActiveTest = {
   teacher: string;
   minutes: number;
   questions: TestQuestion[];
+  /** Преподаватель завершил тест — разбор с правильными ответами открыт. */
+  finished: boolean;
 };
 
+/** Сколько дней после сдачи на главной остаётся завершённый тест (ради разбора). */
+export const TEST_REVIEW_DAYS = 7;
+
 /**
- * Тест, который сейчас идёт у группы студента: сначала ещё не сданный
- * (самый свежий), иначе — последний сданный, чтобы показать результат.
+ * Тест группы студента для карточки и вкладки: сначала ещё не сданный
+ * активный (самый свежий), иначе — последний сданный активный, чтобы
+ * показать результат. Активных нет — последний сданный из завершённых
+ * преподавателем за `TEST_REVIEW_DAYS` дней: только тогда открываются
+ * правильные ответы. `now` = null (сервер, гидратация) — без завершённых.
  */
-export function activeTest(db: Database, studentId: string): ActiveTest | null {
+export function activeTest(
+  db: Database,
+  studentId: string,
+  now: Date | null,
+): ActiveTest | null {
   const group = db.students.find((s) => s.id === studentId)?.group;
-  const active = db.tests
-    .filter((t) => t.group === group && t.status === "Активен")
+  const ofGroup = db.tests.filter((t) => t.group === group);
+  const active = ofGroup
+    .filter((t) => t.status === "Активен")
     .sort(byNewest((t) => t.startedAt));
   const resultOf = (id: string) =>
     db.testResults.find((r) => r.testId === id && r.studentId === studentId);
+  const since = now ? now.getTime() - TEST_REVIEW_DAYS * 86_400_000 : null;
+  const reviewable = ofGroup
+    .filter((t) => {
+      const r = t.status === "Завершен" ? resultOf(t.id) : undefined;
+      return r && since !== null && Date.parse(r.submittedAt) >= since;
+    })
+    .sort(byNewest((t) => resultOf(t.id)!.submittedAt));
   // Все сданы — показываем последний сданный (только что сданный не «уезжает»)
   const test =
     active.find((t) => !resultOf(t.id)) ??
-    [...active].sort(byNewest((t) => resultOf(t.id)!.submittedAt))[0];
+    [...active]
+      .filter((t) => resultOf(t.id))
+      .sort(byNewest((t) => resultOf(t.id)!.submittedAt))[0] ??
+    reviewable[0];
   if (!test) return null;
   const teacher = db.teachers.find((t) => t.id === test.teacherId);
   return {
@@ -304,11 +327,8 @@ export function activeTest(db: Database, studentId: string): ActiveTest | null {
       .filter((q) => q.testId === test.id)
       .sort((a, b) => a.position - b.position)
       .map(({ id, text, options }) => ({ id, text, options })),
+    finished: test.status === "Завершен",
   };
-}
-
-export function useActiveTest() {
-  return activeTest(useDatabase(), useStudentId());
 }
 
 // ─── Деканат ───────────────────────────────────────────────────────────────

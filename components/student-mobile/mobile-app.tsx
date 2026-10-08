@@ -26,6 +26,7 @@ import { useDatabase } from "@/lib/data/provider";
 import { useAssignments } from "@/components/student/use-solution-upload";
 import { useTestSession } from "@/components/student/use-test-session";
 import { MobileTest } from "./mobile-test";
+import { TestReviewScreen } from "./test-review-screen";
 import { QrScanner } from "./qr-scanner";
 import {
   HomeScreen,
@@ -55,6 +56,7 @@ type Screen =
   | "profile"
   | "gpa"
   | "subject"
+  | "test"
   | ProfileSection;
 
 /** Экраны, которые открываются ссылкой /m/student#… (кнопки ответов Blink). */
@@ -85,6 +87,7 @@ const TITLES: Record<Screen, string> = {
   profile: "Профиль",
   gpa: "Калькулятор GPA",
   subject: "Предмет",
+  test: "Разбор теста",
   edit: "Редактировать профиль",
   settings: "Настройки",
 };
@@ -96,6 +99,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   edit: "profile",
   settings: "profile",
   schedule: "home",
+  test: "home",
 };
 
 export function MobileStudentApp() {
@@ -160,8 +164,18 @@ function MobileShell() {
     setMarkedAt(`${result.subject} · ${formatClock(result.markedAt)}`);
   }, []);
 
+  // Тест сдан (кнопкой или по таймеру) — из полноэкранного теста сразу в разбор
+  if (testOpen && session.status === "finished") {
+    setTestOpen(false);
+    setScreen("test");
+  }
+
   function openTest() {
     if (!session.test) return;
+    if (session.status === "finished") {
+      go("test");
+      return;
+    }
     session.start();
     setTestOpen(true);
   }
@@ -259,6 +273,9 @@ function MobileShell() {
         <div hidden={screen !== "study"}>
           <StudyScreen assignments={assignments} now={now} onSubmit={submit} />
         </div>
+        <div hidden={screen !== "test"}>
+          <TestReviewScreen session={session} />
+        </div>
         <div hidden={screen !== "schedule"}>
           <ScheduleScreen now={now} />
         </div>
@@ -288,7 +305,9 @@ function MobileShell() {
           <NavButton
             icon={House}
             label="Главная"
-            active={screen === "home" || screen === "schedule"}
+            active={
+              screen === "home" || screen === "schedule" || screen === "test"
+            }
             onClick={() => go("home")}
           />
           <NavButton
