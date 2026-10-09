@@ -173,7 +173,11 @@ export type DataApi = {
   invitePeople: (kind: ImportKind, ids: string[]) => Promise<InviteResult[]>;
 
   /** Записать в журнал выгрузку списка (сам файл собирается в браузере) */
-  logExport: (list: "students" | "teachers", ids: string[]) => Promise<void>;
+  /** analytics — выгрузка «Аналитики»: ids — студенты из групп риска */
+  logExport: (
+    list: "students" | "teachers" | "analytics",
+    ids: string[],
+  ) => Promise<void>;
 
   // Группы (код группы — первичный ключ, после создания не меняется)
   createGroup: (input: GroupInput) => Promise<Group>;
@@ -1292,7 +1296,12 @@ export function createDataApi(store: DataStore): DataApi {
 
     async logExport(list, ids) {
       update((d) =>
-        logActivity(d, `Выгрузка в Excel: ${peopleLabel(list, ids.length)}`),
+        logActivity(
+          d,
+          list === "analytics"
+            ? `Выгрузка аналитики в Excel: в группе риска ${peopleLabel("students", ids.length)}`
+            : `Выгрузка в Excel: ${peopleLabel(list, ids.length)}`,
+        ),
       );
     },
 

@@ -6,7 +6,7 @@ import {
   type ReportTable,
 } from "./reports-data";
 
-function download(blob: Blob, filename: string) {
+export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -16,7 +16,7 @@ function download(blob: Blob, filename: string) {
 }
 
 /** Часть имени файла: без символов, запрещённых в Windows, пробелы → «_». */
-const filePart = (s: string) =>
+export const filePart = (s: string) =>
   s
     .replace(/[\\/:*?"<>|]+/g, "")
     .trim()

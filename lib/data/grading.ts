@@ -11,8 +11,11 @@ export function passScore() {
   const passing = gradeScale().filter((r) => r.points > 0);
   return passing.at(-1)?.min ?? 50;
 }
-/** Итог «хорошо и отлично» — для показателя качества знаний. */
-export const QUALITY_SCORE = 75;
+/** Итог «хорошо и отлично» — для показателя качества знаний (настройки учреждения). */
+export const qualityScore = () => institution().qualityScore;
+
+/** Посещаемость ниже этого % — группа риска (настройки учреждения; 0 — не учитывать). */
+export const attendanceMin = () => institution().attendanceMin;
 
 export function letter(score: number): { letter: string; points: number } {
   const scale = gradeScale();
@@ -154,7 +157,7 @@ export type Standing = {
 /**
  * Статус успеваемости для бейджа — по дисциплинам с оценками:
  * «Есть задолженности» — итог ниже passScore() после экзамена;
- * «Отличник» — все итоги ≥ 90 (A-/A); «Хорошист» — все ≥ 75 (не ниже B-).
+ * «Отличник» — все итоги ≥ 90 (A-/A); «Хорошист» — все ≥ qualityScore() (по умолчанию 75, B-).
  * Оценок нет или средние результаты — бейджа нет (null).
  */
 export function academicStanding(
@@ -165,7 +168,7 @@ export function academicStanding(
     return { label: "Есть задолженности", tone: "debt" };
   if (rows.every((r) => r.final >= EXCELLENT_SCORE))
     return { label: "Отличник", tone: "excellent" };
-  if (rows.every((r) => r.final >= QUALITY_SCORE))
+  if (rows.every((r) => r.final >= qualityScore()))
     return { label: "Хорошист", tone: "good" };
   return null;
 }

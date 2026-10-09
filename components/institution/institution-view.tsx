@@ -68,6 +68,8 @@ function toInput(i: Institution): InstitutionInput {
     semesters: i.semesters,
     rk1Week: i.rk1Week,
     rk2Week: i.rk2Week,
+    qualityScore: i.qualityScore,
+    attendanceMin: i.attendanceMin,
   };
 }
 
@@ -629,7 +631,7 @@ export function InstitutionView() {
           icon={Table2}
           title="Шкала оценок"
           description="Итог от балла → буква → GPA. Буквы и GPA везде считаются по текущей шкале"
-          error={errors.scale}
+          error={errors.scale ?? errors.thresholds}
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[420px] text-sm">
@@ -735,6 +737,38 @@ export function InstitutionView() {
               <RotateCcw className="size-4" />
               Казахстанская шкала (A…F)
             </button>
+          </div>
+          <div className="mt-5 border-t border-blk-border pt-4">
+            <h3 className="text-sm font-medium">Пороги аналитики</h3>
+            <p className="mt-0.5 text-xs text-blk-muted">
+              Проходной балл — нижняя граница буквы с GPA больше 0 (сейчас{" "}
+              {draft.scale.filter((r) => r.points > 0).at(-1)?.min ?? "—"}).
+              Ниже него — задолженность.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label="Качество знаний — итог от, баллов">
+                <input
+                  inputMode="numeric"
+                  value={show(draft.qualityScore)}
+                  onChange={(e) => patch({ qualityScore: num(e.target.value) })}
+                  className={numberClass}
+                />
+              </Field>
+              <Field label="Группа риска — посещаемость ниже, %">
+                <input
+                  inputMode="numeric"
+                  value={show(draft.attendanceMin)}
+                  onChange={(e) =>
+                    patch({ attendanceMin: num(e.target.value) })
+                  }
+                  className={numberClass}
+                />
+              </Field>
+            </div>
+            <p className="mt-2 text-xs text-blk-muted">
+              Качество — для «Аналитики», отчетов и бейджа «Хорошист»;
+              посещаемость 0 — не учитывать в группах риска.
+            </p>
           </div>
         </Section>
 

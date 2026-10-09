@@ -99,6 +99,10 @@ export type Institution = {
   /** Неделя РК1 / РК2 (от начала семестра) */
   rk1Week: number;
   rk2Week: number;
+  /** Итог «хорошо и отлично» — качество знаний, бейдж «Хорошист» */
+  qualityScore: number;
+  /** Посещаемость ниже этого % — группа риска в аналитике (0 — не учитывать) */
+  attendanceMin: number;
   updatedAt: string | null;
 };
 
@@ -185,6 +189,8 @@ export const DEFAULT_INSTITUTION: Institution = {
   ],
   rk1Week: 7,
   rk2Week: 15,
+  qualityScore: 75,
+  attendanceMin: 70,
   updatedAt: null,
 };
 
@@ -276,7 +282,14 @@ export function weightedFinal(
 
 export type InstitutionErrors = Partial<
   Record<
-    "name" | "shortName" | "bell" | "slots" | "scale" | "weights" | "year",
+    | "name"
+    | "shortName"
+    | "bell"
+    | "slots"
+    | "scale"
+    | "thresholds"
+    | "weights"
+    | "year",
     string
   >
 >;
@@ -358,6 +371,19 @@ export function institutionErrors(
     e.scale = "GPA не может расти при меньшем балле";
   else if (sc.at(-1)!.min !== 0)
     e.scale = "Последняя строка шкалы — от 0 баллов";
+
+  if (
+    !Number.isInteger(i.qualityScore) ||
+    i.qualityScore < 1 ||
+    i.qualityScore > 100
+  )
+    e.thresholds = "Порог качества — целое от 1 до 100";
+  else if (
+    !Number.isInteger(i.attendanceMin) ||
+    i.attendanceMin < 0 ||
+    i.attendanceMin > 100
+  )
+    e.thresholds = "Порог посещаемости — целое от 0 до 100%";
 
   const w = i.weights;
   if (![w.rk1, w.rk2, w.exam].every((v) => isHalfStep(v) && v >= 0 && v <= 100))

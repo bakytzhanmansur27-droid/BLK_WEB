@@ -12,7 +12,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { fieldClass } from "@/components/ui/modal";
-import { QUALITY_SCORE, subjectName } from "@/lib/data";
+import { qualityScore, subjectName } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { useCurrentTeacher } from "./data";
 import { exportExcel, exportPdf, reportFileName } from "./report-export";
@@ -91,7 +91,7 @@ function preview(
       { label: "Средний итог", value: avg(finals) },
       {
         label: "Оценки A/B",
-        value: String(finals.filter((f) => f >= QUALITY_SCORE).length),
+        value: String(finals.filter((f) => f >= qualityScore()).length),
       },
       { label: "Студентов", value: String(rows.length) },
     ];

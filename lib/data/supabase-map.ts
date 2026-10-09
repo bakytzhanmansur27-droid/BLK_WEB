@@ -329,6 +329,8 @@ export type InstitutionRow = {
   semester2_end: string;
   rk1_week: number;
   rk2_week: number;
+  quality_score: number;
+  attendance_min: number;
   updated_at: string | null;
 };
 
@@ -369,6 +371,8 @@ export function mapInstitution(r: InstitutionRow | undefined): Institution {
     ],
     rk1Week: r.rk1_week,
     rk2Week: r.rk2_week,
+    qualityScore: r.quality_score,
+    attendanceMin: r.attendance_min,
     updatedAt: r.updated_at,
   };
 }
@@ -404,6 +408,8 @@ export function institutionToDb(i: InstitutionInput) {
     semester2_end: i.semesters[1].end,
     rk1_week: i.rk1Week,
     rk2_week: i.rk2Week,
+    quality_score: i.qualityScore,
+    attendance_min: i.attendanceMin,
   };
 }
 
@@ -435,7 +441,7 @@ export type Rows = {
 
 export const COLUMNS = {
   institution:
-    "name, short_name, logo_path, accent, kind, bell, slots, grade_scale, weight_rk1, weight_rk2, weight_exam, final_formula, semester1_start, semester1_end, semester2_start, semester2_end, rk1_week, rk2_week, updated_at",
+    "name, short_name, logo_path, accent, kind, bell, slots, grade_scale, weight_rk1, weight_rk2, weight_exam, final_formula, semester1_start, semester1_end, semester2_start, semester2_end, rk1_week, rk2_week, quality_score, attendance_min, updated_at",
   groups: "id, course, program, curator_id, headman_id",
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
@@ -710,6 +716,8 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
   }
   if (r.action === "EXPORT") {
     const count = Number(row.count) || 0;
+    if (r.table_name === "analytics")
+      return `Выгрузка аналитики в Excel: в группе риска ${peopleLabel("students", count)}`;
     return r.table_name === "students" || r.table_name === "teachers"
       ? `Выгрузка в Excel: ${peopleLabel(r.table_name, count)}`
       : null;
@@ -779,6 +787,7 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
         ],
         ["расписание звонков", ["slots", "bell"]],
         ["шкала оценок", ["grade_scale"]],
+        ["пороги аналитики", ["quality_score", "attendance_min"]],
         [
           "формула итога",
           ["weight_rk1", "weight_rk2", "weight_exam", "final_formula"],

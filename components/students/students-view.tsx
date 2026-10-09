@@ -9,7 +9,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
   DataError,
@@ -59,6 +59,20 @@ const exportRow = (s: Student) => [
 
 type ModalState = { mode: "create" } | { mode: "edit"; student: Student };
 
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+/** Карточка по ссылке: /students#ST-24002 (из «Аналитики»). */
+function useHashStudentId() {
+  return useSyncExternalStore(
+    subscribeHash,
+    () => decodeURIComponent(window.location.hash.slice(1)),
+    () => "",
+  );
+}
+
 export function StudentsView() {
   const api = useDataApi();
   const allStudents = useStudents();
@@ -69,11 +83,29 @@ export function StudentsView() {
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [modal, setModal] = useState<ModalState | null>(null);
+  const [picked, setModal] = useState<ModalState | null>(null);
+  const hashId = useHashStudentId();
+  // Закрытую карточку из ссылки не открываем снова
+  const [dismissedHash, setDismissedHash] = useState("");
+  const linked =
+    hashId && hashId !== dismissedHash
+      ? allStudents.find((s) => s.id === hashId)
+      : undefined;
+  const modal: ModalState | null =
+    picked ?? (linked ? { mode: "edit", student: linked } : null);
   const [busy, setBusy] = useState(false);
   const invite = useInvite();
 
-  const closeModal = useCallback(() => setModal(null), []);
+  const closeModal = useCallback(() => {
+    setModal(null);
+    setDismissedHash(hashId);
+    if (window.location.hash)
+      history.replaceState(
+        history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+  }, [hashId]);
 
   const students = allStudents.filter((s) => !s.archivedAt);
   const archivedCount = allStudents.length - students.length;
@@ -276,7 +308,7 @@ export function StudentsView() {
       else throw e;
       return;
     }
-    setModal(null);
+    closeModal();
   }
 
   const others = allStudents.filter(

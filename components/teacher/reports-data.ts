@@ -6,7 +6,7 @@ import {
   letter,
   parseIsoDate,
   passScore,
-  QUALITY_SCORE,
+  qualityScore,
   subjectName,
   teacherSubjectsByGroup,
   type Database,
@@ -201,7 +201,7 @@ export function sessionSummary(
       students: finals.length,
       avg: average(finals),
       passRate: share((f) => f >= passScore()),
-      quality: share((f) => f >= QUALITY_SCORE),
+      quality: share((f) => f >= qualityScore()),
       attendance: average(known(attendance(ctx, scope).map((r) => r.percent))),
     };
   });

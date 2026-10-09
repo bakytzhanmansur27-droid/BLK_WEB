@@ -13,7 +13,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  analyticsBase,
+  analyticsKpis,
   attendanceCode,
+  studentResults,
+  studentSummaries,
+  teacherActivity,
+  weeklyAttendance,
   DEFAULT_INSTITUTION,
   institutionError,
   weightedFinal,
@@ -260,6 +266,55 @@ async function main() {
     mappedGpa === appGpa && mappedAtt.attended === 63 && mappedAtt.total === 68,
     `GPA ${mappedGpa}, ${mappedAtt.attended}/${mappedAtt.total}`,
   );
+
+  // Аналитика: те же итоги и посещаемость, что в кабинете студента
+  {
+    const today = mapped.attendance
+      .map((r) => r.date)
+      .sort()
+      .at(-1)!;
+    const filter = {
+      semester: 1 as const,
+      period: "semester" as const,
+      group: "all",
+      subjectId: "all",
+    };
+    const base = analyticsBase(mapped, filter, today);
+    const own = base.pairs.filter((p) => p.studentId === "ST-24002");
+    const results = studentResults(mapped, "ST-24002");
+    const sameFinals = results.every(
+      (r) => own.find((p) => p.subjectId === r.subjectId)?.final === r.final,
+    );
+    const summaries = studentSummaries(base, "final");
+    const daniyar = summaries.find((s) => s.student.id === "ST-24002")!;
+    const kpis = analyticsKpis(base, summaries, "current");
+    const weekly = weeklyAttendance(mapped, base);
+    const weeklyTotal = weekly.reduce((a, w) => a + w.total, 0);
+    const summaryTotal = summaries.reduce((a, s) => a + s.total, 0);
+    const teachers = teacherActivity(
+      mapped,
+      filter,
+      base,
+      new Date(`${today}T23:59:00+05:00`),
+    );
+    const pct = (v: number | null) => v === null || (v >= 0 && v <= 100);
+    check(
+      "аналитика: пары студента = дисциплины кабинета, итоги и посещаемость совпадают; недели = сумма отметок; проценты 0–100",
+      own.length === results.length &&
+        sameFinals &&
+        daniyar.attended === mappedAtt.attended &&
+        daniyar.total === mappedAtt.total &&
+        weeklyTotal === summaryTotal &&
+        summaryTotal > 0 &&
+        [kpis.passRate, kpis.quality, kpis.attendance, kpis.average].every(
+          pct,
+        ) &&
+        kpis.average !== null &&
+        teachers.length > 0 &&
+        teachers.every((t) => pct(t.fill) && t.qr + t.manual === t.marked),
+      `${daniyar.attended}/${daniyar.total} · недели ${weeklyTotal} / ${summaryTotal} · ${JSON.stringify(kpis)}`,
+    );
+  }
   const notifKey = (n: Notification) =>
     [n.title, n.type, n.recipient, n.status, Date.parse(n.createdAt)].join("|");
   check(
@@ -1849,6 +1904,59 @@ async function main() {
       "update public.institution_settings set final_formula = 'admission', weight_rk1 = 25, weight_rk2 = 15",
     );
     const okInput = { ...DEFAULT_INSTITUTION };
+    const badQuality = await settingsError(
+      adminUid,
+      "update public.institution_settings set quality_score = 0",
+    );
+    const badAttendance = await settingsError(
+      adminUid,
+      "update public.institution_settings set attendance_min = 101",
+    );
+    await asUser(
+      adminUid,
+      "update public.institution_settings set quality_score = 80, attendance_min = 60",
+    );
+    const thresholds = await one<{ q: number; a: number }>(
+      "select quality_score as q, attendance_min as a from public.institution_settings",
+    );
+    const thresholdsAudit = (
+      await pg.query<AuditRow>(
+        `select ${COLUMNS.audit} from public.audit_log
+          where table_name = 'institution_settings' order by id desc limit 1`,
+      )
+    ).rows[0];
+    await asUser(
+      adminUid,
+      "update public.institution_settings set quality_score = 75, attendance_min = 70",
+    );
+    await asUser(
+      adminUid,
+      "select public.log_export('analytics', array['ST-24001', 'ST-24002', 'ST-24003'])",
+    );
+    const analyticsExport = (
+      await pg.query<AuditRow>(
+        `select ${COLUMNS.audit} from public.audit_log
+          where action = 'EXPORT' and table_name = 'analytics' order by id desc limit 1`,
+      )
+    ).rows[0];
+    const exportText = analyticsExport
+      ? activityText(analyticsExport, mapped.subjects)
+      : null;
+    check(
+      "пороги аналитики: проверяются базой теми же текстами, пишутся в журнал; выгрузка аналитики — EXPORT analytics",
+      badQuality === "Порог качества — целое от 1 до 100" &&
+        badAttendance === "Порог посещаемости — целое от 0 до 100%" &&
+        institutionError({ ...DEFAULT_INSTITUTION, qualityScore: 0 }) ===
+          badQuality &&
+        institutionError({ ...DEFAULT_INSTITUTION, attendanceMin: 101 }) ===
+          badAttendance &&
+        thresholds.q === 80 &&
+        thresholds.a === 60 &&
+        activityText(thresholdsAudit, mapped.subjects) ===
+          "Настройки учреждения изменены: пороги аналитики" &&
+        exportText === "Выгрузка аналитики в Excel: в группе риска 3 студента",
+      [badQuality, badAttendance, exportText].join(" | "),
+    );
     check(
       "настройки учреждения: сумма долей, занятые пары, порядок шкалы и формула допуска проверяются базой теми же текстами",
       badSum === "Сумма долей — 100% (сейчас 90%)" &&
