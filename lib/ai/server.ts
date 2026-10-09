@@ -24,18 +24,31 @@ export function geminiApiKey(): string | null {
 
 /** Бесплатная Flash-модель; другую — через GEMINI_MODEL. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+/**
+ * Запасная (GEMINI_FALLBACK_MODEL): быстрее и стабильнее, вопросы проще.
+ * Берётся, когда основная после повтора отвечает 500/503 или не успевает,
+ * и сразу — для замены одного вопроса (там важнее скорость).
+ */
+export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
-export function geminiModel(): string {
-  const model = process.env.GEMINI_MODEL?.trim();
-  return model && /^[\w.-]+$/.test(model) ? model : DEFAULT_GEMINI_MODEL;
-}
+const envModel = (value: string | undefined, fallback: string) => {
+  const model = value?.trim();
+  return model && /^[\w.-]+$/.test(model) ? model : fallback;
+};
+
+export const geminiModel = () =>
+  envModel(process.env.GEMINI_MODEL, DEFAULT_GEMINI_MODEL);
+export const geminiFallbackModel = () =>
+  envModel(process.env.GEMINI_FALLBACK_MODEL, DEFAULT_GEMINI_FALLBACK_MODEL);
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 /** Меньше maxDuration маршрута (60 с) — успеем ответить понятной ошибкой. */
-const GEMINI_TIMEOUT_MS = 55_000;
+const GEMINI_TIMEOUT_MS = 56_000;
+/** Сколько из них — первой модели (с повтором); остальное — запасной. */
+const PRIMARY_BUDGET_MS = 40_000;
 const RETRY_DELAY_MS = 2_000;
-/** Повторять, только если на второй ответ осталось хотя бы столько. */
-const RETRY_MIN_LEFT_MS = 30_000;
+/** Повторять первую модель, только если в её бюджете осталось столько. */
+const RETRY_MIN_LEFT_MS = 25_000;
 
 // ─── Ограничение частоты ───────────────────────────────────────────────────
 //
@@ -70,6 +83,19 @@ const LANGUAGE: Record<TestLanguage, string> = {
   kk: "на казахском языке (қазақ тілінде), литературной кириллицей",
 };
 
+/** Доп. правила языка — к материалу на другом языке (обычно русском). */
+const LANGUAGE_RULES: Record<TestLanguage, string> = {
+  ru: "",
+  kk: `
+Казахский язык:
+- Весь текст вопроса и всех четырёх вариантов, включая неправильные, — по-казахски; фраз и словосочетаний на русском не оставляй.
+- Термины — казахские, принятые в казахоязычных учебниках: матрица смежности → сыбайластық матрицасы, вершина → төбе, очередь → кезек. Русский термин — только если казахского нет, и тогда в скобках после казахского: «… (рус. термин)».
+- Названия по фамилиям — по казахской грамматике: алгоритм Дейкстры → Дейкстра алгоритмі.
+- Не смешивай языки внутри слова: не «рёбралардың», «вестары», «обходтың».
+- Неправильные варианты тоже бери из материала, не придумывай несуществующих алгоритмов и терминов.
+То же по-казахски: Сұрақ пен төрт жауап нұсқасының бәрі (қате нұсқалар да) тек қазақ тілінде жазылады; орысша сөз тіркестерін қалдырма (мысалы, «Поиск в ширину» емес — «Ені бойынша іздеу», «Ориентированный граф» емес — «Бағытталған граф»).`,
+};
+
 const LEVEL: Record<Difficulty, string> = {
   easy: "лёгкий — проверка знания определений, терминов и фактов, прямо названных в тексте",
   medium:
@@ -96,7 +122,7 @@ function prompt(input: GenerateTestInput, task: string): string {
   const material = input.sourceText.replace(/<\/?material>/gi, " ");
   return `Дисциплина: ${input.subject || "не указана"}.
 Сложность: ${LEVEL[input.difficulty]}.
-Язык вопросов и вариантов: ${LANGUAGE[input.language]} — даже если материал на другом языке; термины переводи точно, общепринятые обозначения оставляй как есть.
+Язык вопросов и вариантов: ${LANGUAGE[input.language]} — даже если материал на другом языке; термины переводи точно, формулы и обозначения (n², BFS) оставляй как есть.${LANGUAGE_RULES[input.language]}
 
 ${task}
 
@@ -147,52 +173,85 @@ type GeminiResponse = {
 const fail = (message: string, code: GenerateTestError["code"]) =>
   new GenerateTestError(message, code);
 
-async function callGemini(text: string, apiKey: string): Promise<unknown> {
-  const model = geminiModel();
-  let res: Response;
-  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
+const isTimeout = (e: unknown) =>
+  (e as { name?: unknown } | null)?.name === "TimeoutError";
+
+/** 500/503 («high demand») у Google обычно на секунды. */
+const isOverloaded = (res: Response) =>
+  res.status === 500 || res.status === 503;
+
+function networkError(e: unknown): GenerateTestError {
+  console.error("[ai/gemini] fetch failed:", isTimeout(e) ? "timeout" : e);
+  return fail(
+    isTimeout(e)
+      ? "ИИ не успел ответить — попробуйте меньше вопросов или короче материал"
+      : "Нет связи с ИИ — попробуйте через минуту",
+    "network",
+  );
+}
+
+/**
+ * Ответ модели (JSON по RESPONSE_SCHEMA). primary — с одним повтором при
+ * 500/503; если и он 500/503 или не успел за PRIMARY_BUDGET_MS — один раз
+ * secondary (если она другая). Всё — в пределах GEMINI_TIMEOUT_MS.
+ */
+async function callGemini(
+  text: string,
+  apiKey: string,
+  primary: string,
+  secondary: string,
+): Promise<unknown> {
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: RESPONSE_SCHEMA,
+    },
+  });
+  const post = (model: string, deadline: number) =>
+    fetch(`${ENDPOINT}/${model}:generateContent`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        // Ключ — в заголовке, не в URL: адреса запросов попадают в логи
+        "x-goog-api-key": apiKey,
+      },
+      body,
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      cache: "no-store",
+    });
+
+  const end = Date.now() + GEMINI_TIMEOUT_MS;
+  const fallback = secondary !== primary ? secondary : null;
+  const primaryEnd = fallback ? Date.now() + PRIMARY_BUDGET_MS : end;
+  let model = primary;
+  let res: Response | null = null;
   try {
-    for (let attempt = 1; ; attempt++) {
-      res = await fetch(`${ENDPOINT}/${model}:generateContent`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          // Ключ — в заголовке, не в URL: адреса запросов попадают в логи
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: "user", parts: [{ text }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: RESPONSE_SCHEMA,
-          },
-        }),
-        signal: AbortSignal.timeout(deadline - Date.now()),
-        cache: "no-store",
-      });
-      // 500/503 («high demand») у Google обычно на секунды — один повтор,
-      // если до таймаута маршрута ещё есть время на ответ
-      if (
-        attempt > 1 ||
-        (res.status !== 500 && res.status !== 503) ||
-        deadline - Date.now() < RETRY_MIN_LEFT_MS
-      )
-        break;
-      console.warn(`[ai/gemini] ${model} HTTP ${res.status}, повтор`);
+    res = await post(primary, primaryEnd);
+    if (isOverloaded(res) && primaryEnd - Date.now() >= RETRY_MIN_LEFT_MS) {
+      console.warn(`[ai/gemini] ${primary} HTTP ${res.status}, повтор`);
       await res.body?.cancel();
       await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      res = await post(primary, primaryEnd);
     }
   } catch (e) {
-    const timeout = e instanceof Error && e.name === "TimeoutError";
-    console.error("[ai/gemini] fetch failed:", timeout ? "timeout" : e);
-    throw fail(
-      timeout
-        ? "ИИ не успел ответить — попробуйте меньше вопросов или короче материал"
-        : "Нет связи с ИИ — попробуйте через минуту",
-      "network",
-    );
+    // Нет сети — запасная не поможет; не успела — пробуем запасную
+    if (!isTimeout(e) || !fallback) throw networkError(e);
   }
+  if (fallback && (!res || isOverloaded(res))) {
+    console.warn(
+      `[ai/gemini] ${primary} ${res ? `HTTP ${res.status}` : "timeout"} → ${fallback}`,
+    );
+    await res?.body?.cancel();
+    model = fallback;
+    try {
+      res = await post(fallback, end);
+    } catch (e) {
+      throw networkError(e);
+    }
+  }
+  if (!res) throw networkError(null);
 
   if (!res.ok) {
     // Тело ответа Google в лог не пишем целиком: только статус и причину
@@ -334,6 +393,8 @@ export async function generateWithGemini(
       `Составь ${ask} вопросов с одним правильным ответом (уровень: ${level.toLowerCase()}). Если материала не хватает на ${ask} разных вопросов — составь столько, сколько получится без выдумок.`,
     ),
     apiKey,
+    geminiModel(),
+    geminiFallbackModel(),
   );
   const questions = cleanQuestions(raw).slice(0, input.count);
   if (!questions.length)
@@ -350,7 +411,10 @@ export async function generateWithGemini(
   };
 }
 
-/** Новый вопрос, не повторяющий current (в нём и заменяемый). */
+/**
+ * Новый вопрос, не повторяющий current (в нём и заменяемый). Сначала —
+ * запасная (быстрая) модель.
+ */
 export async function regenerateWithGemini(
   input: GenerateTestInput,
   current: string[],
@@ -366,6 +430,9 @@ ${list.replace(/<\/?existing>/gi, " ")}
 </existing>`,
     ),
     apiKey,
+    // Один вопрос — сразу быстрая модель; основная — если та перегружена
+    geminiFallbackModel(),
+    geminiModel(),
   );
   const [question] = cleanQuestions(raw, current);
   if (!question)
