@@ -1,12 +1,14 @@
 /**
  * Генерация теста по материалу — «Создать с ИИ» во вкладке «Тесты».
  *
- * Экран зовёт только generateTest() / regenerateQuestion(). Сейчас за ними —
- * demoEngine: строит вопросы из самого текста, без внешних API. ИИ (Gemini)
- * подключается заменой движка в testGenerator(): движок, который делает
- * POST /api/ai/generate-test (ключ — только на сервере, lib/ai/server.ts).
- * Тот же модуль пригодится Blink (lib/blink).
+ * Экран берёт движок getGenerator() и зовёт generateTest() /
+ * regenerateQuestion(). Движков два: aiEngine — POST /api/ai/generate-test
+ * (Gemini, ключ — только на сервере, lib/ai/server.ts) и demoEngine — вопросы
+ * из самого текста, без внешних API. ИИ — если сервер ответил, что ключ есть;
+ * иначе (и без Supabase) — демо. Тот же модуль пригодится Blink (lib/blink).
  */
+
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export type Difficulty = "easy" | "medium" | "hard";
 export type TestLanguage = "ru" | "kk";
@@ -28,7 +30,10 @@ export const MAX_QUESTIONS = 30;
 /** Короче — не из чего составить вопросы. */
 export const MIN_SOURCE_CHARS = 300;
 /** Длиннее обрезается: и для демо, и как предел запроса к модели. */
-export const MAX_SOURCE_CHARS = 60_000;
+export const MAX_SOURCE_CHARS = 50_000;
+/** Не чаще одной генерации теста / замены вопроса на преподавателя. */
+export const GENERATE_COOLDOWN_SEC = 10;
+export const REGENERATE_COOLDOWN_SEC = 3;
 export const OPTIONS_PER_QUESTION = 4;
 
 export type GenerateTestInput = {
@@ -54,19 +59,59 @@ export type GenerateTestResult = {
   notice?: string;
 };
 
+/** Для чьей группы × дисциплины тест: сервер проверяет teaches_subject. */
+export type GenerateScope = { groupId: string; subjectId: string };
+
 export interface TestGenerator {
   /** demo — без ИИ (в UI пометка «Демо-режим») */
   readonly kind: "demo" | "ai";
-  generate(input: GenerateTestInput): Promise<GenerateTestResult>;
+  generate(
+    input: GenerateTestInput,
+    scope: GenerateScope,
+  ): Promise<GenerateTestResult>;
   /** Новый вариант вопроса index, не повторяющий остальные. */
   regenerate(
     input: GenerateTestInput,
     current: GeneratedQuestion[],
     index: number,
+    scope: GenerateScope,
   ): Promise<GeneratedQuestion>;
 }
 
-export class GenerateTestError extends Error {}
+/**
+ * Причина ошибки — по ней экран решает, предложить ли демо-режим:
+ * limit — лимит Gemini (429), cooldown — чаще GENERATE_COOLDOWN_SEC,
+ * network — нет связи / таймаут / сбой Google, unavailable — нет ключа или
+ * модели, blocked — фильтр безопасности, bad_response — ответ без пригодных
+ * вопросов, invalid / forbidden — неверный запрос / чужая группа.
+ */
+export type GenerateErrorCode =
+  | "limit"
+  | "cooldown"
+  | "network"
+  | "unavailable"
+  | "blocked"
+  | "bad_response"
+  | "invalid"
+  | "forbidden";
+
+export class GenerateTestError extends Error {
+  constructor(
+    message: string,
+    readonly code: GenerateErrorCode = "invalid",
+    /** cooldown: через сколько секунд можно снова */
+    readonly retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Ошибки, при которых предлагаем «Сгенерировать в демо-режиме». */
+export const canFallbackToDemo = (e: unknown): e is GenerateTestError =>
+  e instanceof GenerateTestError &&
+  ["limit", "network", "unavailable", "blocked", "bad_response"].includes(
+    e.code,
+  );
 
 /** Проверка входа — одна и та же в браузере и в Route Handler. */
 export function generateTestInputError(
@@ -90,32 +135,112 @@ export function generateTestInputError(
   return null;
 }
 
-export function testGenerator(): TestGenerator {
-  return demoEngine;
+let generator: Promise<TestGenerator> | null = null;
+
+/**
+ * Движок: ИИ, если сервер ответил, что ключ задан, иначе демо. Ответ
+ * запоминается до перезагрузки страницы; при сбое проверки — демо, а при
+ * следующем открытии мастера спросим снова.
+ */
+export function getGenerator(): Promise<TestGenerator> {
+  if (!isSupabaseConfigured) return Promise.resolve(demoEngine);
+  generator ??= fetch(AI_ROUTE, { cache: "no-store" })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json()) as { available?: unknown };
+      return body.available === true ? aiEngine : demoEngine;
+    })
+    .catch(() => {
+      generator = null;
+      return demoEngine;
+    });
+  return generator;
 }
 
+const clip = (input: GenerateTestInput): GenerateTestInput => ({
+  ...input,
+  sourceText: input.sourceText.slice(0, MAX_SOURCE_CHARS),
+});
+
 export async function generateTest(
+  engine: TestGenerator,
   input: GenerateTestInput,
+  scope: GenerateScope,
 ): Promise<GenerateTestResult> {
   const error = generateTestInputError(input);
   if (error) throw new GenerateTestError(error);
-  return testGenerator().generate({
-    ...input,
-    sourceText: input.sourceText.slice(0, MAX_SOURCE_CHARS),
-  });
+  return engine.generate(clip(input), scope);
 }
 
 export function regenerateQuestion(
+  engine: TestGenerator,
   input: GenerateTestInput,
   current: GeneratedQuestion[],
   index: number,
+  scope: GenerateScope,
 ): Promise<GeneratedQuestion> {
-  return testGenerator().regenerate(
-    { ...input, sourceText: input.sourceText.slice(0, MAX_SOURCE_CHARS) },
-    current,
-    index,
-  );
+  return engine.regenerate(clip(input), current, index, scope);
 }
+
+// ─── ИИ-движок ─────────────────────────────────────────────────────────────
+
+const AI_ROUTE = "/api/ai/generate-test";
+/** Дольше maxDuration маршрута: ответ сервера о таймауте понятнее. */
+const AI_TIMEOUT_MS = 75_000;
+
+/**
+ * Тело POST /api/ai/generate-test: параметры, текст материала и, для замены
+ * вопроса, тексты текущих вопросов. Никаких ФИО, ИИН и оценок.
+ */
+export type AiGenerateRequest = GenerateTestInput &
+  GenerateScope &
+  ({ mode: "generate" } | { mode: "regenerate"; current: string[] });
+
+async function postAi<T>(body: AiGenerateRequest): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(AI_ROUTE, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+  } catch {
+    throw new GenerateTestError(
+      "Нет связи с ИИ — проверьте интернет и попробуйте ещё раз",
+      "network",
+    );
+  }
+  const data = (await res.json().catch(() => null)) as
+    | (T & { error?: string; code?: GenerateErrorCode; retryAfter?: number })
+    | null;
+  if (!res.ok || !data)
+    throw new GenerateTestError(
+      data?.error ?? "ИИ не ответил — попробуйте ещё раз",
+      data?.code ?? (res.status >= 500 ? "network" : "invalid"),
+      data?.retryAfter,
+    );
+  return data;
+}
+
+export const aiEngine: TestGenerator = {
+  kind: "ai",
+
+  generate(input, scope) {
+    return postAi<GenerateTestResult>({ ...input, ...scope, mode: "generate" });
+  },
+
+  async regenerate(input, current, index, scope) {
+    void index; // заменяемый вопрос тоже в current — модель его не повторит
+    const { question } = await postAi<{ question: GeneratedQuestion }>({
+      ...input,
+      ...scope,
+      mode: "regenerate",
+      current: current.map((q) => q.text.trim()).filter(Boolean),
+    });
+    return question;
+  },
+};
 
 // ─── Демо-движок ───────────────────────────────────────────────────────────
 //

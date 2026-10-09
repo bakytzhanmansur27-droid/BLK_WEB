@@ -33,18 +33,22 @@ import {
   ExtractTextError,
 } from "@/lib/ai/extract-text";
 import {
+  canFallbackToDemo,
+  demoEngine,
   DIFFICULTIES,
+  GENERATE_COOLDOWN_SEC,
   generateTest,
   GenerateTestError,
+  getGenerator,
   MAX_QUESTIONS,
   MIN_QUESTIONS,
   MIN_SOURCE_CHARS,
   regenerateQuestion,
   TEST_LANGUAGES,
-  testGenerator,
   type Difficulty,
   type GeneratedQuestion,
   type GenerateTestInput,
+  type TestGenerator,
   type TestLanguage,
 } from "@/lib/ai/test-generator";
 import {
@@ -118,15 +122,15 @@ function questionErrors(q: EditableQuestion): QuestionErrors {
 const baseName = (name: string) =>
   name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
 
-function DemoBanner() {
-  if (testGenerator().kind !== "demo") return null;
+function DemoBanner({ fallback }: { fallback: boolean }) {
   return (
     <div className="mx-6 mt-5 flex items-start gap-2.5 rounded-xl border border-amber-300/25 bg-amber-300/5 px-3.5 py-2.5 text-xs text-amber-200/90">
       <Info className="mt-px size-4 shrink-0 text-amber-300" />
       <span>
-        <span className="font-medium text-amber-300">Демо-режим:</span> ИИ будет
-        подключён позже. Сейчас вопросы составляются из текста материала
-        автоматически — проверьте их перед сохранением.
+        <span className="font-medium text-amber-300">Демо-режим:</span>{" "}
+        {fallback ? "ИИ был недоступен, поэтому" : "ИИ не подключён, поэтому"}{" "}
+        вопросы составляются из текста материала автоматически — проверьте их
+        перед сохранением.
       </span>
     </div>
   );
@@ -324,6 +328,32 @@ export function AiTestWizard({
   const generateRun = useRef(0);
   const lastQuestionRef = useRef<HTMLTextAreaElement>(null);
 
+  // ─── Движок: ИИ, если сервер ответил, что ключ есть, иначе демо
+  const [engine, setEngine] = useState<TestGenerator | null>(null);
+  /** Каким движком составлены вопросы на экране (демо — после сбоя ИИ). */
+  const [resultKind, setResultKind] = useState<TestGenerator["kind"] | null>(
+    null,
+  );
+  /** Секунд до следующей генерации ИИ (не чаще GENERATE_COOLDOWN_SEC). */
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void getGenerator().then((g) => alive && setEngine(g));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+  const isDemo =
+    engine?.kind === "demo" || (step === "preview" && resultKind === "demo");
+
+  const scope = () =>
+    pair ? { groupId: pair.group, subjectId: pair.subjectId } : null;
+
   const input = (): GenerateTestInput => ({
     sourceText,
     subject: pair ? subjectName(db, pair.subjectId) : "",
@@ -387,12 +417,18 @@ export function AiTestWizard({
     }
   }
 
-  async function generate() {
+  async function generate(forced?: TestGenerator) {
+    const target = scope();
+    if (!target) return;
     const run = ++generateRun.current;
+    const back = step === "preview" ? "preview" : "params";
     setStep("loading");
+    const using = forced ?? engine ?? (await getGenerator());
+    if (using.kind === "ai") setCooldown(GENERATE_COOLDOWN_SEC);
     try {
-      const result = await generateTest(input());
+      const result = await generateTest(using, input(), target);
       if (run !== generateRun.current) return;
+      setResultKind(using.kind);
       setQuestions(result.questions.map(toEditable));
       setNotice(result.notice ?? null);
       setChecked(false);
@@ -411,12 +447,24 @@ export function AiTestWizard({
       setStep("preview");
     } catch (e) {
       if (run !== generateRun.current) return;
-      setStep("params");
+      setStep(back);
+      if (e instanceof GenerateTestError && e.code === "cooldown") {
+        setCooldown(e.retryAfter ?? GENERATE_COOLDOWN_SEC);
+        toast.error(e.message);
+        return;
+      }
       toast.error("Тест не сгенерирован", {
         description:
           e instanceof GenerateTestError
             ? e.message
             : "Что-то пошло не так — попробуйте ещё раз",
+        action:
+          using.kind === "ai" && canFallbackToDemo(e)
+            ? {
+                label: "Сгенерировать в демо-режиме",
+                onClick: () => void generate(demoEngine),
+              }
+            : undefined,
       });
     }
   }
@@ -430,19 +478,34 @@ export function AiTestWizard({
     setQuestions((qs) => qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
   }
 
-  async function regenerate(index: number) {
+  async function regenerate(index: number, forced?: TestGenerator) {
     const target = questions[index];
+    const where = scope();
+    if (!where) return;
+    const using = forced ?? engine ?? (await getGenerator());
     patchQuestion(target.id, { regenerating: true });
     try {
       const next = await regenerateQuestion(
+        using,
         input(),
         questions.map(toGenerated),
         index,
+        where,
       );
       patchQuestion(target.id, { ...next, regenerating: false });
-    } catch {
+    } catch (e) {
       patchQuestion(target.id, { regenerating: false });
-      toast.error("Вопрос не перегенерирован — попробуйте ещё раз");
+      toast.error("Вопрос не перегенерирован", {
+        description:
+          e instanceof GenerateTestError ? e.message : "Попробуйте ещё раз",
+        action:
+          using.kind === "ai" && canFallbackToDemo(e)
+            ? {
+                label: "Заменить в демо-режиме",
+                onClick: () => void regenerate(index, demoEngine),
+              }
+            : undefined,
+      });
     }
   }
 
@@ -540,7 +603,7 @@ export function AiTestWizard({
       closeOnBackdrop={false}
     >
       <Stepper step={step} />
-      <DemoBanner />
+      {isDemo && <DemoBanner fallback={engine?.kind === "ai"} />}
 
       {step === "source" && (
         <>
@@ -784,7 +847,7 @@ export function AiTestWizard({
                   onChange={setLanguage}
                 />
               </div>
-              {language === "kk" && testGenerator().kind === "demo" && (
+              {language === "kk" && engine?.kind === "demo" && (
                 <p className="mt-1.5 text-xs text-blk-muted">
                   В демо-режиме на казахском — только формулировки вопросов,
                   ответы — на языке материала
@@ -803,12 +866,12 @@ export function AiTestWizard({
             </button>
             <button
               type="button"
-              disabled={!pair}
-              onClick={generate}
+              disabled={!pair || cooldown > 0}
+              onClick={() => void generate()}
               className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <Sparkles className="size-4" />
-              Сгенерировать
+              {cooldown > 0 ? `Подождите ${cooldown} с` : "Сгенерировать"}
             </button>
           </Footer>
         </>
@@ -1008,10 +1071,11 @@ export function AiTestWizard({
                 )
                   void generate();
               }}
-              className={secondaryButtonClass}
+              disabled={cooldown > 0}
+              className={`${secondaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <RefreshCw className="size-4" />
-              Заново
+              {cooldown > 0 ? `Заново через ${cooldown} с` : "Заново"}
             </button>
             <button
               type="button"
