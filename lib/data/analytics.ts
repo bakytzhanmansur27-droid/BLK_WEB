@@ -577,6 +577,7 @@ export function teacherActivity(
       const tests = db.tests.filter(
         (x) =>
           x.teacherId === t.id &&
+          x.status !== "Черновик" &&
           matches(x.group, x.subjectId) &&
           inRange(range, almatyDate(x.startedAt)),
       ).length;

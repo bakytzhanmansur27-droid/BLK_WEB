@@ -344,8 +344,8 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** Файлы ZIP-архива по именам (без ZIP64 — для таблиц не нужен). */
-async function unzip(bytes: Uint8Array) {
+/** Файлы ZIP-архива по именам (без ZIP64 — для таблиц не нужен). Им же читается .docx. */
+export async function unzip(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--)
@@ -384,7 +384,7 @@ async function unzip(bytes: Uint8Array) {
   return files;
 }
 
-function unescapeXml(value: string) {
+export function unescapeXml(value: string) {
   return value
     .replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex) =>
       String.fromCharCode(parseInt(hex, 16)),

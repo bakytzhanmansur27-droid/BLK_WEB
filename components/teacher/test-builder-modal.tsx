@@ -1,6 +1,14 @@
 "use client";
 
-import { Check, LoaderCircle, Plus, Rocket, Trash2, X } from "lucide-react";
+import {
+  Check,
+  FilePen,
+  LoaderCircle,
+  Plus,
+  Rocket,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -11,100 +19,70 @@ import {
   secondaryButtonClass,
   usePendingSubmit,
 } from "@/components/ui/modal";
+import { teacherSubjectsByGroup } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { useTeacherGroups, useTeacherId } from "./data";
-import type { OptionDraft, QuestionDraft } from "./tests-data";
+import {
+  hasErrors,
+  MAX_OPTIONS,
+  MIN_OPTIONS,
+  newOption,
+  newQuestion,
+  validateDraft,
+  type DraftErrors,
+  type OptionDraft,
+  type QuestionDraft,
+  type TestDraft,
+} from "./tests-data";
 
-export type TestDraft = {
-  title: string;
-  subject: string;
-  group: string;
-  timeLimit: string;
-  questions: QuestionDraft[];
-};
-
-const MIN_OPTIONS = 2;
-const MAX_OPTIONS = 6;
-const MAX_TIME = 180;
-
-type QuestionErrors = Partial<Record<"text" | "options" | "correct", string>>;
-type Errors = {
-  title?: string;
-  timeLimit?: string;
-  questions: Record<string, QuestionErrors>;
-};
-
-function newOption(): OptionDraft {
-  return { id: crypto.randomUUID(), text: "", correct: false };
-}
-
-function newQuestion(): QuestionDraft {
-  return {
-    id: crypto.randomUUID(),
-    text: "",
-    options: [newOption(), newOption()],
-  };
-}
-
-function validate(draft: TestDraft): Errors {
-  const errors: Errors = { questions: {} };
-  if (!draft.title.trim()) errors.title = "Введите название теста";
-  const time = Number(draft.timeLimit);
-  if (!Number.isInteger(time) || time < 1 || time > MAX_TIME)
-    errors.timeLimit = `От 1 до ${MAX_TIME} минут`;
-
-  for (const q of draft.questions) {
-    const qe: QuestionErrors = {};
-    if (!q.text.trim()) qe.text = "Введите текст вопроса";
-    if (q.options.some((o) => !o.text.trim()))
-      qe.options = "Заполните все варианты ответа";
-    if (!q.options.some((o) => o.correct))
-      qe.correct = "Отметьте хотя бы один правильный ответ";
-    if (Object.keys(qe).length > 0) errors.questions[q.id] = qe;
-  }
-  return errors;
-}
-
-function hasErrors(errors: Errors) {
-  return (
-    Boolean(errors.title || errors.timeLimit) ||
-    Object.keys(errors.questions).length > 0
-  );
-}
+export type { TestDraft } from "./tests-data";
 
 export function TestBuilderModal({
   defaultGroup,
+  initial,
   onClose,
   onPublish,
+  onSaveDraft,
 }: {
   defaultGroup: string;
+  /** Сохранённый черновик — открыть на правку */
+  initial?: TestDraft;
   onClose: () => void;
   onPublish: (draft: TestDraft) => Promise<void> | void;
+  onSaveDraft: (draft: TestDraft) => Promise<void> | void;
 }) {
   const db = useDatabase();
   const teacherId = useTeacherId();
   // Только дисциплины, которые преподаватель ведёт (иначе база не примет тест)
   const taught = new Set(
-    db.lessons.filter((l) => l.teacherId === teacherId).map((l) => l.subjectId),
+    teacherSubjectsByGroup(db, teacherId).flatMap((p) => p.subjectIds),
   );
   const subjects = db.subjects.filter((s) => taught.has(s.id));
   const [pending, submit] = usePendingSubmit();
+  const [pendingAction, setPendingAction] = useState<"publish" | "draft">(
+    "publish",
+  );
   const groups = useTeacherGroups();
-  const [draft, setDraft] = useState<TestDraft>(() => ({
-    title: "",
-    subject: subjects[0]?.name ?? "",
-    group: defaultGroup,
-    timeLimit: "20",
-    questions: [newQuestion()],
-  }));
-  const [errors, setErrors] = useState<Errors>({ questions: {} });
+  const [draft, setDraft] = useState<TestDraft>(
+    () =>
+      initial ?? {
+        title: "",
+        subject: subjects[0]?.name ?? "",
+        group: defaultGroup,
+        timeLimit: "20",
+        questions: [newQuestion()],
+      },
+  );
+  const [errors, setErrors] = useState<DraftErrors>({ questions: {} });
   const [submitted, setSubmitted] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const lastQuestionRef = useRef<HTMLTextAreaElement>(null);
 
   // После первой попытки отправки ошибки пересчитываются на лету
   function commit(next: TestDraft) {
     setDraft(next);
-    if (submitted) setErrors(validate(next));
+    setDirty(true);
+    if (submitted) setErrors(validateDraft(next));
   }
 
   function updateQuestion(
@@ -136,35 +114,40 @@ export function TestBuilderModal({
     });
   }
 
-  const isPristine =
-    !draft.title.trim() &&
-    draft.questions.length === 1 &&
-    !draft.questions[0].text.trim() &&
-    draft.questions[0].options.every((o) => !o.text.trim());
-
   function requestClose() {
     if (
-      isPristine ||
-      window.confirm("Закрыть конструктор? Введённые вопросы не сохранятся.")
+      !dirty ||
+      window.confirm("Закрыть конструктор? Несохранённые изменения пропадут.")
     )
       onClose();
   }
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  function run(action: "publish" | "draft") {
     setSubmitted(true);
-    const next = validate(draft);
+    const next = validateDraft(draft);
     setErrors(next);
     if (hasErrors(next)) {
       const bad = Object.keys(next.questions).length;
-      toast.error("Тест не опубликован", {
-        description: bad
-          ? `Проверьте вопросы с ошибками: ${bad}`
-          : "Проверьте название и лимит времени",
-      });
+      toast.error(
+        action === "publish" ? "Тест не опубликован" : "Черновик не сохранён",
+        {
+          description: bad
+            ? `Проверьте вопросы с ошибками: ${bad}`
+            : "Проверьте название и лимит времени",
+        },
+      );
       return;
     }
-    void submit(() => onPublish({ ...draft, title: draft.title.trim() }));
+    setPendingAction(action);
+    const clean = { ...draft, title: draft.title.trim() };
+    void submit(() =>
+      action === "publish" ? onPublish(clean) : onSaveDraft(clean),
+    );
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    run("publish");
   }
 
   const correctTotal = draft.questions.reduce(
@@ -174,7 +157,7 @@ export function TestBuilderModal({
 
   return (
     <Modal
-      title="Конструктор теста"
+      title={initial ? "Черновик теста" : "Конструктор теста"}
       onClose={requestClose}
       size="lg"
       closeOnBackdrop={false}
@@ -400,11 +383,24 @@ export function TestBuilderModal({
               Отмена
             </button>
             <button
+              type="button"
+              disabled={pending}
+              onClick={() => run("draft")}
+              className={`${secondaryButtonClass} disabled:cursor-wait disabled:opacity-80`}
+            >
+              {pending && pendingAction === "draft" ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <FilePen className="size-4" />
+              )}
+              Сохранить черновик
+            </button>
+            <button
               type="submit"
               disabled={pending}
               className={`${primaryButtonClass} disabled:cursor-wait disabled:opacity-80`}
             >
-              {pending ? (
+              {pending && pendingAction === "publish" ? (
                 <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <Rocket className="size-4" />

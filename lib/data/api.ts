@@ -307,6 +307,14 @@ export type DataApi = {
 
   // Тесты
   publishTest: (input: TestInput) => Promise<Test>;
+  /**
+   * Свой черновик: id = null — новый, иначе переписывается целиком (вопросы
+   * и ключи). Опубликованный тест так не изменить. В Supabase — save_test_draft().
+   */
+  saveTestDraft: (id: string | null, input: TestInput) => Promise<Test>;
+  /** Черновик → активный тест (время запуска — сейчас). */
+  publishTestDraft: (id: string) => Promise<void>;
+  deleteTestDraft: (id: string) => Promise<void>;
   finishTest: (id: string) => Promise<void>;
   /**
    * Студент начинает тест: сервер запоминает время начала (повторно — то же)
@@ -709,6 +717,53 @@ export function createDataApi(store: DataStore): DataApi {
   // Учебный план удалённых групп — для «Отменить»
   const trash = new Map<string, CurriculumItem[]>();
   const now = () => new Date().toISOString();
+
+  /** Тест с вопросами и ключами; прежние вопросы теста заменяются. */
+  function writeTest(
+    id: string,
+    input: TestInput,
+    status: Test["status"],
+    startedAt = now(),
+  ): Test {
+    const test: Test = {
+      id,
+      title: input.title.trim(),
+      subjectId: input.subjectId,
+      group: input.group,
+      teacherId: CURRENT_TEACHER_ID,
+      timeLimit: input.timeLimit,
+      status,
+      startedAt,
+    };
+    const questions = input.questions.map((q, i) => ({
+      id: crypto.randomUUID(),
+      testId: id,
+      position: i + 1,
+      text: q.text,
+      options: q.options,
+    }));
+    update((d) => {
+      const old = new Set(
+        d.testQuestions.filter((q) => q.testId === id).map((q) => q.id),
+      );
+      return {
+        ...d,
+        tests: [test, ...d.tests.filter((t) => t.id !== id)],
+        testQuestions: [
+          ...d.testQuestions.filter((q) => q.testId !== id),
+          ...questions,
+        ],
+        testKeys: [
+          ...d.testKeys.filter((k) => !old.has(k.questionId)),
+          ...questions.map((q, i) => ({
+            questionId: q.id,
+            correct: [...new Set(input.questions[i].correct)].sort(),
+          })),
+        ],
+      };
+    });
+    return test;
+  }
 
   /** Итог отметки по паре за день сессии. */
   const qrCounts = (lessonId: string, date: string) => {
@@ -1866,37 +1921,46 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async publishTest(input) {
-      const id = crypto.randomUUID();
-      const test: Test = {
-        id,
-        title: input.title,
-        subjectId: input.subjectId,
-        group: input.group,
-        teacherId: CURRENT_TEACHER_ID,
-        timeLimit: input.timeLimit,
-        status: "Активен",
-        startedAt: now(),
-      };
-      const questions = input.questions.map((q, i) => ({
-        id: crypto.randomUUID(),
-        testId: id,
-        position: i + 1,
-        text: q.text,
-        options: q.options,
-      }));
+      return writeTest(crypto.randomUUID(), input, "Активен");
+    },
+    async saveTestDraft(id, input) {
+      if (input.questions.length === 0)
+        throw new DataError("В тесте должен быть хотя бы один вопрос");
+      if (id === null) return writeTest(crypto.randomUUID(), input, "Черновик");
+      const existing = db().tests.find(
+        (t) => t.id === id && t.teacherId === CURRENT_TEACHER_ID,
+      );
+      if (!existing) throw new DataError("Черновик не найден");
+      if (existing.status !== "Черновик")
+        throw new DataError("Тест уже опубликован — изменить его нельзя");
+      return writeTest(id, input, "Черновик", existing.startedAt);
+    },
+    async publishTestDraft(id) {
+      const test = db().tests.find((t) => t.id === id);
+      if (!test || test.status !== "Черновик")
+        throw new DataError("Черновик не найден или уже опубликован");
       update((d) => ({
         ...d,
-        tests: [test, ...d.tests],
-        testQuestions: [...d.testQuestions, ...questions],
-        testKeys: [
-          ...d.testKeys,
-          ...questions.map((q, i) => ({
-            questionId: q.id,
-            correct: [...input.questions[i].correct].sort(),
-          })),
-        ],
+        tests: d.tests.map((t) =>
+          t.id === id ? { ...t, status: "Активен", startedAt: now() } : t,
+        ),
       }));
-      return test;
+    },
+    async deleteTestDraft(id) {
+      const test = db().tests.find((t) => t.id === id);
+      if (!test || test.status !== "Черновик")
+        throw new DataError("Черновик не найден или уже опубликован");
+      const questionIds = new Set(
+        db()
+          .testQuestions.filter((q) => q.testId === id)
+          .map((q) => q.id),
+      );
+      update((d) => ({
+        ...d,
+        tests: d.tests.filter((t) => t.id !== id),
+        testQuestions: d.testQuestions.filter((q) => q.testId !== id),
+        testKeys: d.testKeys.filter((k) => !questionIds.has(k.questionId)),
+      }));
     },
     async finishTest(id) {
       update((d) => ({

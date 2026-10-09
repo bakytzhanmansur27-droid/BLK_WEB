@@ -1,9 +1,8 @@
 import "server-only";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
 import { requireSupabaseEnv, SITE_URL } from "./env";
-import { createClient } from "./server";
+import { requireRole } from "./route-auth";
 
 /**
  * Клиент с секретным ключом (SUPABASE_SECRET_KEY): обходит RLS и умеет
@@ -30,32 +29,12 @@ export function createAdminClient() {
 
 export type AdminClient = ReturnType<typeof createAdminClient>;
 
-const fail = (status: number, error: string) =>
-  ({ ok: false, response: NextResponse.json({ error }, { status }) }) as const;
-
 /**
  * Запрос от вошедшего админа этого же сайта. Возвращает клиент с его сессией
  * (записи идут под ним — audit_log видит, кто действовал) и его id.
  */
-export async function requireAdmin(request: Request) {
-  // Защита от CSRF: запрос должен прийти со страницы этого же сайта
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-  if (origin && host && new URL(origin).host !== host)
-    return fail(403, "Запрос с чужого сайта отклонён");
-
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims.sub;
-  if (!userId) return fail(401, "Сессия истекла — войдите снова");
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", userId)
-    .maybeSingle();
-  if (profile?.role !== "admin")
-    return fail(403, "Это действие доступно только администратору");
-  return { ok: true, supabase, userId } as const;
+export function requireAdmin(request: Request) {
+  return requireRole(request, "admin");
 }
 
 /** Адрес сайта для ссылки из письма — NEXT_PUBLIC_SITE_URL, иначе http://localhost:3000. */

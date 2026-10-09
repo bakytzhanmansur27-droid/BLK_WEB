@@ -44,6 +44,7 @@ import type {
   TestKey,
   TestQuestion,
   TestResult,
+  TestStatus,
 } from "./types";
 
 // ---------- Перечисления: база (англ.) ↔ приложение (рус.)
@@ -635,20 +636,24 @@ export const mapSubmission = (r: SubmissionRow): Submission => ({
   ...(r.reviewed_at ? { reviewedAt: r.reviewed_at } : {}),
 });
 
-/** Черновики не показываем: тест публикуется сразу активным. */
+export const TEST_STATUS_FROM_DB: Record<TestRow["status"], TestStatus> = {
+  draft: "Черновик",
+  active: "Активен",
+  finished: "Завершен",
+};
+
+/** Черновики приходят только автору (студенту их не отдаёт RLS). */
 export function mapTests(rows: TestRow[]): Test[] {
-  return rows
-    .filter((r) => r.status !== "draft")
-    .map((r) => ({
-      id: r.id,
-      title: r.title,
-      subjectId: r.subject_id,
-      group: r.group_id,
-      teacherId: r.teacher_id,
-      timeLimit: r.time_limit_min,
-      status: r.status === "active" ? "Активен" : "Завершен",
-      startedAt: r.started_at ?? r.created_at,
-    }));
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    subjectId: r.subject_id,
+    group: r.group_id,
+    teacherId: r.teacher_id,
+    timeLimit: r.time_limit_min,
+    status: TEST_STATUS_FROM_DB[r.status],
+    startedAt: r.started_at ?? r.created_at,
+  }));
 }
 
 export const mapTestQuestion = (r: TestQuestionRow): TestQuestion => ({

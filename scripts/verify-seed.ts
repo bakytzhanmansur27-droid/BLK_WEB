@@ -745,6 +745,98 @@ async function main() {
     ),
   );
 
+  // Черновики тестов: студент их не видит, публикует только автор
+  {
+    const draftSql = (id: string | null, questions: string) =>
+      `select public.save_test_draft(${id ? `'${id}'` : "null"}, 'Черновик', 'algo', 'CS-2401', 15::smallint, '${questions}'::jsonb) as id`;
+    const [{ id: draftId }] = await asUser<{ id: string }>(
+      teacherUid,
+      draftSql(null, questionsJson),
+    );
+    const two = JSON.stringify([
+      { text: "1 + 1?", options: ["2", "3", "4"], correct: [0] },
+      { text: "3 + 3?", options: ["5", "6"], correct: [1] },
+    ]);
+    await asUser(teacherUid, draftSql(draftId, two));
+    const saved = await one<{ status: string; q: number; k: number }>(`
+      select t.status::text as status,
+             (select count(*)::int from public.test_questions where test_id = t.id) as q,
+             (select count(*)::int from public.test_question_keys k
+                join public.test_questions q on q.id = k.question_id where q.test_id = t.id) as k
+      from public.tests t where t.id = '${draftId}'`);
+    check(
+      "save_test_draft: черновик, повторное сохранение заменяет вопросы и ключи",
+      saved.status === "draft" && saved.q === 2 && saved.k === 2,
+      JSON.stringify(saved),
+    );
+    const studentSees = async () =>
+      (
+        await asUser<{ t: number; q: number }>(
+          studentUid,
+          `select (select count(*)::int from public.tests where id = '${draftId}') as t,
+                  (select count(*)::int from public.test_questions where test_id = '${draftId}') as q`,
+        )
+      )[0];
+    const hidden = await studentSees();
+    check(
+      "черновик теста студенту не виден и не начинается",
+      hidden.t === 0 &&
+        hidden.q === 0 &&
+        (await denied(studentUid, `select public.start_test('${draftId}')`)),
+      JSON.stringify(hidden),
+    );
+    check(
+      "save_test_draft: ключ вне вариантов и чужая дисциплина отклоняются, студенту — нельзя",
+      (await denied(
+        teacherUid,
+        draftSql(
+          null,
+          JSON.stringify([{ text: "?", options: ["a", "b"], correct: [2] }]),
+        ),
+      )) &&
+        (await denied(
+          teacherUid,
+          `select public.save_test_draft(null, 'X', 'philosophy', 'CS-2401', 10::smallint, '${questionsJson}'::jsonb)`,
+        )) &&
+        (await denied(studentUid, draftSql(null, questionsJson))),
+    );
+    await asUser(teacherUid, `select public.publish_test_draft('${draftId}')`);
+    const live = await one<{ status: string; started: boolean }>(
+      `select status::text as status, started_at is not null as started from public.tests where id = '${draftId}'`,
+    );
+    const visible = await studentSees();
+    check(
+      "publish_test_draft: черновик → активный, студент видит тест и вопросы",
+      live.status === "active" &&
+        live.started &&
+        visible.t === 1 &&
+        visible.q === 2,
+      JSON.stringify({ live, visible }),
+    );
+    check(
+      "опубликованный тест не переписать и не удалить как черновик",
+      (await denied(teacherUid, draftSql(draftId, questionsJson))) &&
+        (await denied(
+          teacherUid,
+          `select public.delete_test_draft('${draftId}')`,
+        )) &&
+        (await denied(
+          teacherUid,
+          `select public.publish_test_draft('${draftId}')`,
+        )),
+    );
+    const [{ id: toDelete }] = await asUser<{ id: string }>(
+      teacherUid,
+      draftSql(null, questionsJson),
+    );
+    await asUser(teacherUid, `select public.delete_test_draft('${toDelete}')`);
+    const left = await one<{ n: number }>(
+      `select count(*)::int as n from public.tests where id = '${toDelete}'`,
+    );
+    check("delete_test_draft: свой черновик удаляется", left.n === 0);
+    await pg.exec(`delete from public.tests where id = '${draftId}'`);
+  }
+
   // Storage: папки по ролям
   await pg.exec(
     "insert into storage.buckets (id, name) values ('materials', 'materials'), ('submissions', 'submissions') on conflict do nothing",

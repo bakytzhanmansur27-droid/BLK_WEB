@@ -6,6 +6,8 @@ import {
   subjectName,
   type Database,
   byNewest,
+  DataError,
+  type TestInput,
   type TestStatus,
 } from "@/lib/data";
 
@@ -33,6 +35,112 @@ export type QuestionDraft = {
   text: string;
   options: OptionDraft[];
 };
+
+/** Тест в конструкторе (дисциплина — по названию, лимит — строкой поля). */
+export type TestDraft = {
+  title: string;
+  subject: string;
+  group: string;
+  timeLimit: string;
+  questions: QuestionDraft[];
+};
+
+export const MIN_OPTIONS = 2;
+export const MAX_OPTIONS = 6;
+export const MAX_TIME = 180;
+
+export type QuestionErrors = Partial<
+  Record<"text" | "options" | "correct", string>
+>;
+export type DraftErrors = {
+  title?: string;
+  timeLimit?: string;
+  questions: Record<string, QuestionErrors>;
+};
+
+export function newOption(): OptionDraft {
+  return { id: crypto.randomUUID(), text: "", correct: false };
+}
+
+export function newQuestion(): QuestionDraft {
+  return {
+    id: crypto.randomUUID(),
+    text: "",
+    options: [newOption(), newOption()],
+  };
+}
+
+export function validateDraft(draft: TestDraft): DraftErrors {
+  const errors: DraftErrors = { questions: {} };
+  if (!draft.title.trim()) errors.title = "Введите название теста";
+  const time = Number(draft.timeLimit);
+  if (!Number.isInteger(time) || time < 1 || time > MAX_TIME)
+    errors.timeLimit = `От 1 до ${MAX_TIME} минут`;
+
+  for (const q of draft.questions) {
+    const qe: QuestionErrors = {};
+    if (!q.text.trim()) qe.text = "Введите текст вопроса";
+    if (q.options.some((o) => !o.text.trim()))
+      qe.options = "Заполните все варианты ответа";
+    if (!q.options.some((o) => o.correct))
+      qe.correct = "Отметьте хотя бы один правильный ответ";
+    if (Object.keys(qe).length > 0) errors.questions[q.id] = qe;
+  }
+  return errors;
+}
+
+export function hasErrors(errors: DraftErrors) {
+  return (
+    Boolean(errors.title || errors.timeLimit) ||
+    Object.keys(errors.questions).length > 0
+  );
+}
+
+/** Черновик из базы — в конструктор (правильные варианты — из ключей). */
+export function draftFromTest(db: Database, testId: string): TestDraft | null {
+  const test = db.tests.find((t) => t.id === testId);
+  if (!test) return null;
+  return {
+    title: test.title,
+    subject: subjectName(db, test.subjectId),
+    group: test.group,
+    timeLimit: String(test.timeLimit),
+    questions: db.testQuestions
+      .filter((q) => q.testId === testId)
+      .sort((a, b) => a.position - b.position)
+      .map((q) => {
+        const correct = new Set(
+          db.testKeys.find((k) => k.questionId === q.id)?.correct ?? [],
+        );
+        return {
+          id: q.id,
+          text: q.text,
+          options: q.options.map((text, i) => ({
+            id: `${q.id}:${i}`,
+            text,
+            correct: correct.has(i),
+          })),
+        };
+      }),
+  };
+}
+
+/** Конструктор → запись в базу. */
+export function testInputOf(db: Database, draft: TestDraft): TestInput {
+  const subjectId = db.subjects.find((s) => s.name === draft.subject)?.id;
+  if (!subjectId) throw new DataError("Выберите дисциплину");
+  return {
+    title: draft.title.trim(),
+    subjectId,
+    group: draft.group,
+    timeLimit: Number(draft.timeLimit),
+    questions: draft.questions.map((q) => ({
+      text: q.text.trim(),
+      options: q.options.map((o) => o.text.trim()),
+      correct: q.options.flatMap((o, i) => (o.correct ? [i] : [])),
+    })),
+  };
+}
 
 /** «Сегодня, 09:10» или «26 сент.». now = null на сервере. */
 function testDate(iso: string, now: Date | null) {

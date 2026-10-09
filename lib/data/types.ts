@@ -268,7 +268,8 @@ export type ReviewInput =
 
 // ─── Тесты ─────────────────────────────────────────────────────────────────
 
-export type TestStatus = "Активен" | "Завершен";
+/** «Черновик» видит только автор; студенту — с публикации. */
+export type TestStatus = "Черновик" | "Активен" | "Завершен";
 
 export type Test = {
   id: string;
@@ -278,7 +279,7 @@ export type Test = {
   teacherId: string;
   timeLimit: number;
   status: TestStatus;
-  /** Когда запущена сессия (ISO) */
+  /** Когда запущена сессия (ISO); у черновика — когда создан */
   startedAt: string;
 };
 

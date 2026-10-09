@@ -4,24 +4,38 @@ import {
   CheckCheck,
   CircleStop,
   ClipboardList,
+  FilePen,
   FileQuestionMark,
   FileSpreadsheet,
   Plus,
+  Rocket,
+  Sparkles,
   Timer,
+  Trash2,
   Users,
 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { DataError } from "@/lib/data";
+import type { Test } from "@/lib/data";
 import { toastDataError } from "@/components/ui/data-error-toast";
-import { primaryButtonClass } from "@/components/ui/modal";
+import {
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { AiTestWizard } from "./ai-test-wizard";
 import { useTeacherId } from "./data";
 import { exportExcel } from "./report-export";
 import { testReport } from "./reports-data";
 import { TestBuilderModal, type TestDraft } from "./test-builder-modal";
-import { testSummaries, type TestStatus, type TestSummary } from "./tests-data";
+import {
+  draftFromTest,
+  testInputOf,
+  testSummaries,
+  type TestStatus,
+  type TestSummary,
+} from "./tests-data";
 
 type Filter = "all" | TestStatus;
 
@@ -29,12 +43,93 @@ const filters: { id: Filter; label: string }[] = [
   { id: "all", label: "Все" },
   { id: "Активен", label: "Активные" },
   { id: "Завершен", label: "Завершенные" },
+  { id: "Черновик", label: "Черновики" },
 ];
 
 function scoreColor(score: number) {
   if (score >= 80) return { text: "text-emerald-300", bar: "bg-emerald-300" };
   if (score >= 60) return { text: "text-blk-accent", bar: "bg-blk-accent" };
   return { text: "text-[#ff8fae]", bar: "bg-[#ff5c8a]" };
+}
+
+/** Черновик: студенты его не видят — открыть, опубликовать или удалить. */
+function DraftCard({
+  test,
+  onOpen,
+  onPublish,
+  onDelete,
+}: {
+  test: TestSummary;
+  onOpen: () => void;
+  onPublish: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className="flex flex-col rounded-xl border border-dashed border-[#3a3a42] bg-[#17171b] p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-blk-border bg-[#1f1f24] px-2 py-0.5 text-[11px] font-medium text-[#c9c9cf]">
+          <FilePen className="size-3" />
+          Черновик
+        </span>
+        <span className="text-[11px] text-blk-muted">{test.date}</span>
+      </div>
+
+      <h3 className="mt-3 line-clamp-2 text-sm leading-snug font-medium">
+        {test.title}
+      </h3>
+      <div className="mt-1 flex items-center gap-1.5 text-xs text-blk-muted">
+        <span className="truncate">{test.subject}</span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#c9c9cf]">
+        <span className="flex items-center gap-1">
+          <Users className="size-3.5 text-blk-accent" />
+          {test.group}
+        </span>
+        <span className="flex items-center gap-1">
+          <FileQuestionMark className="size-3.5 text-blk-accent" />
+          {test.questions} вопр.
+        </span>
+        <span className="flex items-center gap-1">
+          <Timer className="size-3.5 text-blk-accent" />
+          {test.timeLimit} мин
+        </span>
+      </div>
+
+      <div className="mt-auto pt-4">
+        <p className="text-xs text-blk-muted">
+          Студенты не видят тест, пока он не опубликован
+        </p>
+        <button
+          type="button"
+          onClick={onPublish}
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-accent/40 bg-blk-accent/10 py-2 text-xs font-medium text-blk-accent transition-colors hover:bg-blk-accent/20"
+        >
+          <Rocket className="size-3.5" />
+          Опубликовать
+        </button>
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent"
+          >
+            <FilePen className="size-3.5" />
+            Открыть
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Удалить черновик «${test.title}»`}
+            title="Удалить черновик"
+            className="flex items-center justify-center rounded-lg border border-blk-border px-3 text-[#c9c9cf] transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae]"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </div>
+      </div>
+    </li>
+  );
 }
 
 function TestCard({
@@ -155,37 +250,98 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
   const now = useNow();
   const tests = testSummaries(db, useTeacherId(), now);
   const [filter, setFilter] = useState<Filter>("all");
-  const [builderOpen, setBuilderOpen] = useState(false);
+  /** Открытый конструктор: testId — черновик на правке, null — новый тест */
+  const [builder, setBuilder] = useState<{ testId: string | null } | null>(
+    null,
+  );
+  const [aiOpen, setAiOpen] = useState(false);
 
-  const closeBuilder = useCallback(() => setBuilderOpen(false), []);
+  const closeBuilder = useCallback(() => setBuilder(null), []);
+  const closeAi = useCallback(() => setAiOpen(false), []);
   const visible = tests.filter((t) => filter === "all" || t.status === filter);
   const countOf = (f: Filter) =>
     tests.filter((t) => f === "all" || t.status === f).length;
 
+  function published(test: {
+    title: string;
+    group: string;
+    questions: number;
+    timeLimit: number;
+  }) {
+    setFilter("all");
+    toast.success(`Тестовая сессия запущена для группы ${test.group}`, {
+      description: `«${test.title}» · ${test.questions} вопр. · ${test.timeLimit} мин`,
+    });
+  }
+
   async function handlePublish(draft: TestDraft) {
-    const subjectId = db.subjects.find((s) => s.name === draft.subject)?.id;
+    const testId = builder?.testId ?? null;
+    let input;
     try {
-      if (!subjectId) throw new DataError("Выберите дисциплину");
-      await api.publishTest({
-        title: draft.title,
-        subjectId,
-        group: draft.group,
-        timeLimit: Number(draft.timeLimit),
-        questions: draft.questions.map((q) => ({
-          text: q.text.trim(),
-          options: q.options.map((o) => o.text.trim()),
-          correct: q.options.flatMap((o, i) => (o.correct ? [i] : [])),
-        })),
-      });
+      input = testInputOf(db, draft);
+      if (testId) {
+        await api.saveTestDraft(testId, input);
+        await api.publishTestDraft(testId);
+      } else await api.publishTest(input);
     } catch (e) {
       toastDataError(e, "Тест не опубликован");
       return;
     }
-    setFilter("all");
-    setBuilderOpen(false);
-    toast.success(`Тестовая сессия запущена для группы ${draft.group}`, {
-      description: `«${draft.title}» · ${draft.questions.length} вопр. · ${draft.timeLimit} мин`,
+    setBuilder(null);
+    published({ ...input, questions: input.questions.length });
+  }
+
+  async function handleSaveDraft(draft: TestDraft) {
+    try {
+      await api.saveTestDraft(builder?.testId ?? null, testInputOf(db, draft));
+    } catch (e) {
+      toastDataError(e, "Черновик не сохранён");
+      return;
+    }
+    setBuilder(null);
+    setFilter("Черновик");
+    toast.success("Черновик сохранён", {
+      description: "Студенты увидят тест после публикации",
     });
+  }
+
+  function handleAiSaved(test: Test) {
+    setAiOpen(false);
+    setFilter("Черновик");
+    toast.success("Черновик теста сохранён", {
+      description: `«${test.title}» — проверьте и опубликуйте`,
+      action: {
+        label: "Открыть",
+        onClick: () => setBuilder({ testId: test.id }),
+      },
+    });
+  }
+
+  async function publishDraft(test: TestSummary) {
+    if (
+      !window.confirm(
+        `Опубликовать «${test.title}» и запустить сессию для группы ${test.group}?`,
+      )
+    )
+      return;
+    try {
+      await api.publishTestDraft(test.id);
+    } catch (e) {
+      toastDataError(e, "Тест не опубликован");
+      return;
+    }
+    published(test);
+  }
+
+  async function deleteDraft(test: TestSummary) {
+    if (!window.confirm(`Удалить черновик «${test.title}»?`)) return;
+    try {
+      await api.deleteTestDraft(test.id);
+    } catch (e) {
+      toastDataError(e, "Черновик не удалён");
+      return;
+    }
+    toast.success("Черновик удалён", { description: test.title });
   }
 
   async function finishTest(test: TestSummary) {
@@ -238,7 +394,15 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
           </div>
           <button
             type="button"
-            onClick={() => setBuilderOpen(true)}
+            onClick={() => setAiOpen(true)}
+            className={secondaryButtonClass}
+          >
+            <Sparkles className="size-4 text-blk-accent" />
+            Создать с ИИ
+          </button>
+          <button
+            type="button"
+            onClick={() => setBuilder({ testId: null })}
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
@@ -249,14 +413,24 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
 
       {visible.length > 0 ? (
         <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
-          {visible.map((t) => (
-            <TestCard
-              key={t.id}
-              test={t}
-              onFinish={() => finishTest(t)}
-              onExport={() => exportResults(t)}
-            />
-          ))}
+          {visible.map((t) =>
+            t.status === "Черновик" ? (
+              <DraftCard
+                key={t.id}
+                test={t}
+                onOpen={() => setBuilder({ testId: t.id })}
+                onPublish={() => publishDraft(t)}
+                onDelete={() => deleteDraft(t)}
+              />
+            ) : (
+              <TestCard
+                key={t.id}
+                test={t}
+                onFinish={() => finishTest(t)}
+                onExport={() => exportResults(t)}
+              />
+            ),
+          )}
         </ul>
       ) : (
         <p className="px-6 py-12 text-center text-sm text-blk-muted">
@@ -264,11 +438,26 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
         </p>
       )}
 
-      {builderOpen && (
+      {builder && (
         <TestBuilderModal
+          key={builder.testId ?? "new"}
           defaultGroup={defaultGroup}
+          initial={
+            builder.testId
+              ? (draftFromTest(db, builder.testId) ?? undefined)
+              : undefined
+          }
           onClose={closeBuilder}
           onPublish={handlePublish}
+          onSaveDraft={handleSaveDraft}
+        />
+      )}
+
+      {aiOpen && (
+        <AiTestWizard
+          defaultGroup={defaultGroup}
+          onClose={closeAi}
+          onSaved={handleAiSaved}
         />
       )}
     </section>

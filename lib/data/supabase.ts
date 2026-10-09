@@ -1886,6 +1886,34 @@ export function createSupabaseData(
       return test;
     },
 
+    async saveTestDraft(id, input) {
+      const testId = await run<string>(
+        client().rpc("save_test_draft", {
+          p_test_id: id,
+          p_title: input.title,
+          p_subject_id: input.subjectId,
+          p_group_id: input.group,
+          p_time_limit: input.timeLimit,
+          p_questions: input.questions,
+        }),
+        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+      );
+      await refresh(["tests", "testQuestions", "testKeys"]);
+      const test = db().tests.find((t) => t.id === testId);
+      if (!test) throw new DataError(NOT_FOUND);
+      return test;
+    },
+
+    async publishTestDraft(id) {
+      await run(client().rpc("publish_test_draft", { p_test_id: id }));
+      await refresh(["tests"]);
+    },
+
+    async deleteTestDraft(id) {
+      await run(client().rpc("delete_test_draft", { p_test_id: id }));
+      await refresh(["tests", "testQuestions", "testKeys"]);
+    },
+
     async finishTest(id) {
       const updated = await run(
         client()
