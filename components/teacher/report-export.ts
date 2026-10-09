@@ -90,6 +90,7 @@ export function exportPdf(
   body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12px; }
   .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .brand i { display: inline-block; width: .2em; height: .2em; margin: 0 .25em 0 .07em; border-radius: 50%; background: #b07c8c; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .brand i.dot { margin: 0 .06em; }
   h1 { font-size: 18px; margin: 18px 0 4px; }
   .sub { color: #555; margin-bottom: 16px; }
   table { width: 100%; border-collapse: collapse; }
@@ -99,7 +100,7 @@ export function exportPdf(
   tfoot td { font-weight: 600; background: #f7f7f7; }
   .foot { margin-top: 24px; color: #666; display: flex; justify-content: space-between; }
 </style></head><body>
-<div class="brand">BLK<i></i>Blvck.App</div>
+<div class="brand">BLK<i></i>Blvck<i class="dot"></i>App</div>
 <h1>${escapeHtml(report.title)}</h1>
 <div class="sub">${escapeHtml(report.meta.join(" · "))}</div>
 <table><thead><tr>${report.head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>

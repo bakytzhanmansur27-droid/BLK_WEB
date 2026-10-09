@@ -24,8 +24,17 @@ export function WelcomeSplash({
       />
 
       <div className="relative w-full max-w-md rounded-3xl border border-zinc-800/50 bg-blk-card/80 px-8 pt-9 pb-8 text-center shadow-[0_30px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-20px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
-        <h2 className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]">
-          Blvck<span className="text-blk-accent">.</span>App
+        {/* Точка — круглая, как в BlkLogo (у Geist точка квадратная) */}
+        <h2
+          aria-label="Blvck.App"
+          className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]"
+        >
+          <span aria-hidden>Blvck</span>
+          <span
+            aria-hidden
+            className="mx-[0.06em] inline-block size-[0.2em] rounded-full bg-blk-accent shadow-[0_0_10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)]"
+          />
+          <span aria-hidden>App</span>
         </h2>
 
         <div className="mt-7 flex justify-center">
