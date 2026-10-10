@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ClipboardCheck,
+  Megaphone,
   NotebookPen,
   QrCode,
   UserRound,
@@ -23,17 +24,28 @@ import { SettingsScreen } from "@/components/student-mobile/settings-screen";
 import { useKeyboardOpen } from "@/components/student-mobile/use-keyboard-open";
 import { useOnline } from "@/components/student-mobile/use-online";
 import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
-import { groupRoster, QR_OPEN_BEFORE_MIN } from "@/lib/data";
+import {
+  groupRoster,
+  QR_OPEN_BEFORE_MIN,
+  TEACHER_NOTIFY_KINDS,
+} from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { JournalScreen } from "./journal-screen";
 import { ProfileScreen } from "./profile-screen";
 import { ReviewScreen } from "./review-screen";
 import { TodayScreen } from "./today-screen";
 import { useTeacherDay } from "./use-teacher-day";
+import { AnnouncementModal } from "@/components/notifications-center/announcement-modal";
+import {
+  MobileBellButton,
+  NotificationsScreen,
+} from "@/components/notifications-center/mobile";
+import { useInbox } from "@/components/notifications-center/use-inbox";
 
 // Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль.
 // Создание заданий, тестов и ведомость РК — только в полной версии (/teacher).
-type Screen = "today" | "journal" | "review" | "profile" | "settings";
+type Screen =
+  "today" | "journal" | "review" | "profile" | "settings" | "notifications";
 
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["today", "journal", "review", "profile"];
@@ -44,10 +56,14 @@ const TITLES: Record<Screen, string> = {
   review: "Проверка",
   profile: "Профиль",
   settings: "Настройки",
+  notifications: "Уведомления",
 };
 
 /** Вложенные экраны: куда ведёт «Назад» */
-const PARENT: Partial<Record<Screen, Screen>> = { settings: "profile" };
+const PARENT: Partial<Record<Screen, Screen>> = {
+  settings: "profile",
+  notifications: "today",
+};
 
 /** Что открывается ссылкой /m/teacher#… (кнопки ответов Blink). */
 type HashTarget = "journal" | "review" | "qr";
@@ -88,6 +104,8 @@ function MobileShell() {
   const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const day = useTeacherDay(now);
+  const inbox = useInbox("teacher");
+  const [composing, setComposing] = useState(false);
   const hashTarget = useHashTarget();
   // null — экран ещё не выбирали: из адреса (/m/teacher#journal), иначе «Сегодня»
   const [picked, setScreen] = useState<Screen | null>(null);
@@ -188,6 +206,10 @@ function MobileShell() {
               </span>
             </div>
           </div>
+          <MobileBellButton
+            unread={inbox.unread}
+            onClick={() => go("notifications")}
+          />
         </div>
         {!online && (
           <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
@@ -239,8 +261,28 @@ function MobileShell() {
         <div hidden={screen !== "profile"}>
           <ProfileScreen onSettings={() => go("settings")} />
         </div>
+        <div hidden={screen !== "notifications"}>
+          <NotificationsScreen
+            inbox={inbox}
+            now={now}
+            onOpen={(item) => {
+              if (item.target === "review") go("review");
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setComposing(true)}
+            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card text-sm text-[#c9c9cf]"
+          >
+            <Megaphone className="size-4 text-blk-accent" />
+            Объявление группе
+          </button>
+        </div>
         <div hidden={screen !== "settings"}>
-          <SettingsScreen notifications={false} email={teacher?.email} />
+          <SettingsScreen
+            notifyKinds={TEACHER_NOTIFY_KINDS}
+            email={teacher?.email}
+          />
         </div>
       </main>
 
@@ -293,6 +335,7 @@ function MobileShell() {
           onFinished={finishQr}
         />
       )}
+      {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
       {qrHint && (
         <Modal title="QR-отметка" onClose={closeHint}>
           <div className="flex flex-col gap-4 px-6 py-5">

@@ -37,6 +37,7 @@ import {
   type OnProgress,
 } from "./files";
 import type { QrMarkResult } from "./attendance";
+import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET } from "./institution";
 import { CURRENT_SEMESTER } from "./grading";
 import { nicknameError, readSettings } from "./profile";
@@ -174,6 +175,15 @@ const TABLES: Record<
       ["id", true],
     ],
   },
+  // Своя лента уведомлений (RLS) — последние INBOX_LIMIT
+  inbox: {
+    table: "inbox",
+    order: [
+      ["created_at", false],
+      ["id", true],
+    ],
+    limit: INBOX_LIMIT,
+  },
   // Лента на дашборде — последние записи, не вся история
   audit: { table: "audit_log", order: [["id", false]], limit: 30 },
   materials: {
@@ -239,6 +249,7 @@ const REALTIME: Record<string, TableKey[]> = {
   tests: ["tests", "testQuestions", "testKeys"],
   test_results: ["testResults"],
   notifications: ["notifications"],
+  inbox: ["inbox"],
   dean_requests: ["deanRequests"],
 };
 
@@ -267,6 +278,7 @@ function emptyRows(): Rows {
     grades: [],
     attendance: [],
     notifications: [],
+    inbox: [],
     audit: [],
     materials: [],
     assignments: [],
@@ -1704,18 +1716,32 @@ export function createSupabaseData(
           .select(COLUMNS.notifications)
           .single(),
       );
-      await refresh(["notifications"]);
+      await refresh(["notifications", "inbox"]);
       return mapNotification(row as unknown as NotificationRow);
     },
 
-    async markNotificationDelivered(id) {
-      await run(
-        client()
-          .from("notifications")
-          .update({ status: "delivered" })
-          .eq("id", id),
+    async getAnnouncementStats() {
+      const rows = await run<
+        { notification_id: string; recipients: number; read_count: number }[]
+      >(client().rpc("announcement_stats"));
+      return Object.fromEntries(
+        rows.map((r) => [
+          r.notification_id,
+          { recipients: r.recipients, read: r.read_count },
+        ]),
       );
-      await refresh(["notifications"]);
+    },
+
+    async markInboxRead(ids) {
+      requireUser();
+      await run(client().rpc("mark_inbox_read", { p_ids: ids }));
+      await refresh(["inbox"]);
+    },
+
+    async checkDeadlines() {
+      // Обычно напоминания создаёт pg_cron раз в час; это — на случай, если его нет
+      const created = await run<number>(client().rpc("notify_deadlines"));
+      if (created > 0) await refresh(["inbox"]);
     },
 
     // ---------- Материалы и задания

@@ -279,14 +279,14 @@ export function DashboardMain() {
         </div>
 
         <div className="mt-6 flex items-center gap-5">
-          <button
-            type="button"
-            aria-label="Уведомления"
-            className="relative text-blk-accent"
+          <Link
+            href="/notifications"
+            aria-label="Оповещения"
+            title="Оповещения"
+            className="text-blk-accent"
           >
             <Bell className="size-5" />
-            <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#ff5c8a]" />
-          </button>
+          </Link>
           <div className="flex items-center gap-3">
             <div className="flex size-9 items-center justify-center rounded-full border border-blk-border bg-[#1a1a1e]">
               <CircleUserRound className="size-5 text-[#c9c9cf]" />

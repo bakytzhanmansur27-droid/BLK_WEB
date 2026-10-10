@@ -297,7 +297,13 @@ export function TeacherDashboard() {
 
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
-      <TeacherHeader now={now} />
+      <TeacherHeader
+        now={now}
+        onNotification={(item) => {
+          // Новые сдачи — проверка во вкладке «Задания & Файлы»
+          if (item.target === "review") switchTab("assignments");
+        }}
+      />
       <MobileVersionBanner href={TEACHER_MOBILE_HOME} />
 
       <div

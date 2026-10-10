@@ -19,6 +19,7 @@ export {
 export const RECIPIENT_OPTIONS: { value: Recipient; label: string }[] = [
   { value: "students", label: "Все студенты" },
   { value: "teachers", label: "Преподаватели" },
+  { value: "everyone", label: "Все: студенты и преподаватели" },
 ];
 
 export function recipientLabel(recipient: Recipient) {
@@ -32,6 +33,8 @@ export function recipientLabel(recipient: Recipient) {
 export function recipientCount(db: Database, recipient: Recipient) {
   if (recipient === "students") return enrolledStudents(db).length;
   if (recipient === "teachers") return workingTeachers(db).length;
+  if (recipient === "everyone")
+    return enrolledStudents(db).length + workingTeachers(db).length;
   const group = recipient.slice(6);
   return enrolledStudents(db).filter((s) => s.group === group).length;
 }

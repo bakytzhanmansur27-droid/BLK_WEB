@@ -5,20 +5,43 @@
  */
 
 export type LanguageSetting = "ru" | "kk";
+/**
+ * Типы уведомлений, которые можно выключить (profiles.settings.notify).
+ * Соответствие типам ленты — notify_setting() в миграции
+ * 20261020120000_notifications и NOTIFY_SETTING_OF в lib/data/inbox.ts.
+ * Объявления не выключаются.
+ */
 export const NOTIFY_KINDS = [
-  "deadlines",
   "grades",
+  "lessonScores",
+  "assignments",
   "tests",
   "attendance",
+  "deadlines",
+  "submissions",
 ] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 export const NOTIFY_LABEL: Record<NotifyKind, string> = {
-  deadlines: "Дедлайны",
-  grades: "Новые оценки",
-  tests: "Тесты",
-  attendance: "Посещаемость",
+  grades: "Оценки (РК / экзамен)",
+  lessonScores: "Оценки за занятия",
+  assignments: "Задания и проверка работ",
+  tests: "Тесты и разборы",
+  attendance: "Пропуски",
+  deadlines: "Дедлайны (за 24 часа)",
+  submissions: "Новые сдачи работ",
 };
+
+/** Какие типы показывать в настройках роли. */
+export const STUDENT_NOTIFY_KINDS: NotifyKind[] = [
+  "grades",
+  "lessonScores",
+  "assignments",
+  "tests",
+  "attendance",
+  "deadlines",
+];
+export const TEACHER_NOTIFY_KINDS: NotifyKind[] = ["submissions"];
 
 /**
  * Настройки приложения. Темы нет — только тёмная (фирменный стиль); старый
@@ -32,15 +55,27 @@ export type AppSettings = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  notify: { deadlines: true, grades: true, tests: true, attendance: true },
+  notify: {
+    grades: true,
+    lessonScores: true,
+    assignments: true,
+    tests: true,
+    attendance: true,
+    deadlines: true,
+    submissions: true,
+  },
   language: "ru",
 };
 
 /** Настройки из базы (jsonb, могут быть неполными) → полный объект. */
 export function readSettings(raw: unknown): AppSettings {
   const s = (raw ?? {}) as Partial<AppSettings>;
+  const saved = (s.notify ?? {}) as Partial<Record<string, unknown>>;
   return {
-    notify: { ...DEFAULT_SETTINGS.notify, ...(s.notify ?? {}) },
+    // Только известные типы; не false — включено (как в notify())
+    notify: Object.fromEntries(
+      NOTIFY_KINDS.map((k) => [k, saved[k] !== false]),
+    ) as Record<NotifyKind, boolean>,
     language: s.language === "kk" ? "kk" : "ru",
     ...(typeof s.gradesSeenAt === "string"
       ? { gradesSeenAt: s.gradesSeenAt }

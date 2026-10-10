@@ -167,7 +167,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export type DeliveryStatus = "Отправлено" | "Доставлено";
 
-/** "students" | "teachers" | "group:CS-2401" */
+/** "students" | "teachers" | "everyone" | "group:CS-2401" */
 export type Recipient = string;
 
 /** Рассылка из центра оповещений. */
@@ -185,6 +185,67 @@ export type NotificationInput = Pick<
   Notification,
   "title" | "message" | "type" | "recipient"
 >;
+
+/** Сколько получили и прочитали объявление (announcement_stats()). */
+export type AnnouncementStats = Record<
+  string,
+  { recipients: number; read: number }
+>;
+
+// ─── Центр уведомлений (личная лента, таблица inbox) ───────────────────────
+
+export const INBOX_KINDS = [
+  "grade",
+  "lesson_score",
+  "assignment_new",
+  "submission_reviewed",
+  "test_published",
+  "test_review",
+  "absent",
+  "deadline",
+  "submission_new",
+  "announcement",
+] as const;
+export type InboxKind = (typeof INBOX_KINDS)[number];
+
+/** Куда ведёт клик по уведомлению (раздел кабинета). */
+export type InboxTarget =
+  | "grades"
+  | "assignments"
+  | "test"
+  | "test-review"
+  | "attendance"
+  | "review"
+  | "announcement";
+
+/** Уведомление в личной ленте. Создаёт только база (триггеры, RPC). */
+export type InboxItem = {
+  id: string;
+  kind: InboxKind;
+  title: string;
+  body: string;
+  target: InboxTarget;
+  ref: {
+    subjectId?: string;
+    assignmentId?: string;
+    testId?: string;
+    lessonId?: string;
+    date?: string;
+    /** Тип объявления */
+    level?: NotificationType;
+  };
+  /** Ключ повтора (once / merge), null — без него */
+  key: string | null;
+  notificationId: string | null;
+  /** ISO */
+  createdAt: string;
+  readAt: string | null;
+  /**
+   * Только демо (localStorage): чья лента — "student:ST-24002" /
+   * "teacher:T-001". В Supabase RLS отдаёт только свою.
+   */
+  owner?: string;
+};
 
 // ─── Задания, материалы, сдачи ─────────────────────────────────────────────
 
@@ -380,6 +441,8 @@ export type Database = {
   attendance: AttendanceRecord[];
   /** Новые сверху. */
   notifications: Notification[];
+  /** Своя лента уведомлений, новые сверху (последние INBOX_LIMIT). */
+  inbox: InboxItem[];
   /** Новые сверху. */
   activity: ActivityEntry[];
   materials: Material[];

@@ -25,6 +25,9 @@ import type {
   DocumentType,
   Grade,
   Group,
+  InboxItem,
+  InboxKind,
+  InboxTarget,
   Lesson,
   LessonType,
   Material,
@@ -213,10 +216,29 @@ export type NotificationRow = {
   title: string;
   message: string;
   type: keyof typeof NOTIFICATION_TYPE_FROM_DB;
-  audience: "all_students" | "teachers" | "group";
+  audience: "all_students" | "teachers" | "everyone" | "group";
   group_id: string | null;
   status: string;
   created_at: string;
+};
+export type InboxRow = {
+  id: string;
+  kind: InboxKind;
+  title: string;
+  body: string;
+  target: InboxTarget;
+  ref: {
+    subject_id?: string;
+    assignment_id?: string;
+    test_id?: string;
+    lesson_id?: string;
+    date?: string;
+    level?: keyof typeof NOTIFICATION_TYPE_FROM_DB;
+  };
+  key: string | null;
+  notification_id: string | null;
+  created_at: string;
+  read_at: string | null;
 };
 export type AuditRow = {
   id: number;
@@ -430,6 +452,7 @@ export type Rows = {
   grades: GradeRow[];
   attendance: AttendanceRow[];
   notifications: NotificationRow[];
+  inbox: InboxRow[];
   audit: AuditRow[];
   materials: MaterialRow[];
   assignments: AssignmentRow[];
@@ -461,6 +484,8 @@ export const COLUMNS = {
     "lesson_id, date, student_id, present, status, method, score, marked_at",
   notifications:
     "id, title, message, type, audience, group_id, status, created_at",
+  inbox:
+    "id, kind, title, body, target, ref, key, notification_id, created_at, read_at",
   audit: "id, action, table_name, record_id, old_data, new_data, created_at",
   materials:
     "id, teacher_id, group_id, subject_id, assignment_id, category, name, storage_path, size_bytes, created_at",
@@ -588,8 +613,8 @@ export function mapNotification(r: NotificationRow): Notification {
     recipient:
       r.audience === "group"
         ? `group:${r.group_id}`
-        : r.audience === "teachers"
-          ? "teachers"
+        : r.audience === "teachers" || r.audience === "everyone"
+          ? r.audience
           : "students",
     createdAt: r.created_at,
     status: DELIVERY_STATUS_FROM_DB[r.status] ?? "Отправлено",
@@ -602,10 +627,32 @@ export function recipientToDb(recipient: string) {
     return { audience: "group" as const, group_id: recipient.slice(6) };
   return {
     audience:
-      recipient === "teachers"
-        ? ("teachers" as const)
+      recipient === "teachers" || recipient === "everyone"
+        ? recipient
         : ("all_students" as const),
     group_id: null,
+  };
+}
+
+export function mapInbox(r: InboxRow): InboxItem {
+  const ref: InboxItem["ref"] = {};
+  if (r.ref.subject_id) ref.subjectId = r.ref.subject_id;
+  if (r.ref.assignment_id) ref.assignmentId = r.ref.assignment_id;
+  if (r.ref.test_id) ref.testId = r.ref.test_id;
+  if (r.ref.lesson_id) ref.lessonId = r.ref.lesson_id;
+  if (r.ref.date) ref.date = r.ref.date;
+  if (r.ref.level) ref.level = NOTIFICATION_TYPE_FROM_DB[r.ref.level];
+  return {
+    id: r.id,
+    kind: r.kind,
+    title: r.title,
+    body: r.body,
+    target: r.target,
+    ref,
+    key: r.key,
+    notificationId: r.notification_id,
+    createdAt: r.created_at,
+    readAt: r.read_at,
   };
 }
 
@@ -907,6 +954,7 @@ export function mapDatabase(rows: Rows): Database {
       .map(mapGrade),
     attendance: rows.attendance.map(mapAttendance),
     notifications: rows.notifications.map(mapNotification),
+    inbox: rows.inbox.map(mapInbox),
     activity: mapActivity(rows.audit, subjects),
     materials: rows.materials.map(mapMaterial),
     assignments: rows.assignments.map(mapAssignment),

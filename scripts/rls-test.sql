@@ -165,6 +165,47 @@ declare
   p_tea_phone_write text;
   p_adm_write text;
   p_anon text;
+
+  n_other_group text;
+  n_tea_lesson_group text;
+  n_stu_foreign int;
+  n_tea_foreign int;
+  n_adm_foreign int;
+  n_stu_insert text;
+  n_stu_update text;
+  n_stu_notify text;
+  n_mark_foreign text;
+  n_mark_own text;
+  n_stu_announce text;
+  n_tea_own_group text;
+  n_tea_other_group text;
+  n_tea_teachers text;
+  n_tea_everyone text;
+  n_fanout_stu int;
+  n_fanout_tea int;
+  n_fanout_author int;
+  n_grade_rows int;
+  n_grade_body text;
+  n_grade_after_read int;
+  n_grade_off int;
+  n_score_rows int;
+  n_score_body text;
+  n_score_with_grades_off int;
+  n_absent int;
+  n_absent_fixed int;
+  n_assign int;
+  n_deadline int;
+  n_deadline_rpc text;
+  n_sub_teacher text;
+  n_sub_reviewed text;
+  n_test int;
+  n_test_review int;
+  n_err text;
+  n_assign_id uuid;
+  n_sub_id uuid;
+  n_test_id uuid;
+  n_ids uuid[];
+  n_date date;
 begin
   -- ---------------------------------------------------------------------------
   -- Подготовка: кто есть кто и данные для сценариев (от postgres)
@@ -637,6 +678,183 @@ begin
   perform pg_temp.check('private', 'преподаватель не меняет телефон', pg_temp.denied(p_tea_phone_write), p_tea_phone_write);
   perform pg_temp.check('private', 'admin меняет ИИН', p_adm_write = 'ok:1', p_adm_write);
   perform pg_temp.check('private', 'anon: нет доступа к ИИН', p_anon like 'error:%permission denied%', p_anon);
+
+  -- ---------------------------------------------------------------------------
+  -- Уведомления (миграция 20261020120000_notifications): своя лента, запись
+  -- только триггерами, объявления — админ / преподаватель своим группам
+  -- ---------------------------------------------------------------------------
+  select id into n_other_group from public.groups g
+   where not exists (select 1 from public.lessons l where l.group_id = g.id and l.teacher_id = v_tid)
+     and not exists (select 1 from public.curriculum c where c.group_id = g.id and c.teacher_id = v_tid)
+   limit 1;
+  n_tea_lesson_group := v_t_lesson.group_id;
+
+  begin
+    -- Все типы включены (настройки по умолчанию) — до отката блока
+    update public.profiles set settings = '{}' where id in (v_suid, v_tuid);
+
+    -- Строки в лентах студента и преподавателя (от postgres)
+    insert into public.inbox (profile_id, kind, title, target)
+    values (v_suid, 'deadline', 'rls-test студент', 'assignments'),
+           (v_tuid, 'submission_new', 'rls-test преподаватель', 'review');
+
+    n_stu_foreign := pg_temp.val(stu, 'select count(*) from public.inbox where profile_id <> auth.uid()')::int;
+    n_tea_foreign := pg_temp.val(tea, 'select count(*) from public.inbox where profile_id <> auth.uid()')::int;
+    n_adm_foreign := pg_temp.val(adm, 'select count(*) from public.inbox where profile_id <> auth.uid()')::int;
+    n_stu_insert := pg_temp.run(stu, format(
+      'insert into public.inbox (profile_id, kind, title, target) values (%L, ''grade'', ''x'', ''grades'')', v_suid));
+    n_stu_update := pg_temp.run(stu, 'update public.inbox set title = ''подмена''');
+    n_stu_notify := pg_temp.run(stu, format(
+      'select public.notify(%L, ''grade'', ''x'', ''x'', ''grades'')', v_tuid));
+    -- Чужой id студент не видит — передаём его напрямую
+    select array_agg(id) into n_ids from public.inbox where profile_id = v_tuid;
+    n_mark_foreign := pg_temp.val(stu, format('select public.mark_inbox_read(%L::uuid[])', n_ids));
+    n_mark_own := pg_temp.val(stu, 'select public.mark_inbox_read(null)');
+
+    -- Объявления
+    n_stu_announce := pg_temp.run(stu, format(
+      'insert into public.notifications (title, message, audience, group_id, author_id)
+       values (''x'', ''x'', ''group'', %L, auth.uid())', v_sgroup));
+    n_tea_own_group := pg_temp.run(tea, format(
+      'insert into public.notifications (title, message, audience, group_id, author_id)
+       values (''x'', ''x'', ''group'', %L, auth.uid())', n_tea_lesson_group));
+    n_tea_other_group := pg_temp.run(tea, format(
+      'insert into public.notifications (title, message, audience, group_id, author_id)
+       values (''x'', ''x'', ''group'', %L, auth.uid())', n_other_group));
+    n_tea_teachers := pg_temp.run(tea,
+      'insert into public.notifications (title, message, audience, author_id)
+       values (''x'', ''x'', ''teachers'', auth.uid())');
+    n_tea_everyone := pg_temp.run(tea,
+      'insert into public.notifications (title, message, audience, author_id)
+       values (''x'', ''x'', ''everyone'', auth.uid())');
+
+    -- Объявление админа «всем» → в ленты студента и преподавателя, не автору
+    perform pg_temp.login(adm);
+    insert into public.notifications (title, message, audience, author_id)
+    values ('rls-test всем', 'текст', 'everyone', auth.uid());
+    reset role;
+    select count(*) filter (where profile_id = v_suid),
+           count(*) filter (where profile_id = v_tuid),
+           count(*) filter (where profile_id = (select id from auth.users where lower(email) = adm))
+      into n_fanout_stu, n_fanout_tea, n_fanout_author
+      from public.inbox i join public.notifications n on n.id = i.notification_id
+     where n.title = 'rls-test всем';
+
+    -- Ведомость: одно непрочитанное на дисциплину × контрольную точку
+    insert into public.grades (student_id, subject_id, semester, rk1)
+    values (v_sid, v_s_lesson.subject_id, 11, 70);
+    update public.grades set rk1 = 75 where student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
+    select count(*), max(body) into n_grade_rows, n_grade_body from public.inbox
+     where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
+    update public.inbox set read_at = now()
+     where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
+    update public.grades set rk1 = 80 where student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
+    select count(*) into n_grade_after_read from public.inbox
+     where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
+
+    -- Выключенный тип «Оценки» не создаёт уведомлений, «Оценки за занятия» — независимы
+    update public.profiles set settings = jsonb_build_object('notify', jsonb_build_object('grades', false))
+     where id = v_suid;
+    update public.grades set rk2 = 60 where student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
+    select count(*) into n_grade_off from public.inbox
+     where profile_id = v_suid and key = format('grade:%s:11:rk2', v_s_lesson.subject_id);
+
+    -- Журнал: балл за занятие (одно на пару), отсутствие и его исправление
+    n_date := pg_temp.last_date(v_s_lesson.day);
+    insert into public.attendance (lesson_id, date, student_id, present, status, score)
+    values (v_s_lesson.id, n_date, v_sid, true, 'present', 81)
+    on conflict (lesson_id, date, student_id) do update set present = true, status = 'present', score = 81;
+    update public.attendance set score = 92
+     where lesson_id = v_s_lesson.id and date = n_date and student_id = v_sid;
+    select count(*), max(body) into n_score_rows, n_score_body from public.inbox
+     where profile_id = v_suid and key = format('score:%s:%s', v_s_lesson.id, n_date);
+    n_score_with_grades_off := n_score_rows;
+    update public.attendance set present = false, status = 'absent'
+     where lesson_id = v_s_lesson.id and date = n_date and student_id = v_sid;
+    select count(*) into n_absent from public.inbox
+     where profile_id = v_suid and key = format('absent:%s:%s', v_s_lesson.id, n_date);
+    update public.attendance set present = true, status = 'excused'
+     where lesson_id = v_s_lesson.id and date = n_date and student_id = v_sid;
+    select count(*) into n_absent_fixed from public.inbox
+     where profile_id = v_suid and key = format('absent:%s:%s', v_s_lesson.id, n_date);
+
+    -- Новое задание со сроком через 2 часа → «новое задание», напоминание — один раз
+    insert into public.assignments (subject_id, group_id, teacher_id, title, deadline)
+    values (v_s_lesson.subject_id, v_sgroup, v_tid, 'rls-test задание', now() + interval '2 hours')
+    returning id into n_assign_id;
+    select count(*) into n_assign from public.inbox
+     where profile_id = v_suid and key = 'assignment:' || n_assign_id;
+    n_deadline_rpc := pg_temp.val(stu, 'select public.notify_deadlines()');
+    perform public.notify_deadlines();
+    select count(*) into n_deadline from public.inbox
+     where profile_id = v_suid and key = 'deadline:' || n_assign_id;
+
+    -- Сдача → преподавателю; проверка → студенту
+    insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes)
+    values (n_assign_id, v_sid, 'x.pdf', n_assign_id || '/' || v_sid || '/x.pdf', 1)
+    returning id into n_sub_id;
+    select max(title) into n_sub_teacher from public.inbox
+     where profile_id = v_tuid and key = 'submissions:' || n_assign_id;
+    update public.submissions set status = 'graded', grade = 90, reviewed_at = now()
+     where id = n_sub_id;
+    select max(title) into n_sub_reviewed from public.inbox
+     where profile_id = v_suid and key = 'review:' || n_sub_id;
+
+    -- Тест: опубликован → студентам группы; завершён → разбор сдававшим
+    insert into public.tests (title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+    values ('rls-test тест', v_s_lesson.subject_id, v_sgroup, v_tid, 10, 'active', now())
+    returning id into n_test_id;
+    select count(*) into n_test from public.inbox
+     where profile_id = v_suid and key = 'test:' || n_test_id;
+    insert into public.test_results (test_id, student_id, correct_count, total, score)
+    values (n_test_id, v_sid, 1, 1, 100);
+    update public.tests set status = 'finished' where id = n_test_id;
+    select count(*) into n_test_review from public.inbox
+     where profile_id = v_suid and key = 'test-review:' || n_test_id;
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then n_err := sqlerrm; end if;
+  end;
+
+  perform pg_temp.check('notifications', 'сценарии выполнились без ошибок', n_err is null, n_err);
+  perform pg_temp.check('notifications', 'студент видит только свою ленту', n_stu_foreign = 0, n_stu_foreign::text);
+  perform pg_temp.check('notifications', 'преподаватель видит только свою ленту', n_tea_foreign = 0, n_tea_foreign::text);
+  perform pg_temp.check('notifications', 'админ видит только свою ленту', n_adm_foreign = 0, n_adm_foreign::text);
+  perform pg_temp.check('notifications', 'в inbox напрямую не пишет', n_stu_insert like 'error:%permission denied%', n_stu_insert);
+  perform pg_temp.check('notifications', 'inbox напрямую не меняет', n_stu_update like 'error:%permission denied%', n_stu_update);
+  perform pg_temp.check('notifications', 'notify() недоступна клиенту', n_stu_notify like 'error:%permission denied%', n_stu_notify);
+  perform pg_temp.check('notifications', 'mark_inbox_read не трогает чужие', n_mark_foreign = '0', n_mark_foreign);
+  perform pg_temp.check('notifications', 'mark_inbox_read(null) читает свои', n_mark_own::int >= 1, n_mark_own);
+  perform pg_temp.check('notifications', 'студент не создаёт объявления', n_stu_announce like 'error:%row-level security%', n_stu_announce);
+  perform pg_temp.check('notifications', 'преподаватель пишет своей группе', n_tea_own_group = 'ok:1', n_tea_own_group);
+  perform pg_temp.check('notifications', 'преподаватель не пишет чужой группе',
+    case when n_other_group is null then null else n_tea_other_group like 'error:%row-level security%' end,
+    coalesce(n_tea_other_group, 'нет чужой группы'));
+  perform pg_temp.check('notifications', 'преподаватель не пишет всем преподавателям', n_tea_teachers like 'error:%row-level security%', n_tea_teachers);
+  perform pg_temp.check('notifications', 'преподаватель не пишет «всем»', n_tea_everyone like 'error:%row-level security%', n_tea_everyone);
+  perform pg_temp.check('notifications', 'объявление админа «всем» — студенту и преподавателю, не автору',
+    n_fanout_stu = 1 and n_fanout_tea = 1 and n_fanout_author = 0,
+    format('студент %s, преподаватель %s, автор %s', n_fanout_stu, n_fanout_tea, n_fanout_author));
+  perform pg_temp.check('notifications', 'оценка РК: повторное изменение обновляет непрочитанное',
+    n_grade_rows = 1 and n_grade_body like 'РК1 — 75%', format('%s строк · %s', n_grade_rows, n_grade_body));
+  perform pg_temp.check('notifications', 'оценка РК после прочтения — новое уведомление', n_grade_after_read = 2, n_grade_after_read::text);
+  perform pg_temp.check('notifications', 'выключенный тип «Оценки» не уведомляет', n_grade_off = 0, n_grade_off::text);
+  perform pg_temp.check('notifications', 'балл за занятие: одно уведомление на пару, обновляется',
+    n_score_rows = 1 and n_score_body like '92 баллов%', format('%s строк · %s', n_score_rows, n_score_body));
+  perform pg_temp.check('notifications', '«Оценки за занятия» не зависят от «Оценки (РК/экзамен)»', n_score_with_grades_off = 1,
+    n_score_with_grades_off::text);
+  perform pg_temp.check('notifications', 'отсутствие уведомляет, исправление убирает',
+    n_absent = 1 and n_absent_fixed = 0, format('%s → %s', n_absent, n_absent_fixed));
+  perform pg_temp.check('notifications', 'новое задание — студентам группы', n_assign = 1, n_assign::text);
+  perform pg_temp.check('notifications', 'напоминание о дедлайне — один раз (повторный вызов не дублирует)',
+    n_deadline = 1 and n_deadline_rpc not like 'error:%', format('%s · rpc %s', n_deadline, n_deadline_rpc));
+  perform pg_temp.check('notifications', 'новая сдача — преподавателю задания', n_sub_teacher like 'Новые работы:%',
+    coalesce(n_sub_teacher, 'нет'));
+  perform pg_temp.check('notifications', 'проверенная работа — студенту', n_sub_reviewed like 'Работа проверена:%',
+    coalesce(n_sub_reviewed, 'нет'));
+  perform pg_temp.check('notifications', 'тест: публикация и разбор — студенту',
+    n_test = 1 and n_test_review = 1, format('%s / %s', n_test, n_test_review));
 
   -- ---------------------------------------------------------------------------
   -- Схема целиком (от postgres)

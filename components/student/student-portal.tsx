@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNow } from "@/components/ui/use-now";
+import type { InboxTarget } from "@/lib/data";
 import { AssignmentsTab } from "./assignments-tab";
 import { DeaneryTab } from "./deanery-tab";
 import { GradesTab } from "./grades-tab";
@@ -44,6 +45,15 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
 ];
 
+/** Куда ведёт уведомление (target → вкладка). */
+const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
+  grades: "grades",
+  assignments: "assignments",
+  test: "testing",
+  "test-review": "testing",
+  attendance: "overview",
+};
+
 export function StudentPortal() {
   const now = useNow();
   const session = useTestSession();
@@ -63,7 +73,12 @@ export function StudentPortal() {
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
       <MobileVersionBanner href={STUDENT_MOBILE_HOME} />
-      <StudentHeader />
+      <StudentHeader
+        onNotification={(item) => {
+          const next = NOTIFICATION_TAB[item.target];
+          if (next) switchTab(next);
+        }}
+      />
 
       <div
         ref={tabsRef}

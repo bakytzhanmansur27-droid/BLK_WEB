@@ -1,0 +1,160 @@
+"use client";
+
+import {
+  AlarmClock,
+  Award,
+  ChevronRight,
+  FileCheck2,
+  FileInput,
+  FilePlus2,
+  GraduationCap,
+  Inbox,
+  Info,
+  ListChecks,
+  SearchCheck,
+  Siren,
+  TriangleAlert,
+  UserX,
+  type LucideIcon,
+} from "lucide-react";
+import { useState } from "react";
+import { formatSentAt } from "@/components/notifications/data";
+import { daysAgo, type InboxItem, type InboxKind } from "@/lib/data";
+
+const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
+  grade: GraduationCap,
+  lesson_score: Award,
+  assignment_new: FilePlus2,
+  submission_reviewed: FileCheck2,
+  test_published: ListChecks,
+  test_review: SearchCheck,
+  absent: UserX,
+  deadline: AlarmClock,
+  submission_new: FileInput,
+};
+
+const ACCENT_TILE = "bg-blk-accent/10 text-blk-accent";
+const WARN_TILE = "bg-amber-400/10 text-amber-300";
+
+/** Иконка и цвет плитки; у объявлений — по типу (как в центре оповещений). */
+function look(item: InboxItem): { icon: LucideIcon; tile: string } {
+  if (item.kind === "announcement") {
+    if (item.ref.level === "Срочное")
+      return { icon: Siren, tile: "bg-[#ff5c8a]/10 text-[#ff8fae]" };
+    if (item.ref.level === "Важное")
+      return { icon: TriangleAlert, tile: WARN_TILE };
+    return { icon: Info, tile: "bg-sky-400/10 text-sky-300" };
+  }
+  return {
+    icon: KIND_ICON[item.kind],
+    tile:
+      item.kind === "absent" || item.kind === "deadline"
+        ? WARN_TILE
+        : ACCENT_TILE,
+  };
+}
+
+/**
+ * Лента: «Сегодня» / «Ранее», непрочитанные — с точкой. Клик по объявлению
+ * раскрывает текст, по остальным — onOpen (переход в раздел).
+ */
+export function InboxList({
+  items,
+  now,
+  onOpen,
+  mobile = false,
+}: {
+  items: InboxItem[];
+  now: Date | null;
+  onOpen: (item: InboxItem) => void;
+  /** Мобилка: текст не мельче 14px */
+  mobile?: boolean;
+}) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  if (items.length === 0)
+    return (
+      <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+        <Inbox className="size-8 text-[#3a3a42]" />
+        <p className="text-sm text-blk-muted">Уведомлений пока нет</p>
+      </div>
+    );
+
+  const today = now ? items.filter((i) => daysAgo(i.createdAt, now) === 0) : [];
+  const earlier = items.filter((i) => !today.includes(i));
+  const small = mobile ? "text-sm" : "text-xs";
+
+  function row(item: InboxItem) {
+    const { icon: Icon, tile } = look(item);
+    const isAnnouncement = item.kind === "announcement";
+    const open = expanded === item.id;
+    return (
+      <li key={item.id}>
+        <button
+          type="button"
+          onClick={() => {
+            if (isAnnouncement) setExpanded(open ? null : item.id);
+            onOpen(item);
+          }}
+          aria-expanded={isAnnouncement ? open : undefined}
+          className={`flex w-full gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[#17171b] ${
+            item.readAt ? "" : "bg-blk-accent/[0.04]"
+          }`}
+        >
+          <span
+            className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${tile}`}
+          >
+            <Icon className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-start gap-2">
+              <span
+                className={`min-w-0 flex-1 text-sm ${item.readAt ? "text-[#c9c9cf]" : "font-medium text-blk-text"}`}
+              >
+                {item.title}
+              </span>
+              {!item.readAt && (
+                <span
+                  aria-label="Не прочитано"
+                  className="mt-1.5 size-2 shrink-0 rounded-full bg-blk-accent"
+                />
+              )}
+            </span>
+            {item.body && (
+              <span
+                className={`mt-0.5 block whitespace-pre-line text-blk-muted ${small} ${open ? "" : "line-clamp-2"}`}
+              >
+                {item.body}
+              </span>
+            )}
+            <span
+              className={`mt-1 flex items-center gap-1 text-blk-muted ${small}`}
+            >
+              {formatSentAt(item.createdAt, now)}
+              {!isAnnouncement && <ChevronRight className="ml-auto size-3.5" />}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  }
+
+  const sections: [string, InboxItem[]][] = [
+    ["Сегодня", today],
+    ["Ранее", earlier],
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      {sections.map(([label, list]) =>
+        list.length ? (
+          <section key={label}>
+            <h3 className={`px-3 pb-1 font-medium text-blk-muted ${small}`}>
+              {label}
+            </h3>
+            <ul className="flex flex-col gap-0.5">{list.map(row)}</ul>
+          </section>
+        ) : null,
+      )}
+    </div>
+  );
+}

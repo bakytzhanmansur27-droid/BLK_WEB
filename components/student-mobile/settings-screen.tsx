@@ -15,12 +15,13 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { fieldClass, primaryButtonClass } from "@/components/ui/modal";
 import { useSignOut } from "@/components/ui/use-sign-out";
+import { NotifySwitches } from "@/components/notifications-center/notify-switches";
 import {
   APP_VERSION,
-  NOTIFY_KINDS,
-  NOTIFY_LABEL,
+  STUDENT_NOTIFY_KINDS,
   SUPPORT_EMAIL,
   type AppSettings,
+  type NotifyKind,
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { useMyProfile } from "./my-profile";
@@ -46,40 +47,6 @@ function Group({
         {children}
       </div>
     </section>
-  );
-}
-
-function Switch({
-  checked,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  label: string;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between px-4 py-3 text-sm"
-    >
-      {label}
-      <span
-        className={`relative h-6 w-10 rounded-full transition-colors ${
-          checked ? "bg-blk-accent" : "bg-[#26262c]"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${
-            checked ? "left-[18px]" : "left-0.5"
-          }`}
-        />
-      </span>
-    </button>
   );
 }
 
@@ -153,14 +120,14 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
  * устройствах); в демо-режиме — в браузере.
  */
 /**
- * Настройки мобилки. Преподавателю (/m/teacher) — без уведомлений студента
- * (notifications=false) и с email из его записи (в демо профиль общий).
+ * Настройки мобилки. Преподавателю (/m/teacher) — его типы уведомлений
+ * (notifyKinds) и email из его записи (в демо профиль общий).
  */
 export function SettingsScreen({
-  notifications = true,
+  notifyKinds = STUDENT_NOTIFY_KINDS,
   email,
 }: {
-  notifications?: boolean;
+  notifyKinds?: NotifyKind[];
   email?: string;
 } = {}) {
   const { profile, settings, update } = useMyProfile();
@@ -212,23 +179,9 @@ export function SettingsScreen({
         </button>
       </Group>
 
-      {notifications && (
-        <Group icon={Bell} title="Уведомления">
-          {NOTIFY_KINDS.map((kind) => (
-            <Switch
-              key={kind}
-              label={NOTIFY_LABEL[kind]}
-              checked={settings.notify[kind]}
-              onChange={(v) =>
-                void save({
-                  ...settings,
-                  notify: { ...settings.notify, [kind]: v },
-                })
-              }
-            />
-          ))}
-        </Group>
-      )}
+      <Group icon={Bell} title="Уведомления">
+        <NotifySwitches kinds={notifyKinds} />
+      </Group>
 
       <Group icon={Languages} title="Язык">
         <div role="radiogroup" aria-label="Язык">

@@ -56,10 +56,11 @@ function readStorage(): Database | null {
     const parsed = JSON.parse(raw) as Database;
     // Несовместимая версия схемы — начинаем с чистого seed
     if (parsed?.version !== DATA_VERSION) return null;
-    // Сохранено до настроек учреждения — значения по умолчанию
+    // Сохранено до настроек учреждения / ленты уведомлений — значения по умолчанию
     return {
       ...parsed,
       institution: { ...DEFAULT_INSTITUTION, ...parsed.institution },
+      inbox: parsed.inbox ?? [],
     };
   } catch {
     return null;

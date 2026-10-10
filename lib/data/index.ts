@@ -15,6 +15,7 @@ export * from "./files";
 export * from "./import";
 export * from "./attendance";
 export * from "./profile";
+export * from "./inbox";
 export * from "./institution";
 export * from "./analytics";
 export {

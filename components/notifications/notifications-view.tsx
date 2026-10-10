@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Check,
   CheckCheck,
   Clock,
   Inbox,
@@ -20,7 +19,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field, fieldClass, primaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
-import { DataError } from "@/lib/data";
+import { DataError, type AnnouncementStats } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import {
   formatSentAt,
@@ -28,7 +27,6 @@ import {
   RECIPIENT_OPTIONS,
   recipientCount,
   recipientLabel,
-  type Notification,
   type NotificationType,
   type Recipient,
 } from "./data";
@@ -80,16 +78,21 @@ function formatCount(n: number) {
   return n.toLocaleString("ru-RU");
 }
 
-function StatusBadge({ status }: { status: Notification["status"] }) {
-  return status === "Доставлено" ? (
-    <span className="flex items-center gap-1 text-xs text-emerald-300">
+/** Сколько получили в ленту (у кого есть аккаунт) и прочитали — announcement_stats(). */
+function ReadStats({ stat }: { stat: AnnouncementStats[string] | undefined }) {
+  if (!stat)
+    return (
+      <span className="text-xs text-blk-muted">
+        Получателей с аккаунтом нет
+      </span>
+    );
+  const all = stat.read === stat.recipients;
+  return (
+    <span
+      className={`flex items-center gap-1 text-xs tabular-nums ${all ? "text-emerald-300" : "text-[#c9c9cf]"}`}
+    >
       <CheckCheck className="size-3.5" />
-      Доставлено
-    </span>
-  ) : (
-    <span className="flex items-center gap-1 text-xs text-[#c9c9cf]">
-      <Check className="size-3.5" />
-      Отправлено
+      Прочитали {formatCount(stat.read)} из {formatCount(stat.recipients)}
     </span>
   );
 }
@@ -105,6 +108,19 @@ export function NotificationsView() {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<NotificationType | "all">("all");
   const [freshId, setFreshId] = useState<string | null>(null);
+  const [stats, setStats] = useState<AnnouncementStats>({});
+
+  // Прочтения меняются у получателей — перечитываем при каждом обновлении истории
+  useEffect(() => {
+    let active = true;
+    api.getAnnouncementStats().then(
+      (next) => active && setStats(next),
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, history]);
 
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
@@ -165,10 +181,6 @@ export function NotificationsView() {
       description: `«${title}» · ${recipientLabel(payload.recipient)} (${formatCount(recipientCount(db, payload.recipient))})`,
     });
 
-    // Подтверждение доставки от провайдера рассылок (имитация)
-    later(() => {
-      api.markNotificationDelivered(id).catch(() => {});
-    }, 3000);
     later(() => setFreshId((cur) => (cur === id ? null : cur)), 2500);
   }
 
@@ -408,7 +420,7 @@ export function NotificationsView() {
                           {formatSentAt(n.createdAt, now)}
                         </span>
                         <span className="ml-auto">
-                          <StatusBadge status={n.status} />
+                          <ReadStats stat={stats[n.id]} />
                         </span>
                       </div>
                     </div>

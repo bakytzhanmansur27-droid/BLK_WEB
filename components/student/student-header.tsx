@@ -6,7 +6,8 @@ import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
-import { maxGpa } from "@/lib/data";
+import { NotificationBell } from "@/components/notifications-center/notification-bell";
+import { maxGpa, type InboxItem } from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { Modal } from "@/components/ui/modal";
 import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
@@ -104,7 +105,12 @@ export function IdCard({ large = false }: { large?: boolean }) {
   );
 }
 
-export function StudentHeader() {
+export function StudentHeader({
+  onNotification,
+}: {
+  /** Клик по уведомлению — открыть раздел кабинета */
+  onNotification: (item: InboxItem) => void;
+}) {
   const { student, program, gpa, standing } = useCurrentStudent();
   const [idOpen, setIdOpen] = useState(false);
   const { signOut, pending: signingOut } = useSignOut();
@@ -129,6 +135,7 @@ export function StudentHeader() {
             <span className="text-blk-muted">{program}</span>
           </div>
         </div>
+        <NotificationBell role="student" onOpen={onNotification} />
         <button
           type="button"
           onClick={signOut}

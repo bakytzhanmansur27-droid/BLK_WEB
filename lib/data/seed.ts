@@ -1,5 +1,7 @@
 import { addDays, isoDate, parseIsoDate } from "./calendar";
+import { seedInbox } from "./inbox";
 import { DEFAULT_INSTITUTION } from "./institution";
+import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import {
   buildDemoTests,
   demoAssignments,
@@ -701,7 +703,7 @@ export function createSeed(): Database {
       .filter((s) => s.group === group && s.status === "Активен")
       .map((s) => s.id),
   );
-  return {
+  const db: Omit<Database, "inbox"> = {
     version: DATA_VERSION,
     institution: DEFAULT_INSTITUTION,
     students,
@@ -723,5 +725,9 @@ export function createSeed(): Database {
     testKeys: tests.keys,
     testResults: tests.results,
     deanRequests: demoDeanRequests,
+  };
+  return {
+    ...db,
+    inbox: seedInbox(db, CURRENT_STUDENT_ID, CURRENT_TEACHER_ID),
   };
 }

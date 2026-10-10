@@ -19,7 +19,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { RUN_TEST_HASH } from "@/lib/blink/ai";
-import { formatClock, type QrMarkResult } from "@/lib/data";
+import { formatClock, type InboxItem, type QrMarkResult } from "@/lib/data";
+import {
+  MobileBellButton,
+  NotificationsScreen,
+} from "@/components/notifications-center/mobile";
+import { useInbox } from "@/components/notifications-center/use-inbox";
 import { Avatar } from "@/components/ui/avatar";
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useNow } from "@/components/ui/use-now";
@@ -64,6 +69,7 @@ type Screen =
   | "gpa"
   | "subject"
   | "test"
+  | "notifications"
   | ProfileSection;
 
 /** Экраны, которые открываются ссылкой /m/student#… (кнопки ответов Blink). */
@@ -95,6 +101,7 @@ const TITLES: Record<Screen, string> = {
   gpa: "Калькулятор GPA",
   subject: "Предмет",
   test: "Разбор теста",
+  notifications: "Уведомления",
   edit: "Редактировать профиль",
   settings: "Настройки",
 };
@@ -107,6 +114,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   settings: "profile",
   schedule: "home",
   test: "home",
+  notifications: "home",
 };
 
 export function MobileStudentApp() {
@@ -125,6 +133,7 @@ function MobileShell() {
   const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const session = useTestSession();
+  const inbox = useInbox("student");
   // null — экран ещё не выбирали: из адреса (/m/student#grades), иначе главная
   const [picked, setScreen] = useState<Screen | null>(null);
   const hashScreen = useHashScreen();
@@ -195,6 +204,35 @@ function MobileShell() {
       window.history.replaceState(null, "", window.location.pathname);
   }, [runHandled]);
 
+  /** Уведомление → раздел: оценки предмета, учёба, тест, разбор, профиль. */
+  function openNotification(item: InboxItem) {
+    switch (item.target) {
+      case "grades": {
+        const result = results.find((r) => r.subjectId === item.ref.subjectId);
+        if (result) {
+          setSubjectId(result.subjectId);
+          go("subject");
+        } else go("grades");
+        break;
+      }
+      case "assignments":
+        go("study");
+        break;
+      case "test-review":
+        go(
+          session.test?.id === item.ref.testId && session.status === "finished"
+            ? "test"
+            : "home",
+        );
+        break;
+      case "attendance":
+        go("profile");
+        break;
+      default:
+        go("home");
+    }
+  }
+
   function openTest() {
     if (!session.test) return;
     if (session.status === "finished") {
@@ -229,6 +267,10 @@ function MobileShell() {
               </span>
             </div>
           </div>
+          <MobileBellButton
+            unread={inbox.unread}
+            onClick={() => go("notifications")}
+          />
           <button
             type="button"
             onClick={() => go("grades")}
@@ -300,6 +342,13 @@ function MobileShell() {
         </div>
         <div hidden={screen !== "test"}>
           <TestReviewScreen session={session} />
+        </div>
+        <div hidden={screen !== "notifications"}>
+          <NotificationsScreen
+            inbox={inbox}
+            now={now}
+            onOpen={openNotification}
+          />
         </div>
         <div hidden={screen !== "schedule"}>
           <ScheduleScreen now={now} />

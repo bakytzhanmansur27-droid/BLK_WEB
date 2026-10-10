@@ -63,6 +63,7 @@ import {
   nextTeacherId,
   teacherSubjectsByGroup,
 } from "./selectors";
+import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";
 import { requestCode, requestNumber } from "./supabase-map";
@@ -83,6 +84,7 @@ import type {
   LessonInput,
   Material,
   MaterialCategory,
+  AnnouncementStats,
   Notification,
   NotificationInput,
   ReviewInput,
@@ -265,9 +267,16 @@ export type DataApi = {
   /** Студент: отметиться запасным кодом с экрана преподавателя. Ошибки — QR_CODE_ERRORS. */
   markAttendanceByCode: (code: string) => Promise<QrMarkResult>;
 
-  // Оповещения
+  // Оповещения. Админ — кому угодно, преподаватель — только своим группам (RLS).
   sendNotification: (input: NotificationInput) => Promise<Notification>;
-  markNotificationDelivered: (id: string) => Promise<void>;
+  /** Сколько получили и прочитали: админ — все объявления, преподаватель — свои. */
+  getAnnouncementStats: () => Promise<AnnouncementStats>;
+
+  // Центр уведомлений (lib/data/inbox.ts). Уведомления создаёт база.
+  /** Отметить свои прочитанными; null — все. */
+  markInboxRead: (ids: string[] | null) => Promise<void>;
+  /** Напоминания о дедлайнах (notify_deadlines; обычно — pg_cron раз в час). */
+  checkDeadlines: () => Promise<void>;
 
   // Материалы и задания (файлы — в Storage)
   uploadMaterial: (
@@ -703,7 +712,20 @@ function readLocalProfile(d: Database): MyProfile {
 
 export function createDataApi(store: DataStore): DataApi {
   const db = store.getSnapshot;
-  const update = store.update;
+  // Каждая запись — как триггеры базы: уведомления демо-пользователям
+  const update = (fn: (d: Database) => Database) =>
+    store.update((before) => {
+      const after = fn(before);
+      return {
+        ...after,
+        inbox: demoInbox(before, after, {
+          settings: readLocalProfile(after).settings,
+          now: new Date(),
+          studentId: CURRENT_STUDENT_ID,
+          teacherId: CURRENT_TEACHER_ID,
+        }),
+      };
+    });
   // Файлы, загруженные в этой вкладке (демо-данные хранят только метаданные)
   const localFiles = new Map<string, string>();
   /** Лента «Последние действия»: в базе её пишет audit_log, здесь — сами */
@@ -1702,13 +1724,32 @@ export function createDataApi(store: DataStore): DataApi {
       }));
       return notification;
     },
-    async markNotificationDelivered(id) {
+    async getAnnouncementStats() {
+      const stats: AnnouncementStats = {};
+      for (const i of db().inbox) {
+        if (!i.notificationId) continue;
+        const s = (stats[i.notificationId] ??= { recipients: 0, read: 0 });
+        s.recipients++;
+        if (i.readAt) s.read++;
+      }
+      return stats;
+    },
+
+    async markInboxRead(ids) {
+      const at = now();
       update((d) => ({
         ...d,
-        notifications: d.notifications.map((n) =>
-          n.id === id ? { ...n, status: "Доставлено" } : n,
+        inbox: d.inbox.map((i) =>
+          !i.readAt && (ids === null || ids.includes(i.id))
+            ? { ...i, readAt: at }
+            : i,
         ),
       }));
+    },
+
+    async checkDeadlines() {
+      // Напоминания добавляет обёртка update() (demoInbox)
+      update((d) => ({ ...d }));
     },
 
     async uploadMaterial(
