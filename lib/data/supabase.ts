@@ -44,7 +44,7 @@ import { BRANDING_BUCKET } from "./institution";
 import { CURRENT_SEMESTER } from "./grading";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
-import type { ImportReport, InviteResult } from "./import";
+import type { GroupImportReport, ImportReport, InviteResult } from "./import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
 import {
   COLUMNS,
@@ -1288,16 +1288,26 @@ export function createSupabaseData(
       await refresh(["teachers"]);
     },
 
-    async importPeople(kind, rows) {
+    async importPeople(kind, rows, groups) {
       const report = await postAdmin<ImportReport>("/api/admin/import", {
         kind,
         rows,
+        groups,
       });
       await refresh(
         kind === "teachers"
           ? ["teachers", "teacherPrivate", "teacherSubjects"]
-          : ["students", "studentPrivate"],
+          : ["groups", "students", "studentPrivate"],
       );
+      return report;
+    },
+
+    async importGroups(rows) {
+      const report = await postAdmin<GroupImportReport>(
+        "/api/admin/import-groups",
+        { rows },
+      );
+      await refresh(["groups"]);
       return report;
     },
 

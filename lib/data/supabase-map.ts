@@ -12,7 +12,7 @@ import {
 } from "./institution";
 import { compareGroupCodes } from "./groups";
 import { DATA_VERSION } from "./seed";
-import { peopleLabel } from "./selectors";
+import { importActivityText, peopleLabel } from "./selectors";
 import type {
   ActivityEntry,
   Assignment,
@@ -774,11 +774,18 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
     }
   }
   if (r.action === "IMPORT") {
-    if (r.table_name !== "students" && r.table_name !== "teachers") return null;
-    const skipped = Number(row.skipped) || 0;
-    return `Импорт из Excel: добавлено ${peopleLabel(r.table_name, Number(row.added) || 0)}${
-      skipped ? `, пропущено ${skipped}` : ""
-    }`;
+    if (
+      r.table_name !== "students" &&
+      r.table_name !== "teachers" &&
+      r.table_name !== "groups"
+    )
+      return null;
+    return importActivityText(
+      r.table_name,
+      Number(row.added) || 0,
+      Number(row.skipped) || 0,
+      Array.isArray(row.groups) ? row.groups.length : 0,
+    );
   }
   if (r.action === "EXPORT") {
     const count = Number(row.count) || 0;

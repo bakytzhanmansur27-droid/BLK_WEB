@@ -662,8 +662,11 @@ export function groupCurriculum(db: Database, groupId: string) {
     );
 }
 
-/** «3 студента», «5 преподавателей» — для журнала и тостов. */
-export function peopleLabel(list: "students" | "teachers", n: number) {
+/** «3 студента», «5 преподавателей», «2 группы» — для журнала и тостов. */
+export function peopleLabel(
+  list: "students" | "teachers" | "groups",
+  n: number,
+) {
   const m10 = n % 10;
   const m100 = n % 100;
   const form =
@@ -672,11 +675,30 @@ export function peopleLabel(list: "students" | "teachers", n: number) {
       : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)
         ? 1
         : 2;
-  const words =
-    list === "students"
-      ? ["студент", "студента", "студентов"]
-      : ["преподаватель", "преподавателя", "преподавателей"];
+  const words = {
+    students: ["студент", "студента", "студентов"],
+    teachers: ["преподаватель", "преподавателя", "преподавателей"],
+    groups: ["группа", "группы", "групп"],
+  }[list];
   return `${n} ${words[form]}`;
+}
+
+/**
+ * Итог импорта в ленте «Последние действия» — одинаково в демо и из
+ * audit_log (IMPORT). `groups` — сколько групп создал импорт студентов.
+ */
+export function importActivityText(
+  table: "students" | "teachers" | "groups",
+  added: number,
+  skipped: number,
+  groups = 0,
+) {
+  const tail = skipped ? `, пропущено ${skipped}` : "";
+  if (table === "groups")
+    return `Импорт групп из Excel: добавлено ${peopleLabel("groups", added)}${tail}`;
+  return `Импорт из Excel: добавлено ${peopleLabel(table, added)}${
+    groups ? `, новых групп: ${groups}` : ""
+  }${tail}`;
 }
 
 /**

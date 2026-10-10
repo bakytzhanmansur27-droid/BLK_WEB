@@ -5,11 +5,12 @@ import {
   CircleX,
   Download,
   FileSpreadsheet,
+  FolderPlus,
   LoaderCircle,
   MailCheck,
   MailWarning,
 } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   Modal,
@@ -18,13 +19,19 @@ import {
 } from "@/components/ui/modal";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import {
+  COURSES,
+  groupsToCreate,
   inviteText,
   peopleLabel,
   PREVIEW_COLUMNS,
+  studentImportPlan,
   validateImport,
   type ImportKind,
   type ImportReport,
+  type NewGroup,
+  type NewGroupOptions,
   type RawRow,
+  type ValidatedRow,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { downloadErrors } from "./templates";
@@ -32,7 +39,7 @@ import { downloadErrors } from "./templates";
 type Filter = "all" | "errors";
 
 /** «1 строку», «3 строки», «25 строк». */
-function rowsLabel(n: number) {
+export function rowsLabel(n: number) {
   const m10 = n % 10;
   const m100 = n % 100;
   if (m10 === 1 && m100 !== 11) return `${n} строку`;
@@ -42,7 +49,8 @@ function rowsLabel(n: number) {
 
 /**
  * Импорт из файла: предпросмотр с проверкой каждой строки → запись и
- * приглашения → отчёт (добавлено / пропущено / причины).
+ * приглашения → отчёт (добавлено / пропущено / причины). Студенты: группы,
+ * которых нет в системе, создаются вместе с ними (блок «Новые группы»).
  */
 export function ImportModal({
   kind,
@@ -57,28 +65,36 @@ export function ImportModal({
 }) {
   const db = useDatabase();
   const api = useDataApi();
-  const [filter, setFilter] = useState<Filter>("all");
   const [importing, setImporting] = useState(false);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [createGroups, setCreateGroups] = useState(true);
+  const [courses, setCourses] = useState<Record<string, number>>({});
+  const groupOptions: NewGroupOptions = { create: createGroups, courses };
 
   // Проверка по текущим данным; сервер повторит её перед записью
-  const checked = report ? [] : validateImport(db, kind, rows);
+  const plan =
+    !report && kind === "students"
+      ? studentImportPlan(db, rows, groupOptions)
+      : null;
+  const checked = report ? [] : (plan?.rows ?? validateImport(db, kind, rows));
   const ready = checked.filter((r) => r.input).length;
-  const withErrors = checked.length - ready;
-  const visible =
-    filter === "errors" ? checked.filter((r) => r.errors.length) : checked;
-  const columns = PREVIEW_COLUMNS[kind];
+  const creating = plan && createGroups ? groupsToCreate(plan) : [];
   const who = kind === "students" ? "студентов" : "преподавателей";
 
   async function runImport() {
     setImporting(true);
     try {
-      const result = await api.importPeople(kind, rows);
+      const result = await api.importPeople(
+        kind,
+        rows,
+        kind === "students" ? groupOptions : undefined,
+      );
       setReport(result);
+      const groups = result.groups?.length ?? 0;
       toast.success("Импорт завершён", {
         description: `Добавлено ${peopleLabel(kind, result.added.length)}${
-          result.skipped.length ? `, пропущено ${result.skipped.length}` : ""
-        }`,
+          groups ? `, новых групп: ${groups}` : ""
+        }${result.skipped.length ? `, пропущено ${result.skipped.length}` : ""}`,
       });
     } catch (e) {
       toastDataError(e, "Импорт не выполнен");
@@ -98,130 +114,29 @@ export function ImportModal({
         <ImportResult report={report} onClose={onClose} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
-              <span className="truncate">{fileName}</span>
-              <span className="text-blk-muted">· строк: {checked.length}</span>
-            </div>
-            <div className="flex gap-1.5 text-xs">
-              {(
-                [
-                  ["all", `Все ${checked.length}`],
-                  ["errors", `С ошибками ${withErrors}`],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={filter === id}
-                  onClick={() => setFilter(id)}
-                  className={`rounded-full border px-3 py-1.5 transition-colors ${
-                    filter === id
-                      ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                      : "border-blk-border text-[#c9c9cf] hover:text-blk-text"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
-            <span className="flex items-center gap-1.5 text-emerald-300">
-              <CircleCheck className="size-4" />
-              Готовы к импорту: {ready}
-            </span>
-            <span
-              className={`flex items-center gap-1.5 ${withErrors ? "text-[#ff8fae]" : "text-blk-muted"}`}
-            >
-              <CircleX className="size-4" />С ошибками: {withErrors} — будут
-              пропущены
-            </span>
-          </div>
-
-          <div className="mx-6 mt-3 max-h-[46vh] overflow-auto rounded-xl border border-blk-border">
-            <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-blk-card">
-                <tr className="border-b border-blk-border text-blk-muted">
-                  <th className="py-2.5 pr-3 pl-3.5 font-medium">Строка</th>
-                  {columns.map((c) => (
-                    <th key={c} className="py-2.5 pr-3 font-medium">
-                      {c}
-                    </th>
-                  ))}
-                  <th className="py-2.5 pr-3.5 font-medium">Проверка</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((r) => {
-                  const bad = r.errors.length > 0;
-                  return (
-                    <Fragment key={r.row}>
-                      <tr
-                        className={`align-top ${
-                          bad
-                            ? "bg-[#ff5c8a]/[0.06]"
-                            : "border-b border-blk-border/70 last:border-0"
-                        }`}
-                      >
-                        <td className="py-2 pr-3 pl-3.5 text-blk-muted tabular-nums">
-                          {r.row}
-                        </td>
-                        {columns.map((c) => (
-                          <td
-                            key={c}
-                            className="max-w-[180px] truncate py-2 pr-3 text-[#e4e4e9]"
-                            title={r.values[c]}
-                          >
-                            {r.values[c] || (
-                              <span className="text-[#5c5c66]">—</span>
-                            )}
-                          </td>
-                        ))}
-                        <td className="py-2 pr-3.5 whitespace-nowrap">
-                          {bad ? (
-                            <span className="flex items-center gap-1 text-[#ff8fae]">
-                              <CircleX className="size-3.5" />
-                              Ошибок: {r.errors.length}
-                            </span>
-                          ) : (
-                            <span className="flex items-center gap-1 text-emerald-300">
-                              <CircleCheck className="size-3.5" />
-                              OK
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                      {bad && (
-                        // Причины — на всю ширину под строкой, чтобы не прятались за прокруткой
-                        <tr className="border-b border-blk-border/70 bg-[#ff5c8a]/[0.06] last:border-0">
-                          <td />
-                          <td
-                            colSpan={columns.length + 1}
-                            className="pt-0 pr-3.5 pb-2.5 text-[#ff8fae]"
-                          >
-                            {r.errors.join(" · ")}
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-                {visible.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={columns.length + 2}
-                      className="py-10 text-center text-blk-muted"
-                    >
-                      Ошибок нет — все строки готовы к импорту
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <RowsPreview
+            fileName={fileName}
+            checked={checked}
+            columns={PREVIEW_COLUMNS[kind]}
+          >
+            {plan && plan.newGroups.length > 0 && (
+              <NewGroupsBlock
+                groups={plan.newGroups}
+                creating={creating.length}
+                enabled={createGroups}
+                onEnabledChange={setCreateGroups}
+                courses={courses}
+                onCourseChange={(key, course) =>
+                  setCourses((c) => {
+                    const next = { ...c };
+                    if (course === null) delete next[key];
+                    else next[key] = course;
+                    return next;
+                  })
+                }
+              />
+            )}
+          </RowsPreview>
 
           <p className="mx-6 mt-3 text-xs text-blk-muted">
             Каждому добавленному придёт письмо-приглашение: ссылка, чтобы задать
@@ -246,12 +161,296 @@ export function ImportModal({
               {importing && <LoaderCircle className="size-4 animate-spin" />}
               {importing
                 ? "Импорт и рассылка приглашений…"
-                : `Импортировать ${rowsLabel(ready)}`}
+                : creating.length
+                  ? `Создать ${peopleLabel("groups", creating.length)} и импортировать ${rowsLabel(ready)}`
+                  : `Импортировать ${rowsLabel(ready)}`}
             </button>
           </div>
         </>
       )}
     </Modal>
+  );
+}
+
+/**
+ * Группы из файла, которых нет в системе: код, курс (из колонки «Курс»
+ * или выбор здесь), сколько студентов попадёт. Выключено — строки с ними
+ * пропускаются.
+ */
+function NewGroupsBlock({
+  groups,
+  creating,
+  enabled,
+  onEnabledChange,
+  courses,
+  onCourseChange,
+}: {
+  groups: NewGroup[];
+  creating: number;
+  enabled: boolean;
+  onEnabledChange: (v: boolean) => void;
+  courses: Record<string, number>;
+  onCourseChange: (key: string, course: number | null) => void;
+}) {
+  const needCourse = groups.filter(
+    (g) => !g.fromFile && g.fileCourses.length === 0,
+  );
+  const missing = needCourse.filter((g) => courses[g.key] === undefined);
+  const smallSelect =
+    "rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs text-blk-text outline-none focus:border-blk-accent/60 disabled:opacity-50";
+
+  return (
+    <section className="mx-6 mt-3 rounded-xl border border-blk-accent/30 bg-blk-accent/[0.05] px-3.5 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span className="flex items-center gap-1.5 font-medium text-blk-text">
+          <FolderPlus className="size-4 text-blk-accent" />
+          Будут созданы новые группы: {creating}
+        </span>
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#e4e4e9]">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => onEnabledChange(e.target.checked)}
+            className="size-4 accent-[var(--color-blk-accent)]"
+          />
+          Создать группы, которых нет в системе
+        </label>
+      </div>
+
+      {enabled ? (
+        <>
+          <ul className="mt-2.5 flex max-h-40 flex-wrap gap-2 overflow-auto">
+            {groups.map((g) => (
+              <li
+                key={g.key}
+                className={`flex items-center gap-2 rounded-lg border bg-[#17171b] px-2.5 py-1.5 text-xs ${
+                  g.fileCourses.length > 1
+                    ? "border-[#ff5c8a]/40"
+                    : "border-blk-border"
+                }`}
+              >
+                <span className="font-medium text-blk-text">{g.id}</span>
+                {g.fileCourses.length > 1 ? (
+                  <span className="text-[#ff8fae]">
+                    разные курсы: {g.fileCourses.join(", ")}
+                  </span>
+                ) : g.fromFile ? (
+                  <span className="text-blk-muted">{g.course} курс</span>
+                ) : (
+                  <select
+                    aria-label={`Курс группы ${g.id}`}
+                    value={courses[g.key] ?? ""}
+                    onChange={(e) =>
+                      onCourseChange(
+                        g.key,
+                        e.target.value ? Number(e.target.value) : null,
+                      )
+                    }
+                    className={smallSelect}
+                  >
+                    <option value="">курс?</option>
+                    {COURSES.map((c) => (
+                      <option key={c} value={c}>
+                        {c} курс
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <span className="text-blk-muted">
+                  · {peopleLabel("students", g.students)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {needCourse.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+              <span
+                className={missing.length ? "text-amber-300" : "text-blk-muted"}
+              >
+                {missing.length
+                  ? `В файле не указан курс для ${peopleLabel("groups", missing.length)} — выберите его`
+                  : "Курс выбран для всех групп без курса в файле"}
+              </span>
+              <select
+                aria-label="Курс для всех групп без курса"
+                value=""
+                onChange={(e) => {
+                  const course = Number(e.target.value);
+                  if (course)
+                    for (const g of needCourse) onCourseChange(g.key, course);
+                }}
+                className={smallSelect}
+              >
+                <option value="">Всем без курса…</option>
+                {COURSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c} курс
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-2 text-xs text-blk-muted">
+          Нет в системе: {groups.map((g) => g.id).join(", ")}. Строки с этими
+          группами будут пропущены.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Предпросмотр строк файла: фильтр «Все / С ошибками», сводка, таблица с
+ * причинами под строкой. `children` — блок между сводкой и таблицей.
+ */
+export function RowsPreview({
+  fileName,
+  checked,
+  columns,
+  children,
+}: {
+  fileName: string;
+  checked: ValidatedRow<unknown>[];
+  columns: string[];
+  children?: ReactNode;
+}) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const ready = checked.filter((r) => r.input).length;
+  const withErrors = checked.length - ready;
+  const visible =
+    filter === "errors" ? checked.filter((r) => r.errors.length) : checked;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
+          <span className="truncate">{fileName}</span>
+          <span className="text-blk-muted">· строк: {checked.length}</span>
+        </div>
+        <div className="flex gap-1.5 text-xs">
+          {(
+            [
+              ["all", `Все ${checked.length}`],
+              ["errors", `С ошибками ${withErrors}`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+              className={`rounded-full border px-3 py-1.5 transition-colors ${
+                filter === id
+                  ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
+                  : "border-blk-border text-[#c9c9cf] hover:text-blk-text"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+        <span className="flex items-center gap-1.5 text-emerald-300">
+          <CircleCheck className="size-4" />
+          Готовы к импорту: {ready}
+        </span>
+        <span
+          className={`flex items-center gap-1.5 ${withErrors ? "text-[#ff8fae]" : "text-blk-muted"}`}
+        >
+          <CircleX className="size-4" />С ошибками: {withErrors} — будут
+          пропущены
+        </span>
+      </div>
+
+      {children}
+
+      <div className="mx-6 mt-3 max-h-[46vh] overflow-auto rounded-xl border border-blk-border">
+        <table className="w-full min-w-[760px] text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-blk-card">
+            <tr className="border-b border-blk-border text-blk-muted">
+              <th className="py-2.5 pr-3 pl-3.5 font-medium">Строка</th>
+              {columns.map((c) => (
+                <th key={c} className="py-2.5 pr-3 font-medium">
+                  {c}
+                </th>
+              ))}
+              <th className="py-2.5 pr-3.5 font-medium">Проверка</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => {
+              const bad = r.errors.length > 0;
+              return (
+                <Fragment key={r.row}>
+                  <tr
+                    className={`align-top ${
+                      bad
+                        ? "bg-[#ff5c8a]/[0.06]"
+                        : "border-b border-blk-border/70 last:border-0"
+                    }`}
+                  >
+                    <td className="py-2 pr-3 pl-3.5 text-blk-muted tabular-nums">
+                      {r.row}
+                    </td>
+                    {columns.map((c) => (
+                      <td
+                        key={c}
+                        className="max-w-[180px] truncate py-2 pr-3 text-[#e4e4e9]"
+                        title={r.values[c]}
+                      >
+                        {r.values[c] || (
+                          <span className="text-[#5c5c66]">—</span>
+                        )}
+                      </td>
+                    ))}
+                    <td className="py-2 pr-3.5 whitespace-nowrap">
+                      {bad ? (
+                        <span className="flex items-center gap-1 text-[#ff8fae]">
+                          <CircleX className="size-3.5" />
+                          Ошибок: {r.errors.length}
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-emerald-300">
+                          <CircleCheck className="size-3.5" />
+                          OK
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                  {bad && (
+                    // Причины — на всю ширину под строкой, чтобы не прятались за прокруткой
+                    <tr className="border-b border-blk-border/70 bg-[#ff5c8a]/[0.06] last:border-0">
+                      <td />
+                      <td
+                        colSpan={columns.length + 1}
+                        className="pt-0 pr-3.5 pb-2.5 text-[#ff8fae]"
+                      >
+                        {r.errors.join(" · ")}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+            {visible.length === 0 && (
+              <tr>
+                <td
+                  colSpan={columns.length + 2}
+                  className="py-10 text-center text-blk-muted"
+                >
+                  Ошибок нет — все строки готовы к импорту
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -264,6 +463,7 @@ function ImportResult({
 }) {
   const failedInvites = report.added.filter((a) => a.invite.status === "error");
   const hasErrors = report.skipped.length > 0 || failedInvites.length > 0;
+  const groups = report.groups ?? [];
 
   return (
     <>
@@ -288,6 +488,16 @@ function ImportResult({
           tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
         />
       </div>
+
+      {groups.length > 0 && (
+        <div className="mx-6 mt-3 flex items-start gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+          <FolderPlus className="mt-0.5 size-4 shrink-0 text-blk-accent" />
+          <span>
+            Созданы группы ({groups.length}):{" "}
+            <span className="text-blk-muted">{groups.join(", ")}</span>
+          </span>
+        </div>
+      )}
 
       <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
         {report.added.length > 0 && (
@@ -330,29 +540,13 @@ function ImportResult({
         )}
 
         {report.skipped.length > 0 && (
-          <section>
-            <h3 className="mb-2 text-xs font-medium text-blk-muted">
-              Пропущены
-            </h3>
-            <ul className="flex flex-col gap-1.5">
-              {report.skipped.map((s) => (
-                <li
-                  key={s.row}
-                  className="rounded-xl border border-[#ff5c8a]/25 bg-[#ff5c8a]/[0.06] px-3.5 py-2.5 text-sm"
-                >
-                  <div className="truncate">
-                    <span className="text-blk-muted tabular-nums">
-                      Строка {s.row}:
-                    </span>{" "}
-                    {s.name || s.email || "без имени"}
-                  </div>
-                  <div className="text-xs text-[#ff8fae]">
-                    {s.reasons.join(" · ")}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <SkippedList
+            items={report.skipped.map((s) => ({
+              row: s.row,
+              title: s.name || s.email || "без имени",
+              reasons: s.reasons,
+            }))}
+          />
         )}
       </div>
 
@@ -375,7 +569,38 @@ function ImportResult({
   );
 }
 
-function Stat({
+/** Пропущенные строки отчёта: номер строки файла, кто/что и причины. */
+export function SkippedList({
+  items,
+}: {
+  items: { row: number; title: string; reasons: string[] }[];
+}) {
+  return (
+    <section>
+      <h3 className="mb-2 text-xs font-medium text-blk-muted">Пропущены</h3>
+      <ul className="flex flex-col gap-1.5">
+        {items.map((s) => (
+          <li
+            key={s.row}
+            className="rounded-xl border border-[#ff5c8a]/25 bg-[#ff5c8a]/[0.06] px-3.5 py-2.5 text-sm"
+          >
+            <div className="truncate">
+              <span className="text-blk-muted tabular-nums">
+                Строка {s.row}:
+              </span>{" "}
+              {s.title}
+            </div>
+            <div className="text-xs text-[#ff8fae]">
+              {s.reasons.join(" · ")}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Stat({
   label,
   value,
   tone,

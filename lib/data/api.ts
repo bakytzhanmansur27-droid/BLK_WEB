@@ -45,15 +45,22 @@ import {
   type MyProfile,
 } from "./profile";
 import {
-  validateImport,
+  groupsToCreate,
+  studentImportPlan,
+  validateGroups,
+  validateTeachers,
+  type GroupImportReport,
   type ImportKind,
   type ImportReport,
   type InviteResult,
+  type NewGroupOptions,
   type RawRow,
   type StudentImport,
   type TeacherImport,
+  type ValidatedRow,
 } from "./import";
 import {
+  importActivityText,
   lessonConflictDetails,
   materialSubject,
   peopleLabel,
@@ -192,8 +199,19 @@ export type DataApi = {
   /**
    * Импорт из Excel/CSV: проверка, запись, приглашения добавленным.
    * В Supabase всё делает сервер (/api/admin/import, секретный ключ).
+   * Студенты: группы, которых нет в системе, создаются вместе со
+   * студентами в одной транзакции (`groups` — NewGroupOptions).
    */
-  importPeople: (kind: ImportKind, rows: RawRow[]) => Promise<ImportReport>;
+  importPeople: (
+    kind: ImportKind,
+    rows: RawRow[],
+    groups?: NewGroupOptions,
+  ) => Promise<ImportReport>;
+  /**
+   * Импорт групп из Excel/CSV (validateGroups): все проверенные группы
+   * создаются вместе или ни одной (/api/admin/import-groups).
+   */
+  importGroups: (rows: RawRow[]) => Promise<GroupImportReport>;
   /** Создать аккаунт и отправить приглашение (или повторно), привязать запись. */
   invitePeople: (kind: ImportKind, ids: string[]) => Promise<InviteResult[]>;
 
@@ -1353,8 +1371,22 @@ export function createDataApi(store: DataStore): DataApi {
         ),
       );
     },
-    async importPeople(kind, rows) {
-      const checked = validateImport(db(), kind, rows);
+    async importPeople(kind, rows, groupOptions) {
+      const plan =
+        kind === "students"
+          ? studentImportPlan(db(), rows, groupOptions)
+          : null;
+      const checked: ValidatedRow<StudentImport | TeacherImport>[] =
+        plan?.rows ?? validateTeachers(db(), rows);
+      const newGroups: Group[] = (plan ? groupsToCreate(plan) : []).map(
+        (g) => ({
+          id: g.id,
+          course: g.course!,
+          program: "",
+          curatorId: null,
+          headmanId: null,
+        }),
+      );
       const valid = checked.filter((r) => r.input);
       const fresh = assignIds(
         kind,
@@ -1371,11 +1403,20 @@ export function createDataApi(store: DataStore): DataApi {
         id: r.input!.id ?? fresh.shift()!,
         input: r.input!,
       }));
+      // Новые группы — только те, где останется хоть один студент
+      const used = new Set(
+        added.map(({ input }) => (input as StudentImport).group),
+      );
+      const created = newGroups.filter((g) => used.has(g.id));
       update((d) => {
+        const groups = created.length
+          ? sortGroups([...d.groups, ...created])
+          : d.groups;
         const next: Database =
           kind === "students"
             ? {
                 ...d,
+                groups,
                 students: [
                   ...added.map(({ id, input }) => {
                     const s = input as StudentImport;
@@ -1385,8 +1426,7 @@ export function createDataApi(store: DataStore): DataApi {
                       email: s.email,
                       iin: s.iin,
                       group: s.group,
-                      course:
-                        d.groups.find((g) => g.id === s.group)?.course ?? 1,
+                      course: groups.find((g) => g.id === s.group)?.course ?? 1,
                       status: s.status,
                       archivedAt: null,
                     } satisfies Student;
@@ -1414,16 +1454,19 @@ export function createDataApi(store: DataStore): DataApi {
                   ...d.teachers,
                 ],
               };
-        const skippedCount = checked.length - added.length;
         return logActivity(
           next,
-          `Импорт из Excel: добавлено ${peopleLabel(kind, added.length)}${
-            skippedCount ? `, пропущено ${skippedCount}` : ""
-          }`,
+          importActivityText(
+            kind,
+            added.length,
+            checked.length - added.length,
+            created.length,
+          ),
         );
       });
       return {
         kind,
+        ...(plan ? { groups: created.map((g) => g.id) } : {}),
         added: added.map(({ row, id, input }) => ({
           row,
           id,
@@ -1436,6 +1479,38 @@ export function createDataApi(store: DataStore): DataApi {
             row: r.row,
             name: r.values["ФИО"] ?? "",
             email: r.values["Email"] ?? "",
+            reasons: r.errors,
+          })),
+      };
+    },
+    async importGroups(rows) {
+      const checked = validateGroups(db(), rows);
+      const added = checked.flatMap((r) =>
+        r.input ? [{ row: r.row, group: r.input }] : [],
+      );
+      update((d) =>
+        logActivity(
+          {
+            ...d,
+            groups: sortGroups([
+              ...d.groups,
+              ...added.map(({ group }) => ({ ...group, headmanId: null })),
+            ]),
+          },
+          importActivityText(
+            "groups",
+            added.length,
+            checked.length - added.length,
+          ),
+        ),
+      );
+      return {
+        added: added.map(({ row, group }) => ({ row, id: group.id })),
+        skipped: checked
+          .filter((r) => !r.input)
+          .map((r) => ({
+            row: r.row,
+            id: r.values["Группа"] ?? "",
             reasons: r.errors,
           })),
       };

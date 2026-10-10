@@ -9,10 +9,11 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261026120000_free_group_codes должны быть применены.
+-- Миграции до 20261028120000_bulk_group_import должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
--- groups — группу «ИС 2-23 (каз)» — и тоже всё откатывают.
+-- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
+-- который импортирует группы и студентов, — и тоже всё откатывают.
 -- =============================================================================
 
 -- Записи от postgres без явного учреждения — в учреждение тестовых аккаунтов
@@ -1974,6 +1975,131 @@ begin
          then e_qr::jsonb ->> 'status' = 'present' and e_qr::jsonb ->> 'group' = renamed
          else false end,
     e_qr);
+end;
+$$;
+
+-- =============================================================================
+-- Массовое создание групп (миграция 20261028120000_bulk_group_import):
+-- import_students / import_groups пишут только в учреждение вошедшего админа.
+-- Второе учреждение со своим админом: группа с тем же кодом, что у
+-- тестового студента, создаётся у него; в группу и с куратором первого
+-- учреждения записать нельзя; первое его групп не видит; не админу — нельзя.
+-- Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm2 constant text := 'rls-import-admin@blk.test';
+  new_code constant text := 'rls-import Новая';
+  adm text;
+  v_inst uuid;
+  v_sgroup text;
+  v_other_group text;
+  v_tid text;
+  v_before int;
+  i2 uuid := gen_random_uuid();
+  u_adm2 uuid := gen_random_uuid();
+  v_result jsonb;
+
+  e_err text;
+  e_import text;
+  e_where text;
+  e_first text;
+  e_cross text;
+  e_curator text;
+  e_seen text;
+  e_teacher text;
+  e_student text;
+  e_audit text;
+begin
+  select s.group_id, s.institution_id into v_sgroup, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id into v_tid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select id into v_other_group from public.groups
+   where institution_id = v_inst and id <> v_sgroup order by id limit 1;
+  if v_sgroup is null or v_tid is null or adm is null or v_other_group is null then
+    perform pg_temp.check('import', 'массовое создание групп', null, 'нет тестовых аккаунтов или второй группы');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    select count(*) into v_before from public.students
+     where institution_id = v_inst and group_id = v_sgroup;
+
+    insert into public.institutions (id, name, city) values (i2, 'rls-test: импорт', 'Шымкент');
+    insert into public.institution_settings (institution_id, name) values (i2, 'rls-test импорт');
+    insert into auth.users (id, email) values (u_adm2, adm2);
+    update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
+
+    -- Админ второго: группа с кодом группы тестового студента и новая — с 3 студентами
+    perform pg_temp.login(adm2);
+    v_result := public.import_students(
+      jsonb_build_array(
+        jsonb_build_object('id', v_sgroup, 'course', 1),
+        jsonb_build_object('id', new_code, 'course', 2)),
+      jsonb_build_array(
+        jsonb_build_object('row', 2, 'id', 'RLS-IMP-1', 'full_name', 'Импорт Один',
+                           'email', 'rls-imp1@blk.test', 'group_id', v_sgroup, 'status', 'active'),
+        jsonb_build_object('row', 3, 'id', 'RLS-IMP-2', 'full_name', 'Импорт Два',
+                           'email', 'rls-imp2@blk.test', 'group_id', new_code, 'status', 'active'),
+        -- Группа есть только у первого учреждения — ссылка на неё невозможна
+        jsonb_build_object('row', 4, 'id', 'RLS-IMP-3', 'full_name', 'Импорт Три',
+                           'email', 'rls-imp3@blk.test', 'group_id', v_other_group, 'status', 'active')));
+    reset role;
+    perform pg_temp.clear_claims();
+    e_import := v_result::text;
+    select string_agg(g.id || ':' || (g.institution_id = i2), ', ' order by g.id) into e_where
+      from public.groups g where g.institution_id = i2;
+    select count(*) || '/' || (select count(*) from public.groups where institution_id = v_inst and id = new_code)
+      into e_first from public.students
+     where institution_id = v_inst and group_id = v_sgroup;
+    e_cross := coalesce((select f ->> 'code' from jsonb_array_elements(v_result -> 'failed') f
+                          where (f ->> 'row')::int = 4), 'принята');
+    select count(*) || '/' || count(*) filter (where institution_id = i2) into e_audit
+      from public.audit_log where table_name = 'groups' and action = 'INSERT'
+       and record_id in (v_sgroup, new_code) and actor_id = u_adm2;
+
+    -- Куратор из первого учреждения (T-001 есть только там)
+    e_curator := pg_temp.run(adm2, format(
+      'select public.import_groups(%L::jsonb)',
+      jsonb_build_array(jsonb_build_object('id', 'rls-import К', 'course', 1, 'curator_id', v_tid))));
+
+    -- Первое учреждение новых групп второго не видит
+    e_seen := pg_temp.val(adm, format('select count(*) from public.groups where id = %L', new_code));
+    e_teacher := pg_temp.run(tea, format(
+      'select public.import_groups(%L::jsonb)',
+      jsonb_build_array(jsonb_build_object('id', 'rls-import Т', 'course', 1))));
+    e_student := pg_temp.run(stu, 'select public.import_students(''[]''::jsonb, ''[]''::jsonb)');
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('import', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  perform pg_temp.check('import', 'админ второго учреждения создаёт группы у себя (тот же код, что в первом — можно)',
+    e_import::jsonb -> 'added' = '[2, 3]'::jsonb
+      and e_where = format('%s:true, %s:true', least(new_code, v_sgroup), greatest(new_code, v_sgroup)),
+    e_import || ' · ' || coalesce(e_where, 'нет групп'));
+  perform pg_temp.check('import', 'группа первого учреждения не тронута', e_first = v_before || '/0', e_first);
+  perform pg_temp.check('import', 'в группу первого учреждения студента не записать', e_cross = '23503', e_cross);
+  perform pg_temp.check('import', 'создание групп — в audit_log учреждения', e_audit = '2/2', e_audit);
+  perform pg_temp.check('import', 'куратор из чужого учреждения — нет', e_curator like 'error:%foreign key%', e_curator);
+  perform pg_temp.check('import', 'админ первого не видит групп второго', e_seen = '0', e_seen);
+  perform pg_temp.check('import', 'преподаватель не импортирует группы', e_teacher like 'error:%только администратор%', e_teacher);
+  perform pg_temp.check('import', 'студент не импортирует', e_student like 'error:%только администратор%', e_student);
 end;
 $$;
 

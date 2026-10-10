@@ -1,11 +1,13 @@
 import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
+  COURSES,
   DEPARTMENTS,
   IMPORT_COLUMNS,
   POSITIONS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
   type Database,
+  type GroupImportReport,
   type ImportKind,
   type ImportReport,
 } from "@/lib/data";
@@ -13,7 +15,7 @@ import type { Cell } from "@/lib/xlsx";
 
 /** Колонки «как текст», чтобы Excel не съедал ведущие нули. */
 const TEXT_COLUMNS: Record<ImportKind, string[]> = {
-  students: ["ID", "ИИН"],
+  students: ["ID", "ИИН", "Группа"],
   teachers: ["ID", "Телефон"],
 };
 
@@ -49,9 +51,11 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
           "Подсказка",
           [
             "Обязательно: ФИО, Email, Группа",
+            "Если группы нет — она будет создана",
+            "Курс новой группы — из колонки «Курс» (у всех её студентов один)",
             "ID — оставьте пустым, выдаст система",
             "ИИН — 12 цифр, необязательно",
-            "Курс — можно не заполнять (берётся из группы)",
+            "Курс существующей группы можно не заполнять",
             "Статус по умолчанию — Активен",
           ],
         ],
@@ -83,6 +87,57 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
       ]),
     ]);
   }
+}
+
+/**
+ * Шаблон импорта групп: Группа, Курс, Образовательная программа, Куратор
+ * (ID или email преподавателя) + «Справочник» — курсы, программы и
+ * работающие преподаватели.
+ */
+export function downloadGroupsTemplate(db: Database) {
+  const working = db.teachers.filter((t) => !t.archivedAt);
+  downloadWorkbook("template-groups", [
+    {
+      name: "Группы",
+      header: [...IMPORT_COLUMNS.groups],
+      rows: [],
+      // Код группы и куратора — как текст: «01», «2-23» Excel не превратит в число/дату
+      textColumns: [0, 3],
+    },
+    lookupSheet([
+      ["Курс", COURSES.map(String)],
+      [
+        "Программа",
+        [...new Set(db.groups.map((g) => g.program).filter(Boolean))].sort(
+          (a, b) => a.localeCompare(b, "ru"),
+        ),
+      ],
+      ["ID преподавателя", working.map((t) => t.id)],
+      ["Преподаватель", working.map((t) => t.name)],
+      ["Email преподавателя", working.map((t) => t.email)],
+      [
+        "Подсказка",
+        [
+          "Обязательно: Группа, Курс",
+          `Курс — от ${Math.min(...COURSES)} до ${Math.max(...COURSES)}`,
+          "Группа — любое название до 30 символов, не повторяется",
+          "Куратор — ID или email преподавателя, можно пусто",
+          "Студентов добавьте импортом студентов",
+        ],
+      ],
+    ]),
+  ]);
+}
+
+/** Ошибки импорта групп в .xlsx. */
+export function downloadGroupErrors(report: GroupImportReport) {
+  downloadWorkbook("import-errors-groups", [
+    {
+      name: "Пропущено",
+      header: ["Строка файла", "Группа", "Причины"],
+      rows: report.skipped.map((s) => [s.row, s.id, s.reasons.join("; ")]),
+    },
+  ]);
 }
 
 /** Ошибки импорта в .xlsx: пропущенные строки и неотправленные приглашения. */

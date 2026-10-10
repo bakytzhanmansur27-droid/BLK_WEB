@@ -4,6 +4,7 @@
  * (предпросмотр) и на сервере (повторная проверка перед записью).
  */
 import {
+  COURSES,
   DEPARTMENTS,
   POSITIONS,
   STUDENT_STATUSES,
@@ -11,10 +12,13 @@ import {
   type StudentStatus,
   type TeacherStatus,
 } from "./types";
-import { codeError, normalizeCode } from "./codes";
-import { findGroupByCode, normalizeGroupCode } from "./groups";
+import { codeError, normalizeCode, sameCode } from "./codes";
+import { findGroupByCode, groupCodeError, normalizeGroupCode } from "./groups";
 
+/** Импорт людей (с приглашениями). */
 export type ImportKind = "students" | "teachers";
+/** Что загружается из файла: люди или группы. */
+export type TableKind = ImportKind | "groups";
 
 /** Колонки шаблона = колонки экспорта (лишние при импорте игнорируются). */
 export const IMPORT_COLUMNS = {
@@ -40,16 +44,24 @@ export const IMPORT_COLUMNS = {
     "Статус",
     "В архиве с",
   ],
-} as const satisfies Record<ImportKind, readonly string[]>;
+  groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+} as const satisfies Record<TableKind, readonly string[]>;
 
 /** Без этих колонок файл не принимается. */
-export const REQUIRED_COLUMNS: Record<ImportKind, string[]> = {
+export const REQUIRED_COLUMNS: Record<TableKind, string[]> = {
   students: ["ФИО", "Email", "Группа"],
   teachers: ["ФИО", "Email", "Кафедра", "Должность"],
+  groups: ["Группа", "Курс"],
+};
+
+const KIND_GENITIVE: Record<TableKind, string> = {
+  students: "студентов",
+  teachers: "преподавателей",
+  groups: "групп",
 };
 
 /** Какие колонки показывать в предпросмотре (служебные — нет). */
-export const PREVIEW_COLUMNS: Record<ImportKind, string[]> = {
+export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
   students: ["ID", "ФИО", "Email", "ИИН", "Группа", "Курс", "Статус"],
   teachers: [
     "ID",
@@ -61,6 +73,7 @@ export const PREVIEW_COLUMNS: Record<ImportKind, string[]> = {
     "Дисциплины",
     "Статус",
   ],
+  groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
 };
 
 const ALIASES: Record<string, string> = {
@@ -82,9 +95,12 @@ const ALIASES: Record<string, string> = {
   должность: "Должность",
   дисциплины: "Дисциплины",
   предметы: "Дисциплины",
+  "код группы": "Группа",
+  программа: "Образовательная программа",
+  куратор: "Куратор",
 };
 
-function canonicalColumn(header: string, kind: ImportKind) {
+function canonicalColumn(header: string, kind: TableKind) {
   const key = header.trim().toLowerCase().replace(/\s+/g, " ");
   const known = (IMPORT_COLUMNS[kind] as readonly string[]).find(
     (c) => c.toLowerCase() === key,
@@ -99,7 +115,7 @@ export type ParsedTable =
   { ok: true; rows: RawRow[] } | { ok: false; error: string };
 
 /** Таблица из файла → строки по колонкам шаблона. */
-export function parseTable(table: string[][], kind: ImportKind): ParsedTable {
+export function parseTable(table: string[][], kind: TableKind): ParsedTable {
   const headerIndex = table.findIndex((r) => r.some((c) => c.trim()));
   if (headerIndex < 0) return { ok: false, error: "Файл пустой" };
   const columns = table[headerIndex].map((h) => canonicalColumn(h, kind));
@@ -107,9 +123,7 @@ export function parseTable(table: string[][], kind: ImportKind): ParsedTable {
   if (missing.length)
     return {
       ok: false,
-      error: `Нет колонок: ${missing.join(", ")}. Скачайте шаблон для ${
-        kind === "students" ? "студентов" : "преподавателей"
-      } и заполните его`,
+      error: `Нет колонок: ${missing.join(", ")}. Скачайте шаблон для ${KIND_GENITIVE[kind]} и заполните его`,
     };
   const rows: RawRow[] = [];
   table.slice(headerIndex + 1).forEach((cells, i) => {
@@ -230,9 +244,164 @@ function idErrors(
   return dup === undefined ? [] : [`ID повторяется (строка ${dup})`];
 }
 
+const COURSE_MIN = Math.min(...COURSES);
+const COURSE_MAX = Math.max(...COURSES);
+
+/** Курс из ячейки: null — пусто, NaN — не число в диапазоне COURSES. */
+function parseCourse(raw: string): number | null {
+  const v = raw.trim().replace(/\.0+$/, "");
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= COURSE_MIN && n <= COURSE_MAX ? n : NaN;
+}
+
+const courseRangeError = (raw: string) =>
+  `Курс «${raw.trim()}» — целое число от ${COURSE_MIN} до ${COURSE_MAX}`;
+
+/** Ключ новой группы: код без учёта регистра и лишних пробелов. */
+export const groupKey = (code: string) =>
+  normalizeGroupCode(code).toLowerCase();
+
+/** Как поступать с группами, которых нет в системе. */
+export type NewGroupOptions = {
+  /** false — строка с несуществующей группой — ошибка. По умолчанию true */
+  create?: boolean;
+  /** Курс новой группы, если в колонке «Курс» пусто: ключ — groupKey() */
+  courses?: Record<string, number>;
+};
+
+/** Группа из файла, которой нет в системе. */
+export type NewGroup = {
+  key: string;
+  /** Код, как он впервые встретился в файле (нормализованный) */
+  id: string;
+  /** Курс, с которым группа будет создана; null — не задан */
+  course: number | null;
+  /** Разные курсы в колонке «Курс» — значения */
+  fileCourses: number[];
+  /** Курс взят из файла (иначе — выбран в предпросмотре) */
+  fromFile: boolean;
+  /** Строк без ошибок — столько студентов попадёт в группу */
+  students: number;
+};
+
+export type StudentImportPlan = {
+  rows: ValidatedRow<StudentImport>[];
+  /** Все новые группы файла; создаются те, где students > 0 */
+  newGroups: NewGroup[];
+};
+
+/** Новые группы, которые действительно будут созданы. */
+export const groupsToCreate = (plan: StudentImportPlan) =>
+  plan.newGroups.filter((g) => g.students > 0 && g.course !== null);
+
+/**
+ * Проверка строк студентов + группы, которых нет в системе: их создаст
+ * импорт (если options.create не false). Курс новой группы — из колонки
+ * «Курс» (у всех её студентов один), иначе — options.courses.
+ */
+export function studentImportPlan(
+  ctx: ImportContext,
+  rows: RawRow[],
+  options: NewGroupOptions = {},
+): StudentImportPlan {
+  const create = options.create !== false;
+  // Сначала — что файл знает о новых группах: код и курсы из колонки «Курс»
+  const fresh = new Map<string, NewGroup>();
+  for (const raw of rows) {
+    const code = normalizeGroupCode(raw.values["Группа"] ?? "");
+    if (!code || findGroupByCode(ctx.groups, code)) continue;
+    const key = groupKey(code);
+    let group = fresh.get(key);
+    if (!group) {
+      group = {
+        key,
+        id: code,
+        course: null,
+        fileCourses: [],
+        fromFile: false,
+        students: 0,
+      };
+      fresh.set(key, group);
+    }
+    const course = parseCourse(raw.values["Курс"] ?? "");
+    if (course !== null && !Number.isNaN(course))
+      if (!group.fileCourses.includes(course)) group.fileCourses.push(course);
+  }
+  for (const g of fresh.values()) {
+    g.fileCourses.sort((a, b) => a - b);
+    const chosen = options.courses?.[g.key];
+    if (g.fileCourses.length === 1) {
+      g.course = g.fileCourses[0];
+      g.fromFile = true;
+    } else if (
+      !g.fileCourses.length &&
+      chosen !== undefined &&
+      Number.isInteger(chosen) &&
+      chosen >= COURSE_MIN &&
+      chosen <= COURSE_MAX
+    )
+      g.course = chosen;
+  }
+
+  const checked = validateRows(ctx, rows, (raw, errors) => {
+    const groupCode = normalizeGroupCode(raw.values["Группа"] ?? "");
+    const courseRaw = raw.values["Курс"] ?? "";
+    const course = parseCourse(courseRaw);
+    if (Number.isNaN(course)) errors.push(courseRangeError(courseRaw));
+    if (!groupCode) {
+      errors.push("Не указана группа");
+      return null;
+    }
+    // Регистр и лишние пробелы не важны: «по-21» → «ПО-21» из базы
+    const group = findGroupByCode(ctx.groups, groupCode);
+    if (group) {
+      if (course !== null && !Number.isNaN(course) && course !== group.course)
+        errors.push(
+          `Курс ${course} не совпадает с курсом группы (${group.course})`,
+        );
+      return group.id;
+    }
+    if (!create) {
+      errors.push(`Группы «${groupCode}» нет в системе`);
+      return null;
+    }
+    const formatError = groupCodeError([], groupCode);
+    if (formatError) {
+      errors.push(formatError);
+      return null;
+    }
+    const g = fresh.get(groupKey(groupCode))!;
+    if (g.fileCourses.length > 1)
+      errors.push(
+        `У новой группы «${g.id}» в файле разные курсы: ${g.fileCourses.join(", ")}`,
+      );
+    else if (g.course === null)
+      errors.push(`Укажите курс новой группы «${g.id}»`);
+    return g.id;
+  });
+
+  for (const r of checked)
+    if (r.input) {
+      const g = fresh.get(groupKey(r.input.group));
+      if (g) g.students += 1;
+    }
+  return { rows: checked, newGroups: [...fresh.values()] };
+}
+
 export function validateStudents(
   ctx: ImportContext,
   rows: RawRow[],
+  options: NewGroupOptions = {},
+): ValidatedRow<StudentImport>[] {
+  return studentImportPlan(ctx, rows, options).rows;
+}
+
+/** Общая часть строки студента; группу проверяет `checkGroup` (код или null). */
+function validateRows(
+  ctx: ImportContext,
+  rows: RawRow[],
+  checkGroup: (raw: RawRow, errors: string[]) => string | null,
 ): ValidatedRow<StudentImport>[] {
   const emailSeen = firstSeen();
   const iinSeen = firstSeen();
@@ -243,7 +412,6 @@ export function validateStudents(
     const name = normalizeName(v["ФИО"] ?? "");
     const email = (v["Email"] ?? "").trim().toLowerCase();
     const iinRaw = normalizeIin(v["ИИН"] ?? "");
-    const groupCode = normalizeGroupCode(v["Группа"] ?? "");
     const id = normalizeCode(v["ID"] ?? "");
     const statusRaw = (v["Статус"] ?? "").trim();
 
@@ -274,15 +442,7 @@ export function validateStudents(
       }
     }
 
-    // Регистр и лишние пробелы не важны: «по-21» → «ПО-21» из базы
-    const group = findGroupByCode(ctx.groups, groupCode);
-    if (!groupCode) errors.push("Не указана группа");
-    else if (!group) errors.push(`Группы «${groupCode}» нет в системе`);
-    const course = (v["Курс"] ?? "").trim();
-    if (group && course && Number(course) !== group.course)
-      errors.push(
-        `Курс ${course} не совпадает с курсом группы (${group.course})`,
-      );
+    const group = checkGroup(raw, errors);
 
     const status = (statusRaw || "Активен") as StudentStatus;
     if (!STUDENT_STATUSES.includes(status))
@@ -302,7 +462,7 @@ export function validateStudents(
             name,
             email,
             iin: iinRaw || null,
-            group: group!.id,
+            group: group!,
             status,
           },
     };
@@ -400,11 +560,80 @@ export function validateImport(
   ctx: ImportContext,
   kind: ImportKind,
   rows: RawRow[],
+  options: NewGroupOptions = {},
 ): ValidatedRow<StudentImport | TeacherImport>[] {
   return kind === "students"
-    ? validateStudents(ctx, rows)
+    ? validateStudents(ctx, rows, options)
     : validateTeachers(ctx, rows);
 }
+
+// ─── Импорт групп ───────────────────────────────────────────────────────────
+
+export type GroupImport = {
+  id: string;
+  course: number;
+  program: string;
+  curatorId: string | null;
+};
+
+/**
+ * Строки файла групп: код (свободен в учреждении и не повторяется в файле),
+ * курс из COURSES, программа (необязательно), куратор — ID или email
+ * работающего преподавателя.
+ */
+export function validateGroups(
+  ctx: ImportContext,
+  rows: RawRow[],
+): ValidatedRow<GroupImport>[] {
+  const codeSeen = firstSeen();
+  return rows.map((raw) => {
+    const v = raw.values;
+    const errors: string[] = [];
+    const id = normalizeGroupCode(v["Группа"] ?? "");
+    const courseRaw = v["Курс"] ?? "";
+    const course = parseCourse(courseRaw);
+    const program = normalizeName(v["Образовательная программа"] ?? "");
+    const curatorRaw = (v["Куратор"] ?? "").trim();
+
+    if (!id) errors.push("Не указана группа");
+    else {
+      const err = groupCodeError(ctx.groups, id);
+      if (err) errors.push(err);
+      else {
+        const dup = codeSeen(id, raw.row);
+        if (dup !== undefined)
+          errors.push(`Группа повторяется (строка ${dup})`);
+      }
+    }
+
+    if (course === null) errors.push("Не указан курс");
+    else if (Number.isNaN(course)) errors.push(courseRangeError(courseRaw));
+
+    let curatorId: string | null = null;
+    if (curatorRaw) {
+      const key = curatorRaw.toLowerCase();
+      const curator = ctx.teachers.find(
+        (t) => sameCode(t.id, curatorRaw) || t.email.toLowerCase() === key,
+      );
+      if (!curator)
+        errors.push(`Куратор «${curatorRaw}» не найден среди преподавателей`);
+      else if (curator.archivedAt)
+        errors.push(`Куратор ${curator.id} в архиве`);
+      else curatorId = curator.id;
+    }
+
+    return {
+      ...raw,
+      errors,
+      input: errors.length ? null : { id, course: course!, program, curatorId },
+    };
+  });
+}
+
+export type GroupImportReport = {
+  added: { row: number; id: string }[];
+  skipped: { row: number; id: string; reasons: string[] }[];
+};
 
 // ─── Приглашения и отчёт ───────────────────────────────────────────────────
 
@@ -444,4 +673,6 @@ export type ImportReport = {
     note?: string;
   }[];
   skipped: { row: number; name: string; email: string; reasons: string[] }[];
+  /** Созданные импортом группы (только студенты) */
+  groups?: string[];
 };

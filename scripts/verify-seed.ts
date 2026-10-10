@@ -1384,7 +1384,7 @@ async function main() {
     rowsChecked.length === 5 &&
       rowsChecked[0].input?.iin === "040512345605" &&
       /повторяется \(строка 2\)/.test(errorsOf(3)) &&
-      /Группы «XX-0000» нет/.test(errorsOf(4)) &&
+      /Укажите курс новой группы «XX-0000»/.test(errorsOf(4)) &&
       /уже есть в базе: ST-24001/.test(errorsOf(5)) &&
       /контрольная цифра/.test(errorsOf(6)) &&
       assignIds(
@@ -1396,6 +1396,210 @@ async function main() {
       .map((r) => `${r.row}: ${r.errors.join("; ") || "OK"}`)
       .join(" | "),
   );
+
+  // Массовое создание групп: import_students / import_groups под админом
+  // (миграция 20261028120000_bulk_group_import). Всё — в транзакции и
+  // откатывается: дальше проверки идут на исходных данных.
+  {
+    const lit = (v: unknown) => `'${JSON.stringify(v).replace(/'/g, "''")}'`;
+    /** Запрос от пользователя в точке сохранения: строки или текст ошибки. */
+    const attempt = async <T>(uid: string, sql: string) => {
+      await pg.exec("savepoint import_check");
+      try {
+        const out = await pg.exec(
+          `select set_config('request.jwt.claim.sub', '${uid}', true); set local role authenticated; ${sql}`,
+        );
+        await pg.exec(
+          "reset role; select set_config('request.jwt.claim.sub', '', true); release savepoint import_check",
+        );
+        return { rows: (out.at(-1)?.rows ?? []) as T[], error: null };
+      } catch (e) {
+        await pg.exec("rollback to savepoint import_check");
+        return { rows: [] as T[], error: String(e) };
+      }
+    };
+    type ImportResult = {
+      r: {
+        added: number[];
+        failed: { row: number; code: string }[];
+        groups: string[];
+      };
+    };
+    const codes = ["ИС 1-26", "ИС 2-26", "Бух-101 (каз)", "ПО-26", "Мех-1"];
+    await pg.exec("begin");
+    try {
+      // 100 студентов в 5 несуществующих групп — одной RPC
+      const hundred = await attempt<ImportResult>(
+        adminUid,
+        `select public.import_students(${lit(
+          codes.map((id, i) => ({ id, course: (i % 4) + 1, program: "" })),
+        )}::jsonb, ${lit(
+          Array.from({ length: 100 }, (_, i) => ({
+            row: i + 2,
+            id: `IMP-${i + 1}`,
+            full_name: `Импорт Студент${i + 1}`,
+            email: `imp${i + 1}@blk.test`,
+            group_id: codes[i % 5],
+            status: "active",
+            iin: null,
+          })),
+        )}::jsonb) as r`,
+      );
+      const created = await pg.query<{
+        id: string;
+        course: number;
+        students: number;
+        own: boolean;
+        audited: boolean;
+      }>(
+        `select g.id, g.course,
+                (select count(*)::int from public.students s
+                  where s.institution_id = g.institution_id and s.group_id = g.id) as students,
+                g.institution_id = '${FIRST_INSTITUTION}' as own,
+                exists (select 1 from public.audit_log a
+                         where a.table_name = 'groups' and a.action = 'INSERT'
+                           and a.record_id = g.id and a.actor_id = '${adminUid}') as audited
+           from public.groups g
+          where g.id in (${codes.map((c) => `'${c.replace(/'/g, "''")}'`).join(", ")})
+          order by g.id`,
+      );
+      const r = hundred.rows[0]?.r;
+      check(
+        "импорт: 100 студентов в 5 новых групп — группы созданы в учреждении админа, в audit_log",
+        !hundred.error &&
+          r?.added.length === 100 &&
+          r.groups.length === 5 &&
+          created.rows.length === 5 &&
+          created.rows.every((g) => g.students === 20 && g.own && g.audited),
+        hundred.error ?? JSON.stringify(created.rows),
+      );
+
+      // База не приняла единственного студента группы — группа не остаётся
+      const partial = await attempt<ImportResult>(
+        adminUid,
+        `select public.import_students(${lit([
+          { id: "IMP-A", course: 1 },
+          { id: "IMP-B", course: 2 },
+        ])}::jsonb, ${lit([
+          {
+            row: 2,
+            id: "IMP-A1",
+            full_name: "Первый А",
+            email: "imp.a1@blk.test",
+            group_id: "IMP-A",
+            status: "active",
+          },
+          {
+            row: 3,
+            id: "IMP-B1",
+            full_name: "Дубль Б",
+            email: "imp1@blk.test",
+            group_id: "IMP-B",
+            status: "active",
+          },
+        ])}::jsonb) as r`,
+      );
+      const left = await one<{ a: number; b: number }>(
+        `select (select count(*)::int from public.groups where id = 'IMP-A') as a,
+                (select count(*)::int from public.groups where id = 'IMP-B') as b`,
+      );
+      const p = partial.rows[0]?.r;
+      check(
+        "импорт: новая группа без принятых студентов удаляется в той же транзакции",
+        !partial.error &&
+          p?.added.join() === "2" &&
+          p.failed[0]?.row === 3 &&
+          p.failed[0]?.code === "23505" &&
+          p.groups.join() === "IMP-A" &&
+          left.a === 1 &&
+          left.b === 0,
+        partial.error ?? JSON.stringify({ p, left }),
+      );
+
+      // Сбой группы — ошибка всего импорта (ни групп, ни студентов)
+      const failed = await attempt(
+        adminUid,
+        `select public.import_students(${lit([
+          { id: "IMP-OK", course: 1 },
+          { id: "IMP-BAD", course: 9 },
+        ])}::jsonb, ${lit([
+          {
+            row: 2,
+            id: "IMP-OK1",
+            full_name: "Не Попадёт",
+            email: "imp.ok1@blk.test",
+            group_id: "IMP-OK",
+            status: "active",
+          },
+        ])}::jsonb)`,
+      );
+      const none = await one<{ n: number }>(
+        `select (select count(*) from public.groups where id in ('IMP-OK', 'IMP-BAD'))::int
+              + (select count(*) from public.students where id = 'IMP-OK1')::int as n`,
+      );
+      check(
+        "импорт: сбой создания группы откатывает весь импорт",
+        /groups_course_check|check constraint/.test(failed.error ?? "") &&
+          none.n === 0,
+        failed.error ?? "ошибки нет",
+      );
+
+      // Импорт групп: куратор, все вместе или ни одной, только админ
+      const withCurator = await attempt<{ ids: string[] }>(
+        adminUid,
+        `select public.import_groups(${lit([
+          {
+            id: "ИМП-К1",
+            course: 2,
+            program: "Программа",
+            curator_id: "T-001",
+          },
+          { id: "ИМП-К2", course: 3, program: "", curator_id: null },
+        ])}::jsonb) as ids`,
+      );
+      const curator = await one<{ curator: string | null; program: string }>(
+        `select curator_id as curator, program from public.groups where id = 'ИМП-К1'`,
+      );
+      const badCurator = await attempt(
+        adminUid,
+        `select public.import_groups(${lit([
+          { id: "ИМП-К3", course: 1, curator_id: null },
+          { id: "ИМП-К4", course: 1, curator_id: "T-404" },
+        ])}::jsonb)`,
+      );
+      const noneK = await one<{ n: number }>(
+        `select count(*)::int as n from public.groups where id in ('ИМП-К3', 'ИМП-К4')`,
+      );
+      const byTeacher = await attempt(
+        teacherUid,
+        `select public.import_groups(${lit([{ id: "ИМП-Т", course: 1 }])}::jsonb)`,
+      );
+      const byStudent = await attempt(
+        studentUid,
+        `select public.import_students('[]'::jsonb, '[]'::jsonb)`,
+      );
+      check(
+        "импорт групп: куратор сохраняется, неизвестный куратор — ни одной группы, не админу — нельзя",
+        !withCurator.error &&
+          withCurator.rows[0]?.ids.length === 2 &&
+          curator?.curator === "T-001" &&
+          curator.program === "Программа" &&
+          /foreign key|23503/.test(badCurator.error ?? "") &&
+          noneK.n === 0 &&
+          /только администратор/.test(byTeacher.error ?? "") &&
+          /только администратор/.test(byStudent.error ?? ""),
+        JSON.stringify({
+          withCurator,
+          curator,
+          badCurator: badCurator.error,
+          byTeacher: byTeacher.error,
+          byStudent: byStudent.error,
+        }),
+      );
+    } finally {
+      await pg.exec("rollback");
+    }
+  }
 
   // 12. Посещаемость по QR: сессия, подписанный токен, отметка только через RPC
   {

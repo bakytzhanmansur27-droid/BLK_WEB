@@ -1,20 +1,39 @@
 "use client";
 
-import { Crown, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import {
+  Crown,
+  Download,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import {
   compareGroupCodes,
   COURSES,
   DataError,
   groupView,
+  parseTable,
   shortName,
   type Group,
   type GroupInput,
+  type RawRow,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
+import { GroupImportModal } from "@/components/import/group-import-modal";
+import { downloadGroupsTemplate } from "@/components/import/templates";
 import { Avatar } from "@/components/ui/avatar";
-import { primaryButtonClass, selectClass } from "@/components/ui/modal";
+import {
+  primaryButtonClass,
+  secondaryButtonClass,
+  selectClass,
+} from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { GroupCard } from "./group-card";
@@ -39,6 +58,12 @@ export function GroupsView() {
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    rows: RawRow[];
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const closeModal = useCallback(() => setModal(null), []);
   const closeCard = useCallback(() => setOpenId(null), []);
@@ -83,6 +108,32 @@ export function GroupsView() {
     });
   }
 
+  /** Файл групп → строки по колонкам шаблона → предпросмотр. */
+  async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Сбрасываем, чтобы повторный выбор того же файла снова вызвал onChange
+    e.target.value = "";
+    if (!file || reading) return;
+    setReading(true);
+    try {
+      const parsed = parseTable(await readSpreadsheet(file), "groups");
+      if (!parsed.ok)
+        toast.error("Файл не подходит для импорта", {
+          description: parsed.error,
+        });
+      else setPendingImport({ fileName: file.name, rows: parsed.rows });
+    } catch (err) {
+      toast.error("Не удалось прочитать файл", {
+        description:
+          err instanceof SpreadsheetError
+            ? err.message
+            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+      });
+    } finally {
+      setReading(false);
+    }
+  }
+
   async function handleSubmit(values: GroupInput) {
     try {
       if (modal?.mode === "edit") {
@@ -125,14 +176,45 @@ export function GroupsView() {
             Всего групп: {groups.length} · студентов: {totalStudents}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModal({ mode: "create" })}
-          className={primaryButtonClass}
-        >
-          <Plus className="size-4" strokeWidth={2.5} />
-          Создать группу
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadGroupsTemplate(db)}
+            className={secondaryButtonClass}
+            title="Шаблон Excel для импорта групп"
+          >
+            <Download className="size-4 text-blk-accent" />
+            Шаблон
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={reading}
+            className={`${secondaryButtonClass} disabled:opacity-60`}
+          >
+            {reading ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Upload className="size-4 text-blk-accent" />
+            )}
+            Импорт из Excel
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.csv"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => setModal({ mode: "create" })}
+            className={primaryButtonClass}
+          >
+            <Plus className="size-4" strokeWidth={2.5} />
+            Создать группу
+          </button>
+        </div>
       </header>
 
       {/* Filters */}
@@ -343,6 +425,14 @@ export function GroupsView() {
           }
           onClose={closeModal}
           onSubmit={handleSubmit}
+        />
+      )}
+
+      {pendingImport && (
+        <GroupImportModal
+          fileName={pendingImport.fileName}
+          rows={pendingImport.rows}
+          onClose={() => setPendingImport(null)}
         />
       )}
     </main>
