@@ -1,6 +1,6 @@
 /**
- * Картинки PWA из public/icon-source.png: maskable-иконки (Android) и
- * стартовые экраны iOS. Запуск: node scripts/pwa-images.mjs
+ * Картинки PWA из public/icon-source.png: maskable-иконки (Android), значок
+ * push-уведомлений и стартовые экраны iOS. Запуск: node scripts/pwa-images.mjs
  * (sharp ставится вместе с next). Список экранов iOS — тот же, что IOS_SPLASH
  * в lib/pwa.ts: меняются вместе.
  */
@@ -56,6 +56,35 @@ async function maskable(size) {
     .toFile(`public/icons/icon-maskable-${size}.png`);
 }
 
+/**
+ * Значок push-уведомления в строке состояния Android: только альфа-канал
+ * (цвет рисует система) — белые буквы логотипа на прозрачном фоне.
+ */
+async function badge(size) {
+  // Буквы — по центру исходника: поля обрезаем, чтобы логотип занял ширину
+  const { width = 1024 } = await sharp(SOURCE).metadata();
+  const margin = Math.round(width * 0.12);
+  const alpha = await sharp(SOURCE)
+    .extract({
+      left: margin,
+      top: margin,
+      width: width - 2 * margin,
+      height: width - 2 * margin,
+    })
+    .resize(size, size)
+    .greyscale()
+    .linear(1.6, -90)
+    .toColourspace("b-w")
+    .raw()
+    .toBuffer();
+  await sharp({
+    create: { width: size, height: size, channels: 3, background: "#fff" },
+  })
+    .joinChannel(alpha, { raw: { width: size, height: size, channels: 1 } })
+    .png()
+    .toFile(`public/icons/badge-${size}.png`);
+}
+
 /** Портретные экраны iPhone: CSS-ширина × высота @ плотность. */
 const IOS = [
   [320, 568, 2],
@@ -83,5 +112,10 @@ async function splash([w, h, dpr]) {
 }
 
 mkdirSync("public/splash", { recursive: true });
-await Promise.all([maskable(192), maskable(512), ...IOS.map(splash)]);
+await Promise.all([
+  maskable(192),
+  maskable(512),
+  badge(96),
+  ...IOS.map(splash),
+]);
 console.log("ok");

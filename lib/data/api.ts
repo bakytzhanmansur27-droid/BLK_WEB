@@ -122,6 +122,18 @@ export type AttendanceEntry = {
   score?: number;
 };
 
+/** Почему push недоступен без базы. */
+export const PUSH_DEMO_ERROR =
+  "Push работает только с подключённой базой — в демо-режиме уведомления видны в колокольчике";
+
+/** Подписка браузера на Web Push (PushSubscription.toJSON()). */
+export type PushSubscriptionInput = {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string;
+};
+
 /**
  * Точка доступа к данным для компонентов.
  * Две реализации с одним интерфейсом: localStorage (ниже) и Supabase
@@ -282,6 +294,12 @@ export type DataApi = {
   refreshInbox: () => Promise<void>;
   /** Напоминания о дедлайнах (notify_deadlines; обычно — pg_cron раз в час). */
   checkDeadlines: () => Promise<void>;
+
+  // Web Push (lib/push). Только с Supabase; в демо — DataError.
+  /** Подписать этот браузер на push вошедшего (повторно — обновить). */
+  savePushSubscription: (input: PushSubscriptionInput) => Promise<void>;
+  /** Удалить подписку этого браузера (свою). */
+  deletePushSubscription: (endpoint: string) => Promise<void>;
 
   // Материалы и задания (файлы — в Storage)
   uploadMaterial: (
@@ -1758,6 +1776,12 @@ export function createDataApi(store: DataStore): DataApi {
       // Напоминания добавляет обёртка update() (demoInbox)
       update((d) => ({ ...d }));
     },
+
+    async savePushSubscription() {
+      throw new DataError(PUSH_DEMO_ERROR);
+    },
+
+    async deletePushSubscription() {},
 
     async uploadMaterial(
       { file, category, group, assignmentId = null },

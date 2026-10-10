@@ -348,6 +348,7 @@ function MobileShell() {
             inbox={inbox}
             now={now}
             onOpen={openNotification}
+            onShow={() => go("notifications")}
           />
         </div>
         <div hidden={screen !== "schedule"}>

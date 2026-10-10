@@ -268,6 +268,7 @@ function MobileShell() {
             onOpen={(item) => {
               if (item.target === "review") go("review");
             }}
+            onShow={() => go("notifications")}
           />
           <button
             type="button"

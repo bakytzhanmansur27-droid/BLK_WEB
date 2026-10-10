@@ -6,6 +6,7 @@
  * Снимок базы держится в памяти; после каждой записи перечитываются
  * затронутые таблицы и audit_log (лента «Последние действия»).
  */
+import { PUSH_DISPATCH_PATH, VAPID_PUBLIC_KEY } from "@/lib/push/shared";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/env";
 import {
@@ -255,6 +256,8 @@ const REALTIME: Record<string, TableKey[]> = {
 
 /** Сколько ждём «Отменить», прежде чем удалить файл материала из Storage. */
 const UNDO_MS = 10_000;
+/** Пинок рассылки push после записи — не чаще (как на сервере). */
+const PUSH_KICK_MS = 3_000;
 
 const ALL_TABLES = Object.keys(TABLES) as TableKey[];
 
@@ -625,8 +628,22 @@ export function createSupabaseData(
     });
   }
 
+  /**
+   * После своих действий — разбудить рассылку push (подстраховка к pg_net в
+   * базе): fire-and-forget, не чаще раза в PUSH_KICK_MS, ответа не ждём.
+   */
+  let lastKick = 0;
+  function kickPush() {
+    if (!VAPID_PUBLIC_KEY || Date.now() - lastKick < PUSH_KICK_MS) return;
+    lastKick = Date.now();
+    void fetch(PUSH_DISPATCH_PATH, { method: "POST", keepalive: true }).catch(
+      () => {},
+    );
+  }
+
   /** Перечитать таблицы после записи (+ ленту действий). */
   async function refresh(keys: TableKey[]) {
+    if (keys.some((k) => k !== "inbox")) kickPush();
     try {
       setRows(await fetchRows([...keys, "audit"]));
     } catch {
@@ -1791,6 +1808,25 @@ export function createSupabaseData(
       // Обычно напоминания создаёт pg_cron раз в час; это — на случай, если его нет
       const created = await run<number>(client().rpc("notify_deadlines"));
       if (created > 0) await refresh(["inbox"]);
+    },
+
+    async savePushSubscription({ endpoint, p256dh, auth, userAgent }) {
+      requireUser();
+      await run(
+        client().rpc("save_push_subscription", {
+          p_endpoint: endpoint,
+          p_p256dh: p256dh,
+          p_auth: auth,
+          p_user_agent: userAgent,
+        }),
+      );
+    },
+
+    async deletePushSubscription(endpoint) {
+      if (!currentUser()) return;
+      await run(
+        client().from("push_subscriptions").delete().eq("endpoint", endpoint),
+      );
     },
 
     // ---------- Материалы и задания

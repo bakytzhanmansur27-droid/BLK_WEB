@@ -19,6 +19,7 @@ import { AnnouncementModal } from "./announcement-modal";
 import { InboxList } from "./inbox-list";
 import { NotifySwitches } from "./notify-switches";
 import { useInbox, type InboxRole } from "./use-inbox";
+import { useInboxLink } from "./use-push";
 
 /** «9+» — бейдж не растягивается. */
 export const badgeLabel = (n: number) => (n > 9 ? "9+" : String(n));
@@ -64,6 +65,14 @@ export function NotificationBell({
     setOpen(false);
     onOpen(item);
   }
+
+  // Клик по push: объявление — раскрыть панель, остальное — в раздел
+  useInboxLink(items, (item) => {
+    if (item.kind !== "announcement") return openItem(item);
+    if (!item.readAt) markRead([item.id]);
+    setView("list");
+    setOpen(true);
+  });
 
   return (
     <div ref={ref} className="relative">

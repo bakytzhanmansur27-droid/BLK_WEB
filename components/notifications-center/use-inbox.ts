@@ -10,6 +10,7 @@ import {
   type InboxItem,
 } from "@/lib/data";
 import { useDataApi, useDatabase, useSessionIds } from "@/lib/data/provider";
+import { usePushSync } from "./use-push";
 
 export type InboxRole = "student" | "teacher";
 
@@ -26,7 +27,8 @@ export type Inbox = {
 
 /**
  * Своя лента уведомлений. Вызывать один раз на кабинет (шапка / оболочка
- * мобилки): заодно просит базу проверить напоминания о дедлайнах.
+ * мобилки): заодно просит базу проверить напоминания о дедлайнах и
+ * обновляет push-подписку этого браузера.
  */
 export function useInbox(role: InboxRole): Inbox {
   const db = useDatabase();
@@ -45,6 +47,8 @@ export function useInbox(role: InboxRole): Inbox {
   useEffect(() => {
     if (role === "student") api.checkDeadlines().catch(() => {});
   }, [api, role]);
+
+  usePushSync();
 
   // Подстраховка к Realtime: телефон усыпляет вкладку/PWA и рвёт соединение —
   // при возврате в приложение и раз в минуту (пока оно на экране) перечитываем ленту

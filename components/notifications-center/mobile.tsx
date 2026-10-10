@@ -5,6 +5,7 @@ import type { InboxItem } from "@/lib/data";
 import { InboxList } from "./inbox-list";
 import { badgeLabel } from "./notification-bell";
 import type { Inbox } from "./use-inbox";
+import { useInboxLink } from "./use-push";
 
 /** Колокольчик в шапке мобилки (/m/student, /m/teacher). */
 export function MobileBellButton({
@@ -34,16 +35,25 @@ export function MobileBellButton({
 /**
  * Экран «Уведомления» мобилки. Клик по уведомлению отмечает его прочитанным;
  * объявление раскрывается, остальные — onOpen (переход в раздел).
+ * Клик по push — так же; объявление — onShow (показать этот экран).
  */
 export function NotificationsScreen({
   inbox,
   now,
   onOpen,
+  onShow,
 }: {
   inbox: Inbox;
   now: Date | null;
   onOpen: (item: InboxItem) => void;
+  onShow: () => void;
 }) {
+  useInboxLink(inbox.items, (item) => {
+    if (!item.readAt) inbox.markRead([item.id]);
+    if (item.kind === "announcement") onShow();
+    else onOpen(item);
+  });
+
   return (
     <div className="flex flex-col gap-2">
       {inbox.unread > 0 && (

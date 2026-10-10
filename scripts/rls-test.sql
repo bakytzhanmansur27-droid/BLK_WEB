@@ -207,6 +207,32 @@ declare
   n_test_id uuid;
   n_ids uuid[];
   n_date date;
+
+  -- Web Push (20261021120000_web_push)
+  w_err text;
+  w_stu_own text;
+  w_stu_foreign text;
+  w_tea_foreign text;
+  w_stu_insert text;
+  w_stu_update text;
+  w_stu_delete_foreign text;
+  w_stu_delete_own text;
+  w_bad_endpoint text;
+  w_moved uuid;
+  w_stu_claim text;
+  w_stu_finish text;
+  w_anon text;
+  w_grade_id uuid;
+  w_info boolean;
+  w_important boolean;
+  w_pending boolean;
+  w_claimed int;
+  w_claimed_again int;
+  w_finished boolean;
+  w_merge_pending boolean;
+  w_merge_claimed int;
+  w_read_pending boolean;
+  w_no_sub boolean;
 begin
   -- ---------------------------------------------------------------------------
   -- Подготовка: кто есть кто и данные для сценариев (от postgres)
@@ -860,6 +886,105 @@ begin
     coalesce(n_sub_reviewed, 'нет'));
   perform pg_temp.check('notifications', 'тест: публикация и разбор — студенту',
     n_test = 1 and n_test_review = 1, format('%s / %s', n_test, n_test_review));
+
+  -- ---------------------------------------------------------------------------
+  -- Web Push (миграция 20261021120000_web_push): подписки — только свои,
+  -- очередь push в inbox, отправитель — только секретный ключ
+  -- ---------------------------------------------------------------------------
+  begin
+    delete from public.push_subscriptions where profile_id in (v_suid, v_tuid);
+    insert into public.push_subscriptions (profile_id, endpoint, p256dh, auth)
+    values (v_suid, 'https://fcm.googleapis.com/fcm/send/rls-test-student', 'k', 'a'),
+           (v_tuid, 'https://web.push.apple.com/rls-test-teacher', 'k', 'a');
+
+    w_stu_own := pg_temp.val(stu, 'select count(*) from public.push_subscriptions where profile_id = auth.uid()');
+    w_stu_foreign := pg_temp.val(stu, 'select count(*) from public.push_subscriptions where profile_id <> auth.uid()');
+    w_tea_foreign := pg_temp.val(tea, 'select count(*) from public.push_subscriptions where profile_id <> auth.uid()');
+    w_stu_insert := pg_temp.run(stu, format(
+      'insert into public.push_subscriptions (profile_id, endpoint, p256dh, auth)
+       values (%L, ''https://fcm.googleapis.com/fcm/send/rls-x'', ''k'', ''a'')', v_suid));
+    w_stu_update := pg_temp.run(stu, 'update public.push_subscriptions set p256dh = ''подмена''');
+    w_stu_delete_foreign := pg_temp.run(stu,
+      'delete from public.push_subscriptions where endpoint = ''https://web.push.apple.com/rls-test-teacher''');
+    w_stu_delete_own := pg_temp.run(stu,
+      'delete from public.push_subscriptions where endpoint = ''https://fcm.googleapis.com/fcm/send/rls-test-student''');
+    w_bad_endpoint := pg_temp.run(stu,
+      'select public.save_push_subscription(''https://evil.example.com/x'', ''k'', ''a'')');
+    w_stu_claim := pg_temp.run(stu, 'select * from public.claim_push_batch(10)');
+    w_stu_finish := pg_temp.run(stu, 'select public.finish_push_batch(''{}''::uuid[])');
+    w_anon := pg_temp.run(null, 'select * from public.push_subscriptions');
+
+    -- Браузер, где был студент, перешёл к преподавателю (общий компьютер)
+    perform pg_temp.login(tea);
+    perform public.save_push_subscription(
+      'https://fcm.googleapis.com/fcm/send/rls-test-student', 'k2', 'a2', 'rls-test');
+    reset role;
+    select profile_id into w_moved from public.push_subscriptions
+     where endpoint = 'https://fcm.googleapis.com/fcm/send/rls-test-student';
+
+    -- Очередь: у студента есть подписка, у преподавателя — нет
+    update public.push_subscriptions set profile_id = v_suid
+     where endpoint = 'https://fcm.googleapis.com/fcm/send/rls-test-student';
+    delete from public.push_subscriptions where profile_id = v_tuid;
+    update public.profiles set settings = '{}' where id in (v_suid, v_tuid);
+
+    insert into public.inbox (profile_id, kind, title, target, ref)
+    values (v_suid, 'announcement', 'rls-test инфо', 'announcement', '{"level": "info"}'),
+           (v_suid, 'announcement', 'rls-test важное', 'announcement', '{"level": "important"}');
+    select bool_or(push_pending) filter (where title = 'rls-test инфо'),
+           bool_or(push_pending) filter (where title = 'rls-test важное')
+      into w_info, w_important
+      from public.inbox where profile_id = v_suid and title like 'rls-test %';
+
+    perform public.notify(v_suid, 'grade', 'rls-test оценка', 'РК1 — 70', 'grades', '{}', 'rls-test:push', 'merge');
+    select id, push_pending into w_grade_id, w_pending from public.inbox
+     where profile_id = v_suid and key = 'rls-test:push';
+    select count(*) into w_claimed from public.claim_push_batch(500) c where c.id = w_grade_id;
+    select count(*) into w_claimed_again from public.claim_push_batch(500) c where c.id = w_grade_id;
+    perform public.finish_push_batch(array[w_grade_id]);
+    select not push_pending and push_sent_at is not null into w_finished
+      from public.inbox where id = w_grade_id;
+
+    -- merge через минуту: в ленте — сразу, push — после паузы 30 мин
+    update public.inbox set created_at = created_at - interval '1 minute' where id = w_grade_id;
+    perform public.notify(v_suid, 'grade', 'rls-test оценка', 'РК1 — 75', 'grades', '{}', 'rls-test:push', 'merge');
+    select push_pending into w_merge_pending from public.inbox where id = w_grade_id;
+    select count(*) into w_merge_claimed from public.claim_push_batch(500) c where c.id = w_grade_id;
+    update public.inbox set read_at = now() where id = w_grade_id;
+    select push_pending into w_read_pending from public.inbox where id = w_grade_id;
+
+    perform public.notify(v_tuid, 'submission_new', 'rls-test сдача', '', 'review', '{}', 'rls-test:push-t', 'merge');
+    select not push_pending into w_no_sub from public.inbox
+     where profile_id = v_tuid and key = 'rls-test:push-t';
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then w_err := sqlerrm; end if;
+  end;
+
+  perform pg_temp.check('push', 'сценарии выполнились без ошибок', w_err is null, w_err);
+  perform pg_temp.check('push', 'студент видит свою подписку', w_stu_own = '1', w_stu_own);
+  perform pg_temp.check('push', 'студент не видит чужие подписки', w_stu_foreign = '0', w_stu_foreign);
+  perform pg_temp.check('push', 'преподаватель не видит чужие подписки', w_tea_foreign = '0', w_tea_foreign);
+  perform pg_temp.check('push', 'напрямую подписку не создать (только RPC)', w_stu_insert like 'error:%permission denied%', w_stu_insert);
+  perform pg_temp.check('push', 'подписку не изменить', w_stu_update like 'error:%permission denied%', w_stu_update);
+  perform pg_temp.check('push', 'чужую подписку не удалить', w_stu_delete_foreign = 'ok:0', w_stu_delete_foreign);
+  perform pg_temp.check('push', 'свою подписку удаляет', w_stu_delete_own = 'ok:1', w_stu_delete_own);
+  perform pg_temp.check('push', 'endpoint не push-сервиса отклоняется', w_bad_endpoint like 'error:%', w_bad_endpoint);
+  perform pg_temp.check('push', 'браузер переходит к новому аккаунту', w_moved = v_tuid, coalesce(w_moved::text, 'нет'));
+  perform pg_temp.check('push', 'claim_push_batch недоступна клиенту', w_stu_claim like 'error:%permission denied%', w_stu_claim);
+  perform pg_temp.check('push', 'finish_push_batch недоступна клиенту', w_stu_finish like 'error:%permission denied%', w_stu_finish);
+  perform pg_temp.check('push', 'anon: нет доступа к подпискам', w_anon like 'error:%permission denied%', w_anon);
+  perform pg_temp.check('push', 'объявление «Инфо» — только в ленте, «Важное» — в push',
+    not w_info and w_important, format('инфо %s · важное %s', w_info, w_important));
+  perform pg_temp.check('push', 'оценка → в очередь push', w_pending, w_pending::text);
+  perform pg_temp.check('push', 'claim берёт строку один раз (аренда)',
+    w_claimed = 1 and w_claimed_again = 0, format('%s / %s', w_claimed, w_claimed_again));
+  perform pg_temp.check('push', 'finish закрывает строку', w_finished, w_finished::text);
+  perform pg_temp.check('push', 'merge: снова в очереди, но не раньше 30 мин',
+    w_merge_pending and w_merge_claimed = 0, format('%s / %s', w_merge_pending, w_merge_claimed));
+  perform pg_temp.check('push', 'прочитанное уходит из очереди', not w_read_pending, w_read_pending::text);
+  perform pg_temp.check('push', 'без подписок — не в очереди', w_no_sub, w_no_sub::text);
 
   -- ---------------------------------------------------------------------------
   -- Схема целиком (от postgres)
