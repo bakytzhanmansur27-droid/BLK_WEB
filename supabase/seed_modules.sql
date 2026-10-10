@@ -8,6 +8,9 @@
 
 begin;
 
+-- Учреждение №1 (миграция 20261025120000_institutions): institution_id по умолчанию
+select set_config('blk.institution', '00000000-0000-4000-8000-000000000001', true);
+
 do $$
 begin
   if not exists (select 1 from public.students) then

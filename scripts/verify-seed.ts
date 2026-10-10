@@ -56,6 +56,9 @@ import {
   type Rows,
 } from "../lib/data/supabase-map";
 
+/** Учреждение №1 (миграция 20261025120000_institutions). */
+const FIRST_INSTITUTION = "00000000-0000-4000-8000-000000000001";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "supabase");
 const results: string[] = [];
 let failed = 0;
@@ -117,6 +120,10 @@ async function main() {
   const seedSql = readFileSync(join(root, "seed.sql"), "utf8");
   await pg.exec(seedSql);
   check("seed.sql применяется к чистой базе после миграций", true);
+  // Записи от postgres (как в SQL Editor) — в учреждение №1
+  await pg.exec(
+    `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,
+  );
 
   const app = createSeed();
   const one = async <T>(sql: string) => (await pg.query<T>(sql)).rows[0];

@@ -12,6 +12,9 @@
 -- Миграция 20261014120000_rls_hardening должна быть применена.
 -- =============================================================================
 
+-- Записи от postgres без явного учреждения — в учреждение №1
+select set_config('blk.institution', '00000000-0000-4000-8000-000000000001', false);
+
 drop table if exists pg_temp.rls_results;
 create temp table rls_results (
   n serial primary key,

@@ -45,6 +45,8 @@ const SUPABASE_DIR = join(
   "supabase",
 );
 const OUT = join(SUPABASE_DIR, "seed.sql");
+/** Учреждение №1 — все демо-данные (миграция 20261025120000_institutions). */
+const FIRST_INSTITUTION = "00000000-0000-4000-8000-000000000001";
 /** Только модули кабинетов — для базы, залитой прежним seed.sql. */
 const OUT_MODULES = join(SUPABASE_DIR, "seed_modules.sql");
 /** Кураторы, старосты, корпуса и типы аудиторий — для базы с прежним seed. */
@@ -386,6 +388,9 @@ function generate(db: Database) {
 
 begin;
 
+-- Учреждение №1 (миграция 20261025120000_institutions): institution_id по умолчанию
+select set_config('blk.institution', '${FIRST_INSTITUTION}', true);
+
 do $$
 begin
   if exists (select 1 from public.students) or exists (select 1 from public.lessons) then
@@ -651,6 +656,9 @@ function generateModules(db: Database) {
 
 begin;
 
+-- Учреждение №1 (миграция 20261025120000_institutions): institution_id по умолчанию
+select set_config('blk.institution', '${FIRST_INSTITUTION}', true);
+
 do $$
 begin
   if not exists (select 1 from public.students) then
@@ -691,20 +699,20 @@ function generateDirectories(db: Database) {
   const rooms = db.rooms
     .map(
       (r) =>
-        `update public.rooms set building = ${lit(r.building)}, type = ${lit(ROOM_TYPE_TO_DB[r.type])}::public.room_type where id = ${lit(r.id)};`,
+        `update public.rooms set building = ${lit(r.building)}, type = ${lit(ROOM_TYPE_TO_DB[r.type])}::public.room_type where id = ${lit(r.id)} and institution_id = ${lit(FIRST_INSTITUTION)};`,
     )
     .join("\n");
   const curators = db.groups
     .map(
       (g) =>
-        `update public.groups set curator_id = ${lit(g.curatorId)} where id = ${lit(g.id)} and exists (select 1 from public.teachers where id = ${lit(g.curatorId)});`,
+        `update public.groups set curator_id = ${lit(g.curatorId)} where id = ${lit(g.id)} and institution_id = ${lit(FIRST_INSTITUTION)} and exists (select 1 from public.teachers where id = ${lit(g.curatorId)} and institution_id = ${lit(FIRST_INSTITUTION)});`,
     )
     .join("\n");
   const headmen = db.groups
     .filter((g) => g.headmanId)
     .map(
       (g) =>
-        `update public.groups set headman_id = ${lit(g.headmanId)} where id = ${lit(g.id)} and exists (select 1 from public.students where id = ${lit(g.headmanId)} and group_id = ${lit(g.id)});`,
+        `update public.groups set headman_id = ${lit(g.headmanId)} where id = ${lit(g.id)} and institution_id = ${lit(FIRST_INSTITUTION)} and exists (select 1 from public.students where id = ${lit(g.headmanId)} and group_id = ${lit(g.id)} and institution_id = ${lit(FIRST_INSTITUTION)});`,
     )
     .join("\n");
   return `-- =============================================================================
@@ -717,6 +725,9 @@ function generateDirectories(db: Database) {
 -- =============================================================================
 
 begin;
+
+-- Учреждение №1 (миграция 20261025120000_institutions): institution_id по умолчанию
+select set_config('blk.institution', '${FIRST_INSTITUTION}', true);
 
 ${rooms}
 
