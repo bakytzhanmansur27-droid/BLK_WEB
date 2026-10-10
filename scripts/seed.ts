@@ -273,16 +273,21 @@ function generate(db: Database) {
     ),
     insert(
       "teachers",
-      ["id", "full_name", "email", "phone", "department", "position", "status"],
+      ["id", "full_name", "email", "department", "position", "status"],
       db.teachers.map((t) => [
         t.id,
         t.name,
         t.email,
-        t.phone || null,
         t.department,
         t.position,
         cast(TEACHER_STATUS[t.status], "public.teacher_status"),
       ]),
+    ),
+    // Телефон — только админу (миграция 20261019120000_private_contacts)
+    insert(
+      "teacher_private",
+      ["teacher_id", "phone"],
+      db.teachers.flatMap((t) => (t.phone ? [[t.id, t.phone]] : [])),
     ),
     insert(
       "teacher_subjects",
@@ -299,6 +304,11 @@ function generate(db: Database) {
         s.group,
         cast(STUDENT_STATUS[s.status], "public.student_status"),
       ]),
+    ),
+    insert(
+      "student_private",
+      ["student_id", "iin"],
+      db.students.flatMap((s) => (s.iin ? [[s.id, s.iin]] : [])),
     ),
     groupLinksSql(db),
     insert(

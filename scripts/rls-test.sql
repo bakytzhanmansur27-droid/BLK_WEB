@@ -153,6 +153,18 @@ declare
   v_test3 uuid;
   t_q3_direct int;
   t_review3 int;
+  p_cols text;
+  p_stu_iin text;
+  p_stu_phone text;
+  p_tea_iin text;
+  p_tea_phone text;
+  p_adm_iin text;
+  p_adm_phone text;
+  p_stu_write text;
+  p_tea_write text;
+  p_tea_phone_write text;
+  p_adm_write text;
+  p_anon text;
 begin
   -- ---------------------------------------------------------------------------
   -- Подготовка: кто есть кто и данные для сценариев (от postgres)
@@ -568,6 +580,63 @@ begin
   perform pg_temp.check('admin', 'audit_log: удаление запрещено', r like 'error:%permission denied%', r);
   r := pg_temp.run(adm, 'truncate public.audit_log');
   perform pg_temp.check('admin', 'audit_log: truncate запрещён', r like 'error:%permission denied%', r);
+
+  -- ---------------------------------------------------------------------------
+  -- Личные данные: ИИН и телефон преподавателя — только админу
+  -- (миграция 20261019120000_private_contacts)
+  -- ---------------------------------------------------------------------------
+  select string_agg(table_name || '.' || column_name, ', ') into p_cols
+    from information_schema.columns
+   where table_schema = 'public'
+     and ((table_name = 'students' and column_name = 'iin')
+       or (table_name = 'teachers' and column_name = 'phone'));
+  perform pg_temp.check('private', 'в students нет iin, в teachers нет phone', p_cols is null,
+    coalesce(p_cols, 'нет'));
+
+  -- ИИН студента-теста и студента группы преподавателя, телефон преподавателя —
+  -- временно (откатываются вместе с блоком), чтобы было что прятать
+  begin
+    insert into public.student_private (student_id, iin)
+    values (v_sid, '990101300009'), (v_t_student, '990101300017')
+    on conflict do nothing;
+    insert into public.teacher_private (teacher_id, phone)
+    values (v_tid, '+7 700 000 00 00')
+    on conflict do nothing;
+
+    p_stu_iin := pg_temp.val(stu, 'select count(*) from public.student_private');
+    p_stu_phone := pg_temp.val(stu, 'select count(*) from public.teacher_private');
+    p_tea_iin := pg_temp.val(tea, 'select count(*) from public.student_private');
+    p_tea_phone := pg_temp.val(tea, 'select count(*) from public.teacher_private');
+    p_adm_iin := pg_temp.val(adm, format(
+      'select count(*) from public.student_private where student_id in (%L, %L)', v_sid, v_t_student));
+    p_adm_phone := pg_temp.val(adm, format(
+      'select count(*) from public.teacher_private where teacher_id = %L', v_tid));
+    p_stu_write := pg_temp.run(stu, format(
+      'update public.student_private set iin = %L where student_id = %L', '990101300025', v_sid));
+    p_tea_write := pg_temp.run(tea, format(
+      'insert into public.student_private (student_id, iin) values (%L, %L)
+       on conflict (student_id) do update set iin = excluded.iin', v_t_student, '990101300033'));
+    p_tea_phone_write := pg_temp.run(tea, format(
+      'update public.teacher_private set phone = %L where teacher_id = %L', '+7 700 111 11 11', v_tid));
+    p_adm_write := pg_temp.run(adm, format(
+      'update public.student_private set iin = %L where student_id = %L', '990101300025', v_sid));
+    p_anon := pg_temp.run(null, 'select * from public.student_private');
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then raise; end if;
+  end;
+
+  perform pg_temp.check('private', 'студент не видит ИИН (и свой тоже)', p_stu_iin = '0', p_stu_iin);
+  perform pg_temp.check('private', 'студент не видит телефоны преподавателей', p_stu_phone = '0', p_stu_phone);
+  perform pg_temp.check('private', 'преподаватель не видит ИИН студентов своих групп', p_tea_iin = '0', p_tea_iin);
+  perform pg_temp.check('private', 'преподаватель не видит телефоны (и свой тоже)', p_tea_phone = '0', p_tea_phone);
+  perform pg_temp.check('private', 'admin видит ИИН', p_adm_iin = '2', p_adm_iin);
+  perform pg_temp.check('private', 'admin видит телефон преподавателя', p_adm_phone = '1', p_adm_phone);
+  perform pg_temp.check('private', 'студент не меняет ИИН', pg_temp.denied(p_stu_write), p_stu_write);
+  perform pg_temp.check('private', 'преподаватель не записывает ИИН', pg_temp.denied(p_tea_write), p_tea_write);
+  perform pg_temp.check('private', 'преподаватель не меняет телефон', pg_temp.denied(p_tea_phone_write), p_tea_phone_write);
+  perform pg_temp.check('private', 'admin меняет ИИН', p_adm_write = 'ok:1', p_adm_write);
+  perform pg_temp.check('private', 'anon: нет доступа к ИИН', p_anon like 'error:%permission denied%', p_anon);
 
   -- ---------------------------------------------------------------------------
   -- Схема целиком (от postgres)

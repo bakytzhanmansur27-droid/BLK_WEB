@@ -29,13 +29,18 @@ type Session = Extract<
 >["supabase"];
 
 /** Все строки таблицы: PostgREST отдаёт не больше 1000 за раз. */
-async function selectAll<T>(db: Session, table: string, columns: string) {
+async function selectAll<T>(
+  db: Session,
+  table: string,
+  columns: string,
+  key = "id",
+) {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from(table)
       .select(columns)
-      .order("id")
+      .order(key)
       .range(from, from + 999);
     if (error) throw error;
     out.push(...((data ?? []) as T[]));
@@ -45,15 +50,21 @@ async function selectAll<T>(db: Session, table: string, columns: string) {
 
 /** Свежие данные для проверки (файл мог устареть, пока его смотрели). */
 async function loadContext(db: Session): Promise<ImportContext> {
-  const [groups, subjects, students, teachers] = await Promise.all([
+  const [groups, subjects, students, iins, teachers] = await Promise.all([
     selectAll<{ id: string; course: number }>(db, "groups", "id, course"),
     selectAll<{ id: string; name: string }>(db, "subjects", "id, name"),
-    selectAll<{
-      id: string;
-      email: string;
-      iin: string | null;
-      archived_at: string | null;
-    }>(db, "students", "id, email, iin, archived_at"),
+    selectAll<{ id: string; email: string; archived_at: string | null }>(
+      db,
+      "students",
+      "id, email, archived_at",
+    ),
+    // ИИН — отдельная таблица, читает только админ
+    selectAll<{ student_id: string; iin: string }>(
+      db,
+      "student_private",
+      "student_id, iin",
+      "student_id",
+    ),
     selectAll<{ id: string; email: string; archived_at: string | null }>(
       db,
       "teachers",
@@ -66,7 +77,7 @@ async function loadContext(db: Session): Promise<ImportContext> {
     students: students.map((s) => ({
       id: s.id,
       email: s.email,
-      iin: s.iin,
+      iin: iins.find((p) => p.student_id === s.id)?.iin ?? null,
       archivedAt: s.archived_at,
     })),
     teachers: teachers.map((t) => ({
@@ -89,10 +100,27 @@ function studentRow(id: string, s: StudentImport) {
     id,
     full_name: s.name,
     email: s.email,
-    iin: s.iin,
     group_id: s.group,
     status: STUDENT_STATUS_TO_DB[s.status],
   };
+}
+
+/** ИИН / телефон — в student_private / teacher_private; null — нечего писать. */
+function privateRow(
+  kind: ImportKind,
+  id: string,
+  input: StudentImport | TeacherImport,
+): { table: string; row: Record<string, string> } | null {
+  if (kind === "students") {
+    const { iin } = input as StudentImport;
+    return iin
+      ? { table: "student_private", row: { student_id: id, iin } }
+      : null;
+  }
+  const phone = (input as TeacherImport).phone.trim();
+  return phone
+    ? { table: "teacher_private", row: { teacher_id: id, phone } }
+    : null;
 }
 
 function teacherRow(id: string, t: TeacherImport) {
@@ -100,7 +128,6 @@ function teacherRow(id: string, t: TeacherImport) {
     id,
     full_name: t.name,
     email: t.email,
-    phone: t.phone || null,
     department: t.department,
     position: t.position,
     status: TEACHER_STATUS_TO_DB[t.status],
@@ -177,7 +204,16 @@ export async function POST(request: Request) {
         kind === "students"
           ? studentRow(r.id, r.input as StudentImport)
           : teacherRow(r.id, r.input as TeacherImport);
-      const { error } = await db.from(kind).insert(row);
+      let { error } = await db.from(kind).insert(row);
+      const personal = privateRow(kind, r.id, r.input!);
+      if (!error && personal) {
+        const res = await db.from(personal.table).insert(personal.row);
+        if (res.error) {
+          // Без ИИН/телефона строку не оставляем — пропускаем целиком
+          error = res.error;
+          await db.from(kind).delete().eq("id", r.id);
+        }
+      }
       if (!error && kind === "teachers") {
         const subjectIds = (r.input as TeacherImport).subjectIds;
         if (subjectIds.length) {

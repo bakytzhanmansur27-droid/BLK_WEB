@@ -128,6 +128,15 @@ const TABLES: Record<
       ["id", true],
     ],
   },
+  // ИИН и телефон — только админу (RLS); остальным приходят пустыми
+  studentPrivate: {
+    table: "student_private",
+    order: [["student_id", true]],
+  },
+  teacherPrivate: {
+    table: "teacher_private",
+    order: [["teacher_id", true]],
+  },
   teacherSubjects: {
     table: "teacher_subjects",
     order: [
@@ -251,6 +260,8 @@ function emptyRows(): Rows {
     curriculum: [],
     students: [],
     teachers: [],
+    studentPrivate: [],
+    teacherPrivate: [],
     teacherSubjects: [],
     lessons: [],
     grades: [],
@@ -708,7 +719,6 @@ export function createSupabaseData(
     if (patch.name !== undefined) row.full_name = patch.name;
     if (patch.email !== undefined) row.email = patch.email;
     if (patch.group !== undefined) row.group_id = patch.group;
-    if (patch.iin !== undefined) row.iin = patch.iin || null;
     if (patch.status !== undefined)
       row.status = STUDENT_STATUS_TO_DB[patch.status];
     // course не хранится: он берётся из группы
@@ -719,12 +729,31 @@ export function createSupabaseData(
     const row: Record<string, unknown> = {};
     if (patch.name !== undefined) row.full_name = patch.name;
     if (patch.email !== undefined) row.email = patch.email;
-    if (patch.phone !== undefined) row.phone = patch.phone || null;
     if (patch.department !== undefined) row.department = patch.department;
     if (patch.position !== undefined) row.position = patch.position;
     if (patch.status !== undefined)
       row.status = TEACHER_STATUS_TO_DB[patch.status];
     return row;
+  }
+
+  /** ИИН — в student_private (только админ): пустой — строку удалить. */
+  async function saveIin(id: string, iin: string | null | undefined) {
+    if (iin === undefined) return;
+    const table = client().from("student_private");
+    if (iin)
+      await run(table.upsert({ student_id: id, iin }), {
+        "23505": "Студент с таким ИИН уже есть",
+      });
+    else await run(table.delete().eq("student_id", id));
+  }
+
+  /** Телефон — в teacher_private (только админ): пустой — строку удалить. */
+  async function savePhone(id: string, phone: string | undefined) {
+    if (phone === undefined) return;
+    const table = client().from("teacher_private");
+    if (phone.trim())
+      await run(table.upsert({ teacher_id: id, phone: phone.trim() }));
+    else await run(table.delete().eq("teacher_id", id));
   }
 
   function groupRow(patch: Partial<GroupInput>) {
@@ -833,7 +862,14 @@ export function createSupabaseData(
           .insert({ id, ...studentRow(input) }),
         EMAIL_TAKEN,
       );
-      await refresh(["students"]);
+      try {
+        await saveIin(id, input.iin || undefined);
+      } catch (e) {
+        // ИИН не принят — студента без него не оставляем
+        await client().from("students").delete().eq("id", id);
+        throw e;
+      }
+      await refresh(["students", "studentPrivate"]);
       return (
         db().students.find((s) => s.id === id) ?? {
           ...input,
@@ -846,21 +882,35 @@ export function createSupabaseData(
     async updateStudent(id, patch) {
       if (patch.email) assertUniqueEmail(db().students, patch.email, id);
       const row = studentRow(patch);
-      if (!Object.keys(row).length) return;
-      const updated = await run(
-        client().from("students").update(row).eq("id", id).select("id"),
-        EMAIL_TAKEN,
-      );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      // Форма присылает все поля — ИИН пишем, только если он поменялся
+      const before = db().students.find((s) => s.id === id)?.iin ?? null;
+      const iin = (patch.iin ?? null) !== before ? patch.iin : undefined;
+      if (!Object.keys(row).length && iin === undefined) return;
+      // Сначала ИИН: база проверит формат и уникальность до остальных правок
+      await saveIin(id, iin);
+      if (Object.keys(row).length) {
+        const updated = await run(
+          client().from("students").update(row).eq("id", id).select("id"),
+          EMAIL_TAKEN,
+        );
+        if (!updated?.length) throw new DataError(NOT_FOUND);
+      }
       // Перевод в другую группу снимает старосту (триггер в базе)
-      await refresh(patch.group ? ["students", "groups"] : ["students"]);
+      await refresh(
+        patch.group
+          ? ["students", "studentPrivate", "groups"]
+          : ["students", "studentPrivate"],
+      );
     },
 
     async deleteStudents(ids) {
       const removed = db().students.filter((s) => ids.includes(s.id));
       // Оценки и посещаемость удалятся каскадом — сохраняем их для отмены
-      const [students, grades, attendance] = await Promise.all([
+      const [students, personal, grades, attendance] = await Promise.all([
         run(client().from("students").select("*").in("id", ids)),
+        run<{ student_id: string }[]>(
+          client().from("student_private").select("*").in("student_id", ids),
+        ),
         selectAll<{ student_id: string }>(
           "grades",
           RAW_GRADE_COLUMNS,
@@ -881,6 +931,9 @@ export function createSupabaseData(
       for (const row of (students ?? []) as { id: string }[])
         trash.set(`student:${row.id}`, {
           students: [row],
+          student_private: (personal ?? []).filter(
+            (p) => p.student_id === row.id,
+          ),
           grades: grades.filter((g) => g.student_id === row.id),
           attendance: attendance.filter((a) => a.student_id === row.id),
           // Староста снимается (on delete set null) — вернём при отмене
@@ -888,7 +941,13 @@ export function createSupabaseData(
             .groups.filter((g) => g.headmanId === row.id)
             .map((g) => g.id),
         });
-      await refresh(["students", "grades", "attendance", "groups"]);
+      await refresh([
+        "students",
+        "studentPrivate",
+        "grades",
+        "attendance",
+        "groups",
+      ]);
       return removed;
     },
 
@@ -904,6 +963,10 @@ export function createSupabaseData(
             },
         ),
       );
+      for (const [i, s] of students.entries())
+        if (saved[i])
+          await insertAll("student_private", saved[i].student_private);
+        else await saveIin(s.id, s.iin || undefined);
       await insertAll(
         "grades",
         saved.flatMap((t) => t?.grades ?? []),
@@ -921,7 +984,13 @@ export function createSupabaseData(
               .eq("id", groupId),
           );
       students.forEach((s) => trash.delete(`student:${s.id}`));
-      await refresh(["students", "grades", "attendance", "groups"]);
+      await refresh([
+        "students",
+        "studentPrivate",
+        "grades",
+        "attendance",
+        "groups",
+      ]);
     },
 
     async updateStudents(ids, patch) {
@@ -966,8 +1035,14 @@ export function createSupabaseData(
           .insert({ id, ...teacherRow(input) }),
         EMAIL_TAKEN,
       );
+      try {
+        await savePhone(id, input.phone || undefined);
+      } catch (e) {
+        await client().from("teachers").delete().eq("id", id);
+        throw e;
+      }
       await setTeacherSubjects(id, input.subjectIds);
-      await refresh(["teachers", "teacherSubjects"]);
+      await refresh(["teachers", "teacherPrivate", "teacherSubjects"]);
       return (
         db().teachers.find((t) => t.id === id) ?? {
           ...input,
@@ -987,8 +1062,11 @@ export function createSupabaseData(
         );
         if (!updated?.length) throw new DataError(NOT_FOUND);
       }
+      const before = db().teachers.find((t) => t.id === id)?.phone ?? "";
+      if (patch.phone !== undefined && patch.phone.trim() !== before)
+        await savePhone(id, patch.phone);
       if (patch.subjectIds) await setTeacherSubjects(id, patch.subjectIds);
-      await refresh(["teachers", "teacherSubjects"]);
+      await refresh(["teachers", "teacherPrivate", "teacherSubjects"]);
     },
 
     async deleteTeacher(id) {
@@ -999,8 +1077,9 @@ export function createSupabaseData(
         throw new DataError(
           `У преподавателя ${lessons} занятий в расписании — сначала переназначьте их`,
         );
-      const [raw, links, curriculum] = await Promise.all([
+      const [raw, personal, links, curriculum] = await Promise.all([
         run(client().from("teachers").select("*").eq("id", id)),
+        run(client().from("teacher_private").select("*").eq("teacher_id", id)),
         run(
           client()
             .from("teacher_subjects")
@@ -1019,13 +1098,20 @@ export function createSupabaseData(
       if (!deleted?.length) throw new DataError(NOT_FOUND);
       trash.set(`teacher:${id}`, {
         teachers: raw ?? [],
+        teacher_private: personal ?? [],
         teacher_subjects: links ?? [],
         curriculum: curriculum ?? [],
         curatorOf: db()
           .groups.filter((g) => g.curatorId === id)
           .map((g) => g.id),
       });
-      await refresh(["teachers", "teacherSubjects", "groups", "curriculum"]);
+      await refresh([
+        "teachers",
+        "teacherPrivate",
+        "teacherSubjects",
+        "groups",
+        "curriculum",
+      ]);
       return teacher;
     },
 
@@ -1036,8 +1122,13 @@ export function createSupabaseData(
         "teachers",
         saved?.teachers ?? [{ id: teacher.id, ...teacherRow(teacher) }],
       );
-      if (saved) await insertAll("teacher_subjects", saved.teacher_subjects);
-      else await setTeacherSubjects(teacher.id, teacher.subjectIds);
+      if (saved) {
+        await insertAll("teacher_private", saved.teacher_private);
+        await insertAll("teacher_subjects", saved.teacher_subjects);
+      } else {
+        await savePhone(teacher.id, teacher.phone || undefined);
+        await setTeacherSubjects(teacher.id, teacher.subjectIds);
+      }
       const curriculumIds = (saved?.curriculum ?? []).map(
         (c) => (c as { id: string }).id,
       );
@@ -1057,7 +1148,13 @@ export function createSupabaseData(
             .in("id", curatorOf),
         );
       trash.delete(`teacher:${teacher.id}`);
-      await refresh(["teachers", "teacherSubjects", "groups", "curriculum"]);
+      await refresh([
+        "teachers",
+        "teacherPrivate",
+        "teacherSubjects",
+        "groups",
+        "curriculum",
+      ]);
     },
 
     async updateTeachers(ids, patch) {
@@ -1098,7 +1195,9 @@ export function createSupabaseData(
         rows,
       });
       await refresh(
-        kind === "teachers" ? ["teachers", "teacherSubjects"] : ["students"],
+        kind === "teachers"
+          ? ["teachers", "teacherPrivate", "teacherSubjects"]
+          : ["students", "studentPrivate"],
       );
       return report;
     },

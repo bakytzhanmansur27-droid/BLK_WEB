@@ -198,6 +198,8 @@ async function main() {
           const table =
             {
               teacherSubjects: "teacher_subjects",
+              studentPrivate: "student_private",
+              teacherPrivate: "teacher_private",
               testQuestions: "test_questions",
               testKeys: "test_question_keys",
               testResults: "test_results",
@@ -1275,13 +1277,13 @@ async function main() {
   let badIin = false;
   try {
     await pg.exec(
-      "update public.students set iin = '12345' where id = 'ST-24001'",
+      "insert into public.student_private (student_id, iin) values ('ST-24001', '12345')",
     );
   } catch {
     badIin = true;
   }
   await pg.exec(`
-    update public.students set iin = '040512345605' where id = 'ST-24001';
+    insert into public.student_private (student_id, iin) values ('ST-24001', '040512345605');
     insert into public.audit_log (actor_id, action, table_name, record_id, new_data) values
       ('${adminUid}', 'INVITE', 'students', 'ST-24001',
        '{"email": "a.nurlanova@blk.edu", "full_name": "Алия Нурланова", "status": "sent"}'),

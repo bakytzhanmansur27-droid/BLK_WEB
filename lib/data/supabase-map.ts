@@ -164,15 +164,16 @@ export type StudentRow = {
   email: string;
   group_id: string;
   status: keyof typeof STUDENT_STATUS_FROM_DB;
-  iin: string | null;
   archived_at: string | null;
   avatar_path: string | null;
 };
+/** Личные данные — только админу (RLS); остальным таблицы пустые. */
+export type StudentPrivateRow = { student_id: string; iin: string };
+export type TeacherPrivateRow = { teacher_id: string; phone: string };
 export type TeacherRow = {
   id: string;
   full_name: string;
   email: string;
-  phone: string | null;
   department: string;
   position: string;
   status: keyof typeof TEACHER_STATUS_FROM_DB;
@@ -422,6 +423,8 @@ export type Rows = {
   curriculum: CurriculumRow[];
   students: StudentRow[];
   teachers: TeacherRow[];
+  studentPrivate: StudentPrivateRow[];
+  teacherPrivate: TeacherPrivateRow[];
   teacherSubjects: TeacherSubjectRow[];
   lessons: LessonRow[];
   grades: GradeRow[];
@@ -447,10 +450,10 @@ export const COLUMNS = {
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
   curriculum: "id, group_id, semester, subject_id, teacher_id, hours, credits",
-  students:
-    "id, full_name, email, group_id, status, iin, archived_at, avatar_path",
-  teachers:
-    "id, full_name, email, phone, department, position, status, archived_at",
+  students: "id, full_name, email, group_id, status, archived_at, avatar_path",
+  teachers: "id, full_name, email, department, position, status, archived_at",
+  studentPrivate: "student_id, iin",
+  teacherPrivate: "teacher_id, phone",
   teacherSubjects: "teacher_id, subject_id",
   lessons: "id, day, slot, group_id, subject_id, teacher_id, room_id, type",
   grades: "student_id, subject_id, rk1, rk2, exam, updated_at",
@@ -503,7 +506,11 @@ export const mapCurriculum = (r: CurriculumRow): CurriculumItem => ({
 export const mapSubject = (r: SubjectRow): Subject => ({ ...r });
 
 /** Курс студента берётся из группы (в таблице students его нет). */
-export function mapStudent(r: StudentRow, groups: Group[]): Student {
+export function mapStudent(
+  r: StudentRow,
+  groups: Group[],
+  personal: StudentPrivateRow[],
+): Student {
   return {
     id: r.id,
     name: r.full_name,
@@ -511,19 +518,23 @@ export function mapStudent(r: StudentRow, groups: Group[]): Student {
     group: r.group_id,
     course: groups.find((g) => g.id === r.group_id)?.course ?? 1,
     status: STUDENT_STATUS_FROM_DB[r.status],
-    iin: r.iin,
+    iin: personal.find((p) => p.student_id === r.id)?.iin ?? null,
     archivedAt: r.archived_at,
     // Нет фото — поля нет (как в демо-данных)
     ...(r.avatar_path ? { avatarPath: r.avatar_path } : {}),
   };
 }
 
-export function mapTeacher(r: TeacherRow, links: TeacherSubjectRow[]): Teacher {
+export function mapTeacher(
+  r: TeacherRow,
+  links: TeacherSubjectRow[],
+  personal: TeacherPrivateRow[],
+): Teacher {
   return {
     id: r.id,
     name: r.full_name,
     email: r.email,
-    phone: r.phone ?? "",
+    phone: personal.find((p) => p.teacher_id === r.id)?.phone ?? "",
     department: r.department,
     position: r.position,
     subjectIds: links
@@ -839,6 +850,15 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
             ] ?? str(row.status)
           }`
         : null;
+    // Значения ИИН и телефона в ленту не выводим
+    case "student_private":
+      return r.action === "UPDATE"
+        ? `ИИН студента ${str(row.student_id)} изменён`
+        : null;
+    case "teacher_private":
+      return r.action === "UPDATE"
+        ? `Телефон преподавателя ${str(row.teacher_id)} изменён`
+        : null;
     case "profiles":
       return r.action === "INSERT"
         ? `Новый пользователь ${str(row.email)}`
@@ -874,8 +894,12 @@ export function mapDatabase(rows: Rows): Database {
     rooms: rows.rooms.map(mapRoom),
     subjects,
     curriculum: rows.curriculum.map(mapCurriculum),
-    students: rows.students.map((r) => mapStudent(r, groups)),
-    teachers: rows.teachers.map((r) => mapTeacher(r, rows.teacherSubjects)),
+    students: rows.students.map((r) =>
+      mapStudent(r, groups, rows.studentPrivate),
+    ),
+    teachers: rows.teachers.map((r) =>
+      mapTeacher(r, rows.teacherSubjects, rows.teacherPrivate),
+    ),
     lessons: rows.lessons.map(mapLesson),
     // Строка без единой оценки (все null) — оценок ещё нет, а не «0 баллов»
     grades: rows.grades

@@ -46,19 +46,33 @@ insert into public.subjects (id, name, credits) values
   ('philosophy', 'Философия', 3),
   ('pe', 'Физическая культура', 2);
 
-insert into public.teachers (id, full_name, email, phone, department, position, status) values
-  ('T-001', 'Сарсенбаев Бауржан Каиратович', 'b.sarsenbaev@blk.edu', '+7 701 214 55 10', 'Информационные системы', 'Профессор', 'active'::public.teacher_status),
-  ('T-002', 'Жуматаев Нурлан Оралович', 'n.zhumataev@blk.edu', '+7 702 318 40 22', 'Математика', 'Доцент', 'active'::public.teacher_status),
-  ('T-003', 'Ахметова Гульнара Рустемовна', 'g.akhmetova@blk.edu', '+7 705 440 12 87', 'Информационные системы', 'Доцент', 'active'::public.teacher_status),
-  ('T-004', 'Ким Денис Владимирович', 'd.kim@blk.edu', '+7 707 901 33 64', 'Программная инженерия', 'Старший преподаватель', 'active'::public.teacher_status),
-  ('T-005', 'Омаров Тимур Бекович', 't.omarov@blk.edu', '+7 701 552 78 03', 'Компьютерная инженерия', 'Доцент', 'active'::public.teacher_status),
-  ('T-006', 'Смит Эмили', 'e.smith@blk.edu', '+7 747 120 09 45', 'Иностранные языки', 'Преподаватель', 'active'::public.teacher_status),
-  ('T-007', 'Бекова Айгуль Маратовна', 'a.bekova@blk.edu', '+7 708 663 21 90', 'Гуманитарные науки', 'Старший преподаватель', 'active'::public.teacher_status),
-  ('T-008', 'Серикбаев Ерлан Асхатович', 'y.serikbaev@blk.edu', '+7 775 384 16 52', 'Физическое воспитание', 'Преподаватель', 'active'::public.teacher_status),
-  ('T-009', 'Нурпеисова Дана Ерболовна', 'd.nurpeisova@blk.edu', '+7 701 997 45 18', 'Программная инженерия', 'Ассистент', 'on_leave'::public.teacher_status),
-  ('T-010', 'Литвинов Андрей Сергеевич', 'a.litvinov@blk.edu', '+7 702 245 67 31', 'Компьютерная инженерия', 'Профессор', 'inactive'::public.teacher_status),
-  ('T-011', 'Абдрахманова Салтанат Кайратовна', 's.abdrakhmanova@blk.edu', '+7 705 118 80 26', 'Математика', 'Старший преподаватель', 'on_leave'::public.teacher_status),
-  ('T-012', 'Тулегенов Асхат Муратович', 'a.tulegenov@blk.edu', '+7 747 630 52 94', 'Информационные системы', 'Ассистент', 'active'::public.teacher_status);
+insert into public.teachers (id, full_name, email, department, position, status) values
+  ('T-001', 'Сарсенбаев Бауржан Каиратович', 'b.sarsenbaev@blk.edu', 'Информационные системы', 'Профессор', 'active'::public.teacher_status),
+  ('T-002', 'Жуматаев Нурлан Оралович', 'n.zhumataev@blk.edu', 'Математика', 'Доцент', 'active'::public.teacher_status),
+  ('T-003', 'Ахметова Гульнара Рустемовна', 'g.akhmetova@blk.edu', 'Информационные системы', 'Доцент', 'active'::public.teacher_status),
+  ('T-004', 'Ким Денис Владимирович', 'd.kim@blk.edu', 'Программная инженерия', 'Старший преподаватель', 'active'::public.teacher_status),
+  ('T-005', 'Омаров Тимур Бекович', 't.omarov@blk.edu', 'Компьютерная инженерия', 'Доцент', 'active'::public.teacher_status),
+  ('T-006', 'Смит Эмили', 'e.smith@blk.edu', 'Иностранные языки', 'Преподаватель', 'active'::public.teacher_status),
+  ('T-007', 'Бекова Айгуль Маратовна', 'a.bekova@blk.edu', 'Гуманитарные науки', 'Старший преподаватель', 'active'::public.teacher_status),
+  ('T-008', 'Серикбаев Ерлан Асхатович', 'y.serikbaev@blk.edu', 'Физическое воспитание', 'Преподаватель', 'active'::public.teacher_status),
+  ('T-009', 'Нурпеисова Дана Ерболовна', 'd.nurpeisova@blk.edu', 'Программная инженерия', 'Ассистент', 'on_leave'::public.teacher_status),
+  ('T-010', 'Литвинов Андрей Сергеевич', 'a.litvinov@blk.edu', 'Компьютерная инженерия', 'Профессор', 'inactive'::public.teacher_status),
+  ('T-011', 'Абдрахманова Салтанат Кайратовна', 's.abdrakhmanova@blk.edu', 'Математика', 'Старший преподаватель', 'on_leave'::public.teacher_status),
+  ('T-012', 'Тулегенов Асхат Муратович', 'a.tulegenov@blk.edu', 'Информационные системы', 'Ассистент', 'active'::public.teacher_status);
+
+insert into public.teacher_private (teacher_id, phone) values
+  ('T-001', '+7 701 214 55 10'),
+  ('T-002', '+7 702 318 40 22'),
+  ('T-003', '+7 705 440 12 87'),
+  ('T-004', '+7 707 901 33 64'),
+  ('T-005', '+7 701 552 78 03'),
+  ('T-006', '+7 747 120 09 45'),
+  ('T-007', '+7 708 663 21 90'),
+  ('T-008', '+7 775 384 16 52'),
+  ('T-009', '+7 701 997 45 18'),
+  ('T-010', '+7 702 245 67 31'),
+  ('T-011', '+7 705 118 80 26'),
+  ('T-012', '+7 747 630 52 94');
 
 insert into public.teacher_subjects (teacher_id, subject_id) values
   ('T-001', 'algo'),
