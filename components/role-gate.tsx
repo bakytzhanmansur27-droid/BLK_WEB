@@ -19,12 +19,13 @@ import { useDataApi, useDataStatus } from "@/lib/data/provider";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { loginHref } from "@/lib/supabase/home";
 
-type Role = SessionUser["role"];
+type Role = Exclude<SessionUser["role"], "developer">;
 
-const ROLE_LABEL: Record<Role, string> = {
+const ROLE_LABEL: Record<SessionUser["role"], string> = {
   admin: "администратор",
   teacher: "преподаватель",
   student: "студент",
+  developer: "разработчик платформы",
 };
 
 const AREA: Record<Role, { signIn: string; denied: string }> = {

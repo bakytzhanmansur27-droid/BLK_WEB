@@ -84,6 +84,15 @@ begin
 end;
 $$;
 
+-- Снова postgres без пользователя: auth.uid() в Supabase читает и claim.sub,
+-- и request.jwt.claims — после login() нужно сбросить оба (вызывать после reset role)
+create or replace function pg_temp.clear_claims()
+returns void
+language sql
+as $$
+  select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true)
+$$;
+
 -- Записать результат: true — PASS, false — FAIL, null — SKIP
 create or replace function pg_temp.check(p_area text, p_name text, p_ok boolean, p_detail text default null)
 returns void
@@ -114,7 +123,7 @@ do $$
 declare
   stu constant text := 'd.seitkazy@blk.edu';
   tea constant text := 'b.sarsenbaev@blk.edu';
-  adm text;  -- email первого профиля с role = 'admin'
+  adm text;  -- email первого профиля с role = 'admin' (не разработчика)
 
   v_sid text;
   v_suid uuid;
@@ -234,9 +243,11 @@ declare
   w_read_pending boolean;
   w_no_sub boolean;
 
-  -- Панель разработчика (20261022120000_dev_panel)
+  -- Панель разработчика (20261022120000_dev_panel, 20261023120100_developer_role_apply)
+  dev text;  -- email первого профиля с is_developer = true
+  d_duid uuid;
+  d_has boolean;
   d_err text;
-  d_auid uuid;
   d_stu_health text;
   d_tea_usage text;
   d_adm_ai text;
@@ -246,6 +257,7 @@ declare
   d_stu_is_dev text;
   d_stu_flag text;
   d_adm_flag text;
+  d_adm_role text;
   d_rpc_flag boolean;
   d_ai_stu text;
   d_ai_tea_insert text;
@@ -259,6 +271,20 @@ declare
   d_foreign_stu text;
   d_foreign_tea text;
   d_foreign_adm text;
+  d_dev_role text;
+  d_dev_grades text;
+  d_dev_students text;
+  d_dev_private text;
+  d_dev_teachers text;
+  d_dev_lessons text;
+  d_dev_inst text;
+  d_dev_files text;
+  d_dev_write text;
+  d_dev_ticket text;
+  d_adm_sees_dev text;
+  d_adm_demote text;
+  d_dev_fanout int;
+  d_usage_dev boolean;
   d_dev_list jsonb;
   d_reply_seen text;
   d_reply_inbox int;
@@ -271,6 +297,9 @@ declare
   d_maint_status text;
   d_maint_flag text;
   d_set_by_dev boolean;
+
+  -- Личные данные: второй студент для проверки ИИН (не тестовый)
+  p_other text;
 begin
   -- ---------------------------------------------------------------------------
   -- Подготовка: кто есть кто и данные для сценариев (от postgres)
@@ -287,7 +316,7 @@ begin
     coalesce(v_tid, 'нет — запустите supabase/link-test-accounts.sql'));
   select lower(u.email) into adm
     from public.profiles p join auth.users u on u.id = p.id
-   where p.role = 'admin'
+   where p.role = 'admin' and not p.is_developer
    order by p.created_at, p.id
    limit 1;
   perform pg_temp.check('setup', 'есть админ (profiles.role = admin)', adm is not null,
@@ -705,9 +734,13 @@ begin
 
   -- ИИН студента-теста и студента группы преподавателя, телефон преподавателя —
   -- временно (откатываются вместе с блоком), чтобы было что прятать
+  select id into p_other from public.students
+   where id <> v_sid and status = 'active' and archived_at is null
+   order by (group_id = v_t_lesson.group_id) desc, id
+   limit 1;
   begin
     insert into public.student_private (student_id, iin)
-    values (v_sid, '990101300009'), (v_t_student, '990101300017')
+    values (v_sid, '990101300009'), (p_other, '990101300017')
     on conflict do nothing;
     insert into public.teacher_private (teacher_id, phone)
     values (v_tid, '+7 700 000 00 00')
@@ -718,7 +751,7 @@ begin
     p_tea_iin := pg_temp.val(tea, 'select count(*) from public.student_private');
     p_tea_phone := pg_temp.val(tea, 'select count(*) from public.teacher_private');
     p_adm_iin := pg_temp.val(adm, format(
-      'select count(*) from public.student_private where student_id in (%L, %L)', v_sid, v_t_student));
+      'select count(*) from public.student_private where student_id in (%L, %L)', v_sid, p_other));
     p_adm_phone := pg_temp.val(adm, format(
       'select count(*) from public.teacher_private where teacher_id = %L', v_tid));
     p_stu_write := pg_temp.run(stu, format(
@@ -740,7 +773,8 @@ begin
   perform pg_temp.check('private', 'студент не видит телефоны преподавателей', p_stu_phone = '0', p_stu_phone);
   perform pg_temp.check('private', 'преподаватель не видит ИИН студентов своих групп', p_tea_iin = '0', p_tea_iin);
   perform pg_temp.check('private', 'преподаватель не видит телефоны (и свой тоже)', p_tea_phone = '0', p_tea_phone);
-  perform pg_temp.check('private', 'admin видит ИИН', p_adm_iin = '2', p_adm_iin);
+  perform pg_temp.check('private', 'admin видит ИИН (тестового и ещё одного студента)',
+    p_adm_iin = case when p_other is null then '1' else '2' end, p_adm_iin || ' · ' || coalesce(p_other, 'другого студента нет'));
   perform pg_temp.check('private', 'admin видит телефон преподавателя', p_adm_phone = '1', p_adm_phone);
   perform pg_temp.check('private', 'студент не меняет ИИН', pg_temp.denied(p_stu_write), p_stu_write);
   perform pg_temp.check('private', 'преподаватель не записывает ИИН', pg_temp.denied(p_tea_write), p_tea_write);
@@ -1025,15 +1059,25 @@ begin
   perform pg_temp.check('push', 'без подписок — не в очереди', w_no_sub, w_no_sub::text);
 
   -- ---------------------------------------------------------------------------
-  -- Панель разработчика (миграция 20261022120000_dev_panel): dev_* — только
-  -- с флагом is_developer, флаг — только из SQL, ai_usage закрыта, обращения —
-  -- только свои, режим обслуживания блокирует всех, кроме разработчика
+  -- Панель разработчика (миграции 20261022120000_dev_panel и
+  -- 20261023120100_developer_role_apply): разработчик — отдельная роль вне
+  -- учреждения (профиль с is_developer = true), dev_* — только ему, флаг и
+  -- роль — только из SQL, данные учреждения ему закрыты, ai_usage закрыта,
+  -- обращения — только свои, режим обслуживания блокирует всех, кроме него.
+  -- Флаги и роли здесь не меняются; перед записью от postgres — сброс claims.
   -- ---------------------------------------------------------------------------
+  select lower(u.email), p.id into dev, d_duid
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.is_developer
+   order by p.created_at, p.id
+   limit 1;
+  d_has := dev is not null;
+  perform pg_temp.check('dev', 'есть разработчик (profiles.is_developer)', case when d_has then true end,
+    coalesce(dev, 'нет — проверки разработчика пропущены'));
+
   begin
-    perform set_config('request.jwt.claim.sub', '', true);
-    select id into d_auid from auth.users where lower(email) = adm;
-    update public.profiles set is_developer = false where is_developer;
-    update public.app_settings set maintenance = false;
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
 
     -- Без флага (и админ учреждения) — dev_* недоступны
     d_stu_health := pg_temp.run(stu, 'select public.dev_health()');
@@ -1044,19 +1088,20 @@ begin
     d_stu_reply := pg_temp.run(stu, format('select public.dev_reply_ticket(%L, ''ответ'')', gen_random_uuid()));
     d_stu_is_dev := pg_temp.val(stu, 'select public.is_developer()');
 
-    -- Флаг себе не поставить: ни update, ни под админом, ни через update_my_profile
+    -- Флаг и роль себе не поставить: ни update, ни под админом, ни через update_my_profile
     d_stu_flag := pg_temp.run(stu, 'update public.profiles set is_developer = true where id = auth.uid()');
-    d_adm_flag := pg_temp.run(adm, 'update public.profiles set is_developer = true where id = auth.uid()');
+    d_adm_flag := pg_temp.run(adm, 'update public.profiles set is_developer = true, role = ''developer'' where id = auth.uid()');
+    d_adm_role := pg_temp.run(adm, format('update public.profiles set role = ''developer'' where id = %L', v_suid));
     begin
       perform pg_temp.login(stu);
       perform public.update_my_profile(null, '{"is_developer": true}'::jsonb);
       reset role;
+      perform pg_temp.clear_claims();
       select is_developer into d_rpc_flag from public.profiles where id = v_suid;
       raise exception 'blk:rollback';
     exception when others then
       if sqlerrm <> 'blk:rollback' then d_rpc_flag := true; end if;
     end;
-    perform set_config('request.jwt.claim.sub', '', true);
 
     -- ai_usage: клиенту закрыта целиком
     insert into public.ai_usage (role, feature, model, status, latency_ms)
@@ -1074,7 +1119,7 @@ begin
     perform pg_temp.login(tea);
     perform public.create_support_ticket('rls-test: не грузится журнал', '/teacher', 'rls-test', '0.1.0');
     reset role;
-    perform set_config('request.jwt.claim.sub', '', true);
+    perform pg_temp.clear_claims();
     d_own := (pg_temp.val(stu, 'select count(*) from public.support_tickets where profile_id = auth.uid()'))::int;
     d_foreign_stu := pg_temp.val(stu, 'select count(*) from public.support_tickets where profile_id is distinct from auth.uid()');
     d_foreign_tea := pg_temp.val(tea, 'select count(*) from public.support_tickets where profile_id is distinct from auth.uid()');
@@ -1085,40 +1130,68 @@ begin
     d_ticket_limit := pg_temp.run(stu,
       'select public.create_support_ticket(''rls-test: ещё '' || g) from generate_series(1, 5) g');
 
-    -- Разработчик (флаг — из SQL, как в инструкции): видит обращения без автора, отвечает
-    update public.profiles set is_developer = true where id = d_auid;
-    perform pg_temp.login(adm);
-    d_dev_list := public.dev_tickets();
-    perform public.dev_reply_ticket(d_ticket, 'rls-test: исправили, обновите приложение');
-    perform public.dev_health();
-    perform public.dev_usage();
-    perform public.dev_ai_usage();
-    reset role;
-    perform set_config('request.jwt.claim.sub', '', true);
-    d_reply_seen := pg_temp.val(stu, format('select dev_reply from public.support_tickets where id = %L', d_ticket));
-    select count(*) into d_reply_inbox from public.inbox
-     where profile_id = v_suid and kind = 'support' and key = 'support:' || d_ticket;
-
-    -- Режим обслуживания: PostgREST вызывает check_request() перед запросом
+    -- Режим обслуживания для не-разработчиков: PostgREST вызывает check_request()
     d_open_stu := pg_temp.run(stu, 'select public.check_request()');
-    update public.app_settings set maintenance = true;
+    update public.app_settings set maintenance = true where id;
     d_maint_stu := pg_temp.run(stu, 'select public.check_request()');
     d_maint_tea := pg_temp.run(tea, 'select public.check_request()');
-    update public.profiles set is_developer = false where id = d_auid;
     d_maint_adm := pg_temp.run(adm, 'select public.check_request()');
-    update public.profiles set is_developer = true where id = d_auid;
     d_maint_anon := pg_temp.run(null, 'select public.check_request()');
-    d_maint_dev := pg_temp.run(adm, 'select public.check_request()');
     d_maint_status := pg_temp.run(stu,
       'select set_config(''request.path'', ''/rpc/app_status'', true), public.check_request()');
     d_maint_flag := pg_temp.val(stu, 'select public.app_status() ->> ''maintenance''');
+    update public.app_settings set maintenance = false where id;
 
-    update public.app_settings set maintenance = false;
-    perform pg_temp.login(adm);
-    perform public.dev_set_maintenance(true, 'rls-test');
-    reset role;
-    perform set_config('request.jwt.claim.sub', '', true);
-    select maintenance into d_set_by_dev from public.app_settings;
+    if d_has then
+      -- Разработчик вне учреждения: данные учреждения не читает
+      d_dev_role := pg_temp.val(dev, 'select role::text from public.profiles where id = auth.uid()');
+      d_dev_grades := pg_temp.val(dev, 'select count(*) from public.grades');
+      d_dev_students := pg_temp.val(dev, 'select count(*) from public.students');
+      d_dev_private := pg_temp.val(dev, 'select count(*) from public.student_private');
+      d_dev_teachers := pg_temp.val(dev, 'select count(*) from public.teachers');
+      d_dev_lessons := pg_temp.val(dev, 'select count(*) from public.lessons');
+      d_dev_inst := pg_temp.val(dev, 'select count(*) from public.institution_settings');
+      d_dev_files := pg_temp.val(dev, 'select count(*) from storage.objects');
+      d_dev_write := pg_temp.run(dev, format(
+        'update public.grades set rk1 = 100 where student_id = %L', v_sid));
+      d_dev_ticket := pg_temp.run(dev, 'select public.create_support_ticket(''rls-test от разработчика'')');
+      -- Учреждение не видит и не меняет профиль разработчика
+      d_adm_sees_dev := pg_temp.val(adm, format('select count(*) from public.profiles where id = %L', d_duid));
+      d_adm_demote := pg_temp.run(adm, format('update public.profiles set role = ''admin'' where id = %L', d_duid));
+
+      -- Объявление админа «всем» — не разработчику
+      perform pg_temp.login(adm);
+      insert into public.notifications (title, message, audience, author_id)
+      values ('rls-test всем (dev)', 'текст', 'everyone', auth.uid());
+      reset role;
+      perform pg_temp.clear_claims();
+      select count(*) into d_dev_fanout from public.inbox i
+        join public.notifications n on n.id = i.notification_id
+       where n.title = 'rls-test всем (dev)' and i.profile_id = d_duid;
+
+      -- Обращения без автора, ответ, агрегаты
+      perform pg_temp.login(dev);
+      d_dev_list := public.dev_tickets();
+      perform public.dev_reply_ticket(d_ticket, 'rls-test: исправили, обновите приложение');
+      perform public.dev_health();
+      perform public.dev_ai_usage();
+      d_usage_dev := (public.dev_usage() -> 'roles') ? 'developer';
+      reset role;
+      perform pg_temp.clear_claims();
+      d_reply_seen := pg_temp.val(stu, format('select dev_reply from public.support_tickets where id = %L', d_ticket));
+      select count(*) into d_reply_inbox from public.inbox
+       where profile_id = v_suid and kind = 'support' and key = 'support:' || d_ticket;
+
+      -- Обслуживание: разработчик работает и включает режим через RPC
+      update public.app_settings set maintenance = true where id;
+      d_maint_dev := pg_temp.run(dev, 'select public.check_request()');
+      update public.app_settings set maintenance = false where id;
+      perform pg_temp.login(dev);
+      perform public.dev_set_maintenance(true, 'rls-test');
+      reset role;
+      perform pg_temp.clear_claims();
+      select maintenance into d_set_by_dev from public.app_settings;
+    end if;
 
     raise exception 'blk:rollback';
   exception when others then
@@ -1134,7 +1207,8 @@ begin
   perform pg_temp.check('dev', 'студент не отвечает на обращения', d_stu_reply like 'error:%Нет доступа%', d_stu_reply);
   perform pg_temp.check('dev', 'is_developer() без флага — false', d_stu_is_dev = 'false', d_stu_is_dev);
   perform pg_temp.check('dev', 'флаг себе не поставить (update профиля)', pg_temp.denied(d_stu_flag), d_stu_flag);
-  perform pg_temp.check('dev', 'админ не ставит флаг себе', d_adm_flag like 'error:%только SQL-запросом%', d_adm_flag);
+  perform pg_temp.check('dev', 'админ не делает себя разработчиком', d_adm_flag like 'error:%только SQL-запросом%', d_adm_flag);
+  perform pg_temp.check('dev', 'админ не назначает роль developer другим', d_adm_role like 'error:%только SQL-запросом%', d_adm_role);
   perform pg_temp.check('dev', 'update_my_profile флаг не ставит', d_rpc_flag is false, coalesce(d_rpc_flag::text, 'null'));
   perform pg_temp.check('dev', 'ai_usage: студент не читает', d_ai_stu like 'error:%permission denied%', d_ai_stu);
   perform pg_temp.check('dev', 'ai_usage: преподаватель не пишет', d_ai_tea_insert like 'error:%permission denied%', d_ai_tea_insert);
@@ -1147,24 +1221,42 @@ begin
   perform pg_temp.check('dev', 'обращение напрямую не создать (только RPC)', d_ticket_insert like 'error:%permission denied%', d_ticket_insert);
   perform pg_temp.check('dev', 'статус своего обращения не изменить', d_ticket_update like 'error:%permission denied%', d_ticket_update);
   perform pg_temp.check('dev', 'обращения: не больше 5 в час', d_ticket_limit like 'error:%Слишком много обращений%', d_ticket_limit);
-  perform pg_temp.check('dev', 'разработчик видит обращения без автора, адрес — без параметров',
-    jsonb_array_length(d_dev_list) >= 2
-      and not exists (select 1 from jsonb_array_elements(d_dev_list) e where e ? 'profile_id')
-      and exists (select 1 from jsonb_array_elements(d_dev_list) e
-                   where e ->> 'id' = d_ticket::text and e ->> 'page' = '/m/student'),
-    left(d_dev_list::text, 200));
-  perform pg_temp.check('dev', 'ответ разработчика: виден автору и пришёл в ленту',
-    d_reply_seen like 'rls-test: исправили%' and d_reply_inbox = 1,
-    format('%s · %s', d_reply_seen, d_reply_inbox));
   perform pg_temp.check('dev', 'без режима обслуживания запросы проходят', d_open_stu = 'ok:1', d_open_stu);
   perform pg_temp.check('dev', 'обслуживание: студент блокируется (PT503)', d_maint_stu like 'error:%технические работы%', d_maint_stu);
   perform pg_temp.check('dev', 'обслуживание: преподаватель блокируется', d_maint_tea like 'error:%технические работы%', d_maint_tea);
   perform pg_temp.check('dev', 'обслуживание: админ учреждения блокируется', d_maint_adm like 'error:%технические работы%', d_maint_adm);
   perform pg_temp.check('dev', 'обслуживание: anon блокируется', d_maint_anon like 'error:%технические работы%', d_maint_anon);
-  perform pg_temp.check('dev', 'обслуживание: разработчик работает', d_maint_dev = 'ok:1', d_maint_dev);
   perform pg_temp.check('dev', 'обслуживание: /rpc/app_status открыт всем', d_maint_status = 'ok:1', d_maint_status);
   perform pg_temp.check('dev', 'app_status сообщает о режиме', d_maint_flag = 'true', d_maint_flag);
-  perform pg_temp.check('dev', 'разработчик включает обслуживание через RPC', d_set_by_dev, coalesce(d_set_by_dev::text, 'null'));
+
+  perform pg_temp.check('dev', 'разработчик: роль developer', case when d_has then d_dev_role = 'developer' end, d_dev_role);
+  perform pg_temp.check('dev', 'разработчик не читает grades', case when d_has then d_dev_grades = '0' end, d_dev_grades);
+  perform pg_temp.check('dev', 'разработчик не читает students', case when d_has then d_dev_students = '0' end, d_dev_students);
+  perform pg_temp.check('dev', 'разработчик не читает student_private (ИИН)', case when d_has then d_dev_private = '0' end, d_dev_private);
+  perform pg_temp.check('dev', 'разработчик не читает teachers', case when d_has then d_dev_teachers = '0' end, d_dev_teachers);
+  perform pg_temp.check('dev', 'разработчик не читает расписание', case when d_has then d_dev_lessons = '0' end, d_dev_lessons);
+  perform pg_temp.check('dev', 'разработчик не читает настройки учреждения', case when d_has then d_dev_inst = '0' end, d_dev_inst);
+  perform pg_temp.check('dev', 'разработчик не видит файлы Storage', case when d_has then d_dev_files = '0' end, d_dev_files);
+  perform pg_temp.check('dev', 'разработчик не меняет оценки', case when d_has then pg_temp.denied(d_dev_write) end, d_dev_write);
+  perform pg_temp.check('dev', 'разработчик не пишет обращения', case when d_has then d_dev_ticket like 'error:%' end, d_dev_ticket);
+  perform pg_temp.check('dev', 'админ не видит профиль разработчика', case when d_has then d_adm_sees_dev = '0' end, d_adm_sees_dev);
+  perform pg_temp.check('dev', 'админ не понижает разработчика', case when d_has then pg_temp.denied(d_adm_demote) end, d_adm_demote);
+  perform pg_temp.check('dev', 'объявление «всем» разработчику не приходит', case when d_has then d_dev_fanout = 0 end, d_dev_fanout::text);
+  perform pg_temp.check('dev', 'dev_usage не считает разработчиков', case when d_has then not d_usage_dev end, d_usage_dev::text);
+  perform pg_temp.check('dev', 'разработчик видит обращения без автора, адрес — без параметров',
+    case when d_has then
+      jsonb_array_length(d_dev_list) >= 2
+        and not exists (select 1 from jsonb_array_elements(d_dev_list) e where e ? 'profile_id')
+        and exists (select 1 from jsonb_array_elements(d_dev_list) e
+                     where e ->> 'id' = d_ticket::text and e ->> 'page' = '/m/student')
+    end,
+    left(d_dev_list::text, 200));
+  perform pg_temp.check('dev', 'ответ разработчика: виден автору и пришёл в ленту',
+    case when d_has then d_reply_seen like 'rls-test: исправили%' and d_reply_inbox = 1 end,
+    format('%s · %s', d_reply_seen, d_reply_inbox));
+  perform pg_temp.check('dev', 'обслуживание: разработчик работает', case when d_has then d_maint_dev = 'ok:1' end, d_maint_dev);
+  perform pg_temp.check('dev', 'разработчик включает обслуживание через RPC', case when d_has then d_set_by_dev end,
+    coalesce(d_set_by_dev::text, 'null'));
 
   -- ---------------------------------------------------------------------------
   -- Схема целиком (от postgres)
@@ -1188,6 +1280,16 @@ begin
   select string_agg(tablename || ': ' || policyname, '; ') into v from pg_policies
    where schemaname = 'public' and roles @> '{public}';
   perform pg_temp.check('schema', 'нет политик для роли public (все — authenticated)', v is null, coalesce(v, 'нет'));
+
+  select string_agg(c.relname, ', ' order by c.relname) into v from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+     and c.relname <> all (public.platform_tables())
+     and not exists (select 1 from pg_policies pp
+                      where pp.schemaname = 'public' and pp.tablename = c.relname
+                        and pp.policyname = 'developer: no institution data'
+                        and pp.permissive = 'RESTRICTIVE');
+  perform pg_temp.check('schema', 'данные учреждения закрыты разработчику на всех таблицах', v is null,
+    coalesce(v, 'на всех'));
 
   perform pg_temp.check('schema', 'у authenticated нет прав записи в audit_log',
     not (has_table_privilege('authenticated', 'public.audit_log', 'INSERT')

@@ -75,8 +75,12 @@ async function main() {
     id uuid primary key, email text, raw_user_meta_data jsonb default '{}',
     email_confirmed_at timestamptz, last_sign_in_at timestamptz
   );
+  -- Как в Supabase: sub — из request.jwt.claim.sub, иначе из request.jwt.claims
   create function auth.uid() returns uuid language sql stable
-    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    as $$ select coalesce(
+      nullif(current_setting('request.jwt.claim.sub', true), ''),
+      nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+    )::uuid $$;
   create role anon nologin;
   create role authenticated nologin;
   grant usage on schema public, auth to anon, authenticated;
@@ -1198,6 +1202,13 @@ async function main() {
   const adminUid = "00000000-0000-0000-0000-000000000004";
   await pg.exec(
     `insert into auth.users (id, email, email_confirmed_at) values ('${adminUid}', 'admin@blk.edu', now())`,
+  );
+  // Разработчик платформы (вне учреждения): роль и флаг — только из SQL
+  const developerUid = "00000000-0000-0000-0000-000000000005";
+  await pg.exec(
+    `insert into auth.users (id, email, email_confirmed_at) values ('${developerUid}', 'dev@blk.edu', now());
+     select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
+     update public.profiles set role = 'developer', is_developer = true where id = '${developerUid}';`,
   );
   const linkSql = readFileSync(join(root, "link-test-accounts.sql"), "utf8");
   await pg.exec(linkSql);

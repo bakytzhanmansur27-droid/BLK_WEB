@@ -121,7 +121,6 @@ export type UsageDay = {
 /** dev_usage() */
 export type DevUsage = {
   roles: Partial<Record<"admin" | "teacher" | "student", number>>;
-  developers: number;
   active_24h: number;
   active_7d: number;
   days: UsageDay[];

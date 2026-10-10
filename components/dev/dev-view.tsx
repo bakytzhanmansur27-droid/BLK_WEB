@@ -2,16 +2,16 @@
 
 import {
   Activity,
-  ArrowLeft,
   HeartPulse,
   LifeBuoy,
+  LogOut,
   Sparkles,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { useState, useSyncExternalStore, type ComponentType } from "react";
 import { BlkLogo } from "@/components/ui/blk-logo";
+import { useSignOut } from "@/components/ui/use-sign-out";
 import { AiSection } from "./ai-section";
 import { HealthSection } from "./health-section";
 import { MaintenanceSection } from "./maintenance-section";
@@ -91,6 +91,7 @@ export function DevView() {
   const [visited, setVisited] = useState<Set<string>>(() => new Set());
   if (!visited.has(active)) setVisited(new Set(visited).add(active));
   const current = DEV_SECTIONS.find((s) => s.id === active)!;
+  const { signOut, pending } = useSignOut();
 
   return (
     <main className="min-h-screen flex-1 bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-blk-text sm:px-8">
@@ -100,12 +101,16 @@ export function DevView() {
           <span className="rounded-full border border-blk-accent/30 bg-blk-accent/10 px-2.5 py-0.5 text-xs font-medium text-blk-accent">
             Разработчик
           </span>
-          <Link
-            href="/login"
-            className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-[#17171b] hover:text-blk-text"
+          {/* У разработчика нет кабинета учреждения — только выход */}
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            disabled={pending}
+            className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-[#17171b] hover:text-blk-text disabled:opacity-60"
           >
-            <ArrowLeft className="size-4" />В свой кабинет
-          </Link>
+            <LogOut className="size-4" />
+            Выйти
+          </button>
         </header>
 
         <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">

@@ -39,6 +39,7 @@ import { MAINTENANCE_PATH } from "@/lib/dev/maintenance";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
 import {
+  DEVELOPER_HOME,
   isPhoneUserAgent,
   roleHome,
   safeNext,
@@ -339,6 +340,11 @@ export function AuthCard() {
     const status = await fetchAppStatus().catch(() => null);
     if (status?.maintenance && !status.developer) {
       window.location.replace(MAINTENANCE_PATH);
+      return;
+    }
+    // Разработчик платформы — вне учреждения, только панель /dev
+    if (status?.developer) {
+      window.location.replace(DEVELOPER_HOME);
       return;
     }
 

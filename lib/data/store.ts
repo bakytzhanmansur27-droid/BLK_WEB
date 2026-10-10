@@ -18,7 +18,8 @@ export type SessionUser = {
   id: string;
   email: string;
   name: string;
-  role: "admin" | "teacher" | "student";
+  /** developer — разработчик платформы вне учреждения (только /dev) */
+  role: "admin" | "teacher" | "student" | "developer";
   /** Запись преподавателя/студента, привязанная к учётной записи (profile_id). */
   teacherId: string | null;
   studentId: string | null;

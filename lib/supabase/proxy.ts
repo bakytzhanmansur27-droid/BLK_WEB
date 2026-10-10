@@ -10,7 +10,13 @@ import {
   maintenanceOpen,
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
-import { isPhoneUserAgent, loginHref, safeNext, signedInHome } from "./home";
+import {
+  DEVELOPER_HOME,
+  isPhoneUserAgent,
+  loginHref,
+  safeNext,
+  signedInHome,
+} from "./home";
 
 /**
  * Обновляет сессию Supabase на каждом запросе (вызывается из proxy.ts).
@@ -101,6 +107,16 @@ export async function updateSession(request: NextRequest) {
         }),
       );
     }
+    // Разработчик вне учреждения: кабинеты и админка ему не нужны
+    if (
+      status?.developer &&
+      !isDevPath(pathname) &&
+      !maintenanceOpen(pathname) &&
+      !pathname.startsWith("/api/")
+    )
+      return withCookies(
+        NextResponse.redirect(new URL(DEVELOPER_HOME, request.url)),
+      );
     if (isDevPath(pathname) && !status?.developer) {
       if (pathname.startsWith("/api/"))
         return withCookies(

@@ -7,7 +7,15 @@ export const ROLE_HOME = {
   student: "/student",
 } as const;
 
+/** Роли учреждения (кабинеты). */
 export type Role = keyof typeof ROLE_HOME;
+
+/**
+ * Разработчик платформы — роль вне учреждения (profiles.role = developer,
+ * миграция 20261023120100_developer_role_apply): только панель /dev.
+ */
+export type AccountRole = Role | "developer";
+export const DEVELOPER_HOME = "/dev";
 
 /** Мобильные кабинеты — для входа с телефона. */
 export const STUDENT_MOBILE_HOME = "/m/student";
@@ -51,7 +59,9 @@ export async function signedInHome(
     .select("role")
     .eq("id", uid)
     .maybeSingle();
-  return roleHome((profile?.role as Role | undefined) ?? "student", phone);
+  const role = profile?.role as AccountRole | undefined;
+  if (role === "developer") return DEVELOPER_HOME;
+  return roleHome(role ?? "student", phone);
 }
 
 /**

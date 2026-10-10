@@ -50,7 +50,7 @@ export function UsageSection() {
           <Stat
             label="Администраторы"
             value={formatInt(u.roles.admin ?? 0)}
-            hint={`разработчиков ${u.developers}`}
+            hint="разработчики не учитываются"
           />
           <Stat
             label="Активны за 24 ч"
