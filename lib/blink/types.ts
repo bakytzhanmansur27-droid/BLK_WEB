@@ -27,6 +27,8 @@ export type StudentBlinkContext = BaseContext & {
   gpa: number | null;
   /** Несданные задания: просроченные первыми, затем по сроку (pendingByUrgency) */
   deadlines: BlinkDeadline[];
+  /** Тест с карточки на Главной (activeTest); null — нет */
+  test: BlinkStudentTest | null;
 };
 
 export type TeacherBlinkContext = BaseContext & {
@@ -37,6 +39,27 @@ export type TeacherBlinkContext = BaseContext & {
   lastLesson: BlinkPastLesson | null;
   /** Успеваемость: группа × своя дисциплина */
   groups: BlinkGroupStats[];
+  /** Свои активные тесты */
+  tests: BlinkTeacherTest[];
+};
+
+export type BlinkStudentTest = {
+  title: string;
+  subject: string;
+  minutes: number;
+  /** Преподаватель завершил тест — открыт разбор */
+  finished: boolean;
+  /** Балл из 100; null — не сдан */
+  score: number | null;
+};
+
+export type BlinkTeacherTest = {
+  title: string;
+  group: string;
+  subject: string;
+  /** Сдали / активных студентов группы */
+  submitted: number;
+  total: number;
 };
 
 export type BlinkDeadline = {
@@ -86,7 +109,15 @@ export type BlinkGroupStats = {
 
 /** Куда ведёт кнопка под ответом (адреса — у обёртки экрана своей роли). */
 export type BlinkTarget =
-  "schedule" | "grades" | "study" | "qr" | "journal" | "review" | "gradebook";
+  | "home"
+  | "schedule"
+  | "grades"
+  | "study"
+  | "qr"
+  | "journal"
+  | "review"
+  | "gradebook"
+  | "tests";
 
 /** Визуальный блок ответа — экран рисует его карточками. */
 export type BlinkCard =

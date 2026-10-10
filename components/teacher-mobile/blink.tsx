@@ -11,7 +11,11 @@ import {
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { ROLE_HOME } from "@/lib/supabase/home";
-import type { BlinkContext, BlinkGroupStats } from "@/lib/blink";
+import type {
+  BlinkContext,
+  BlinkGroupStats,
+  BlinkTeacherTest,
+} from "@/lib/blink";
 import { BlinkScreen } from "@/components/blink/blink-screen";
 import { submissionViews } from "@/components/teacher/assignments-data";
 import {
@@ -29,6 +33,7 @@ const HREFS = {
   journal: "/m/teacher#journal",
   review: "/m/teacher#review",
   gradebook: `${ROLE_HOME.teacher}#gradebook`,
+  tests: `${ROLE_HOME.teacher}#tests`,
 };
 
 /** Blink преподавателя: /m/teacher/blink. */
@@ -84,6 +89,19 @@ function groupStats(db: Database, teacherId: string): BlinkGroupStats[] {
     });
 }
 
+/** Свои активные тесты: сколько студентов группы уже сдали. */
+function activeTests(db: Database, teacherId: string): BlinkTeacherTest[] {
+  return db.tests
+    .filter((t) => t.teacherId === teacherId && t.status === "Активен")
+    .map((t) => ({
+      title: t.title,
+      group: t.group,
+      subject: db.subjects.find((s) => s.id === t.subjectId)?.name ?? "—",
+      submitted: db.testResults.filter((r) => r.testId === t.id).length,
+      total: groupRoster(db, t.group).length,
+    }));
+}
+
 /**
  * Снимок данных преподавателя для Blink — только свои пары, свои задания и
  * группы, которые он ведёт (как в кабинете; в Supabase — ещё и RLS).
@@ -93,6 +111,7 @@ function useTeacherBlinkContext() {
   const teacherId = useTeacherId();
   const { firstName, lastName } = useCurrentTeacher();
   const groups = useMemo(() => groupStats(db, teacherId), [db, teacherId]);
+  const tests = activeTests(db, teacherId);
   const lessons = teacherLessons(db, teacherId);
   const toReview = submissionViews(db, teacherId)
     .filter((s) => s.status === "На проверке")
@@ -124,6 +143,7 @@ function useTeacherBlinkContext() {
         })),
       },
       groups,
+      tests,
     };
   };
 }

@@ -18,6 +18,8 @@ import {
   plural,
   start,
   upcomingAnswer,
+  explains,
+  GREETING_MAX_WORDS,
   words,
   type Words,
 } from "./shared";
@@ -87,6 +89,29 @@ const STEMS = {
 };
 
 const OPEN_JOURNAL = { label: "Открыть журнал", target: "journal" } as const;
+
+/** Вопрос не о своих данных — ответит ИИ (unknown → index.ts). */
+const UNKNOWN: BlinkAnswer = {
+  text: "Пока я умею отвечать про пары, посещаемость, проверку работ и успеваемость. Скоро научусь большему",
+  suggestions: TEACHER_CHIPS,
+  unknown: true,
+};
+
+function testsAnswer(ctx: Ctx): BlinkAnswer {
+  const action = { label: "Открыть тесты", target: "tests" } as const;
+  if (!ctx.tests.length)
+    return {
+      text: "Активных тестов нет. Результаты прошлых — во вкладке «Тесты».",
+      action,
+    };
+  const list = ctx.tests
+    .map((t) => `«${t.title}» — ${t.group}, сдали ${t.submitted} из ${t.total}`)
+    .join("; ");
+  return {
+    text: `Идёт ${ctx.tests.length} ${plural(ctx.tests.length, ["тест", "теста", "тестов"])}: ${list}.`,
+    action,
+  };
+}
 
 /** «Кто не был / не пришёл» — двумя словами. */
 const notCame = (w: Words) =>
@@ -196,7 +221,10 @@ function performanceAnswer(ctx: Ctx, w: Words): BlinkAnswer {
 export function teacherAnswer(question: string, ctx: Ctx): BlinkAnswer {
   const w = words(question);
 
+  // «Объясни», «как подготовить» — к ИИ, даже с дисциплиной или группой
+  if (explains(w)) return UNKNOWN;
   if (has(w, STEMS.absent) || notCame(w)) return absentAnswer(ctx);
+  if (has(w, COMMON_STEMS.tests)) return testsAnswer(ctx);
   if (has(w, STEMS.review)) return reviewAnswer(ctx, w);
   if (has(w, STEMS.performance)) return performanceAnswer(ctx, w);
 
@@ -204,25 +232,24 @@ export function teacherAnswer(question: string, ctx: Ctx): BlinkAnswer {
   if (day) return day;
   if (has(w, COMMON_STEMS.next) || has(w, STEMS.qr)) return nextAnswer(ctx);
   if (has(w, COMMON_STEMS.today)) return dayAnswer(ctx, 0);
-  if (has(w, COMMON_STEMS.schedule)) return upcomingAnswer(ctx);
-  // Группа или дисциплина без темы — успеваемость по ним
-  if (
-    ctx.groups.some((g) => mentionsGroup(w, g.group) || mentions(w, g.subject))
-  )
+  if (has(w, COMMON_STEMS.schedule) || has(w, COMMON_STEMS.where))
+    return upcomingAnswer(ctx);
+  // Группа без темы — успеваемость по ней; название дисциплины само по
+  // себе — не вопрос о данных, а тема для ИИ
+  if (ctx.groups.some((g) => mentionsGroup(w, g.group)))
     return performanceAnswer(ctx, w);
 
   if (has(w, COMMON_STEMS.thanks))
     return { text: "Всегда пожалуйста! Обращайтесь." };
-  if (has(w, COMMON_STEMS.greet) || has(w, COMMON_STEMS.help))
+  if (
+    w.length <= GREETING_MAX_WORDS &&
+    (has(w, COMMON_STEMS.greet) || has(w, COMMON_STEMS.help))
+  )
     return {
       text: `Здравствуйте, ${ctx.name}! Подскажу пары, посещаемость, работы на проверку и успеваемость групп. Выберите вопрос или напишите свой.`,
       suggestions: TEACHER_CHIPS,
     };
-  return {
-    text: "Пока я умею отвечать про пары, посещаемость, проверку работ и успеваемость. Скоро научусь большему",
-    suggestions: TEACHER_CHIPS,
-    unknown: true,
-  };
+  return UNKNOWN;
 }
 
 /** До пары — подсказка про QR, если до начала не больше часа. */

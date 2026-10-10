@@ -1,5 +1,6 @@
 import {
   addDays,
+  attendancePercent,
   findNextLesson,
   LATE_AFTER_MIN,
   pairsLabel,
@@ -23,6 +24,8 @@ import {
   start,
   upcomingAnswer,
   dayAnswer,
+  explains,
+  GREETING_MAX_WORDS,
   words,
   type Words,
 } from "./shared";
@@ -74,6 +77,22 @@ const STEMS = {
   ],
 };
 const EXACT = { deadlines: ["дз"], grades: ["рк", "рк1", "рк2"] };
+const ATTENDANCE = [
+  "посещ",
+  "пропуск",
+  "пропуст",
+  "прогул",
+  "отметк",
+  "қатыс",
+  "келмеге",
+];
+
+/** Вопрос не о своих данных — ответит ИИ (unknown → index.ts). */
+const UNKNOWN: BlinkAnswer = {
+  text: "Пока я умею отвечать про расписание, оценки и дедлайны. Скоро научусь большему",
+  suggestions: STUDENT_CHIPS,
+  unknown: true,
+};
 
 const OPEN_SCHEDULE = {
   label: "Открыть расписание",
@@ -153,6 +172,36 @@ function gradesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
   };
 }
 
+function attendanceAnswer(ctx: Ctx, w: Words): BlinkAnswer {
+  const asked = mentionedSubjects(w, ctx.results);
+  const list = asked.length ? asked : ctx.results;
+  const attended = list.reduce((a, r) => a + r.attended, 0);
+  const total = list.reduce((a, r) => a + r.total, 0);
+  const head = asked.length === 1 ? `${asked[0].subject}: ` : "Посещаемость: ";
+  if (!total) return { text: `${head}отметок пока нет.` };
+  const missed = total - attended;
+  return {
+    text: `${head}${attendancePercent(attended, total)}% — был на ${attended} из ${total} ${plural(total, ["пары", "пар", "пар"])}, ${missed ? `пропусков: ${missed}` : "без пропусков"}.`,
+  };
+}
+
+function testAnswer(ctx: Ctx): BlinkAnswer {
+  const t = ctx.test;
+  if (!t) return { text: "Активных тестов сейчас нет." };
+  const name = `«${t.title}» (${t.subject})`;
+  if (t.score === null)
+    return {
+      text: `Открыт тест ${name}: ${t.minutes} мин. Начать можно на Главной.`,
+      action: { label: "Открыть тест", target: "home" },
+    };
+  return {
+    text: t.finished
+      ? `Тест ${name}: ${t.score}/100. Разбор ответов — на Главной.`
+      : `Тест ${name} сдан: ${t.score}/100. Разбор откроется, когда преподаватель завершит тест.`,
+    action: { label: "На Главную", target: "home" },
+  };
+}
+
 function deadlinesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
   const subjects = mentionedSubjects(w, ctx.results).map((r) => r.subject);
   const list = subjects.length
@@ -183,33 +232,36 @@ function deadlinesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
 export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   const w = words(question);
 
+  // «Объясни», «как подготовиться» — к ИИ, даже с дисциплиной или «экзаменом»
+  if (explains(w)) return UNKNOWN;
   if (has(w, STEMS.late)) return lateAnswer(ctx);
   if (has(w, STEMS.deadlines) || exact(w, EXACT.deadlines))
     return deadlinesAnswer(ctx, w);
+  if (has(w, COMMON_STEMS.tests)) return testAnswer(ctx);
   if (has(w, STEMS.grades) || exact(w, EXACT.grades))
     return gradesAnswer(ctx, w);
+  if (has(w, ATTENDANCE)) return attendanceAnswer(ctx, w);
 
   const day = dayQuestion(ctx, w);
   if (day) return day;
   if (has(w, COMMON_STEMS.next))
     return { ...nextLessonAnswer(ctx), action: OPEN_SCHEDULE };
   if (has(w, COMMON_STEMS.today)) return dayAnswer(ctx, 0);
-  if (has(w, COMMON_STEMS.schedule)) return upcomingAnswer(ctx);
-  // Предмет без темы — покажем баллы по нему
-  if (mentionedSubjects(w, ctx.results).length) return gradesAnswer(ctx, w);
+  if (has(w, COMMON_STEMS.schedule) || has(w, COMMON_STEMS.where))
+    return upcomingAnswer(ctx);
+  // Название дисциплины само по себе — не вопрос о данных, а тема для ИИ
 
   if (has(w, COMMON_STEMS.thanks))
     return { text: "Всегда пожалуйста! Спрашивай ещё." };
-  if (has(w, COMMON_STEMS.greet) || has(w, COMMON_STEMS.help))
+  if (
+    w.length <= GREETING_MAX_WORDS &&
+    (has(w, COMMON_STEMS.greet) || has(w, COMMON_STEMS.help))
+  )
     return {
       text: `Привет, ${ctx.name}! Я подскажу расписание, оценки и дедлайны. Выбери вопрос или напиши свой.`,
       suggestions: STUDENT_CHIPS,
     };
-  return {
-    text: "Пока я умею отвечать про расписание, оценки и дедлайны. Скоро научусь большему",
-    suggestions: STUDENT_CHIPS,
-    unknown: true,
-  };
+  return UNKNOWN;
 }
 
 /**

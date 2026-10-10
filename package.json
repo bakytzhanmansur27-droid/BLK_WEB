@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed-sql": "tsx scripts/seed.ts",
-    "db:verify-seed": "tsx scripts/verify-seed.ts"
+    "db:verify-seed": "tsx scripts/verify-seed.ts",
+    "test:blink": "tsx --test scripts/blink-routing.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
