@@ -4,6 +4,7 @@ import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import {
+  compareGroupCodes,
   DataError,
   HOURS_PER_CREDIT,
   SEMESTERS,
@@ -44,7 +45,7 @@ export function CurriculumView() {
     }))
     .sort(
       (a, b) =>
-        a.group.localeCompare(b.group) ||
+        compareGroupCodes(a.group, b.group) ||
         a.semester - b.semester ||
         a.subject.localeCompare(b.subject, "ru"),
     );

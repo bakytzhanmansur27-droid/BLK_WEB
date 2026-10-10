@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  compareGroupCodes,
   almatyMinutes,
   attendanceFor,
   attendanceStatus,
@@ -32,7 +33,9 @@ export type GroupInfo = {
 /** Группы, у которых преподаватель ведёт занятия. */
 export function teacherGroups(db: Database, teacherId: string): GroupInfo[] {
   const lessons = db.lessons.filter((l) => l.teacherId === teacherId);
-  const groupIds = [...new Set(lessons.map((l) => l.group))].sort();
+  const groupIds = [...new Set(lessons.map((l) => l.group))].sort(
+    compareGroupCodes,
+  );
   return groupIds.map((id) => {
     const subjects = [
       ...new Set(

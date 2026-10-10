@@ -11,6 +11,7 @@ import {
   type StudentStatus,
   type TeacherStatus,
 } from "./types";
+import { findGroupByCode, normalizeGroupCode } from "./groups";
 
 export type ImportKind = "students" | "teachers";
 
@@ -226,7 +227,7 @@ export function validateStudents(
     const name = normalizeName(v["ФИО"] ?? "");
     const email = (v["Email"] ?? "").trim().toLowerCase();
     const iinRaw = normalizeIin(v["ИИН"] ?? "");
-    const groupId = (v["Группа"] ?? "").trim().toUpperCase();
+    const groupCode = normalizeGroupCode(v["Группа"] ?? "");
     const id = (v["ID"] ?? "").trim().toUpperCase();
     const statusRaw = (v["Статус"] ?? "").trim();
 
@@ -257,9 +258,10 @@ export function validateStudents(
       }
     }
 
-    const group = ctx.groups.find((g) => g.id === groupId);
-    if (!groupId) errors.push("Не указана группа");
-    else if (!group) errors.push(`Группы ${groupId} нет в системе`);
+    // Регистр и лишние пробелы не важны: «по-21» → «ПО-21» из базы
+    const group = findGroupByCode(ctx.groups, groupCode);
+    if (!groupCode) errors.push("Не указана группа");
+    else if (!group) errors.push(`Группы «${groupCode}» нет в системе`);
     const course = (v["Курс"] ?? "").trim();
     if (group && course && Number(course) !== group.course)
       errors.push(
@@ -293,7 +295,7 @@ export function validateStudents(
             name,
             email,
             iin: iinRaw || null,
-            group: groupId,
+            group: group!.id,
             status,
           },
     };

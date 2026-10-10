@@ -33,7 +33,7 @@ import {
   type SubmissionStatus,
   type SubmissionView,
 } from "./assignments-data";
-import { formatShortDate } from "@/lib/data";
+import { compareGroupCodes, formatShortDate } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useTeacherGroups, useTeacherId } from "./data";
 import { fileIcon } from "@/components/ui/file-icon";
@@ -80,7 +80,7 @@ export function AssignmentsSection() {
     .filter((a) => a.teacherId === teacherId)
     .sort(
       (a, b) =>
-        a.group.localeCompare(b.group) ||
+        compareGroupCodes(a.group, b.group) ||
         Date.parse(b.deadline) - Date.parse(a.deadline),
     );
   const attachTo = myAssignments.find((a) => a.id === assignmentId) ?? null;

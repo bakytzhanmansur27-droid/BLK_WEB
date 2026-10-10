@@ -63,6 +63,11 @@ import {
   nextTeacherId,
   teacherSubjectsByGroup,
 } from "./selectors";
+import {
+  compareGroupCodes,
+  groupCodeError,
+  normalizeGroupCode,
+} from "./groups";
 import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";
@@ -199,12 +204,10 @@ export type DataApi = {
     ids: string[],
   ) => Promise<void>;
 
-  // Группы (код группы — первичный ключ, после создания не меняется)
+  // Группы (код группы — ключ; patch.id — переименование: ссылки
+  // студентов, пар, заданий, тестов… переходят на новый код)
   createGroup: (input: GroupInput) => Promise<Group>;
-  updateGroup: (
-    id: string,
-    patch: Partial<Omit<GroupInput, "id">>,
-  ) => Promise<void>;
+  updateGroup: (id: string, patch: Partial<GroupInput>) => Promise<void>;
   deleteGroup: (id: string) => Promise<Group>;
   restoreGroup: (group: Group) => Promise<void>;
 
@@ -501,21 +504,54 @@ export function assertUniqueEmail(
 
 // ─── Проверки справочников (общие для localStorage и Supabase) ─────────────
 
-export const GROUP_ID_RE = /^[A-Z]{2,4}-\d{4}$/;
-
-/** Группа: формат кода, уникальность, куратор и староста существуют. */
-export function checkGroup(db: Database, group: GroupInput, isNew: boolean) {
-  if (!GROUP_ID_RE.test(group.id))
-    throw new DataError("Код группы — в формате CS-2401");
-  if (isNew && db.groups.some((g) => g.id === group.id))
-    throw new DataError(`Группа ${group.id} уже существует`);
+/**
+ * Группа: код (groupCodeError), куратор и староста существуют.
+ * `currentId` — код группы до правки (переименование), у новой — нет.
+ * group.id уже нормализован (normalizeGroupCode).
+ */
+export function checkGroup(
+  db: Database,
+  group: GroupInput,
+  currentId?: string,
+) {
+  const codeError = groupCodeError(db.groups, group.id, currentId);
+  if (codeError) throw new DataError(codeError);
   if (group.curatorId && !db.teachers.some((t) => t.id === group.curatorId))
     throw new DataError("Куратор не найден среди преподавателей");
+  const roster = currentId ?? group.id;
   if (
     group.headmanId &&
-    !db.students.some((s) => s.id === group.headmanId && s.group === group.id)
+    !db.students.some((s) => s.id === group.headmanId && s.group === roster)
   )
     throw new DataError(`Староста должен быть студентом группы ${group.id}`);
+}
+
+/** Группы в снимке — в естественном порядке кодов (списки выбора, фильтры). */
+export function sortGroups<T extends { id: string }>(groups: T[]): T[] {
+  return [...groups].sort((a, b) => compareGroupCodes(a.id, b.id));
+}
+
+/** Переименование группы в снимке — как каскад ссылок в базе. */
+export function renameGroupRefs(
+  d: Database,
+  from: string,
+  to: string,
+): Database {
+  if (from === to) return d;
+  const move = <T extends { group: string | null }>(list: T[]) =>
+    list.map((x) => (x.group === from ? { ...x, group: to } : x));
+  return {
+    ...d,
+    students: move(d.students),
+    curriculum: move(d.curriculum),
+    lessons: move(d.lessons),
+    materials: move(d.materials),
+    assignments: move(d.assignments),
+    tests: move(d.tests),
+    notifications: d.notifications.map((n) =>
+      n.recipient === `group:${from}` ? { ...n, recipient: `group:${to}` } : n,
+    ),
+  };
 }
 
 /** Удалять можно только пустую группу: иначе каскадом уйдут пары и оценки. */
@@ -1149,24 +1185,31 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async createGroup(input) {
-      checkGroup(db(), input, true);
-      const group: Group = { ...input };
-      update((d) => ({ ...d, groups: [...d.groups, group] }));
+      const group: Group = { ...input, id: normalizeGroupCode(input.id) };
+      checkGroup(db(), group);
+      update((d) => ({ ...d, groups: sortGroups([...d.groups, group]) }));
       return group;
     },
     async updateGroup(id, patch) {
       const current = db().groups.find((g) => g.id === id);
       if (!current) throw new DataError("Группа не найдена");
-      const next = { ...current, ...patch, id };
-      checkGroup(db(), next, false);
-      update((d) => ({
-        ...d,
-        groups: d.groups.map((g) => (g.id === id ? next : g)),
-        // Курс студента — курс его группы (в базе он берётся из groups)
-        students: d.students.map((s) =>
-          s.group === id ? { ...s, course: next.course } : s,
-        ),
-      }));
+      const next = {
+        ...current,
+        ...patch,
+        id: normalizeGroupCode(patch.id ?? id),
+      };
+      checkGroup(db(), next, id);
+      update((d) => {
+        const renamed = renameGroupRefs(d, id, next.id);
+        return {
+          ...renamed,
+          groups: sortGroups(d.groups.map((g) => (g.id === id ? next : g))),
+          // Курс студента — курс его группы (в базе он берётся из groups)
+          students: renamed.students.map((s) =>
+            s.group === next.id ? { ...s, course: next.course } : s,
+          ),
+        };
+      });
     },
     async deleteGroup(id) {
       const group = db().groups.find((g) => g.id === id);
@@ -1192,7 +1235,7 @@ export function createDataApi(store: DataStore): DataApi {
           ? d
           : {
               ...d,
-              groups: [...d.groups, group],
+              groups: sortGroups([...d.groups, group]),
               curriculum: [...d.curriculum, ...curriculum],
             },
       );

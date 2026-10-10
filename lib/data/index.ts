@@ -18,11 +18,11 @@ export * from "./profile";
 export * from "./inbox";
 export * from "./institution";
 export * from "./analytics";
+export * from "./groups";
 export {
   ASSIGNMENT_DESCRIPTION_MAX,
   ASSIGNMENT_TITLE_MAX,
   DataError,
-  GROUP_ID_RE,
   LessonConflictError,
   type LessonSaveOptions,
   isCorrectAnswer,

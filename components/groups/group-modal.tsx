@@ -8,13 +8,20 @@ import {
   ModalActions,
   usePendingSubmit,
 } from "@/components/ui/modal";
-import { COURSES, GROUP_ID_RE, shortName, type GroupInput } from "@/lib/data";
+import {
+  COURSES,
+  GROUP_CODE_PLACEHOLDER,
+  groupCodeError,
+  normalizeGroupCode,
+  shortName,
+  type GroupInput,
+} from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 
 type Props = {
   title: string;
   submitLabel: string;
-  /** Редактирование: код группы менять нельзя */
+  /** Редактирование; новый код — переименование группы */
   initial?: GroupInput;
   onClose: () => void;
   onSubmit: (values: GroupInput) => Promise<void> | void;
@@ -54,10 +61,16 @@ export function GroupModal({
         t.id === values.curatorId,
     )
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  // Студенты группы — под сохранённым кодом (новый ещё не записан)
+  const rosterId = initial?.id ?? values.id;
+  const renaming =
+    isEdit &&
+    normalizeGroupCode(values.id) !== "" &&
+    normalizeGroupCode(values.id) !== initial?.id;
   const candidates = db.students
     .filter(
       (s) =>
-        s.group === values.id &&
+        s.group === rosterId &&
         ((s.status === "Активен" && !s.archivedAt) ||
           s.id === values.headmanId),
     )
@@ -71,16 +84,12 @@ export function GroupModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (pending) return;
-    const id = values.id.trim().toUpperCase();
+    const id = normalizeGroupCode(values.id);
     const program = values.program.trim().replace(/\s+/g, " ");
 
     const next: Errors = {};
-    if (!isEdit) {
-      if (!GROUP_ID_RE.test(id))
-        next.id = "Формат: 2–4 латинские буквы, дефис, 4 цифры";
-      else if (db.groups.some((g) => g.id === id))
-        next.id = "Такая группа уже есть";
-    }
+    const idError = groupCodeError(db.groups, id, initial?.id);
+    if (idError) next.id = idError;
     if (!program) next.program = "Укажите образовательную программу";
 
     setErrors(next);
@@ -97,10 +106,9 @@ export function GroupModal({
             <input
               autoFocus={!isEdit}
               value={values.id}
-              disabled={isEdit}
-              onChange={(e) => update("id", e.target.value.toUpperCase())}
-              placeholder="CS-2403"
-              className={`${fieldClass} font-mono disabled:opacity-60`}
+              onChange={(e) => update("id", e.target.value)}
+              placeholder={GROUP_CODE_PLACEHOLDER}
+              className={`${fieldClass} font-mono`}
             />
           </Field>
           <Field label="Курс">
@@ -170,6 +178,12 @@ export function GroupModal({
               </select>
             </Field>
           </div>
+          {renaming && (
+            <p className="col-span-2 text-xs text-blk-muted">
+              Группа станет «{normalizeGroupCode(values.id)}» во всех разделах:
+              студенты, расписание, журналы, задания, тесты и оценки сохранятся.
+            </p>
+          )}
         </div>
 
         <ModalActions

@@ -27,6 +27,7 @@ import type {
   Student,
   Teacher,
 } from "./types";
+import { compareGroupCodes } from "./groups";
 
 // ─── Справочники ───────────────────────────────────────────────────────────
 
@@ -332,7 +333,7 @@ export function groupsWithoutUpcomingLessons(
       }
       return [{ group: g.id, students, next }];
     })
-    .sort((a, b) => a.group.localeCompare(b.group, "ru"));
+    .sort((a, b) => compareGroupCodes(a.group, b.group));
 }
 
 // ─── Посещаемость ──────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import {
   type Institution,
   type InstitutionInput,
 } from "./institution";
+import { compareGroupCodes } from "./groups";
 import { DATA_VERSION } from "./seed";
 import { peopleLabel } from "./selectors";
 import type {
@@ -834,6 +835,8 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
     case "grades":
       return `Оценки ${str(row.student_id)} изменены`;
     case "groups":
+      if (changed("id"))
+        return `Группа ${str(was.id)} переименована в ${str(row.id)}`;
       return `Группа ${str(row.id)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
     case "rooms":
       return `Аудитория ${str(row.name)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
@@ -932,7 +935,9 @@ export function mapActivity(
 const byRu = (a: string, b: string) => a.localeCompare(b, "ru");
 
 export function mapDatabase(rows: Rows): Database {
-  const groups = rows.groups.map(mapGroup);
+  const groups = rows.groups
+    .map(mapGroup)
+    .sort((a, b) => compareGroupCodes(a.id, b.id));
   const subjects = rows.subjects
     .map(mapSubject)
     .sort((a, b) => byRu(a.name, b.name));

@@ -25,6 +25,7 @@ import {
 import { institution } from "./institution";
 import { enrolledStudents, subjectName, workingTeachers } from "./selectors";
 import type { Database, Lesson, Student } from "./types";
+import { compareGroupCodes } from "./groups";
 
 export type AnalyticsMode = "final" | "current";
 export type AnalyticsPeriod = "semester" | "rk1" | "rk2" | "recent";
@@ -400,8 +401,8 @@ export function averageByGroup(
   base: AnalyticsBase,
   mode: AnalyticsMode,
 ): BarDatum[] {
-  const groups = [...new Set(base.students.map((s) => s.group))].sort((a, b) =>
-    a.localeCompare(b, "ru"),
+  const groups = [...new Set(base.students.map((s) => s.group))].sort(
+    compareGroupCodes,
   );
   return groups.map((g) => {
     const values = base.pairs.flatMap((p) => {

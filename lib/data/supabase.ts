@@ -38,6 +38,7 @@ import {
   type OnProgress,
 } from "./files";
 import type { QrMarkResult } from "./attendance";
+import { normalizeGroupCode } from "./groups";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET } from "./institution";
 import { CURRENT_SEMESTER } from "./grading";
@@ -1316,26 +1317,47 @@ export function createSupabaseData(
 
     // ---------- Группы
     async createGroup(input) {
-      checkGroup(db(), input, true);
-      await run(client().from("groups").insert(groupRow(input)), {
-        "23505": `Группа ${input.id} уже существует`,
+      const group = { ...input, id: normalizeGroupCode(input.id) };
+      checkGroup(db(), group);
+      await run(client().from("groups").insert(groupRow(group)), {
+        "23505": `Группа ${group.id} уже существует`,
       });
       await refresh(["groups"]);
-      return db().groups.find((g) => g.id === input.id) ?? { ...input };
+      return db().groups.find((g) => g.id === group.id) ?? group;
     },
 
     async updateGroup(id, patch) {
       const current = db().groups.find((g) => g.id === id);
       if (!current) throw new DataError("Группа не найдена");
-      checkGroup(db(), { ...current, ...patch, id }, false);
-      const row = groupRow({ ...patch, id: undefined });
+      const nextId = normalizeGroupCode(patch.id ?? id);
+      checkGroup(db(), { ...current, ...patch, id: nextId }, id);
+      // Код — только если поменялся: переименование каскадом меняет ссылки
+      const row = groupRow({
+        ...patch,
+        id: nextId === id ? undefined : nextId,
+      });
       if (!Object.keys(row).length) return;
       const updated = await run(
         client().from("groups").update(row).eq("id", id).select("id"),
+        { "23505": `Группа ${nextId} уже существует` },
       );
       if (!updated?.length) throw new DataError(NOT_FOUND);
-      // Курс студентов берётся из группы
-      await refresh(["groups", "students"]);
+      // Курс студентов берётся из группы; при переименовании код сменился
+      // во всех таблицах со ссылкой на группу
+      await refresh(
+        nextId === id
+          ? ["groups", "students"]
+          : [
+              "groups",
+              "students",
+              "curriculum",
+              "lessons",
+              "materials",
+              "assignments",
+              "tests",
+              "notifications",
+            ],
+      );
     },
 
     async deleteGroup(id) {

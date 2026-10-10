@@ -9,10 +9,10 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261025120300_institution_settings_per_institution должны быть
--- применены. Раздел tenants создаёт второе учреждение с теми же кодами
--- (группа CS-2401, T-001, ST-24002), своими админом, преподавателем и
--- студентом — и тоже всё откатывает.
+-- Миграции до 20261026120000_free_group_codes должны быть применены.
+-- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
+-- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
+-- groups — группу «ИС 2-23 (каз)» — и тоже всё откатывают.
 -- =============================================================================
 
 -- Записи от postgres без явного учреждения — в учреждение тестовых аккаунтов
@@ -1824,6 +1824,156 @@ begin
   perform pg_temp.check('tenants', 'приостановка: пользователи учреждения блокируются (PT403), другие — нет',
     e_susp_stu2 like 'error:%Доступ приостановлен%' and e_susp_stu = 'ok:1' and e_susp_flag = 'true',
     format('%s · %s · %s', e_susp_stu2, e_susp_stu, e_susp_flag));
+end;
+$$;
+
+-- =============================================================================
+-- Код группы — свободное название (миграция 20261026120000_free_group_codes):
+-- админ создаёт «ИС 2-23» и переименовывает в «ИС 2-23 (каз)» — студент,
+-- пара и староста переходят каскадом; дубль в другом регистре и лишние
+-- пробелы — нет; оценка преподавателя и отметка по QR в такой группе.
+-- Часы QR (attendance_now) подменяются внутри подтранзакции. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  free_code constant text := 'ИС 2-23';
+  renamed constant text := 'ИС 2-23 (каз)';
+  adm text;
+  v_inst uuid;
+  v_sid text;
+  v_tid text;
+  v_subject text;
+  v_room text;
+  v_day date;
+  v_lesson uuid;
+  v_session jsonb;
+  v_token text;
+  v_rows bigint;
+
+  e_err text;
+  e_create text;
+  e_rename text;
+  e_cascade text;
+  e_dup text;
+  e_spaces text;
+  e_long text;
+  e_teacher text;
+  e_grade text;
+  e_seen text;
+  e_qr text;
+begin
+  select s.id, s.institution_id into v_sid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id into v_tid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select l.subject_id, l.room_id into v_subject, v_room from public.lessons l
+   where l.institution_id = v_inst and l.teacher_id = v_tid order by day, slot limit 1;
+  if v_sid is null or v_tid is null or adm is null or v_subject is null then
+    perform pg_temp.check('groups', 'свободный код группы', null, 'нет тестовых аккаунтов или пар преподавателя');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+
+    -- Создание: админ (запрос откатывается — проверка прав и правил)
+    e_create := pg_temp.run(adm, format(
+      'insert into public.groups (id, course, program) values (%L, 2, ''rls-test'')', free_code));
+
+    -- Дальше — по-настоящему (до конца подтранзакции): группа, студент в ней
+    perform pg_temp.login(adm);
+    insert into public.groups (id, course, program) values (free_code, 2, 'rls-test');
+    update public.students set group_id = free_code where id = v_sid;
+    reset role;
+    perform pg_temp.clear_claims();
+
+    -- Пара преподавателя у этой группы сегодня (в воскресенье — суббота)
+    v_day := (now() at time zone 'Asia/Almaty')::date;
+    if extract(isodow from v_day) = 7 then v_day := v_day - 1; end if;
+    insert into public.lessons (institution_id, day, slot, group_id, subject_id, teacher_id, room_id, type, conflict_ack)
+    values (v_inst, extract(isodow from v_day)::int - 1, 0, free_code, v_subject, v_tid, v_room, 'lecture', true)
+    returning id into v_lesson;
+
+    -- Переименование админом: староста — в том же запросе
+    perform pg_temp.login(adm);
+    update public.groups set id = renamed, headman_id = v_sid where id = free_code;
+    get diagnostics v_rows = row_count;
+    reset role;
+    perform pg_temp.clear_claims();
+    e_rename := 'ok:' || v_rows;
+    select concat_ws(' / ',
+             (select group_id from public.students where institution_id = v_inst and id = v_sid),
+             (select group_id from public.lessons where id = v_lesson),
+             (select headman_id from public.groups where institution_id = v_inst and id = renamed),
+             (select count(*) from public.groups where institution_id = v_inst and id = free_code))
+      into e_cascade;
+
+    e_dup := pg_temp.run(adm, format(
+      'insert into public.groups (id, course, program) values (%L, 2, ''rls-test'')', upper(renamed)));
+    e_spaces := pg_temp.run(adm,
+      'insert into public.groups (id, course, program) values ('' ИС  9-23'', 2, ''rls-test'')');
+    e_long := pg_temp.run(adm, format(
+      'insert into public.groups (id, course, program) values (%L, 2, ''rls-test'')', repeat('Я', 31)));
+    e_teacher := pg_temp.val(tea, format('select public.teaches_group(%L)', renamed));
+
+    -- Оценка: преподаватель ставит, студент видит итог
+    perform pg_temp.login(tea);
+    insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
+    values (v_sid, v_subject, 1, 88, 92, 95, auth.uid())
+    on conflict (institution_id, student_id, subject_id, semester)
+    do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam;
+    get diagnostics v_rows = row_count;
+    reset role;
+    perform pg_temp.clear_claims();
+    e_grade := 'ok:' || v_rows;
+    e_seen := pg_temp.val(stu, format(
+      'select rk1 || ''/'' || coalesce(final::text, ''null'') from public.grades
+        where student_id = %L and subject_id = %L and semester = 1', v_sid, v_subject));
+
+    -- QR: часы — за 5 минут до начала пары
+    execute format(
+      'create or replace function public.attendance_now() returns timestamptz
+         language sql stable set search_path = '''' as $f$ select %L::timestamptz $f$',
+      public.lesson_starts_at(v_inst, v_day, 0::smallint) - interval '5 minutes');
+    perform pg_temp.login(tea);
+    v_session := public.open_attendance_session(v_lesson);
+    v_token := public.attendance_token((v_session ->> 'id')::uuid) ->> 'token';
+    reset role;
+    perform pg_temp.clear_claims();
+    e_qr := pg_temp.val(stu, format('select public.mark_attendance_qr(%L, null)::text', v_token));
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('groups', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  perform pg_temp.check('groups', 'админ создаёт группу «ИС 2-23» (кириллица, пробел)', e_create = 'ok:1', e_create);
+  perform pg_temp.check('groups', 'переименование в «ИС 2-23 (каз)»: студент, пара, староста — каскадом',
+    e_rename = 'ok:1' and e_cascade = format('%s / %s / %s / 0', renamed, renamed, v_sid),
+    e_rename || ' · ' || e_cascade);
+  perform pg_temp.check('groups', 'дубль кода в другом регистре — нет', e_dup like 'error:%groups_id_ci_key%', e_dup);
+  perform pg_temp.check('groups', 'пробелы по краям и двойные — нет', e_spaces like 'error:%groups_id_format%', e_spaces);
+  perform pg_temp.check('groups', 'длиннее 30 символов — нет', e_long like 'error:%groups_id_format%', e_long);
+  perform pg_temp.check('groups', 'преподаватель ведёт переименованную группу (teaches_group)', e_teacher = 'true', e_teacher);
+  perform pg_temp.check('groups', 'оценка преподавателя в группе «ИС 2-23 (каз)» видна студенту с итогом',
+    e_grade = 'ok:1' and e_seen like '88/%' and e_seen <> '88/null', e_grade || ' · ' || e_seen);
+  perform pg_temp.check('groups', 'QR в группе «ИС 2-23 (каз)»: студент отмечается',
+    case when e_qr like '{%'
+         then e_qr::jsonb ->> 'status' = 'present' and e_qr::jsonb ->> 'group' = renamed
+         else false end,
+    e_qr);
 end;
 $$;
 

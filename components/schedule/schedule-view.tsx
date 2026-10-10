@@ -205,7 +205,13 @@ export function ScheduleView() {
   const api = useDataApi();
   const lessons = db.lessons.map((l) => lessonView(db, l));
   const [view, setView] = useState<View>("week");
-  const [group, setGroup] = useState("CS-2401");
+  // По умолчанию — первая группа; выбранной больше нет (удалили,
+  // переименовали) — тоже первая
+  const [picked, setGroup] = useState<string | null>(null);
+  const group =
+    picked === "all" || db.groups.some((g) => g.id === picked)
+      ? picked!
+      : (db.groups[0]?.id ?? "all");
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
   // Конфликты считаются по всему расписанию: у преподавателя они бывают с
@@ -227,7 +233,11 @@ export function ScheduleView() {
   function openModal(day: number, slot: number) {
     setModal({
       mode: "create",
-      initial: { day, slot, group: showGroup ? db.groups[0].id : group },
+      initial: {
+        day,
+        slot,
+        group: showGroup ? (db.groups[0]?.id ?? "") : group,
+      },
     });
   }
 

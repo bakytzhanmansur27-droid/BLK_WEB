@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import {
+  compareGroupCodes,
   currentAverage,
   groupRoster,
   studentName,
@@ -65,7 +66,7 @@ function groupStats(db: Database, teacherId: string): BlinkGroupStats[] {
       });
 
   return [...pairs.values()]
-    .sort((a, b) => a.group.localeCompare(b.group))
+    .sort((a, b) => compareGroupCodes(a.group, b.group))
     .map(({ group, subjectId }) => {
       const students = groupRoster(db, group).map((s) => {
         const r = studentResults(db, s.id).find(

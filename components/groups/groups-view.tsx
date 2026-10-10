@@ -4,6 +4,7 @@ import { Crown, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import {
+  compareGroupCodes,
   COURSES,
   DataError,
   groupView,
@@ -44,7 +45,7 @@ export function GroupsView() {
 
   const groups = db.groups
     .map((g) => groupView(db, g))
-    .sort((a, b) => a.course - b.course || a.id.localeCompare(b.id));
+    .sort((a, b) => a.course - b.course || compareGroupCodes(a.id, b.id));
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = groups.filter(
     (g) =>
@@ -85,11 +86,19 @@ export function GroupsView() {
   async function handleSubmit(values: GroupInput) {
     try {
       if (modal?.mode === "edit") {
-        const { id, ...patch } = values;
-        await api.updateGroup(id, patch);
-        toast.success("Изменения сохранены", {
-          description: `${id} · ${values.program}`,
-        });
+        const from = modal.group.id;
+        await api.updateGroup(from, values);
+        // Переименовали — карточка остаётся открытой на той же группе
+        if (openId === from) setOpenId(values.id);
+        toast.success(
+          values.id === from ? "Изменения сохранены" : "Группа переименована",
+          {
+            description:
+              values.id === from
+                ? `${values.id} · ${values.program}`
+                : `${from} → ${values.id}`,
+          },
+        );
       } else {
         const group = await api.createGroup(values);
         setPage(1);

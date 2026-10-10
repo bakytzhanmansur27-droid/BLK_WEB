@@ -117,12 +117,16 @@ function testsAnswer(ctx: Ctx): BlinkAnswer {
 const notCame = (w: Words) =>
   exact(w, ["не"]) && has(w, ["был", "пришл", "пришел", "явил"]);
 
-/** Группа упомянута: «CS-2401», «2401». */
+/**
+ * Группа упомянута: весь код («CS-2401», «ИС 2-23 (каз)») или его
+ * характерная часть с цифрами («2401», «23», «22к»). Одна цифра
+ * («2» из «ИС 2-23») — не признак: «2 пара», «на 2 курсе».
+ */
 function mentionsGroup(w: Words, group: string) {
   const parts = words(group);
   return (
     parts.every((p) => w.includes(p)) ||
-    parts.some((p) => /\d/.test(p) && w.includes(p))
+    parts.some((p) => /\d/.test(p) && p.length > 1 && w.includes(p))
   );
 }
 

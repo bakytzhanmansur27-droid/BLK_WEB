@@ -1,4 +1,5 @@
 import {
+  compareGroupCodes,
   byNewest,
   formatClock,
   formatShortDate,
@@ -153,7 +154,7 @@ export function assignmentViews(
     .filter((a) => a.teacherId === teacherId)
     .sort(
       (a, b) =>
-        a.group.localeCompare(b.group) ||
+        compareGroupCodes(a.group, b.group) ||
         Date.parse(b.deadline) - Date.parse(a.deadline),
     )
     .map((a) => {

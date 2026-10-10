@@ -22,6 +22,8 @@ import {
   weeklyAttendance,
   DEFAULT_INSTITUTION,
   institutionError,
+  groupCodeError,
+  normalizeGroupCode,
   weightedFinal,
   attendancePercent,
   gradeFinal,
@@ -1379,7 +1381,7 @@ async function main() {
     rowsChecked.length === 5 &&
       rowsChecked[0].input?.iin === "040512345605" &&
       /повторяется \(строка 2\)/.test(errorsOf(3)) &&
-      /Группы XX-0000 нет/.test(errorsOf(4)) &&
+      /Группы «XX-0000» нет/.test(errorsOf(4)) &&
       /уже есть в базе: ST-24001/.test(errorsOf(5)) &&
       /контрольная цифра/.test(errorsOf(6)) &&
       assignIds(
@@ -2145,6 +2147,240 @@ async function main() {
       restored.n === 0,
       `расходится ${restored.n}`,
     );
+  }
+
+  // 15. Код группы — свободное название: «ИС 2-23 (каз)». Создание,
+  // переименование (каскад ссылок), оценки и QR в такой группе. В конце —
+  // всё как было (дальше учреждение копируется целиком).
+  {
+    const FREE = "ИС 2-23";
+    const RENAMED = "ИС 2-23 (каз)";
+    const sqlText = (s: string) => `'${s.replace(/'/g, "''")}'`;
+    const tryExec = async (sql: string) => {
+      try {
+        await pg.exec(sql);
+        return "";
+      } catch (e) {
+        return String((e as Error).message);
+      }
+    };
+
+    // Правила кода: база = groupCodeError() приложения
+    const samples = [
+      "ПО-21",
+      "Бух-101 (каз)",
+      "П-22к",
+      "  ИС  3-23  ",
+      "cs-2402",
+      "",
+      "   ",
+      "Я".repeat(31),
+    ];
+    const parity = [];
+    for (const s of samples) {
+      const appOk = groupCodeError(app.groups, s) === null;
+      const dbErr = await tryExec(
+        `insert into public.groups (id, course, program) values (${sqlText(normalizeGroupCode(s))}, 1, 'Проверка')`,
+      );
+      if (!dbErr)
+        await pg.exec(
+          `delete from public.groups where id = ${sqlText(normalizeGroupCode(s))}`,
+        );
+      if (appOk !== !dbErr) parity.push(`${JSON.stringify(s)}: ${dbErr}`);
+    }
+    const rawSpaces = await tryExec(
+      "insert into public.groups (id, course, program) values ('ИС  3-23', 1, 'Проверка')",
+    );
+    check(
+      "код группы: кириллица, пробелы, скобки — можно; пусто, > 30, дубль без учёта регистра — нет (база = приложение)",
+      parity.length === 0 && /groups_id_format/.test(rawSpaces),
+      parity.join(" | "),
+    );
+
+    // Создание (админ) и группа с парой T-001 сегодня
+    const today = await one<{ d: string; dow: number }>(
+      `select d::text as d, extract(isodow from d)::int - 1 as dow
+         from (select (now() at time zone 'Asia/Almaty')::date
+                      + case when extract(isodow from now() at time zone 'Asia/Almaty') = 7
+                             then -1 else 0 end as d) x`,
+    );
+    const subjectId = lessonT1[0].subjectId;
+    await asUser(
+      adminUid,
+      `insert into public.groups (id, course, program) values (${sqlText(FREE)}, 2, 'Информационные системы');
+       update public.students set group_id = ${sqlText(FREE)} where id = 'ST-24002';`,
+    );
+    const free = await one<{ slot: number; room: string }>(`
+      select s as slot,
+             (select id from public.rooms r where not exists (
+                select 1 from public.lessons l
+                 where l.day = ${today.dow} and l.slot = s and l.room_id = r.id)
+              order by capacity desc limit 1) as room
+        from generate_series(0, ${slots().length - 1}) s
+       where not exists (select 1 from public.lessons l
+                          where l.day = ${today.dow} and l.slot = s and l.teacher_id = 'T-001')
+       order by s limit 1`);
+    const lessonId = (
+      await one<{ id: string }>(`
+      insert into public.lessons (day, slot, group_id, subject_id, teacher_id, room_id, type)
+      values (${today.dow}, ${free.slot}, ${sqlText(FREE)}, '${subjectId}', 'T-001', '${free.room}', 'lecture')
+      returning id`)
+    ).id;
+    const lab = await one<{ id: string }>(`
+      insert into public.assignments (group_id, subject_id, teacher_id, title, deadline)
+      values (${sqlText(FREE)}, '${subjectId}', 'T-001', 'Лаба в группе со свободным кодом', now() + interval '3 days')
+      returning id`);
+    await pg.exec(`
+      insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes, status)
+      values ('${lab.id}', 'ST-24002', 'lab.pdf', '${lab.id}/ST-24002/lab.pdf', 1024, 'submitted')`);
+    const created = await asUser<{ id: string }>(
+      studentUid,
+      "select group_id as id from public.students where id = 'ST-24002'",
+    );
+
+    // Переименование: одна строка админа, ссылки — каскадом; староста — в том
+    // же запросе (студенты ещё под старым кодом); сданная работа не мешает
+    const auditFrom = (
+      await one<{ id: number }>(
+        "select coalesce(max(id), 0)::int as id from public.audit_log",
+      )
+    ).id;
+    const renameErr = await asUser(
+      adminUid,
+      `update public.groups set id = ${sqlText(RENAMED)}, headman_id = 'ST-24002'
+        where id = ${sqlText(FREE)}`,
+    ).then(
+      () => "",
+      (e) => String((e as Error).message),
+    );
+    const after = await one<{
+      student: string;
+      lesson: string;
+      assignment: string;
+      headman: string;
+      old: number;
+    }>(`
+      select (select group_id from public.students where id = 'ST-24002') as student,
+             (select group_id from public.lessons where id = '${lessonId}') as lesson,
+             (select group_id from public.assignments where id = '${lab.id}') as assignment,
+             (select headman_id from public.groups where id = ${sqlText(RENAMED)}) as headman,
+             (select count(*)::int from public.groups where id = ${sqlText(FREE)}) as old`);
+    const renameAudit = (
+      await pg.query(
+        `select ${COLUMNS.audit} from public.audit_log where id > ${auditFrom} order by id`,
+      )
+    ).rows as Rows["audit"];
+    const renameFeed = mapActivity(renameAudit, app.subjects).map(
+      (a) => a.text,
+    );
+    const dupRenamed = await asUser(
+      adminUid,
+      "insert into public.groups (id, course, program) values ('ис 2-23 (КАЗ)', 2, 'Дубль')",
+    ).then(
+      () => false,
+      () => true,
+    );
+    check(
+      "группа «ИС 2-23 (каз)»: создание, переименование каскадом (студент, пара, задание со сдачей, староста), дубль в другом регистре — нет",
+      created[0]?.id === FREE &&
+        renameErr === "" &&
+        after.student === RENAMED &&
+        after.lesson === RENAMED &&
+        after.assignment === RENAMED &&
+        after.headman === "ST-24002" &&
+        after.old === 0 &&
+        dupRenamed,
+      renameErr || JSON.stringify(after),
+    );
+    check(
+      "журнал: переименование — одна запись «Группа … переименована в …», без «переведён» и правок пар",
+      renameFeed.join(" | ") === `Группа ${FREE} переименована в ${RENAMED}`,
+      renameFeed.join(" | "),
+    );
+
+    // Оценки: преподаватель ставит по своей дисциплине в переименованной
+    // группе, студент видит итог (как в приложении)
+    const prevGrade = await one<Record<string, number | null> | undefined>(
+      `select rk1, rk2, exam from public.grades
+        where student_id = 'ST-24002' and subject_id = '${subjectId}' and semester = 1`,
+    );
+    await asUser(
+      teacherUid,
+      `insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
+       values ('ST-24002', '${subjectId}', 1, 88, 92, 95, '${teacherUid}')
+       on conflict (institution_id, student_id, subject_id, semester)
+       do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam`,
+    );
+    const studentView = mapDatabase(await rowsAs(studentUid));
+    const result = studentResults(studentView, "ST-24002").find(
+      (r) => r.subjectId === subjectId,
+    );
+    const expectedFinal = gradeFinal({ rk1: 88, rk2: 92, exam: 95 });
+    check(
+      "группа «ИС 2-23 (каз)»: оценки преподавателя видны студенту, итог как в приложении",
+      studentView.students.find((s) => s.id === "ST-24002")?.group ===
+        RENAMED &&
+        result?.final === expectedFinal &&
+        expectedFinal !== null,
+      JSON.stringify(result && { final: result.final, expectedFinal }),
+    );
+
+    // QR: пара переименованной группы — студент отмечается
+    const setClock = (iso: string | null) =>
+      pg.exec(`create or replace function public.attendance_now()
+        returns timestamptz language sql stable set search_path = ''
+        as $$ select ${iso ? `'${iso}'::timestamptz` : "now()"} $$`);
+    await setClock(
+      new Date(
+        Date.parse(`${today.d}T${slots()[free.slot].start}:00+05:00`) -
+          5 * 60_000,
+      ).toISOString(),
+    );
+    let qr: { status: string; group: string } | string;
+    try {
+      const session = (
+        await asUser<{ s: { id: string } }>(
+          teacherUid,
+          `select public.open_attendance_session('${lessonId}') as s`,
+        )
+      )[0].s;
+      const token = (
+        await asUser<{ t: { token: string } }>(
+          teacherUid,
+          `select public.attendance_token('${session.id}') as t`,
+        )
+      )[0].t.token;
+      qr = (
+        await asUser<{ r: { status: string; group: string } }>(
+          studentUid,
+          `select public.mark_attendance_qr('${token}', null) as r`,
+        )
+      )[0].r;
+    } catch (e) {
+      qr = String((e as Error).message);
+    }
+    await setClock(null);
+    check(
+      "группа «ИС 2-23 (каз)»: QR — преподаватель открывает сессию, студент отмечается",
+      typeof qr === "object" && qr.status === "present" && qr.group === RENAMED,
+      JSON.stringify(qr),
+    );
+
+    // Как было
+    await pg.exec(`
+      delete from public.attendance_sessions where lesson_id = '${lessonId}';
+      delete from public.attendance where lesson_id = '${lessonId}';
+      delete from public.lessons where id = '${lessonId}';
+      delete from public.assignments where id = '${lab.id}';
+      update public.groups set headman_id = null where id = ${sqlText(RENAMED)};
+      update public.students set group_id = 'CS-2401' where id = 'ST-24002';
+      delete from public.groups where id = ${sqlText(RENAMED)};
+      ${
+        prevGrade
+          ? `update public.grades set rk1 = ${prevGrade.rk1 ?? "null"}, rk2 = ${prevGrade.rk2 ?? "null"}, exam = ${prevGrade.exam ?? "null"}
+              where student_id = 'ST-24002' and subject_id = '${subjectId}' and semester = 1;`
+          : `delete from public.grades where student_id = 'ST-24002' and subject_id = '${subjectId}' and semester = 1;`
+      }`);
   }
 
   // Realtime

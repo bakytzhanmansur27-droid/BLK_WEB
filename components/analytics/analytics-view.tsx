@@ -29,6 +29,7 @@ import {
   qualityScore,
   riskRows,
   RISK_MIN_MARKED,
+  compareGroupCodes,
   studentSummaries,
   subjectName,
   teacherActivity,
@@ -516,7 +517,7 @@ function Analytics({ now }: { now: Date }) {
     .map((id) => ({ id, name: subjectName(db, id) }))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
   const groupOptions = [...db.groups].sort((a, b) =>
-    a.id.localeCompare(b.id, "ru"),
+    compareGroupCodes(a.id, b.id),
   );
   const range = base.range;
   const rangeText = range.empty
