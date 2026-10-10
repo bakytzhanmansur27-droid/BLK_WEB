@@ -284,6 +284,11 @@ declare
   d_adm_sees_dev text;
   d_adm_demote text;
   d_dev_fanout int;
+  d_notif_id uuid;
+  d_dev_linked int;
+  d_link_email text;
+  d_link_role text;
+  d_link_count int;
   d_usage_dev boolean;
   d_dev_list jsonb;
   d_reply_seen text;
@@ -1072,6 +1077,9 @@ begin
    order by p.created_at, p.id
    limit 1;
   d_has := dev is not null;
+  select (select count(*) from public.teachers where profile_id = d_duid)
+       + (select count(*) from public.students where profile_id = d_duid)
+    into d_dev_linked;
   perform pg_temp.check('dev', 'есть разработчик (profiles.is_developer)', case when d_has then true end,
     coalesce(dev, 'нет — проверки разработчика пропущены'));
 
@@ -1159,15 +1167,29 @@ begin
       d_adm_sees_dev := pg_temp.val(adm, format('select count(*) from public.profiles where id = %L', d_duid));
       d_adm_demote := pg_temp.run(adm, format('update public.profiles set role = ''admin'' where id = %L', d_duid));
 
-      -- Объявление админа «всем» — не разработчику
+      -- Привязка по email разработчика не трогает: ни запись, ни роль
+      select email into d_link_email from public.students
+       where profile_id is null and email is not null and email <> '' limit 1;
+      if d_link_email is not null then
+        perform public.link_person(d_duid, d_link_email);
+        select role::text into d_link_role from public.profiles where id = d_duid;
+        select count(*) into d_link_count from public.students where profile_id = d_duid;
+      end if;
+
+      -- Объявление админа «всем» — не разработчику, даже если его аккаунт
+      -- оказался привязан к записи преподавателя (как было на живой базе)
+      update public.teachers set profile_id = d_duid
+       where id = (select id from public.teachers
+                    where profile_id is null and status = 'active' and archived_at is null
+                    order by id limit 1);
       perform pg_temp.login(adm);
       insert into public.notifications (title, message, audience, author_id)
-      values ('rls-test всем (dev)', 'текст', 'everyone', auth.uid());
+      values ('rls-test всем (dev)', 'текст', 'everyone', auth.uid())
+      returning id into d_notif_id;
       reset role;
       perform pg_temp.clear_claims();
-      select count(*) into d_dev_fanout from public.inbox i
-        join public.notifications n on n.id = i.notification_id
-       where n.title = 'rls-test всем (dev)' and i.profile_id = d_duid;
+      select count(*) into d_dev_fanout from public.inbox
+       where notification_id = d_notif_id and profile_id = d_duid;
 
       -- Обращения без автора, ответ, агрегаты
       perform pg_temp.login(dev);
@@ -1241,7 +1263,13 @@ begin
   perform pg_temp.check('dev', 'разработчик не пишет обращения', case when d_has then d_dev_ticket like 'error:%' end, d_dev_ticket);
   perform pg_temp.check('dev', 'админ не видит профиль разработчика', case when d_has then d_adm_sees_dev = '0' end, d_adm_sees_dev);
   perform pg_temp.check('dev', 'админ не понижает разработчика', case when d_has then pg_temp.denied(d_adm_demote) end, d_adm_demote);
-  perform pg_temp.check('dev', 'объявление «всем» разработчику не приходит', case when d_has then d_dev_fanout = 0 end, d_dev_fanout::text);
+  perform pg_temp.check('dev', 'разработчик не привязан к записям учреждения', case when d_has then d_dev_linked = 0 end,
+    d_dev_linked::text);
+  perform pg_temp.check('dev', 'link_person не привязывает разработчика и не меняет роль',
+    case when d_has and d_link_email is not null then d_link_role = 'developer' and d_link_count = 0 end,
+    coalesce(d_link_role || ' · ' || d_link_count, 'нет студента без аккаунта'));
+  perform pg_temp.check('dev', 'объявление «всем» разработчику не приходит (даже с привязкой)',
+    case when d_has then d_dev_fanout = 0 end, d_dev_fanout::text);
   perform pg_temp.check('dev', 'dev_usage не считает разработчиков', case when d_has then not d_usage_dev end, d_usage_dev::text);
   perform pg_temp.check('dev', 'разработчик видит обращения без автора, адрес — без параметров',
     case when d_has then
