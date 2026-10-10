@@ -1950,7 +1950,7 @@ async function main() {
     );
     const teacherUpdated = await asUser<{ id: boolean }>(
       teacherUid,
-      "update public.institution_settings set name = 'X' returning id",
+      "update public.institution_settings set name = 'X' returning institution_id",
     );
     const before = await one<{ updated: string; audit: number }>(
       `select max(updated_at)::text as updated,

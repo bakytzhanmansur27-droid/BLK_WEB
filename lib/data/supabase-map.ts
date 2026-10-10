@@ -327,7 +327,7 @@ export type DeanRequestRow = {
   created_at: string;
 };
 
-/** institution_settings: одна строка (id = true). */
+/** institution_settings: строка своего учреждения (RLS отдаёт только её). */
 export type InstitutionRow = {
   name: string;
   short_name: string;

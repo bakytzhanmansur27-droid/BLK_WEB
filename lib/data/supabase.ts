@@ -736,6 +736,13 @@ export function createSupabaseData(
     return id;
   }
 
+  /** Учреждение вошедшего — ключ строки institution_settings. */
+  function requireInstitution() {
+    const id = requireUser().institutionId;
+    if (!id) throw new DataError("Учётная запись не привязана к учреждению");
+    return id;
+  }
+
   function requireStudent() {
     const id = requireUser().studentId;
     if (!id) throw new DataError("Учётная запись не привязана к студенту");
@@ -1604,7 +1611,7 @@ export function createSupabaseData(
         client()
           .from("institution_settings")
           .update(institutionToDb(input))
-          .eq("id", true)
+          .eq("institution_id", requireInstitution())
           .select("updated_at")
           .single(),
         {
@@ -1621,9 +1628,7 @@ export function createSupabaseData(
       if (file) {
         checkLogo(file);
         // Папка учреждения: branding/{institution_id}/logo/…
-        const institution = requireUser().institutionId;
-        if (!institution)
-          throw new DataError("Учётная запись не привязана к учреждению");
+        const institution = requireInstitution();
         path = `${institution}/logo/${crypto.randomUUID()}${fileExtension(file.name)}`;
         const { error } = await client()
           .storage.from(BRANDING_BUCKET)
@@ -1635,7 +1640,7 @@ export function createSupabaseData(
           client()
             .from("institution_settings")
             .update({ logo_path: path })
-            .eq("id", true)
+            .eq("institution_id", requireInstitution())
             .select("updated_at")
             .single(),
           {
