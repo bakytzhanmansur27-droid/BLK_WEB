@@ -45,6 +45,7 @@ import { CURRENT_SEMESTER } from "./grading";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
 import type { GroupImportReport, ImportReport, InviteResult } from "./import";
+import type { ScheduleImportReport } from "./schedule-import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
 import {
   COLUMNS,
@@ -64,6 +65,7 @@ import {
   recipientToDb,
   REQUEST_FORMAT_TO_DB,
   ROOM_TYPE_TO_DB,
+  scheduleImportArgs,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
   type AssignmentRow,
@@ -1300,6 +1302,21 @@ export function createSupabaseData(
           : ["groups", "students", "studentPrivate"],
       );
       return report;
+    },
+
+    async importSchedule(payload) {
+      const result = await run<ScheduleImportReport>(
+        client().rpc("import_schedule", scheduleImportArgs(payload)),
+        { P0002: "Расписание изменилось — обновите страницу и повторите" },
+      );
+      await refresh([
+        "lessons",
+        "subjects",
+        "rooms",
+        "teacherSubjects",
+        "attendance",
+      ]);
+      return result;
     },
 
     async importGroups(rows) {

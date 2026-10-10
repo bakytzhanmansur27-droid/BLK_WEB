@@ -9,11 +9,12 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261028120000_bulk_group_import должны быть применены.
+-- Миграции до 20261029120000_schedule_import должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
--- который импортирует группы и студентов, — и тоже всё откатывают.
+-- который импортирует группы и студентов, раздел schedule — учреждение с
+-- админом, который импортирует расписание, — и тоже всё откатывают.
 -- =============================================================================
 
 -- Записи от postgres без явного учреждения — в учреждение тестовых аккаунтов
@@ -2100,6 +2101,129 @@ begin
   perform pg_temp.check('import', 'админ первого не видит групп второго', e_seen = '0', e_seen);
   perform pg_temp.check('import', 'преподаватель не импортирует группы', e_teacher like 'error:%только администратор%', e_teacher);
   perform pg_temp.check('import', 'студент не импортирует', e_student like 'error:%только администратор%', e_student);
+end;
+$$;
+
+-- =============================================================================
+-- Импорт расписания (миграция 20261029120000_schedule_import): import_schedule
+-- пишет только в учреждение вошедшего админа. Второе учреждение с теми же
+-- кодами (группа студента, T-001, аудитория пары): его пара в то же время —
+-- не конфликт с первым; чужие пары не удалить и не изменить; новые
+-- дисциплина и аудитория — у него; первое ничего не видит; не админу — нельзя.
+-- Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm2 constant text := 'rls-schedule-admin@blk.test';
+  adm text;
+  v_inst uuid;
+  v_sgroup text;
+  v_tid text;
+  v_lesson public.lessons;
+  v_before int;
+  i2 uuid := gen_random_uuid();
+  u_adm2 uuid := gen_random_uuid();
+  v_result jsonb;
+
+  e_err text;
+  e_import text;
+  e_where text;
+  e_first text;
+  e_delete text;
+  e_update text;
+  e_seen text;
+  e_teacher text;
+  e_audit text;
+begin
+  select s.group_id, s.institution_id into v_sgroup, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id into v_tid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select * into v_lesson from public.lessons
+   where institution_id = v_inst and teacher_id = v_tid order by day, slot limit 1;
+  if v_sgroup is null or v_tid is null or adm is null or v_lesson.id is null then
+    perform pg_temp.check('schedule', 'импорт расписания', null, 'нет тестовых аккаунтов или пар преподавателя');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    select count(*) into v_before from public.lessons where institution_id = v_inst;
+
+    insert into public.institutions (id, name, city) values (i2, 'rls-test: расписание', 'Караганда');
+    insert into public.institution_settings (institution_id, name) values (i2, 'rls-test расписание');
+    insert into public.groups (institution_id, id, course, program) values (i2, v_lesson.group_id, 1, 'rls-test');
+    insert into public.teachers (institution_id, id, full_name, email, department, position)
+    values (i2, v_tid, 'Преподаватель Расписания', 'rls-schedule-teacher@blk.test', 'rls-test', 'rls-test');
+    insert into auth.users (id, email) values (u_adm2, adm2);
+    update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
+
+    -- Админ второго: та же группа, преподаватель, день и пара; новые дисциплина и аудитория
+    perform pg_temp.login(adm2);
+    v_result := public.import_schedule(jsonb_build_object(
+      'source', 'import',
+      'groups', jsonb_build_array(v_lesson.group_id),
+      'subjects', jsonb_build_array(jsonb_build_object('id', v_lesson.subject_id, 'name', 'rls-test дисциплина', 'credits', 5)),
+      'rooms', jsonb_build_array(jsonb_build_object('id', v_lesson.room_id, 'name', v_lesson.room_id, 'capacity', 30)),
+      'insert', jsonb_build_array(jsonb_build_object(
+        'day', v_lesson.day, 'slot', v_lesson.slot, 'group_id', v_lesson.group_id,
+        'subject_id', v_lesson.subject_id, 'teacher_id', v_tid, 'room_id', v_lesson.room_id,
+        'type', 'lecture', 'ack', false))));
+    reset role;
+    perform pg_temp.clear_claims();
+    e_import := v_result::text;
+    select format('%s/%s/%s/%s',
+             (select count(*) from public.lessons where institution_id = i2),
+             (select count(*) from public.subjects where institution_id = i2),
+             (select count(*) from public.rooms where institution_id = i2),
+             (select count(*) from public.teacher_subjects where institution_id = i2))
+      into e_where;
+    select count(*)::text into e_first from public.lessons where institution_id = v_inst;
+    select count(*) || '/' || count(*) filter (where institution_id = i2) into e_audit
+      from public.audit_log where action = 'IMPORT' and table_name = 'lessons' and actor_id = u_adm2;
+
+    -- Чужие пары не удалить и не изменить (тот же uuid — «расписание изменилось»)
+    e_delete := pg_temp.run(adm2, format(
+      'select public.import_schedule(%L::jsonb)',
+      jsonb_build_object('delete', jsonb_build_array(v_lesson.id))));
+    e_update := pg_temp.run(adm2, format(
+      'select public.import_schedule(%L::jsonb)',
+      jsonb_build_object('update', jsonb_build_array(jsonb_build_object(
+        'id', v_lesson.id, 'subject_id', v_lesson.subject_id, 'teacher_id', v_tid,
+        'room_id', v_lesson.room_id, 'type', 'practice', 'ack', true)))));
+
+    e_seen := pg_temp.val(adm, format(
+      'select count(*) from public.subjects where name = %L', 'rls-test дисциплина'));
+    e_teacher := pg_temp.run(tea, format(
+      'select public.import_schedule(%L::jsonb)',
+      jsonb_build_object('delete', jsonb_build_array(v_lesson.id))));
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('schedule', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  perform pg_temp.check('schedule', 'админ второго учреждения пишет расписание у себя (те же коды и время — не конфликт)',
+    e_import::jsonb ->> 'inserted' = '1' and e_where = '1/1/1/1',
+    coalesce(e_import, '-') || ' · ' || coalesce(e_where, '-'));
+  perform pg_temp.check('schedule', 'расписание первого учреждения не тронуто', e_first = v_before::text, e_first);
+  perform pg_temp.check('schedule', 'импорт — в audit_log своего учреждения', e_audit = '1/1', e_audit);
+  perform pg_temp.check('schedule', 'чужую пару не удалить', e_delete like 'error:%Расписание изменилось%', e_delete);
+  perform pg_temp.check('schedule', 'чужую пару не изменить', e_update like 'error:%Расписание изменилось%', e_update);
+  perform pg_temp.check('schedule', 'первое учреждение не видит новых дисциплин второго', e_seen = '0', e_seen);
+  perform pg_temp.check('schedule', 'преподаватель не меняет расписание', e_teacher like 'error:%только администратор%', e_teacher);
 end;
 $$;
 

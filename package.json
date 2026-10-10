@@ -9,7 +9,7 @@
     "lint": "eslint",
     "db:seed-sql": "tsx scripts/seed.ts",
     "db:verify-seed": "tsx scripts/verify-seed.ts",
-    "test": "tsx --test scripts/blink-routing.test.ts scripts/test-title.test.ts scripts/codes.test.ts scripts/group-import.test.ts",
+    "test": "tsx --test scripts/blink-routing.test.ts scripts/test-title.test.ts scripts/codes.test.ts scripts/group-import.test.ts scripts/schedule-import.test.ts",
     "test:blink": "tsx --test scripts/blink-routing.test.ts"
   },
   "dependencies": {

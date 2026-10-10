@@ -1,9 +1,14 @@
+import { filePart } from "@/components/teacher/report-export";
 import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
   COURSES,
+  DAYS,
   DEPARTMENTS,
   IMPORT_COLUMNS,
+  LESSON_TYPES,
   POSITIONS,
+  scheduleExportRows,
+  slots,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
   type Database,
@@ -166,4 +171,73 @@ export function downloadErrors(report: ImportReport) {
       ]),
     },
   ]);
+}
+
+/** Строки расписания (scheduleExportRows) → ячейки в порядке колонок шаблона. */
+const scheduleCells = (rows: Record<string, string>[]): Cell[][] =>
+  rows.map((r) => IMPORT_COLUMNS.schedule.map((c) => r[c] ?? ""));
+
+/** Справочник расписания: группы, дисциплины, преподаватели, аудитории, звонки. */
+function scheduleLookup(db: Database) {
+  const working = db.teachers.filter((t) => !t.archivedAt);
+  return lookupSheet([
+    ["Группа", db.groups.map((g) => g.id)],
+    ["Дисциплина", db.subjects.map((s) => s.name)],
+    ["ID преподавателя", working.map((t) => t.id)],
+    ["Преподаватель", working.map((t) => t.name)],
+    ["Email преподавателя", working.map((t) => t.email)],
+    ["Аудитория", db.rooms.map((r) => r.name)],
+    ["Мест", db.rooms.map((r) => String(r.capacity))],
+    ["Пара №", slots().map((_, i) => String(i + 1))],
+    ["Начало", slots().map((s) => s.start)],
+    ["Конец", slots().map((s) => s.end)],
+    ["День недели", DAYS.map((d) => `${d.short} — ${d.full}`)],
+    ["Тип занятия", [...LESSON_TYPES]],
+    [
+      "Подсказка",
+      [
+        "Одна строка — одна пара",
+        "Обязательно: Группа, День недели, Пара № или Начало, Дисциплина, Преподаватель, Аудитория",
+        "День — Пн…Сб или полностью",
+        "Пара № — номер по звонкам учреждения; можно вместо него время начала",
+        "Преподаватель — ID, email или ФИО (должен быть в системе)",
+        "Новые дисциплины и аудитории будут созданы после подтверждения",
+        "Тип — лекция, практика или лаб; пусто — лекция",
+        "Группа должна существовать (Группы → Импорт из Excel)",
+      ],
+    ],
+  ]);
+}
+
+/** Шаблон «Расписание»: пустой лист + справочник. */
+export function downloadScheduleTemplate(db: Database) {
+  downloadWorkbook("template-schedule", [
+    {
+      name: "Расписание",
+      header: [...IMPORT_COLUMNS.schedule],
+      rows: [],
+      // Группа и аудитория — как текст: «2-23» и «101» Excel не испортит
+      textColumns: [0, 6],
+    },
+    scheduleLookup(db),
+  ]);
+}
+
+/**
+ * Текущее расписание (групп `groups` или всех) в формате шаблона —
+ * выгрузить → поправить → загрузить обратно.
+ */
+export function downloadSchedule(db: Database, groups?: string[]) {
+  downloadWorkbook(
+    groups?.length === 1 ? `schedule-${filePart(groups[0])}` : "schedule",
+    [
+      {
+        name: "Расписание",
+        header: [...IMPORT_COLUMNS.schedule],
+        rows: scheduleCells(scheduleExportRows(db, groups)),
+        textColumns: [0, 6],
+      },
+      scheduleLookup(db),
+    ],
+  );
 }

@@ -44,6 +44,13 @@ import {
 } from "../lib/data";
 import { assignIds, codeError, normalizeCode } from "../lib/data/codes";
 import { parseTable, validateStudents } from "../lib/data/import";
+import {
+  clearGroupPayload,
+  planSchedule,
+  scheduleExportRows,
+  schedulePayload,
+  type ScheduleImportPayload,
+} from "../lib/data/schedule-import";
 import { createSeed } from "../lib/data/seed";
 import { buildWorkbook, readXlsx } from "../lib/xlsx";
 import { demoUuid } from "../lib/data/seed-modules";
@@ -56,6 +63,7 @@ import {
   mapDatabase,
   mapGroup,
   mapRoom,
+  scheduleImportArgs,
   type AuditRow,
   type GradeRow,
   type Rows,
@@ -1595,6 +1603,246 @@ async function main() {
           byTeacher: byTeacher.error,
           byStudent: byStudent.error,
         }),
+      );
+    } finally {
+      await pg.exec("rollback");
+    }
+  }
+
+  // Импорт расписания: RPC import_schedule (миграция 20261029120000_schedule_import).
+  // План — тот же planSchedule(), что в браузере, по снимку админа. Всё
+  // откатывается.
+  {
+    const attempt = async <T>(uid: string, sql: string) => {
+      await pg.exec("savepoint schedule_check");
+      try {
+        const out = await pg.exec(
+          `select set_config('request.jwt.claim.sub', '${uid}', true); set local role authenticated; ${sql}`,
+        );
+        await pg.exec(
+          "reset role; select set_config('request.jwt.claim.sub', '', true); release savepoint schedule_check",
+        );
+        return { rows: (out.at(-1)?.rows ?? []) as T[], error: null };
+      } catch (e) {
+        await pg.exec("rollback to savepoint schedule_check");
+        return { rows: [] as T[], error: String(e) };
+      }
+    };
+    const call = (payload: ScheduleImportPayload) =>
+      `select public.import_schedule('${JSON.stringify(
+        scheduleImportArgs(payload).p,
+      ).replace(/'/g, "''")}'::jsonb) as r`;
+    type Report = { r: Record<string, number> };
+    const snapshot = async () => mapDatabase(await rowsAs(adminUid));
+    const lessonCount = async () =>
+      (
+        await one<{ n: number }>(
+          "select count(*)::int as n from public.lessons",
+        )
+      ).n;
+
+    await pg.exec("begin");
+    try {
+      // 7 новых групп, у каждой свой преподаватель — 100 пар без конфликтов
+      await pg.exec(
+        Array.from(
+          { length: 7 },
+          (_, i) => `
+          insert into public.groups (id, course, program) values ('ИС ${i + 1}-26', 1, '');
+          insert into public.teachers (id, full_name, email, department, position)
+          values ('T-IMP-${i + 1}', 'Импортов Преподаватель ${"АБВГДЕЖ"[i]}',
+                  'imp.teacher${i + 1}@blk.test', 'rls-test', 'rls-test');`,
+        ).join(""),
+      );
+      const before = await snapshot();
+      const subjects = before.subjects.map((s) => s.name);
+      const rows = Array.from({ length: 100 }, (_, k) => {
+        const g = k % 7;
+        const n = Math.floor(k / 7);
+        return {
+          row: k + 2,
+          values: {
+            Группа: `ИС ${g + 1}-26`,
+            "День недели": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб"][n % 6],
+            "Пара №": String(Math.floor(n / 6) + 1),
+            Дисциплина: n === 0 ? "Новая дисциплина" : subjects[n % 5],
+            Преподаватель: `T-IMP-${g + 1}`,
+            Аудитория: `Каб. ${g + 1}`,
+            "Тип занятия": ["лекция", "практика", "лаб"][k % 3],
+          },
+        };
+      });
+      const plan = planSchedule(before, rows, { mode: "add" });
+      const countBefore = await lessonCount();
+      const hundred = await attempt<Report>(
+        adminUid,
+        call(schedulePayload(plan)),
+      );
+      const written = await one<{
+        lessons: number;
+        own: number;
+        competences: number;
+        audit: string | null;
+      }>(
+        `select (select count(*)::int from public.lessons where group_id like 'ИС %-26') as lessons,
+                (select count(*)::int from public.lessons
+                  where group_id like 'ИС %-26' and institution_id = '${FIRST_INSTITUTION}') as own,
+                (select count(*)::int from public.teacher_subjects where teacher_id like 'T-IMP-%') as competences,
+                (select new_data::text from public.audit_log
+                  where action = 'IMPORT' and table_name = 'lessons' and actor_id = '${adminUid}'
+                  order by id desc limit 1) as audit`,
+      );
+      check(
+        "расписание: 100 пар в 7 групп одной RPC — новые дисциплина и аудитории, компетенции, audit_log",
+        !hundred.error &&
+          plan.insert.length === 100 &&
+          hundred.rows[0]?.r.inserted === 100 &&
+          hundred.rows[0]?.r.subjects === 1 &&
+          hundred.rows[0]?.r.rooms === 7 &&
+          (await lessonCount()) === countBefore + 100 &&
+          written.lessons === 100 &&
+          written.own === 100 &&
+          written.competences >= 7 &&
+          /"inserted": 100/.test(written.audit ?? ""),
+        hundred.error ?? JSON.stringify({ r: hundred.rows[0]?.r, written }),
+      );
+
+      // Выгрузка → загрузка в режиме «Заменить» — без изменений
+      const after = await snapshot();
+      const round = planSchedule(
+        after,
+        scheduleExportRows(after).map((values, i) => ({ row: i + 2, values })),
+        { mode: "replace" },
+      );
+      check(
+        "расписание: выгрузка → загрузка (замена) — без изменений",
+        round.insert.length === 0 &&
+          round.update.length === 0 &&
+          round.remove.length === 0 &&
+          round.same === after.lessons.length,
+        JSON.stringify({
+          insert: round.insert.length,
+          update: round.update.length,
+          remove: round.remove.length,
+          same: round.same,
+          total: after.lessons.length,
+        }),
+      );
+
+      // Конфликт без подтверждения — база откатывает весь импорт
+      const busy = after.lessons.find((l) => l.group === "ИС 1-26")!;
+      const conflictRows = [
+        {
+          row: 2,
+          values: {
+            Группа: "ИС 2-26",
+            "День недели": "Сб",
+            "Пара №": "6",
+            Дисциплина: subjects[0],
+            Преподаватель: "T-IMP-2",
+            Аудитория: "Каб. 2",
+          },
+        },
+      ];
+      const ok = schedulePayload(
+        planSchedule(after, conflictRows, { mode: "add" }),
+      );
+      // Подменяем вторую пару так, чтобы преподаватель был занят (как гонка)
+      const raced: ScheduleImportPayload = {
+        ...ok,
+        insert: [
+          ...ok.insert,
+          {
+            day: busy.day,
+            slot: busy.slot,
+            group: "ИС 3-26",
+            subjectId: busy.subjectId,
+            teacherId: busy.teacherId,
+            roomId: busy.roomId,
+            type: "Лекция",
+            ack: false,
+          },
+        ],
+      };
+      const beforeRace = await lessonCount();
+      const race = await attempt(adminUid, call(raced));
+      check(
+        "расписание: конфликт, не подтверждённый в предпросмотре, откатывает весь импорт",
+        /Конфликт расписания/.test(race.error ?? "") &&
+          (await lessonCount()) === beforeRace,
+        race.error ?? "ошибки нет",
+      );
+
+      // Обмен преподавателями двух групп в одну пару — промежуточно конфликт,
+      // в итоге нет; отметки изменённой пары сохраняются
+      const a = after.lessons.find(
+        (l) => l.group === "ИС 1-26" && l.day === 0 && l.slot === 0,
+      )!;
+      const b = after.lessons.find(
+        (l) => l.group === "ИС 2-26" && l.day === 0 && l.slot === 0,
+      )!;
+      const student = await one<{ id: string }>(
+        "select id from public.students order by id limit 1",
+      );
+      await pg.exec(`
+        insert into public.attendance (lesson_id, date, student_id, status)
+        values ('${a.id}', current_date - ((extract(isodow from current_date)::int + 6) % 7), '${student.id}', 'present')`);
+      const swap = planSchedule(
+        after,
+        scheduleExportRows(after, ["ИС 1-26", "ИС 2-26"]).map((values, i) => ({
+          row: i + 2,
+          values:
+            values.Группа === a.group &&
+            values["Пара №"] === "1" &&
+            values["День недели"] === "Пн"
+              ? { ...values, Преподаватель: b.teacherId }
+              : values.Группа === b.group &&
+                  values["Пара №"] === "1" &&
+                  values["День недели"] === "Пн"
+                ? { ...values, Преподаватель: a.teacherId }
+                : values,
+        })),
+        { mode: "replace" },
+      );
+      const swapped = await attempt<Report>(
+        adminUid,
+        call(schedulePayload(swap)),
+      );
+      const kept = await one<{ teacher: string; marks: number }>(
+        `select teacher_id as teacher,
+                (select count(*)::int from public.attendance where lesson_id = '${a.id}') as marks
+           from public.lessons where id = '${a.id}'`,
+      );
+      check(
+        "расписание: замена — изменение на месте (обмен преподавателями) без конфликта, отметки сохраняются",
+        !swapped.error &&
+          swap.update.length === 2 &&
+          swap.remove.length === 0 &&
+          swapped.rows[0]?.r.updated === 2 &&
+          kept.teacher === b.teacherId &&
+          kept.marks === 1,
+        swapped.error ?? JSON.stringify({ r: swapped.rows[0]?.r, kept }),
+      );
+
+      // Очистка группы; не админу — нельзя
+      const cleared = await attempt<Report>(
+        adminUid,
+        call(clearGroupPayload(await snapshot(), "ИС 7-26")),
+      );
+      const left = await one<{ n: number }>(
+        "select count(*)::int as n from public.lessons where group_id = 'ИС 7-26'",
+      );
+      const byTeacher = await attempt(
+        teacherUid,
+        call(clearGroupPayload(await snapshot(), "ИС 6-26")),
+      );
+      check(
+        "расписание: очистка группы удаляет только её пары, преподавателю — нельзя",
+        !cleared.error &&
+          (cleared.rows[0]?.r.deleted ?? 0) > 0 &&
+          left.n === 0 &&
+          /только администратор/.test(byTeacher.error ?? ""),
+        JSON.stringify({ cleared, left, byTeacher: byTeacher.error }),
       );
     } finally {
       await pg.exec("rollback");

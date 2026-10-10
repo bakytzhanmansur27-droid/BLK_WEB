@@ -3,6 +3,7 @@ import {
   almatyDate,
   formatRoom,
   isoDate,
+  pairsLabel,
   parseIsoDate,
   semesterStart,
   slots,
@@ -681,6 +682,27 @@ export function peopleLabel(
     groups: ["группа", "группы", "групп"],
   }[list];
   return `${n} ${words[form]}`;
+}
+
+/** Импорт, копирование и очистка расписания — в ленте «Последние действия». */
+export function scheduleActivityText(
+  source: string,
+  groups: string[],
+  inserted: number,
+  updated: number,
+  deleted: number,
+) {
+  if (source === "clear")
+    return `Расписание ${groups.join(", ")} очищено: удалено ${pairsLabel(deleted)}`;
+  const parts = [
+    inserted ? `добавлено ${pairsLabel(inserted)}` : "",
+    updated ? `изменено ${pairsLabel(updated)}` : "",
+    deleted ? `удалено ${pairsLabel(deleted)}` : "",
+  ].filter(Boolean);
+  const what = parts.join(", ") || "без изменений";
+  return source === "copy"
+    ? `Расписание скопировано в ${groups.join(", ")}: ${what}`
+    : `Импорт расписания из Excel: ${what}`;
 }
 
 /**

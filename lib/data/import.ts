@@ -17,8 +17,8 @@ import { findGroupByCode, groupCodeError, normalizeGroupCode } from "./groups";
 
 /** Импорт людей (с приглашениями). */
 export type ImportKind = "students" | "teachers";
-/** Что загружается из файла: люди или группы. */
-export type TableKind = ImportKind | "groups";
+/** Что загружается из файла: люди, группы или расписание. */
+export type TableKind = ImportKind | "groups" | "schedule";
 
 /** Колонки шаблона = колонки экспорта (лишние при импорте игнорируются). */
 export const IMPORT_COLUMNS = {
@@ -45,6 +45,17 @@ export const IMPORT_COLUMNS = {
     "В архиве с",
   ],
   groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+  // Одна строка — одна пара; «Пара №» или «Начало» (время из звонков)
+  schedule: [
+    "Группа",
+    "День недели",
+    "Пара №",
+    "Начало",
+    "Дисциплина",
+    "Преподаватель",
+    "Аудитория",
+    "Тип занятия",
+  ],
 } as const satisfies Record<TableKind, readonly string[]>;
 
 /** Без этих колонок файл не принимается. */
@@ -52,12 +63,20 @@ export const REQUIRED_COLUMNS: Record<TableKind, string[]> = {
   students: ["ФИО", "Email", "Группа"],
   teachers: ["ФИО", "Email", "Кафедра", "Должность"],
   groups: ["Группа", "Курс"],
+  schedule: [
+    "Группа",
+    "День недели",
+    "Дисциплина",
+    "Преподаватель",
+    "Аудитория",
+  ],
 };
 
 const KIND_GENITIVE: Record<TableKind, string> = {
   students: "студентов",
   teachers: "преподавателей",
   groups: "групп",
+  schedule: "расписания",
 };
 
 /** Какие колонки показывать в предпросмотре (служебные — нет). */
@@ -74,6 +93,16 @@ export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
     "Статус",
   ],
   groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+  schedule: [
+    "Группа",
+    "День недели",
+    "Пара №",
+    "Начало",
+    "Дисциплина",
+    "Преподаватель",
+    "Аудитория",
+    "Тип занятия",
+  ],
 };
 
 const ALIASES: Record<string, string> = {
@@ -98,6 +127,15 @@ const ALIASES: Record<string, string> = {
   "код группы": "Группа",
   программа: "Образовательная программа",
   куратор: "Куратор",
+  день: "День недели",
+  пара: "Пара №",
+  "номер пары": "Пара №",
+  "№ пары": "Пара №",
+  время: "Начало",
+  "время начала": "Начало",
+  "ауд.": "Аудитория",
+  тип: "Тип занятия",
+  "вид занятия": "Тип занятия",
 };
 
 function canonicalColumn(header: string, kind: TableKind) {
@@ -124,6 +162,16 @@ export function parseTable(table: string[][], kind: TableKind): ParsedTable {
     return {
       ok: false,
       error: `Нет колонок: ${missing.join(", ")}. Скачайте шаблон для ${KIND_GENITIVE[kind]} и заполните его`,
+    };
+  if (
+    kind === "schedule" &&
+    !columns.includes("Пара №") &&
+    !columns.includes("Начало")
+  )
+    return {
+      ok: false,
+      error:
+        "Нет колонки «Пара №» (или «Начало» — время начала пары). Скачайте шаблон расписания",
     };
   const rows: RawRow[] = [];
   table.slice(headerIndex + 1).forEach((cells, i) => {

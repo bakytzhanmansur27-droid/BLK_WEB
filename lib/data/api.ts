@@ -59,9 +59,14 @@ import {
   type TeacherImport,
   type ValidatedRow,
 } from "./import";
+import type {
+  ScheduleImportPayload,
+  ScheduleImportReport,
+} from "./schedule-import";
 import {
   importActivityText,
   lessonConflictDetails,
+  scheduleActivityText,
   materialSubject,
   peopleLabel,
   type LessonConflict,
@@ -212,6 +217,14 @@ export type DataApi = {
    * создаются вместе или ни одной (/api/admin/import-groups).
    */
   importGroups: (rows: RawRow[]) => Promise<GroupImportReport>;
+  /**
+   * Импорт, копирование и очистка расписания (план — planSchedule /
+   * clearGroupPayload): новые дисциплины и аудитории, удаление, изменение
+   * и добавление пар — одной транзакцией (RPC import_schedule).
+   */
+  importSchedule: (
+    payload: ScheduleImportPayload,
+  ) => Promise<ScheduleImportReport>;
   /** Создать аккаунт и отправить приглашение (или повторно), привязать запись. */
   invitePeople: (kind: ImportKind, ids: string[]) => Promise<InviteResult[]>;
 
@@ -1481,6 +1494,85 @@ export function createDataApi(store: DataStore): DataApi {
             email: r.values["Email"] ?? "",
             reasons: r.errors,
           })),
+      };
+    },
+    async importSchedule(payload) {
+      const removed = new Set(payload.delete);
+      const current = db();
+      if (
+        payload.delete.some((id) => !current.lessons.some((l) => l.id === id))
+      )
+        throw new DataError(
+          "Расписание изменилось — обновите страницу и повторите",
+        );
+      const changes = new Map(payload.update.map((u) => [u.id, u]));
+      const added: Lesson[] = payload.insert.map(({ ack, ...input }) => {
+        void ack;
+        return { ...input, id: `L-${crypto.randomUUID().slice(0, 8)}` };
+      });
+      const written = [
+        ...added,
+        ...current.lessons.flatMap((l) => {
+          const u = changes.get(l.id);
+          return u ? [{ ...l, ...u }] : [];
+        }),
+      ];
+      update((d) => {
+        const lessons = [
+          ...d.lessons
+            .filter((l) => !removed.has(l.id))
+            .map((l) => {
+              const u = changes.get(l.id);
+              if (!u) return l;
+              return {
+                ...l,
+                subjectId: u.subjectId,
+                teacherId: u.teacherId,
+                roomId: u.roomId,
+                type: u.type,
+              };
+            }),
+          ...added,
+        ];
+        // Компетенции преподавателя — как teacher_subjects в базе
+        const teachers = d.teachers.map((t) => {
+          const subjectIds = [
+            ...new Set([
+              ...t.subjectIds,
+              ...written
+                .filter((l) => l.teacherId === t.id)
+                .map((l) => l.subjectId),
+            ]),
+          ];
+          return subjectIds.length === t.subjectIds.length
+            ? t
+            : { ...t, subjectIds };
+        });
+        return logActivity(
+          {
+            ...d,
+            subjects: [...d.subjects, ...payload.subjects],
+            rooms: [...d.rooms, ...payload.rooms],
+            teachers,
+            lessons,
+            // Отметки удалённых пар — каскадом, как в базе
+            attendance: d.attendance.filter((a) => !removed.has(a.lessonId)),
+          },
+          scheduleActivityText(
+            payload.source,
+            payload.groups,
+            added.length,
+            changes.size,
+            removed.size,
+          ),
+        );
+      });
+      return {
+        inserted: added.length,
+        updated: changes.size,
+        deleted: removed.size,
+        subjects: payload.subjects.length,
+        rooms: payload.rooms.length,
       };
     },
     async importGroups(rows) {

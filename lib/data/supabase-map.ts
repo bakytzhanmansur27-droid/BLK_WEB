@@ -12,7 +12,12 @@ import {
 } from "./institution";
 import { compareGroupCodes } from "./groups";
 import { DATA_VERSION } from "./seed";
-import { importActivityText, peopleLabel } from "./selectors";
+import {
+  importActivityText,
+  peopleLabel,
+  scheduleActivityText,
+} from "./selectors";
+import type { ScheduleImportPayload } from "./schedule-import";
 import type {
   ActivityEntry,
   Assignment,
@@ -774,6 +779,14 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
     }
   }
   if (r.action === "IMPORT") {
+    if (r.table_name === "lessons")
+      return scheduleActivityText(
+        str(row.source),
+        Array.isArray(row.groups) ? row.groups.map(String) : [],
+        Number(row.inserted) || 0,
+        Number(row.updated) || 0,
+        Number(row.deleted) || 0,
+      );
     if (
       r.table_name !== "students" &&
       r.table_name !== "teachers" &&
@@ -978,5 +991,44 @@ export function mapDatabase(rows: Rows): Database {
     testKeys: rows.testKeys.map(mapTestKey),
     testResults: rows.testResults.map(mapTestResult),
     deanRequests: rows.deanRequests.map(mapDeanRequest),
+  };
+}
+
+// ---------- Импорт расписания → аргумент RPC import_schedule
+
+/** ScheduleImportPayload → { p } для public.import_schedule (колонки и enum базы). */
+export function scheduleImportArgs(payload: ScheduleImportPayload) {
+  return {
+    p: {
+      source: payload.source,
+      groups: payload.groups,
+      subjects: payload.subjects,
+      rooms: payload.rooms.map((r) => ({
+        id: r.id,
+        name: r.name,
+        capacity: r.capacity,
+        building: r.building,
+        type: ROOM_TYPE_TO_DB[r.type],
+      })),
+      delete: payload.delete,
+      update: payload.update.map((u) => ({
+        id: u.id,
+        subject_id: u.subjectId,
+        teacher_id: u.teacherId,
+        room_id: u.roomId,
+        type: LESSON_TYPE_TO_DB[u.type],
+        ack: u.ack,
+      })),
+      insert: payload.insert.map((l) => ({
+        day: l.day,
+        slot: l.slot,
+        group_id: l.group,
+        subject_id: l.subjectId,
+        teacher_id: l.teacherId,
+        room_id: l.roomId,
+        type: LESSON_TYPE_TO_DB[l.type],
+        ack: l.ack,
+      })),
+    },
   };
 }

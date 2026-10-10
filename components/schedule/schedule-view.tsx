@@ -4,24 +4,44 @@ import {
   Clock,
   Coffee,
   Columns3,
+  Copy,
+  Download,
+  Eraser,
+  FileDown,
+  LoaderCircle,
   MapPin,
   Pencil,
   Plus,
   Rows3,
   Trash2,
   TriangleAlert,
+  Upload,
   User,
 } from "lucide-react";
-import { Fragment, useCallback, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
-import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import {
+  Fragment,
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ChangeEvent,
+} from "react";
+import { toast } from "sonner";
+import {
+  downloadSchedule,
+  downloadScheduleTemplate,
+} from "@/components/import/templates";
+import { primaryButtonClass, selectClass } from "@/components/ui/modal";
+import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
+import {
+  copyGroupRows,
   DataError,
   DAYS,
   formatRoom,
   LESSON_TYPES,
   lessonView,
   lunchAfterSlot,
+  parseTable,
   scheduleConflicts,
   slots,
   type Lesson,
@@ -30,10 +50,25 @@ import {
   type LessonSaveOptions,
   type LessonType,
   type LessonView,
+  type RawRow,
+  type ScheduleMode,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { LessonModal } from "./lesson-modal";
+import { ScheduleImportModal } from "./schedule-import-modal";
+import { ClearScheduleModal, CopyScheduleModal } from "./schedule-tools";
+
+type PendingImport = {
+  title: string;
+  fileName: string;
+  rows: RawRow[];
+  source: "import" | "copy";
+  defaultMode: ScheduleMode;
+};
+
+const toolClass =
+  "flex items-center gap-1.5 rounded-xl border border-blk-border bg-blk-card px-3 py-2 text-xs text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text disabled:opacity-60";
 
 type View = "week" | "day";
 type ModalState =
@@ -223,6 +258,46 @@ export function ScheduleView() {
   const showGroup = group === "all";
 
   const closeModal = useCallback(() => setModal(null), []);
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(
+    null,
+  );
+  const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const [clearGroup, setClearGroup] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /** Файл расписания → строки по колонкам шаблона → предпросмотр. */
+  async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Сбрасываем, чтобы повторный выбор того же файла снова вызвал onChange
+    e.target.value = "";
+    if (!file || reading) return;
+    setReading(true);
+    try {
+      const parsed = parseTable(await readSpreadsheet(file), "schedule");
+      if (!parsed.ok)
+        toast.error("Файл не подходит для импорта", {
+          description: parsed.error,
+        });
+      else
+        setPendingImport({
+          title: "Импорт расписания",
+          fileName: file.name,
+          rows: parsed.rows,
+          source: "import",
+          defaultMode: "add",
+        });
+    } catch (err) {
+      toast.error("Не удалось прочитать файл", {
+        description:
+          err instanceof SpreadsheetError
+            ? err.message
+            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+      });
+    } finally {
+      setReading(false);
+    }
+  }
 
   const visible = lessons.filter((l) => showGroup || l.group === group);
   const lessonsAt = (day: number, slot: number) =>
@@ -364,6 +439,69 @@ export function ScheduleView() {
           </button>
         </div>
       </header>
+
+      {/* Импорт, выгрузка, копирование и очистка */}
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={reading}
+          className={toolClass}
+        >
+          {reading ? (
+            <LoaderCircle className="size-3.5 animate-spin" />
+          ) : (
+            <Upload className="size-3.5 text-blk-accent" />
+          )}
+          Импорт из Excel
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.csv"
+          onChange={handleImportFile}
+          className="hidden"
+        />
+        <button
+          type="button"
+          onClick={() => downloadSchedule(db, showGroup ? undefined : [group])}
+          className={toolClass}
+          title="Тот же формат, что у шаблона: выгрузить → поправить → загрузить"
+        >
+          <FileDown className="size-3.5 text-blk-accent" />
+          {showGroup ? "Скачать расписание" : `Скачать ${group}`}
+        </button>
+        <button
+          type="button"
+          onClick={() => downloadScheduleTemplate(db)}
+          className={toolClass}
+        >
+          <Download className="size-3.5 text-blk-accent" />
+          Шаблон
+        </button>
+        {!showGroup && (
+          <>
+            <button
+              type="button"
+              onClick={() => setCopyFrom(group)}
+              disabled={visible.length === 0 || db.groups.length < 2}
+              className={toolClass}
+            >
+              <Copy className="size-3.5 text-blk-accent" />
+              Копировать в другую группу
+            </button>
+            <button
+              type="button"
+              onClick={() => setClearGroup(group)}
+              disabled={visible.length === 0}
+              className={toolClass}
+            >
+              <Eraser className="size-3.5 text-[#ff8fae]" />
+              Очистить расписание {group}
+            </button>
+          </>
+        )}
+      </div>
 
       {/* Legend + conflicts */}
       <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-blk-muted">
@@ -566,6 +704,36 @@ export function ScheduleView() {
           editId={modal.mode === "edit" ? modal.lesson.id : undefined}
           onClose={closeModal}
           onSubmit={handleSave}
+        />
+      )}
+
+      {pendingImport && (
+        <ScheduleImportModal
+          {...pendingImport}
+          onClose={() => setPendingImport(null)}
+        />
+      )}
+      {copyFrom && (
+        <CopyScheduleModal
+          from={copyFrom}
+          onClose={() => setCopyFrom(null)}
+          onPick={(to) => {
+            setCopyFrom(null);
+            setPendingImport({
+              title: `Копирование расписания ${copyFrom} → ${to}`,
+              fileName: `Расписание ${copyFrom}`,
+              rows: copyGroupRows(db, copyFrom, to),
+              source: "copy",
+              defaultMode: "replace",
+            });
+            setGroup(to);
+          }}
+        />
+      )}
+      {clearGroup && (
+        <ClearScheduleModal
+          group={clearGroup}
+          onClose={() => setClearGroup(null)}
         />
       )}
     </main>

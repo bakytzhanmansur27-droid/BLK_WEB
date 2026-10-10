@@ -13,6 +13,7 @@ export * from "./grading";
 export * from "./selectors";
 export * from "./files";
 export * from "./import";
+export * from "./schedule-import";
 export * from "./attendance";
 export * from "./profile";
 export * from "./inbox";
