@@ -249,7 +249,7 @@ const REALTIME: Record<string, TableKey[]> = {
   tests: ["tests", "testQuestions", "testKeys"],
   test_results: ["testResults"],
   notifications: ["notifications"],
-  inbox: ["inbox"],
+  // inbox — отдельный канал с фильтром по profile_id (subscribeRealtime)
   dean_requests: ["deanRequests"],
 };
 
@@ -500,6 +500,7 @@ export function createSupabaseData(
 
   // ---------- Realtime: изменения других пользователей (оценки, отметки…)
   let channel: RealtimeChannel | null = null;
+  let inboxChannel: RealtimeChannel | null = null;
   const pendingKeys = new Set<TableKey>();
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -520,21 +521,60 @@ export function createSupabaseData(
     }, 250);
   }
 
-  function subscribeRealtime(userId: string) {
+  /**
+   * Канал подключён. Повторное подключение (после сна телефона, обрыва сети)
+   * — события за это время потеряны, перечитываем таблицы канала.
+   */
+  function onChannelStatus(keys: TableKey[]) {
+    let joined = false;
+    return (status: string) => {
+      if (status !== "SUBSCRIBED") return;
+      if (joined) scheduleRefresh(keys);
+      joined = true;
+    };
+  }
+
+  async function subscribeRealtime(userId: string) {
     unsubscribeRealtime();
-    let next = getClient().channel(`db:${userId}`);
+    const client = getClient();
+    // Токен пользователя — до подписки: иначе канал может войти с анонимным
+    // ключом, и RLS молча отфильтрует все события (своя лента inbox — тоже)
+    await client.realtime.setAuth().catch(() => {});
+    // Пока ждали токен, вышли или вошёл другой — подпишется новая загрузка
+    if (currentUser()?.id !== userId) return;
+    unsubscribeRealtime();
+    let next = client.channel(`db:${userId}`);
     for (const [table, keys] of Object.entries(REALTIME))
       next = next.on(
         "postgres_changes",
         { event: "*", schema: "public", table },
         () => scheduleRefresh(keys),
       );
-    channel = next.subscribe();
+    const allKeys = [...new Set(Object.values(REALTIME).flat())];
+    channel = next.subscribe(onChannelStatus(allKeys));
+    // Своя лента — отдельным каналом с фильтром: сбой подписки на другие
+    // таблицы не гасит уведомления, сервер шлёт только свои строки
+    const own = {
+      schema: "public",
+      table: "inbox",
+      filter: `profile_id=eq.${userId}`,
+    };
+    inboxChannel = client
+      .channel(`inbox:${userId}`)
+      .on("postgres_changes", { event: "INSERT", ...own }, () =>
+        scheduleRefresh(["inbox"]),
+      )
+      .on("postgres_changes", { event: "UPDATE", ...own }, () =>
+        scheduleRefresh(["inbox"]),
+      )
+      .subscribe(onChannelStatus(["inbox"]));
   }
 
   function unsubscribeRealtime() {
     if (channel) void getClient().removeChannel(channel);
+    if (inboxChannel) void getClient().removeChannel(inboxChannel);
     channel = null;
+    inboxChannel = null;
   }
 
   async function load() {
@@ -563,7 +603,7 @@ export function createSupabaseData(
         if (seq !== loadSeq) return;
         setRows(all);
         status = { state: "ready", user };
-        subscribeRealtime(user.id);
+        void subscribeRealtime(user.id);
       }
     } catch (e) {
       if (seq !== loadSeq) return;
@@ -1736,6 +1776,15 @@ export function createSupabaseData(
       requireUser();
       await run(client().rpc("mark_inbox_read", { p_ids: ids }));
       await refresh(["inbox"]);
+    },
+
+    async refreshInbox() {
+      if (!currentUser()) return;
+      const inbox = await fetchTable("inbox");
+      // Ничего не изменилось — снимок и экраны не трогаем (запрос раз в минуту)
+      if (JSON.stringify(inbox) === JSON.stringify(rows.inbox)) return;
+      setRows({ inbox });
+      emit();
     },
 
     async checkDeadlines() {

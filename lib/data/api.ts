@@ -275,6 +275,11 @@ export type DataApi = {
   // Центр уведомлений (lib/data/inbox.ts). Уведомления создаёт база.
   /** Отметить свои прочитанными; null — все. */
   markInboxRead: (ids: string[] | null) => Promise<void>;
+  /**
+   * Перечитать свою ленту — подстраховка к Realtime (возврат в приложение,
+   * раз в минуту). В localStorage — ничего не делает.
+   */
+  refreshInbox: () => Promise<void>;
   /** Напоминания о дедлайнах (notify_deadlines; обычно — pg_cron раз в час). */
   checkDeadlines: () => Promise<void>;
 
@@ -1746,6 +1751,8 @@ export function createDataApi(store: DataStore): DataApi {
         ),
       }));
     },
+
+    async refreshInbox() {},
 
     async checkDeadlines() {
       // Напоминания добавляет обёртка update() (demoInbox)

@@ -2111,8 +2111,9 @@ async function main() {
     )
   ).rows.map((r) => r.tablename);
   check(
-    "Realtime: оценки, посещаемость, сдачи, тесты, справки в публикации",
+    "Realtime: оценки, посещаемость, сдачи, тесты, справки, лента уведомлений в публикации",
     [
+      "inbox",
       "attendance",
       "grades",
       "submissions",

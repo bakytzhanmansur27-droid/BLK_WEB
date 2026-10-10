@@ -13,6 +13,10 @@ import { useDataApi, useDatabase, useSessionIds } from "@/lib/data/provider";
 
 export type InboxRole = "student" | "teacher";
 
+/** Как часто перечитывать ленту, пока приложение на экране. */
+const INBOX_POLL_MS = 60_000;
+const REFRESH_DEBOUNCE_MS = 2_000;
+
 export type Inbox = {
   items: InboxItem[];
   unread: number;
@@ -41,6 +45,29 @@ export function useInbox(role: InboxRole): Inbox {
   useEffect(() => {
     if (role === "student") api.checkDeadlines().catch(() => {});
   }, [api, role]);
+
+  // Подстраховка к Realtime: телефон усыпляет вкладку/PWA и рвёт соединение —
+  // при возврате в приложение и раз в минуту (пока оно на экране) перечитываем ленту
+  useEffect(() => {
+    let last = 0;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      // focus и visibilitychange приходят парой — один запрос
+      if (Date.now() - last < REFRESH_DEBOUNCE_MS) return;
+      last = Date.now();
+      api.refreshInbox().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    const timer = setInterval(refresh, INBOX_POLL_MS);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      clearInterval(timer);
+    };
+  }, [api]);
 
   const markRead = useCallback(
     (ids: string[] | null) => {
