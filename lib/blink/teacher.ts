@@ -221,6 +221,7 @@ export function teacherAnswer(question: string, ctx: Ctx): BlinkAnswer {
   return {
     text: "Пока я умею отвечать про пары, посещаемость, проверку работ и успеваемость. Скоро научусь большему",
     suggestions: TEACHER_CHIPS,
+    unknown: true,
   };
 }
 

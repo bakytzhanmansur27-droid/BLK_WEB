@@ -14,11 +14,11 @@ const ROLE_ONLY: Record<Role, string> = {
 };
 
 /**
- * Запрос от вошедшего пользователя с ролью role со страницы этого же сайта.
- * Возвращает клиент с его сессией (записи идут под ним, RLS и audit_log
- * видят, кто действовал) и его id.
+ * Запрос от вошедшего пользователя с ролью role (или одной из списка) со
+ * страницы этого же сайта. Возвращает клиент с его сессией (записи идут под
+ * ним, RLS и audit_log видят, кто действовал), его id и роль.
  */
-export async function requireRole(request: Request, role: Role) {
+export async function requireRole(request: Request, role: Role | Role[]) {
   // Защита от CSRF: запрос должен прийти со страницы этого же сайта
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
@@ -34,6 +34,9 @@ export async function requireRole(request: Request, role: Role) {
     .select("role")
     .eq("id", userId)
     .maybeSingle();
-  if (profile?.role !== role) return fail(403, ROLE_ONLY[role]);
-  return { ok: true, supabase, userId } as const;
+  const roles = Array.isArray(role) ? role : [role];
+  const actual = profile?.role as Role | undefined;
+  if (!actual || !roles.includes(actual))
+    return fail(403, roles.length === 1 ? ROLE_ONLY[roles[0]] : "Нет доступа");
+  return { ok: true, supabase, userId, role: actual } as const;
 }

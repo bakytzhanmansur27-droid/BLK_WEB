@@ -119,14 +119,18 @@ export type BlinkAnswer = {
   action?: { label: string; target: BlinkTarget };
   /** Подсказки-чипы под ответом */
   suggestions?: string[];
+  /** "ai" — ответ Gemini (значок «ИИ»), иначе — по данным приложения */
+  source?: "ai";
+  /** Локальный движок не распознал вопрос — спросим ИИ (index.ts) */
+  unknown?: boolean;
 };
 
 /** Подсказка до первого сообщения: текст и вопрос, который она задаёт. */
 export type BlinkHint = { text: string; question: string };
 
 /**
- * Ассистент: вопрос + контекст → ответ. Сейчас — локальные правила
- * (local.ts), позже — ИИ-API с той же сигнатурой для обеих ролей.
+ * Ассистент: вопрос + контекст → ответ. Сначала локальные правила
+ * (local.ts), нераспознанное — ИИ (ai.ts); одна сигнатура для обеих ролей.
  */
 export type BlinkEngine = (
   question: string,

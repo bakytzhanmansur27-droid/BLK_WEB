@@ -208,6 +208,7 @@ export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   return {
     text: "Пока я умею отвечать про расписание, оценки и дедлайны. Скоро научусь большему",
     suggestions: STUDENT_CHIPS,
+    unknown: true,
   };
 }
 

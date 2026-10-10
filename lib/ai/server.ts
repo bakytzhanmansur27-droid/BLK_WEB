@@ -1,5 +1,6 @@
 import "server-only";
 
+import { BLINK_COOLDOWN_SEC } from "@/lib/blink/ai";
 import {
   DIFFICULTIES,
   GENERATE_COOLDOWN_SEC,
@@ -59,13 +60,18 @@ const RETRY_MIN_LEFT_MS = 25_000;
 const lastCall = new Map<string, number>();
 
 /** null — можно; иначе через сколько секунд. Удачная проверка ставит отметку. */
+const COOLDOWN_SEC = {
+  generate: GENERATE_COOLDOWN_SEC,
+  regenerate: REGENERATE_COOLDOWN_SEC,
+  blink: BLINK_COOLDOWN_SEC,
+};
+
 export function takeCooldown(
   userId: string,
-  mode: "generate" | "regenerate",
+  mode: keyof typeof COOLDOWN_SEC,
 ): number | null {
   const now = Date.now();
-  const sec =
-    mode === "generate" ? GENERATE_COOLDOWN_SEC : REGENERATE_COOLDOWN_SEC;
+  const sec = COOLDOWN_SEC[mode];
   const key = `${mode}:${userId}`;
   const left = (lastCall.get(key) ?? 0) + sec * 1000 - now;
   if (left > 0) return Math.ceil(left / 1000);
@@ -190,24 +196,41 @@ function networkError(e: unknown): GenerateTestError {
   );
 }
 
+/** Системный промпт, схема ответа (без неё — простой текст) и бюджет времени. */
+export type GeminiCall = {
+  system: string;
+  schema?: object;
+  timeoutMs: number;
+  primaryBudgetMs: number;
+  retryMinLeftMs: number;
+};
+
+const TEST_CALL: GeminiCall = {
+  system: SYSTEM,
+  schema: RESPONSE_SCHEMA,
+  timeoutMs: GEMINI_TIMEOUT_MS,
+  primaryBudgetMs: PRIMARY_BUDGET_MS,
+  retryMinLeftMs: RETRY_MIN_LEFT_MS,
+};
+
 /**
- * Ответ модели (JSON по RESPONSE_SCHEMA). primary — с одним повтором при
- * 500/503; если и он 500/503 или не успел за PRIMARY_BUDGET_MS — один раз
- * secondary (если она другая). Всё — в пределах GEMINI_TIMEOUT_MS.
+ * Текст ответа модели. primary — с одним повтором при 500/503, если в её
+ * бюджете (primaryBudgetMs) осталось ≥ retryMinLeftMs; если и он 500/503 или
+ * не успел — один раз secondary (если она другая). Всё — в timeoutMs.
  */
-async function callGemini(
+export async function requestGemini(
   text: string,
   apiKey: string,
   primary: string,
   secondary: string,
-): Promise<unknown> {
+  call: GeminiCall,
+): Promise<{ text: string; finishReason?: string }> {
   const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: call.system }] },
     contents: [{ role: "user", parts: [{ text }] }],
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: RESPONSE_SCHEMA,
-    },
+    generationConfig: call.schema
+      ? { responseMimeType: "application/json", responseSchema: call.schema }
+      : {},
   });
   const post = (model: string, deadline: number) =>
     fetch(`${ENDPOINT}/${model}:generateContent`, {
@@ -222,14 +245,14 @@ async function callGemini(
       cache: "no-store",
     });
 
-  const end = Date.now() + GEMINI_TIMEOUT_MS;
+  const end = Date.now() + call.timeoutMs;
   const fallback = secondary !== primary ? secondary : null;
-  const primaryEnd = fallback ? Date.now() + PRIMARY_BUDGET_MS : end;
+  const primaryEnd = fallback ? Date.now() + call.primaryBudgetMs : end;
   let model = primary;
   let res: Response | null = null;
   try {
     res = await post(primary, primaryEnd);
-    if (isOverloaded(res) && primaryEnd - Date.now() >= RETRY_MIN_LEFT_MS) {
+    if (isOverloaded(res) && primaryEnd - Date.now() >= call.retryMinLeftMs) {
       console.warn(`[ai/gemini] ${primary} HTTP ${res.status}, повтор`);
       await res.body?.cancel();
       await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
@@ -296,18 +319,31 @@ async function callGemini(
       "blocked",
     );
   }
-  const json = (candidate?.content?.parts ?? [])
-    .filter((p) => !p.thought && p.text)
-    .map((p) => p.text)
-    .join("");
+  return {
+    text: (candidate?.content?.parts ?? [])
+      .filter((p) => !p.thought && p.text)
+      .map((p) => p.text)
+      .join(""),
+    finishReason: candidate?.finishReason,
+  };
+}
+
+/** Вопросы теста: JSON по RESPONSE_SCHEMA. */
+async function callGemini(
+  text: string,
+  apiKey: string,
+  primary: string,
+  secondary: string,
+): Promise<unknown> {
+  const res = await requestGemini(text, apiKey, primary, secondary, TEST_CALL);
   try {
-    return JSON.parse(json);
+    return JSON.parse(res.text);
   } catch {
     console.error(
       "[ai/gemini] not JSON, finishReason:",
-      candidate?.finishReason,
+      res.finishReason,
       "length:",
-      json.length,
+      res.text.length,
     );
     throw fail("ИИ вернул неполный ответ — попробуйте ещё раз", "bad_response");
   }

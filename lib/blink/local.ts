@@ -1,17 +1,11 @@
 import { studentAnswer, studentHint, STUDENT_CHIPS } from "./student";
 import { teacherAnswer, teacherHint, TEACHER_CHIPS } from "./teacher";
-import type {
-  BlinkAnswer,
-  BlinkContext,
-  BlinkEngine,
-  BlinkHint,
-  BlinkRole,
-} from "./types";
+import type { BlinkAnswer, BlinkContext, BlinkHint, BlinkRole } from "./types";
 
 /**
  * Blink без ИИ: тема вопроса — по ключевым словам (рус/каз), ответ — из
  * данных пользователя теми же селекторами, что и экраны мобилки. Набор
- * ответов выбирает роль контекста.
+ * ответов выбирает роль контекста. Нераспознанное — unknown: true (→ ИИ).
  */
 
 /** Быстрые вопросы — чипы на экране. Каждый распознаётся ответами роли. */
@@ -31,7 +25,3 @@ export function localAnswer(question: string, ctx: BlinkContext): BlinkAnswer {
 export function contextHint(ctx: BlinkContext): BlinkHint | null {
   return ctx.role === "student" ? studentHint(ctx) : teacherHint(ctx);
 }
-
-/** Локальный движок — тот же интерфейс, что будет у ИИ-API. */
-export const localEngine: BlinkEngine = async (question, context) =>
-  localAnswer(question, context);

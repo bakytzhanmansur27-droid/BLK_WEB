@@ -420,9 +420,17 @@ function BlinkReply({
     <div className="flex max-w-[92%] flex-col gap-2 self-start motion-safe:animate-[blk-fade-in_0.25s_ease-out]">
       <div className="flex items-end gap-2">
         <BlinkMark />
-        <p className="rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5 text-sm leading-relaxed">
-          {answer.text}
-        </p>
+        <div className="rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+          {answer.source === "ai" && (
+            <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
+              <Sparkles className="size-3.5" aria-hidden />
+              ИИ
+            </span>
+          )}
+          <p className="text-sm leading-relaxed whitespace-pre-line">
+            {answer.text}
+          </p>
+        </div>
       </div>
       {answer.card && (
         <div className="ml-11">
