@@ -207,8 +207,17 @@ function AttendanceCard() {
                 {attended} из {total} занятий
               </div>
               <div className="mt-0.5 text-xs text-blk-muted">
-                с начала семестра · пропущено {total - attended}
-                {late > 0 && ` · опозданий ${late}`}
+                с начала семестра ·{" "}
+                <span className="whitespace-nowrap">
+                  пропущено {total - attended}
+                </span>
+                {late > 0 && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <span className="whitespace-nowrap">опозданий {late}</span>
+                  </>
+                )}
               </div>
               {latest && (
                 <div className="mt-1 text-xs text-blk-muted">

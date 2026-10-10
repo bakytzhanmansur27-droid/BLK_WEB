@@ -6,7 +6,8 @@
 -- в подтранзакции и откатывается.
 --
 -- Нужны тестовые аккаунты (supabase/link-test-accounts.sql):
---   admin@blk.edu, b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002)
+--   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
+--   профиль с role = 'admin' (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
 -- Миграция 20261014120000_rls_hardening должна быть применена.
 -- =============================================================================
@@ -113,7 +114,7 @@ do $$
 declare
   stu constant text := 'd.seitkazy@blk.edu';
   tea constant text := 'b.sarsenbaev@blk.edu';
-  adm constant text := 'admin@blk.edu';
+  adm text;  -- email первого профиля с role = 'admin'
 
   v_sid text;
   v_suid uuid;
@@ -220,10 +221,14 @@ begin
     coalesce(v_sid || ' · ' || v_sgroup, 'нет — запустите supabase/link-test-accounts.sql'));
   perform pg_temp.check('setup', 'тестовый преподаватель привязан к записи', v_tid is not null,
     coalesce(v_tid, 'нет — запустите supabase/link-test-accounts.sql'));
-  perform pg_temp.check('setup', 'тестовый админ — роль admin',
-    exists (select 1 from public.profiles p join auth.users u on u.id = p.id
-             where lower(u.email) = adm and p.role = 'admin'));
-  if v_sid is null or v_tid is null then
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin'
+   order by p.created_at, p.id
+   limit 1;
+  perform pg_temp.check('setup', 'есть админ (profiles.role = admin)', adm is not null,
+    coalesce(adm, 'нет — назначьте роль admin в profiles'));
+  if v_sid is null or v_tid is null or adm is null then
     return;
   end if;
 
