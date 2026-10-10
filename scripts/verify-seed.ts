@@ -59,6 +59,18 @@ import {
 /** Учреждение №1 (миграция 20261025120000_institutions). */
 const FIRST_INSTITUTION = "00000000-0000-4000-8000-000000000001";
 
+/** Ключ Rows → таблица, где имена расходятся. */
+const TABLE_OF: Partial<Record<keyof Rows, string>> = {
+  teacherSubjects: "teacher_subjects",
+  studentPrivate: "student_private",
+  teacherPrivate: "teacher_private",
+  testQuestions: "test_questions",
+  testKeys: "test_question_keys",
+  testResults: "test_results",
+  deanRequests: "dean_requests",
+  institution: "institution_settings",
+};
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "supabase");
 const results: string[] = [];
 let failed = 0;
@@ -127,6 +139,48 @@ async function main() {
 
   const app = createSeed();
   const one = async <T>(sql: string) => (await pg.query<T>(sql)).rows[0];
+
+  /**
+   * Строки базы колонками COLUMNS — как их читает Supabase-реализация DataApi
+   * (под текущей ролью: от postgres — всё, под authenticated — что видно по RLS).
+   */
+  async function readRows(): Promise<Rows> {
+    const out = {} as Record<string, unknown[]>;
+    for (const k of Object.keys(COLUMNS) as (keyof Rows)[]) {
+      if (k === "audit") continue;
+      const table = TABLE_OF[k] ?? k;
+      const res = await pg.query(`select ${COLUMNS[k]} from public.${table}`);
+      // PGlite отдаёт date/timestamptz как Date, PostgREST — строками
+      out[k] = res.rows.map((r) =>
+        Object.fromEntries(
+          Object.entries(r as object).map(([key, v]) => [
+            key,
+            v instanceof Date
+              ? /^(date|semester[12]_(start|end))$/.test(key)
+                ? v.toISOString().slice(0, 10)
+                : v.toISOString()
+              : v,
+          ]),
+        ),
+      );
+    }
+    out.audit = [];
+    return out as unknown as Rows;
+  }
+
+  /** Снимок, который видит пользователь uid (RLS), — как в кабинете. */
+  async function rowsAs(uid: string): Promise<Rows> {
+    await pg.exec(
+      `select set_config('request.jwt.claim.sub', '${uid}', false); set role authenticated;`,
+    );
+    try {
+      return await readRows();
+    } finally {
+      await pg.exec(
+        "reset role; select set_config('request.jwt.claim.sub', '', false);",
+      );
+    }
+  }
 
   // 1. Объёмы совпадают с приложением
   const counts = await one<Record<string, number>>(`
@@ -201,43 +255,7 @@ async function main() {
 
   // 4б. Supabase-реализация DataApi читает базу теми же колонками (COLUMNS)
   // и должна получить то же, что приложение видит в localStorage
-  const rows = Object.fromEntries(
-    await Promise.all(
-      (Object.keys(COLUMNS) as (keyof Rows)[])
-        .filter((k) => k !== "audit")
-        .map(async (k) => {
-          const table =
-            {
-              teacherSubjects: "teacher_subjects",
-              studentPrivate: "student_private",
-              teacherPrivate: "teacher_private",
-              testQuestions: "test_questions",
-              testKeys: "test_question_keys",
-              testResults: "test_results",
-              deanRequests: "dean_requests",
-              institution: "institution_settings",
-            }[k as string] ?? k;
-          const res = await pg.query(
-            `select ${COLUMNS[k]} from public.${table}`,
-          );
-          // PGlite отдаёт date/timestamptz как Date, PostgREST — строками
-          const list = res.rows.map((r) =>
-            Object.fromEntries(
-              Object.entries(r as object).map(([key, v]) => [
-                key,
-                v instanceof Date
-                  ? /^(date|semester[12]_(start|end))$/.test(key)
-                    ? v.toISOString().slice(0, 10)
-                    : v.toISOString()
-                  : v,
-              ]),
-            ),
-          );
-          return [k, list];
-        }),
-    ),
-  ) as unknown as Rows;
-  rows.audit = [];
+  const rows = await readRows();
   const mapped = mapDatabase(rows);
   const byId = <T extends { id: string }>(list: T[]) =>
     JSON.stringify([...list].sort((a, b) => a.id.localeCompare(b.id)));
@@ -2148,6 +2166,180 @@ async function main() {
     ].every((t) => published_tables.includes(t)),
     published_tables.join(", "),
   );
+
+  // Мультиарендность: второе учреждение — копия первого с теми же кодами
+  // (группы, люди, расписание, оценки…), свои аккаунты. Первое учреждение
+  // видит ровно то же, что до копии; второе — то же самое у себя. Дальше
+  // rls-test.sql идёт уже на двух учреждениях (и создаёт третье сам).
+  {
+    const SECOND = "00000000-0000-4000-8000-000000000002";
+    const admin2Uid = "00000000-0000-0000-0000-000000000012";
+    const teacher2Uid = "00000000-0000-0000-0000-000000000011";
+    const student2Uid = "00000000-0000-0000-0000-000000000013";
+    await pg.exec(
+      "reset role; select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);",
+    );
+    const inboxBefore = await one<{ n: number }>(
+      `select count(*)::int as n from public.inbox i join public.profiles p on p.id = i.profile_id
+        where p.institution_id = '${FIRST_INSTITUTION}'`,
+    );
+    const before = {
+      admin: await rowsAs(adminUid),
+      teacher: await rowsAs(teacherUid),
+      student: await rowsAs(studentUid),
+    };
+
+    // Ссылки на аккаунты не копируются; uuid событий — новые (детерминированно)
+    const PROFILE_REFS = new Set([
+      "profile_id",
+      "marked_by",
+      "updated_by",
+      "reviewed_by",
+      "author_id",
+      "processed_by",
+      "opened_by",
+    ]);
+    const columns = async (table: string) =>
+      (
+        await pg.query<{ name: string; type: string }>(
+          `select column_name as name, data_type as type from information_schema.columns
+            where table_schema = 'public' and table_name = '${table}'
+              and is_generated = 'NEVER'
+              and coalesce(identity_generation, '') <> 'ALWAYS'
+            order by ordinal_position`,
+        )
+      ).rows;
+    async function copy(table: string, override: Record<string, string> = {}) {
+      const cols = await columns(table);
+      const exprs = cols.map(({ name, type }) =>
+        name in override
+          ? override[name]
+          : name === "institution_id"
+            ? `'${SECOND}'::uuid`
+            : type === "uuid"
+              ? PROFILE_REFS.has(name)
+                ? "null"
+                : `md5('${SECOND}:' || ${name}::text)::uuid`
+              : name,
+      );
+      await pg.exec(
+        `insert into public.${table} (${cols.map((c) => c.name).join(", ")})
+         select ${exprs.join(", ")} from public.${table}
+          where institution_id = '${FIRST_INSTITUTION}'`,
+      );
+    }
+    await pg.exec(
+      `insert into public.institutions (id, name) values ('${SECOND}', 'Учреждение №2')`,
+    );
+    await copy("institution_settings");
+    await copy("groups", { curator_id: "null", headman_id: "null" });
+    await copy("rooms");
+    await copy("subjects");
+    await copy("teachers");
+    await copy("students");
+    await pg.exec(
+      `update public.groups g set curator_id = f.curator_id, headman_id = f.headman_id
+         from public.groups f
+        where g.institution_id = '${SECOND}' and f.institution_id = '${FIRST_INSTITUTION}'
+          and f.id = g.id`,
+    );
+    for (const table of [
+      "teacher_subjects",
+      "curriculum",
+      "lessons",
+      "attendance_sessions",
+      "attendance",
+      "grades",
+      "assignments",
+      "materials",
+      "submissions",
+      "tests",
+      "test_questions",
+      "test_question_keys",
+      "test_results",
+      "test_attempts",
+      "notifications",
+      "dean_requests",
+      "student_private",
+      "teacher_private",
+    ])
+      await copy(table);
+
+    // Аккаунты второго: админ, T-001 и ST-24002 — те же коды, что у первого
+    await pg.exec(
+      `insert into auth.users (id, email) values
+         ('${admin2Uid}', 'admin2@blk.test'),
+         ('${teacher2Uid}', 'teacher2@blk.test'),
+         ('${student2Uid}', 'student2@blk.test');
+       update public.profiles set institution_id = '${SECOND}', role = 'admin' where id = '${admin2Uid}';
+       update public.profiles set institution_id = '${SECOND}', role = 'teacher' where id = '${teacher2Uid}';
+       update public.profiles set institution_id = '${SECOND}', role = 'student' where id = '${student2Uid}';
+       update public.teachers set profile_id = '${teacher2Uid}'
+        where institution_id = '${SECOND}' and id = 'T-001';
+       update public.students set profile_id = '${student2Uid}'
+        where institution_id = '${SECOND}' and id = 'ST-24002';`,
+    );
+
+    const after = {
+      admin: await rowsAs(adminUid),
+      teacher: await rowsAs(teacherUid),
+      student: await rowsAs(studentUid),
+    };
+    const copyRows = {
+      admin: await rowsAs(admin2Uid),
+      teacher: await rowsAs(teacher2Uid),
+      student: await rowsAs(student2Uid),
+    };
+    const sameView = (["admin", "teacher", "student"] as const).filter(
+      (role) => stable(before[role]) !== stable(after[role]),
+    );
+    check(
+      "два учреждения: админ, преподаватель и студент первого видят ровно то же, что до второго",
+      sameView.length === 0,
+      sameView.join(", "),
+    );
+
+    // Второе — то же самое у себя: справочники и люди, расписание, итоги, GPA
+    const summary = (r: Rows) => {
+      const db = mapDatabase(r);
+      return stable({
+        groups: byId(db.groups),
+        rooms: byId(db.rooms),
+        subjects: byId(db.subjects),
+        teachers: byId(db.teachers.map((t) => ({ ...t, avatarPath: null }))),
+        students: byId(db.students.map((s) => ({ ...s, avatarPath: null }))),
+        lessons: db.lessons.map(lessonKey).sort(),
+        grades: db.grades
+          .map((g) => `${g.studentId}|${g.subjectId}|${gradeFinal(g)}`)
+          .sort(),
+        attendance: db.attendance.length,
+        tests: db.tests.length,
+        submissions: db.submissions.length,
+        institution: { ...db.institution, updatedAt: null, logoPath: null },
+        gpa: db.students.some((s) => s.id === "ST-24002")
+          ? studentGpa(db, "ST-24002")
+          : null,
+      });
+    };
+    const differs = (["admin", "teacher", "student"] as const).filter(
+      (role) => summary(after[role]) !== summary(copyRows[role]),
+    );
+    check(
+      "два учреждения: у второго (те же коды) админ, T-001 и ST-24002 видят свою копию — то же, что первое",
+      differs.length === 0,
+      differs.join(", "),
+    );
+
+    const inboxFirst = await one<{ n: number }>(
+      `select count(*)::int as n from public.inbox i join public.profiles p on p.id = i.profile_id
+        where p.institution_id = '${FIRST_INSTITUTION}'`,
+    );
+    check(
+      "два учреждения: копирование второго не уведомило людей первого",
+      inboxFirst.n === inboxBefore.n,
+      `${inboxBefore.n} → ${inboxFirst.n}`,
+    );
+  }
 
   // scripts/rls-test.sql — тот же скрипт, что запускают в SQL Editor
   {

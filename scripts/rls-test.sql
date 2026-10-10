@@ -7,12 +7,16 @@
 --
 -- Нужны тестовые аккаунты (supabase/link-test-accounts.sql):
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
---   профиль с role = 'admin' (берётся первый по created_at)
+--   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграция 20261014120000_rls_hardening должна быть применена.
+-- Миграции до 20261025120300_institution_settings_per_institution должны быть
+-- применены. Раздел tenants создаёт второе учреждение с теми же кодами
+-- (группа CS-2401, T-001, ST-24002), своими админом, преподавателем и
+-- студентом — и тоже всё откатывает.
 -- =============================================================================
 
--- Записи от postgres без явного учреждения — в учреждение №1
+-- Записи от postgres без явного учреждения — в учреждение тестовых аккаунтов
+-- (уточняется в начале основного блока; до него — №1)
 select set_config('blk.institution', '00000000-0000-4000-8000-000000000001', false);
 
 drop table if exists pg_temp.rls_results;
@@ -126,7 +130,8 @@ do $$
 declare
   stu constant text := 'd.seitkazy@blk.edu';
   tea constant text := 'b.sarsenbaev@blk.edu';
-  adm text;  -- email первого профиля с role = 'admin' (не разработчика)
+  adm text;  -- email первого профиля с role = 'admin' (не разработчика) того же учреждения
+  v_inst uuid;  -- учреждение тестовых аккаунтов
 
   v_sid text;
   v_suid uuid;
@@ -312,19 +317,21 @@ begin
   -- ---------------------------------------------------------------------------
   -- Подготовка: кто есть кто и данные для сценариев (от postgres)
   -- ---------------------------------------------------------------------------
-  select s.id, s.profile_id, s.group_id into v_sid, v_suid, v_sgroup
+  select s.id, s.profile_id, s.group_id, s.institution_id into v_sid, v_suid, v_sgroup, v_inst
     from public.students s join auth.users u on u.id = s.profile_id
    where lower(u.email) = stu;
+  -- Записи от postgres без явного учреждения — в учреждение тестовых аккаунтов
+  perform set_config('blk.institution', v_inst::text, false);
   select t.id, t.profile_id into v_tid, v_tuid
     from public.teachers t join auth.users u on u.id = t.profile_id
-   where lower(u.email) = tea;
+   where lower(u.email) = tea and t.institution_id = v_inst;
   perform pg_temp.check('setup', 'тестовый студент привязан к записи', v_sid is not null,
     coalesce(v_sid || ' · ' || v_sgroup, 'нет — запустите supabase/link-test-accounts.sql'));
   perform pg_temp.check('setup', 'тестовый преподаватель привязан к записи', v_tid is not null,
     coalesce(v_tid, 'нет — запустите supabase/link-test-accounts.sql'));
   select lower(u.email) into adm
     from public.profiles p join auth.users u on u.id = p.id
-   where p.role = 'admin' and not p.is_developer
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
    order by p.created_at, p.id
    limit 1;
   perform pg_temp.check('setup', 'есть админ (profiles.role = admin)', adm is not null,
@@ -333,31 +340,38 @@ begin
     return;
   end if;
 
-  select * into v_s_lesson from public.lessons where group_id = v_sgroup order by day, slot limit 1;
+  select * into v_s_lesson from public.lessons
+   where institution_id = v_inst and group_id = v_sgroup order by day, slot limit 1;
   select a.id into v_assign_open from public.assignments a
-   where a.group_id = v_sgroup
+   where a.institution_id = v_inst and a.group_id = v_sgroup
      and not exists (select 1 from public.submissions s
                       where s.assignment_id = a.id and s.student_id = v_sid and s.status = 'graded')
    order by a.created_at desc limit 1;
   select id into v_assign_other from public.assignments
-   where id is distinct from v_assign_open order by created_at limit 1;
+   where institution_id = v_inst and id is distinct from v_assign_open order by created_at limit 1;
   select storage_path into v_other_path from public.submissions
-   where student_id <> v_sid order by (assignment_id = v_assign_open) desc limit 1;
+   where institution_id = v_inst and student_id <> v_sid
+   order by (assignment_id = v_assign_open) desc limit 1;
   select storage_path into v_graded_path from public.submissions
-   where student_id = v_sid and status = 'graded' limit 1;
+   where institution_id = v_inst and student_id = v_sid and status = 'graded' limit 1;
 
-  select * into v_t_lesson from public.lessons where teacher_id = v_tid order by day, slot limit 1;
+  select * into v_t_lesson from public.lessons
+   where institution_id = v_inst and teacher_id = v_tid order by day, slot limit 1;
   select id into v_t_student from public.students
-   where group_id = v_t_lesson.group_id and status = 'active' and archived_at is null
+   where institution_id = v_inst and group_id = v_t_lesson.group_id
+     and status = 'active' and archived_at is null
    order by id limit 1;
   select s.* into v_t_sub from public.submissions s
     join public.assignments a on a.id = s.assignment_id
-   where a.teacher_id = v_tid limit 1;
+   where a.institution_id = v_inst and a.teacher_id = v_tid limit 1;
   select s.id into v_foreign_subject from public.subjects s
-   where not exists (select 1 from public.lessons l
-                      where l.group_id = v_t_lesson.group_id and l.subject_id = s.id and l.teacher_id = v_tid)
+   where s.institution_id = v_inst
+     and not exists (select 1 from public.lessons l
+                      where l.institution_id = v_inst
+                        and l.group_id = v_t_lesson.group_id and l.subject_id = s.id and l.teacher_id = v_tid)
      and not exists (select 1 from public.curriculum c
-                      where c.group_id = v_t_lesson.group_id and c.subject_id = s.id and c.teacher_id = v_tid)
+                      where c.institution_id = v_inst
+                        and c.group_id = v_t_lesson.group_id and c.subject_id = s.id and c.teacher_id = v_tid)
    limit 1;
 
   -- ---------------------------------------------------------------------------
@@ -743,7 +757,7 @@ begin
   -- ИИН студента-теста и студента группы преподавателя, телефон преподавателя —
   -- временно (откатываются вместе с блоком), чтобы было что прятать
   select id into p_other from public.students
-   where id <> v_sid and status = 'active' and archived_at is null
+   where institution_id = v_inst and id <> v_sid and status = 'active' and archived_at is null
    order by (group_id = v_t_lesson.group_id) desc, id
    limit 1;
   begin
@@ -795,8 +809,11 @@ begin
   -- только триггерами, объявления — админ / преподаватель своим группам
   -- ---------------------------------------------------------------------------
   select id into n_other_group from public.groups g
-   where not exists (select 1 from public.lessons l where l.group_id = g.id and l.teacher_id = v_tid)
-     and not exists (select 1 from public.curriculum c where c.group_id = g.id and c.teacher_id = v_tid)
+   where g.institution_id = v_inst
+     and not exists (select 1 from public.lessons l
+                      where l.institution_id = v_inst and l.group_id = g.id and l.teacher_id = v_tid)
+     and not exists (select 1 from public.curriculum c
+                      where c.institution_id = v_inst and c.group_id = g.id and c.teacher_id = v_tid)
    limit 1;
   n_tea_lesson_group := v_t_lesson.group_id;
 
@@ -854,19 +871,19 @@ begin
     -- Ведомость: одно непрочитанное на дисциплину × контрольную точку
     insert into public.grades (student_id, subject_id, semester, rk1)
     values (v_sid, v_s_lesson.subject_id, 11, 70);
-    update public.grades set rk1 = 75 where student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
+    update public.grades set rk1 = 75 where institution_id = v_inst and student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
     select count(*), max(body) into n_grade_rows, n_grade_body from public.inbox
      where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
     update public.inbox set read_at = now()
      where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
-    update public.grades set rk1 = 80 where student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
+    update public.grades set rk1 = 80 where institution_id = v_inst and student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
     select count(*) into n_grade_after_read from public.inbox
      where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
 
     -- Выключенный тип «Оценки» не создаёт уведомлений, «Оценки за занятия» — независимы
     update public.profiles set settings = jsonb_build_object('notify', jsonb_build_object('grades', false))
      where id = v_suid;
-    update public.grades set rk2 = 60 where student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
+    update public.grades set rk2 = 60 where institution_id = v_inst and student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
     select count(*) into n_grade_off from public.inbox
      where profile_id = v_suid and key = format('grade:%s:11:rk2', v_s_lesson.subject_id);
 
@@ -1172,7 +1189,7 @@ begin
 
       -- Привязка по email разработчика не трогает: ни запись, ни роль
       select email into d_link_email from public.students
-       where profile_id is null and email is not null and email <> '' limit 1;
+       where institution_id = v_inst and profile_id is null and email is not null and email <> '' limit 1;
       if d_link_email is not null then
         perform public.link_person(d_duid, d_link_email);
         select role::text into d_link_role from public.profiles where id = d_duid;
@@ -1182,8 +1199,10 @@ begin
       -- Объявление админа «всем» — не разработчику, даже если его аккаунт
       -- оказался привязан к записи преподавателя (как было на живой базе)
       update public.teachers set profile_id = d_duid
-       where id = (select id from public.teachers
-                    where profile_id is null and status = 'active' and archived_at is null
+       where institution_id = v_inst
+         and id = (select id from public.teachers
+                    where institution_id = v_inst
+                      and profile_id is null and status = 'active' and archived_at is null
                     order by id limit 1);
       perform pg_temp.login(adm);
       insert into public.notifications (title, message, audience, author_id)
@@ -1322,11 +1341,489 @@ begin
   perform pg_temp.check('schema', 'данные учреждения закрыты разработчику на всех таблицах', v is null,
     coalesce(v, 'на всех'));
 
+  -- Мультиарендность: у каждой таблицы учреждения — institution_id и
+  -- restrictive «institution: own» (новая таблица без них — FAIL)
+  select string_agg(c.relname, ', ' order by c.relname) into v from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+     and c.relname <> all (public.platform_tables())
+     and not exists (select 1 from pg_attribute a
+                      where a.attrelid = c.oid and a.attname = 'institution_id'
+                        and not a.attisdropped and a.atttypid = 'uuid'::regtype);
+  perform pg_temp.check('schema', 'у каждой таблицы учреждения есть institution_id', v is null,
+    coalesce(v, 'у всех'));
+
+  select string_agg(c.relname, ', ' order by c.relname) into v from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+     and c.relname <> all (public.platform_tables())
+     and not exists (select 1 from pg_policies pp
+                      where pp.schemaname = 'public' and pp.tablename = c.relname
+                        and pp.policyname = 'institution: own'
+                        and pp.permissive = 'RESTRICTIVE'
+                        and pp.qual like '%current_institution()%'
+                        and pp.with_check like '%current_institution()%');
+  perform pg_temp.check('schema', 'restrictive «institution: own» на каждой таблице учреждения', v is null,
+    coalesce(v, 'на всех'));
+
+  perform pg_temp.check('schema', 'Storage: restrictive «institution: own files»',
+    exists (select 1 from pg_policies
+             where schemaname = 'storage' and tablename = 'objects'
+               and policyname = 'institution: own files' and permissive = 'RESTRICTIVE'));
+
   perform pg_temp.check('schema', 'у authenticated нет прав записи в audit_log',
     not (has_table_privilege('authenticated', 'public.audit_log', 'INSERT')
          or has_table_privilege('authenticated', 'public.audit_log', 'UPDATE')
          or has_table_privilege('authenticated', 'public.audit_log', 'DELETE')
          or has_table_privilege('authenticated', 'public.audit_log', 'TRUNCATE')));
+end;
+$$;
+
+-- =============================================================================
+-- Мультиарендность (миграции 20261025120000…20261025120300): второе
+-- учреждение с теми же кодами (группа студента, T-001, ST-24002, дисциплина,
+-- аудитория), своими админом, преподавателем и студентом и строкой в каждой
+-- таблице учреждения. Чужое не видно и не меняется — по каждой таблице и
+-- ключевым функциям. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  dev text;
+  adm2 constant text := 'rls-inst2-admin@blk.test';
+  tea2 constant text := 'rls-inst2-teacher@blk.test';
+  stu2 constant text := 'rls-inst2-student@blk.test';
+  dup constant text := 'rls-inst-dup@blk.test';
+
+  v_inst uuid;
+  v_sid text;
+  v_suid uuid;
+  v_sgroup text;
+  v_tid text;
+  v_tuid uuid;
+  v_s_lesson public.lessons;
+  v_other_group text;
+
+  i2 uuid := gen_random_uuid();
+  u_adm2 uuid := gen_random_uuid();
+  u_tea2 uuid := gen_random_uuid();
+  u_stu2 uuid := gen_random_uuid();
+  u_dup uuid := gen_random_uuid();
+  l2 uuid;
+  a2 uuid;
+  a3 uuid;
+  t1 uuid;
+  t2 uuid;
+  q2 uuid;
+  n2 uuid;
+  n_all uuid;
+  s1 public.attendance_sessions;
+  s2 uuid;
+  c1 uuid;
+  st2 public.students;
+
+  t text;
+  v_rows bigint;
+  r_adm text;
+  r_adm2 text;
+  r_tea text;
+  r_stu text;
+  r_upd text;
+  r_del text;
+
+  e_err text;
+  e_tables jsonb := '{}';
+  e_same_codes text;
+  e_ins_group text;
+  e_ins_grade text;
+  e_ins_attendance text;
+  e_stu2_grades text;
+  e_tea2_students text;
+  e_tea2_teaches text;
+  e_start text;
+  e_submit text;
+  e_attempt text;
+  e_review_adm2 text;
+  e_review_tea2 text;
+  e_review_adm text;
+  e_open text;
+  e_close text;
+  e_mark text;
+  e_claim text;
+  e_fanout jsonb;
+  e_stats text;
+  e_deadline jsonb;
+  e_assign_notify int;
+  e_grade_notify int;
+  e_dup_linked int;
+  e_dup_inst uuid;
+  e_dup_linked2 text;
+  e_final int;
+  e_recalc text;
+  e_slot text;
+  e_files jsonb;
+  e_storage text;
+  e_storage_seen text;
+  e_storage_upload text;
+  e_dev_list jsonb;
+  e_dev_usage jsonb;
+  e_dev_grades text;
+  e_susp_stu2 text;
+  e_susp_stu text;
+  e_susp_flag text;
+begin
+  select s.id, s.profile_id, s.group_id, s.institution_id into v_sid, v_suid, v_sgroup, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id, t.profile_id into v_tid, v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select lower(u.email) into dev
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.is_developer order by p.created_at, p.id limit 1;
+  if v_sid is null or v_tid is null or adm is null then
+    perform pg_temp.check('tenants', 'второе учреждение', null, 'нет тестовых аккаунтов — см. setup');
+    return;
+  end if;
+  select * into v_s_lesson from public.lessons
+   where institution_id = v_inst and group_id = v_sgroup order by day, slot limit 1;
+  select l.group_id into v_other_group from public.lessons l
+   where l.institution_id = v_inst and l.teacher_id = v_tid and l.group_id <> v_sgroup limit 1;
+  if v_s_lesson.id is null then
+    perform pg_temp.check('tenants', 'второе учреждение', null, 'у группы студента нет пар');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+
+    -- -------------------------------------------------------------------------
+    -- Второе учреждение: те же коды, свои люди, строка в каждой таблице
+    -- -------------------------------------------------------------------------
+    insert into public.institutions (id, name, city) values (i2, 'rls-test: второе учреждение', 'Астана');
+    insert into public.institution_settings (institution_id, name) values (i2, 'rls-test 2');
+    -- Свои звонки и доли итога (20/20/60), у учреждения тестовых — свои
+    update public.institution_settings
+       set slots = jsonb_set(slots, '{0,start}', '"08:00"'),
+           weight_rk1 = 20, weight_rk2 = 20, weight_exam = 60
+     where institution_id = i2;
+
+    insert into public.groups (institution_id, id, course, program) values (i2, v_sgroup, 1, 'rls-test');
+    insert into public.rooms (institution_id, id, name, capacity) values (i2, v_s_lesson.room_id, v_s_lesson.room_id, 30);
+    insert into public.subjects (institution_id, id, name, credits) values (i2, v_s_lesson.subject_id, 'rls-test дисциплина', 5);
+    insert into public.teachers (institution_id, id, full_name, email, department, position)
+    values (i2, v_tid, 'Преподаватель Второй', tea2, 'rls-test', 'rls-test');
+    insert into public.students (institution_id, id, full_name, email, group_id)
+    values (i2, v_sid, 'Студент Второй', stu2, v_sgroup);
+    insert into public.students (institution_id, id, full_name, email, group_id)
+    values (i2, 'RLS-DUP', 'Дубль Второй', dup, v_sgroup),
+           (v_inst, 'RLS-DUP', 'Дубль Первый', dup, v_sgroup);
+
+    -- Аккаунты второго учреждения (как после приглашения: учреждение, роль, запись)
+    insert into auth.users (id, email) values (u_adm2, adm2), (u_tea2, tea2), (u_stu2, stu2);
+    update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
+    update public.profiles set institution_id = i2, role = 'teacher' where id = u_tea2;
+    update public.profiles set institution_id = i2, role = 'student' where id = u_stu2;
+    update public.teachers set profile_id = u_tea2 where institution_id = i2 and id = v_tid;
+    update public.students set profile_id = u_stu2 where institution_id = i2 and id = v_sid;
+
+    insert into public.teacher_subjects (institution_id, teacher_id, subject_id)
+    values (i2, v_tid, v_s_lesson.subject_id);
+    insert into public.curriculum (institution_id, group_id, subject_id, teacher_id, semester, credits, hours)
+    values (i2, v_sgroup, v_s_lesson.subject_id, v_tid, 1, 5, 150);
+    insert into public.lessons (institution_id, day, slot, group_id, subject_id, teacher_id, room_id, type)
+    values (i2, v_s_lesson.day, v_s_lesson.slot, v_sgroup, v_s_lesson.subject_id, v_tid,
+            v_s_lesson.room_id, 'lecture')
+    returning id into l2;
+    insert into public.grades (institution_id, student_id, subject_id, semester, rk1, rk2, exam)
+    values (i2, v_sid, v_s_lesson.subject_id, 1, 100, 100, 0);
+    insert into public.attendance (institution_id, lesson_id, date, student_id, present, status)
+    values (i2, l2, pg_temp.last_date(v_s_lesson.day), v_sid, true, 'present');
+    insert into public.assignments (institution_id, subject_id, group_id, teacher_id, title, deadline)
+    values (i2, v_s_lesson.subject_id, v_sgroup, v_tid, 'rls-test задание 2', now() + interval '2 hours')
+    returning id into a2;
+    insert into public.materials (institution_id, teacher_id, subject_id, group_id, category, name, storage_path, size_bytes)
+    values (i2, v_tid, v_s_lesson.subject_id, v_sgroup, 'lecture', 'x.pdf', i2 || '/' || v_tid || '/x.pdf', 1);
+    insert into public.submissions (institution_id, assignment_id, student_id, file_name, storage_path, size_bytes)
+    values (i2, a2, v_sid, 'x.pdf', a2 || '/' || v_sid || '/x.pdf', 1);
+    insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+    values (i2, 'rls-test тест 2', v_s_lesson.subject_id, v_sgroup, v_tid, 10, 'active', now())
+    returning id into t2;
+    insert into public.test_questions (institution_id, test_id, position, text, options)
+    values (i2, t2, 1, '1 + 1?', '["1", "2"]') returning id into q2;
+    insert into public.test_question_keys (institution_id, question_id, correct_options) values (i2, q2, '{1}');
+    insert into public.test_attempts (institution_id, test_id, student_id) values (i2, t2, v_sid);
+    insert into public.test_results (institution_id, test_id, student_id, correct_count, total, score)
+    values (i2, t2, v_sid, 1, 1, 100);
+    insert into public.notifications (institution_id, title, message, audience, group_id)
+    values (i2, 'rls-test группе 2', 'текст', 'group', v_sgroup) returning id into n2;
+    insert into public.notification_reads (institution_id, notification_id, profile_id) values (i2, n2, u_stu2);
+    insert into public.dean_requests (institution_id, student_id, type, purpose, language, format)
+    values (i2, v_sid, 'transcript', 'rls-test', 'ru', 'electronic');
+    insert into public.attendance_sessions (institution_id, lesson_id, teacher_id, date, started_at, closed_at, secret)
+    values (i2, l2, v_tid, pg_temp.last_date(v_s_lesson.day), now(), now(), 'rls-test')
+    returning id into s2;
+    insert into public.attendance_claims (institution_id, session_id) values (i2, s2);
+    insert into public.attendance_code_attempts (institution_id, student_id) values (i2, v_sid);
+    insert into public.student_private (institution_id, student_id, iin) values (i2, v_sid, '990101300009');
+    insert into public.teacher_private (institution_id, teacher_id, phone) values (i2, v_tid, '+7 700 000 00 02');
+
+    -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
+    insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+    values (v_inst, 'rls-test тест 1', v_s_lesson.subject_id, v_sgroup, v_s_lesson.teacher_id, 10, 'active', now())
+    returning id into t1;
+    insert into public.test_questions (institution_id, test_id, position, text, options)
+    values (v_inst, t1, 1, '2 + 2?', '["3", "4"]');
+    insert into public.attendance_sessions (institution_id, lesson_id, teacher_id, date, started_at, closed_at, secret)
+    values (v_inst, v_s_lesson.id, v_s_lesson.teacher_id, pg_temp.last_date(v_s_lesson.day), now(), now(), 'rls-test')
+    returning * into s1;
+    insert into public.attendance_claims (institution_id, session_id) values (v_inst, s1.id) returning id into c1;
+
+    -- -------------------------------------------------------------------------
+    -- Каждая таблица учреждения: чужое не видно и не меняется
+    -- -------------------------------------------------------------------------
+    for t in
+      select c.relname from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+         and c.relname <> all (public.platform_tables())
+       order by c.relname
+    loop
+      execute format('select count(*) from public.%I where institution_id = %L', t, i2) into v_rows;
+      r_adm := pg_temp.val(adm, format('select count(*) from public.%I where institution_id = %L', t, i2));
+      r_tea := pg_temp.val(tea, format('select count(*) from public.%I where institution_id = %L', t, i2));
+      r_stu := pg_temp.val(stu, format('select count(*) from public.%I where institution_id = %L', t, i2));
+      r_adm2 := pg_temp.val(adm2, format(
+        'select count(*) from public.%I where institution_id is distinct from %L', t, i2));
+      r_upd := pg_temp.run(adm, format(
+        'update public.%I set institution_id = institution_id where institution_id = %L', t, i2));
+      r_del := pg_temp.run(adm, format('delete from public.%I where institution_id = %L', t, i2));
+      e_tables := e_tables || jsonb_build_object(t, jsonb_build_array(
+        v_rows, r_adm, r_tea, r_stu, r_adm2, r_upd, r_del));
+    end loop;
+
+    -- Записать в чужое учреждение нельзя
+    e_ins_group := pg_temp.run(adm, format(
+      'insert into public.groups (institution_id, id, course, program) values (%L, ''XX-0001'', 1, ''x'')', i2));
+    e_ins_grade := pg_temp.run(tea, format(
+      'insert into public.grades (institution_id, student_id, subject_id, semester, rk1)
+       values (%L, %L, %L, 2, 50)', i2, v_sid, v_s_lesson.subject_id));
+    e_ins_attendance := pg_temp.run(tea2, format(
+      'insert into public.attendance (institution_id, lesson_id, date, student_id, status)
+       values (%L, %L, %L, %L, ''present'')', v_inst, v_s_lesson.id, pg_temp.last_date(v_s_lesson.day), v_sid));
+
+    -- Одинаковые коды — разные записи
+    select format('%s/%s/%s',
+             (select count(*) from public.groups where id = v_sgroup and institution_id in (v_inst, i2)),
+             (select count(*) from public.students where id = v_sid and institution_id in (v_inst, i2)),
+             (select count(*) from public.teachers where id = v_tid and institution_id in (v_inst, i2)))
+      into e_same_codes;
+    e_stu2_grades := pg_temp.val(stu2, 'select count(*) || '':'' || coalesce(max(final)::text, ''-'') from public.grades');
+    e_tea2_students := pg_temp.val(tea2, format(
+      'select count(*) filter (where institution_id is distinct from %L) || ''/'' || count(*) from public.students', i2));
+    e_tea2_teaches := case when v_other_group is null then null
+                           else pg_temp.val(tea2, format('select public.teaches_group(%L)', v_other_group)) end;
+
+    -- Тесты: чужой тест — «не найден», ключи и разбор — не отдаются
+    e_start := pg_temp.run(stu2, format('select public.start_test(%L)', t1));
+    e_submit := pg_temp.run(stu2, format('select public.submit_test(%L, ''{}''::jsonb)', t1));
+    e_attempt := pg_temp.val(stu2, format('select public.test_attempt(%L)', t1));
+    e_review_adm2 := pg_temp.val(adm2, format('select count(*) from public.test_review(%L)', t1));
+    e_review_tea2 := pg_temp.val(tea2, format('select count(*) from public.test_review(%L)', t1));
+    e_review_adm := pg_temp.val(adm, format('select count(*) from public.test_review(%L)', t2));
+
+    -- QR: чужая пара, чужая сессия, чужой студент, чужой пропуск
+    e_open := pg_temp.run(tea2, format('select public.open_attendance_session(%L)', v_s_lesson.id));
+    e_close := pg_temp.run(tea, format('select public.close_attendance_session(%L)', s2));
+    select * into st2 from public.students where institution_id = i2 and id = v_sid;
+    begin
+      perform public.attendance_mark_student(st2, s1, now());
+      e_mark := 'отмечен';
+    exception when others then
+      e_mark := sqlerrm;
+    end;
+    e_claim := pg_temp.run(stu2, format('select public.mark_attendance_qr(''x'', %L)', c1));
+
+    -- Объявление «всем» админа второго — только его учреждению
+    perform pg_temp.login(adm2);
+    insert into public.notifications (title, message, audience, author_id)
+    values ('rls-test всем 2', 'текст', 'everyone', auth.uid())
+    returning id into n_all;
+    reset role;
+    perform pg_temp.clear_claims();
+    select jsonb_build_object(
+             'stu2', count(*) filter (where i.profile_id = u_stu2),
+             'tea2', count(*) filter (where i.profile_id = u_tea2),
+             'foreign', count(*) filter (where p.institution_id is distinct from i2))
+      into e_fanout
+      from public.inbox i
+      join public.notifications n on n.id = i.notification_id
+      join public.profiles p on p.id = i.profile_id
+     where n.title = 'rls-test всем 2';
+    e_stats := pg_temp.val(adm, format(
+      'select count(*) from public.announcement_stats() where notification_id = %L', n_all));
+
+    -- Задание и оценка второго — уведомления только его студенту (тот же код и группа)
+    select count(*) into e_assign_notify from public.inbox
+     where profile_id = v_suid and key = 'assignment:' || a2;
+    select count(*) into e_grade_notify from public.inbox
+     where profile_id = v_suid and created_at = now()
+       and key = format('grade:%s:1:rk1', v_s_lesson.subject_id);
+    insert into public.assignments (institution_id, subject_id, group_id, teacher_id, title, deadline)
+    values (i2, v_s_lesson.subject_id, v_sgroup, v_tid, 'rls-test задание 3', now() + interval '3 hours')
+    returning id into a3;
+    perform public.notify_deadlines();
+    select jsonb_build_object(
+             'own', count(*) filter (where profile_id = u_stu2),
+             'foreign', count(*) filter (where profile_id = v_suid))
+      into e_deadline
+      from public.inbox where key = 'deadline:' || a3;
+
+    -- Привязка по email: один email в двух учреждениях — без учреждения не привязывается
+    insert into auth.users (id, email, email_confirmed_at) values (u_dup, dup, now());
+    select count(*) into e_dup_linked from public.students where profile_id = u_dup;
+    select institution_id into e_dup_inst from public.profiles where id = u_dup;
+    update public.profiles set institution_id = i2 where id = u_dup;
+    perform public.link_person(u_dup, dup);
+    select string_agg(institution_id::text, ',') into e_dup_linked2 from public.students where profile_id = u_dup;
+
+    -- Итог и время пар — по настройкам своего учреждения
+    select final into e_final from public.grades where institution_id = i2 and student_id = v_sid;
+    update public.institution_settings set weight_rk1 = 50, weight_rk2 = 50, weight_exam = 0
+     where institution_id = i2;
+    select new_data ->> 'recalculated' into e_recalc from public.audit_log
+     where institution_id = i2 and table_name = 'institution_settings'
+     order by id desc limit 1;
+    e_slot := public.slot_start(i2, 0::smallint)::text;
+
+    -- Storage: учреждение файла по пути
+    e_files := jsonb_build_object(
+      'material', public.file_institution('materials', i2 || '/' || v_tid || '/x.pdf') = i2,
+      'legacy', public.file_institution('materials', v_tid || '/old.pdf')
+                  is not distinct from (select id from public.institutions where legacy_paths
+                                         order by created_at limit 1),
+      'submission', public.file_institution('submissions', a2 || '/' || v_sid || '/x.pdf') = i2,
+      'avatar', public.file_institution('avatars', u_stu2 || '/x.jpg') = i2,
+      'branding', public.file_institution('branding', i2 || '/logo/x.png') = i2);
+    begin
+      insert into storage.objects (bucket_id, name)
+      values ('materials', i2 || '/' || v_tid || '/rls-test.pdf'),
+             ('materials', v_inst || '/' || v_tid || '/rls-test.pdf');
+      e_storage := pg_temp.val(tea, format(
+        'select count(*) from storage.objects where bucket_id = ''materials'' and name like %L', i2 || '/%'));
+      e_storage_seen := pg_temp.val(tea2, format(
+        'select count(*) from storage.objects where bucket_id = ''materials''
+          and name in (%L, %L)', i2 || '/' || v_tid || '/rls-test.pdf', v_inst || '/' || v_tid || '/rls-test.pdf'));
+    exception when others then
+      e_storage := 'skip: ' || sqlerrm;
+    end;
+    e_storage_upload := pg_temp.run(tea2, format(
+      'insert into storage.objects (bucket_id, name) values (''materials'', %L)',
+      v_inst || '/' || v_tid || '/rls-test-2.pdf'));
+
+    -- Панель разработчика: все учреждения, только числа; данные — закрыты
+    if dev is not null then
+      e_dev_list := (pg_temp.val(dev, 'select public.dev_institutions()::text'))::jsonb;
+      e_dev_usage := (pg_temp.val(dev, format('select (public.dev_usage(%L) -> ''roles'')::text', i2)))::jsonb;
+      e_dev_grades := pg_temp.val(dev, format('select count(*) from public.grades where institution_id = %L', i2));
+    end if;
+
+    -- Приостановка: вход пользователей второго закрыт, первого — нет
+    update public.institutions set status = 'suspended' where id = i2;
+    e_susp_stu2 := pg_temp.run(stu2, 'select public.check_request()');
+    e_susp_stu := pg_temp.run(stu, 'select public.check_request()');
+    e_susp_flag := pg_temp.val(stu2, 'select public.app_status() ->> ''suspended''');
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+
+  perform pg_temp.check('tenants', 'сценарии выполнились без ошибок', e_err is null, e_err);
+
+  -- Каждая таблица: [строк второго, админ, преподаватель, студент, админ второго → первое, update, delete]
+  for t in select key from jsonb_object_keys(e_tables) key order by 1 loop
+    perform pg_temp.check('tenants', t || ': чужое учреждение не видно и не меняется',
+      (e_tables -> t ->> 0)::bigint > 0
+        and ((e_tables -> t ->> 1) = '0' or (e_tables -> t ->> 1) like 'error:%')
+        and ((e_tables -> t ->> 2) = '0' or (e_tables -> t ->> 2) like 'error:%')
+        and ((e_tables -> t ->> 3) = '0' or (e_tables -> t ->> 3) like 'error:%')
+        and ((e_tables -> t ->> 4) = '0' or (e_tables -> t ->> 4) like 'error:%')
+        and pg_temp.denied(e_tables -> t ->> 5)
+        and pg_temp.denied(e_tables -> t ->> 6),
+      case when (e_tables -> t ->> 0)::bigint = 0
+        then 'нет строк второго учреждения — добавьте их в раздел tenants'
+        else (e_tables -> t)::text end);
+  end loop;
+  perform pg_temp.check('tenants', 'проверены все таблицы учреждения',
+    (select count(*) from jsonb_object_keys(e_tables)) =
+      (select count(*) from pg_class c
+        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+          and c.relname <> all (public.platform_tables())),
+    (select count(*) from jsonb_object_keys(e_tables))::text);
+
+  perform pg_temp.check('tenants', 'админ не пишет в чужое учреждение', e_ins_group like 'error:%row-level security%', e_ins_group);
+  perform pg_temp.check('tenants', 'преподаватель не ставит оценку в чужом учреждении', e_ins_grade like 'error:%', e_ins_grade);
+  perform pg_temp.check('tenants', 'преподаватель с тем же кодом T-001 не отмечает чужую пару', e_ins_attendance like 'error:%', e_ins_attendance);
+  perform pg_temp.check('tenants', 'одинаковые коды группы, студента и преподавателя — разные записи', e_same_codes = '2/2/2', e_same_codes);
+  perform pg_temp.check('tenants', 'студент с тем же кодом видит только свою оценку (итог — по долям своего учреждения)',
+    e_stu2_grades = '1:40', e_stu2_grades);
+  perform pg_temp.check('tenants', 'преподаватель второго видит только студентов своей группы своего учреждения',
+    e_tea2_students = '0/2', e_tea2_students);
+  perform pg_temp.check('tenants', 'teaches_group — только в своём учреждении',
+    case when e_tea2_teaches is null then null else e_tea2_teaches = 'false' end,
+    coalesce(e_tea2_teaches, 'у T-001 одна группа'));
+  perform pg_temp.check('tenants', 'start_test чужого теста — «не найден»', e_start like '%Тест не найден%', e_start);
+  perform pg_temp.check('tenants', 'submit_test чужого теста — «не найден»', e_submit like '%Тест не найден%', e_submit);
+  perform pg_temp.check('tenants', 'test_attempt чужого теста — пусто', e_attempt = 'null', e_attempt);
+  perform pg_temp.check('tenants', 'test_review: админ и преподаватель (T-001) другого учреждения не видят вопросы и ключи',
+    e_review_adm2 = '0' and e_review_tea2 = '0' and e_review_adm = '0',
+    format('%s / %s / %s', e_review_adm2, e_review_tea2, e_review_adm));
+  perform pg_temp.check('tenants', 'QR: преподаватель с тем же кодом не открывает чужую пару', e_open like '%Пара не найдена%', e_open);
+  perform pg_temp.check('tenants', 'QR: чужую сессию не закрыть', e_close like '%не найдена%', e_close);
+  perform pg_temp.check('tenants', 'QR: студент той же группы другого учреждения не отмечается', e_mark like '%не ваша группа%', e_mark);
+  perform pg_temp.check('tenants', 'QR: пропуск чужого учреждения не принимается', e_claim like '%QR устарел%', e_claim);
+  perform pg_temp.check('tenants', 'объявление «всем» — только своему учреждению',
+    (e_fanout ->> 'stu2')::int = 1 and (e_fanout ->> 'tea2')::int = 1 and (e_fanout ->> 'foreign')::int = 0,
+    e_fanout::text);
+  perform pg_temp.check('tenants', 'announcement_stats — без чужих объявлений', e_stats = '0', e_stats);
+  perform pg_temp.check('tenants', 'новое задание и оценка — только студенту своего учреждения',
+    e_assign_notify = 0 and e_grade_notify = 0, format('%s / %s', e_assign_notify, e_grade_notify));
+  perform pg_temp.check('tenants', 'напоминание о дедлайне — только своему учреждению',
+    (e_deadline ->> 'own')::int = 1 and (e_deadline ->> 'foreign')::int = 0, e_deadline::text);
+  perform pg_temp.check('tenants', 'link_person: email в двух учреждениях — без учреждения не привязывается, с учреждением — только к своей записи',
+    e_dup_linked = 0 and e_dup_inst is null and e_dup_linked2 = i2::text,
+    format('%s · %s · %s', e_dup_linked, e_dup_inst, e_dup_linked2));
+  perform pg_temp.check('tenants', 'итог по долям учреждения; новые доли пересчитывают только его итоги',
+    e_final = 40 and e_recalc = '1', format('итог %s · пересчитано %s', e_final, e_recalc));
+  perform pg_temp.check('tenants', 'время пар — из настроек своего учреждения', e_slot = '08:00:00', e_slot);
+  perform pg_temp.check('tenants', 'Storage: учреждение файла по пути (материал, прежний путь, сдача, фото, логотип)',
+    e_files = '{"material": true, "legacy": true, "submission": true, "avatar": true, "branding": true}'::jsonb,
+    e_files::text);
+  perform pg_temp.check('tenants', 'Storage: файлы другого учреждения не видны (тот же код преподавателя)',
+    case when e_storage like 'skip:%' then null else e_storage = '0' and e_storage_seen = '1' end,
+    format('%s · %s', e_storage, e_storage_seen));
+  perform pg_temp.check('tenants', 'Storage: в папку другого учреждения не загрузить', pg_temp.denied(e_storage_upload), e_storage_upload);
+  perform pg_temp.check('tenants', 'разработчик видит все учреждения (только числа)',
+    case when dev is null then null else exists (
+      select 1 from jsonb_array_elements(e_dev_list) x
+       where x ->> 'id' = i2::text and (x ->> 'students')::int = 2
+         and (x ->> 'teachers')::int = 1 and (x ->> 'admins')::int = 1
+         and not (x ? 'email')) end,
+    coalesce(left(e_dev_list::text, 200), 'нет разработчика'));
+  perform pg_temp.check('tenants', 'dev_usage(p_institution) — только выбранное учреждение',
+    case when dev is null then null
+         else e_dev_usage = '{"admin": 1, "student": 2, "teacher": 1}'::jsonb end,
+    coalesce(e_dev_usage::text, 'нет разработчика'));
+  perform pg_temp.check('tenants', 'разработчик не читает данные второго учреждения',
+    case when dev is null then null else e_dev_grades = '0' end, coalesce(e_dev_grades, 'нет разработчика'));
+  perform pg_temp.check('tenants', 'приостановка: пользователи учреждения блокируются (PT403), другие — нет',
+    e_susp_stu2 like 'error:%Доступ приостановлен%' and e_susp_stu = 'ok:1' and e_susp_flag = 'true',
+    format('%s · %s · %s', e_susp_stu2, e_susp_stu, e_susp_flag));
 end;
 $$;
 

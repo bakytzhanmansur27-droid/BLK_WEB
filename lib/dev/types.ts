@@ -175,6 +175,9 @@ export type DevTicket = {
   id: string;
   created_at: string;
   role: "admin" | "teacher" | "student";
+  /** Учреждение автора; null — аккаунт без учреждения */
+  institution_id: string | null;
+  institution: string | null;
   message: string;
   page: string;
   user_agent: string;
@@ -184,3 +187,38 @@ export type DevTicket = {
   replied_at: string | null;
   updated_at: string;
 };
+
+/** Статус учреждения: suspended — вход его пользователей закрыт (/suspended). */
+export type InstitutionStatus = "active" | "suspended";
+export const INSTITUTION_STATUS_LABEL: Record<InstitutionStatus, string> = {
+  active: "Активно",
+  suspended: "Приостановлено",
+};
+
+/** dev_institutions(): учреждение и только количества людей. */
+export type DevInstitution = {
+  id: string;
+  name: string;
+  city: string;
+  contact: string;
+  /** YYYY-MM-DD; null — без срока */
+  contract_until: string | null;
+  status: InstitutionStatus;
+  created_at: string;
+  students: number;
+  teachers: number;
+  admins: number;
+};
+
+/** dev_save_institution(): id null — новое учреждение. */
+export type DevInstitutionInput = {
+  id: string | null;
+  name: string;
+  city: string;
+  contact: string;
+  contractUntil: string | null;
+  status: InstitutionStatus;
+};
+
+/** POST /api/dev/institutions/admin — пароль показывается один раз. */
+export type DevCreatedAdmin = { email: string; password: string };

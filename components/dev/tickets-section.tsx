@@ -82,6 +82,9 @@ function TicketCard({
     <li className="rounded-2xl border border-blk-border bg-blk-card p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-blk-muted">
         <Badge tone="default">{ROLE_LABEL[ticket.role]}</Badge>
+        {ticket.institution && (
+          <span className="truncate">{ticket.institution}</span>
+        )}
         <span className="tabular-nums">{formatWhen(ticket.created_at)}</span>
         <span className="ml-auto">
           <Badge tone={STATUS_TONE[ticket.status]}>

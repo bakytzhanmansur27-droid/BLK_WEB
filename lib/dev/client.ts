@@ -7,7 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 import type {
   AppStatus,
   DevAiUsage,
+  DevCreatedAdmin,
   DevHealth,
+  DevInstitution,
+  DevInstitutionInput,
   DevServerHealth,
   DevTicket,
   DevUsage,
@@ -45,6 +48,26 @@ export const devApi = {
     rpc<void>("dev_set_ticket_status", { p_id: id, p_status: status }),
   replyTicket: (id: string, text: string) =>
     rpc<void>("dev_reply_ticket", { p_id: id, p_text: text }),
+  institutions: () => rpc<DevInstitution[]>("dev_institutions"),
+  saveInstitution: (input: DevInstitutionInput) =>
+    rpc<string>("dev_save_institution", {
+      p_id: input.id,
+      p_name: input.name,
+      p_city: input.city,
+      p_contact: input.contact,
+      p_contract_until: input.contractUntil,
+      p_status: input.status,
+    }),
+  createAdmin: (input: {
+    institutionId: string;
+    email: string;
+    fullName: string;
+  }) =>
+    route<DevCreatedAdmin>("/api/dev/institutions/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
   appStatus: () => rpc<AppStatus>("app_status"),
   setMaintenance: (input: {
     on: boolean;

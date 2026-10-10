@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  Building2,
   HeartPulse,
   LifeBuoy,
   LogOut,
@@ -14,13 +15,14 @@ import { BlkLogo } from "@/components/ui/blk-logo";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { AiSection } from "./ai-section";
 import { HealthSection } from "./health-section";
+import { InstitutionsSection } from "./institutions-section";
 import { MaintenanceSection } from "./maintenance-section";
 import { TicketsSection } from "./tickets-section";
 import { UsageSection } from "./usage-section";
 
 /**
- * Разделы панели. Новый раздел (например «Учреждения» при мультиарендности)
- * — ещё одна строка здесь и свой компонент; адрес — /dev#<id>.
+ * Разделы панели. Новый раздел — ещё одна строка здесь и свой компонент;
+ * адрес — /dev#<id>.
  */
 export const DEV_SECTIONS: {
   id: string;
@@ -35,6 +37,14 @@ export const DEV_SECTIONS: {
     icon: HeartPulse,
     description: "База, задачи по расписанию, push, окружение, Gemini",
     Component: HealthSection,
+  },
+  {
+    id: "institutions",
+    label: "Учреждения",
+    icon: Building2,
+    description:
+      "Учреждения платформы: договор, статус, админы — только количества людей",
+    Component: InstitutionsSection,
   },
   {
     id: "usage",
