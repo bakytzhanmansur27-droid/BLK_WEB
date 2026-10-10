@@ -27,6 +27,7 @@ import type {
   Student,
   Teacher,
 } from "./types";
+import { assignIds } from "./codes";
 import { compareGroupCodes } from "./groups";
 
 // ─── Справочники ───────────────────────────────────────────────────────────
@@ -78,21 +79,23 @@ export function teacherWeeklyLoad(db: Database, teacherId: string) {
   return db.lessons.filter((l) => l.teacherId === teacherId).length;
 }
 
+/** Код нового студента: ST-{год}{номер 4+ цифры} (assignIds). */
 export function nextStudentId(db: Database, now = new Date()) {
-  const max = db.students.reduce(
-    (acc, s) => Math.max(acc, Number(s.id.slice(-3)) || 0),
-    0,
-  );
-  const year = String(now.getFullYear()).slice(-2);
-  return `ST-${year}${String(max + 1).padStart(3, "0")}`;
+  return assignIds(
+    "students",
+    db.students.map((s) => s.id),
+    1,
+    now,
+  )[0];
 }
 
+/** Код нового преподавателя: T-{номер}, без предела 999 (assignIds). */
 export function nextTeacherId(teachers: Teacher[]) {
-  const max = teachers.reduce(
-    (acc, t) => Math.max(acc, Number(t.id.slice(2)) || 0),
-    0,
-  );
-  return `T-${String(max + 1).padStart(3, "0")}`;
+  return assignIds(
+    "teachers",
+    teachers.map((t) => t.id),
+    1,
+  )[0];
 }
 
 // ─── Занятия ───────────────────────────────────────────────────────────────

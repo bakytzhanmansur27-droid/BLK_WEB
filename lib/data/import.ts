@@ -11,6 +11,7 @@ import {
   type StudentStatus,
   type TeacherStatus,
 } from "./types";
+import { codeError, normalizeCode } from "./codes";
 import { findGroupByCode, normalizeGroupCode } from "./groups";
 
 export type ImportKind = "students" | "teachers";
@@ -127,8 +128,6 @@ export function parseTable(table: string[][], kind: ImportKind): ParsedTable {
 // ─── Проверки ──────────────────────────────────────────────────────────────
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const STUDENT_ID_RE = /^ST-\d{5}$/;
-const TEACHER_ID_RE = /^T-\d{3}$/;
 
 /**
  * Excel хранит ИИН как число и теряет ведущие нули: «012345678901» →
@@ -214,6 +213,23 @@ function firstSeen() {
   };
 }
 
+/**
+ * ID из файла — любой код (codeError: до CODE_MAX символов, свободен в
+ * учреждении без учёта регистра) и не повторяется в самом файле.
+ * Пустой ID — выдаст система (assignIds).
+ */
+function idErrors(
+  id: string,
+  taken: { id: string }[],
+  row: number,
+  seen: ReturnType<typeof firstSeen>,
+): string[] {
+  const error = codeError("ID", taken, id);
+  if (error) return [error];
+  const dup = seen(id, row);
+  return dup === undefined ? [] : [`ID повторяется (строка ${dup})`];
+}
+
 export function validateStudents(
   ctx: ImportContext,
   rows: RawRow[],
@@ -228,7 +244,7 @@ export function validateStudents(
     const email = (v["Email"] ?? "").trim().toLowerCase();
     const iinRaw = normalizeIin(v["ИИН"] ?? "");
     const groupCode = normalizeGroupCode(v["Группа"] ?? "");
-    const id = (v["ID"] ?? "").trim().toUpperCase();
+    const id = normalizeCode(v["ID"] ?? "");
     const statusRaw = (v["Статус"] ?? "").trim();
 
     if (!name) errors.push("Не заполнено ФИО");
@@ -274,16 +290,7 @@ export function validateStudents(
         `Статус «${statusRaw}» — допустимо: ${STUDENT_STATUSES.join(", ")}`,
       );
 
-    if (id) {
-      if (!STUDENT_ID_RE.test(id))
-        errors.push(`ID «${id}» — формат ST-24001 (или оставьте пустым)`);
-      else {
-        const dup = idSeen(id, raw.row);
-        if (dup !== undefined) errors.push(`ID повторяется (строка ${dup})`);
-        if (ctx.students.some((s) => s.id === id))
-          errors.push(`ID ${id} уже занят`);
-      }
-    }
+    if (id) errors.push(...idErrors(id, ctx.students, raw.row, idSeen));
 
     return {
       ...raw,
@@ -316,7 +323,7 @@ export function validateTeachers(
     const phone = (v["Телефон"] ?? "").trim();
     const department = normalizeName(v["Кафедра"] ?? "");
     const position = normalizeName(v["Должность"] ?? "");
-    const id = (v["ID"] ?? "").trim().toUpperCase();
+    const id = normalizeCode(v["ID"] ?? "");
     const statusRaw = (v["Статус"] ?? "").trim();
 
     if (!name) errors.push("Не заполнено ФИО");
@@ -368,16 +375,7 @@ export function validateTeachers(
         `Статус «${statusRaw}» — допустимо: ${TEACHER_STATUSES.join(", ")}`,
       );
 
-    if (id) {
-      if (!TEACHER_ID_RE.test(id))
-        errors.push(`ID «${id}» — формат T-013 (или оставьте пустым)`);
-      else {
-        const dup = idSeen(id, raw.row);
-        if (dup !== undefined) errors.push(`ID повторяется (строка ${dup})`);
-        if (ctx.teachers.some((t) => t.id === id))
-          errors.push(`ID ${id} уже занят`);
-      }
-    }
+    if (id) errors.push(...idErrors(id, ctx.teachers, raw.row, idSeen));
 
     return {
       ...raw,
@@ -406,32 +404,6 @@ export function validateImport(
   return kind === "students"
     ? validateStudents(ctx, rows)
     : validateTeachers(ctx, rows);
-}
-
-/**
- * id для новых записей: ST-26NNN / T-NNN после максимального занятого
- * (учитывая id, заданные в самом файле).
- */
-export function assignIds(
-  kind: ImportKind,
-  taken: string[],
-  count: number,
-  now = new Date(),
-) {
-  const max = taken.reduce(
-    (acc, id) =>
-      Math.max(
-        acc,
-        Number(kind === "students" ? id.slice(-3) : id.slice(2)) || 0,
-      ),
-    0,
-  );
-  const year = String(now.getFullYear()).slice(-2);
-  return Array.from({ length: count }, (_, i) =>
-    kind === "students"
-      ? `ST-${year}${String(max + i + 1).padStart(3, "0")}`
-      : `T-${String(max + i + 1).padStart(3, "0")}`,
-  );
 }
 
 // ─── Приглашения и отчёт ───────────────────────────────────────────────────

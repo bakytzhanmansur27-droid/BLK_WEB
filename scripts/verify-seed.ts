@@ -33,6 +33,8 @@ import {
   isoDate,
   lessonConflictDetails,
   nicknameError,
+  nextStudentId,
+  nextTeacherId,
   slots,
   studentAttendance,
   weekdayIndex,
@@ -40,7 +42,8 @@ import {
   type LessonInput,
   type Notification,
 } from "../lib/data";
-import { assignIds, parseTable, validateStudents } from "../lib/data/import";
+import { assignIds, codeError, normalizeCode } from "../lib/data/codes";
+import { parseTable, validateStudents } from "../lib/data/import";
 import { createSeed } from "../lib/data/seed";
 import { buildWorkbook, readXlsx } from "../lib/xlsx";
 import { demoUuid } from "../lib/data/seed-modules";
@@ -2381,6 +2384,90 @@ async function main() {
               where student_id = 'ST-24002' and subject_id = '${subjectId}' and semester = 1;`
           : `delete from public.grades where student_id = 'ST-24002' and subject_id = '${subjectId}' and semester = 1;`
       }`);
+  }
+
+  // 16. Коды студентов и преподавателей: любой код (как у группы), автокоды
+  // без предела 999 — 1000-й студент и преподаватель. В конце — как было.
+  {
+    const year = String(new Date().getFullYear()).slice(-2);
+    const tryAs = (uid: string, sql: string) =>
+      asUser(uid, sql).then(
+        () => "",
+        (e) => String((e as Error).message),
+      );
+    const studentSql = (id: string, n: number) =>
+      `insert into public.students (id, full_name, email, group_id)
+       values ('${id.replace(/'/g, "''")}', 'Код Проверка', 'code${n}@blk.test', 'CS-2402')`;
+    const teacherSql = (id: string, n: number) =>
+      `insert into public.teachers (id, full_name, email, department, position)
+       values ('${id.replace(/'/g, "''")}', 'Код Проверка', 'tcode${n}@blk.test', 'Математика', 'Ассистент')`;
+
+    // 999 студентов (ST-25001…ST-25999) и преподаватели до T-999
+    await pg.exec(`
+      insert into public.students (id, full_name, email, group_id)
+      select 'ST-25' || lpad(n::text, 3, '0'), 'Массовый Студент', 'bulk' || n || '@blk.test', 'CS-2402'
+        from generate_series(1, 999) n;
+      insert into public.teachers (id, full_name, email, department, position)
+      select 'T-' || lpad(n::text, 3, '0'), 'Массовый Преподаватель', 'tbulk' || n || '@blk.test', 'Математика', 'Ассистент'
+        from generate_series(1, 999) n
+       where not exists (select 1 from public.teachers t where t.id = 'T-' || lpad(n::text, 3, '0'));`);
+    const ids = async (table: string) =>
+      (await pg.query<{ id: string }>(`select id from public.${table}`)).rows;
+    const nextStudent = nextStudentId({
+      students: await ids("students"),
+    } as unknown as Parameters<typeof nextStudentId>[0]);
+    const nextTeacher = nextTeacherId(
+      (await ids("teachers")) as Parameters<typeof nextTeacherId>[0],
+    );
+    const studentErr = await tryAs(adminUid, studentSql(nextStudent, 1));
+    const teacherErr = await tryAs(adminUid, teacherSql(nextTeacher, 1));
+    check(
+      "автокоды: 1000-й студент — ST-{год}1000, 1000-й преподаватель — T-1000, база принимает",
+      nextStudent === `ST-${year}1000` &&
+        nextTeacher === "T-1000" &&
+        studentErr === "" &&
+        teacherErr === "",
+      `${nextStudent} ${studentErr} · ${nextTeacher} ${teacherErr}`,
+    );
+
+    // Свободные коды: база = codeError() приложения
+    const taken = {
+      students: await ids("students"),
+      teachers: await ids("teachers"),
+    };
+    const samples = [
+      "2024/017",
+      "Студент 17 (каз)",
+      "st-24002",
+      "t-001",
+      "Я".repeat(31),
+    ];
+    const parity: string[] = [];
+    let n = 10;
+    for (const kind of ["students", "teachers"] as const)
+      for (const s of samples) {
+        const appOk = codeError("ID", taken[kind], s) === null;
+        const code = normalizeCode(s);
+        const err = await tryAs(
+          adminUid,
+          (kind === "students" ? studentSql : teacherSql)(code, n++),
+        );
+        if (!err)
+          await pg.exec(
+            `delete from public.${kind} where id = '${code.replace(/'/g, "''")}'`,
+          );
+        if (appOk !== !err) parity.push(`${kind} ${JSON.stringify(s)}: ${err}`);
+      }
+    const rawSpaces = await tryAs(adminUid, studentSql(" ST  1", 99));
+    check(
+      "коды студентов и преподавателей: любой до 30 символов, дубль без учёта регистра — нет (база = приложение)",
+      parity.length === 0 && /students_id_format/.test(rawSpaces),
+      parity.join(" | ") || rawSpaces.slice(0, 120),
+    );
+
+    await pg.exec(`
+      delete from public.students where email like '%@blk.test';
+      delete from public.teachers where email like '%@blk.test';`);
   }
 
   // Realtime

@@ -45,7 +45,6 @@ import {
   type MyProfile,
 } from "./profile";
 import {
-  assignIds,
   validateImport,
   type ImportKind,
   type ImportReport,
@@ -68,6 +67,7 @@ import {
   groupCodeError,
   normalizeGroupCode,
 } from "./groups";
+import { assignIds } from "./codes";
 import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";

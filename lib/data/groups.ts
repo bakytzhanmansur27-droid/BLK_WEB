@@ -1,22 +1,19 @@
 /**
  * Код группы — свободное название: «ПО-21», «ИС 2-23», «Бух-101 (каз)».
- * Те же правила в базе — check groups_id_format и уникальный индекс
- * groups_id_ci_key (миграция 20261026120000_free_group_codes).
+ * Общие правила кодов — codes.ts; в базе — check groups_id_format и
+ * уникальный индекс groups_id_ci_key (миграция 20261026120000_free_group_codes).
  * Из кода ничего не вычисляется: курс и программа — отдельные поля.
  */
+import { CODE_MAX, normalizeCode, sameCode } from "./codes";
 
-export const GROUP_CODE_MAX = 30;
+export const GROUP_CODE_MAX = CODE_MAX;
 export const GROUP_CODE_PLACEHOLDER = "Например: ПО-21";
 
 /** Как код хранит база: без пробелов по краям и двойных пробелов. */
-export function normalizeGroupCode(value: string) {
-  return value.replace(/\s+/g, " ").trim();
-}
+export const normalizeGroupCode = normalizeCode;
 
 /** Коды совпадают без учёта регистра («по-21» = «ПО-21»), как lower() в базе. */
-export function sameGroupCode(a: string, b: string) {
-  return a.toLowerCase() === b.toLowerCase();
-}
+export const sameGroupCode = sameCode;
 
 /** Группа по введённому коду (регистр и лишние пробелы не важны). */
 export function findGroupByCode<T extends { id: string }>(

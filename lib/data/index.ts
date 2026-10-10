@@ -18,6 +18,7 @@ export * from "./profile";
 export * from "./inbox";
 export * from "./institution";
 export * from "./analytics";
+export * from "./codes";
 export * from "./groups";
 export {
   ASSIGNMENT_DESCRIPTION_MAX,

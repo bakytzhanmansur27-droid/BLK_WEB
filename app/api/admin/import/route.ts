@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { assignIds } from "@/lib/data/codes";
 import {
-  assignIds,
   validateImport,
   type ImportContext,
   type ImportKind,
