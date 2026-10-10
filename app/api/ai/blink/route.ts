@@ -106,7 +106,14 @@ export async function POST(request: Request) {
   const trace = newTrace();
   const startedAt = Date.now();
   const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
-    logAiUsage({ role: auth.role, feature: "blink", status, trace, startedAt });
+    logAiUsage({
+      institutionId: auth.institutionId,
+      role: auth.role,
+      feature: "blink",
+      status,
+      trace,
+      startedAt,
+    });
   try {
     const text = await blinkWithGemini(
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, LogOut, RefreshCw, Wrench } from "lucide-react";
+import { Ban, LoaderCircle, LogOut, RefreshCw, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -13,15 +13,39 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import { useSignOut } from "@/components/ui/use-sign-out";
-import { MAINTENANCE_PATH, MAINTENANCE_TITLE } from "@/lib/dev/maintenance";
+import {
+  MAINTENANCE_PATH,
+  MAINTENANCE_TITLE,
+  SUSPENDED_PATH,
+  SUSPENDED_TITLE,
+} from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const POLL_MS = 30_000;
 
-/** Работы закончились — туда, где застал режим (или в свой кабинет через /login). */
-function leave() {
-  if (window.location.pathname !== MAINTENANCE_PATH) {
+type Kind = "maintenance" | "suspended";
+
+const SCREEN = {
+  maintenance: {
+    path: MAINTENANCE_PATH,
+    title: MAINTENANCE_TITLE,
+    done: "Работы завершены",
+    text: "Мы обновляем Blvck.App. Обычно это занимает несколько минут — страница откроется сама.",
+    Icon: Wrench,
+  },
+  suspended: {
+    path: SUSPENDED_PATH,
+    title: SUSPENDED_TITLE,
+    done: "Доступ восстановлен",
+    text: "Доступ вашего учреждения к Blvck.App временно приостановлен. Обратитесь к администрации учреждения — как только доступ вернут, страница откроется сама.",
+    Icon: Ban,
+  },
+} as const;
+
+/** Блокировка снята — туда, где застал её (или в свой кабинет через /login). */
+function leave(kind: Kind) {
+  if (window.location.pathname !== SCREEN[kind].path) {
     window.location.reload(); // proxy подставил заглушку вместо этой страницы
     return;
   }
@@ -35,8 +59,12 @@ function leave() {
   window.location.replace(back?.startsWith("/") ? back : "/login");
 }
 
-/** «Идут технические работы» — веб и мобилка, сама проверяет раз в 30 с. */
-export function MaintenanceScreen() {
+/**
+ * «Идут технические работы» / «Доступ приостановлен» (учреждение) — веб и
+ * мобилка, сама проверяет раз в 30 с.
+ */
+export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
+  const screen = SCREEN[kind];
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const [finished, setFinished] = useState(!isSupabaseConfigured);
@@ -48,11 +76,11 @@ export function MaintenanceScreen() {
     const next = await fetchAppStatus().catch(() => null);
     setChecking(false);
     setStatus(next);
-    if (next && !next.maintenance) {
+    if (next && !next.maintenance && !next.suspended) {
       setFinished(true);
-      leave();
+      leave(kind);
     }
-  }, []);
+  }, [kind]);
 
   useEffect(() => {
     const first = setTimeout(() => void check(), 0);
@@ -72,16 +100,15 @@ export function MaintenanceScreen() {
       <BlkLogo className="relative text-3xl" />
       <section className="relative mt-8 flex w-full max-w-md flex-col items-center rounded-2xl border border-blk-border bg-blk-card px-6 py-8 text-center">
         <span className="flex size-12 items-center justify-center rounded-2xl bg-blk-accent/10 text-blk-accent">
-          <Wrench className="size-6" />
+          <screen.Icon className="size-6" />
         </span>
         <h1 className="mt-4 text-xl font-semibold">
-          {finished ? "Работы завершены" : MAINTENANCE_TITLE}
+          {finished ? screen.done : screen.title}
         </h1>
         <p className="mt-2 text-sm whitespace-pre-line text-blk-muted">
           {finished
             ? "Открываем приложение…"
-            : status?.message ||
-              "Мы обновляем Blvck.App. Обычно это занимает несколько минут — страница откроется сама."}
+            : (kind === "maintenance" && status?.message) || screen.text}
         </p>
         <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
           <button

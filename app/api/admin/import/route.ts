@@ -249,6 +249,7 @@ export async function POST(request: Request) {
       admin = createAdminClient();
       if (inserted.length)
         invites = await invitePeople(admin, {
+          institutionId: auth.institutionId,
           kind,
           ids: inserted.map((r) => r.id),
           actorId: auth.userId,
@@ -272,6 +273,7 @@ export async function POST(request: Request) {
     report.skipped.sort((a, b) => a.row - b.row);
 
     const audit = await admin?.from("audit_log").insert({
+      institution_id: auth.institutionId,
       actor_id: auth.userId,
       action: "IMPORT",
       table_name: kind,

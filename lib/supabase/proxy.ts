@@ -8,6 +8,8 @@ import {
   MAINTENANCE_PATH,
   MAINTENANCE_TITLE,
   maintenanceOpen,
+  SUSPENDED_PATH,
+  SUSPENDED_TITLE,
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import {
@@ -27,6 +29,7 @@ import {
  * Режим обслуживания (app_status()): вошедшим, кроме разработчика, вместо
  * страницы — /maintenance (адрес не меняется), /api/* — 503. Вход остаётся
  * открытым, чтобы разработчик мог войти. /dev — только разработчику.
+ * Учреждение приостановлено (institutions.status) — так же /suspended и 403.
  */
 export async function updateSession(request: NextRequest) {
   if (!isSupabaseConfigured) return NextResponse.next({ request });
@@ -103,6 +106,20 @@ export async function updateSession(request: NextRequest) {
         );
       return withCookies(
         NextResponse.rewrite(new URL(MAINTENANCE_PATH, request.url), {
+          request,
+        }),
+      );
+    }
+    if (status?.suspended && !maintenanceOpen(pathname)) {
+      if (pathname.startsWith("/api/"))
+        return withCookies(
+          NextResponse.json(
+            { error: SUSPENDED_TITLE, code: "suspended" },
+            { status: 403 },
+          ),
+        );
+      return withCookies(
+        NextResponse.rewrite(new URL(SUSPENDED_PATH, request.url), {
           request,
         }),
       );

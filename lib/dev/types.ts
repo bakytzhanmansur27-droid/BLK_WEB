@@ -11,6 +11,10 @@ export type AppStatus = {
   notice_at: string | null;
   notice_text: string;
   developer: boolean;
+  /** Учреждение вошедшего приостановлено — вместо приложения /suspended */
+  suspended: boolean;
+  /** Вход по временному паролю — сначала /auth/change-password */
+  must_change_password: boolean;
 };
 
 /** Какие переменные окружения заданы на сервере (только факт). */

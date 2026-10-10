@@ -35,7 +35,11 @@ import {
 } from "@/lib/data";
 import { fetchAppStatus } from "@/components/app-status";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
-import { MAINTENANCE_PATH } from "@/lib/dev/maintenance";
+import {
+  CHANGE_PASSWORD_PATH,
+  MAINTENANCE_PATH,
+  SUSPENDED_PATH,
+} from "@/lib/dev/maintenance";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
 import {
@@ -340,6 +344,16 @@ export function AuthCard() {
     const status = await fetchAppStatus().catch(() => null);
     if (status?.maintenance && !status.developer) {
       window.location.replace(MAINTENANCE_PATH);
+      return;
+    }
+    // Учреждение приостановлено — заглушка «Доступ приостановлен»
+    if (status?.suspended) {
+      window.location.replace(SUSPENDED_PATH);
+      return;
+    }
+    // Временный пароль (аккаунт создан в панели) — сначала сменить
+    if (status?.must_change_password) {
+      window.location.replace(CHANGE_PASSWORD_PATH);
       return;
     }
     // Разработчик платформы — вне учреждения, только панель /dev

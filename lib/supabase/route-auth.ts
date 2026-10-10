@@ -23,7 +23,7 @@ function sameSite(request: Request) {
 /**
  * Запрос от вошедшего пользователя с ролью role (или одной из списка) со
  * страницы этого же сайта. Возвращает клиент с его сессией (записи идут под
- * ним, RLS и audit_log видят, кто действовал), его id и роль.
+ * ним, RLS и audit_log видят, кто действовал), его id, роль и учреждение.
  */
 export async function requireRole(request: Request, role: Role | Role[]) {
   if (!sameSite(request)) return fail(403, "Запрос с чужого сайта отклонён");
@@ -34,14 +34,15 @@ export async function requireRole(request: Request, role: Role | Role[]) {
   if (!userId) return fail(401, "Сессия истекла — войдите снова");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, institution_id")
     .eq("id", userId)
     .maybeSingle();
   const roles = Array.isArray(role) ? role : [role];
   const actual = profile?.role as Role | undefined;
-  if (!actual || !roles.includes(actual))
+  const institutionId = profile?.institution_id as string | null | undefined;
+  if (!actual || !roles.includes(actual) || !institutionId)
     return fail(403, roles.length === 1 ? ROLE_ONLY[roles[0]] : "Нет доступа");
-  return { ok: true, supabase, userId, role: actual } as const;
+  return { ok: true, supabase, userId, role: actual, institutionId } as const;
 }
 
 /**

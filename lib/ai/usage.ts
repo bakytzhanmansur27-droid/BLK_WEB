@@ -36,10 +36,11 @@ export function aiUsageStatus(e: unknown, trace: GeminiTrace): AiUsageStatus {
 
 /**
  * Строка в ai_usage — после ответа (after), секретным ключом: клиенту таблица
- * закрыта. Без пользователя и текстов: роль, функция, модель, статус,
- * задержка и длины. Сбой записи не влияет на ответ.
+ * закрыта. Без пользователя и текстов: учреждение (фильтр панели), роль,
+ * функция, модель, статус, задержка и длины. Сбой записи не влияет на ответ.
  */
 export function logAiUsage(entry: {
+  institutionId: string;
   role: Role;
   feature: AiFeature;
   status: AiUsageStatus;
@@ -51,6 +52,7 @@ export function logAiUsage(entry: {
   after(async () => {
     try {
       const { error } = await createAdminClient().from("ai_usage").insert({
+        institution_id: entry.institutionId,
         role: entry.role,
         feature: entry.feature,
         model: entry.trace.model,

@@ -37,34 +37,51 @@ async function findUserId(admin: AdminClient, email: string) {
   return null;
 }
 
-/** Профиль ↔ запись + роль (админа не понижаем), имя — если пустое. */
+/** Аккаунт уже принадлежит другому учреждению (или это разработчик платформы). */
+export const FOREIGN_ACCOUNT =
+  "этот email уже используется в другом учреждении — укажите другой";
+
+/**
+ * Профиль ↔ запись + учреждение и роль (админа не понижаем), имя — если
+ * пустое. Секретный ключ обходит RLS — учреждение задаётся везде явно.
+ */
 async function link(
   admin: AdminClient,
+  institutionId: string,
   kind: ImportKind,
   recordId: string,
   userId: string,
   fullName: string,
 ) {
+  const { data: profile, error } = await admin
+    .from("profiles")
+    .select("role, full_name, institution_id")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (
+    profile?.role === "developer" ||
+    (profile?.institution_id && profile.institution_id !== institutionId)
+  )
+    throw new Error(FOREIGN_ACCOUNT);
+
   // Аккаунт привязан ровно к одной записи
   const unlink = await admin
     .from(kind)
     .update({ profile_id: null })
     .eq("profile_id", userId)
+    .eq("institution_id", institutionId)
     .neq("id", recordId);
   if (unlink.error) throw unlink.error;
   const linked = await admin
     .from(kind)
     .update({ profile_id: userId })
+    .eq("institution_id", institutionId)
     .eq("id", recordId);
   if (linked.error) throw linked.error;
 
-  const { data: profile, error } = await admin
-    .from("profiles")
-    .select("role, full_name")
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) throw error;
   const patch: Record<string, string> = {};
+  if (!profile?.institution_id) patch.institution_id = institutionId;
   if (profile?.role !== "admin")
     patch.role = kind === "teachers" ? "teacher" : "student";
   if (!profile?.full_name) patch.full_name = fullName;
@@ -75,22 +92,31 @@ async function link(
 }
 
 /**
- * Пригласить людей по записям студентов/преподавателей: создать аккаунт
- * (или отправить письмо повторно, пока пароль не задан), привязать профиль,
- * выставить роль и записать INVITE в audit_log от имени админа.
+ * Пригласить людей по записям студентов/преподавателей учреждения админа:
+ * создать аккаунт (или отправить письмо повторно, пока пароль не задан),
+ * привязать профиль к учреждению и записи, выставить роль и записать INVITE
+ * в audit_log от имени админа.
  */
 export async function invitePeople(
   admin: AdminClient,
   {
+    institutionId,
     kind,
     ids,
     actorId,
     origin,
-  }: { kind: ImportKind; ids: string[]; actorId: string; origin: string },
+  }: {
+    institutionId: string;
+    kind: ImportKind;
+    ids: string[];
+    actorId: string;
+    origin: string;
+  },
 ): Promise<InviteResult[]> {
   const { data: records, error } = await admin
     .from(kind)
     .select("id, full_name, email, profile_id")
+    .eq("institution_id", institutionId)
     .in("id", ids);
   if (error) throw error;
 
@@ -131,7 +157,7 @@ export async function invitePeople(
           status = record.profile_id ? "resent" : "sent";
         }
       }
-      await link(admin, kind, id, userId!, record.full_name);
+      await link(admin, institutionId, kind, id, userId!, record.full_name);
       result = { id, email, status };
     } catch (e) {
       logError(`invite ${kind}/${id}`, e);
@@ -139,6 +165,7 @@ export async function invitePeople(
     }
     results.push(result);
     const audit = await admin.from("audit_log").insert({
+      institution_id: institutionId,
       actor_id: actorId,
       action: "INVITE",
       table_name: kind,

@@ -36,6 +36,7 @@ export async function POST(request: Request) {
 
   try {
     const results = await invitePeople(createAdminClient(), {
+      institutionId: auth.institutionId,
       kind,
       ids,
       actorId: auth.userId,

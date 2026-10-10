@@ -13,9 +13,11 @@ import {
 } from "react";
 import { formatClock, formatShortDate } from "@/lib/data/calendar";
 import {
+  CHANGE_PASSWORD_PATH,
   MAINTENANCE_EVENT,
   MAINTENANCE_PATH,
   maintenanceOpen,
+  SUSPENDED_PATH,
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { createClient } from "@/lib/supabase/client";
@@ -57,8 +59,10 @@ function writeSession(key: string, value: string) {
  * Состояние платформы (app_settings): спрашивает app_status() при открытии,
  * возврате во вкладку, входе и раз в 2 минуты. Режим обслуживания включили,
  * а вошедший не разработчик — уводит на /maintenance (proxy делает то же
- * при следующей загрузке; здесь — для уже открытых вкладок и PWA). Показывает
- * предупреждение «плановые работы» и разработчику — что режим включён.
+ * при следующей загрузке; здесь — для уже открытых вкладок и PWA). Учреждение
+ * приостановлено — так же на /suspended; вход по временному паролю — сначала
+ * /auth/change-password. Показывает предупреждение «плановые работы» и
+ * разработчику — что режим включён.
  */
 export function AppStatusProvider({
   enabled,
@@ -102,15 +106,28 @@ export function AppStatusProvider({
     };
   }, [enabled, refresh]);
 
-  const blocked = Boolean(status?.maintenance && !status.developer);
+  const blockedBy =
+    status?.maintenance && !status.developer
+      ? MAINTENANCE_PATH
+      : status?.suspended
+        ? SUSPENDED_PATH
+        : null;
   useEffect(() => {
-    if (!blocked || maintenanceOpen(pathname) || pathname === "/login") return;
+    if (!blockedBy || maintenanceOpen(pathname) || pathname === "/login")
+      return;
     writeSession(
       MAINTENANCE_RETURN_KEY,
       window.location.pathname + window.location.search + window.location.hash,
     );
-    window.location.replace(MAINTENANCE_PATH);
-  }, [blocked, pathname]);
+    window.location.replace(blockedBy);
+  }, [blockedBy, pathname]);
+
+  const mustChangePassword = Boolean(status?.must_change_password);
+  useEffect(() => {
+    if (!mustChangePassword || blockedBy) return;
+    if (pathname.startsWith("/auth/") || pathname === "/login") return;
+    window.location.replace(CHANGE_PASSWORD_PATH);
+  }, [mustChangePassword, blockedBy, pathname]);
 
   return (
     <AppStatusContext.Provider value={status}>

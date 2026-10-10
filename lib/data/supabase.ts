@@ -91,8 +91,10 @@ import type {
 } from "./types";
 import {
   isMaintenanceError,
+  isSuspendedError,
   MAINTENANCE_EVENT,
   MAINTENANCE_TITLE,
+  SUSPENDED_TITLE,
 } from "@/lib/dev/maintenance";
 
 type TableKey = keyof Rows;
@@ -325,6 +327,12 @@ export function toDataError(
       window.dispatchEvent(new Event(MAINTENANCE_EVENT));
     return new DataError(MAINTENANCE_TITLE);
   }
+  // Учреждение приостановлено (check_request): AppStatus уведёт на заглушку
+  if (isSuspendedError(err)) {
+    if (typeof window !== "undefined")
+      window.dispatchEvent(new Event(MAINTENANCE_EVENT));
+    return new DataError(SUSPENDED_TITLE);
+  }
   if (code === "23505") return new DataError("Такая запись уже существует");
   if (code === "23503")
     return new DataError("Запись связана с другими данными");
@@ -488,10 +496,11 @@ export function createSupabaseData(
       role: SessionUser["role"];
       full_name: string;
       email: string | null;
+      institution_id: string | null;
     } | null>(
       client
         .from("profiles")
-        .select("role, full_name, email")
+        .select("role, full_name, email, institution_id")
         .eq("id", id)
         .maybeSingle(),
     );
@@ -508,6 +517,7 @@ export function createSupabaseData(
       email: profile?.email ?? data.claims.email ?? "",
       name: profile?.full_name ?? "",
       role: profile?.role ?? "student",
+      institutionId: profile?.institution_id ?? null,
       teacherId: teacher?.id ?? null,
       studentId: student?.id ?? null,
     };
@@ -1610,7 +1620,11 @@ export function createSupabaseData(
       let path: string | null = null;
       if (file) {
         checkLogo(file);
-        path = `logo/${crypto.randomUUID()}${fileExtension(file.name)}`;
+        // Папка учреждения: branding/{institution_id}/logo/…
+        const institution = requireUser().institutionId;
+        if (!institution)
+          throw new DataError("Учётная запись не привязана к учреждению");
+        path = `${institution}/logo/${crypto.randomUUID()}${fileExtension(file.name)}`;
         const { error } = await client()
           .storage.from(BRANDING_BUCKET)
           .upload(path, file, { contentType: file.type });
@@ -1894,7 +1908,12 @@ export function createSupabaseData(
     ) {
       const teacherId = requireTeacher();
       const id = crypto.randomUUID();
-      const path = materialPath(teacherId, id, file.name);
+      const path = materialPath(
+        requireUser().institutionId,
+        teacherId,
+        id,
+        file.name,
+      );
       await uploadFile("material", path, file, onProgress);
       let row: MaterialRow;
       try {

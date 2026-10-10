@@ -341,7 +341,7 @@ async function main() {
   const teacherUid = "00000000-0000-0000-0000-000000000001";
   await pg.exec(`
   insert into auth.users (id, email) values ('${teacherUid}', 'b.sarsenbaev@blk.edu');
-  update public.profiles set role = 'teacher' where id = '${teacherUid}';
+  update public.profiles set role = 'teacher', institution_id = '${FIRST_INSTITUTION}' where id = '${teacherUid}';
   update public.teachers set profile_id = '${teacherUid}' where id = 'T-001';
   select set_config('request.jwt.claim.sub', '${teacherUid}', false);
   set role authenticated;
@@ -893,14 +893,14 @@ async function main() {
     `своя ${uploadOwn}, чужая запрещена ${uploadForeign}, другая группа запрещена ${uploadOtherGroup}, преподаватель ${beforeSubmission}→${afterSubmission}`,
   );
 
-  const materialPath = "T-001/lecture.pdf";
+  const materialPath = `${FIRST_INSTITUTION}/T-001/lecture.pdf`;
   const materialOwn = !(await denied(
     teacherUid,
     `insert into storage.objects (bucket_id, name) values ('materials', '${materialPath}')`,
   ));
   const materialForeign = await denied(
     teacherUid,
-    `insert into storage.objects (bucket_id, name) values ('materials', 'T-002/x.pdf')`,
+    `insert into storage.objects (bucket_id, name) values ('materials', '${FIRST_INSTITUTION}/T-002/x.pdf')`,
   );
   const studentSees = async () =>
     (
@@ -1163,8 +1163,15 @@ async function main() {
   for (const input of cases) {
     const dbText = (
       await pg.query<{ c: string }>(
-        "select c from public.lesson_conflicts($1, $2, $3, $4, $5) as c",
-        [input.day, input.slot, input.group, input.teacherId, input.roomId],
+        "select c from public.lesson_conflicts($1, $2, $3, $4, $5, $6) as c",
+        [
+          FIRST_INSTITUTION,
+          input.day,
+          input.slot,
+          input.group,
+          input.teacherId,
+          input.roomId,
+        ],
       )
     ).rows
       .map((r) => r.c)
@@ -2090,7 +2097,7 @@ async function main() {
           set slots = jsonb_set(slots, '{0}', '{"start": "08:00", "end": "09:20"}')`,
     );
     const shifted = await one<{ start: string; ends: string }>(
-      "select public.slot_start(0::smallint)::text as start, public.lesson_ends_at('2026-10-05', 0::smallint)::text as ends",
+      `select public.slot_start('${FIRST_INSTITUTION}', 0::smallint)::text as start, public.lesson_ends_at('${FIRST_INSTITUTION}', '2026-10-05', 0::smallint)::text as ends`,
     );
     const lessonSlotError = await settingsError(
       adminUid,

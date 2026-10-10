@@ -1815,7 +1815,7 @@ export function createDataApi(store: DataStore): DataApi {
         );
       await simulateUpload(onProgress);
       const id = crypto.randomUUID();
-      const storagePath = materialPath(CURRENT_TEACHER_ID, id, file.name);
+      const storagePath = materialPath(null, CURRENT_TEACHER_ID, id, file.name);
       localFiles.set(storagePath, URL.createObjectURL(file));
       const material: Material = {
         id,

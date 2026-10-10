@@ -102,6 +102,7 @@ export async function POST(request: Request) {
   const startedAt = Date.now();
   const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
     logAiUsage({
+      institutionId: auth.institutionId,
       role: auth.role,
       feature: "generate-test",
       status,

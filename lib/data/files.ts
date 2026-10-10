@@ -8,9 +8,17 @@ export function fileExtension(name: string) {
 /**
  * Ключи Storage не допускают кириллицу, поэтому объект называется по id,
  * а исходное имя хранится в таблице (materials.name, submissions.file_name).
+ * Материал — в папке учреждения и преподавателя: {institution_id}/{teacher_id}/…
+ * (коды преподавателей в разных учреждениях совпадают). Без учреждения (демо) —
+ * {teacher_id}/…, как до мультиарендности.
  */
-export const materialPath = (teacherId: string, id: string, name: string) =>
-  `${teacherId}/${id}${fileExtension(name)}`;
+export const materialPath = (
+  institutionId: string | null,
+  teacherId: string,
+  id: string,
+  name: string,
+) =>
+  `${institutionId ? `${institutionId}/` : ""}${teacherId}/${id}${fileExtension(name)}`;
 
 export const submissionPath = (
   assignmentId: string,
