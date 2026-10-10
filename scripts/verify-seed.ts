@@ -1806,7 +1806,7 @@ async function main() {
       teacherUid,
       `insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
        values ('ST-24002', '${own}', 1, 81, null, null, '${teacherUid}')
-       on conflict (student_id, subject_id, semester)
+       on conflict (institution_id, student_id, subject_id, semester)
        do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam`,
     );
     const row = await one<GradeRow & { final: number | null }>(

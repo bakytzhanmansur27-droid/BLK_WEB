@@ -1674,7 +1674,7 @@ export function createSupabaseData(
                 exam: g.exam,
                 updated_by: user.id,
               })),
-              { onConflict: "student_id,subject_id,semester" },
+              { onConflict: "institution_id,student_id,subject_id,semester" },
             ),
           { "42501": "Оценки ставит преподаватель этой дисциплины у группы" },
         );

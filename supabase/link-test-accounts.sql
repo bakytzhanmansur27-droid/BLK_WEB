@@ -8,6 +8,7 @@
 --   d.seitkazy@blk.edu     — студент ST-24002 (Данияр Сейтказы)
 -- Затем выполните этот файл целиком в SQL Editor. Повторный запуск безопасен.
 -- Кого нет в auth.users — пропускается с NOTICE.
+-- Записи и аккаунты — учреждения №1 (миграция 20261025120000_institutions).
 -- =============================================================================
 
 do $$
@@ -20,6 +21,7 @@ declare
   v_account jsonb;
   v_user_id uuid;
   v_name text;
+  v_inst constant uuid := '00000000-0000-4000-8000-000000000001';
 begin
   for v_account in select * from jsonb_array_elements(v_accounts) loop
     select id into v_user_id from auth.users
@@ -34,27 +36,29 @@ begin
     where id = v_user_id and email_confirmed_at is null;
 
     -- Профиль создаёт триггер при регистрации; на всякий случай — здесь
-    insert into public.profiles (id, email)
-    values (v_user_id, v_account ->> 'email')
+    insert into public.profiles (id, email, institution_id)
+    values (v_user_id, v_account ->> 'email', v_inst)
     on conflict (id) do nothing;
 
     -- Аккаунт привязан ровно к одной записи
     update public.teachers set profile_id = null
-    where profile_id = v_user_id and id is distinct from v_account ->> 'teacher_id';
+    where profile_id = v_user_id
+      and (institution_id <> v_inst or id is distinct from v_account ->> 'teacher_id');
     update public.students set profile_id = null
-    where profile_id = v_user_id and id is distinct from v_account ->> 'student_id';
+    where profile_id = v_user_id
+      and (institution_id <> v_inst or id is distinct from v_account ->> 'student_id');
 
     v_name := null;
     if v_account ? 'teacher_id' then
       update public.teachers set profile_id = v_user_id
-      where id = v_account ->> 'teacher_id'
+      where institution_id = v_inst and id = v_account ->> 'teacher_id'
       returning full_name into v_name;
       if v_name is null then
         raise exception 'Нет преподавателя % — сначала примените seed', v_account ->> 'teacher_id';
       end if;
     elsif v_account ? 'student_id' then
       update public.students set profile_id = v_user_id
-      where id = v_account ->> 'student_id'
+      where institution_id = v_inst and id = v_account ->> 'student_id'
       returning full_name into v_name;
       if v_name is null then
         raise exception 'Нет студента % — сначала примените seed', v_account ->> 'student_id';
@@ -64,6 +68,7 @@ begin
     -- В SQL Editor auth.uid() пустой — protect_profile_role роль менять разрешает
     update public.profiles
        set role = (v_account ->> 'role')::public.user_role,
+           institution_id = v_inst,
            full_name = coalesce(v_name, nullif(full_name, ''), 'Администратор')
      where id = v_user_id;
   end loop;

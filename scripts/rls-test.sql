@@ -658,7 +658,7 @@ begin
     v := pg_temp.val(tea, format(
       'insert into public.grades (student_id, subject_id, semester, rk1, updated_by)
        values (%L, %L, 1, 50, gen_random_uuid())
-       on conflict (student_id, subject_id, semester) do update
+       on conflict (institution_id, student_id, subject_id, semester) do update
          set rk1 = 50, updated_by = gen_random_uuid()
        returning (updated_by = auth.uid())::text',
       v_t_student, v_t_lesson.subject_id));
@@ -672,7 +672,7 @@ begin
       perform set_config('blk.recalc', 'on', true);
       insert into public.grades (student_id, subject_id, semester, rk1)
       values (v_t_student, v_t_lesson.subject_id, 1, 51)
-      on conflict (student_id, subject_id, semester) do update set rk1 = 51
+      on conflict (institution_id, student_id, subject_id, semester) do update set rk1 = 51
       returning id into v_gid;
       reset role;
       select count(*) into v_n from public.audit_log
@@ -766,7 +766,7 @@ begin
       'update public.student_private set iin = %L where student_id = %L', '990101300025', v_sid));
     p_tea_write := pg_temp.run(tea, format(
       'insert into public.student_private (student_id, iin) values (%L, %L)
-       on conflict (student_id) do update set iin = excluded.iin', v_t_student, '990101300033'));
+       on conflict (institution_id, student_id) do update set iin = excluded.iin', v_t_student, '990101300033'));
     p_tea_phone_write := pg_temp.run(tea, format(
       'update public.teacher_private set phone = %L where teacher_id = %L', '+7 700 111 11 11', v_tid));
     p_adm_write := pg_temp.run(adm, format(
