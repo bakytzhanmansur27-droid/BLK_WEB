@@ -4,6 +4,7 @@ import {
   Bell,
   CheckCheck,
   ChevronLeft,
+  LifeBuoy,
   Megaphone,
   Settings,
 } from "lucide-react";
@@ -11,10 +12,12 @@ import { useEffect, useRef, useState } from "react";
 import { MyProfileProvider } from "@/components/student-mobile/my-profile";
 import { useNow } from "@/components/ui/use-now";
 import {
+  opensInPlace,
   STUDENT_NOTIFY_KINDS,
   TEACHER_NOTIFY_KINDS,
   type InboxItem,
 } from "@/lib/data";
+import { ReportProblemModal } from "@/components/support/report-problem";
 import { AnnouncementModal } from "./announcement-modal";
 import { InboxList } from "./inbox-list";
 import { NotifySwitches } from "./notify-switches";
@@ -41,6 +44,7 @@ export function NotificationBell({
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"list" | "settings">("list");
   const [composing, setComposing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -61,14 +65,14 @@ export function NotificationBell({
 
   function openItem(item: InboxItem) {
     if (!item.readAt) markRead([item.id]);
-    if (item.kind === "announcement") return; // раскрывается в списке
+    if (opensInPlace(item.kind)) return; // раскрывается в списке
     setOpen(false);
     onOpen(item);
   }
 
-  // Клик по push: объявление — раскрыть панель, остальное — в раздел
+  // Клик по push: объявление и ответ поддержки — раскрыть панель, остальное — в раздел
   useInboxLink(items, (item) => {
-    if (item.kind !== "announcement") return openItem(item);
+    if (!opensInPlace(item.kind)) return openItem(item);
     if (!item.readAt) markRead([item.id]);
     setView("list");
     setOpen(true);
@@ -159,6 +163,22 @@ export function NotificationBell({
             )}
           </div>
 
+          {view === "settings" && (
+            <div className="border-t border-blk-border p-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setReporting(true);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#17171b] hover:text-blk-accent"
+              >
+                <LifeBuoy className="size-4" />
+                Сообщить о проблеме
+              </button>
+            </div>
+          )}
+
           {role === "teacher" && view === "list" && (
             <div className="border-t border-blk-border p-2">
               <button
@@ -178,6 +198,7 @@ export function NotificationBell({
       )}
 
       {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
+      {reporting && <ReportProblemModal onClose={() => setReporting(false)} />}
     </div>
   );
 }

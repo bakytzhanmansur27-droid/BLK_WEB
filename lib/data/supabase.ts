@@ -85,9 +85,15 @@ import type {
   RoomInput,
   Student,
   StudentInput,
+  SupportTicket,
   Teacher,
   TeacherInput,
 } from "./types";
+import {
+  isMaintenanceError,
+  MAINTENANCE_EVENT,
+  MAINTENANCE_TITLE,
+} from "@/lib/dev/maintenance";
 
 type TableKey = keyof Rows;
 type Order = [column: string, ascending: boolean][];
@@ -313,6 +319,12 @@ export function toDataError(
   const code = err.code ?? "";
   const message = err.message ?? "";
   if (overrides[code]) return new DataError(overrides[code]);
+  // Режим обслуживания (check_request): страницу перезагрузит AppStatus
+  if (isMaintenanceError(err)) {
+    if (typeof window !== "undefined")
+      window.dispatchEvent(new Event(MAINTENANCE_EVENT));
+    return new DataError(MAINTENANCE_TITLE);
+  }
   if (code === "23505") return new DataError("Такая запись уже существует");
   if (code === "23503")
     return new DataError("Запись связана с другими данными");
@@ -1827,6 +1839,52 @@ export function createSupabaseData(
       await run(
         client().from("push_subscriptions").delete().eq("endpoint", endpoint),
       );
+    },
+
+    // ---------- Поддержка
+    async createSupportTicket(input) {
+      requireUser();
+      await run(
+        client().rpc("create_support_ticket", {
+          p_message: input.message,
+          p_page: input.page,
+          p_user_agent: input.userAgent,
+          p_app_version: input.appVersion,
+        }),
+      );
+    },
+
+    async getMySupportTickets() {
+      const user = requireUser();
+      const rows = await run<
+        {
+          id: string;
+          created_at: string;
+          message: string;
+          page: string;
+          status: SupportTicket["status"];
+          dev_reply: string | null;
+          replied_at: string | null;
+        }[]
+      >(
+        client()
+          .from("support_tickets")
+          .select(
+            "id, created_at, message, page, status, dev_reply, replied_at",
+          )
+          .eq("profile_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(50),
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        createdAt: r.created_at,
+        message: r.message,
+        page: r.page,
+        status: r.status,
+        devReply: r.dev_reply,
+        repliedAt: r.replied_at,
+      }));
     },
 
     // ---------- Материалы и задания

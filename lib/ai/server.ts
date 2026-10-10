@@ -214,6 +214,27 @@ const TEST_CALL: GeminiCall = {
 };
 
 /**
+ * Что было с вызовом — для журнала ai_usage (lib/ai/usage.ts): модель,
+ * которая ответила последней, была ли запасная, HTTP-статус, длины текстов.
+ * requestGemini заполняет его по ходу, поэтому он полон и при ошибке.
+ */
+export type GeminiTrace = {
+  model: string | null;
+  fallbackUsed: boolean;
+  httpStatus: number | null;
+  inputChars: number;
+  outputChars: number;
+};
+
+export const newTrace = (): GeminiTrace => ({
+  model: null,
+  fallbackUsed: false,
+  httpStatus: null,
+  inputChars: 0,
+  outputChars: 0,
+});
+
+/**
  * Текст ответа модели. primary — с одним повтором при 500/503, если в её
  * бюджете (primaryBudgetMs) осталось ≥ retryMinLeftMs; если и он 500/503 или
  * не успел — один раз secondary (если она другая). Всё — в timeoutMs.
@@ -224,7 +245,9 @@ export async function requestGemini(
   primary: string,
   secondary: string,
   call: GeminiCall,
+  trace: GeminiTrace = newTrace(),
 ): Promise<{ text: string; finishReason?: string }> {
+  trace.inputChars = text.length;
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: call.system }] },
     contents: [{ role: "user", parts: [{ text }] }],
@@ -232,8 +255,9 @@ export async function requestGemini(
       ? { responseMimeType: "application/json", responseSchema: call.schema }
       : {},
   });
-  const post = (model: string, deadline: number) =>
-    fetch(`${ENDPOINT}/${model}:generateContent`, {
+  const post = (model: string, deadline: number) => {
+    trace.model = model;
+    return fetch(`${ENDPOINT}/${model}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -243,7 +267,11 @@ export async function requestGemini(
       body,
       signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
       cache: "no-store",
+    }).then((res) => {
+      trace.httpStatus = res.status;
+      return res;
     });
+  };
 
   const end = Date.now() + call.timeoutMs;
   const fallback = secondary !== primary ? secondary : null;
@@ -268,6 +296,7 @@ export async function requestGemini(
     );
     await res?.body?.cancel();
     model = fallback;
+    trace.fallbackUsed = true;
     try {
       res = await post(fallback, end);
     } catch (e) {
@@ -319,13 +348,46 @@ export async function requestGemini(
       "blocked",
     );
   }
-  return {
-    text: (candidate?.content?.parts ?? [])
-      .filter((p) => !p.thought && p.text)
-      .map((p) => p.text)
-      .join(""),
-    finishReason: candidate?.finishReason,
-  };
+  const answer = (candidate?.content?.parts ?? [])
+    .filter((p) => !p.thought && p.text)
+    .map((p) => p.text)
+    .join("");
+  trace.outputChars = answer.length;
+  return { text: answer, finishReason: candidate?.finishReason };
+}
+
+/**
+ * Проверка доступности модели для панели разработчика (только по кнопке):
+ * один короткий generateContent без повторов и запасной. Ключ — в заголовке.
+ */
+export async function pingGemini(model: string, apiKey: string) {
+  const started = Date.now();
+  try {
+    const res = await fetch(`${ENDPOINT}/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "ping" }] }],
+        generationConfig: { maxOutputTokens: 1 },
+      }),
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+    await res.body?.cancel();
+    return {
+      model,
+      ok: res.ok,
+      status: res.status,
+      latencyMs: Date.now() - started,
+    };
+  } catch (e) {
+    return {
+      model,
+      ok: false,
+      status: isTimeout(e) ? ("timeout" as const) : ("network" as const),
+      latencyMs: Date.now() - started,
+    };
+  }
 }
 
 /** Вопросы теста: JSON по RESPONSE_SCHEMA. */
@@ -334,8 +396,16 @@ async function callGemini(
   apiKey: string,
   primary: string,
   secondary: string,
+  trace?: GeminiTrace,
 ): Promise<unknown> {
-  const res = await requestGemini(text, apiKey, primary, secondary, TEST_CALL);
+  const res = await requestGemini(
+    text,
+    apiKey,
+    primary,
+    secondary,
+    TEST_CALL,
+    trace,
+  );
   try {
     return JSON.parse(res.text);
   } catch {
@@ -420,6 +490,7 @@ const spare = (count: number) => Math.min(count + 3, Math.ceil(count * 1.2));
 export async function generateWithGemini(
   input: GenerateTestInput,
   apiKey: string,
+  trace?: GeminiTrace,
 ): Promise<GenerateTestResult> {
   const ask = spare(input.count);
   const level = DIFFICULTIES.find((d) => d.id === input.difficulty)!.label;
@@ -431,6 +502,7 @@ export async function generateWithGemini(
     apiKey,
     geminiModel(),
     geminiFallbackModel(),
+    trace,
   );
   const questions = cleanQuestions(raw).slice(0, input.count);
   if (!questions.length)
@@ -455,6 +527,7 @@ export async function regenerateWithGemini(
   input: GenerateTestInput,
   current: string[],
   apiKey: string,
+  trace?: GeminiTrace,
 ): Promise<GeneratedQuestion> {
   const list = current.map((t, i) => `${i + 1}. ${t}`).join("\n");
   const raw = await callGemini(
@@ -469,6 +542,7 @@ ${list.replace(/<\/?existing>/gi, " ")}
     // Один вопрос — сразу быстрая модель; основная — если та перегружена
     geminiFallbackModel(),
     geminiModel(),
+    trace,
   );
   const [question] = cleanQuestions(raw, current);
   if (!question)

@@ -101,6 +101,8 @@ import type {
   TestInput,
   TestResult,
   TestReviewQuestion,
+  SupportTicket,
+  SupportTicketInput,
 } from "./types";
 
 export type MaterialInput = {
@@ -125,6 +127,10 @@ export type AttendanceEntry = {
 /** Почему push недоступен без базы. */
 export const PUSH_DEMO_ERROR =
   "Push работает только с подключённой базой — в демо-режиме уведомления видны в колокольчике";
+
+/** Почему обращения недоступны без базы. */
+export const SUPPORT_DEMO_ERROR =
+  "В демо-режиме обращения не отправляются — подключите Supabase или напишите на почту поддержки";
 
 /** Подписка браузера на Web Push (PushSubscription.toJSON()). */
 export type PushSubscriptionInput = {
@@ -300,6 +306,12 @@ export type DataApi = {
   savePushSubscription: (input: PushSubscriptionInput) => Promise<void>;
   /** Удалить подписку этого браузера (свою). */
   deletePushSubscription: (endpoint: string) => Promise<void>;
+
+  // Поддержка (support_tickets, миграция 20261022120000_dev_panel). Только с Supabase.
+  /** «Сообщить о проблеме»: не чаще 5 в час. */
+  createSupportTicket: (input: SupportTicketInput) => Promise<void>;
+  /** Свои обращения с ответами разработчика, новые сверху. */
+  getMySupportTickets: () => Promise<SupportTicket[]>;
 
   // Материалы и задания (файлы — в Storage)
   uploadMaterial: (
@@ -1782,6 +1794,14 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async deletePushSubscription() {},
+
+    async createSupportTicket() {
+      throw new DataError(SUPPORT_DEMO_ERROR);
+    },
+
+    async getMySupportTickets() {
+      return [];
+    },
 
     async uploadMaterial(
       { file, category, group, assignmentId = null },

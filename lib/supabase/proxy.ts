@@ -1,7 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, requireSupabaseEnv } from "./env";
 import { ATTEND_CLAIM_COOKIE } from "@/lib/data/attendance";
+import {
+  isDevPath,
+  MAINTENANCE_PATH,
+  MAINTENANCE_TITLE,
+  maintenanceOpen,
+} from "@/lib/dev/maintenance";
+import type { AppStatus } from "@/lib/dev/types";
 import { isPhoneUserAgent, loginHref, safeNext, signedInHome } from "./home";
 
 /**
@@ -9,6 +17,10 @@ import { isPhoneUserAgent, loginHref, safeNext, signedInHome } from "./home";
  * Вошедший пользователь на /login уходит в свой кабинет (или на ?next=),
  * невошедший на /m/attend — на вход с возвратом. Доступ к разделам
  * проверяет RoleGate на клиенте (и RLS в базе).
+ *
+ * Режим обслуживания (app_status()): вошедшим, кроме разработчика, вместо
+ * страницы — /maintenance (адрес не меняется), /api/* — 503. Вход остаётся
+ * открытым, чтобы разработчик мог войти. /dev — только разработчику.
  */
 export async function updateSession(request: NextRequest) {
   if (!isSupabaseConfigured) return NextResponse.next({ request });
@@ -68,6 +80,46 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   }
 
+  const uid = data?.claims.sub;
+  if (uid) {
+    const status = await appStatus(supabase, uid);
+    if (
+      status?.maintenance &&
+      !status.developer &&
+      !maintenanceOpen(pathname)
+    ) {
+      if (pathname.startsWith("/api/"))
+        return withCookies(
+          NextResponse.json(
+            { error: MAINTENANCE_TITLE, code: "maintenance" },
+            { status: 503, headers: { "Retry-After": "300" } },
+          ),
+        );
+      return withCookies(
+        NextResponse.rewrite(new URL(MAINTENANCE_PATH, request.url), {
+          request,
+        }),
+      );
+    }
+    if (isDevPath(pathname) && !status?.developer) {
+      if (pathname.startsWith("/api/"))
+        return withCookies(
+          NextResponse.json({ error: "Нет доступа" }, { status: 403 }),
+        );
+      const home = await signedInHome(
+        supabase,
+        isPhoneUserAgent(request.headers.get("user-agent")),
+      );
+      return withCookies(
+        NextResponse.redirect(new URL(home ?? "/login", request.url)),
+      );
+    }
+  } else if (isDevPath(pathname) && !pathname.startsWith("/api/")) {
+    return withCookies(
+      NextResponse.redirect(new URL(loginHref(pathname), request.url)),
+    );
+  }
+
   if (pathname === "/login") {
     const home = await signedInHome(
       supabase,
@@ -90,6 +142,26 @@ export async function updateSession(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;
   }
+}
+
+/** app_status() вошедшего — на STATUS_TTL_MS в памяти инстанса (proxy идёт на каждый запрос). */
+const STATUS_TTL_MS = 15_000;
+const STATUS_CACHE_MAX = 2_000;
+const statusCache = new Map<string, { at: number; status: AppStatus | null }>();
+
+async function appStatus(
+  supabase: SupabaseClient,
+  uid: string,
+): Promise<AppStatus | null> {
+  const now = Date.now();
+  const hit = statusCache.get(uid);
+  if (hit && now - hit.at < STATUS_TTL_MS) return hit.status;
+  const { data, error } = await supabase.rpc("app_status");
+  // Нет ответа базы — не блокируем: RoleGate покажет ошибку загрузки
+  const status = error ? null : (data as AppStatus | null);
+  if (statusCache.size >= STATUS_CACHE_MAX) statusCache.clear();
+  statusCache.set(uid, { at: now, status });
+  return status;
 }
 
 /** Куки сессии @supabase/ssr: sb-<проект>-auth-token и его части .0, .1… */

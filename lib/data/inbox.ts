@@ -41,7 +41,15 @@ export const NOTIFY_SETTING_OF: Record<InboxKind, NotifyKind | null> = {
   deadline: "deadlines",
   submission_new: "submissions",
   announcement: null,
+  support: null,
 };
+
+/**
+ * Раскрывается прямо в ленте (без перехода в раздел): объявления и ответы
+ * поддержки — весь текст в самом уведомлении.
+ */
+export const opensInPlace = (kind: InboxKind) =>
+  kind === "announcement" || kind === "support";
 
 /** Чья лента в демо-режиме. */
 export const studentOwner = (id: string) => `student:${id}`;

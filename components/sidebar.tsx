@@ -8,6 +8,7 @@ import {
   ChartNoAxesColumn,
   ChartNoAxesCombined,
   DoorOpen,
+  Gauge,
   GraduationCap,
   Layers,
   LogOut,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAppStatus } from "@/components/app-status";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -48,6 +50,7 @@ function isActive(pathname: string, href: string) {
 export function Sidebar() {
   const pathname = usePathname();
   const { signOut, pending } = useSignOut();
+  const developer = useAppStatus()?.developer ?? false;
 
   return (
     // На телефоне — узкая колонка из иконок (подписи — title и sr-only)
@@ -98,6 +101,20 @@ export function Sidebar() {
             </Link>
           );
         })}
+        {/* Только владельцу платформы (profiles.is_developer) */}
+        {developer && (
+          <Link
+            href="/dev"
+            title="Панель разработчика"
+            className={`${itemBase} ${itemIdle} mt-3 border-t border-blk-border pt-4 max-md:pt-3`}
+          >
+            <Gauge
+              className="size-[18px] shrink-0 text-blk-accent"
+              strokeWidth={2}
+            />
+            <span className="max-md:sr-only">Разработчик</span>
+          </Link>
+        )}
       </nav>
 
       <button

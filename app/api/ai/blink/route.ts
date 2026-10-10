@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { geminiApiKey, takeCooldown } from "@/lib/ai/server";
+import { geminiApiKey, newTrace, takeCooldown } from "@/lib/ai/server";
+import { aiUsageStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import {
   BLINK_MAX_QUESTION,
@@ -102,6 +103,10 @@ export async function POST(request: Request) {
     .maybeSingle();
   const settings = profile?.settings as { language?: unknown } | null;
 
+  const trace = newTrace();
+  const startedAt = Date.now();
+  const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
+    logAiUsage({ role: auth.role, feature: "blink", status, trace, startedAt });
   try {
     const text = await blinkWithGemini(
       {
@@ -114,9 +119,12 @@ export async function POST(request: Request) {
           .slice(0, BLINK_MAX_SUBJECTS),
       },
       apiKey,
+      trace,
     );
+    log("ok");
     return NextResponse.json<BlinkAiResponse>({ text });
   } catch (e) {
+    log(aiUsageStatus(e, trace));
     // Ключ задан, но Google не отвечает или отказал — «Сейчас не могу
     // ответить» (unavailable здесь означал бы локальный ответ вместо ИИ)
     if (e instanceof GenerateTestError)

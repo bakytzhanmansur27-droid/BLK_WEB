@@ -5,6 +5,7 @@ import {
   geminiModel,
   requestGemini,
   type GeminiCall,
+  type GeminiTrace,
 } from "@/lib/ai/server";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import type { LanguageSetting } from "@/lib/data/profile";
@@ -75,6 +76,7 @@ export function cleanAnswer(text: string): string {
 export async function blinkWithGemini(
   input: BlinkAiInput,
   apiKey: string,
+  trace?: GeminiTrace,
 ): Promise<string> {
   // Тег закрытия внутри вопроса не должен «выйти» из блока данных
   const question = input.question.replace(/<\/?question>/gi, " ");
@@ -93,6 +95,7 @@ ${question}
     geminiModel(),
     geminiFallbackModel(),
     BLINK_CALL,
+    trace,
   );
   const text = cleanAnswer(res.text);
   if (!text)

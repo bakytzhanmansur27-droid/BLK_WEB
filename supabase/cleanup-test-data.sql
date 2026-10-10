@@ -105,6 +105,11 @@ delete from public.dean_requests where id = 1052;
 -- Лента «Последние действия» (143 записи о тестовых действиях).
 -- delete from public.audit_log;
 
+-- Панель разработчика (20261022120000_dev_panel): тестовые обращения и
+-- журнал запросов к ИИ за время проверки.
+-- delete from public.support_tickets;
+-- delete from public.ai_usage;
+
 commit;
 
 -- =============================================================================

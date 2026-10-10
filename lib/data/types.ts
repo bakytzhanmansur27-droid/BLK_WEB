@@ -205,6 +205,7 @@ export const INBOX_KINDS = [
   "deadline",
   "submission_new",
   "announcement",
+  "support",
 ] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
 
@@ -216,7 +217,8 @@ export type InboxTarget =
   | "test-review"
   | "attendance"
   | "review"
-  | "announcement";
+  | "announcement"
+  | "support";
 
 /** Уведомление в личной ленте. Создаёт только база (триггеры, RPC). */
 export type InboxItem = {
@@ -233,6 +235,8 @@ export type InboxItem = {
     date?: string;
     /** Тип объявления */
     level?: NotificationType;
+    /** Обращение в поддержку (ответ разработчика) */
+    ticketId?: string;
   };
   /** Ключ повтора (once / merge), null — без него */
   key: string | null;
@@ -453,4 +457,28 @@ export type Database = {
   testKeys: TestKey[];
   testResults: TestResult[];
   deanRequests: DeanRequest[];
+};
+
+// ─── Обращения в поддержку (support_tickets) ────────────────────────────────
+
+export type SupportTicketStatus = "new" | "in_progress" | "done";
+
+/** Своё обращение («Мои обращения»): видно только автору и разработчику. */
+export type SupportTicket = {
+  id: string;
+  createdAt: string;
+  message: string;
+  page: string;
+  status: SupportTicketStatus;
+  /** Ответ разработчика */
+  devReply: string | null;
+  repliedAt: string | null;
+};
+
+/** «Сообщить о проблеме»: текст + что подставляется само. */
+export type SupportTicketInput = {
+  message: string;
+  page: string;
+  userAgent: string;
+  appVersion: string;
 };

@@ -1,0 +1,68 @@
+import "server-only";
+
+import { after } from "next/server";
+import type { Role } from "@/lib/supabase/home";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import type { GeminiTrace } from "./server";
+import { GenerateTestError } from "./test-generator";
+
+export type AiFeature = "blink" | "generate-test";
+
+/** Итог вызова — колонка ai_usage.status (check в миграции 20261022120000_dev_panel). */
+export type AiUsageStatus =
+  | "ok"
+  | "overloaded"
+  | "limit"
+  | "network"
+  | "unavailable"
+  | "blocked"
+  | "bad_response";
+
+/** Статус по ошибке вызова: 500/503 от Google — overloaded (в панели — «503»). */
+export function aiUsageStatus(e: unknown, trace: GeminiTrace): AiUsageStatus {
+  if (trace.httpStatus === 500 || trace.httpStatus === 503) return "overloaded";
+  if (!(e instanceof GenerateTestError)) return "network";
+  switch (e.code) {
+    case "limit":
+    case "unavailable":
+    case "blocked":
+    case "bad_response":
+      return e.code;
+    default:
+      return "network";
+  }
+}
+
+/**
+ * Строка в ai_usage — после ответа (after), секретным ключом: клиенту таблица
+ * закрыта. Без пользователя и текстов: роль, функция, модель, статус,
+ * задержка и длины. Сбой записи не влияет на ответ.
+ */
+export function logAiUsage(entry: {
+  role: Role;
+  feature: AiFeature;
+  status: AiUsageStatus;
+  trace: GeminiTrace;
+  startedAt: number;
+}) {
+  if (!isSupabaseConfigured || !process.env.SUPABASE_SECRET_KEY) return;
+  const latency = Math.max(0, Date.now() - entry.startedAt);
+  after(async () => {
+    try {
+      const { error } = await createAdminClient().from("ai_usage").insert({
+        role: entry.role,
+        feature: entry.feature,
+        model: entry.trace.model,
+        fallback_used: entry.trace.fallbackUsed,
+        status: entry.status,
+        latency_ms: latency,
+        input_chars: entry.trace.inputChars,
+        output_chars: entry.trace.outputChars,
+      });
+      if (error) console.warn("[ai/usage]", error.message);
+    } catch (e) {
+      console.warn("[ai/usage]", (e as Error).message);
+    }
+  });
+}

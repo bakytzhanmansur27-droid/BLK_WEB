@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { fieldClass, primaryButtonClass } from "@/components/ui/modal";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { NotifySwitches } from "@/components/notifications-center/notify-switches";
+import { ReportProblemButton } from "@/components/support/report-problem";
 import {
   APP_VERSION,
   STUDENT_NOTIFY_KINDS,
@@ -214,6 +215,7 @@ export function SettingsScreen({
           <span className="text-blk-muted">Версия</span>
           <span className="tabular-nums">{APP_VERSION}</span>
         </div>
+        <ReportProblemButton className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm" />
         <a
           href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Blvck.App: вопрос")}`}
           className="flex items-center justify-between px-4 py-3 text-sm"

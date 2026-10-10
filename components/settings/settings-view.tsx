@@ -33,6 +33,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
+import { ReportProblemButton } from "@/components/support/report-problem";
 
 type Settings = {
   profile: { name: string; email: string; role: string };
@@ -794,6 +795,13 @@ export function SettingsView() {
               </Card>
             </>
           )}
+
+          <Card
+            title="Поддержка"
+            description="Ошибка или вопрос по платформе — ответ придёт в «Мои обращения»"
+          >
+            <ReportProblemButton />
+          </Card>
         </div>
       </div>
     </main>

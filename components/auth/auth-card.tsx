@@ -33,7 +33,9 @@ import {
   weekdayIndex,
   type Database,
 } from "@/lib/data";
+import { fetchAppStatus } from "@/components/app-status";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { MAINTENANCE_PATH } from "@/lib/dev/maintenance";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
 import {
@@ -329,6 +331,14 @@ export function AuthCard() {
         toast.error("Не удалось войти", {
           description: error?.message ?? "Попробуйте ещё раз",
         });
+      return;
+    }
+
+    // Технические работы: войти может только разработчик, остальным — заглушка
+    // (сессия остаётся — после работ кабинет откроется сам)
+    const status = await fetchAppStatus().catch(() => null);
+    if (status?.maintenance && !status.developer) {
+      window.location.replace(MAINTENANCE_PATH);
       return;
     }
 

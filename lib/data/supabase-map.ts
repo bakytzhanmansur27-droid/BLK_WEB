@@ -234,6 +234,7 @@ export type InboxRow = {
     lesson_id?: string;
     date?: string;
     level?: keyof typeof NOTIFICATION_TYPE_FROM_DB;
+    ticket_id?: string;
   };
   key: string | null;
   notification_id: string | null;
@@ -642,6 +643,7 @@ export function mapInbox(r: InboxRow): InboxItem {
   if (r.ref.lesson_id) ref.lessonId = r.ref.lesson_id;
   if (r.ref.date) ref.date = r.ref.date;
   if (r.ref.level) ref.level = NOTIFICATION_TYPE_FROM_DB[r.ref.level];
+  if (r.ref.ticket_id) ref.ticketId = r.ref.ticket_id;
   return {
     id: r.id,
     kind: r.kind,

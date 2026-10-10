@@ -1,0 +1,160 @@
+"use client";
+
+import { Cpu, Sparkles } from "lucide-react";
+import { devApi } from "@/lib/dev/client";
+import { DailyBars, lastDays } from "./daily-bars";
+import {
+  Badge,
+  DevCard,
+  Empty,
+  formatInt,
+  formatMs,
+  QueryState,
+  ReloadButton,
+  Stat,
+  useDevQuery,
+} from "./ui";
+
+const FEATURE_LABEL: Record<string, string> = {
+  blink: "Blink",
+  "generate-test": "Создать с ИИ",
+};
+
+const percent = (part: number, total: number) =>
+  total ? `${Math.round((part / total) * 100)}%` : "—";
+
+/** Журнал ai_usage: без пользователей и текстов — объёмы, ошибки, задержка. */
+export function AiSection() {
+  const q = useDevQuery(devApi.ai);
+  const a = q.data;
+  if (!a)
+    return (
+      <QueryState loading={q.loading} error={q.error} onRetry={q.reload} />
+    );
+
+  const d = a.last24;
+  const series = (key: "requests" | "errors" | "overloaded" | "fallback") =>
+    a.days.map((day) => ({ date: day.date, value: day[key] }));
+  const sum = (key: "requests" | "errors") => lastDays(series(key), 14);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <DevCard
+        title="За последние 24 часа"
+        icon={Sparkles}
+        action={
+          <ReloadButton onClick={() => void q.reload()} loading={q.loading} />
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat
+            label="Запросов"
+            value={formatInt(d.requests)}
+            hint={`ввод ${formatInt(d.input_chars)} · ответ ${formatInt(d.output_chars)} симв.`}
+          />
+          <Stat
+            label="Ошибки"
+            value={formatInt(d.errors)}
+            tone={d.errors ? "bad" : "good"}
+            hint={`503 (перегрузка) ${d.overloaded} · лимит 429 ${d.limit}`}
+          />
+          <Stat
+            label="Доля запасной модели"
+            value={percent(d.fallback, d.requests)}
+            tone={
+              d.requests && d.fallback / d.requests > 0.2 ? "warn" : "default"
+            }
+            hint={`${formatInt(d.fallback)} из ${formatInt(d.requests)}`}
+          />
+          <Stat
+            label="Средняя задержка"
+            value={formatMs(d.latency_ms)}
+            hint={`95% быстрее ${formatMs(d.latency_p95_ms)}`}
+          />
+        </div>
+      </DevCard>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <DevCard title="По функциям · 24 ч" icon={Cpu}>
+          {a.features.length === 0 ? (
+            <Empty>Запросов к ИИ не было</Empty>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-blk-muted">
+                <tr>
+                  <th className="pb-2 font-normal">Функция</th>
+                  <th className="pb-2 text-right font-normal">Запросов</th>
+                  <th className="pb-2 text-right font-normal">Ошибок</th>
+                  <th className="pb-2 text-right font-normal">Задержка</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-blk-border tabular-nums">
+                {a.features.map((f) => (
+                  <tr key={f.feature}>
+                    <td className="py-2">
+                      {FEATURE_LABEL[f.feature] ?? f.feature}
+                    </td>
+                    <td className="py-2 text-right">{formatInt(f.requests)}</td>
+                    <td
+                      className={`py-2 text-right ${f.errors ? "text-[#ff8fae]" : ""}`}
+                    >
+                      {formatInt(f.errors)}
+                    </td>
+                    <td className="py-2 text-right">
+                      {formatMs(f.latency_ms)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </DevCard>
+        <DevCard title="Модели · 24 ч" icon={Cpu}>
+          {a.models.length === 0 ? (
+            <Empty>Запросов к ИИ не было</Empty>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {a.models.map((m) => (
+                <Badge key={m.model} tone="default">
+                  <span className="font-mono">{m.model}</span> ×{" "}
+                  {formatInt(m.requests)}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </DevCard>
+      </div>
+
+      <DevCard title="По дням · 14 дней" icon={Sparkles}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DailyBars
+            title="Запросы"
+            days={series("requests")}
+            summary={`всего ${formatInt(sum("requests"))}`}
+          />
+          <DailyBars
+            title="Ошибки"
+            days={series("errors")}
+            summary={`${percent(sum("errors"), sum("requests"))} запросов`}
+          />
+          <DailyBars
+            title="503 — перегрузка Google"
+            days={series("overloaded")}
+          />
+          <DailyBars
+            title="Ответила запасная модель"
+            days={series("fallback")}
+          />
+          <DailyBars
+            title="Средняя задержка"
+            days={a.days.map((day) => ({
+              date: day.date,
+              value: day.latency_ms,
+            }))}
+            format={(v) => formatMs(v)}
+          />
+        </div>
+      </DevCard>
+    </div>
+  );
+}

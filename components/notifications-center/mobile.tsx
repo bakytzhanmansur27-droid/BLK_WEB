@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, CheckCheck } from "lucide-react";
-import type { InboxItem } from "@/lib/data";
+import { opensInPlace, type InboxItem } from "@/lib/data";
 import { InboxList } from "./inbox-list";
 import { badgeLabel } from "./notification-bell";
 import type { Inbox } from "./use-inbox";
@@ -50,7 +50,7 @@ export function NotificationsScreen({
 }) {
   useInboxLink(inbox.items, (item) => {
     if (!item.readAt) inbox.markRead([item.id]);
-    if (item.kind === "announcement") onShow();
+    if (opensInPlace(item.kind)) onShow();
     else onOpen(item);
   });
 
@@ -73,7 +73,7 @@ export function NotificationsScreen({
           mobile
           onOpen={(item) => {
             if (!item.readAt) inbox.markRead([item.id]);
-            if (item.kind !== "announcement") onOpen(item);
+            if (!opensInPlace(item.kind)) onOpen(item);
           }}
         />
       </div>

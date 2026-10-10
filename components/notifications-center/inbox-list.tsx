@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Inbox,
   Info,
+  LifeBuoy,
   ListChecks,
   SearchCheck,
   Siren,
@@ -19,7 +20,12 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { formatSentAt } from "@/components/notifications/data";
-import { daysAgo, type InboxItem, type InboxKind } from "@/lib/data";
+import {
+  daysAgo,
+  opensInPlace,
+  type InboxItem,
+  type InboxKind,
+} from "@/lib/data";
 
 const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
   grade: GraduationCap,
@@ -31,6 +37,7 @@ const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
   absent: UserX,
   deadline: AlarmClock,
   submission_new: FileInput,
+  support: LifeBuoy,
 };
 
 const ACCENT_TILE = "bg-blk-accent/10 text-blk-accent";
@@ -56,7 +63,7 @@ function look(item: InboxItem): { icon: LucideIcon; tile: string } {
 
 /**
  * Лента: «Сегодня» / «Ранее», непрочитанные — с точкой. Клик по объявлению
- * раскрывает текст, по остальным — onOpen (переход в раздел).
+ * и ответу поддержки раскрывает текст, по остальным — onOpen (переход в раздел).
  */
 export function InboxList({
   items,
@@ -86,17 +93,17 @@ export function InboxList({
 
   function row(item: InboxItem) {
     const { icon: Icon, tile } = look(item);
-    const isAnnouncement = item.kind === "announcement";
+    const inPlace = opensInPlace(item.kind);
     const open = expanded === item.id;
     return (
       <li key={item.id}>
         <button
           type="button"
           onClick={() => {
-            if (isAnnouncement) setExpanded(open ? null : item.id);
+            if (inPlace) setExpanded(open ? null : item.id);
             onOpen(item);
           }}
-          aria-expanded={isAnnouncement ? open : undefined}
+          aria-expanded={inPlace ? open : undefined}
           className={`flex w-full gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[#17171b] ${
             item.readAt ? "" : "bg-blk-accent/[0.04]"
           }`}
@@ -131,7 +138,7 @@ export function InboxList({
               className={`mt-1 flex items-center gap-1 text-blk-muted ${small}`}
             >
               {formatSentAt(item.createdAt, now)}
-              {!isAnnouncement && <ChevronRight className="ml-auto size-3.5" />}
+              {!inPlace && <ChevronRight className="ml-auto size-3.5" />}
             </span>
           </span>
         </button>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AppStatusProvider } from "@/components/app-status";
 import { InstitutionSync } from "@/components/institution-sync";
 import { Toaster } from "@/components/toaster";
 import { BackForwardGuard } from "@/components/ui/back-forward-guard";
@@ -59,7 +60,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DataProvider source={isSupabaseConfigured ? "supabase" : "local"}>
           {/* Раньше children: настройки учреждения нужны им при рендере */}
           <InstitutionSync />
-          {children}
+          {/* Режим обслуживания, предупреждение о работах, флаг разработчика */}
+          <AppStatusProvider enabled={isSupabaseConfigured}>
+            {children}
+          </AppStatusProvider>
         </DataProvider>
         <Toaster />
         <BackForwardGuard />

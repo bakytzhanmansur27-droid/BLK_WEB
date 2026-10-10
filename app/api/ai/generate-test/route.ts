@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   generateWithGemini,
   geminiApiKey,
+  newTrace,
   regenerateWithGemini,
   takeCooldown,
 } from "@/lib/ai/server";
@@ -13,6 +14,7 @@ import {
   type AiGenerateRequest,
   type GenerateTestInput,
 } from "@/lib/ai/test-generator";
+import { aiUsageStatus, logAiUsage } from "@/lib/ai/usage";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 
@@ -96,17 +98,32 @@ export async function POST(request: Request) {
       wait,
     );
 
+  const trace = newTrace();
+  const startedAt = Date.now();
+  const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
+    logAiUsage({
+      role: auth.role,
+      feature: "generate-test",
+      status,
+      trace,
+      startedAt,
+    });
   try {
-    if (body.mode === "regenerate")
-      return NextResponse.json({
-        question: await regenerateWithGemini(
-          input,
-          current as string[],
-          apiKey,
-        ),
-      });
-    return NextResponse.json(await generateWithGemini(input, apiKey));
+    if (body.mode === "regenerate") {
+      const question = await regenerateWithGemini(
+        input,
+        current as string[],
+        apiKey,
+        trace,
+      );
+      log("ok");
+      return NextResponse.json({ question });
+    }
+    const result = await generateWithGemini(input, apiKey, trace);
+    log("ok");
+    return NextResponse.json(result);
   } catch (e) {
+    log(aiUsageStatus(e, trace));
     if (e instanceof GenerateTestError)
       return error(
         e.code === "limit" ? 429 : e.code === "unavailable" ? 503 : 502,
