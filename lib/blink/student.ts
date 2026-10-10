@@ -24,11 +24,13 @@ import {
   start,
   upcomingAnswer,
   dayAnswer,
+  asksForHelp,
   explains,
   GREETING_MAX_WORDS,
   words,
   type Words,
 } from "./shared";
+import { CONTINUE_TEST, TEST_HELP_TEXT } from "./ai";
 import type {
   BlinkAnswer,
   BlinkDeadline,
@@ -172,6 +174,12 @@ function gradesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
   };
 }
 
+/** Попытка теста начата, не сдана и время не вышло. */
+const testRunning = (ctx: Ctx) =>
+  !!ctx.test &&
+  ctx.test.score === null &&
+  (ctx.test.attempt?.minutesLeft ?? 0) > 0;
+
 function attendanceAnswer(ctx: Ctx, w: Words): BlinkAnswer {
   const asked = mentionedSubjects(w, ctx.results);
   const list = asked.length ? asked : ctx.results;
@@ -189,6 +197,14 @@ function testAnswer(ctx: Ctx): BlinkAnswer {
   const t = ctx.test;
   if (!t) return { text: "Активных тестов сейчас нет." };
   const name = `«${t.title}» (${t.subject})`;
+  if (t.score === null && t.attempt)
+    return {
+      text:
+        t.attempt.minutesLeft > 0
+          ? `Тест ${name} идёт · осталось ${t.attempt.minutesLeft} мин.`
+          : `Время теста ${name} вышло — открой его, и ответы сдадутся автоматически.`,
+      action: CONTINUE_TEST,
+    };
   if (t.score === null)
     return {
       text: `Открыт тест ${name}: ${t.minutes} мин. Начать можно на Главной.`,
@@ -232,6 +248,9 @@ function deadlinesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
 export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   const w = words(question);
 
+  // Тест идёт — ни подсказок, ни объяснений; данные — как обычно
+  if (testRunning(ctx) && (asksForHelp(w) || explains(w)))
+    return { text: TEST_HELP_TEXT, action: CONTINUE_TEST };
   // «Объясни», «как подготовиться» — к ИИ, даже с дисциплиной или «экзаменом»
   if (explains(w)) return UNKNOWN;
   if (has(w, STEMS.late)) return lateAnswer(ctx);

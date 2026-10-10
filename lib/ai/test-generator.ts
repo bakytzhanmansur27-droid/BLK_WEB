@@ -113,6 +113,61 @@ export const canFallbackToDemo = (e: unknown): e is GenerateTestError =>
     e.code,
   );
 
+/** Тема в названии теста — не длиннее (слов и символов). */
+const TITLE_TOPIC_WORDS = 6;
+const TITLE_TOPIC_CHARS = 80;
+
+/** «Тема:», «Лекция 3.», «1.», «§2» в начале строки — не часть темы. */
+const TOPIC_PREFIX =
+  /^(?:(?:тема|тақырып|topic)\s*[:.—-]\s*|(?:лекция|дәріс|занятие|сабақ|глава|раздел|lecture)\s*№?\s*\d+\s*[:.—-]?\s*|§\s*\d+[.:]?\s*|\d+(?:\.\d+)*[.)]\s+)/i;
+
+const cleanTopic = (line: string) =>
+  line
+    .replace(TOPIC_PREFIX, "")
+    .replace(/[\s.:;,—-]+$/, "")
+    .trim();
+
+/**
+ * Тема материала: строка «Тема: …», иначе первая строка-заголовок (короткая,
+ * без точки в конце), иначе первые слова текста. Пусто — темы нет.
+ */
+export function materialTopic(text: string): string {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter((l) => /\p{L}/u.test(l));
+  const head = lines.slice(0, 10);
+  const marked = head.find((l) => /^(тема|тақырып|topic)\s*[:.—-]/i.test(l));
+  const heading = head.find((l) => {
+    const t = cleanTopic(l);
+    return (
+      t.length >= 3 &&
+      t.length <= TITLE_TOPIC_CHARS &&
+      !/[.!?]$/.test(l) &&
+      /\p{L}{3}/u.test(t)
+    );
+  });
+  const topic = cleanTopic(marked ?? heading ?? "");
+  if (topic && topic.length <= TITLE_TOPIC_CHARS) return capitalize(topic);
+
+  const words = cleanTopic(lines.join(" ").split(/(?<=[.!?])\s/)[0] ?? "")
+    .split(" ")
+    .filter(Boolean);
+  if (!words.length) return "";
+  let out = words.slice(0, TITLE_TOPIC_WORDS).join(" ");
+  if (out.length > TITLE_TOPIC_CHARS)
+    out = out.slice(0, TITLE_TOPIC_CHARS).replace(/\s+\S*$/, "");
+  out = out.replace(/[\s.,:;—-]+$/, "");
+  return capitalize(words.length > TITLE_TOPIC_WORDS ? `${out}…` : out);
+}
+
+/** Название теста по умолчанию: «Дисциплина: тема материала». */
+export function defaultTestTitle(subject: string, sourceText: string): string {
+  const topic = materialTopic(sourceText);
+  const name = subject || "Тест";
+  return topic ? `${name}: ${topic}` : `${name}: тест`;
+}
+
 /** Проверка входа — одна и та же в браузере и в Route Handler. */
 export function generateTestInputError(
   input: GenerateTestInput,

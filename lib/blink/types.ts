@@ -51,6 +51,11 @@ export type BlinkStudentTest = {
   finished: boolean;
   /** Балл из 100; null — не сдан */
   score: number | null;
+  /**
+   * Попытка начата (start_test) и не сдана: минут до конца по часам
+   * сервера, 0 — время вышло; null — не начат или сдан.
+   */
+  attempt: { minutesLeft: number } | null;
 };
 
 export type BlinkTeacherTest = {
@@ -110,6 +115,7 @@ export type BlinkGroupStats = {
 /** Куда ведёт кнопка под ответом (адреса — у обёртки экрана своей роли). */
 export type BlinkTarget =
   | "home"
+  | "test"
   | "schedule"
   | "grades"
   | "study"

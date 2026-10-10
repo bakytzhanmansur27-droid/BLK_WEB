@@ -34,6 +34,7 @@ import {
 } from "@/lib/ai/extract-text";
 import {
   canFallbackToDemo,
+  defaultTestTitle,
   demoEngine,
   DIFFICULTIES,
   GENERATE_COOLDOWN_SEC,
@@ -117,10 +118,6 @@ function questionErrors(q: EditableQuestion): QuestionErrors {
   if (q.correct === null) e.correct = "Отметьте правильный ответ";
   return e;
 }
-
-/** Без расширения: «Лекция_05_Графы.pdf» → «Лекция 05 Графы». */
-const baseName = (name: string) =>
-  name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
 
 function DemoBanner({ fallback }: { fallback: boolean }) {
   return (
@@ -432,9 +429,11 @@ export function AiTestWizard({
       setQuestions(result.questions.map(toEditable));
       setNotice(result.notice ?? null);
       setChecked(false);
-      const subject = pair ? subjectName(db, pair.subjectId) : "Тест";
       setTitle(
-        sourceName ? `${subject}: ${baseName(sourceName)}` : `${subject}: тест`,
+        defaultTestTitle(
+          pair ? subjectName(db, pair.subjectId) : "",
+          sourceText,
+        ),
       );
       setTimeLimit(
         String(

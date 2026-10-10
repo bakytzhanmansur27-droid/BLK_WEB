@@ -1,4 +1,5 @@
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { asksForHelp, words } from "./shared";
 import type { BlinkAnswer, BlinkContext } from "./types";
 
 /**
@@ -33,6 +34,15 @@ const TIMEOUT_MS = 35_000;
 
 export const TEST_IN_PROGRESS_TEXT =
   "Во время теста ИИ-помощник недоступен. Удачи на тесте!";
+/** Просьба о помощи во время идущего теста — локально и от ИИ. */
+export const TEST_HELP_TEXT = "Во время теста помощь недоступна. Удачи!";
+/** /m/student#run-test — открыть идущий тест (mobile-app.tsx). */
+export const RUN_TEST_HASH = "run-test";
+/** Кнопка под ответом, пока тест идёт: /m/student#run-test. */
+export const CONTINUE_TEST = {
+  label: "Продолжить тест",
+  target: "test",
+} as const;
 
 /** Названия своих дисциплин — из того же снимка, что и локальные ответы. */
 export function contextSubjects(ctx: BlinkContext): string[] {
@@ -84,7 +94,12 @@ export async function aiAnswer(
     case "unavailable":
       return null;
     case "test_in_progress":
-      return { text: TEST_IN_PROGRESS_TEXT };
+      return {
+        text: asksForHelp(words(question))
+          ? TEST_HELP_TEXT
+          : TEST_IN_PROGRESS_TEXT,
+        action: CONTINUE_TEST,
+      };
     case "cooldown":
       return {
         text: you

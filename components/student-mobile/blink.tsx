@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { BlinkContext } from "@/lib/blink";
-import { useDatabase } from "@/lib/data/provider";
+import { RUN_TEST_HASH } from "@/lib/blink/ai";
+import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { BlinkScreen } from "@/components/blink/blink-screen";
 import {
   activeTest,
@@ -15,6 +17,7 @@ import { pendingByUrgency, timeLeft } from "./study-screen";
 /** Кнопки под ответами → экраны мобилки (/m/student#…, см. mobile-app.tsx). */
 const HREFS = {
   home: "/m/student",
+  test: `/m/student#${RUN_TEST_HASH}`,
   schedule: "/m/student#schedule",
   grades: "/m/student#grades",
   study: "/m/student#study",
@@ -48,7 +51,43 @@ function StudentBlink() {
  */
 function useStudentBlinkContext() {
   const db = useDatabase();
+  const api = useDataApi();
   const { student, lessons, results, gpa } = useCurrentStudent();
+  // Несданный активный тест: начат ли (start_test) — спросим сервер, как
+  // useTestSession; остаток — по часам сервера
+  const pending = activeTest(db, student.id, null);
+  const pendingId =
+    pending &&
+    !db.testResults.some(
+      (r) => r.testId === pending.id && r.studentId === student.id,
+    )
+      ? pending.id
+      : null;
+  const [attempt, setAttempt] = useState<{
+    testId: string;
+    deadline: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!pendingId) return;
+    let alive = true;
+    api
+      .getTestAttempt(pendingId)
+      .then((a) => {
+        if (alive)
+          setAttempt(
+            a
+              ? {
+                  testId: pendingId,
+                  deadline: Date.now() + a.remainingSec * 1000,
+                }
+              : null,
+          );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pendingId, api]);
   const { assignments } = useAssignments();
   const { profile } = useMyProfile();
   const name = profile?.nickname ?? student.name.split(" ")[0];
@@ -83,6 +122,15 @@ function useStudentBlinkContext() {
         minutes: test.minutes,
         finished: test.finished,
         score: result?.score ?? null,
+        attempt:
+          !result && attempt?.testId === test.id
+            ? {
+                minutesLeft: Math.max(
+                  0,
+                  Math.ceil((attempt.deadline - now.getTime()) / 60_000),
+                ),
+              }
+            : null,
       },
     };
   };

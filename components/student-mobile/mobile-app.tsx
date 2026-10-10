@@ -11,7 +11,14 @@ import {
   WifiOff,
 } from "lucide-react";
 import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { RUN_TEST_HASH } from "@/lib/blink/ai";
 import { formatClock, type QrMarkResult } from "@/lib/data";
 import { Avatar } from "@/components/ui/avatar";
 import { GPA_PENDING } from "@/components/student/subject-progress";
@@ -128,6 +135,11 @@ function MobileShell() {
   const [markedAt, setMarkedAt] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const paneRef = useRef<HTMLElement>(null);
+  const runTestHash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash === `#${RUN_TEST_HASH}`,
+    () => false,
+  );
 
   const { student, gpa, results } = useCurrentStudent();
   const subject = results.find((r) => r.subjectId === subjectId) ?? null;
@@ -169,6 +181,19 @@ function MobileShell() {
     setTestOpen(false);
     setScreen("test");
   }
+
+  // «Продолжить тест» из Blink: когда useTestSession узнал у сервера, что
+  // тест идёт, — открыть его; не идёт (сдан, время вышло) — просто Главная
+  const [runHandled, setRunHandled] = useState(false);
+  if (runTestHash && !runHandled && !session.resuming) {
+    setRunHandled(true);
+    if (session.test && session.status === "running") setTestOpen(true);
+  }
+  if (!runTestHash && runHandled) setRunHandled(false);
+  useEffect(() => {
+    if (runHandled && window.location.hash === `#${RUN_TEST_HASH}`)
+      window.history.replaceState(null, "", window.location.pathname);
+  }, [runHandled]);
 
   function openTest() {
     if (!session.test) return;

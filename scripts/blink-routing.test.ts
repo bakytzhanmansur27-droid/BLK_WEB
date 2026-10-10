@@ -10,6 +10,7 @@ import type {
   StudentBlinkContext,
   TeacherBlinkContext,
 } from "../lib/blink/types";
+import { TEST_HELP_TEXT } from "../lib/blink/ai";
 import { localAnswer } from "../lib/blink/local";
 
 const subject = (name: string, final: number | null): SubjectResult => ({
@@ -96,6 +97,8 @@ describe("студент → local (вопросы о своих данных)",
     "Результат теста",
     // разное
     "Я опаздываю",
+    "Подскажи мои оценки",
+    "Подскажи расписание на завтра",
     "Привет",
     "Спасибо!",
     // казахский
@@ -125,6 +128,10 @@ describe("студент → ai (объяснения и темы)", () => {
     "Базы данных",
     "Как составить план учёбы на неделю?",
     "Помоги с эссе по философии",
+    // подготовка — план от ИИ, даже с «тестом» или «РК»
+    "Помоги подготовиться к тесту по философии",
+    "Подготовка к РК по базам данных",
+    "Тестке қалай дайындалу керек?",
     // казахский
     "Философия деген не?",
     "Нормализацияны түсіндір",
@@ -165,4 +172,69 @@ describe("преподаватель → ai", () => {
     "Философияны қалай түсіндіру керек?",
     "Семинарға мысал",
   ]);
+});
+
+// ─── Тест: идёт / не начат ─────────────────────────────────────────────────
+
+const quiz = {
+  title: "Логика",
+  subject: "Философия",
+  minutes: 20,
+  finished: false,
+  score: null,
+};
+/** Студент начал тест (start_test), не сдал, осталось 12 мин. */
+const testing: StudentBlinkContext = {
+  ...student,
+  test: { ...quiz, attempt: { minutesLeft: 12 } },
+};
+/** Тест открыт, но не начат. */
+const notStarted: StudentBlinkContext = {
+  ...student,
+  test: { ...quiz, attempt: null },
+};
+
+describe("тест идёт → просьба о помощи: «помощь недоступна», «Продолжить тест»", () => {
+  for (const q of [
+    "Помоги мне по тесту",
+    "Помоги",
+    "Подскажи ответ на третий вопрос",
+    "Какой ответ правильный?",
+    "Как решить задачу?",
+    "Реши вопрос про силлогизм",
+    "Что такое силлогизм?",
+    "Объясни модус понендо",
+    "Помоги подготовиться к тесту по философии",
+    "Көмектесші",
+    "Жауабын айтшы",
+    "Силлогизм деген не?",
+  ])
+    it(q, () => {
+      const a = localAnswer(q, testing);
+      assert.equal(a.unknown, undefined);
+      assert.equal(a.text, TEST_HELP_TEXT);
+      assert.equal(a.action?.target, "test");
+    });
+});
+
+describe("тест идёт → вопрос о тесте: «идёт · осталось N мин»", () => {
+  for (const q of ["Тест", "Сколько осталось по тесту?", "Тест қашан бітеді?"])
+    it(q, () => {
+      const a = localAnswer(q, testing);
+      assert.match(a.text, /идёт · осталось 12 мин/);
+      assert.doesNotMatch(a.text, /Начать можно/);
+      assert.equal(a.action?.label, "Продолжить тест");
+    });
+});
+
+describe("тест идёт → данные отвечаются как обычно", () => {
+  cases(testing, "local", ["Пары завтра", "Мои оценки", "Дедлайны"]);
+  it("«Пары завтра» — не блокировка", () =>
+    assert.notEqual(localAnswer("Пары завтра", testing).text, TEST_HELP_TEXT));
+});
+
+describe("тест открыт, не начат", () => {
+  it("«Есть тест?» → «Начать можно на Главной»", () =>
+    assert.match(localAnswer("Есть тест?", notStarted).text, /Начать можно/));
+  cases(notStarted, "ai", ["Помоги подготовиться к тесту по философии"]);
 });
