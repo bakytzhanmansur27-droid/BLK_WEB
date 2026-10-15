@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import {
   generateWithGemini,
   geminiApiKey,
+  geminiFallbackModel,
+  geminiModel,
+  geminiOverloaded,
   newTrace,
   regenerateWithGemini,
 } from "@/lib/ai/server";
-import { takeAiQuota } from "@/lib/ai/quota";
+import { refundAiQuota, takeAiQuota } from "@/lib/ai/quota";
 import {
   generateTestInputError,
   GenerateTestError,
@@ -14,7 +17,7 @@ import {
   type AiGenerateRequest,
   type GenerateTestInput,
 } from "@/lib/ai/test-generator";
-import { aiUsageStatus, logAiUsage } from "@/lib/ai/usage";
+import { aiUsageStatus, answeredStatus, logAiUsage } from "@/lib/ai/usage";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 
@@ -27,6 +30,17 @@ const error = (
   code: GenerateTestError["code"],
   retryAfter?: number,
 ) => NextResponse.json({ error: message, code, retryAfter }, { status });
+
+/**
+ * Ни основная, ни запасная модель не ответили (429 / 503 / таймаут). При
+ * ошибке мастер возвращается к шагу параметров — материал (файл, текст) и
+ * настройки остаются; при замене вопроса остаётся тест.
+ */
+const OVERLOADED = {
+  generate:
+    "ИИ сейчас перегружен — попробуй позже. Файл и настройки сохранены.",
+  regenerate: "ИИ сейчас перегружен — попробуй позже.",
+} as const;
 
 /** GET — подключён ли ИИ (только факт, без ключа). Клиент: getGenerator(). */
 export async function GET(request: Request) {
@@ -89,19 +103,6 @@ export async function POST(request: Request) {
   const apiKey = geminiApiKey();
   if (!apiKey) return error(503, "ИИ не подключён на сервере", "unavailable");
 
-  // Лимит — в базе (общий для всех инстансов), до вызова Gemini
-  const quota = await takeAiQuota(auth.supabase, body.mode);
-  if (!quota.ok) {
-    if (quota.reason === "error")
-      return error(503, "Не удалось проверить лимит — попробуйте ещё раз", "network");
-    return error(
-      429,
-      `Подождите ${quota.retryAfter} с перед следующей генерацией`,
-      "cooldown",
-      quota.retryAfter,
-    );
-  }
-
   const trace = newTrace();
   const startedAt = Date.now();
   const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
@@ -113,6 +114,32 @@ export async function POST(request: Request) {
       trace,
       startedAt,
     });
+
+  // Обе модели на паузе после 429 — сразу «перегружен», без запроса к
+  // Google и без списания лимита
+  if (geminiOverloaded(geminiModel(), geminiFallbackModel())) {
+    trace.failure = "quota";
+    log("quota_429");
+    return error(503, OVERLOADED[body.mode], "overloaded");
+  }
+
+  // Лимит — в базе (общий для всех инстансов), до вызова Gemini
+  const quota = await takeAiQuota(auth.supabase, body.mode);
+  if (!quota.ok) {
+    if (quota.reason === "error")
+      return error(
+        503,
+        "Не удалось проверить лимит — попробуйте ещё раз",
+        "network",
+      );
+    return error(
+      429,
+      `Подождите ${quota.retryAfter} с перед следующей генерацией`,
+      "cooldown",
+      quota.retryAfter,
+    );
+  }
+
   try {
     if (body.mode === "regenerate") {
       const question = await regenerateWithGemini(
@@ -121,14 +148,19 @@ export async function POST(request: Request) {
         apiKey,
         trace,
       );
-      log("ok");
+      log(answeredStatus(trace));
       return NextResponse.json({ question });
     }
     const result = await generateWithGemini(input, apiKey, trace);
-    log("ok");
+    log(answeredStatus(trace));
     return NextResponse.json(result);
   } catch (e) {
     log(aiUsageStatus(e, trace));
+    // Ни одна модель не ответила — лимит вернуть, понятный текст вместо ошибки
+    if (e instanceof GenerateTestError && e.code === "overloaded") {
+      await refundAiQuota(auth.userId, body.mode);
+      return error(503, OVERLOADED[body.mode], "overloaded");
+    }
     if (e instanceof GenerateTestError)
       return error(
         e.code === "limit" ? 429 : e.code === "unavailable" ? 503 : 502,

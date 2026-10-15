@@ -85,8 +85,11 @@ export function table(name: string, rows: Record<string, unknown>[]) {
 export function onSignIn(fn: typeof signIn) {
   signIn = fn;
 }
-/** Ответ Gemini: по умолчанию 400 (тестам важен факт вызова), onGemini — свой. */
-let gemini: ((body: string) => Response) | null = null;
+/**
+ * Ответ Gemini: по умолчанию 400 (тестам важен факт вызова), onGemini — свой;
+ * url — по нему видно модель (…/models/<модель>:generateContent).
+ */
+let gemini: ((body: string, url: string) => Response) | null = null;
 export function onGemini(fn: typeof gemini) {
   gemini = fn;
 }
@@ -350,7 +353,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const body = typeof init?.body === "string" ? init.body : "";
   fetches.push({ url, body });
   if (gemini && url.includes("generativelanguage.googleapis.com"))
-    return gemini(body);
+    return gemini(body, url);
   // Gemini «отвечает» 400 (без повторов и запасной модели): тестам важен факт вызова
   return new Response(
     JSON.stringify({ error: { code: 400, message: "test" } }),

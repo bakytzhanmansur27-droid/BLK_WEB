@@ -26,7 +26,7 @@ const MARKERS = [
   /VAPID_PRIVATE/,
   /PUSH_DISPATCH_SECRET/,
   /CRON_SECRET/,
-  /GEMINI_API_KEY/,
+  /GEMINI_(EVAL_)?API_KEY/,
 ];
 /** Серверные переменные: их значения ищем дословно */
 const SECRET_ENV = /^(?!NEXT_PUBLIC_).*(SECRET|PRIVATE|_KEY|TOKEN|PASSWORD)/;

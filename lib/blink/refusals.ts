@@ -133,6 +133,15 @@ export function testText(lang: BlinkLang, minutesLeft: number): string {
   }[lang];
 }
 
+/** Ни основная, ни запасная модель не ответили (429 / 503 / таймаут) — лимит не списан. */
+export function overloadedText(lang: BlinkLang): string {
+  return {
+    ru: "ИИ сейчас перегружен — попробуй через несколько минут.",
+    kk: "ЖИ қазір шамадан тыс жүктелген — бірнеше минуттан кейін қайталап көр.",
+    en: "The AI is overloaded right now — try again in a few minutes.",
+  }[lang];
+}
+
 /** Cooldown (3 с между вопросами) — не шаблон из правил, но тоже без ИИ. */
 export function cooldownText(lang: BlinkLang): string {
   return {

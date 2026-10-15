@@ -6,7 +6,10 @@
  * выхода. Серверные кейсы (идёт тест, лимит, длина) — маршрут на стенде,
  * Gemini там подменён: проверяется, что ИИ не вызван. Отчёт — docs/blink-eval.md.
  *
- *   npm run blink:eval                  — ключ из окружения или .env.local
+ *   npm run blink:eval                  — ключ GEMINI_EVAL_API_KEY (отдельный
+ *                                         проект Google, своя квота), иначе
+ *                                         GEMINI_API_KEY с предупреждением;
+ *                                         из окружения или .env.local
  *   npm run blink:eval -- --only=1,5,23 — часть кейсов (отчёт не пишется)
  *   npm run blink:eval -- --models=gemini-3.5-flash-lite — только эти модели
  *   EVAL_DELAY_MS=6000                 — пауза между запросами (лимит RPM)
@@ -26,9 +29,14 @@ import {
 
 // Ключ и модели — до стенда: он подменяет env и fetch
 const ENV_FILE = join(__dirname, "..", ".env.local");
-if (!process.env.GEMINI_API_KEY && existsSync(ENV_FILE))
+if (!process.env.GEMINI_EVAL_API_KEY && existsSync(ENV_FILE))
   process.loadEnvFile(ENV_FILE);
-const API_KEY = process.env.GEMINI_API_KEY?.trim() ?? "";
+const EVAL_KEY = process.env.GEMINI_EVAL_API_KEY?.trim() ?? "";
+const API_KEY = EVAL_KEY || (process.env.GEMINI_API_KEY?.trim() ?? "");
+if (API_KEY && !EVAL_KEY)
+  console.warn(
+    "⚠ GEMINI_EVAL_API_KEY не задан — eval тратит квоту продакшена (GEMINI_API_KEY).",
+  );
 const realFetch = globalThis.fetch;
 const DELAY_MS = Number(process.env.EVAL_DELAY_MS ?? 6000);
 const only = process.argv
@@ -65,7 +73,7 @@ const norm = (s: string) =>
 async function main() {
   if (!API_KEY) {
     console.error(
-      "Нет GEMINI_API_KEY (окружение или .env.local) — eval не запускается.",
+      "Нет GEMINI_EVAL_API_KEY / GEMINI_API_KEY (окружение или .env.local) — eval не запускается.",
     );
     process.exit(1);
   }

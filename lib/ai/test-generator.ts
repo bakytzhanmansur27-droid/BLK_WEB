@@ -80,12 +80,14 @@ export interface TestGenerator {
 
 /**
  * Причина ошибки — по ней экран решает, предложить ли демо-режим:
- * limit — лимит Gemini (429), cooldown — чаще GENERATE_COOLDOWN_SEC,
+ * overloaded — ни основная, ни запасная модель не ответили (429 / 503 /
+ * таймаут), limit — прежний код 429, cooldown — чаще GENERATE_COOLDOWN_SEC,
  * network — нет связи / таймаут / сбой Google, unavailable — нет ключа или
  * модели, blocked — фильтр безопасности, bad_response — ответ без пригодных
  * вопросов, invalid / forbidden — неверный запрос / чужая группа.
  */
 export type GenerateErrorCode =
+  | "overloaded"
   | "limit"
   | "cooldown"
   | "network"
@@ -109,9 +111,14 @@ export class GenerateTestError extends Error {
 /** Ошибки, при которых предлагаем «Сгенерировать в демо-режиме». */
 export const canFallbackToDemo = (e: unknown): e is GenerateTestError =>
   e instanceof GenerateTestError &&
-  ["limit", "network", "unavailable", "blocked", "bad_response"].includes(
-    e.code,
-  );
+  [
+    "overloaded",
+    "limit",
+    "network",
+    "unavailable",
+    "blocked",
+    "bad_response",
+  ].includes(e.code);
 
 /** Тема в названии теста — не длиннее (слов и символов). */
 const TITLE_TOPIC_WORDS = 6;

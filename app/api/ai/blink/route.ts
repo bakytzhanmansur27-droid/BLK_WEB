@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import type { BlinkTurn } from "@/lib/ai/blink-rules";
-import { takeAiQuota } from "@/lib/ai/quota";
-import { geminiApiKey, newTrace } from "@/lib/ai/server";
-import { aiUsageStatus, logAiUsage } from "@/lib/ai/usage";
+import { refundAiQuota, takeAiQuota } from "@/lib/ai/quota";
+import {
+  geminiApiKey,
+  geminiFallbackModel,
+  geminiModel,
+  geminiOverloaded,
+  newTrace,
+} from "@/lib/ai/server";
+import { aiUsageStatus, answeredStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import {
   BLINK_MAX_SUBJECTS,
@@ -15,6 +21,7 @@ import {
   cooldownText,
   detectLanguage,
   limitText,
+  overloadedText,
   testText,
 } from "@/lib/blink/refusals";
 import { blinkWithGemini } from "@/lib/blink/server";
@@ -141,16 +148,6 @@ export async function POST(request: Request) {
       return error(403, testText(lang, minutes), "test_in_progress");
   }
 
-  // Лимит — в базе, до Gemini: превышение не тратит запрос к Google
-  const quota = await takeAiQuota(auth.supabase, "blink");
-  if (!quota.ok) {
-    if (quota.reason === "error")
-      return error(503, "Не удалось проверить лимит", "network");
-    if (quota.reason === "cooldown")
-      return error(429, cooldownText(lang), "cooldown");
-    return error(429, limitText(lang, quota.retryAfter), "limit");
-  }
-
   const trace = newTrace();
   const startedAt = Date.now();
   const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
@@ -162,6 +159,25 @@ export async function POST(request: Request) {
       trace,
       startedAt,
     });
+
+  // Обе модели на паузе после 429 — «перегружен» сразу: без запроса к
+  // Google и без списания лимита пользователя
+  if (geminiOverloaded(geminiModel(), geminiFallbackModel())) {
+    trace.failure = "quota";
+    log("quota_429");
+    return error(503, overloadedText(lang), "overloaded");
+  }
+
+  // Лимит — в базе, до Gemini: превышение не тратит запрос к Google
+  const quota = await takeAiQuota(auth.supabase, "blink");
+  if (!quota.ok) {
+    if (quota.reason === "error")
+      return error(503, "Не удалось проверить лимит", "network");
+    if (quota.reason === "cooldown")
+      return error(429, cooldownText(lang), "cooldown");
+    return error(429, limitText(lang, quota.retryAfter), "limit");
+  }
+
   try {
     const answer = await blinkWithGemini(
       {
@@ -178,15 +194,19 @@ export async function POST(request: Request) {
       trace,
     );
     // Фильтр выхода заменил ответ на R2 — в журнале blocked
-    log(answer.blocked ? "blocked" : "ok");
+    log(answer.blocked ? "blocked" : answeredStatus(trace));
     return NextResponse.json<BlinkAiResponse>({ text: answer.text });
   } catch (e) {
     log(aiUsageStatus(e, trace));
-    // Ключ задан, но Google не отвечает или отказал — «Сейчас не могу
-    // ответить» (unavailable здесь означал бы локальный ответ вместо ИИ)
-    if (e instanceof GenerateTestError)
-      return error(e.code === "limit" ? 429 : 502, e.message, "network");
+    // Ни одна модель не ответила (429 / 503 / таймаут) — лимит вернуть
+    if (e instanceof GenerateTestError && e.code === "overloaded") {
+      await refundAiQuota(auth.userId, "blink");
+      return error(503, overloadedText(lang), "overloaded");
+    }
+    // Ключ задан, но Google отказал — «Сейчас не могу ответить»
+    // (unavailable здесь означал бы локальный ответ вместо ИИ)
+    if (e instanceof GenerateTestError) return error(502, e.message, "network");
     logError("blink: gemini", e);
-    return error(500, "ИИ не ответил", "network");
+    return error(502, "ИИ не ответил", "network");
   }
 }

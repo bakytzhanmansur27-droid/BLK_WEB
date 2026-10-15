@@ -125,8 +125,17 @@ export type DevAiUsage = {
     requests: number;
     errors: number;
     overloaded: number;
+    /** Прежние строки с 429 (до 20261104120000_ai_fallback) */
     limit: number;
+    /** Вызовы, где была запасная модель (fallback_used) */
     fallback: number;
+    /** Ответила основная / запасная модель */
+    primary_answers: number;
+    fallback_answers: number;
+    /** Ответов 429 от Google (сумма ai_usage.http_429) */
+    http_429: number;
+    /** Ни одна модель не ответила — пользователю «ИИ сейчас перегружен» */
+    overloaded_refusals: number;
     latency_ms: number | null;
     latency_p95_ms: number | null;
     input_chars: number;

@@ -316,6 +316,7 @@ describe("A7. ai_usage — каждый вызов, без текстов", () =
     assert.deepEqual(Object.keys(payload).sort(), [
       "fallback_used",
       "feature",
+      "http_429",
       "input_chars",
       "institution_id",
       "latency_ms",

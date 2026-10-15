@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Sparkles } from "lucide-react";
+import { Cpu, Gauge, Sparkles } from "lucide-react";
 import { devApi } from "@/lib/dev/client";
 import { DailyBars, lastDays } from "./daily-bars";
 import {
@@ -56,7 +56,7 @@ export function AiSection() {
             label="Ошибки"
             value={formatInt(d.errors)}
             tone={d.errors ? "bad" : "good"}
-            hint={`503 (перегрузка) ${d.overloaded} · лимит 429 ${d.limit}`}
+            hint={`«перегружен» ${formatInt(d.overloaded_refusals ?? 0)} · прочие ${formatInt(d.errors - (d.overloaded_refusals ?? 0))}`}
           />
           <Stat
             label="Доля запасной модели"
@@ -70,6 +70,32 @@ export function AiSection() {
             label="Средняя задержка"
             value={formatMs(d.latency_ms)}
             hint={`95% быстрее ${formatMs(d.latency_p95_ms)}`}
+          />
+        </div>
+      </DevCard>
+
+      <DevCard title="Модели и лимиты Google · 24 ч" icon={Gauge}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat
+            label="Ответила основная"
+            value={formatInt(d.primary_answers ?? 0)}
+          />
+          <Stat
+            label="Ответила запасная"
+            value={formatInt(d.fallback_answers ?? 0)}
+            tone={(d.fallback_answers ?? 0) ? "warn" : "default"}
+          />
+          <Stat
+            label="Ответов 429"
+            value={formatInt(d.http_429 ?? 0)}
+            tone={(d.http_429 ?? 0) ? "warn" : "good"}
+            hint="квота / частота запросов; модель на паузе до сброса"
+          />
+          <Stat
+            label="Отказы «перегружен»"
+            value={formatInt(d.overloaded_refusals ?? 0)}
+            tone={(d.overloaded_refusals ?? 0) ? "bad" : "good"}
+            hint="не ответила ни одна модель, лимит пользователя не списан"
           />
         </div>
       </DevCard>
@@ -138,7 +164,7 @@ export function AiSection() {
             summary={`${percent(sum("errors"), sum("requests"))} запросов`}
           />
           <DailyBars
-            title="503 — перегрузка Google"
+            title="Отказы «ИИ перегружен»"
             days={series("overloaded")}
           />
           <DailyBars

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 
 /**
@@ -46,4 +47,28 @@ export function waitText(sec: number) {
   if (sec < 60) return `${sec} с`;
   if (sec < 3600) return `${Math.ceil(sec / 60)} мин`;
   return `${Math.ceil(sec / 3600)} ч`;
+}
+
+/**
+ * Вернуть вызов, списанный take_ai_quota, когда ИИ не ответил: ни основная,
+ * ни запасная модель (429 / 503 / таймаут) — «перегружен», лимит
+ * пользователя не тратится. RPC refund_ai_quota (миграция
+ * 20261104120000_ai_fallback) — только секретным ключом: под сессией
+ * пользователь вернул бы себе любой лимит. Удаляет последнюю запись функции
+ * за 5 минут. Сбой — только в лог.
+ */
+export async function refundAiQuota(
+  profileId: string,
+  feature: AiQuotaFeature,
+): Promise<void> {
+  if (!process.env.SUPABASE_SECRET_KEY) return;
+  try {
+    const { error } = await createAdminClient().rpc("refund_ai_quota", {
+      p_profile: profileId,
+      p_feature: feature,
+    });
+    if (error) logError("ai/quota refund", error);
+  } catch (e) {
+    logError("ai/quota refund", e);
+  }
 }

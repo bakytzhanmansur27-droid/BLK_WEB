@@ -191,7 +191,8 @@ const TEST_CALL: GeminiCall = {
 
 /**
  * Что было с вызовом — для журнала ai_usage (lib/ai/usage.ts): модель,
- * которая ответила последней, была ли запасная, HTTP-статус, длины текстов.
+ * которая ответила последней, была ли запасная, HTTP-статус, длины текстов,
+ * сколько раз Google ответил 429 и почему модели не ответили (failure).
  * requestGemini заполняет его по ходу, поэтому он полон и при ошибке.
  */
 export type GeminiTrace = {
@@ -200,6 +201,10 @@ export type GeminiTrace = {
   httpStatus: number | null;
   inputChars: number;
   outputChars: number;
+  /** Ответов 429 за вызов (ai_usage.http_429) */
+  http429: number;
+  /** Ни одна модель не ответила: quota — последняя 429 или все на паузе, busy — 500/503/таймаут */
+  failure: "quota" | "busy" | null;
 };
 
 export const newTrace = (): GeminiTrace => ({
@@ -208,12 +213,73 @@ export const newTrace = (): GeminiTrace => ({
   httpStatus: null,
   inputChars: 0,
   outputChars: 0,
+  http429: 0,
+  failure: null,
 });
 
+// ─── Квота моделей (429) ───────────────────────────────────────────────────
+
 /**
- * Текст ответа модели. primary — с одним повтором при 500/503, если в её
- * бюджете (primaryBudgetMs) осталось ≥ retryMinLeftMs; если и он 500/503 или
- * не успел — один раз secondary (если она другая). Всё — в timeoutMs.
+ * Модель ответила 429 (квота / rate limit) — не зовём её до сброса: по
+ * Retry-After, иначе по RetryInfo из тела ответа Google, иначе час. Память
+ * инстанса: другой инстанс Vercel узнает о квоте своим первым запросом.
+ */
+const modelPause = new Map<string, number>();
+export const QUOTA_PAUSE_DEFAULT_SEC = 3600;
+const QUOTA_PAUSE_MAX_SEC = 24 * 3600;
+
+/** Сколько секунд модель ещё на паузе после 429; 0 — можно звать. */
+export function modelPausedFor(model: string, now = Date.now()): number {
+  const until = modelPause.get(model);
+  if (!until) return 0;
+  if (until <= now) {
+    modelPause.delete(model);
+    return 0;
+  }
+  return Math.ceil((until - now) / 1000);
+}
+
+/** Сброс пауз — только для тестов. */
+export function resetModelPauses() {
+  modelPause.clear();
+}
+
+/** Все модели вызова на паузе после 429 — Gemini не зовём, «перегружен». */
+export function geminiOverloaded(primary: string, secondary: string): boolean {
+  return [primary, secondary].every((m) => modelPausedFor(m) > 0);
+}
+
+/** Через сколько секунд Google снова примет запросы к модели. */
+export function quotaPauseSec(res: Response, body: unknown): number {
+  const clamp = (sec: number) =>
+    Math.min(QUOTA_PAUSE_MAX_SEC, Math.max(1, Math.ceil(sec)));
+  const header = res.headers.get("retry-after")?.trim();
+  if (header) {
+    if (/^\d+(\.\d+)?$/.test(header)) return clamp(Number(header));
+    const at = Date.parse(header);
+    if (!Number.isNaN(at)) return clamp((at - Date.now()) / 1000);
+  }
+  const details = (body as { error?: { details?: unknown } } | null)?.error
+    ?.details;
+  if (Array.isArray(details))
+    for (const d of details) {
+      const delay = (d as { retryDelay?: unknown } | null)?.retryDelay;
+      const m = typeof delay === "string" && /^(\d+(?:\.\d+)?)s$/.exec(delay);
+      if (m) return clamp(Number(m[1]));
+    }
+  return QUOTA_PAUSE_DEFAULT_SEC;
+}
+
+/** Ни одна модель не ответила (429 / 500 / 503 / таймаут). Текст для экрана — у маршрута. */
+const overloaded = () =>
+  fail("ИИ сейчас перегружен — попробуй позже", "overloaded");
+
+/**
+ * Текст ответа модели. Порядок — primary, затем secondary (если другая);
+ * модель на паузе после 429 пропускается сразу, без запроса. primary — с
+ * одним повтором при 500/503, если в её бюджете (primaryBudgetMs) осталось
+ * ≥ retryMinLeftMs. Следующая модель — при 429, 500/503 или таймауте; не
+ * ответила последняя — GenerateTestError "overloaded". Всё — в timeoutMs.
  */
 export async function requestGemini(
   text: string | GeminiTurn[],
@@ -257,36 +323,70 @@ export async function requestGemini(
   };
 
   const end = Date.now() + call.timeoutMs;
-  const fallback = secondary !== primary ? secondary : null;
-  const primaryEnd = fallback ? Date.now() + call.primaryBudgetMs : end;
-  let model = primary;
+  const models = secondary !== primary ? [primary, secondary] : [primary];
+  const ready = models.filter((m) => {
+    const paused = modelPausedFor(m);
+    if (paused)
+      console.warn(`[ai/gemini] ${m} на паузе после 429 ещё ${paused} с`);
+    return !paused;
+  });
+  if (!ready.length) {
+    trace.failure = "quota";
+    throw overloaded();
+  }
+
   let res: Response | null = null;
-  try {
-    res = await post(primary, primaryEnd);
-    if (isOverloaded(res) && primaryEnd - Date.now() >= call.retryMinLeftMs) {
-      console.warn(`[ai/gemini] ${primary} HTTP ${res.status}, повтор`);
-      await res.body?.cancel();
-      await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-      res = await post(primary, primaryEnd);
-    }
-  } catch (e) {
-    // Нет сети — запасная не поможет; не успела — пробуем запасную
-    if (!isTimeout(e) || !fallback) throw networkError(e);
-  }
-  if (fallback && (!res || isOverloaded(res))) {
-    console.warn(
-      `[ai/gemini] ${primary} ${res ? `HTTP ${res.status}` : "timeout"} → ${fallback}`,
-    );
-    await res?.body?.cancel();
-    model = fallback;
-    trace.fallbackUsed = true;
+  let model = ready[0];
+  for (const [i, m] of ready.entries()) {
+    model = m;
+    const last = i === ready.length - 1;
+    // Первой модели — её бюджет, последней — всё оставшееся время
+    const deadline = last
+      ? end
+      : Math.min(end, Date.now() + call.primaryBudgetMs);
+    if (m !== primary) trace.fallbackUsed = true;
+    res = null;
     try {
-      res = await post(fallback, end);
+      res = await post(m, deadline);
+      if (
+        m === primary &&
+        isOverloaded(res) &&
+        deadline - Date.now() >= call.retryMinLeftMs
+      ) {
+        console.warn(`[ai/gemini] ${m} HTTP ${res.status}, повтор`);
+        await res.body?.cancel();
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+        res = await post(m, deadline);
+      }
     } catch (e) {
-      throw networkError(e);
+      // Нет сети — следующая модель не поможет; не успела — пробуем следующую
+      if (!isTimeout(e)) throw networkError(e);
+      console.warn(`[ai/gemini] ${m} timeout`);
+      trace.failure = "busy";
+      res = null;
+      continue;
     }
+    if (res.status === 429) {
+      const reply = await res.json().catch(() => null);
+      const pause = quotaPauseSec(res, reply);
+      modelPause.set(m, Date.now() + pause * 1000);
+      trace.http429++;
+      trace.failure = "quota";
+      console.warn(`[ai/gemini] ${m} HTTP 429 → пауза ${pause} с`);
+      res = null;
+      continue;
+    }
+    if (isOverloaded(res)) {
+      console.warn(`[ai/gemini] ${m} HTTP ${res.status}`);
+      await res.body?.cancel();
+      trace.failure = "busy";
+      res = null;
+      continue;
+    }
+    trace.failure = null;
+    break;
   }
-  if (!res) throw networkError(null);
+  if (!res) throw overloaded();
 
   if (!res.ok) {
     // Тело ответа Google в лог не пишем целиком: только статус и причину
@@ -298,8 +398,6 @@ export async function requestGemini(
       )
       .catch(() => "");
     console.error(`[ai/gemini] ${model} HTTP ${res.status}`, redact(reason));
-    if (res.status === 429)
-      throw fail("Лимит ИИ исчерпан, попробуйте через минуту", "limit");
     if (res.status === 400 && /api key/i.test(reason))
       throw fail("ИИ недоступен: сервер не принял ключ Gemini", "unavailable");
     if (res.status === 401 || res.status === 403)

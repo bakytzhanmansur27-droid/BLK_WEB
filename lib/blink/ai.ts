@@ -33,13 +33,15 @@ export type BlinkAiRequest = {
 /**
  * Ошибки маршрута: test_in_progress — у студента идёт тест (R5), cooldown —
  * чаще BLINK_COOLDOWN_SEC, limit — исчерпан лимит в час / за сутки (R4,
- * take_ai_quota), too_long — длиннее BLINK_MAX_QUESTION (R6), unavailable —
- * нет ключа Gemini (отвечает локальный движок), остальное — «Сейчас не могу
- * ответить». У test_in_progress / limit / too_long / cooldown error — готовый
- * текст для экрана.
+ * take_ai_quota), too_long — длиннее BLINK_MAX_QUESTION (R6), overloaded —
+ * не ответила ни основная, ни запасная модель (лимит не списан),
+ * unavailable — нет ключа Gemini (отвечает локальный движок), остальное —
+ * «Сейчас не могу ответить». У test_in_progress / limit / too_long /
+ * overloaded / cooldown error — готовый текст для экрана.
  */
 export type BlinkAiErrorCode =
   | "test_in_progress"
+  | "overloaded"
   | "cooldown"
   | "limit"
   | "too_long"
@@ -137,7 +139,8 @@ export async function aiAnswer(
       };
     case "limit":
     case "too_long":
-      // R4 / R6 — текст сервера
+    case "overloaded":
+      // R4 / R6 / «перегружен» — текст сервера
       return { text: data.error };
     default:
       return failed;
