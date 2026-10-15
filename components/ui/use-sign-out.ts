@@ -6,21 +6,17 @@ import { useDataApi } from "@/lib/data/provider";
 import { STORAGE_KEY } from "@/lib/data/store";
 import { disablePush } from "@/lib/push/client";
 import { createClient } from "@/lib/supabase/client";
+import { clearLocalData } from "@/lib/local-data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-/**
- * Локальные данные пользователя: ключи blk:* (ник/настройки демо, QR-сессии)
- * и sessionStorage. В демо-режиме blk:data — это сама демо-база, её не трогаем.
- */
-function clearLocalData() {
+/** В демо-режиме blk:data — это сама демо-база, её не трогаем. */
+function clearDeviceData() {
   try {
-    for (const key of Object.keys(localStorage))
-      if (
-        key.startsWith("blk:") &&
-        (isSupabaseConfigured || key !== STORAGE_KEY)
-      )
-        localStorage.removeItem(key);
-    sessionStorage.clear();
+    clearLocalData(
+      localStorage,
+      sessionStorage,
+      isSupabaseConfigured ? undefined : STORAGE_KEY,
+    );
   } catch {
     // Хранилище недоступно — чистить нечего
   }
@@ -31,7 +27,8 @@ const PUSH_FORGET_MS = 3_000;
 /**
  * «Выйти»: завершает сессию Supabase на этом устройстве (отзывает его
  * refresh-токен и чистит куки; другие устройства остаются в аккаунте),
- * чистит локальные данные и полностью перезагружает приложение на /login.
+ * чистит локальные данные (ключи blk:*, в том числе историю Blink —
+ * lib/local-data.ts) и полностью перезагружает приложение на /login.
  * location.replace, а не router: снимок данных в памяти исчезает, а запись
  * кабинета в истории заменяется входом — «Назад» не покажет кабинет
  * (страницы из bfcache перезагружает BackForwardGuard).
@@ -63,7 +60,7 @@ export function useSignOut() {
         return;
       }
     }
-    clearLocalData();
+    clearDeviceData();
     window.location.replace("/login");
   }
 

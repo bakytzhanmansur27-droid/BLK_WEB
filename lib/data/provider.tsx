@@ -109,6 +109,19 @@ export function useSessionIds(): {
   };
 }
 
+/**
+ * Ключ аккаунта для данных на устройстве (история Blink): в Supabase — id
+ * вошедшего пользователя, в демо — демо-пользователь роли. null — сессия
+ * ещё не загружена.
+ */
+export function useAccountKey(role: "teacher" | "student"): string | null {
+  const { api } = useDataContext();
+  const status = useDataStatus();
+  if (api.source === "local")
+    return `demo-${role}-${role === "teacher" ? CURRENT_TEACHER_ID : CURRENT_STUDENT_ID}`;
+  return status.state === "ready" ? (status.user?.id ?? null) : null;
+}
+
 export const useStudents = () => useDatabase().students;
 export const useTeachers = () => useDatabase().teachers;
 export const useGroups = () => useDatabase().groups;

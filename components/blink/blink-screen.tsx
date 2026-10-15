@@ -10,6 +10,7 @@ import {
   Mic,
   SendHorizontal,
   Sparkles,
+  Trash2,
   User,
   UserX,
   Users,
@@ -30,10 +31,17 @@ import {
   type BlinkRole,
   type BlinkTarget,
 } from "@/lib/blink";
+import {
+  clearBlinkHistory,
+  loadBlinkHistory,
+  saveBlinkHistory,
+  type StoredBlinkMessage,
+} from "@/lib/blink/history";
+import { useAccountKey } from "@/lib/data/provider";
 import { SubjectScore } from "@/components/student/subject-progress";
 import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
 import { Avatar } from "@/components/ui/avatar";
-import { Modal } from "@/components/ui/modal";
+import { Modal, secondaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 
 /**
@@ -53,10 +61,8 @@ export type BlinkScreenProps = {
   tagline: string;
 };
 
-type Message =
-  | { id: number; role: "user"; text: string }
-  | { id: number; role: "blink"; answer: BlinkAnswer }
-  | { id: number; role: "pending" };
+/** Сообщения с отметкой времени хранятся на устройстве (lib/blink/history.ts). */
+type Message = StoredBlinkMessage | { id: number; role: "pending" };
 
 const messageId = (id: number) => `blink-msg-${id}`;
 
@@ -71,21 +77,38 @@ function dialog(messages: Message[]) {
   return out;
 }
 
-export function BlinkScreen({
+/**
+ * История чата — на устройстве, своя у каждого аккаунта. Читается после
+ * монтирования (на сервере localStorage нет): до этого — пустой чат, затем
+ * BlinkChat пересоздаётся с ключом аккаунта и историей.
+ */
+export function BlinkScreen(props: BlinkScreenProps) {
+  const account = useAccountKey(props.role);
+  const mounted = useNow() !== null;
+  const key = mounted ? account : null;
+  return <BlinkChat key={key ?? ""} account={key} {...props} />;
+}
+
+function BlinkChat({
   role,
   contextAt,
   hrefs,
   home,
   tagline,
-}: BlinkScreenProps) {
+  account,
+}: BlinkScreenProps & { account: string | null }) {
   const router = useRouter();
   const now = useNow();
   const chips = BLINK_CHIPS[role];
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() =>
+    account ? loadBlinkHistory(account) : [],
+  );
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const nextId = useRef(0);
+  const nextId = useRef(
+    messages.reduce((max, m) => Math.max(max, m.id + 1), 0),
+  );
   const endRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
   const busy = messages.some((m) => m.role === "pending");
@@ -100,6 +123,21 @@ export function BlinkScreen({
     onPrev: back,
     onNext: null,
   });
+
+  // История — на устройство (без «печатает…»)
+  useEffect(() => {
+    if (account)
+      saveBlinkHistory(
+        account,
+        messages.filter((m): m is StoredBlinkMessage => m.role !== "pending"),
+      );
+  }, [account, messages]);
+
+  function clearChat() {
+    setMessages([]);
+    if (account) clearBlinkHistory(account);
+    setHistoryOpen(false);
+  }
 
   // Новое сообщение — прокрутить к нему
   useEffect(() => {
@@ -116,7 +154,7 @@ export function BlinkScreen({
     const pendingId = nextId.current++;
     setMessages((list) => [
       ...list,
-      { id: userId, role: "user", text },
+      { id: userId, at: Date.now(), role: "user", text },
       { id: pendingId, role: "pending" },
     ]);
     let reply: BlinkAnswer;
@@ -131,7 +169,7 @@ export function BlinkScreen({
     setMessages((list) =>
       list.map((m) =>
         m.id === pendingId
-          ? { id: pendingId, role: "blink", answer: reply }
+          ? { id: pendingId, at: Date.now(), role: "blink", answer: reply }
           : m,
       ),
     );
@@ -308,8 +346,23 @@ export function BlinkScreen({
               </ul>
             ) : (
               <p className="py-4 text-center text-sm text-blk-muted">
-                Здесь появятся вопросы. История живёт, пока открыт этот экран.
+                Здесь появятся вопросы.
               </p>
+            )}
+            <p className="mt-2 px-2 text-sm text-blk-muted">
+              Чат хранится только на этом устройстве — последние 50 сообщений за
+              7 дней — и удаляется при выходе из аккаунта.
+            </p>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={clearChat}
+                disabled={busy}
+                className={`${secondaryButtonClass} mt-3 w-full justify-center text-[#ff8fae]`}
+              >
+                <Trash2 className="size-4" />
+                Очистить чат
+              </button>
             )}
           </div>
         </Modal>
