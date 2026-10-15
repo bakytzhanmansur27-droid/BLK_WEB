@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { DEV_ENV_KEYS, type DevServerHealth } from "@/lib/dev/types";
+import { DEV_ENV_KEYS, DEV_ENV_REQUIRED } from "@/lib/dev/env-keys";
+import type { DevServerHealth } from "@/lib/dev/types";
 import { APP_VERSION } from "@/lib/data/profile";
 import { requireDeveloper } from "@/lib/supabase/route-auth";
 
@@ -27,9 +28,11 @@ export async function GET(request: Request) {
   }
   timings.sort((a, b) => a - b);
 
-  const env = Object.fromEntries(
-    DEV_ENV_KEYS.map((key) => [key, Boolean(process.env[key]?.trim())]),
-  ) as DevServerHealth["env"];
+  const env: DevServerHealth["env"] = DEV_ENV_KEYS.map((key) => ({
+    key,
+    set: Boolean(process.env[key]?.trim()),
+    required: DEV_ENV_REQUIRED.includes(key),
+  }));
 
   return NextResponse.json<DevServerHealth>(
     {

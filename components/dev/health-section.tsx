@@ -16,12 +16,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { secondaryButtonClass } from "@/components/ui/modal";
 import { devApi } from "@/lib/dev/client";
-import {
-  DEV_ENV_KEYS,
-  DEV_ENV_REQUIRED,
-  type CronJob,
-  type GeminiPingResponse,
-} from "@/lib/dev/types";
+import type { CronJob, GeminiPingResponse } from "@/lib/dev/types";
 import {
   Badge,
   DevCard,
@@ -98,7 +93,7 @@ function GeminiPing() {
       </button>
       {result && !result.available && (
         <p className="mt-3 text-sm text-[#ff8fae]">
-          GEMINI_API_KEY не задан — ИИ работает в демо-режиме
+          Ключ Gemini на сервере не задан — ИИ работает в демо-режиме
         </p>
       )}
       {result?.available && (
@@ -147,7 +142,7 @@ export function HealthSection() {
       />
     );
 
-  const missing = DEV_ENV_REQUIRED.filter((k) => !s.env[k]);
+  const missing = s.env.filter((v) => v.required && !v.set);
 
   return (
     <div className="flex flex-col gap-5">
@@ -202,29 +197,25 @@ export function HealthSection() {
           }
         >
           <ul className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
-            {DEV_ENV_KEYS.map((key) => {
-              const set = s.env[key];
-              const required = DEV_ENV_REQUIRED.includes(key);
-              return (
-                <li key={key} className="flex min-w-0 items-center gap-2">
-                  {set ? (
-                    <CircleCheck className="size-3.5 shrink-0 text-emerald-300" />
-                  ) : (
-                    <CircleX
-                      className={`size-3.5 shrink-0 ${required ? "text-[#ff8fae]" : "text-blk-muted"}`}
-                    />
-                  )}
-                  <span
-                    className={`truncate font-mono text-xs ${set ? "text-[#c9c9cf]" : required ? "text-[#ff8fae]" : "text-blk-muted"}`}
-                    title={
-                      set ? "задано" : required ? "не задано" : "по умолчанию"
-                    }
-                  >
-                    {key}
-                  </span>
-                </li>
-              );
-            })}
+            {s.env.map(({ key, set, required }) => (
+              <li key={key} className="flex min-w-0 items-center gap-2">
+                {set ? (
+                  <CircleCheck className="size-3.5 shrink-0 text-emerald-300" />
+                ) : (
+                  <CircleX
+                    className={`size-3.5 shrink-0 ${required ? "text-[#ff8fae]" : "text-blk-muted"}`}
+                  />
+                )}
+                <span
+                  className={`truncate font-mono text-xs ${set ? "text-[#c9c9cf]" : required ? "text-[#ff8fae]" : "text-blk-muted"}`}
+                  title={
+                    set ? "задано" : required ? "не задано" : "по умолчанию"
+                  }
+                >
+                  {key}
+                </span>
+              </li>
+            ))}
           </ul>
           <p className="mt-3 text-xs text-blk-muted">
             Только факт наличия на сервере, значения не передаются. Серые —

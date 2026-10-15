@@ -79,6 +79,10 @@ export function sameOriginPath(
   if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
   if (UNSAFE_PATH_CHARS.test(path)) return null;
   try {
+    // То же после раскодирования: «/%09/evil.com», «/%5cevil.com», «/%2f/evil.com»
+    // увели бы с сайта код, который раскодирует путь ещё раз (пробел — можно)
+    const decoded = decodeURIComponent(path);
+    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("//")) return null;
     if (new URL(path, PROBE_ORIGIN).origin !== PROBE_ORIGIN) return null;
   } catch {
     return null;

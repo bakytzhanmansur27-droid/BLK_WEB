@@ -21,43 +21,19 @@ export type AppStatus = {
   mfa_ok: boolean;
 };
 
-/** Какие переменные окружения заданы на сервере (только факт). */
-export const DEV_ENV_KEYS = [
-  "NEXT_PUBLIC_SUPABASE_URL",
-  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-  "SUPABASE_SECRET_KEY",
-  "NEXT_PUBLIC_SITE_URL",
-  "GEMINI_API_KEY",
-  "GEMINI_MODEL",
-  "GEMINI_FALLBACK_MODEL",
-  "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
-  "VAPID_PRIVATE_KEY",
-  "VAPID_SUBJECT",
-  "PUSH_DISPATCH_SECRET",
-  "CRON_SECRET",
-] as const;
-export type DevEnvKey = (typeof DEV_ENV_KEYS)[number];
-
-/** Без этих переменных часть платформы не работает (остальные — по умолчанию). */
-export const DEV_ENV_REQUIRED: DevEnvKey[] = [
-  "NEXT_PUBLIC_SUPABASE_URL",
-  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-  "SUPABASE_SECRET_KEY",
-  "NEXT_PUBLIC_SITE_URL",
-  "GEMINI_API_KEY",
-  "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
-  "VAPID_PRIVATE_KEY",
-  "VAPID_SUBJECT",
-  "PUSH_DISPATCH_SECRET",
-  "CRON_SECRET",
-];
+/**
+ * Переменная окружения сервера: только факт наличия. Список имён — на сервере
+ * (lib/dev/env-keys.ts): имена серверных ключей в клиентский бандл не попадают
+ * (npm run check:secrets).
+ */
+export type DevEnvVar = { key: string; set: boolean; required: boolean };
 
 /** GET /api/dev/health */
 export type DevServerHealth = {
   /** Медиана трёх запросов app_status() из функции сервера, мс; null — база не ответила */
   dbLatencyMs: number | null;
   dbError: string | null;
-  env: Record<DevEnvKey, boolean>;
+  env: DevEnvVar[];
   deployment: {
     env: string | null;
     region: string | null;

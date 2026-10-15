@@ -18,11 +18,20 @@ const MFA_NEEDED = "Подтвердите вход кодом двухфакт�
 const isMfaError = (e: { code?: string } | null | undefined) =>
   e?.code === "PT401";
 
-/** Защита от CSRF: запрос должен прийти со страницы этого же сайта. */
+/**
+ * Защита от CSRF: запрос должен прийти со страницы этого же сайта.
+ * «Origin: null» (sandbox-iframe, file://, некоторые редиректы) — не адрес:
+ * отказ, а не исключение new URL() и 500.
+ */
 export function sameSite(request: Request) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
-  return !(origin && host && new URL(origin).host !== host);
+  if (!origin || !host) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }
 
 /**
