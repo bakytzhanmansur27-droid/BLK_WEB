@@ -85,6 +85,19 @@ export function table(name: string, rows: Record<string, unknown>[]) {
 export function onSignIn(fn: typeof signIn) {
   signIn = fn;
 }
+/** Ответ Gemini: по умолчанию 400 (тестам важен факт вызова), onGemini — свой. */
+let gemini: ((body: string) => Response) | null = null;
+export function onGemini(fn: typeof gemini) {
+  gemini = fn;
+}
+/** Успешный ответ generateContent с текстом и finishReason. */
+export const geminiReply = (text: string, finishReason = "STOP") =>
+  new Response(
+    JSON.stringify({
+      candidates: [{ content: { parts: [{ text }] }, finishReason }],
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
 export const geminiCalls = () =>
   fetches.filter((f) => f.url.includes("generativelanguage.googleapis.com"));
 export const adminCalls = () => calls.filter((c) => c.client === "admin");
@@ -97,6 +110,7 @@ export function reset() {
   calls.length = 0;
   fetches.length = 0;
   logs.length = 0;
+  gemini = null;
   signIn = () => ({
     data: { session: null, user: null },
     error: {
@@ -333,7 +347,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       : input instanceof URL
         ? input.href
         : input.url;
-  fetches.push({ url, body: typeof init?.body === "string" ? init.body : "" });
+  const body = typeof init?.body === "string" ? init.body : "";
+  fetches.push({ url, body });
+  if (gemini && url.includes("generativelanguage.googleapis.com"))
+    return gemini(body);
   // Gemini «отвечает» 400 (без повторов и запасной модели): тестам важен факт вызова
   return new Response(
     JSON.stringify({ error: { code: 400, message: "test" } }),

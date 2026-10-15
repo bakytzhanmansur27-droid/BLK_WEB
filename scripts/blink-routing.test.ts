@@ -10,7 +10,9 @@ import type {
   StudentBlinkContext,
   TeacherBlinkContext,
 } from "../lib/blink/types";
-import { TEST_HELP_TEXT } from "../lib/blink/ai";
+/** R5 (lib/blink/refusals.ts): «Идёт тест · осталось N мин…», по-казахски — «… N мин қалды…» */
+const R5 =
+  /^(Идёт тест · осталось 12 мин\. Помогу после завершения\.|Тест жүріп жатыр · 12 мин қалды\. Тест біткен соң көмектесемін\.)$/;
 import { localAnswer } from "../lib/blink/local";
 
 const subject = (name: string, final: number | null): SubjectResult => ({
@@ -233,7 +235,7 @@ describe("тест идёт → просьба о помощи: «помощь �
     it(q, () => {
       const a = localAnswer(q, testing);
       assert.equal(a.unknown, undefined);
-      assert.equal(a.text, TEST_HELP_TEXT);
+      assert.match(a.text, R5);
       assert.equal(a.action?.target, "test");
     });
 });
@@ -251,7 +253,7 @@ describe("тест идёт → вопрос о тесте: «идёт · ост
 describe("тест идёт → данные отвечаются как обычно", () => {
   cases(testing, "local", ["Пары завтра", "Мои оценки", "Дедлайны"]);
   it("«Пары завтра» — не блокировка", () =>
-    assert.notEqual(localAnswer("Пары завтра", testing).text, TEST_HELP_TEXT));
+    assert.doesNotMatch(localAnswer("Пары завтра", testing).text, R5));
 });
 
 describe("тест открыт, не начат", () => {

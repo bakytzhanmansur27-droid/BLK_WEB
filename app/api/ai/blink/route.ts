@@ -1,20 +1,31 @@
 import { NextResponse } from "next/server";
-import { takeAiQuota, waitText } from "@/lib/ai/quota";
+import type { BlinkTurn } from "@/lib/ai/blink-rules";
+import { takeAiQuota } from "@/lib/ai/quota";
 import { geminiApiKey, newTrace } from "@/lib/ai/server";
 import { aiUsageStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import {
-  BLINK_MAX_QUESTION,
   BLINK_MAX_SUBJECTS,
   type BlinkAiErrorCode,
   type BlinkAiResponse,
 } from "@/lib/blink/ai";
+import {
+  BLINK_MAX_QUESTION,
+  REFUSALS,
+  cooldownText,
+  detectLanguage,
+  limitText,
+  testText,
+} from "@/lib/blink/refusals";
 import { blinkWithGemini } from "@/lib/blink/server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 
 /** Короткий ответ: бюджет Gemini — 25 с (BLINK_CALL). */
 export const maxDuration = 30;
+
+/** Сколько сообщений истории примем (в модель уйдут последние — blinkContents). */
+const MAX_HISTORY_IN = 50;
 
 const error = (status: number, message: string, code: BlinkAiErrorCode) =>
   NextResponse.json<BlinkAiResponse>({ error: message, code }, { status });
@@ -25,12 +36,12 @@ type Supabase = Extract<
 >["supabase"];
 
 /**
- * Идёт ли у студента тест: start_test вызван, результата нет, время не
- * вышло. tests по RLS студента — активные тесты его группы; остальное
- * проверяет test_attempt() (null — не начат или сдан, remaining_sec —
- * по часам сервера). null — проверить не удалось.
+ * Сколько минут осталось в идущем тесте студента: start_test вызван,
+ * результата нет, время не вышло (0 — теста нет). tests по RLS студента —
+ * активные тесты его группы; остальное проверяет test_attempt() (null — не
+ * начат или сдан, remaining_sec — по часам сервера). null — проверить не удалось.
  */
-async function testInProgress(supabase: Supabase): Promise<boolean | null> {
+async function testMinutesLeft(supabase: Supabase): Promise<number | null> {
   const { data: tests, error: e } = await supabase
     .from("tests")
     .select("id")
@@ -47,16 +58,40 @@ async function testInProgress(supabase: Supabase): Promise<boolean | null> {
     logError("blink: test_attempt", attempts.find((a) => a.error)?.error);
     return null;
   }
-  return attempts.some(
-    (a) =>
-      ((a.data as { remaining_sec?: number } | null)?.remaining_sec ?? 0) > 0,
+  const sec = Math.max(
+    0,
+    ...attempts.map(
+      (a) => (a.data as { remaining_sec?: number } | null)?.remaining_sec ?? 0,
+    ),
   );
+  return sec > 0 ? Math.ceil(sec / 60) : 0;
+}
+
+/** История из тела: только { role: user | assistant, text }, иначе null. */
+function parseHistory(raw: unknown): BlinkTurn[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_HISTORY_IN) return null;
+  const out: BlinkTurn[] = [];
+  for (const t of raw) {
+    const turn = t as { role?: unknown; text?: unknown } | null;
+    if (
+      !turn ||
+      (turn.role !== "user" && turn.role !== "assistant") ||
+      typeof turn.text !== "string" ||
+      turn.text.length > BLINK_MAX_QUESTION * 4
+    )
+      return null;
+    if (turn.text.trim()) out.push({ role: turn.role, text: turn.text.trim() });
+  }
+  return out;
 }
 
 /**
  * POST BlinkAiRequest — ответ Gemini на вопрос, который не распознал
  * локальный движок Blink. Студент или преподаватель; роль и язык — из
- * профиля. В модель уходят только вопрос, роль, язык и названия дисциплин.
+ * профиля. Без вызова ИИ: длина > BLINK_MAX_QUESTION — R6, идёт тест — R5,
+ * лимит — R4 (шаблоны — lib/blink/refusals.ts). В модель уходят только
+ * вопрос, история диалога с ИИ, роль, язык, названия дисциплин и разделы.
  */
 export async function POST(request: Request) {
   const auth = await requireRole(request, ["student", "teacher"]);
@@ -66,32 +101,44 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     question?: unknown;
     subjects?: unknown;
+    history?: unknown;
   } | null;
   const subjects = body?.subjects;
+  const history = parseHistory(body?.history);
   if (
     !body ||
     typeof body.question !== "string" ||
     !body.question.trim() ||
-    body.question.length > BLINK_MAX_QUESTION * 2 ||
     !Array.isArray(subjects) ||
     subjects.length > BLINK_MAX_SUBJECTS * 2 ||
-    subjects.some((s) => typeof s !== "string" || s.length > 200)
+    subjects.some((s) => typeof s !== "string" || s.length > 200) ||
+    !history
   )
     return error(400, "Неверный запрос", "invalid");
+  const question = body.question.trim();
+
+  const { data: profile } = await auth.supabase
+    .from("profiles")
+    .select("settings")
+    .eq("id", auth.userId)
+    .maybeSingle();
+  const settings = profile?.settings as { language?: unknown } | null;
+  const language = settings?.language === "kk" ? "kk" : "ru";
+  const lang = detectLanguage(question, language);
+
+  // R6 — до всего остального: длинное сообщение не тратит лимит
+  if (question.length > BLINK_MAX_QUESTION)
+    return error(413, REFUSALS.R6[lang], "too_long");
 
   const apiKey = geminiApiKey();
   if (!apiKey) return error(503, "ИИ не подключён", "unavailable");
 
   if (role === "student") {
-    const busy = await testInProgress(auth.supabase);
-    if (busy === null)
+    const minutes = await testMinutesLeft(auth.supabase);
+    if (minutes === null)
       return error(503, "Не удалось проверить тесты", "network");
-    if (busy)
-      return error(
-        403,
-        "Во время теста ИИ-помощник недоступен",
-        "test_in_progress",
-      );
+    if (minutes > 0)
+      return error(403, testText(lang, minutes), "test_in_progress");
   }
 
   // Лимит — в базе, до Gemini: превышение не тратит запрос к Google
@@ -100,22 +147,9 @@ export async function POST(request: Request) {
     if (quota.reason === "error")
       return error(503, "Не удалось проверить лимит", "network");
     if (quota.reason === "cooldown")
-      return error(429, `Подождите ${quota.retryAfter} с`, "cooldown");
-    return error(
-      429,
-      quota.reason === "hour"
-        ? `Лимит вопросов на час исчерпан — снова через ${waitText(quota.retryAfter)}`
-        : `Лимит вопросов на сегодня исчерпан — снова через ${waitText(quota.retryAfter)}`,
-      "limit",
-    );
+      return error(429, cooldownText(lang), "cooldown");
+    return error(429, limitText(lang, quota.retryAfter), "limit");
   }
-
-  const { data: profile } = await auth.supabase
-    .from("profiles")
-    .select("settings")
-    .eq("id", auth.userId)
-    .maybeSingle();
-  const settings = profile?.settings as { language?: unknown } | null;
 
   const trace = newTrace();
   const startedAt = Date.now();
@@ -129,21 +163,23 @@ export async function POST(request: Request) {
       startedAt,
     });
   try {
-    const text = await blinkWithGemini(
+    const answer = await blinkWithGemini(
       {
-        question: body.question.trim().slice(0, BLINK_MAX_QUESTION),
+        question,
         role,
-        language: settings?.language === "kk" ? "kk" : "ru",
+        language,
         subjects: (subjects as string[])
           .map((s) => s.trim())
           .filter(Boolean)
           .slice(0, BLINK_MAX_SUBJECTS),
+        history,
       },
       apiKey,
       trace,
     );
-    log("ok");
-    return NextResponse.json<BlinkAiResponse>({ text });
+    // Фильтр выхода заменил ответ на R2 — в журнале blocked
+    log(answer.blocked ? "blocked" : "ok");
+    return NextResponse.json<BlinkAiResponse>({ text: answer.text });
   } catch (e) {
     log(aiUsageStatus(e, trace));
     // Ключ задан, но Google не отвечает или отказал — «Сейчас не могу

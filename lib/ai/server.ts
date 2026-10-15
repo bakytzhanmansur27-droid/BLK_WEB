@@ -174,7 +174,12 @@ export type GeminiCall = {
   timeoutMs: number;
   primaryBudgetMs: number;
   retryMinLeftMs: number;
+  /** generationConfig.maxOutputTokens; без него — потолок модели */
+  maxOutputTokens?: number;
 };
+
+/** Сообщение диалога для contents (Blink — история до BLINK_MAX_HISTORY). */
+export type GeminiTurn = { role: "user" | "model"; text: string };
 
 const TEST_CALL: GeminiCall = {
   system: SYSTEM,
@@ -211,20 +216,27 @@ export const newTrace = (): GeminiTrace => ({
  * не успел — один раз secondary (если она другая). Всё — в timeoutMs.
  */
 export async function requestGemini(
-  text: string,
+  text: string | GeminiTurn[],
   apiKey: string,
   primary: string,
   secondary: string,
   call: GeminiCall,
   trace: GeminiTrace = newTrace(),
 ): Promise<{ text: string; finishReason?: string }> {
-  trace.inputChars = text.length;
+  const turns: GeminiTurn[] =
+    typeof text === "string" ? [{ role: "user", text }] : text;
+  trace.inputChars = turns.reduce((n, t) => n + t.text.length, 0);
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: call.system }] },
-    contents: [{ role: "user", parts: [{ text }] }],
-    generationConfig: call.schema
-      ? { responseMimeType: "application/json", responseSchema: call.schema }
-      : {},
+    contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+    generationConfig: {
+      ...(call.schema
+        ? { responseMimeType: "application/json", responseSchema: call.schema }
+        : {}),
+      ...(call.maxOutputTokens
+        ? { maxOutputTokens: call.maxOutputTokens }
+        : {}),
+    },
   });
   const post = (model: string, deadline: number) => {
     trace.model = model;

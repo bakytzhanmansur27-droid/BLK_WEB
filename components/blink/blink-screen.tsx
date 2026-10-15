@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatRoom, slots } from "@/lib/data";
 import {
+  aiHistory,
   answer,
   BLINK_CHIPS,
   contextHint,
@@ -58,6 +59,17 @@ type Message =
   | { id: number; role: "pending" };
 
 const messageId = (id: number) => `blink-msg-${id}`;
+
+/** Пары «вопрос → ответ» диалога (для истории ИИ — aiHistory). */
+function dialog(messages: Message[]) {
+  const out: { question: string; answer: BlinkAnswer }[] = [];
+  messages.forEach((m, i) => {
+    const next = messages[i + 1];
+    if (m.role === "user" && next?.role === "blink")
+      out.push({ question: m.text, answer: next.answer });
+  });
+  return out;
+}
 
 export function BlinkScreen({
   role,
@@ -99,6 +111,7 @@ export function BlinkScreen({
     const text = question.trim();
     if (!text || busy) return;
     setDraft("");
+    const history = aiHistory(dialog(messages));
     const userId = nextId.current++;
     const pendingId = nextId.current++;
     setMessages((list) => [
@@ -108,7 +121,7 @@ export function BlinkScreen({
     ]);
     let reply: BlinkAnswer;
     try {
-      reply = await answer(text, contextAt(new Date()));
+      reply = await answer(text, contextAt(new Date()), history);
     } catch {
       reply = {
         text: `Не получилось ответить — ${role === "student" ? "попробуй" : "попробуйте"} ещё раз.`,
@@ -249,7 +262,6 @@ export function BlinkScreen({
             placeholder="Написать Blink…"
             aria-label="Вопрос для Blink"
             enterKeyHint="send"
-            maxLength={300}
             className="h-11 min-w-0 flex-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 text-sm text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60"
           />
           <button

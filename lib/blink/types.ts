@@ -172,4 +172,6 @@ export type BlinkHint = { text: string; question: string };
 export type BlinkEngine = (
   question: string,
   context: BlinkContext,
+  /** Прошлые обмены с ИИ (aiHistory) — в модель уходят только они */
+  history?: { role: "user" | "assistant"; text: string }[],
 ) => Promise<BlinkAnswer>;

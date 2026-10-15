@@ -1,31 +1,48 @@
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { asksForHelp, words } from "./shared";
+import {
+  BLINK_MAX_HISTORY,
+  BLINK_MAX_QUESTION,
+  cooldownText,
+  detectLanguage,
+} from "./refusals";
 import type { BlinkAnswer, BlinkContext } from "./types";
 
 /**
  * Blink + Gemini: вопросы, которые локальный движок не распознал, уходят в
- * POST /api/ai/blink. В модель — только текст вопроса, роль, язык и названия
- * своих дисциплин; никаких ФИО, ИИН, оценок, посещаемости и email.
+ * POST /api/ai/blink. В модель — только текст вопроса, последние сообщения
+ * диалога с ИИ, роль, язык и названия своих дисциплин; никаких ФИО, ИИН,
+ * оценок, посещаемости и email.
  */
 
 /** Не чаще одного вопроса к ИИ за столько секунд на пользователя. */
 export const BLINK_COOLDOWN_SEC = 3;
-/** Длина вопроса и списка дисциплин, которые принимает маршрут. */
-export const BLINK_MAX_QUESTION = 1000;
+/** Длина списка дисциплин, которую принимает маршрут. */
 export const BLINK_MAX_SUBJECTS = 30;
+export { BLINK_MAX_QUESTION };
+
+/** Сообщение диалога с ИИ (в модель — последние BLINK_MAX_HISTORY). */
+export type BlinkHistoryTurn = { role: "user" | "assistant"; text: string };
 
 /** Тело POST /api/ai/blink. Роль и язык маршрут берёт из профиля. */
-export type BlinkAiRequest = { question: string; subjects: string[] };
+export type BlinkAiRequest = {
+  question: string;
+  subjects: string[];
+  history?: BlinkHistoryTurn[];
+};
 
 /**
- * Ошибки маршрута: test_in_progress — у студента идёт тест, cooldown — чаще
- * BLINK_COOLDOWN_SEC, limit — исчерпан лимит в час / за сутки (take_ai_quota), unavailable — нет ключа Gemini (отвечает локальный
- * движок), остальное — «Сейчас не могу ответить».
+ * Ошибки маршрута: test_in_progress — у студента идёт тест (R5), cooldown —
+ * чаще BLINK_COOLDOWN_SEC, limit — исчерпан лимит в час / за сутки (R4,
+ * take_ai_quota), too_long — длиннее BLINK_MAX_QUESTION (R6), unavailable —
+ * нет ключа Gemini (отвечает локальный движок), остальное — «Сейчас не могу
+ * ответить». У test_in_progress / limit / too_long / cooldown error — готовый
+ * текст для экрана.
  */
 export type BlinkAiErrorCode =
   | "test_in_progress"
   | "cooldown"
   | "limit"
+  | "too_long"
   | "unavailable"
   | "network"
   | "invalid";
@@ -37,10 +54,6 @@ const ROUTE = "/api/ai/blink";
 /** Дольше maxDuration маршрута: ответ сервера о таймауте понятнее. */
 const TIMEOUT_MS = 35_000;
 
-export const TEST_IN_PROGRESS_TEXT =
-  "Во время теста ИИ-помощник недоступен. Удачи на тесте!";
-/** Просьба о помощи во время идущего теста — локально и от ИИ. */
-export const TEST_HELP_TEXT = "Во время теста помощь недоступна. Удачи!";
 /** /m/student#run-test — открыть идущий тест (mobile-app.tsx). */
 export const RUN_TEST_HASH = "run-test";
 /** Кнопка под ответом, пока тест идёт: /m/student#run-test. */
@@ -63,19 +76,35 @@ export function contextSubjects(ctx: BlinkContext): string[] {
 }
 
 /**
+ * История для модели из диалога на экране: только обмены с ИИ (вопрос и
+ * ответ source = "ai") — локальные ответы содержат оценки, посещаемость и
+ * ФИО и в модель не уходят. Не больше BLINK_MAX_HISTORY - 1 последних.
+ */
+export function aiHistory(
+  dialog: { question: string; answer: BlinkAnswer }[],
+): BlinkHistoryTurn[] {
+  const turns: BlinkHistoryTurn[] = [];
+  for (const { question, answer } of dialog)
+    if (answer.source === "ai")
+      turns.push(
+        { role: "user", text: question.slice(0, BLINK_MAX_QUESTION) },
+        { role: "assistant", text: answer.text },
+      );
+  return turns.slice(-(BLINK_MAX_HISTORY - 1));
+}
+
+/**
  * Ответ ИИ на вопрос; null — ИИ не подключён (демо без Supabase или нет
  * ключа Gemini), тогда остаётся локальный ответ.
  */
 export async function aiAnswer(
   question: string,
   ctx: BlinkContext,
+  history: BlinkHistoryTurn[] = [],
 ): Promise<BlinkAnswer | null> {
   if (!isSupabaseConfigured) return null;
-  const you = ctx.role === "student";
   const failed: BlinkAnswer = {
-    text: you
-      ? "Сейчас не могу ответить, попробуй позже."
-      : "Сейчас не могу ответить, попробуйте позже.",
+    text: "Сейчас не могу ответить, попробуй позже.",
   };
 
   let data: BlinkAiResponse | null = null;
@@ -84,8 +113,9 @@ export async function aiAnswer(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        question: question.slice(0, BLINK_MAX_QUESTION),
+        question,
         subjects: contextSubjects(ctx),
+        history: history.slice(-(BLINK_MAX_HISTORY - 1)),
       } satisfies BlinkAiRequest),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -99,20 +129,15 @@ export async function aiAnswer(
     case "unavailable":
       return null;
     case "test_in_progress":
-      return {
-        text: asksForHelp(words(question))
-          ? TEST_HELP_TEXT
-          : TEST_IN_PROGRESS_TEXT,
-        action: CONTINUE_TEST,
-      };
+      // R5 — текст сервера
+      return { text: data.error, action: CONTINUE_TEST };
     case "cooldown":
       return {
-        text: you
-          ? "Подожди пару секунд и спроси снова."
-          : "Подождите пару секунд и спросите снова.",
+        text: data.error || cooldownText(detectLanguage(question, "ru")),
       };
     case "limit":
-      // Лимит вопросов к ИИ (take_ai_quota): час или сутки
+    case "too_long":
+      // R4 / R6 — текст сервера
       return { text: data.error };
     default:
       return failed;

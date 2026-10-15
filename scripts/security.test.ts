@@ -143,7 +143,10 @@ describe("лимиты ИИ: отказ без вызова Gemini (маршру
     const r = await ask();
     assert.equal(r.status, 429);
     assert.equal(r.json.code, "limit");
-    assert.match(String(r.json.error), /на час/);
+    assert.match(
+      String(r.json.error),
+      /^Лимит сообщений исчерпан\. Попробуй позже\. Снова можно через \d+ мин\.$/,
+    );
     assert.equal(h.geminiCalls().length, asked, "31-й вопрос дошёл до Gemini");
   });
 
@@ -154,7 +157,10 @@ describe("лимиты ИИ: отказ без вызова Gemini (маршру
     const asked = h.geminiCalls().length;
     const r = await ask();
     assert.equal(r.status, 429);
-    assert.match(String(r.json.error), /на сегодня/);
+    assert.match(
+      String(r.json.error),
+      /^Лимит сообщений исчерпан\. Попробуй позже\. Снова можно через \d+ ч\.$/,
+    );
     assert.equal(h.geminiCalls().length, asked);
   });
 

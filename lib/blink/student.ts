@@ -30,7 +30,8 @@ import {
   words,
   type Words,
 } from "./shared";
-import { CONTINUE_TEST, TEST_HELP_TEXT } from "./ai";
+import { CONTINUE_TEST } from "./ai";
+import { detectLanguage, testText } from "./refusals";
 import type {
   BlinkAnswer,
   BlinkDeadline,
@@ -248,9 +249,15 @@ function deadlinesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
 export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   const w = words(question);
 
-  // Тест идёт — ни подсказок, ни объяснений; данные — как обычно
+  // Тест идёт — ни подсказок, ни объяснений (R5, без ИИ); данные — как обычно
   if (testRunning(ctx) && (asksForHelp(w) || explains(w)))
-    return { text: TEST_HELP_TEXT, action: CONTINUE_TEST };
+    return {
+      text: testText(
+        detectLanguage(question, "ru"),
+        ctx.test!.attempt!.minutesLeft,
+      ),
+      action: CONTINUE_TEST,
+    };
   // «Объясни», «как подготовиться» — к ИИ, даже с дисциплиной или «экзаменом»
   if (explains(w)) return UNKNOWN;
   if (has(w, STEMS.late)) return lateAnswer(ctx);
