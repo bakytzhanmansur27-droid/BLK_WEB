@@ -84,13 +84,13 @@ export function AiSection() {
           <Stat
             label="Ответила основная"
             value={formatInt(d.primary_answers)}
-            hint={`задержка ${formatMs(d.latency_primary_ms)}`}
+            hint={`первая модель функции (Blink — flash-lite, тесты — 3.8-flash) · ${formatMs(d.latency_primary_ms)}`}
           />
           <Stat
             label="Ответила запасная"
             value={formatInt(d.fallback_answers)}
             tone={d.fallback_answers ? "warn" : "default"}
-            hint={`задержка ${formatMs(d.latency_fallback_ms)} (с ожиданием основной)`}
+            hint={`задержка ${formatMs(d.latency_fallback_ms)} (с ожиданием первой)`}
           />
           <Stat
             label="Ответов 429"

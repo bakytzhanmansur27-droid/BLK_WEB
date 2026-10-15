@@ -13,12 +13,14 @@ import { beforeEach, describe, it } from "node:test";
 import {
   DEFAULT_GEMINI_FALLBACK_MODEL as LITE,
   DEFAULT_GEMINI_MODEL as MAIN,
+  GENERATE_PRIMARY_BUDGET_MS,
   QUOTA_PAUSE_DEFAULT_SEC,
   modelPausedFor,
   quotaPauseSec,
   resetModelPauses,
 } from "../lib/ai/server";
 import { overloadedText } from "../lib/blink/refusals";
+import { blinkModels } from "../lib/blink/server";
 
 type Handler = (r: Request) => Promise<Response>;
 
@@ -36,6 +38,10 @@ const TEACHER: h.Session = {
 
 const blink = (h.route("ai/blink") as Record<string, Handler>).POST;
 const generate = (h.route("ai/generate-test") as Record<string, Handler>).POST;
+
+/** Порядок моделей Blink (blinkModels): первая — flash-lite, запасная — 3.8-flash. */
+const BLINK_FIRST = LITE;
+const BLINK_SECOND = MAIN;
 
 const GENERATE_BODY = {
   mode: "generate",
@@ -130,46 +136,58 @@ beforeEach(() => {
   resetModelPauses();
 });
 
-describe("Blink: 429 основной модели", () => {
+describe("Blink: 429 первой модели (flash-lite)", () => {
   it("основная 429 → ответ от запасной, ai_usage: fallback, http_429 = 1", async () => {
     gemini({
-      [MAIN]: () => quota429(),
-      [LITE]: answer("Граф — вершины и рёбра."),
+      [BLINK_FIRST]: () => quota429(),
+      [BLINK_SECOND]: answer("Граф — вершины и рёбра."),
     });
     const r = await ask();
     assert.equal(r.status, 200);
     assert.equal(r.json.text, "Граф — вершины и рёбра.");
-    assert.deepEqual(calledModels(), [MAIN, LITE]);
+    assert.deepEqual(calledModels(), [BLINK_FIRST, BLINK_SECOND]);
     const [row] = usage();
     assert.equal(row.status, "fallback");
-    assert.equal(row.model, LITE);
+    assert.equal(row.model, BLINK_SECOND);
     assert.equal(row.fallback_used, true);
     assert.equal(row.http_429, 1);
   });
 
   it("повторно в течение часа — основная не вызывается, сразу запасная", async () => {
-    gemini({ [MAIN]: () => quota429(), [LITE]: answer("Ответ.") });
+    gemini({
+      [BLINK_FIRST]: () => quota429(),
+      [BLINK_SECOND]: answer("Ответ."),
+    });
     await ask();
     h.reset();
-    gemini({ [LITE]: answer("Снова ответ.") });
+    gemini({ [BLINK_SECOND]: answer("Снова ответ.") });
     const r = await ask("Что такое стек?");
     assert.equal(r.status, 200);
-    assert.deepEqual(calledModels(), [LITE], "основная на паузе");
+    assert.deepEqual(calledModels(), [BLINK_SECOND], "основная на паузе");
     assert.equal(usage()[0].http_429, 0);
-    assert.ok(modelPausedFor(MAIN) > QUOTA_PAUSE_DEFAULT_SEC - 60);
+    assert.ok(modelPausedFor(BLINK_FIRST) > QUOTA_PAUSE_DEFAULT_SEC - 60);
   });
 
   it("через час пауза снимается", async () => {
-    gemini({ [MAIN]: () => quota429(), [LITE]: answer("Ответ.") });
+    gemini({
+      [BLINK_FIRST]: () => quota429(),
+      [BLINK_SECOND]: answer("Ответ."),
+    });
     await ask();
     assert.equal(
-      modelPausedFor(MAIN, Date.now() + (QUOTA_PAUSE_DEFAULT_SEC + 1) * 1000),
+      modelPausedFor(
+        BLINK_FIRST,
+        Date.now() + (QUOTA_PAUSE_DEFAULT_SEC + 1) * 1000,
+      ),
       0,
     );
   });
 
   it("обе 429 → «перегружен» 503, лимит возвращён, ai_usage: quota_429", async () => {
-    gemini({ [MAIN]: () => quota429(), [LITE]: () => quota429() });
+    gemini({
+      [BLINK_FIRST]: () => quota429(),
+      [BLINK_SECOND]: () => quota429(),
+    });
     const r = await ask();
     assert.equal(r.status, 503);
     assert.notEqual(r.status, 500);
@@ -190,7 +208,10 @@ describe("Blink: 429 основной модели", () => {
   });
 
   it("обе на паузе → «перегружен» без запроса к Google и без списания лимита", async () => {
-    gemini({ [MAIN]: () => quota429(), [LITE]: () => quota429() });
+    gemini({
+      [BLINK_FIRST]: () => quota429(),
+      [BLINK_SECOND]: () => quota429(),
+    });
     await ask();
     h.reset();
     const r = await ask("Ещё вопрос");
@@ -205,7 +226,10 @@ describe("Blink: 429 основной модели", () => {
   });
 
   it("«перегружен» — на языке вопроса", async () => {
-    gemini({ [MAIN]: () => quota429(), [LITE]: () => quota429() });
+    gemini({
+      [BLINK_FIRST]: () => quota429(),
+      [BLINK_SECOND]: () => quota429(),
+    });
     const r = await ask("Рекурсия деген не?");
     assert.equal(r.json.error, overloadedText("kk"));
   });
@@ -213,21 +237,24 @@ describe("Blink: 429 основной модели", () => {
 
 describe("Blink: 500/503 — как раньше", () => {
   it("основная 503 (и повтор) → запасная; основная без паузы", async () => {
-    gemini({ [MAIN]: busy503, [LITE]: answer("Ответ запасной.") });
+    gemini({
+      [BLINK_FIRST]: busy503,
+      [BLINK_SECOND]: answer("Ответ запасной."),
+    });
     const r = await ask();
     assert.equal(r.status, 200);
     assert.equal(r.json.text, "Ответ запасной.");
     assert.deepEqual(
       calledModels(),
-      [MAIN, MAIN, LITE],
+      [BLINK_FIRST, BLINK_FIRST, BLINK_SECOND],
       "один повтор основной",
     );
-    assert.equal(modelPausedFor(MAIN), 0, "503 не ставит паузу");
+    assert.equal(modelPausedFor(BLINK_FIRST), 0, "503 не ставит паузу");
     assert.equal(usage()[0].status, "fallback");
   });
 
   it("обе 503 → «перегружен», лимит возвращён, ai_usage: overloaded", async () => {
-    gemini({ [MAIN]: busy503, [LITE]: busy503 });
+    gemini({ [BLINK_FIRST]: busy503, [BLINK_SECOND]: busy503 });
     const r = await ask();
     assert.equal(r.status, 503);
     assert.equal(r.json.code, "overloaded");
@@ -236,9 +263,9 @@ describe("Blink: 500/503 — как раньше", () => {
   });
 
   it("основная ответила — ai_usage: ok", async () => {
-    gemini({ [MAIN]: answer("Ответ основной.") });
+    gemini({ [BLINK_FIRST]: answer("Ответ основной.") });
     await ask();
-    assert.deepEqual(calledModels(), [MAIN]);
+    assert.deepEqual(calledModels(), [BLINK_FIRST]);
     assert.equal(usage()[0].status, "ok");
     assert.equal(refunds().length, 0);
   });
@@ -289,6 +316,65 @@ describe("Генерация теста", () => {
   });
 });
 
+/** fetch к модели «не успел» — как AbortSignal.timeout(): TimeoutError сразу. */
+const timeout = () => {
+  throw Object.assign(new Error("The operation was aborted due to timeout"), {
+    name: "TimeoutError",
+  });
+};
+
+describe("порядок моделей: Blink — flash-lite первой, тесты — 3.8-flash первой", () => {
+  beforeEach(() =>
+    h.rpc("teaches_subject", () => ({ data: true, error: null })),
+  );
+
+  it("blinkModels(): первая — GEMINI_FALLBACK_MODEL, запасная — GEMINI_MODEL", () =>
+    assert.deepEqual(blinkModels(), { primary: LITE, secondary: MAIN }));
+
+  it("Blink: flash-lite ответила — 3.8-flash не вызывается, ai_usage: ok", async () => {
+    gemini({ [LITE]: answer("Быстрый ответ.") });
+    const r = await ask();
+    assert.equal(r.status, 200);
+    assert.deepEqual(calledModels(), [LITE]);
+    const [row] = usage();
+    assert.equal(row.status, "ok");
+    assert.equal(row.model, LITE);
+    assert.equal(row.fallback_used, false);
+  });
+
+  it("Blink: flash-lite не успела → 3.8-flash, ai_usage: fallback", async () => {
+    gemini({ [LITE]: timeout, [MAIN]: answer("Ответ 3.8.") });
+    const r = await ask();
+    assert.equal(r.status, 200);
+    assert.equal(r.json.text, "Ответ 3.8.");
+    assert.deepEqual(calledModels(), [LITE, MAIN]);
+    assert.equal(usage()[0].status, "fallback");
+  });
+
+  it("генерация: первой — 3.8-flash, ai_usage: ok", async () => {
+    gemini({ [MAIN]: questionsReply });
+    const r = await call(generate, TEACHER, "ai/generate-test", GENERATE_BODY);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(calledModels(), [MAIN]);
+    assert.equal(usage()[0].model, MAIN);
+  });
+
+  it("генерация: 3.8-flash не успела → flash-lite", async () => {
+    gemini({ [MAIN]: timeout, [LITE]: questionsReply });
+    const r = await call(generate, TEACHER, "ai/generate-test", GENERATE_BODY);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(calledModels(), [MAIN, LITE]);
+    assert.equal(usage()[0].status, "fallback");
+  });
+
+  it("генерация: основную ждём 15–20 с (было 40)", () =>
+    assert.ok(
+      GENERATE_PRIMARY_BUDGET_MS >= 15_000 &&
+        GENERATE_PRIMARY_BUDGET_MS <= 20_000,
+      String(GENERATE_PRIMARY_BUDGET_MS),
+    ));
+});
+
 describe("пауза после 429: Retry-After → RetryInfo → час", () => {
   const res = (headers: HeadersInit = {}) =>
     new Response(null, { status: 429, headers });
@@ -317,11 +403,11 @@ describe("пауза после 429: Retry-After → RetryInfo → час", () =
     assert.equal(quotaPauseSec(res(), { error: {} }), QUOTA_PAUSE_DEFAULT_SEC));
   it("Retry-After маршрута доходит до паузы модели", async () => {
     gemini({
-      [MAIN]: () => quota429({ "retry-after": "90" }),
-      [LITE]: answer("Ответ."),
+      [BLINK_FIRST]: () => quota429({ "retry-after": "90" }),
+      [BLINK_SECOND]: answer("Ответ."),
     });
     await ask();
-    const left = modelPausedFor(MAIN);
+    const left = modelPausedFor(BLINK_FIRST);
     assert.ok(left > 85 && left <= 90, String(left));
   });
 });

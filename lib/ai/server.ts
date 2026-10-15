@@ -25,7 +25,8 @@ export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 /**
  * Запасная (GEMINI_FALLBACK_MODEL): быстрее и стабильнее, вопросы проще.
  * Берётся, когда основная после повтора отвечает 500/503 или не успевает,
- * и сразу — для замены одного вопроса (там важнее скорость).
+ * и сразу — для замены одного вопроса и для Blink (там важнее скорость;
+ * blinkModels() в lib/blink/server.ts).
  */
 export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
@@ -42,11 +43,15 @@ export const geminiFallbackModel = () =>
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 /** Меньше maxDuration маршрута (60 с) — успеем ответить понятной ошибкой. */
 const GEMINI_TIMEOUT_MS = 56_000;
-/** Сколько из них — первой модели (с повтором); остальное — запасной. */
-const PRIMARY_BUDGET_MS = 40_000;
+/**
+ * Сколько из них — первой модели (с повтором); остальное (≥ 38 с) — запасной.
+ * Было 40 с: основная часто не отвечала вовсе (таймаут / 503), и каждый
+ * запрос сначала ждал её почти весь бюджет.
+ */
+export const GENERATE_PRIMARY_BUDGET_MS = 18_000;
 const RETRY_DELAY_MS = 2_000;
-/** Повторять первую модель, только если в её бюджете осталось столько. */
-const RETRY_MIN_LEFT_MS = 25_000;
+/** Повторять первую модель, только если в её бюджете осталось столько (503 приходит быстро). */
+const RETRY_MIN_LEFT_MS = 12_000;
 
 // Ограничение частоты — в базе: lib/ai/quota.ts (take_ai_quota).
 
@@ -185,7 +190,7 @@ const TEST_CALL: GeminiCall = {
   system: SYSTEM,
   schema: RESPONSE_SCHEMA,
   timeoutMs: GEMINI_TIMEOUT_MS,
-  primaryBudgetMs: PRIMARY_BUDGET_MS,
+  primaryBudgetMs: GENERATE_PRIMARY_BUDGET_MS,
   retryMinLeftMs: RETRY_MIN_LEFT_MS,
 };
 

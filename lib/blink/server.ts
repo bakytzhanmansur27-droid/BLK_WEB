@@ -33,6 +33,18 @@ export type BlinkAiInput = {
   history?: BlinkTurn[];
 };
 
+/**
+ * Порядок моделей Blink — обратный генерации тестов: первой идёт быстрая
+ * GEMINI_FALLBACK_MODEL (flash-lite, ответ за 1,5–7 с; правила Blink — 23/23
+ * в docs/blink-eval.md), GEMINI_MODEL (3.8-flash) — запасная: при 429 /
+ * 503 / таймауте первой. Раньше каждый вопрос сначала ждал 3.8-flash до 15 с
+ * (она почти не отвечала), и ответ приходил через 12–22 с.
+ */
+export const blinkModels = () => ({
+  primary: geminiFallbackModel(),
+  secondary: geminiModel(),
+});
+
 /** Короткий ответ — бюджет меньше, чем у теста (maxDuration маршрута 30 с). */
 const BLINK_CALL: GeminiCall = {
   system: BLINK_SYSTEM,
@@ -52,7 +64,7 @@ export async function blinkWithGemini(
   input: BlinkAiInput,
   apiKey: string,
   trace?: GeminiTrace,
-  models = { primary: geminiModel(), secondary: geminiFallbackModel() },
+  models = blinkModels(),
 ): Promise<BlinkAiResult> {
   const res = await requestGemini(
     blinkContents(
