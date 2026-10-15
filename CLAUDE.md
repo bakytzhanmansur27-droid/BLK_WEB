@@ -173,11 +173,15 @@ Next.js 16 отличается от привычного: перед кодом
 npx tsc --noEmit -p .
 npx eslint app components lib scripts
 npm run db:seed-sql      # supabase/seed.sql из lib/data/seed.ts
-npm test                 # маршрутизация Blink (рус/каз) + название теста ИИ (scripts/*.test.ts)
+npm test                 # маршрутизация Blink (рус/каз) + название теста ИИ + безопасность (security, api-security) (scripts/*.test.ts)
 npm run db:verify-seed   # миграции + seed + маппинг + сценарии RLS/Storage/RPC в PGlite (без сети)
+npm run test:headers     # next build + next start с фиктивными ключами: CSP, HSTS и др. (HEADERS_SKIP_BUILD=1 — без сборки)
+npm run check:secrets    # после сборки: имена и значения серверных ключей в клиентском бандле
 node scripts/vapid-keys.mjs  # ключи Web Push (один раз)
 # scripts/rls-test.sql — проверки RLS под student/teacher/admin/anon для SQL Editor (без изменения данных); тот же скрипт гоняет db:verify-seed
 ```
+
+Безопасность (`docs/security-report.md`, ручные шаги — `docs/security-manual-checklist.md`): новый маршрут `/api/*` — строка в `ROUTES` `scripts/api-security.test.ts` (стенд — `scripts/support/route-harness.ts`, без неё тест падает); новая SECURITY DEFINER функция, открытая клиенту, — в `expected` и проверку с чужим id в разделе `security` `rls-test.sql`. Имена серверных переменных — только в серверных модулях (`lib/dev/env-keys.ts`, `server-only`).
 
 ### Тестовые аккаунты (Supabase)
 

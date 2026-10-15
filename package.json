@@ -9,8 +9,10 @@
     "lint": "eslint",
     "db:seed-sql": "tsx scripts/seed.ts",
     "db:verify-seed": "tsx scripts/verify-seed.ts",
-    "test": "tsx --test scripts/blink-routing.test.ts scripts/test-title.test.ts scripts/codes.test.ts scripts/group-import.test.ts scripts/schedule-import.test.ts",
-    "test:blink": "tsx --test scripts/blink-routing.test.ts"
+    "test": "tsx --test scripts/blink-routing.test.ts scripts/test-title.test.ts scripts/codes.test.ts scripts/group-import.test.ts scripts/schedule-import.test.ts scripts/security.test.ts scripts/api-security.test.ts",
+    "test:blink": "tsx --test scripts/blink-routing.test.ts",
+    "test:headers": "tsx --test --test-timeout=900000 scripts/headers.test.ts",
+    "check:secrets": "node scripts/bundle-secrets.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

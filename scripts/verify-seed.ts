@@ -112,7 +112,8 @@ async function main() {
   -- Supabase MFA: подтверждённые факторы (2FA, миграция 20261031120000_mfa_auth)
   create table auth.mfa_factors (
     id uuid primary key default gen_random_uuid(), user_id uuid not null,
-    factor_type text not null default 'totp', status text not null default 'verified'
+    factor_type text not null default 'totp', status text not null default 'verified',
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now()
   );
   create role anon nologin;
   create role authenticated nologin;

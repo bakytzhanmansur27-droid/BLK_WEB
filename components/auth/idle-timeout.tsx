@@ -8,12 +8,12 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import { useSignOut } from "@/components/ui/use-sign-out";
+import { idleState } from "@/lib/auth/idle";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 /** Последнее действие — общее для всех вкладок (ключ blk:* стирает «Выйти»). */
 const ACTIVITY_KEY = "blk:last-activity";
-export const IDLE_LIMIT_MS = 30 * 60_000;
-const WARN_BEFORE_MS = 60_000;
+export { IDLE_LIMIT_MS } from "@/lib/auth/idle";
 const TICK_MS = 1_000;
 /** Отметку активности пишем не чаще — события мыши частые */
 const WRITE_EVERY_MS = 15_000;
@@ -74,17 +74,20 @@ export function IdleTimeout() {
       window.addEventListener(e, onActivity, { passive: true });
 
     const timer = setInterval(() => {
-      const last = Math.max(lastRef.current, readActivity() ?? 0);
+      const { last, left, phase } = idleState(
+        lastRef.current,
+        readActivity(),
+        Date.now(),
+      );
       lastRef.current = last;
-      const left = IDLE_LIMIT_MS - (Date.now() - last);
-      if (left <= 0) {
+      if (phase === "expired") {
         if (!signingOutRef.current) {
           signingOutRef.current = true;
           void signOutRef.current();
         }
         return;
       }
-      setLeftMs(left <= WARN_BEFORE_MS ? left : null);
+      setLeftMs(phase === "warn" ? left : null);
     }, TICK_MS);
 
     return () => {

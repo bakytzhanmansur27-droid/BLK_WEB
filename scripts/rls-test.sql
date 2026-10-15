@@ -50,8 +50,10 @@ begin
   end if;
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   perform set_config('request.jwt.claims',
-    -- aal2 — вход с пройденной 2FA (админу и разработчику без неё база закрыта)
-    json_build_object('sub', v_uid, 'role', 'authenticated', 'email', p_email, 'aal', 'aal2')::text, true);
+    -- aal2 — вход с пройденной 2FA (админу и разработчику без неё база закрыта);
+    -- раздел security проверяет и aal1 — через blk.test_aal (pg_temp.val_aal)
+    json_build_object('sub', v_uid, 'role', 'authenticated', 'email', p_email,
+      'aal', coalesce(nullif(current_setting('blk.test_aal', true), ''), 'aal2'))::text, true);
   set local role authenticated;
   return v_uid;
 end;
@@ -2226,6 +2228,660 @@ begin
   perform pg_temp.check('schedule', 'чужую пару не изменить', e_update like 'error:%Расписание изменилось%', e_update);
   perform pg_temp.check('schedule', 'первое учреждение не видит новых дисциплин второго', e_seen = '0', e_seen);
   perform pg_temp.check('schedule', 'преподаватель не меняет расписание', e_teacher like 'error:%только администратор%', e_teacher);
+end;
+$$;
+
+-- =============================================================================
+-- Безопасность (docs/security-report.md): Storage, чужой inbox, SECURITY
+-- DEFINER функции с чужими id, временный пароль, журнал входов, 2FA (aal1 /
+-- aal2), лимит попыток входа, лимиты ИИ, QR по времени и пропуску,
+-- перемешивание теста. Третье учреждение со своими админом, преподавателем
+-- и студентами двух групп; часы QR (attendance_now) подменяются. Всё
+-- откатывается.
+-- =============================================================================
+
+-- Принял бы бакет файл (как Storage API: file_size_limit и allowed_mime_types;
+-- пустое ограничение — тоже «нет»: бакет обязан их задавать)
+create or replace function pg_temp.storage_accepts(p_bucket text, p_mime text, p_size bigint)
+returns boolean
+language sql
+as $$
+  select coalesce(p_size <= b.file_size_limit, false)
+     and coalesce(p_mime = any (b.allowed_mime_types), false)
+    from storage.buckets b where b.id = p_bucket
+$$;
+
+-- pg_temp.val с уровнем сессии p_aal ('aal1' — только пароль) и, если задан,
+-- адресом PostgREST (request.path) — для check_request()
+create or replace function pg_temp.val_aal(p_aal text, p_email text, p_sql text, p_path text default null)
+returns text
+language plpgsql
+as $$
+declare
+  v text;
+begin
+  perform set_config('blk.test_aal', p_aal, false);
+  perform set_config('request.path', coalesce(p_path, ''), false);
+  v := pg_temp.val(p_email, p_sql);
+  perform set_config('blk.test_aal', '', false);
+  perform set_config('request.path', '', false);
+  return v;
+end;
+$$;
+
+-- Строка результата раздела: пишется после отката (pg_temp.check внутри
+-- подтранзакции откатился бы вместе с данными)
+create or replace function pg_temp.res(p_name text, p_ok boolean, p_detail text default null)
+returns jsonb
+language sql
+as $$ select jsonb_build_array(jsonb_build_array(p_name, p_ok, p_detail)) $$;
+
+-- Часы правил QR (attendance_now) — до конца подтранзакции
+create or replace function pg_temp.set_clock(p_at timestamptz)
+returns void
+language plpgsql
+as $$
+begin
+  execute format(
+    'create or replace function public.attendance_now() returns timestamptz
+       language sql stable set search_path = '''' as $f$ select %L::timestamptz $f$', p_at);
+end;
+$$;
+
+-- Подписанный токен сессии на окно p_window (как attendance_token)
+create or replace function pg_temp.qr_token(p_session uuid, p_window bigint)
+returns text
+language sql
+as $$
+  select id || '.' || p_window || '.' || public.attendance_sign(secret, id, p_window)
+    from public.attendance_sessions where id = p_session
+$$;
+
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  dev text;
+  v_inst uuid;
+  v_sid text;
+  v_suid uuid;
+  v_sgroup text;
+  v_tid text;
+  v_tuid uuid;
+  v_lesson1 public.lessons;
+  v_assignment1 uuid;
+
+  i3 constant uuid := 'c0000000-0000-4000-8000-0000000000e3';
+  adm3 constant text := 'sec.adm3@rls.test';
+  tea3 constant text := 'sec.tea3@rls.test';
+  a1 constant text := 'sec.a1@rls.test';
+  a2 constant text := 'sec.a2@rls.test';
+  a3 constant text := 'sec.a3@rls.test';
+  a4 constant text := 'sec.a4@rls.test';
+  b1 constant text := 'sec.b1@rls.test';
+  u_adm3 constant uuid := 'c0000000-0000-4000-8000-0000000000a3';
+  u_tea3 constant uuid := 'c0000000-0000-4000-8000-0000000000b3';
+  u_a1 constant uuid := 'c0000000-0000-4000-8000-0000000000c1';
+  u_a2 constant uuid := 'c0000000-0000-4000-8000-0000000000c2';
+  u_a3 constant uuid := 'c0000000-0000-4000-8000-0000000000c3';
+  u_a4 constant uuid := 'c0000000-0000-4000-8000-0000000000c4';
+  u_b1 constant uuid := 'c0000000-0000-4000-8000-0000000000d1';
+
+  expected constant text[] := array[
+    -- без параметров: пользователь и учреждение — из сессии
+    'app_role', 'app_status', 'current_institution', 'current_student_group',
+    'current_student_id', 'current_teacher_id', 'institution_suspended',
+    'is_admin', 'is_developer', 'mfa_ok', 'announcement_stats',
+    'close_expired_attendance_sessions', 'notify_deadlines',
+    'create_support_ticket', 'update_my_profile', 'take_ai_quota',
+    'save_push_subscription',
+    -- с id: чужое — отказ или пусто (проверки ниже)
+    'attendance_token', 'claim_attendance_token', 'close_attendance_session',
+    'open_attendance_session', 'mark_attendance_qr', 'mark_attendance_code',
+    'mark_inbox_read', 'file_institution', 'import_schedule', 'log_export',
+    'set_my_avatar', 'start_test', 'submit_test', 'test_attempt', 'test_review',
+    'student_group', 'teaches_group', 'teaches_subject',
+    -- только разработчику (require_developer)
+    'dev_ai_usage', 'dev_health', 'dev_institutions', 'dev_reply_ticket',
+    'dev_save_institution', 'dev_set_maintenance', 'dev_set_ticket_status',
+    'dev_tickets', 'dev_usage'];
+  dev_calls constant text[] := array[
+    'select public.dev_ai_usage(%L::uuid)::text',
+    'select public.dev_health(%L::uuid)::text',
+    'select public.dev_institutions()::text',
+    'select public.dev_reply_ticket(gen_random_uuid(), ''x'')::text',
+    'select public.dev_save_institution(%L::uuid, ''x'', null, null, null, ''active'')::text',
+    'select public.dev_set_maintenance(true, ''x'', null, '''')::text',
+    'select public.dev_set_ticket_status(gen_random_uuid(), ''done'')::text',
+    'select public.dev_tickets(null, 10, %L::uuid)::text',
+    'select public.dev_usage(%L::uuid)::text'];
+
+  res jsonb := '[]';
+  x jsonb;
+  b record;
+  q text;
+  r text;
+  r2 text;
+  v text;
+  v2 text;
+  n int;
+  n2 int;
+  e_err text;
+  e_bad text;
+
+  v_day date;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_lesson uuid;
+  v_sess uuid;
+  v_token text;
+  v_win bigint;
+  v_claim uuid;
+  v_claim2 uuid;
+  v_claim3 uuid;
+  v_marked timestamptz;
+  v_test uuid;
+  t1 uuid;
+  s1 uuid;
+  n1 uuid;
+  o1 jsonb;
+  o1b jsonb;
+  o1c jsonb;
+  o2 jsonb;
+begin
+  select s.id, s.profile_id, s.group_id, s.institution_id into v_sid, v_suid, v_sgroup, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id, t.profile_id into v_tid, v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select lower(u.email) into dev
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.is_developer order by p.created_at, p.id limit 1;
+  select * into v_lesson1 from public.lessons
+   where institution_id = v_inst and group_id = v_sgroup order by day, slot limit 1;
+  select id into v_assignment1 from public.assignments where institution_id = v_inst limit 1;
+  if v_sid is null or v_tid is null or adm is null or v_lesson1.id is null then
+    perform pg_temp.check('security', 'раздел security', null, 'нет тестовых аккаунтов или пар — см. setup');
+    return;
+  end if;
+
+  -- ---------------------------------------------------------------------------
+  -- Storage: опасные типы и размер больше лимита бакет не примет
+  -- ---------------------------------------------------------------------------
+  for b in
+    select * from (values ('materials', 26214400::bigint), ('submissions', 20971520::bigint),
+                          ('avatars', 1048576::bigint), ('branding', 1048576::bigint)) t(id, max_bytes)
+  loop
+    select string_agg(m, ', ') into v
+      from unnest(array['text/html', 'application/xhtml+xml', 'image/svg+xml',
+                        'application/x-msdownload', 'application/vnd.microsoft.portable-executable',
+                        'application/x-msdos-program', 'application/octet-stream',
+                        'application/javascript', 'text/javascript']) m
+     where pg_temp.storage_accepts(b.id, m, 1);
+    res := res || pg_temp.res(format('Storage %s: .html, .svg, .exe, .js не принимаются', b.id),
+      v is null and exists (select 1 from storage.buckets where id = b.id),
+      coalesce('принимает: ' || v, (select 'есть бакет: ' || count(*) from storage.buckets where id = b.id)));
+    select allowed_mime_types[1], file_size_limit into v, n from storage.buckets where id = b.id;
+    res := res || pg_temp.res(format('Storage %s: лимит %s МБ — больше не принимается', b.id, b.max_bytes / 1048576),
+      n = b.max_bytes and pg_temp.storage_accepts(b.id, v, b.max_bytes)
+        and not pg_temp.storage_accepts(b.id, v, b.max_bytes + 1),
+      format('file_size_limit = %s, тип %s', n, v));
+  end loop;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+
+    -- -------------------------------------------------------------------------
+    -- Третье учреждение: две группы, преподаватель, админ, пять студентов
+    -- -------------------------------------------------------------------------
+    insert into public.institutions (id, name, city) values (i3, 'rls-test: security', 'Шымкент');
+    insert into public.institution_settings (institution_id, name) values (i3, 'rls-test security');
+    insert into public.groups (institution_id, id, course, program)
+    values (i3, 'SEC-A', 1, 'rls-test'), (i3, 'SEC-B', 1, 'rls-test');
+    insert into public.rooms (institution_id, id, name, capacity) values (i3, 'SEC-101', 'SEC-101', 30);
+    insert into public.subjects (institution_id, id, name, credits) values (i3, 'sec-subj', 'rls-test безопасность', 5);
+    insert into public.teachers (institution_id, id, full_name, email, department, position)
+    values (i3, 'SEC-T1', 'Преподаватель Безопасность', tea3, 'rls-test', 'rls-test');
+    insert into public.students (institution_id, id, full_name, email, group_id)
+    values (i3, 'SEC-S1', 'Студент А1', a1, 'SEC-A'), (i3, 'SEC-S2', 'Студент А2', a2, 'SEC-A'),
+           (i3, 'SEC-S3', 'Студент А3', a3, 'SEC-A'), (i3, 'SEC-S4', 'Студент А4', a4, 'SEC-A'),
+           (i3, 'SEC-S5', 'Студент Б1', b1, 'SEC-B');
+    insert into auth.users (id, email) values
+      (u_adm3, adm3), (u_tea3, tea3), (u_a1, a1), (u_a2, a2), (u_a3, a3), (u_a4, a4), (u_b1, b1);
+    update public.profiles set institution_id = i3, role = 'admin' where id = u_adm3;
+    update public.profiles set institution_id = i3, role = 'teacher' where id = u_tea3;
+    update public.profiles set institution_id = i3, role = 'student'
+     where id in (u_a1, u_a2, u_a3, u_a4, u_b1);
+    update public.teachers set profile_id = u_tea3 where institution_id = i3 and id = 'SEC-T1';
+    update public.students s set profile_id = u.id
+      from auth.users u where s.institution_id = i3 and lower(u.email) = lower(s.email);
+    insert into public.teacher_subjects (institution_id, teacher_id, subject_id) values (i3, 'SEC-T1', 'sec-subj');
+
+    -- Объекты учреждения тестовых аккаунтов: тест, QR-сессия, уведомление студенту
+    insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+    values (v_inst, 'rls-test security 1', v_lesson1.subject_id, v_sgroup, v_lesson1.teacher_id, 10, 'active', now())
+    returning id into t1;
+    insert into public.test_questions (institution_id, test_id, position, text, options)
+    values (v_inst, t1, 1, '2 + 2?', '["3", "4"]');
+    insert into public.attendance_sessions (institution_id, lesson_id, teacher_id, date, started_at, secret)
+    values (v_inst, v_lesson1.id, v_lesson1.teacher_id, pg_temp.last_date(v_lesson1.day), now(), 'rls-test')
+    returning id into s1;
+    insert into public.inbox (profile_id, kind, title, body, target)
+    values (v_suid, 'announcement', 'rls-test security', 'текст', 'announcement')
+    returning id into n1;
+
+    -- -------------------------------------------------------------------------
+    -- Чужой inbox (select = то, что Realtime отдаёт подписчику по RLS)
+    -- -------------------------------------------------------------------------
+    r := pg_temp.val(a1, format('select count(*) from public.inbox where id = %L', n1));
+    r2 := pg_temp.val(adm3, format('select count(*) from public.inbox where id = %L', n1));
+    v := pg_temp.val(adm, format('select count(*) from public.inbox where id = %L', n1));
+    res := res || pg_temp.res('inbox: студент и админ чужого учреждения не видят чужое уведомление',
+      r = '0' and r2 = '0', r || ' / ' || r2);
+    res := res || pg_temp.res('inbox: админ своего учреждения тоже не видит чужую ленту', v = '0', v);
+    select count(*) into n from pg_publication_tables
+     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'inbox';
+    select count(*) into n2 from pg_class
+     where oid = 'public.inbox'::regclass and relrowsecurity;
+    res := res || pg_temp.res('Realtime: inbox в публикации и под RLS (события — только своему)',
+      n = 1 and n2 = 1, format('публикация %s, RLS %s', n, n2));
+    perform pg_temp.login(a1);
+    perform public.mark_inbox_read(array[n1]);
+    reset role;
+    perform pg_temp.clear_claims();
+    select coalesce(read_at::text, 'null') into v from public.inbox where id = n1;
+    res := res || pg_temp.res('mark_inbox_read: чужое уведомление не отмечается прочитанным', v = 'null', v);
+
+    -- -------------------------------------------------------------------------
+    -- SECURITY DEFINER: всё, что открыто клиенту, — в списке и проверено
+    -- -------------------------------------------------------------------------
+    select string_agg(distinct p.proname, ', ') into v
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.prosecdef
+       and p.prorettype <> 'trigger'::regtype
+       and has_function_privilege('authenticated', p.oid, 'execute')
+       and p.proname <> all (expected);
+    select string_agg(e, ', ') into v2
+      from unnest(expected) e
+     where not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
+                          and p.proname = e and p.prosecdef
+                          and has_function_privilege('authenticated', p.oid, 'execute'));
+    res := res || pg_temp.res('SECURITY DEFINER: клиенту открыты только функции из списка раздела',
+      v is null and v2 is null,
+      concat_ws(' · ', 'новые без проверки: ' || v, 'нет в базе: ' || v2));
+
+    r := pg_temp.run(tea3, format('select public.attendance_token(%L)', s1));
+    res := res || pg_temp.res('attendance_token: чужая сессия — отказ', r like 'error:%', r);
+    r := pg_temp.run(tea3, format('select public.close_attendance_session(%L)', s1));
+    res := res || pg_temp.res('close_attendance_session: чужая сессия — отказ', r like 'error:%', r);
+    r := pg_temp.run(tea3, format('select public.open_attendance_session(%L)', v_lesson1.id));
+    res := res || pg_temp.res('open_attendance_session: чужая пара — «Пара не найдена»', r like 'error:%Пара не найдена%', r);
+    q := s1 || '.1.' || repeat('0', 24);
+    r := pg_temp.run(null, format('select public.claim_attendance_token(%L)', q));
+    r2 := pg_temp.run(a1, format('select public.mark_attendance_qr(%L, null)', q));
+    res := res || pg_temp.res('claim_attendance_token / mark_attendance_qr: поддельный токен чужой сессии — отказ',
+      r like 'error:%' and r2 like 'error:%', r || ' · ' || r2);
+    v := pg_temp.val(a1, 'select public.mark_attendance_code(''000000'')::text');
+    select count(*) into n from public.attendance where institution_id = i3;
+    res := res || pg_temp.res('mark_attendance_code: без открытой сессии своей группы — ошибка, отметки нет',
+      (v like 'error:%' or v like '%"error"%') and n = 0, v);
+    r := pg_temp.run(a1, format('select public.start_test(%L)', t1));
+    r2 := pg_temp.run(a1, format('select public.submit_test(%L, ''{}''::jsonb)', t1));
+    res := res || pg_temp.res('start_test / submit_test: чужой тест — «не найден»',
+      r like 'error:%не найден%' and r2 like 'error:%', r || ' · ' || r2);
+    v := pg_temp.val(a1, format('select public.test_attempt(%L)', t1));
+    v2 := pg_temp.val(adm3, format('select count(*) from public.test_review(%L)', t1));
+    res := res || pg_temp.res('test_attempt / test_review: чужой тест — пусто',
+      v = 'null' and v2 = '0', v || ' · ' || v2);
+    v := pg_temp.val(a1, format('select public.student_group(%L)', v_sid));
+    v2 := pg_temp.val(tea3, format('select public.student_group(%L)', v_sid));
+    res := res || pg_temp.res('student_group: чужой студент — null', v = 'null' and v2 = 'null', v || ' · ' || v2);
+    v := pg_temp.val(tea3, format('select public.teaches_group(%L)', v_sgroup));
+    v2 := pg_temp.val(tea3, format('select public.teaches_subject(%L, %L)', v_sgroup, v_lesson1.subject_id));
+    res := res || pg_temp.res('teaches_group / teaches_subject: чужая группа — false',
+      v = 'false' and v2 = 'false', v || ' · ' || v2);
+    v := pg_temp.val(tea3, format('select public.file_institution(''materials'', %L)', v_inst || '/' || v_tid || '/x.pdf'));
+    v2 := pg_temp.val(tea3, format('select public.file_institution(''submissions'', %L)',
+      coalesce(v_assignment1::text, gen_random_uuid()::text) || '/' || v_sid || '/x.pdf'));
+    r := pg_temp.val(tea, format('select public.file_institution(''materials'', %L)', v_inst || '/' || v_tid || '/x.pdf'));
+    res := res || pg_temp.res('file_institution: про чужое учреждение — null (своё — да)',
+      v = 'null' and v2 = 'null' and r = v_inst::text, concat_ws(' · ', v, v2, r));
+    r := pg_temp.run(a1, format('select public.set_my_avatar(%L)', v_suid || '/' || gen_random_uuid() || '.jpg'));
+    res := res || pg_temp.res('set_my_avatar: путь в папке чужого аккаунта — отказ', r like 'error:%Недопустимый путь%', r);
+    r := pg_temp.run(adm3, format('select public.import_schedule(%L::jsonb)',
+      jsonb_build_object('delete', jsonb_build_array(v_lesson1.id))));
+    select count(*) into n from public.lessons where id = v_lesson1.id;
+    res := res || pg_temp.res('import_schedule: чужую пару не удалить', r like 'error:%' and n = 1, r);
+    perform pg_temp.login(adm3);
+    perform public.log_export('students', array[v_sid], 'xlsx');
+    reset role;
+    perform pg_temp.clear_claims();
+    select string_agg(distinct institution_id::text, ',') into v
+      from public.audit_log where actor_id = u_adm3 and action = 'EXPORT';
+    res := res || pg_temp.res('log_export: запись — только в журнал своего учреждения', v = i3::text, v);
+    v := pg_temp.val(adm3, 'select count(*) from public.announcement_stats()');
+    res := res || pg_temp.res('announcement_stats: чужие объявления не считаются', v = '0', v);
+    select count(*) into n from public.inbox where profile_id <> u_a1;
+    perform pg_temp.login(a1);
+    perform public.notify_deadlines();
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) into n2 from public.inbox where profile_id <> u_a1;
+    res := res || pg_temp.res('notify_deadlines из клиента: только свои напоминания', n = n2, n || ' → ' || n2);
+    r := pg_temp.run(a1, 'select public.save_push_subscription(''https://evil.example/push'', ''k'', ''a'', ''ua'')');
+    res := res || pg_temp.res('save_push_subscription: адрес не push-сервиса — отказ', r like 'error:%', r);
+    e_bad := null;
+    foreach q in array dev_calls loop
+      r := pg_temp.run(adm, format(q, v_inst, v_inst));
+      r2 := pg_temp.run(tea3, format(q, v_inst, v_inst));
+      if r not like 'error:%Нет доступа%' or r2 not like 'error:%Нет доступа%' then
+        e_bad := concat_ws(' · ', e_bad, split_part(q, '(', 1) || ': ' || r || ' / ' || r2);
+      end if;
+    end loop;
+    res := res || pg_temp.res('dev_*: админ и преподаватель — «Нет доступа» (42501)', e_bad is null, e_bad);
+
+    -- -------------------------------------------------------------------------
+    -- Временный пароль: пользователь отметку не снимет, сервер — да
+    -- -------------------------------------------------------------------------
+    update public.profiles set must_change_password = true where id = u_a1;
+    r := pg_temp.run(a1, 'update public.profiles set must_change_password = false where id = auth.uid()');
+    res := res || pg_temp.res('must_change_password: update профиля пользователем — отказ',
+      r like 'error:%' or r = 'ok:0', r);
+    begin
+      perform pg_temp.login(a1);
+      perform public.update_my_profile(null, '{"must_change_password": false}'::jsonb);
+    exception when others then
+      null;
+    end;
+    reset role;
+    perform pg_temp.clear_claims();
+    select must_change_password::text into v from public.profiles where id = u_a1;
+    v2 := pg_temp.val(a1, 'select public.app_status() ->> ''must_change_password''');
+    select count(*) into n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'password_changed';
+    res := res || pg_temp.res('must_change_password: update_my_profile не снимает, RPC password_changed нет, app_status видит',
+      v = 'true' and v2 = 'true' and n = 0, format('флаг %s, app_status %s, password_changed %s', v, v2, n));
+    update public.profiles set must_change_password = false where id = u_a1;
+    select must_change_password::text into v from public.profiles where id = u_a1;
+    res := res || pg_temp.res('must_change_password: снимает только сервер (секретный ключ, после смены пароля)', v = 'false', v);
+
+    -- -------------------------------------------------------------------------
+    -- Журнал входов: только админ своего учреждения
+    -- -------------------------------------------------------------------------
+    insert into public.login_events (institution_id, profile_id, device)
+    values (v_inst, (select id from auth.users where lower(email) = adm limit 1), 'sec-test 1'),
+           (i3, u_adm3, 'sec-test 3');
+    v := pg_temp.val(adm, 'select count(*) || ''/'' || string_agg(distinct institution_id::text, '','')
+                             from public.login_events where device like ''sec-test%''');
+    v2 := pg_temp.val(adm3, 'select count(*) || ''/'' || string_agg(distinct institution_id::text, '','')
+                               from public.login_events where device like ''sec-test%''');
+    res := res || pg_temp.res('login_events: админ видит только своё учреждение',
+      v = '1/' || v_inst and v2 = '1/' || i3, v || ' · ' || v2);
+    r := pg_temp.val(tea, 'select count(*) from public.login_events');
+    r2 := pg_temp.val(stu, 'select count(*) from public.login_events');
+    v := pg_temp.val(a1, 'select count(*) from public.login_events');
+    v2 := case when dev is null then '0' else pg_temp.val(dev, 'select count(*) from public.login_events') end;
+    res := res || pg_temp.res('login_events: преподаватель, студент и разработчик не видят',
+      r = '0' and r2 = '0' and v = '0' and v2 = '0', concat_ws(' / ', r, r2, v, v2));
+    r := pg_temp.run(adm, format('insert into public.login_events (profile_id, device) values (%L, ''x'')', v_suid));
+    res := res || pg_temp.res('login_events: клиент не пишет (только сервер)', r like 'error:%', r);
+    v := pg_temp.val_aal('aal1', adm, 'select count(*) from public.login_events');
+    res := res || pg_temp.res('login_events: админ без 2FA (aal1) не видит', v = '0', v);
+
+    -- -------------------------------------------------------------------------
+    -- 2FA: aal1 у админа и разработчика — отказ, aal2 — проходит
+    -- -------------------------------------------------------------------------
+    v := pg_temp.val_aal('aal1', adm, 'select public.is_admin()');
+    v2 := pg_temp.val_aal('aal2', adm, 'select public.is_admin()');
+    res := res || pg_temp.res('2FA: is_admin() — false при aal1, true при aal2', v = 'false' and v2 = 'true', v || ' / ' || v2);
+    r := pg_temp.val_aal('aal1', adm, 'select public.check_request()::text', '/rest/v1/students');
+    r2 := pg_temp.val_aal('aal1', adm, 'select public.check_request()::text', '/rpc/app_status');
+    v := pg_temp.val_aal('aal2', adm, 'select public.check_request()::text', '/rest/v1/students');
+    res := res || pg_temp.res('2FA: check_request() админа при aal1 — PT401 (кроме /rpc/app_status), при aal2 — проходит',
+      r like 'error:%двухфакторной%' and r2 not like 'error:%' and v not like 'error:%',
+      concat_ws(' · ', r, r2, v));
+    v := pg_temp.val_aal('aal1', adm, 'select (public.app_status() ->> ''mfa_required'') || ''/'' || (public.app_status() ->> ''mfa_ok'')');
+    res := res || pg_temp.res('2FA: app_status() при aal1 — mfa_required true, mfa_ok false', v = 'true/false', v);
+    v := pg_temp.val_aal('aal1', adm, 'select count(*) from public.students');
+    v2 := pg_temp.val_aal('aal2', adm, 'select count(*) from public.students');
+    res := res || pg_temp.res('2FA: данные админа (RLS) при aal1 закрыты, при aal2 — открыты',
+      v = '0' and v2 <> '0' and v2 not like 'error:%', v || ' / ' || v2);
+    r := pg_temp.val_aal('aal1', adm, format('select public.log_export(''students'', array[%L], ''xlsx'')::text', v_sid));
+    r2 := pg_temp.val_aal('aal1', adm, 'select public.import_schedule(''{}''::jsonb)::text');
+    v := pg_temp.val_aal('aal2', adm, format('select public.log_export(''students'', array[%L], ''xlsx'')::text', v_sid));
+    res := res || pg_temp.res('2FA: админские RPC (log_export, import_schedule) при aal1 — отказ, при aal2 — проходят',
+      r like 'error:%' and r2 like 'error:%' and v not like 'error:%', concat_ws(' · ', r, r2, v));
+    if dev is null then
+      res := res || pg_temp.res('2FA: разработчик при aal1 — 42501, при aal2 — проходит', null, 'нет профиля разработчика');
+    else
+      r := pg_temp.val_aal('aal1', dev, 'select count(*) from public.dev_institutions()');
+      r2 := pg_temp.val_aal('aal1', dev, 'select public.check_request()::text', '/rpc/dev_institutions');
+      v := pg_temp.val_aal('aal2', dev, 'select count(*) from public.dev_institutions()');
+      res := res || pg_temp.res('2FA: разработчик при aal1 — 42501 и PT401, при aal2 — проходит',
+        r like 'error:%Нет доступа%' and r2 like 'error:%двухфакторной%' and v ~ '^[0-9]+$',
+        concat_ws(' · ', r, r2, v));
+    end if;
+    r := pg_temp.val_aal('aal1', tea, 'select public.check_request()::text', '/rest/v1/grades');
+    begin
+      insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+      values (gen_random_uuid(), v_tuid, 'totp', 'verified', now(), now());
+      r2 := pg_temp.val_aal('aal1', tea, 'select public.check_request()::text', '/rest/v1/grades');
+      v := pg_temp.val_aal('aal2', tea, 'select public.check_request()::text', '/rest/v1/grades');
+      res := res || pg_temp.res('2FA: преподаватель без фактора при aal1 — проходит; с подключённым — PT401, при aal2 — проходит',
+        r not like 'error:%' and r2 like 'error:%двухфакторной%' and v not like 'error:%',
+        concat_ws(' · ', r, r2, v));
+    exception when others then
+      res := res || pg_temp.res('2FA: преподаватель с подключённым фактором', null,
+        'нельзя добавить фактор в auth.mfa_factors: ' || sqlerrm);
+    end;
+
+    -- -------------------------------------------------------------------------
+    -- Лимит попыток входа (login_throttle_*, вызывает только сервер)
+    -- -------------------------------------------------------------------------
+    r := pg_temp.run(stu, 'select public.login_throttle_check(''a'', ''b'')');
+    r2 := pg_temp.run(null, 'select public.login_throttle_record(''a'', ''b'', false)');
+    v := pg_temp.run(stu, 'select count(*) from public.auth_login_attempts');
+    res := res || pg_temp.res('login_throttle: клиенту (anon, authenticated) недоступны ни функции, ни таблица',
+      r like 'error:%permission denied%' and r2 like 'error:%permission denied%' and v like 'error:%permission denied%',
+      concat_ws(' · ', r, r2, v));
+    for n in 1..4 loop
+      perform public.login_throttle_record('sec-ip1', 'sec-pair1', false);
+    end loop;
+    v := public.login_throttle_check('sec-ip1', 'sec-pair1')::text;
+    perform public.login_throttle_record('sec-ip1', 'sec-pair1', false);
+    v2 := public.login_throttle_check('sec-ip1', 'sec-pair1')::text;
+    res := res || pg_temp.res('login_throttle: 4 неудачи «IP + email» — вход открыт, 5-я — блок до 15 мин',
+      v = '0' and v2::int between 1 and 900, v || ' → ' || v2);
+    v := public.login_throttle_check('sec-ip1', 'sec-pair2')::text;
+    v2 := public.login_throttle_check('sec-ip2', 'sec-pair1-ip2')::text;
+    res := res || pg_temp.res('login_throttle: другой email с того же IP и тот же email с другого IP — не блокируются',
+      v = '0' and v2 = '0', v || ' / ' || v2);
+    for n in 1..30 loop
+      perform public.login_throttle_record('sec-ip3', 'sec-pair3-' || n, false);
+    end loop;
+    v := public.login_throttle_check('sec-ip3', 'sec-pair3-new')::text;
+    res := res || pg_temp.res('login_throttle: 30 неудач с IP — блок любого email с него', v::int between 1 and 900, v);
+    perform public.login_throttle_record('sec-ip1', 'sec-pair1', true);
+    v := public.login_throttle_check('sec-ip1', 'sec-pair1')::text;
+    res := res || pg_temp.res('login_throttle: удачный вход сбрасывает счётчик пары', v = '0', v);
+
+    -- -------------------------------------------------------------------------
+    -- Лимиты ИИ (take_ai_quota): роль — из profiles, окна скользящие
+    -- -------------------------------------------------------------------------
+    insert into public.ai_rate_events (profile_id, feature, created_at)
+    select u_a1, 'blink', now() - g.i * interval '1 minute' from generate_series(1, 29) g(i);
+    v := pg_temp.val(a1, 'select public.take_ai_quota(''blink'') ->> ''ok''');
+    insert into public.ai_rate_events (profile_id, feature, created_at) values (u_a1, 'blink', now() - interval '30 minutes 30 seconds');
+    v2 := pg_temp.val(a1, 'select public.take_ai_quota(''blink'') ->> ''reason''');
+    res := res || pg_temp.res('ИИ: студент — 30-й вопрос за час проходит, 31-й — отказ (hour)',
+      v = 'true' and v2 = 'hour', v || ' / ' || v2);
+    delete from public.ai_rate_events where profile_id = u_a1;
+    insert into public.ai_rate_events (profile_id, feature, created_at)
+    select u_a1, 'blink', now() - interval '2 hours' - g.i * interval '10 minutes' from generate_series(1, 99) g(i);
+    v := pg_temp.val(a1, 'select public.take_ai_quota(''blink'') ->> ''ok''');
+    insert into public.ai_rate_events (profile_id, feature, created_at) values (u_a1, 'blink', now() - interval '20 hours');
+    v2 := pg_temp.val(a1, 'select public.take_ai_quota(''blink'') ->> ''reason''');
+    res := res || pg_temp.res('ИИ: студент — 100-й вопрос за сутки проходит, 101-й — отказ (day)',
+      v = 'true' and v2 = 'day', v || ' / ' || v2);
+    delete from public.ai_rate_events where profile_id = u_a1;
+    insert into public.ai_rate_events (profile_id, feature, created_at)
+    select u_tea3, 'blink', now() - g.i * interval '50 seconds' from generate_series(1, 59) g(i);
+    v := pg_temp.val(tea3, 'select public.take_ai_quota(''blink'') ->> ''ok''');
+    insert into public.ai_rate_events (profile_id, feature, created_at) values (u_tea3, 'blink', now() - interval '59 minutes');
+    v2 := pg_temp.val(tea3, 'select public.take_ai_quota(''blink'') ->> ''reason''');
+    delete from public.ai_rate_events where profile_id = u_tea3;
+    insert into public.ai_rate_events (profile_id, feature, created_at)
+    select u_tea3, 'blink', now() - interval '2 hours' - g.i * interval '6 minutes' from generate_series(1, 200) g(i);
+    r := pg_temp.val(tea3, 'select public.take_ai_quota(''blink'') ->> ''reason''');
+    delete from public.ai_rate_events where profile_id = u_tea3;
+    res := res || pg_temp.res('ИИ: преподаватель — 60 в час и 200 за сутки, дальше отказ',
+      v = 'true' and v2 = 'hour' and r = 'day', concat_ws(' / ', v, v2, r));
+    insert into public.ai_rate_events (profile_id, feature, created_at) values (u_a1, 'blink', now() - interval '1 second');
+    v := pg_temp.val(a1, 'select public.take_ai_quota(''blink'') ->> ''reason''');
+    delete from public.ai_rate_events where profile_id = u_a1;
+    res := res || pg_temp.res('ИИ: чаще раза в 3 с — отказ (cooldown)', v = 'cooldown', v);
+    r := pg_temp.run(a1, 'select public.take_ai_quota(''generate'')');
+    r2 := case when dev is null then 'error: Нет доступа (нет разработчика)'
+               else pg_temp.run(dev, 'select public.take_ai_quota(''blink'')') end;
+    res := res || pg_temp.res('ИИ: генерация теста студенту и Blink разработчику — «Нет доступа»',
+      r like 'error:%Нет доступа%' and r2 like 'error:%Нет доступа%', r || ' · ' || r2);
+    r := pg_temp.run(a1, 'select count(*) from public.ai_rate_events');
+    r2 := pg_temp.run(a1, format('insert into public.ai_rate_events (profile_id, feature) values (%L, ''blink'')', u_a1));
+    v := pg_temp.run(a1, format('delete from public.ai_rate_events where profile_id = %L', u_a1));
+    res := res || pg_temp.res('ИИ: счётчик лимита клиенту не читается и не меняется',
+      r like 'error:%permission denied%' and r2 like 'error:%permission denied%' and v like 'error:%permission denied%',
+      concat_ws(' · ', r, r2, v));
+
+    -- -------------------------------------------------------------------------
+    -- QR: окна по серверному времени, срок токена, пропуск, чужая группа
+    -- -------------------------------------------------------------------------
+    v_day := (now() at time zone 'Asia/Almaty')::date;
+    if extract(isodow from v_day) = 7 then v_day := v_day - 1; end if;
+    insert into public.lessons (institution_id, day, slot, group_id, subject_id, teacher_id, room_id, type, conflict_ack)
+    values (i3, extract(isodow from v_day)::int - 1, 0, 'SEC-A', 'sec-subj', 'SEC-T1', 'SEC-101', 'lecture', true)
+    returning id into v_lesson;
+    v_start := public.lesson_starts_at(i3, v_day, 0::smallint);
+    v_end := public.lesson_ends_at(i3, v_day, 0::smallint);
+
+    perform pg_temp.set_clock(v_start - interval '11 minutes');
+    r := pg_temp.run(tea3, format('select public.open_attendance_session(%L)', v_lesson));
+    perform pg_temp.set_clock(v_end + interval '1 minute');
+    r2 := pg_temp.run(tea3, format('select public.open_attendance_session(%L)', v_lesson));
+    perform pg_temp.set_clock(v_start - interval '9 minutes');
+    v := pg_temp.run(tea3, format('select public.open_attendance_session(%L)', v_lesson));
+    res := res || pg_temp.res('QR: сессия открывается с −10 мин до конца пары (серверные часы): −11 мин и после конца — отказ, −9 мин — да',
+      r like 'error:%ещё не началась%' and r2 like 'error:%закончилась%' and v = 'ok:1',
+      concat_ws(' · ', r, r2, v));
+
+    perform pg_temp.set_clock(v_start - interval '5 minutes');
+    perform pg_temp.login(tea3);
+    v_sess := (public.open_attendance_session(v_lesson) ->> 'id')::uuid;
+    v_token := public.attendance_token(v_sess) ->> 'token';
+    reset role;
+    perform pg_temp.clear_claims();
+    v_win := split_part(v_token, '.', 2)::bigint;
+
+    r := pg_temp.run(b1, format('select public.mark_attendance_qr(%L, null)', v_token));
+    res := res || pg_temp.res('QR: студент другой группы не отмечается', r like 'error:%не ваша группа%', r);
+    r := pg_temp.run(a1, format('select public.mark_attendance_qr(%L, null)', pg_temp.qr_token(v_sess, v_win - 2)));
+    r2 := pg_temp.run(a1, format('select public.mark_attendance_qr(%L, null)', pg_temp.qr_token(v_sess, v_win + 2)));
+    res := res || pg_temp.res('QR: токен старше 10 с (окно −2) и из будущего — «QR устарел»',
+      r like 'error:%QR устарел%' and r2 like 'error:%QR устарел%', r || ' · ' || r2);
+    r := pg_temp.run(a1, format('select public.mark_attendance_qr(%L, null)',
+      split_part(v_token, '.', 1) || '.' || v_win || '.' || repeat('0', 24)));
+    res := res || pg_temp.res('QR: подпись подделана — «Неверный QR-код»', r like 'error:%Неверный QR-код%', r);
+
+    q := pg_temp.qr_token(v_sess, v_win - 1);
+    perform pg_temp.login(a1);
+    v := public.mark_attendance_qr(q, null) ->> 'status';
+    reset role;
+    perform pg_temp.clear_claims();
+    select marked_at into v_marked from public.attendance where institution_id = i3 and student_id = 'SEC-S1';
+    perform pg_temp.set_clock(v_start - interval '4 minutes 50 seconds');
+    q := pg_temp.qr_token(v_sess, v_win + 1);
+    perform pg_temp.login(a1);
+    v2 := public.mark_attendance_qr(q, null) ->> 'already';
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) || '/' || (max(marked_at) = v_marked) into r
+      from public.attendance where institution_id = i3 and student_id = 'SEC-S1';
+    res := res || pg_temp.res('QR: токен 5–10 с назад принимается; повторный скан — та же отметка (already), вторую строку не создать',
+      v = 'present' and v2 = 'true' and r = '1/true', concat_ws(' · ', v, v2, r));
+
+    perform pg_temp.set_clock(v_start - interval '5 minutes');
+    perform pg_temp.login(null);
+    v_claim := public.claim_attendance_token(v_token);
+    v_claim2 := public.claim_attendance_token(v_token);
+    v_claim3 := public.claim_attendance_token(v_token);
+    reset role;
+    perform pg_temp.clear_claims();
+    -- Пропуск отмечает и с истёкшим токеном (студент входил), но только один раз
+    perform pg_temp.set_clock(v_start - interval '3 minutes');
+    perform pg_temp.login(a2);
+    v := public.mark_attendance_qr('x', v_claim) ->> 'status';
+    reset role;
+    perform pg_temp.clear_claims();
+    r := pg_temp.run(a3, format('select public.mark_attendance_qr(''x'', %L)', v_claim));
+    res := res || pg_temp.res('QR: пропуск отмечает после входа, но один раз — второму студенту «QR устарел»',
+      v = 'present' and r like 'error:%QR устарел%', v || ' · ' || r);
+    update public.attendance_claims set created_at = public.attendance_now() - interval '3 minutes 1 second'
+     where id = v_claim2;
+    update public.attendance_claims set created_at = public.attendance_now() - interval '2 minutes 50 seconds'
+     where id = v_claim3;
+    r := pg_temp.run(a4, format('select public.mark_attendance_qr(''x'', %L)', v_claim2));
+    v := pg_temp.val(a4, format('select public.mark_attendance_qr(''x'', %L) ->> ''status''', v_claim3));
+    res := res || pg_temp.res('QR: пропуск живёт 3 мин — через 2:50 отмечает, через 3:01 «QR устарел»',
+      r like 'error:%QR устарел%' and v in ('present', 'late'), r || ' · ' || v);
+
+    perform pg_temp.set_clock(v_end + interval '10 seconds');
+    r := pg_temp.run(a4, format('select public.mark_attendance_qr(%L, null)',
+      pg_temp.qr_token(v_sess, floor(extract(epoch from v_end + interval '10 seconds') / 5)::bigint)));
+    res := res || pg_temp.res('QR: после конца пары — отказ даже по свежему токену',
+      r like 'error:%закончилась%' or r like 'error:%закрыта%' or r like 'error:%завершен%', r);
+
+    -- -------------------------------------------------------------------------
+    -- Перемешивание теста: у каждого свой порядок, у одного — стабильный
+    -- -------------------------------------------------------------------------
+    insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
+    values (i3, 'rls-test security shuffle', 'sec-subj', 'SEC-A', 'SEC-T1', 30, 'active', now())
+    returning id into v_test;
+    insert into public.test_questions (institution_id, test_id, position, text, options)
+    select i3, v_test, g.i, 'Вопрос ' || g.i, '["A", "B", "C", "D"]'::jsonb from generate_series(1, 6) g(i);
+    perform pg_temp.login(a1);
+    o1 := public.start_test(v_test) -> 'order';
+    o1b := public.start_test(v_test) -> 'order';
+    o1c := public.test_attempt(v_test) -> 'order';
+    reset role;
+    perform pg_temp.clear_claims();
+    perform pg_temp.login(a2);
+    o2 := public.start_test(v_test) -> 'order';
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) into n from jsonb_array_elements(o1) e where jsonb_array_length(e -> 'o') = 4;
+    res := res || pg_temp.res('Тест: порядок студента стабилен (повторный start_test и test_attempt — тот же)',
+      o1 = o1b and o1 = o1c and n = 6, format('вопросов %s', n));
+    res := res || pg_temp.res('Тест: у двух студентов разный порядок (6 вопросов × 4 варианта)',
+      o1 is distinct from o2 and o2 is not null, null);
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+  perform set_config('blk.test_aal', '', false);
+  perform set_config('request.path', '', false);
+
+  perform pg_temp.check('security', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  for x in select * from jsonb_array_elements(res) loop
+    perform pg_temp.check('security', x ->> 0, (x ->> 1)::boolean, x ->> 2);
+  end loop;
 end;
 $$;
 
