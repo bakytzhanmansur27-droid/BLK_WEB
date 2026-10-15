@@ -62,16 +62,21 @@ async function docxText(bytes: Uint8Array) {
 
 async function pdfText(bytes: Uint8Array) {
   // ~1 МБ — грузится только здесь, по требованию
-  const pdfjs = await import("pdfjs-dist");
+  // legacy — та же версия, но без самых новых API (Uint8Array.toHex и т.п.):
+  // основная сборка pdfjs 6 не работает в Safari/iPad постарше
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   if (!pdfjs.GlobalWorkerOptions.workerPort)
     pdfjs.GlobalWorkerOptions.workerPort = new Worker(
-      new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url),
+      new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url),
       { type: "module" },
     );
+  // XFA-формы не нужны для текста — меньше кода разбора чужого файла
+  const task = pdfjs.getDocument({ data: bytes, enableXfa: false });
   let doc;
   try {
-    doc = await pdfjs.getDocument({ data: bytes }).promise;
+    doc = await task.promise;
   } catch (e) {
+    void task.destroy();
     if (e instanceof Error && e.name === "PasswordException")
       throw new ExtractTextError(
         "PDF защищён паролем — вставьте текст вручную",
@@ -93,7 +98,7 @@ async function pdfText(bytes: Uint8Array) {
     }
     return pages.join("\n\n");
   } finally {
-    void doc.destroy();
+    void task.destroy();
   }
 }
 
