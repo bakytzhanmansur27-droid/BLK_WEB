@@ -190,7 +190,10 @@ describe("синтетика (scripts/load/synthetic.ts)", () => {
 
 describe("k6-скрипты (scripts/load/*.js)", () => {
   it("снимок кабинета в k6 = приложение (npx tsx scripts/load/gen-snapshot.ts)", () =>
-    assert.equal(readFileSync(SNAPSHOT_FILE, "utf8"), snapshotModule()));
+    assert.equal(
+      readFileSync(SNAPSHOT_FILE, "utf8").replace(/\r\n/g, "\n"),
+      snapshotModule(),
+    ));
 
   const dir = join(__dirname, "load");
   const files = [
