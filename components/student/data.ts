@@ -6,6 +6,8 @@ import {
   attendanceStatus,
   byNewest,
   computeGpa,
+  FILE_MAX_MB,
+  FILE_TYPES,
   finalResults,
   formatClock,
   formatShortDate,
@@ -121,19 +123,9 @@ export type AttachedFile = {
   storagePath: string;
 };
 
-export const ACCEPTED_SOLUTIONS = [
-  ".pdf",
-  ".doc",
-  ".docx",
-  ".zip",
-  ".py",
-  ".cpp",
-  ".java",
-  ".ipynb",
-  ".sql",
-  ".txt",
-];
-export const MAX_SOLUTION_MB = 20;
+/** Типы и предел — общие с бакетом submissions (lib/data/files.ts). */
+export const ACCEPTED_SOLUTIONS = Object.keys(FILE_TYPES.submission);
+export const MAX_SOLUTION_MB = FILE_MAX_MB.submission;
 
 /** Загрузки, идущие прямо сейчас: id задания → файл и прогресс. */
 export type UploadState = Record<string, { file: string; progress: number }>;

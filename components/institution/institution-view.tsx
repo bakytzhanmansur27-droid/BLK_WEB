@@ -372,7 +372,7 @@ export function InstitutionView() {
 
           <div className="mt-5 flex flex-col gap-1.5">
             <span className="text-xs font-medium text-[#c9c9cf]">
-              Логотип · PNG, JPEG, WebP или SVG до 1 МБ, сохраняется сразу
+              Логотип · PNG, JPEG или WebP до 1 МБ, сохраняется сразу
             </span>
             <div className="flex flex-wrap items-center gap-3">
               <InstitutionLogo path={db.institution.logoPath} />

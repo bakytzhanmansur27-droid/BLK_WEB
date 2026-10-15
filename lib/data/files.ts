@@ -33,6 +33,59 @@ export const BUCKETS: Record<FileKind, string> = {
   submission: "submissions",
 };
 
+/**
+ * Допустимые файлы: расширение → MIME, с которым файл уходит в Storage.
+ * Тип ставит клиент по расширению (браузеры для .py/.ipynb шлют пустой), а
+ * бакет принимает только эти типы — миграция 20261030120000_security_storage
+ * (allowed_mime_types, file_size_limit). Меняешь здесь — поменяй и там.
+ */
+export const FILE_TYPES: Record<FileKind, Record<string, string>> = {
+  material: {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx":
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx":
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx":
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".zip": "application/zip",
+    ".txt": "text/plain",
+  },
+  submission: {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx":
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".zip": "application/zip",
+    ".py": "text/x-python",
+    ".cpp": "text/x-c++src",
+    ".java": "text/x-java",
+    ".ipynb": "application/x-ipynb+json",
+    ".sql": "application/sql",
+    ".txt": "text/plain",
+  },
+};
+
+/** Предел размера файла, МБ (= file_size_limit бакета). */
+export const FILE_MAX_MB: Record<FileKind, number> = {
+  material: 25,
+  submission: 20,
+};
+
+/** MIME файла для Storage по расширению; null — такой файл не принимаем. */
+export function storageContentType(kind: FileKind, name: string) {
+  return FILE_TYPES[kind][fileExtension(name)] ?? null;
+}
+
+/** Временные ссылки на файлы Storage — не дольше часа. */
+export const SIGNED_URL_TTL_SEC = {
+  download: 300,
+  avatar: 3600,
+} as const;
+
 /** Прогресс загрузки 0–100. */
 export type OnProgress = (percent: number) => void;
 

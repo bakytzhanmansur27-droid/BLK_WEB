@@ -64,14 +64,36 @@ export async function signedInHome(
   return roleHome(role ?? "student", phone);
 }
 
+/** Управляющие и пробельные символы и «\»: URL вырезает таб/LF/CR («/\t/evil.com» → «//evil.com»). */
+const UNSAFE_PATH_CHARS = /[\x00-\x20\x7f\\]/;
+/** Условный origin для проверки: после разбора путь должен остаться на нём. */
+const PROBE_ORIGIN = "https://blk.invalid";
+
+/**
+ * Путь этого сайта: начинается с одного «/», без управляющих символов,
+ * пробелов и «\», и после разбора URL остаётся на том же origin. Иначе null.
+ */
+export function sameOriginPath(
+  path: string | null | undefined,
+): string | null {
+  if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
+  if (UNSAFE_PATH_CHARS.test(path)) return null;
+  try {
+    if (new URL(path, PROBE_ORIGIN).origin !== PROBE_ORIGIN) return null;
+  } catch {
+    return null;
+  }
+  return path;
+}
+
 /**
  * Куда вернуть после входа (?next=…): только путь этого сайта, не /login.
  * null — параметра нет или он подозрительный (чужой адрес).
  */
 export function safeNext(next: string | null | undefined): string | null {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
-  if (next.startsWith("/login") || next.includes("\\")) return null;
-  return next;
+  const path = sameOriginPath(next);
+  if (!path || /^\/login(?:[/?#]|$)/i.test(path)) return null;
+  return path;
 }
 
 /** Ссылка на вход с возвратом на текущую страницу. */

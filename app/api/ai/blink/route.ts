@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { geminiApiKey, newTrace, takeCooldown } from "@/lib/ai/server";
+import { takeAiQuota, waitText } from "@/lib/ai/quota";
+import { geminiApiKey, newTrace } from "@/lib/ai/server";
 import { aiUsageStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import {
@@ -93,8 +94,21 @@ export async function POST(request: Request) {
       );
   }
 
-  const wait = takeCooldown(auth.userId, "blink");
-  if (wait !== null) return error(429, `Подождите ${wait} с`, "cooldown");
+  // Лимит — в базе, до Gemini: превышение не тратит запрос к Google
+  const quota = await takeAiQuota(auth.supabase, "blink");
+  if (!quota.ok) {
+    if (quota.reason === "error")
+      return error(503, "Не удалось проверить лимит", "network");
+    if (quota.reason === "cooldown")
+      return error(429, `Подождите ${quota.retryAfter} с`, "cooldown");
+    return error(
+      429,
+      quota.reason === "hour"
+        ? `Лимит вопросов на час исчерпан — снова через ${waitText(quota.retryAfter)}`
+        : `Лимит вопросов на сегодня исчерпан — снова через ${waitText(quota.retryAfter)}`,
+      "limit",
+    );
+  }
 
   const { data: profile } = await auth.supabase
     .from("profiles")

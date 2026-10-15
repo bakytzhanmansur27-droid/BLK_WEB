@@ -42,7 +42,12 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const { id, url } = event.notification.data || {};
-  const target = new URL(url || "/", self.location.origin);
+  // Только свой сайт: путь с одним «/», без управляющих символов и «\»
+  let target = new URL("/", self.location.origin);
+  if (typeof url === "string" && /^\/(?!\/)[^\x00-\x20\x7f\\]*$/.test(url)) {
+    const parsed = new URL(url, self.location.origin);
+    if (parsed.origin === self.location.origin) target = parsed;
+  }
 
   event.waitUntil(
     (async () => {

@@ -31,11 +31,22 @@ import {
  * открытым, чтобы разработчик мог войти. /dev — только разработчику.
  * Учреждение приостановлено (institutions.status) — так же /suspended и 403.
  */
-export async function updateSession(request: NextRequest) {
-  if (!isSupabaseConfigured) return NextResponse.next({ request });
+export async function updateSession(
+  request: NextRequest,
+  /** Заголовки для рендера страницы (nonce и CSP из proxy.ts) */
+  extraHeaders: Record<string, string> = {},
+) {
+  /** Запрос к странице: текущие куки (их меняет setAll) + extraHeaders */
+  const forward = () => {
+    const headers = new Headers(request.headers);
+    for (const [name, value] of Object.entries(extraHeaders))
+      headers.set(name, value);
+    return { request: { headers } };
+  };
+  if (!isSupabaseConfigured) return NextResponse.next(forward());
 
   const { url, key } = requireSupabaseEnv();
-  let response = NextResponse.next({ request });
+  let response = NextResponse.next(forward());
   /** Supabase сам обновил токены в этом запросе (куки уже в ответе) */
   let refreshed = false;
 
@@ -49,7 +60,7 @@ export async function updateSession(request: NextRequest) {
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value),
         );
-        response = NextResponse.next({ request });
+        response = NextResponse.next(forward());
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options),
         );
@@ -105,9 +116,7 @@ export async function updateSession(request: NextRequest) {
           ),
         );
       return withCookies(
-        NextResponse.rewrite(new URL(MAINTENANCE_PATH, request.url), {
-          request,
-        }),
+        NextResponse.rewrite(new URL(MAINTENANCE_PATH, request.url), forward()),
       );
     }
     if (status?.suspended && !maintenanceOpen(pathname)) {
@@ -119,9 +128,7 @@ export async function updateSession(request: NextRequest) {
           ),
         );
       return withCookies(
-        NextResponse.rewrite(new URL(SUSPENDED_PATH, request.url), {
-          request,
-        }),
+        NextResponse.rewrite(new URL(SUSPENDED_PATH, request.url), forward()),
       );
     }
     // Разработчик вне учреждения: кабинеты и админка ему не нужны
@@ -198,7 +205,7 @@ async function appStatus(
 }
 
 /** Куки сессии @supabase/ssr: sb-<проект>-auth-token и его части .0, .1… */
-const AUTH_COOKIE = /^sb-.+-auth-token(?:.d+)?$/;
+const AUTH_COOKIE = /^sb-.+-auth-token(?:\.\d+)?$/;
 /** Отметка «куки уже переписаны сервером сегодня» */
 const RENEWED_COOKIE = "blk_auth_renewed";
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;

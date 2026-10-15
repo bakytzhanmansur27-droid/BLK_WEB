@@ -1,5 +1,7 @@
 import {
   compareGroupCodes,
+  FILE_MAX_MB,
+  FILE_TYPES,
   byNewest,
   formatClock,
   formatShortDate,
@@ -19,18 +21,9 @@ export {
   type SubmissionStatus,
 } from "@/lib/data";
 
-export const ACCEPTED_MATERIALS = [
-  ".pdf",
-  ".doc",
-  ".docx",
-  ".ppt",
-  ".pptx",
-  ".xls",
-  ".xlsx",
-  ".zip",
-  ".txt",
-];
-export const MAX_MATERIAL_MB = 25;
+/** Типы и предел — общие с бакетом materials (lib/data/files.ts). */
+export const ACCEPTED_MATERIALS = Object.keys(FILE_TYPES.material);
+export const MAX_MATERIAL_MB = FILE_MAX_MB.material;
 
 /** Значение селекта «для группы», когда материал общий. */
 export const ALL_GROUPS = "Все группы";

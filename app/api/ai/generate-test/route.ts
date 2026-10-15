@@ -4,8 +4,8 @@ import {
   geminiApiKey,
   newTrace,
   regenerateWithGemini,
-  takeCooldown,
 } from "@/lib/ai/server";
+import { takeAiQuota } from "@/lib/ai/quota";
 import {
   generateTestInputError,
   GenerateTestError,
@@ -89,14 +89,18 @@ export async function POST(request: Request) {
   const apiKey = geminiApiKey();
   if (!apiKey) return error(503, "ИИ не подключён на сервере", "unavailable");
 
-  const wait = takeCooldown(auth.userId, body.mode);
-  if (wait !== null)
+  // Лимит — в базе (общий для всех инстансов), до вызова Gemini
+  const quota = await takeAiQuota(auth.supabase, body.mode);
+  if (!quota.ok) {
+    if (quota.reason === "error")
+      return error(503, "Не удалось проверить лимит — попробуйте ещё раз", "network");
     return error(
       429,
-      `Подождите ${wait} с перед следующей генерацией`,
+      `Подождите ${quota.retryAfter} с перед следующей генерацией`,
       "cooldown",
-      wait,
+      quota.retryAfter,
     );
+  }
 
   const trace = newTrace();
   const startedAt = Date.now();

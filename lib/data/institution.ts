@@ -433,12 +433,8 @@ export function gradingChanged(a: InstitutionInput, b: InstitutionInput) {
 /** Публичный бакет логотипа (в демо — data: URL прямо в logoPath). */
 export const BRANDING_BUCKET = "branding";
 export const LOGO_MAX_BYTES = 1024 * 1024;
-export const LOGO_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/svg+xml",
-];
+/** Логотип — только растровые картинки: SVG/HTML исполняют скрипты (бакет branding). */
+export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 /** Адрес картинки логотипа; null — логотипа нет. */
 export function logoUrl(path: string | null, supabaseUrl?: string) {

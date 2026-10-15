@@ -1,12 +1,9 @@
 import "server-only";
 
-import { BLINK_COOLDOWN_SEC } from "@/lib/blink/ai";
 import {
   DIFFICULTIES,
-  GENERATE_COOLDOWN_SEC,
   GenerateTestError,
   OPTIONS_PER_QUESTION,
-  REGENERATE_COOLDOWN_SEC,
   type Difficulty,
   type GeneratedQuestion,
   type GenerateTestInput,
@@ -51,36 +48,7 @@ const RETRY_DELAY_MS = 2_000;
 /** Повторять первую модель, только если в её бюджете осталось столько. */
 const RETRY_MIN_LEFT_MS = 25_000;
 
-// ─── Ограничение частоты ───────────────────────────────────────────────────
-//
-// В памяти инстанса: на Vercel их может быть несколько, так что это мягкий
-// предел (вместе с кнопкой на клиенте и 429 самого Google). Строгий — таблица
-// в базе, если понадобится перед пилотом.
-
-const lastCall = new Map<string, number>();
-
-/** null — можно; иначе через сколько секунд. Удачная проверка ставит отметку. */
-const COOLDOWN_SEC = {
-  generate: GENERATE_COOLDOWN_SEC,
-  regenerate: REGENERATE_COOLDOWN_SEC,
-  blink: BLINK_COOLDOWN_SEC,
-};
-
-export function takeCooldown(
-  userId: string,
-  mode: keyof typeof COOLDOWN_SEC,
-): number | null {
-  const now = Date.now();
-  const sec = COOLDOWN_SEC[mode];
-  const key = `${mode}:${userId}`;
-  const left = (lastCall.get(key) ?? 0) + sec * 1000 - now;
-  if (left > 0) return Math.ceil(left / 1000);
-  if (lastCall.size > 5000)
-    for (const [k, t] of lastCall)
-      if (now - t > GENERATE_COOLDOWN_SEC * 1000) lastCall.delete(k);
-  lastCall.set(key, now);
-  return null;
-}
+// Ограничение частоты — в базе: lib/ai/quota.ts (take_ai_quota).
 
 // ─── Промпт ────────────────────────────────────────────────────────────────
 

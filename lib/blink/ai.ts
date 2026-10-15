@@ -19,11 +19,16 @@ export type BlinkAiRequest = { question: string; subjects: string[] };
 
 /**
  * Ошибки маршрута: test_in_progress — у студента идёт тест, cooldown — чаще
- * BLINK_COOLDOWN_SEC, unavailable — нет ключа Gemini (отвечает локальный
+ * BLINK_COOLDOWN_SEC, limit — исчерпан лимит в час / за сутки (take_ai_quota), unavailable — нет ключа Gemini (отвечает локальный
  * движок), остальное — «Сейчас не могу ответить».
  */
 export type BlinkAiErrorCode =
-  "test_in_progress" | "cooldown" | "unavailable" | "network" | "invalid";
+  | "test_in_progress"
+  | "cooldown"
+  | "limit"
+  | "unavailable"
+  | "network"
+  | "invalid";
 
 export type BlinkAiResponse =
   { text: string } | { error: string; code: BlinkAiErrorCode };
@@ -106,6 +111,9 @@ export async function aiAnswer(
           ? "Подожди пару секунд и спроси снова."
           : "Подождите пару секунд и спросите снова.",
       };
+    case "limit":
+      // Лимит вопросов к ИИ (take_ai_quota): час или сутки
+      return { text: data.error };
     default:
       return failed;
   }

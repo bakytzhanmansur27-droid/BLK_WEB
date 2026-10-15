@@ -515,7 +515,7 @@ export function checkInstitution(db: Database, input: InstitutionInput) {
 /** Логотип: формат и размер — как ограничения бакета branding. */
 export function checkLogo(file: File) {
   if (!LOGO_TYPES.includes(file.type))
-    throw new DataError("Логотип — PNG, JPEG, WebP или SVG");
+    throw new DataError("Логотип — PNG, JPEG или WebP");
   if (file.size > LOGO_MAX_BYTES)
     throw new DataError("Логотип — не больше 1 МБ");
 }

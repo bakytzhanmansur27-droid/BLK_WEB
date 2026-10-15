@@ -21,6 +21,7 @@ import {
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { sameOriginPath } from "@/lib/supabase/home";
 
 const POLL_MS = 30_000;
 
@@ -56,7 +57,7 @@ function leave(kind: Kind) {
   } catch {
     // Хранилище недоступно — в кабинет
   }
-  window.location.replace(back?.startsWith("/") ? back : "/login");
+  window.location.replace(sameOriginPath(back) ?? "/login");
 }
 
 /**

@@ -31,8 +31,9 @@ import {
 } from "./api";
 import {
   BUCKETS,
-  fileExtension,
   materialPath,
+  SIGNED_URL_TTL_SEC,
+  storageContentType,
   submissionPath,
   type FileKind,
   type OnProgress,
@@ -681,7 +682,7 @@ export function createSupabaseData(
 
   // ---------- Аватары: временные ссылки пачкой (список из 30 студентов —
   // один запрос), кеш на время жизни ссылки
-  const AVATAR_TTL_SEC = 3600;
+  const AVATAR_TTL_SEC = SIGNED_URL_TTL_SEC.avatar;
   const avatarUrls = new Map<string, { url: Promise<string>; until: number }>();
   let avatarQueue: {
     path: string;
@@ -763,6 +764,10 @@ export function createSupabaseData(
     file: File,
     onProgress?: OnProgress,
   ) {
+    // Тип — по расширению (бакет принимает только FILE_TYPES)
+    const contentType = storageContentType(kind, file.name);
+    if (!contentType)
+      throw new DataError("Такой тип файла загрузить нельзя");
     const { data, error } = await client()
       .storage.from(BUCKETS[kind])
       .createSignedUploadUrl(path);
@@ -789,7 +794,7 @@ export function createSupabaseData(
         reject(new DataError("Нет соединения с сервером Supabase"));
       const body = new FormData();
       body.append("cacheControl", "3600");
-      body.append("", file);
+      body.append("", new File([file], file.name, { type: contentType }));
       xhr.send(body);
     });
     onProgress?.(100);
@@ -1678,7 +1683,9 @@ export function createSupabaseData(
         checkLogo(file);
         // Папка учреждения: branding/{institution_id}/logo/…
         const institution = requireInstitution();
-        path = `${institution}/logo/${crypto.randomUUID()}${fileExtension(file.name)}`;
+        // Расширение — по типу, не по имени файла
+        const ext = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }[file.type] ?? "";
+        path = `${institution}/logo/${crypto.randomUUID()}${ext}`;
         const { error } = await client()
           .storage.from(BRANDING_BUCKET)
           .upload(path, file, { contentType: file.type });
@@ -2197,7 +2204,9 @@ export function createSupabaseData(
     async getFileUrl(kind, storagePath, fileName) {
       const { data, error } = await client()
         .storage.from(BUCKETS[kind])
-        .createSignedUrl(storagePath, 300, { download: fileName });
+        .createSignedUrl(storagePath, SIGNED_URL_TTL_SEC.download, {
+          download: fileName,
+        });
       if (error || !data) {
         const e = toDataError(error);
         throw e.message === "Файл не найден в хранилище"
