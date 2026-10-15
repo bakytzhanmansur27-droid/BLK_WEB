@@ -35,7 +35,7 @@ export async function benchSnapshot(opts: {
   const acc = await seedLoad(pgliteSink(pg), {
     students: opts.scale,
     accounts: 24,
-    weeks: 4,
+    weeks: Number(arg("weeks", "4")),
     now: new Date("2026-10-15T05:00:00Z"),
   });
   const people = {

@@ -263,7 +263,14 @@ async function qrScreens(
         }),
     );
   await rotate();
-  const timer = setInterval(() => void rotate(), 5000);
+  // Приложение обновляет QR раз в 5 с (QR_ROTATE_SEC) по одному HTTP/2-соединению
+  // браузера. Node держит соединение открытым ~4 с, и при 5 с каждое обновление
+  // заново устанавливает TLS — токены стенда «стареют» на секунды (артефакт
+  // стенда, не базы). Поэтому стенд обновляет чаще: QR_ROTATE_MS (2500).
+  const timer = setInterval(
+    () => void rotate(),
+    Number(process.env.QR_ROTATE_MS ?? 2500),
+  );
   const server = createServer((req, res) => {
     const group =
       new URL(req.url ?? "", "http://x").searchParams.get("group") ?? "";

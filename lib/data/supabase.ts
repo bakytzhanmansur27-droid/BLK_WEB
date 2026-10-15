@@ -112,6 +112,15 @@ type Order = [column: string, ascending: boolean][];
  * фильтром по ней (RLS и так отдаёт только свои строки, но без фильтра база
  * перебирает всю таблицу — нагрузочный тест, docs/load-test-report.md).
  * adminOnly — по RLS видит только админ: остальным не запрашиваем.
+ * studentScope — в снимке студента одним запросом (cabinet_snapshot) только
+ * строки его группы: group — своя группа; attended — плюс пары, по которым у
+ * него есть отметки (перевод из другой группы). Чужие группы студенческим
+ * экранам не нужны, а на 15 000 студентов это мегабайты на каждый вход.
+ * teacherScope — у преподавателя тот же результат, что по RLS, но явным
+ * фильтром по его множествам (my_lesson_ids / my_teaching_grade_keys /
+ * my_teaching_groups): база идёт по индексу, а не перебирает всю таблицу;
+ * у lessons / curriculum — только группы, где он ведёт (все их пары: итоги
+ * группы в Blink считают и чужие дисциплины), без остальных групп учреждения.
  */
 const TABLES: Record<
   TableKey,
@@ -121,6 +130,8 @@ const TABLES: Record<
     limit?: number;
     own?: string;
     adminOnly?: boolean;
+    studentScope?: "group" | "group+attended";
+    teacherScope?: "lessons" | "grades" | "groups";
   }
 > = {
   // Одна строка — сортировать нечего
@@ -136,6 +147,8 @@ const TABLES: Record<
   subjects: { table: "subjects", order: [["id", true]] },
   curriculum: {
     table: "curriculum",
+    studentScope: "group",
+    teacherScope: "groups",
     order: [
       ["group_id", true],
       ["semester", true],
@@ -146,6 +159,7 @@ const TABLES: Record<
   students: {
     table: "students",
     own: "id",
+    teacherScope: "groups",
     order: [
       ["created_at", false],
       ["id", true],
@@ -178,6 +192,8 @@ const TABLES: Record<
   },
   lessons: {
     table: "lessons",
+    studentScope: "group+attended",
+    teacherScope: "groups",
     order: [
       ["day", true],
       ["slot", true],
@@ -187,6 +203,7 @@ const TABLES: Record<
   grades: {
     table: "grades",
     own: "student_id",
+    teacherScope: "grades",
     order: [
       ["student_id", true],
       ["subject_id", true],
@@ -195,6 +212,7 @@ const TABLES: Record<
   attendance: {
     table: "attendance",
     own: "student_id",
+    teacherScope: "lessons",
     order: [
       ["date", true],
       ["lesson_id", true],

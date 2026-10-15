@@ -25,6 +25,7 @@ export const options = constantStep(
     "rpc:close_expired_attendance_sessions",
     "rpc:notify_deadlines",
     "rpc:test_attempt",
+    "rpc:cabinet_snapshot",
     ...SNAPSHOT.map((t) => `snap:${t.key}`),
   ]),
 );

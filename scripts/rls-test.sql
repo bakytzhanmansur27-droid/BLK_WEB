@@ -2548,7 +2548,21 @@ begin
             when 'students' then (select count(*) from public.students)
             when 'teachers' then (select count(*) from public.teachers)
             when 'groups' then (select count(*) from public.groups)
-            when 'lessons' then (select count(*) from public.lessons)
+            -- студенту — своя группа и пары, где у него есть отметки (studentScope)
+            when 'lessons' then case when (select public.current_student_id()) is null
+              then (select count(*) from public.lessons
+                     where (select public.current_teacher_id()) is null or (select public.is_admin())
+                        or group_id in (select public.my_teaching_groups()))
+              else (select count(*) from public.lessons
+                     where group_id = (select public.current_student_group())
+                        or id in (select a.lesson_id from public.attendance a
+                                   where a.student_id = (select public.current_student_id()))) end
+            when 'curriculum' then case when (select public.current_student_id()) is null
+              then (select count(*) from public.curriculum
+                     where (select public.current_teacher_id()) is null or (select public.is_admin())
+                        or group_id in (select public.my_teaching_groups()))
+              else (select count(*) from public.curriculum
+                     where group_id = (select public.current_student_group())) end
             when 'submissions' then (select count(*) from public.submissions)
             when 'testResults' then (select count(*) from public.test_results)
             when 'tests' then (select count(*) from public.tests)
@@ -2560,7 +2574,7 @@ begin
             when 'inbox' then least(200, (select count(*) from public.inbox))
           end as b
         from (select public.cabinet_snapshot() as s) t,
-             unnest(array['grades', 'attendance', 'students', 'teachers', 'groups', 'lessons',
+             unnest(array['grades', 'attendance', 'students', 'teachers', 'groups', 'lessons', 'curriculum',
                           'submissions', 'testResults', 'tests', 'testQuestions', 'testKeys',
                           'materials', 'assignments', 'studentPrivate', 'inbox']) k
       ) x where x.a <> x.b
@@ -2568,7 +2582,7 @@ begin
     r := pg_temp.val(stu, v);
     r2 := pg_temp.val(tea, v);
     v2 := pg_temp.val(adm, v);
-    res := res || pg_temp.res('cabinet_snapshot = запросы к таблицам (студент, преподаватель, админ)',
+    res := res || pg_temp.res('cabinet_snapshot = запросы к таблицам (студент — своя группа; преподаватель — свои группы; админ — всё)',
       r = 'ok' and r2 = 'ok' and v2 = 'ok', concat_ws(' · ', 'студент: ' || r, 'преподаватель: ' || r2, 'админ: ' || v2));
     r := pg_temp.val(stu, $q$select jsonb_array_length(public.cabinet_snapshot(array['grades']) -> 'grades')
       || '/' || (select count(*) from jsonb_object_keys(public.cabinet_snapshot(array['grades'])))$q$);
