@@ -15,6 +15,10 @@ export type AppStatus = {
   suspended: boolean;
   /** Вход по временному паролю — сначала /auth/change-password */
   must_change_password: boolean;
+  /** Аккаунту нужна 2FA: админ и разработчик — всегда, остальным — если подключили */
+  mfa_required: boolean;
+  /** Сессия прошла 2FA (или она не нужна); false — сначала /auth/mfa */
+  mfa_ok: boolean;
 };
 
 /** Какие переменные окружения заданы на сервере (только факт). */

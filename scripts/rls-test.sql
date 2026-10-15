@@ -50,7 +50,8 @@ begin
   end if;
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   perform set_config('request.jwt.claims',
-    json_build_object('sub', v_uid, 'role', 'authenticated', 'email', p_email)::text, true);
+    -- aal2 — вход с пройденной 2FA (админу и разработчику без неё база закрыта)
+    json_build_object('sub', v_uid, 'role', 'authenticated', 'email', p_email, 'aal', 'aal2')::text, true);
   set local role authenticated;
   return v_uid;
 end;

@@ -15,8 +15,7 @@ import { useDataApi } from "@/lib/data/provider";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isPhoneUserAgent, signedInHome } from "@/lib/supabase/home";
-
-const MIN_PASSWORD = 8;
+import { MIN_PASSWORD, passwordError } from "@/lib/auth/password";
 
 type State =
   | { step: "checking" }
@@ -122,8 +121,9 @@ export function AcceptInvite() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
-    if (password.length < MIN_PASSWORD)
-      return setError(`Пароль — не меньше ${MIN_PASSWORD} символов`);
+    if (state.step !== "form") return;
+    const invalid = passwordError(password, state.email);
+    if (invalid) return setError(invalid);
     if (password !== confirm) return setError("Пароли не совпадают");
     setError(null);
     setSaving(true);

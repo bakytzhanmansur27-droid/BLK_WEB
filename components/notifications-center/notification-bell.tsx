@@ -7,6 +7,7 @@ import {
   LifeBuoy,
   Megaphone,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MyProfileProvider } from "@/components/student-mobile/my-profile";
@@ -18,6 +19,8 @@ import {
   type InboxItem,
 } from "@/lib/data";
 import { ReportProblemModal } from "@/components/support/report-problem";
+import { TwoFactorDialog } from "@/components/auth/two-factor-settings";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { AnnouncementModal } from "./announcement-modal";
 import { InboxList } from "./inbox-list";
 import { NotifySwitches } from "./notify-switches";
@@ -45,6 +48,7 @@ export function NotificationBell({
   const [view, setView] = useState<"list" | "settings">("list");
   const [composing, setComposing] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [twoFactor, setTwoFactor] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -165,6 +169,19 @@ export function NotificationBell({
 
           {view === "settings" && (
             <div className="border-t border-blk-border p-2">
+              {isSupabaseConfigured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setTwoFactor(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#17171b] hover:text-blk-accent"
+                >
+                  <ShieldCheck className="size-4" />
+                  Двухфакторная защита
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -199,6 +216,7 @@ export function NotificationBell({
 
       {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
       {reporting && <ReportProblemModal onClose={() => setReporting(false)} />}
+      {twoFactor && <TwoFactorDialog onClose={() => setTwoFactor(false)} />}
     </div>
   );
 }

@@ -43,6 +43,7 @@ import { normalizeGroupCode } from "./groups";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET } from "./institution";
 import { CURRENT_SEMESTER } from "./grading";
+import { changePasswordRequest } from "@/lib/auth/change-password";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
 import type { GroupImportReport, ImportReport, InviteResult } from "./import";
@@ -95,6 +96,7 @@ import type {
 } from "./types";
 import {
   isMaintenanceError,
+  isMfaError,
   isSuspendedError,
   MAINTENANCE_EVENT,
   MAINTENANCE_TITLE,
@@ -336,6 +338,12 @@ export function toDataError(
     if (typeof window !== "undefined")
       window.dispatchEvent(new Event(MAINTENANCE_EVENT));
     return new DataError(SUSPENDED_TITLE);
+  }
+  // Сессия без 2FA (check_request): AppStatus уведёт на /auth/mfa
+  if (isMfaError(err)) {
+    if (typeof window !== "undefined")
+      window.dispatchEvent(new Event(MAINTENANCE_EVENT));
+    return new DataError("Подтвердите вход кодом двухфакторной аутентификации");
   }
   if (code === "23505") return new DataError("Такая запись уже существует");
   if (code === "23503")
@@ -1714,22 +1722,11 @@ export function createSupabaseData(
     },
 
     async changePassword(current, next) {
-      const user = requireUser();
-      // Сначала проверяем текущий пароль — сменить его с чужого телефона нельзя
-      const check = await client().auth.signInWithPassword({
-        email: user.email,
-        password: current,
-      });
-      if (check.error) throw new DataError("Текущий пароль неверный");
-      const { error } = await client().auth.updateUser({ password: next });
-      if (error)
-        throw new DataError(
-          /different from the old/i.test(error.message)
-            ? "Новый пароль должен отличаться от текущего"
-            : /at least|weak|short/i.test(error.message)
-              ? "Пароль слишком простой — минимум 8 символов"
-              : `Пароль не изменён: ${error.message}`,
-        );
+      requireUser();
+      // Сервер проверяет текущий пароль отдельным входом (сессия этого
+      // браузера и её 2FA не меняются) и правила passwordError()
+      const error = await changePasswordRequest(current, next);
+      if (error) throw new DataError(error);
     },
 
     async saveGrades(subjectId, entries) {

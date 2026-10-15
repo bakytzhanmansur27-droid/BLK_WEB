@@ -17,6 +17,7 @@ import {
   MAINTENANCE_EVENT,
   MAINTENANCE_PATH,
   maintenanceOpen,
+  MFA_PATH,
   SUSPENDED_PATH,
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
@@ -94,7 +95,11 @@ export function AppStatusProvider({
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(MAINTENANCE_EVENT, onMaintenance);
     const { data } = createClient().auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT")
+      if (
+        event === "SIGNED_IN" ||
+        event === "SIGNED_OUT" ||
+        event === "MFA_CHALLENGE_VERIFIED"
+      )
         setTimeout(() => void refresh(), 0);
     });
     return () => {
@@ -122,12 +127,23 @@ export function AppStatusProvider({
     window.location.replace(blockedBy);
   }, [blockedBy, pathname]);
 
+  // Сессия без кода 2FA, а он нужен — сначала /auth/mfa (база отвечает
+  // такой сессии только app_status)
+  const needsMfa = status?.mfa_ok === false;
+  useEffect(() => {
+    if (!needsMfa || blockedBy) return;
+    if (pathname.startsWith("/auth/") || pathname === "/login") return;
+    window.location.replace(
+      `${MFA_PATH}?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`,
+    );
+  }, [needsMfa, blockedBy, pathname]);
+
   const mustChangePassword = Boolean(status?.must_change_password);
   useEffect(() => {
-    if (!mustChangePassword || blockedBy) return;
+    if (!mustChangePassword || blockedBy || needsMfa) return;
     if (pathname.startsWith("/auth/") || pathname === "/login") return;
     window.location.replace(CHANGE_PASSWORD_PATH);
-  }, [mustChangePassword, blockedBy, pathname]);
+  }, [mustChangePassword, blockedBy, needsMfa, pathname]);
 
   return (
     <AppStatusContext.Provider value={status}>

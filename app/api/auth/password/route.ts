@@ -1,0 +1,89 @@
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import { passwordError } from "@/lib/auth/password";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireSupabaseEnv } from "@/lib/supabase/env";
+import { logError } from "@/lib/supabase/errors";
+import { requireSession } from "@/lib/supabase/route-auth";
+
+export const dynamic = "force-dynamic";
+
+const fail = (status: number, error: string) =>
+  NextResponse.json({ error }, { status });
+
+/**
+ * POST { currentPassword, password } — смена пароля вошедшего (настройки и
+ * первый вход по временному паролю). Текущий пароль проверяется отдельным
+ * входом (сессия браузера не меняется), новый — по passwordError() (не короче
+ * 8 символов, не равен email) и не равен текущему; меняет его Supabase Auth
+ * под сессией пользователя. Только после этого сервер (секретный ключ)
+ * снимает profiles.must_change_password — клиентского RPC для этого нет.
+ */
+export async function POST(request: Request) {
+  const auth = await requireSession(request);
+  if (!auth.ok) return auth.response;
+
+  const body = (await request.json().catch(() => null)) as {
+    currentPassword?: unknown;
+    password?: unknown;
+  } | null;
+  if (
+    typeof body?.currentPassword !== "string" ||
+    typeof body.password !== "string" ||
+    !body.currentPassword ||
+    body.currentPassword.length > 1000 ||
+    body.password.length > 1000
+  )
+    return fail(400, "Укажите текущий и новый пароль");
+  const { currentPassword, password } = body;
+
+  const invalid = passwordError(password, auth.email);
+  if (invalid) return fail(400, invalid);
+  if (password === currentPassword)
+    return fail(400, "Новый пароль должен отличаться от текущего");
+
+  // Проверка текущего пароля — отдельным клиентом без сохранения сессии
+  const { url, key } = requireSupabaseEnv();
+  const probe = createSupabaseClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+  const check = await probe.auth.signInWithPassword({
+    email: auth.email,
+    password: currentPassword,
+  });
+  if (check.error || !check.data.session)
+    return fail(400, "Текущий пароль неверный");
+  // Проверочная сессия больше не нужна
+  await probe.auth.signOut({ scope: "local" }).catch(() => undefined);
+
+  const { error } = await auth.supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.code === "weak_password")
+      return fail(
+        400,
+        "Слишком простой пароль — добавьте цифры и буквы разного регистра",
+      );
+    if (error.code === "same_password")
+      return fail(400, "Новый пароль должен отличаться от текущего");
+    if (error.code === "insufficient_aal")
+      return fail(401, "Подтвердите вход кодом двухфакторной аутентификации");
+    logError("auth/password", { code: error.code, status: error.status });
+    return fail(502, "Пароль не изменён — попробуйте ещё раз");
+  }
+
+  // Временный пароль сменён по-настоящему — снимаем отметку
+  const { error: flagError } = await createAdminClient()
+    .from("profiles")
+    .update({ must_change_password: false })
+    .eq("id", auth.userId)
+    .eq("must_change_password", true);
+  if (flagError) {
+    logError("auth/password: flag", flagError);
+    return fail(502, "Пароль сохранён, но не удалось продолжить — обновите страницу");
+  }
+  return NextResponse.json({ ok: true });
+}

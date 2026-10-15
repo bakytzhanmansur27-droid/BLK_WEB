@@ -68,6 +68,12 @@ export const devApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     }),
+  resetMfa: (email: string) =>
+    route<{ removed: number }>("/api/dev/mfa-reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }),
   appStatus: () => rpc<AppStatus>("app_status"),
   setMaintenance: (input: {
     on: boolean;

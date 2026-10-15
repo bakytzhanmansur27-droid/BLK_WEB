@@ -10,12 +10,16 @@ export const SUSPENDED_TITLE = "Доступ приостановлен";
 /** Временный пароль от «Создать админа» (profiles.must_change_password). */
 export const CHANGE_PASSWORD_PATH = "/auth/change-password";
 
-/** Открыто вошедшим и в режиме обслуживания: заглушки, приглашения, отправитель push. */
+/** Вход кодом 2FA и её настройка (сессия aal1 — база закрыта, кроме app_status). */
+export const MFA_PATH = "/auth/mfa";
+
+/** Открыто вошедшим и в режиме обслуживания: заглушки, вход, 2FA, приглашения, отправитель push. */
 export function maintenanceOpen(pathname: string) {
   return (
     pathname === MAINTENANCE_PATH ||
     pathname === SUSPENDED_PATH ||
     pathname.startsWith("/auth/") ||
+    pathname.startsWith("/api/auth/") ||
     pathname === "/api/push/dispatch"
   );
 }
@@ -39,6 +43,12 @@ export function isMaintenanceError(e: unknown) {
 export function isSuspendedError(e: unknown) {
   const err = e as { code?: unknown; details?: unknown } | null;
   return err?.code === "PT403" || err?.details === "suspended";
+}
+
+/** Ошибка PostgREST «нужен код 2FA» (check_request → PT401). */
+export function isMfaError(e: unknown) {
+  const err = e as { code?: unknown; details?: unknown } | null;
+  return err?.code === "PT401" || err?.details === "mfa_required";
 }
 
 /** Событие окна: база ответила «технические работы» или «доступ приостановлен» — AppStatus перечитает статус. */

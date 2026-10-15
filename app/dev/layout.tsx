@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { IdleTimeout } from "@/components/auth/idle-timeout";
+import { MFA_PATH } from "@/lib/dev/maintenance";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isPhoneUserAgent, loginHref, signedInHome } from "@/lib/supabase/home";
 import { createClient } from "@/lib/supabase/server";
@@ -22,10 +24,19 @@ export default async function DevLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) redirect(loginHref("/dev"));
+  // Разработчику 2FA обязательна: без кода база ему закрыта
+  if (data.claims.aal !== "aal2")
+    redirect(`${MFA_PATH}?next=${encodeURIComponent("/dev")}`);
   const { data: developer } = await supabase.rpc("is_developer");
   if (developer !== true) {
     const phone = isPhoneUserAgent((await headers()).get("user-agent"));
     redirect((await signedInHome(supabase, phone)) ?? "/login");
   }
-  return children;
+  return (
+    <>
+      {children}
+      {/* 30 минут без действий — выход */}
+      <IdleTimeout />
+    </>
+  );
 }

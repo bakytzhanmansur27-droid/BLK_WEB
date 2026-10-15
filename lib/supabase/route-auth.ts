@@ -13,8 +13,13 @@ const ROLE_ONLY: Record<Role, string> = {
   student: "Это действие доступно только студенту",
 };
 
+/** База ответила «нужен код 2FA» (check_request → PT401, сессия aal1). */
+const MFA_NEEDED = "Подтвердите вход кодом двухфакторной аутентификации";
+const isMfaError = (e: { code?: string } | null | undefined) =>
+  e?.code === "PT401";
+
 /** Защита от CSRF: запрос должен прийти со страницы этого же сайта. */
-function sameSite(request: Request) {
+export function sameSite(request: Request) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
   return !(origin && host && new URL(origin).host !== host);
@@ -32,11 +37,12 @@ export async function requireRole(request: Request, role: Role | Role[]) {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
   if (!userId) return fail(401, "Сессия истекла — войдите снова");
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from("profiles")
     .select("role, institution_id")
     .eq("id", userId)
     .maybeSingle();
+  if (isMfaError(error)) return fail(401, MFA_NEEDED);
   const roles = Array.isArray(role) ? role : [role];
   const actual = profile?.role as Role | undefined;
   const institutionId = profile?.institution_id as string | null | undefined;
@@ -56,7 +62,27 @@ export async function requireDeveloper(request: Request) {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
   if (!userId) return fail(401, "Сессия истекла — войдите снова");
-  const { data: developer } = await supabase.rpc("is_developer");
+  const { data: developer, error } = await supabase.rpc("is_developer");
+  if (isMfaError(error)) return fail(401, MFA_NEEDED);
   if (developer !== true) return fail(403, "Нет доступа");
+  // Разработчику 2FA обязательна (как require_developer() в базе)
+  if (data?.claims.aal !== "aal2") return fail(401, MFA_NEEDED);
   return { ok: true, supabase, userId } as const;
+}
+
+/**
+ * Любой вошедший пользователь со страницы этого же сайта, прошедший 2FA,
+ * если она нужна аккаунту (app_status().mfa_ok). Возвращает клиент с его
+ * сессией, id и email.
+ */
+export async function requireSession(request: Request) {
+  if (!sameSite(request)) return fail(403, "Запрос с чужого сайта отклонён");
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const user = data.user;
+  if (!user) return fail(401, "Сессия истекла — войдите снова");
+  const { data: status } = await supabase.rpc("app_status");
+  if ((status as { mfa_ok?: boolean } | null)?.mfa_ok === false)
+    return fail(401, MFA_NEEDED);
+  return { ok: true, supabase, userId: user.id, email: user.email ?? "" } as const;
 }

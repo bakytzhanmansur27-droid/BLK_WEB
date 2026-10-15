@@ -35,9 +35,11 @@ import {
 } from "@/lib/data";
 import { fetchAppStatus } from "@/components/app-status";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import type { LoginResponse } from "@/lib/auth/login";
 import {
   CHANGE_PASSWORD_PATH,
   MAINTENANCE_PATH,
+  MFA_PATH,
   SUSPENDED_PATH,
 } from "@/lib/dev/maintenance";
 import { createClient } from "@/lib/supabase/client";
@@ -292,7 +294,7 @@ export function AuthCard() {
     const idError = validateIdentifier(values.identifier, role);
     if (idError) next.identifier = idError;
 
-    if (values.password.length < 6) next.password = "Минимум 6 символов";
+    if (!values.password) next.password = "Введите пароль";
     return next;
   }
 
@@ -322,20 +324,34 @@ export function AuthCard() {
       toast.error(title, { description });
     };
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password: values.password,
-    });
-    if (error || !data.user) {
+    // Пароль проверяет сервер (лимит попыток по IP и email), сессию ставим здесь
+    let result: LoginResponse | null = null;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: values.password }),
+      });
+      result = (await res.json().catch(() => null)) as LoginResponse | null;
+    } catch {
+      result = null;
+    }
+    if (!result || "error" in result) {
       setSubmitting(false);
-      if (error?.code === "invalid_credentials")
+      if (result?.code === "invalid_credentials" || result?.code === "invalid")
         setErrors({ password: "Неверный email или пароль" });
-      else if (error?.code === "email_not_confirmed")
-        setErrors({ identifier: "Email не подтверждён — проверьте почту" });
+      else if (result?.code === "email_not_confirmed")
+        setErrors({ identifier: result.error });
       else
         toast.error("Не удалось войти", {
-          description: error?.message ?? "Попробуйте ещё раз",
+          description: result?.error ?? "Нет соединения — попробуйте ещё раз",
         });
+      return;
+    }
+    const { data, error } = await supabase.auth.setSession(result);
+    if (error || !data.user) {
+      setSubmitting(false);
+      toast.error("Не удалось войти", { description: "Попробуйте ещё раз" });
       return;
     }
 
@@ -349,6 +365,14 @@ export function AuthCard() {
     // Учреждение приостановлено — заглушка «Доступ приостановлен»
     if (status?.suspended) {
       window.location.replace(SUSPENDED_PATH);
+      return;
+    }
+    // 2FA: админ и разработчик — всегда, остальные — если подключили
+    if (status && !status.mfa_ok) {
+      const next = returnTo();
+      window.location.replace(
+        next ? `${MFA_PATH}?next=${encodeURIComponent(next)}` : MFA_PATH,
+      );
       return;
     }
     // Временный пароль (аккаунт создан в панели) — сначала сменить
@@ -450,11 +474,14 @@ export function AuthCard() {
         redirectTo: `${SITE_URL}/auth/accept`,
       });
       setResetting(false);
+      // Ответ не должен раскрывать, есть ли такой email: подробности — нет
       if (error) {
         toast.error("Письмо не отправлено", {
-          description: /rate limit|security purposes/i.test(error.message)
-            ? "Слишком часто — попробуйте через минуту"
-            : error.message,
+          description:
+            error.status === 429 ||
+            /rate limit|security purposes/i.test(error.message)
+              ? "Слишком часто — попробуйте через минуту"
+              : "Попробуйте позже",
         });
         return;
       }

@@ -1,0 +1,148 @@
+import { createHmac } from "node:crypto";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import type { LoginErrorCode, LoginResponse } from "@/lib/auth/login";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isSupabaseConfigured, requireSupabaseEnv } from "@/lib/supabase/env";
+import { logError } from "@/lib/supabase/errors";
+import { sameSite } from "@/lib/supabase/route-auth";
+
+export const dynamic = "force-dynamic";
+
+
+const fail = (
+  status: number,
+  error: string,
+  code: LoginErrorCode,
+  retryAfter?: number,
+) =>
+  NextResponse.json<LoginResponse>(
+    { error, code, retryAfter },
+    {
+      status,
+      headers: retryAfter ? { "Retry-After": String(retryAfter) } : undefined,
+    },
+  );
+
+/** Одинаковый ответ на «нет такого email» и «неверный пароль». */
+const INVALID = "Неверный email или пароль";
+
+/** Адрес клиента: на Vercel первый в x-forwarded-for ставит платформа. */
+function clientIp(request: Request) {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
+
+/** Ключ лимита: HMAC секретным ключом — сырые IP и email в базе не лежат. */
+function throttleKey(secret: string, value: string) {
+  return createHmac("sha256", secret).update(value).digest("hex");
+}
+
+const minutes = (sec: number) => Math.max(1, Math.ceil(sec / 60));
+
+/**
+ * POST { email, password } — вход по паролю с лимитом попыток на сервере
+ * (login_throttle_*, миграция 20261031120000_mfa_auth): неудачи по паре
+ * «IP + email» — 5 за 15 мин, по IP — 30 за 15 мин. Ответ не раскрывает,
+ * есть ли такой email. Дальше браузер ставит сессию сам; если аккаунту
+ * нужна 2FA — /auth/mfa (сессия пока aal1, база ему закрыта).
+ * Секретный ключ — только для закрытой таблицы лимита.
+ */
+export async function POST(request: Request) {
+  if (!sameSite(request))
+    return fail(403, "Запрос с чужого сайта отклонён", "invalid");
+  if (!isSupabaseConfigured)
+    return fail(503, "Вход недоступен: Supabase не настроен", "unavailable");
+
+  const body = (await request.json().catch(() => null)) as {
+    email?: unknown;
+    password?: unknown;
+  } | null;
+  if (
+    typeof body?.email !== "string" ||
+    typeof body.password !== "string" ||
+    !body.email.trim() ||
+    !body.password ||
+    body.email.length > 320 ||
+    body.password.length > 1000
+  )
+    return fail(400, INVALID, "invalid");
+  const email = body.email.trim().toLowerCase();
+
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) {
+    logError("auth/login", "SUPABASE_SECRET_KEY не задан — вход без лимита попыток");
+    return fail(503, "Вход временно недоступен", "unavailable");
+  }
+  const admin = createAdminClient();
+  const ip = clientIp(request);
+  const keys = {
+    p_ip: throttleKey(secret, `ip:${ip}`),
+    p_pair: throttleKey(secret, `pair:${ip}|${email}`),
+  };
+
+  const { data: wait, error: checkError } = await admin.rpc(
+    "login_throttle_check",
+    keys,
+  );
+  if (checkError) logError("auth/login: throttle", checkError);
+  else if (typeof wait === "number" && wait > 0)
+    return fail(
+      429,
+      `Слишком много попыток входа — попробуйте через ${minutes(wait)} мин`,
+      "rate_limited",
+      wait,
+    );
+
+  const record = (success: boolean) =>
+    admin
+      .rpc("login_throttle_record", { ...keys, p_success: success })
+      .then(({ error }) => {
+        if (error) logError("auth/login: record", error);
+      });
+
+  const { url, key } = requireSupabaseEnv();
+  const auth = createSupabaseClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+  const { data, error } = await auth.auth.signInWithPassword({
+    email,
+    password: body.password,
+  });
+
+  if (error || !data.session) {
+    // Supabase Auth отвечает так только при верном пароле — email не раскрыт
+    if (error?.code === "email_not_confirmed")
+      return fail(
+        400,
+        "Email не подтверждён — проверьте почту",
+        "email_not_confirmed",
+      );
+    if (error?.status === 429 || error?.code === "over_request_rate_limit")
+      return fail(
+        429,
+        "Слишком много попыток входа — попробуйте позже",
+        "rate_limited",
+        60,
+      );
+    if (error && error.status && error.status >= 500) {
+      logError("auth/login", { code: error.code, status: error.status });
+      return fail(503, "Вход временно недоступен — попробуйте позже", "unavailable");
+    }
+    await record(false);
+    return fail(400, INVALID, "invalid_credentials");
+  }
+
+  await record(true);
+  return NextResponse.json<LoginResponse>({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+}

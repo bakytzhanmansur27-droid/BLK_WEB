@@ -17,6 +17,7 @@ import { fieldClass, primaryButtonClass } from "@/components/ui/modal";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { NotifySwitches } from "@/components/notifications-center/notify-switches";
 import { ReportProblemButton } from "@/components/support/report-problem";
+import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import {
   APP_VERSION,
   STUDENT_NOTIFY_KINDS,
@@ -165,6 +166,7 @@ export function SettingsScreen({
             <PasswordForm onDone={() => setPasswordOpen(false)} />
           )}
         </div>
+        <TwoFactorRow />
         <button
           type="button"
           onClick={() => void signOut()}

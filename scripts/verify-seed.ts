@@ -109,6 +109,11 @@ async function main() {
       nullif(current_setting('request.jwt.claim.sub', true), ''),
       nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
     )::uuid $$;
+  -- Supabase MFA: подтверждённые факторы (2FA, миграция 20261031120000_mfa_auth)
+  create table auth.mfa_factors (
+    id uuid primary key default gen_random_uuid(), user_id uuid not null,
+    factor_type text not null default 'totp', status text not null default 'verified'
+  );
   create role anon nologin;
   create role authenticated nologin;
   grant usage on schema public, auth to anon, authenticated;
@@ -142,6 +147,9 @@ async function main() {
   for (const file of readdirSync(join(root, "migrations")).sort()) {
     await pg.exec(readFileSync(join(root, "migrations", file), "utf8"));
   }
+  // Сессии проверок — как вход с пройденной 2FA (aal2): админу и
+  // разработчику без неё база закрыта (mfa_ok())
+  await pg.exec(`select set_config('request.jwt.claims', '{"aal": "aal2"}', false)`);
   const seedSql = readFileSync(join(root, "seed.sql"), "utf8");
   await pg.exec(seedSql);
   check("seed.sql применяется к чистой базе после миграций", true);
@@ -2952,7 +2960,7 @@ async function main() {
     const teacher2Uid = "00000000-0000-0000-0000-000000000011";
     const student2Uid = "00000000-0000-0000-0000-000000000013";
     await pg.exec(
-      "reset role; select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);",
+      "reset role; select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '{\"aal\": \"aal2\"}', false);",
     );
     const inboxBefore = await one<{ n: number }>(
       `select count(*)::int as n from public.inbox i join public.profiles p on p.id = i.profile_id

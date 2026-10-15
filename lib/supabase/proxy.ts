@@ -8,6 +8,7 @@ import {
   MAINTENANCE_PATH,
   MAINTENANCE_TITLE,
   maintenanceOpen,
+  MFA_PATH,
   SUSPENDED_PATH,
   SUSPENDED_TITLE,
 } from "@/lib/dev/maintenance";
@@ -101,8 +102,10 @@ export async function updateSession(
   }
 
   const uid = data?.claims.sub;
+  /** app_status() вошедшего (null — не вошёл или база не ответила) */
+  let status: AppStatus | null = null;
   if (uid) {
-    const status = await appStatus(supabase, uid);
+    status = await appStatus(supabase, uid, data?.claims.aal);
     if (
       status?.maintenance &&
       !status.developer &&
@@ -131,6 +134,28 @@ export async function updateSession(
         NextResponse.rewrite(new URL(SUSPENDED_PATH, request.url), forward()),
       );
     }
+    // 2FA: аккаунту нужен код, а сессия без него (aal1) — сначала /auth/mfa
+    // (база такой сессии и так отвечает только app_status)
+    if (
+      status &&
+      !status.mfa_ok &&
+      !maintenanceOpen(pathname) &&
+      pathname !== "/login"
+    ) {
+      if (pathname.startsWith("/api/"))
+        return withCookies(
+          NextResponse.json(
+            {
+              error: "Подтвердите вход кодом двухфакторной аутентификации",
+              code: "mfa_required",
+            },
+            { status: 401 },
+          ),
+        );
+      const target = new URL(MFA_PATH, request.url);
+      target.searchParams.set("next", pathname + search);
+      return withCookies(NextResponse.redirect(target));
+    }
     // Разработчик вне учреждения: кабинеты и админка ему не нужны
     if (
       status?.developer &&
@@ -158,6 +183,15 @@ export async function updateSession(
     return withCookies(
       NextResponse.redirect(new URL(loginHref(pathname), request.url)),
     );
+  }
+
+  // Вошёл паролем, но без кода 2FA — на /auth/mfa (кабинет по роли база
+  // такой сессии не отдаст)
+  if (pathname === "/login" && status && !status.mfa_ok) {
+    const target = new URL(MFA_PATH, request.url);
+    const next = safeNext(searchParams.get("next"));
+    if (next) target.searchParams.set("next", next);
+    return withCookies(NextResponse.redirect(target));
   }
 
   if (pathname === "/login") {
@@ -192,15 +226,18 @@ const statusCache = new Map<string, { at: number; status: AppStatus | null }>();
 async function appStatus(
   supabase: SupabaseClient,
   uid: string,
+  /** aal сессии: после ввода кода 2FA статус другой (mfa_ok) */
+  aal: unknown,
 ): Promise<AppStatus | null> {
   const now = Date.now();
-  const hit = statusCache.get(uid);
+  const cacheKey = `${uid}:${String(aal ?? "")}`;
+  const hit = statusCache.get(cacheKey);
   if (hit && now - hit.at < STATUS_TTL_MS) return hit.status;
   const { data, error } = await supabase.rpc("app_status");
   // Нет ответа базы — не блокируем: RoleGate покажет ошибку загрузки
   const status = error ? null : (data as AppStatus | null);
   if (statusCache.size >= STATUS_CACHE_MAX) statusCache.clear();
-  statusCache.set(uid, { at: now, status });
+  statusCache.set(cacheKey, { at: now, status });
   return status;
 }
 

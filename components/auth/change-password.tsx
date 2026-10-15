@@ -10,11 +10,11 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
+import { changePasswordRequest } from "@/lib/auth/change-password";
+import { MIN_PASSWORD, passwordError } from "@/lib/auth/password";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isPhoneUserAgent, signedInHome } from "@/lib/supabase/home";
-
-const MIN_PASSWORD = 8;
 
 type State =
   | { step: "checking" }
@@ -24,12 +24,14 @@ type State =
 /**
  * Вход по временному паролю (аккаунт создан в панели разработчика,
  * profiles.must_change_password): задать свой пароль → свой кабинет.
- * Флаг снимает RPC password_changed() после смены пароля в Auth.
+ * Пароль меняет и флаг снимает сервер — POST /api/auth/password (нужен
+ * и временный пароль: без настоящей смены отметка не снимется).
  */
 export function ChangePassword() {
   const [state, setState] = useState<State>(
     isSupabaseConfigured ? { step: "checking" } : { step: "signed-out" },
   );
+  const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
@@ -57,32 +59,20 @@ export function ChangePassword() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
-    if (password.length < MIN_PASSWORD)
-      return setError(`Пароль — не меньше ${MIN_PASSWORD} символов`);
+    if (state.step !== "form") return;
+    if (!current) return setError("Введите временный пароль");
+    const invalid = passwordError(password, state.email);
+    if (invalid) return setError(invalid);
     if (password !== confirm) return setError("Пароли не совпадают");
     setError(null);
     setSaving(true);
+    const failed = await changePasswordRequest(current, password);
+    if (failed) {
+      setSaving(false);
+      setError(failed);
+      return;
+    }
     const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) {
-      setSaving(false);
-      setError(
-        error.code === "weak_password"
-          ? "Слишком простой пароль — добавьте цифры и буквы разного регистра"
-          : error.code === "same_password"
-            ? "Это временный пароль — придумайте новый"
-            : `Не удалось сохранить пароль: ${error.message}`,
-      );
-      return;
-    }
-    const { error: flagError } = await supabase.rpc("password_changed");
-    if (flagError) {
-      setSaving(false);
-      setError(
-        `Пароль сохранён, но не удалось продолжить: ${flagError.message}`,
-      );
-      return;
-    }
     toast.success("Пароль сохранён", {
       description: "Добро пожаловать в Blvck.App",
     });
@@ -133,10 +123,19 @@ export function ChangePassword() {
               временный после этого перестанет работать.
             </p>
           </div>
+          <Field label="Временный пароль">
+            <input
+              autoFocus
+              type={show ? "text" : "password"}
+              autoComplete="current-password"
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              className={fieldClass}
+            />
+          </Field>
           <Field label="Новый пароль">
             <div className="relative">
               <input
-                autoFocus
                 type={show ? "text" : "password"}
                 autoComplete="new-password"
                 value={password}

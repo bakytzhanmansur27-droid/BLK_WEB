@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   GraduationCap,
-  KeyRound,
   Laptop,
   LoaderCircle,
   LogOut,
@@ -34,12 +33,14 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import { ReportProblemButton } from "@/components/support/report-problem";
+import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 
 type Settings = {
   profile: { name: string; email: string; role: string };
   platform: { name: string; year: string; semester: "Осенний" | "Весенний" };
   notifications: { email: boolean; sounds: boolean; push: boolean };
-  security: { twoFactor: boolean };
+  // 2FA — настоящая, в Supabase Auth (TwoFactorRow), здесь не хранится
+  security: Record<string, never>;
 };
 
 type Section = keyof Settings;
@@ -65,7 +66,7 @@ const initialSettings: Settings = {
   },
   platform: { name: "BLK. EdTech", year: "2026–2027", semester: "Осенний" },
   notifications: { email: true, sounds: false, push: true },
-  security: { twoFactor: false },
+  security: {},
 };
 
 const ROLES = ["Суперадмин", "Администратор", "Методист"];
@@ -702,42 +703,12 @@ export function SettingsView() {
             <>
               <Card
                 title="Двухфакторная аутентификация"
-                description="Дополнительная защита входа в админ-панель"
+                description="Обязательна для администратора: после пароля — 6-значный код из Google Authenticator или аналога"
               >
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
-                      draft.security.twoFactor
-                        ? "bg-emerald-400/10 text-emerald-300"
-                        : "bg-[#1f1f24] text-blk-muted"
-                    }`}
-                  >
-                    <KeyRound className="size-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                      2FA через приложение-аутентификатор
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          draft.security.twoFactor
-                            ? "bg-emerald-400/10 text-emerald-300"
-                            : "bg-[#1f1f24] text-blk-muted"
-                        }`}
-                      >
-                        {draft.security.twoFactor ? "Включена" : "Выключена"}
-                      </span>
-                    </div>
-                    <div className="text-sm text-blk-muted">
-                      При входе потребуется 6-значный код из Google
-                      Authenticator или аналога
-                    </div>
-                  </div>
-                  <Switch
-                    checked={draft.security.twoFactor}
-                    onChange={(v) => update("security", "twoFactor", v)}
-                    label="Двухфакторная аутентификация"
-                  />
-                </div>
+                <TwoFactorRow
+                  required
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-blk-border px-4 py-3 text-left text-sm transition-colors hover:bg-[#17171b]"
+                />
               </Card>
 
               <Card

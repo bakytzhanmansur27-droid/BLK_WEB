@@ -7,6 +7,7 @@ import {
   KeyRound,
   Pencil,
   Plus,
+  ShieldOff,
   UserPlus,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -68,6 +69,71 @@ function contractTone(until: string | null, now: Date | null): Tone {
   if (days < 0) return "bad";
   if (days <= CONTRACT_WARN_DAYS) return "warn";
   return "default";
+}
+
+/**
+ * Сброс 2FA пользователя, потерявшего телефон: по email, с подтверждением.
+ * Ответ — только сколько факторов удалено (без ФИО и роли).
+ */
+function MfaResetCard() {
+  const [email, setEmail] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (pending || !email.trim()) return;
+    if (!confirming) return setConfirming(true);
+    setPending(true);
+    try {
+      const { removed } = await devApi.resetMfa(email.trim());
+      toast.success(
+        removed ? "2FA сброшена" : "У этого аккаунта 2FA не была подключена",
+        {
+          description: removed
+            ? "Сессии пользователя завершены — при входе он настроит 2FA заново"
+            : undefined,
+        },
+      );
+      setEmail("");
+    } catch (err) {
+      toast.error("2FA не сброшена", { description: (err as Error).message });
+    } finally {
+      setPending(false);
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <DevCard title="Сброс 2FA" icon={ShieldOff}>
+      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setConfirming(false);
+          }}
+          placeholder="Email пользователя, потерявшего телефон"
+          aria-label="Email пользователя"
+          className={fieldClass}
+        />
+        <button
+          type="submit"
+          disabled={pending || !email.trim()}
+          className={`${confirming ? primaryButtonClass : secondaryButtonClass} shrink-0 justify-center disabled:opacity-50`}
+        >
+          <ShieldOff className="size-4" />
+          {confirming ? "Точно сбросить?" : "Сбросить 2FA"}
+        </button>
+      </form>
+      <p className="mt-2 text-sm text-blk-muted">
+        Удаляет приложение-аутентификатор аккаунта и завершает его сессии.
+        Проверьте личность пользователя до сброса. 2FA разработчика — только
+        через Supabase.
+      </p>
+    </DevCard>
+  );
 }
 
 /**
@@ -160,6 +226,8 @@ export function InstitutionsSection() {
           </ul>
         )}
       </DevCard>
+
+      <MfaResetCard />
 
       {editing && (
         <InstitutionModal
