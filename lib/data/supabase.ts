@@ -276,6 +276,9 @@ const PUSH_KICK_MS = 3_000;
 
 const ALL_TABLES = Object.keys(TABLES) as TableKey[];
 
+/** Снимок кабинета и Realtime — для нагрузочного теста (scripts/load/gen-snapshot.ts). */
+export { TABLES as SNAPSHOT_TABLES, REALTIME as REALTIME_TABLES };
+
 // Колонки для восстановления после «Отменить» (без генерируемого grades.final)
 const RAW_GRADE_COLUMNS =
   "id, student_id, subject_id, semester, rk1, rk2, exam, updated_by, updated_at";

@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# нагрузочный тест: токены, аккаунты, результаты (scripts/load/config.ts)
+/scripts/load/.state/
+/supabase/.temp/

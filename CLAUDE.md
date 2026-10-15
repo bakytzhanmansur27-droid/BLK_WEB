@@ -181,6 +181,8 @@ node scripts/vapid-keys.mjs  # ключи Web Push (один раз)
 # scripts/rls-test.sql — проверки RLS под student/teacher/admin/anon для SQL Editor (без изменения данных); тот же скрипт гоняет db:verify-seed
 ```
 
+**Нагрузочный тест** (`scripts/load/`, подготовка — `docs/load-test-setup.md`): только staging — цель из `.env.staging.local` (`STAGING_*`), каждый скрипт (Node и k6) сверяет её с продакшеном (`lib/guard.js`) и при совпадении останавливается; токены и результаты — `scripts/load/.state/` (в .gitignore). Сценарии k6 повторяют запросы кабинета из `SNAPSHOT_TABLES` (`npm run load:snapshot`, свежесть проверяет `npm test`); сид на схеме без сети — `npm run load:check`. Новая таблица в снимке кабинета — перегенерировать снимок.
+
 Безопасность (`docs/security-report.md`, ручные шаги — `docs/security-manual-checklist.md`): новый маршрут `/api/*` — строка в `ROUTES` `scripts/api-security.test.ts` (стенд — `scripts/support/route-harness.ts`, без неё тест падает); новая SECURITY DEFINER функция, открытая клиенту, — в `expected` и проверку с чужим id в разделе `security` `rls-test.sql`. Имена серверных переменных — только в серверных модулях (`lib/dev/env-keys.ts`, `server-only`).
 
 ### Тестовые аккаунты (Supabase)
