@@ -107,9 +107,21 @@ import {
 type TableKey = keyof Rows;
 type Order = [column: string, ascending: boolean][];
 
+/**
+ * Таблицы снимка. own — колонка «свой студент»: у студента запрос идёт с
+ * фильтром по ней (RLS и так отдаёт только свои строки, но без фильтра база
+ * перебирает всю таблицу — нагрузочный тест, docs/load-test-report.md).
+ * adminOnly — по RLS видит только админ: остальным не запрашиваем.
+ */
 const TABLES: Record<
   TableKey,
-  { table: string; order: Order; limit?: number }
+  {
+    table: string;
+    order: Order;
+    limit?: number;
+    own?: string;
+    adminOnly?: boolean;
+  }
 > = {
   // Одна строка — сортировать нечего
   institution: { table: "institution_settings", order: [] },
@@ -133,6 +145,7 @@ const TABLES: Record<
   // Новые сверху, как в localStorage
   students: {
     table: "students",
+    own: "id",
     order: [
       ["created_at", false],
       ["id", true],
@@ -148,10 +161,12 @@ const TABLES: Record<
   // ИИН и телефон — только админу (RLS); остальным приходят пустыми
   studentPrivate: {
     table: "student_private",
+    adminOnly: true,
     order: [["student_id", true]],
   },
   teacherPrivate: {
     table: "teacher_private",
+    adminOnly: true,
     order: [["teacher_id", true]],
   },
   teacherSubjects: {
@@ -171,6 +186,7 @@ const TABLES: Record<
   },
   grades: {
     table: "grades",
+    own: "student_id",
     order: [
       ["student_id", true],
       ["subject_id", true],
@@ -178,6 +194,7 @@ const TABLES: Record<
   },
   attendance: {
     table: "attendance",
+    own: "student_id",
     order: [
       ["date", true],
       ["lesson_id", true],
@@ -201,7 +218,12 @@ const TABLES: Record<
     limit: INBOX_LIMIT,
   },
   // Лента на дашборде — последние записи, не вся история
-  audit: { table: "audit_log", order: [["id", false]], limit: 30 },
+  audit: {
+    table: "audit_log",
+    order: [["id", false]],
+    limit: 30,
+    adminOnly: true,
+  },
   materials: {
     table: "materials",
     order: [
@@ -218,6 +240,7 @@ const TABLES: Record<
   },
   submissions: {
     table: "submissions",
+    own: "student_id",
     order: [
       ["submitted_at", false],
       ["id", true],
@@ -240,6 +263,7 @@ const TABLES: Record<
   testKeys: { table: "test_question_keys", order: [["question_id", true]] },
   testResults: {
     table: "test_results",
+    own: "student_id",
     order: [
       ["submitted_at", true],
       ["id", true],
@@ -481,18 +505,50 @@ export function createSupabaseData(
     return out;
   }
 
+  /** Кто загружает снимок — для own / adminOnly в TABLES (ставит load()). */
+  let scope: { role: SessionUser["role"]; studentId: string | null } | null =
+    null;
+
   async function fetchTable<K extends TableKey>(key: K): Promise<Rows[K]> {
-    const { table, order, limit } = TABLES[key];
+    const { table, order, limit, own, adminOnly } = TABLES[key];
+    // RLS отдаст пусто — не нагружаем базу перебором таблицы
+    if (adminOnly && scope?.role !== "admin") return [] as unknown as Rows[K];
+    const studentId = scope?.role === "student" ? scope.studentId : null;
+    const filter =
+      own && studentId ? (q: Filter) => q.eq(own, studentId) : undefined;
     if (limit) {
       let q = getClient().from(table).select(COLUMNS[key]) as unknown as Filter;
+      if (filter) q = filter(q);
       for (const [column, ascending] of order)
         q = q.order(column, { ascending });
       return run(q.limit(limit)) as Promise<Rows[K]>;
     }
-    return selectAll(table, COLUMNS[key], order) as Promise<Rows[K]>;
+    return selectAll(table, COLUMNS[key], order, filter) as Promise<Rows[K]>;
   }
 
+  /**
+   * Студент и преподаватель: снимок одним запросом — RPC cabinet_snapshot
+   * (миграция 20261105120100: те же колонки, порядок и RLS, что у запросов
+   * по таблицам). Нет функции в базе (миграция не применена) — по таблицам.
+   */
+  let snapshotRpc = true;
+
   async function fetchRows(keys: TableKey[]): Promise<Partial<Rows>> {
+    if (
+      snapshotRpc &&
+      (scope?.role === "student" || scope?.role === "teacher")
+    ) {
+      const { data, error } = await getClient().rpc("cabinet_snapshot", {
+        p_keys: keys,
+      });
+      if (!error)
+        return Object.fromEntries(
+          keys.map((k) => [k, ((data ?? {}) as Partial<Rows>)[k] ?? []]),
+        ) as Partial<Rows>;
+      if (error.code === "PGRST202" || error.code === "42883")
+        snapshotRpc = false;
+      else throw toDataError(error);
+    }
     const entries = await Promise.all(
       keys.map(async (k) => [k, await fetchTable(k)] as const),
     );
@@ -627,6 +683,7 @@ export function createSupabaseData(
     try {
       const user = await loadUser();
       if (seq !== loadSeq) return;
+      scope = user ? { role: user.role, studentId: user.studentId } : null;
       if (!user) {
         unsubscribeRealtime();
         setRows(emptyRows());
@@ -778,8 +835,7 @@ export function createSupabaseData(
   ) {
     // Тип — по расширению (бакет принимает только FILE_TYPES)
     const contentType = storageContentType(kind, file.name);
-    if (!contentType)
-      throw new DataError("Такой тип файла загрузить нельзя");
+    if (!contentType) throw new DataError("Такой тип файла загрузить нельзя");
     const { data, error } = await client()
       .storage.from(BUCKETS[kind])
       .createSignedUploadUrl(path);
@@ -1696,7 +1752,10 @@ export function createSupabaseData(
         // Папка учреждения: branding/{institution_id}/logo/…
         const institution = requireInstitution();
         // Расширение — по типу, не по имени файла
-        const ext = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }[file.type] ?? "";
+        const ext =
+          { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }[
+            file.type
+          ] ?? "";
         path = `${institution}/logo/${crypto.randomUUID()}${ext}`;
         const { error } = await client()
           .storage.from(BRANDING_BUCKET)
@@ -2278,9 +2337,10 @@ export function createSupabaseData(
     },
 
     async startTest(testId) {
-      const row = await run<{ remaining_sec: number; order?: TestOrder | null }>(
-        client().rpc("start_test", { p_test_id: testId }),
-      );
+      const row = await run<{
+        remaining_sec: number;
+        order?: TestOrder | null;
+      }>(client().rpc("start_test", { p_test_id: testId }));
       return { remainingSec: row.remaining_sec, order: row.order ?? null };
     },
 

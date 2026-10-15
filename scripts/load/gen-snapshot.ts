@@ -21,10 +21,12 @@ export function snapshotModule(): string {
     select: COLUMNS[key as keyof typeof COLUMNS].replace(/\s+/g, ""),
     order: t.order.map(([c, asc]) => `${c}.${asc ? "asc" : "desc"}`).join(","),
     limit: t.limit ?? null,
+    own: t.own ?? null,
+    adminOnly: t.adminOnly ?? false,
   }));
   return `// Сгенерировано scripts/load/gen-snapshot.ts из lib/data/supabase.ts — не править руками.
 // Снимок кабинета: каждая таблица постранично по 1000 строк (первая страница — с count=exact),
-// у inbox и audit_log — limit.
+// у inbox и audit_log — limit. own — у студента фильтр по своему id; adminOnly — только админу.
 export const SNAPSHOT = ${JSON.stringify(tables, null, 2)};
 
 /** Таблицы канала db:{uid} (postgres_changes без фильтра) */

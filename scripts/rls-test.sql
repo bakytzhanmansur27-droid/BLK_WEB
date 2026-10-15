@@ -2338,6 +2338,8 @@ declare
     'close_expired_attendance_sessions', 'notify_deadlines',
     'create_support_ticket', 'update_my_profile', 'take_ai_quota',
     'save_push_subscription',
+    -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
+    'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- с id: чужое — отказ или пусто (проверки ниже)
     'attendance_token', 'claim_attendance_token', 'close_attendance_session',
     'open_attendance_session', 'mark_attendance_qr', 'mark_attendance_code',
@@ -2509,6 +2511,68 @@ begin
     perform pg_temp.clear_claims();
     select coalesce(read_at::text, 'null') into v from public.inbox where id = n1;
     res := res || pg_temp.res('mark_inbox_read: чужое уведомление не отмечается прочитанным', v = 'null', v);
+
+    -- -------------------------------------------------------------------------
+    -- my_teaching_*: только своё — студенту пусто, преподавателю чужого
+    -- учреждения — ни групп, ни пар, ни студентов этого
+    -- -------------------------------------------------------------------------
+    r := pg_temp.val(a1, 'select count(*) from public.my_teaching_groups()')
+      || '/' || pg_temp.val(a1, 'select count(*) from public.my_lesson_ids()')
+      || '/' || pg_temp.val(a1, 'select count(*) from public.my_teaching_grade_keys()');
+    res := res || pg_temp.res('my_teaching_*: студенту — пусто', r = '0/0/0', r);
+    -- Преподаватель третьего учреждения (без пар и плана) — пусто
+    r := pg_temp.val(tea3, 'select count(*) from public.my_teaching_groups()')
+      || '/' || pg_temp.val(tea3, 'select count(*) from public.my_lesson_ids()')
+      || '/' || pg_temp.val(tea3, 'select count(*) from public.my_teaching_grade_keys()');
+    res := res || pg_temp.res('my_teaching_*: преподавателю без своих пар (другое учреждение) — пусто', r = '0/0/0', r);
+    -- Преподаватель этого учреждения: то же, что прежние teaches_group /
+    -- teaches_subject (не пусто, ничего лишнего и ничего не потеряно)
+    r := pg_temp.val(tea, 'select count(*) from public.my_teaching_groups()')
+      || '/' || pg_temp.val(tea, 'select count(*) from public.my_teaching_groups() g where not public.teaches_group(g)')
+      || '/' || pg_temp.val(tea, 'select count(*) from public.groups g where public.teaches_group(g.id) and g.id not in (select public.my_teaching_groups())')
+      || '/' || pg_temp.val(tea, 'select count(*) from public.my_teaching_grade_keys() k where not public.teaches_subject(public.student_group(k.student_id), k.subject_id)')
+      || '/' || pg_temp.val(tea, 'select count(*) from public.my_lesson_ids() l where l not in (select id from public.lessons where teacher_id = public.current_teacher_id())');
+    res := res || pg_temp.res('my_teaching_*: у преподавателя = teaches_group / teaches_subject / свои пары',
+      r ~ '^[1-9][0-9]*/0/0/0/0$', r);
+
+    -- -------------------------------------------------------------------------
+    -- cabinet_snapshot: ровно то, что пользователь получил бы запросами к
+    -- таблицам (RLS вошедшего; без лишнего и без потерь)
+    -- -------------------------------------------------------------------------
+    v := $q$
+      select coalesce(string_agg(x.k || ' ' || x.a || '≠' || x.b, ', '), 'ok') from (
+        select k, jsonb_array_length(s -> k) as a,
+          case k
+            when 'grades' then (select count(*) from public.grades)
+            when 'attendance' then (select count(*) from public.attendance)
+            when 'students' then (select count(*) from public.students)
+            when 'teachers' then (select count(*) from public.teachers)
+            when 'groups' then (select count(*) from public.groups)
+            when 'lessons' then (select count(*) from public.lessons)
+            when 'submissions' then (select count(*) from public.submissions)
+            when 'testResults' then (select count(*) from public.test_results)
+            when 'tests' then (select count(*) from public.tests)
+            when 'testQuestions' then (select count(*) from public.test_questions)
+            when 'testKeys' then (select count(*) from public.test_question_keys)
+            when 'materials' then (select count(*) from public.materials)
+            when 'assignments' then (select count(*) from public.assignments)
+            when 'studentPrivate' then (select count(*) from public.student_private)
+            when 'inbox' then least(200, (select count(*) from public.inbox))
+          end as b
+        from (select public.cabinet_snapshot() as s) t,
+             unnest(array['grades', 'attendance', 'students', 'teachers', 'groups', 'lessons',
+                          'submissions', 'testResults', 'tests', 'testQuestions', 'testKeys',
+                          'materials', 'assignments', 'studentPrivate', 'inbox']) k
+      ) x where x.a <> x.b
+    $q$;
+    r := pg_temp.val(stu, v);
+    r2 := pg_temp.val(tea, v);
+    v2 := pg_temp.val(adm, v);
+    res := res || pg_temp.res('cabinet_snapshot = запросы к таблицам (студент, преподаватель, админ)',
+      r = 'ok' and r2 = 'ok' and v2 = 'ok', concat_ws(' · ', 'студент: ' || r, 'преподаватель: ' || r2, 'админ: ' || v2));
+    r := pg_temp.val(stu, $q$select jsonb_array_length(public.cabinet_snapshot(array['grades']) -> 'grades')
+      || '/' || (select count(*) from jsonb_object_keys(public.cabinet_snapshot(array['grades'])))$q$);
+    res := res || pg_temp.res('cabinet_snapshot(p_keys): только запрошенные таблицы', r ~ '^[0-9]+/1$', r);
 
     -- -------------------------------------------------------------------------
     -- SECURITY DEFINER: всё, что открыто клиенту, — в списке и проверено

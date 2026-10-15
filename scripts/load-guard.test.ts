@@ -26,6 +26,11 @@ import {
   sizes,
 } from "./load/synthetic";
 import { qrSlots } from "./load/prepare";
+import {
+  cabinetSnapshotSql,
+  SNAPSHOT_FUNCTION_END,
+  SNAPSHOT_FUNCTION_START,
+} from "./gen-cabinet-snapshot";
 
 const PROD_SB = "https://prodref123.supabase.co";
 const STAGING_SB = "https://stagingref9.supabase.co";
@@ -185,6 +190,28 @@ describe("синтетика (scripts/load/synthetic.ts)", () => {
     assert.deepEqual(slots[5], { start: "10:05", end: "11:25" });
     for (let i = 1; i < 6; i++) assert.ok(slots[i].start > slots[i - 1].end);
     assert.throws(() => qrSlots(new Date("2026-10-15T20:30:00Z")), /днём/); // 01:30
+  });
+});
+
+describe("cabinet_snapshot (снимок одним запросом)", () => {
+  it("последняя миграция с функцией = генератор (колонки, порядок, own, adminOnly из supabase.ts)", () => {
+    const dir = join(__dirname, "..", "supabase", "migrations");
+    const file = readdirSync(dir)
+      .filter((f) =>
+        readFileSync(join(dir, f), "utf8").includes(SNAPSHOT_FUNCTION_START),
+      )
+      .sort()
+      .pop()!;
+    const text = readFileSync(join(dir, file), "utf8").replace(/\r\n/g, "\n");
+    const fn = text.slice(
+      text.indexOf(SNAPSHOT_FUNCTION_START),
+      text.indexOf(SNAPSHOT_FUNCTION_END) + SNAPSHOT_FUNCTION_END.length,
+    );
+    assert.equal(
+      fn,
+      cabinetSnapshotSql(),
+      `${file}: перегенерируйте — npx tsx scripts/gen-cabinet-snapshot.ts`,
+    );
   });
 });
 
