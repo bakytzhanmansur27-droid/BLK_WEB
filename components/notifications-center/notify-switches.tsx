@@ -112,9 +112,27 @@ export function NotifySwitches({ kinds }: { kinds: NotifyKind[] }) {
     }
   }
 
+  async function setHideContent(value: boolean) {
+    try {
+      await update({ settings: { ...settings, pushHideContent: value } });
+    } catch (e) {
+      toast.error("Настройка не сохранена", {
+        description: (e as Error).message,
+      });
+    }
+  }
+
   return (
     <>
       <PushSwitch />
+      <Switch
+        label="Скрывать содержимое на экране блокировки"
+        checked={settings.pushHideContent}
+        onChange={(v) => void setHideContent(v)}
+      />
+      <p className="px-4 pb-3 text-sm text-blk-muted">
+        Push об оценках — без баллов: «Новая оценка по …»
+      </p>
       {kinds.map((kind) => (
         <Switch
           key={kind}

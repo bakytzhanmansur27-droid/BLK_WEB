@@ -38,13 +38,29 @@ export function errorInfo(e: unknown): ErrorInfo {
   return { message, code, status };
 }
 
-/** Записать ошибку в терминал сервера с контекстом и вернуть её описание. */
+/**
+ * Текст для логов сервера без личных данных: email, ИИН (12 цифр), телефоны
+ * и значения из «Key (…)=(…)» Postgres (там бывают ФИО и email) заменяются.
+ */
+export function redact(text: string) {
+  return text
+    .replace(/[^\s@()<>"',;]+@[^\s@()<>"',;]+\.[^\s@()<>"',;]+/g, "[email]")
+    .replace(/\)=\([^)]*\)/g, ")=(…)")
+    .replace(/(?<!\d)\d{12}(?!\d)/g, "[iin]")
+    .replace(/\+?\d[\d\s()-]{8,}\d/g, "[phone]")
+    .slice(0, 500);
+}
+
+/**
+ * Записать ошибку в лог сервера (Vercel) и вернуть её описание. В лог — только
+ * место, код, статус и текст без личных данных (redact); сам объект ошибки,
+ * тела запросов и тексты Blink в лог не пишем.
+ */
 export function logError(where: string, e: unknown): ErrorInfo {
   const info = errorInfo(e);
-  console.error(`[${where}]`, info.message, {
+  console.error(`[${where}]`, redact(info.message), {
     code: info.code,
     status: info.status,
-    raw: e,
   });
   return info;
 }

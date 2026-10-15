@@ -1,5 +1,5 @@
 import "server-only";
-
+import { redact } from "@/lib/supabase/errors";
 import {
   DIFFICULTIES,
   GenerateTestError,
@@ -155,7 +155,10 @@ const isOverloaded = (res: Response) =>
   res.status === 500 || res.status === 503;
 
 function networkError(e: unknown): GenerateTestError {
-  console.error("[ai/gemini] fetch failed:", isTimeout(e) ? "timeout" : e);
+  console.error(
+    "[ai/gemini] fetch failed:",
+    isTimeout(e) ? "timeout" : ((e as Error | null)?.name ?? "error"),
+  );
   return fail(
     isTimeout(e)
       ? "ИИ не успел ответить — попробуйте меньше вопросов или короче материал"
@@ -282,7 +285,7 @@ export async function requestGemini(
           `${b.error?.status ?? ""} ${b.error?.message?.slice(0, 200) ?? ""}`,
       )
       .catch(() => "");
-    console.error(`[ai/gemini] ${model} HTTP ${res.status}`, reason);
+    console.error(`[ai/gemini] ${model} HTTP ${res.status}`, redact(reason));
     if (res.status === 429)
       throw fail("Лимит ИИ исчерпан, попробуйте через минуту", "limit");
     if (res.status === 400 && /api key/i.test(reason))

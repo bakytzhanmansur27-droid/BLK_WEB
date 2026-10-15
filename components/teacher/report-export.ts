@@ -67,11 +67,14 @@ export function exportExcel(report: ReportTable) {
   return filename;
 }
 
+/** Данные людей и названия — только как текст (в том числе в атрибутах). */
 function escapeHtml(value: ReportCell) {
   return String(value ?? "—")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /**

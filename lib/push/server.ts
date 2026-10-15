@@ -10,6 +10,7 @@ import type { AdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import {
   isPushEndpoint,
+  lockScreenText,
   pushUrl,
   VAPID_PUBLIC_KEY,
   type PushPayload,
@@ -62,6 +63,10 @@ type ClaimedRow = {
   body: string;
   level: string | null;
   key: string | null;
+  /** Название дисциплины из ref.subject_id */
+  subject: string | null;
+  /** profiles.settings.pushHideContent (по умолчанию true) */
+  hide_content: boolean;
 };
 
 type SubscriptionRow = {
@@ -165,10 +170,17 @@ export async function dispatchPush(
       let retry = false;
       for (const sub of subs) {
         if (sub.profile_id !== item.profile_id || gone.has(sub.id)) continue;
-        const result = await sendOne(vapid, sub, {
-          id: item.id,
+        const text = lockScreenText({
+          kind: item.kind,
           title: item.title,
           body: item.body,
+          subject: item.subject,
+          hideContent: item.hide_content !== false,
+        });
+        const result = await sendOne(vapid, sub, {
+          id: item.id,
+          title: text.title,
+          body: text.body,
           url: pushUrl(item.role, sub.user_agent, item.id),
           tag: item.key ?? item.id,
           urgent: item.level === "urgent",

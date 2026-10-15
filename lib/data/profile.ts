@@ -50,6 +50,11 @@ export const TEACHER_NOTIFY_KINDS: NotifyKind[] = ["submissions"];
 export type AppSettings = {
   notify: Record<NotifyKind, boolean>;
   language: LanguageSetting;
+  /**
+   * Push об оценках на экране блокировки — без баллов: «Новая оценка по
+   * <дисциплина>» (lockScreenText в lib/push/shared.ts). По умолчанию включено.
+   */
+  pushHideContent: boolean;
   /** Когда открывал «Оценки» (ISO) — оценки позже считаются новыми */
   gradesSeenAt?: string;
 };
@@ -65,6 +70,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     submissions: true,
   },
   language: "ru",
+  pushHideContent: true,
 };
 
 /** Настройки из базы (jsonb, могут быть неполными) → полный объект. */
@@ -77,6 +83,8 @@ export function readSettings(raw: unknown): AppSettings {
       NOTIFY_KINDS.map((k) => [k, saved[k] !== false]),
     ) as Record<NotifyKind, boolean>,
     language: s.language === "kk" ? "kk" : "ru",
+    // Не false — скрывать (как claim_push_batch в базе)
+    pushHideContent: s.pushHideContent !== false,
     ...(typeof s.gradesSeenAt === "string"
       ? { gradesSeenAt: s.gradesSeenAt }
       : {}),

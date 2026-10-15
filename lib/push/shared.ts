@@ -27,6 +27,36 @@ export const isPushEndpoint = (endpoint: string) =>
 /** Ссылка из push: #n=<id уведомления> — кабинет откроет его, как клик в ленте. */
 export const INBOX_LINK_PREFIX = "#n=";
 
+/** Уведомления с баллом — на экране блокировки без цифр (pushHideContent). */
+const SCORE_KINDS = new Set(["grade", "lesson_score", "submission_reviewed"]);
+
+/**
+ * Текст push: при pushHideContent (по умолчанию) оценка — «Новая оценка по
+ * <дисциплина>» без балла и подробностей; «Работа на доработке» — без
+ * комментария. Остальное — как в ленте.
+ */
+export function lockScreenText(item: {
+  kind: string;
+  title: string;
+  body: string;
+  subject: string | null;
+  hideContent: boolean;
+}): { title: string; body: string } {
+  if (!item.hideContent || !SCORE_KINDS.has(item.kind))
+    return { title: item.title, body: item.body };
+  if (item.kind === "submission_reviewed" && /доработк/i.test(item.title))
+    return {
+      title: item.subject
+        ? `Работа на доработке: ${item.subject}`
+        : "Работа на доработке",
+      body: "",
+    };
+  return {
+    title: item.subject ? `Новая оценка по ${item.subject}` : "Новая оценка",
+    body: "",
+  };
+}
+
 /** Что получает service worker. */
 export type PushPayload = {
   /** id строки inbox */
