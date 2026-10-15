@@ -110,11 +110,20 @@ export type DevUsage = {
   days: UsageDay[];
 };
 
+/**
+ * Исход вызова — public.ai_usage_outcome(status, fallback_used), одна
+ * классификация для всех карточек: кто ответил — по fallback_used, не по
+ * status (старые строки ответа запасной — status ok + fallback_used).
+ */
 export type AiDay = {
   date: string;
   requests: number;
+  /** error + refused */
   errors: number;
+  /** refused: не ответила ни одна модель */
   overloaded: number;
+  /** Ответила основная / запасная */
+  primary: number;
   fallback: number;
   latency_ms: number | null;
 };
@@ -124,11 +133,6 @@ export type DevAiUsage = {
   last24: {
     requests: number;
     errors: number;
-    overloaded: number;
-    /** Прежние строки с 429 (до 20261104120000_ai_fallback) */
-    limit: number;
-    /** Вызовы, где была запасная модель (fallback_used) */
-    fallback: number;
     /** Ответила основная / запасная модель */
     primary_answers: number;
     fallback_answers: number;
@@ -138,6 +142,9 @@ export type DevAiUsage = {
     overloaded_refusals: number;
     latency_ms: number | null;
     latency_p95_ms: number | null;
+    /** Средняя задержка ответов основной / запасной (вместе с ожиданием основной) */
+    latency_primary_ms: number | null;
+    latency_fallback_ms: number | null;
     input_chars: number;
     output_chars: number;
   };
@@ -147,7 +154,13 @@ export type DevAiUsage = {
     errors: number;
     latency_ms: number | null;
   }[];
-  models: { model: string; requests: number }[];
+  /** По модели последней попытки: вызовов, ответов, задержка ответов */
+  models: {
+    model: string;
+    requests: number;
+    answers: number;
+    latency_ms: number | null;
+  }[];
   days: AiDay[];
 };
 

@@ -32,9 +32,12 @@ export function AiSection() {
       <QueryState loading={q.loading} error={q.error} onRetry={q.reload} />
     );
 
+  // Все счётчики — по исходу ai_usage_outcome() (кто ответил — по fallback_used)
   const d = a.last24;
-  const series = (key: "requests" | "errors" | "overloaded" | "fallback") =>
-    a.days.map((day) => ({ date: day.date, value: day[key] }));
+  const answered = d.primary_answers + d.fallback_answers;
+  const series = (
+    key: "requests" | "errors" | "overloaded" | "primary" | "fallback",
+  ) => a.days.map((day) => ({ date: day.date, value: day[key] }));
   const sum = (key: "requests" | "errors") => lastDays(series(key), 14);
 
   return (
@@ -56,15 +59,17 @@ export function AiSection() {
             label="Ошибки"
             value={formatInt(d.errors)}
             tone={d.errors ? "bad" : "good"}
-            hint={`«перегружен» ${formatInt(d.overloaded_refusals ?? 0)} · прочие ${formatInt(d.errors - (d.overloaded_refusals ?? 0))}`}
+            hint={`«перегружен» ${formatInt(d.overloaded_refusals)} · прочие ${formatInt(d.errors - d.overloaded_refusals)}`}
           />
           <Stat
-            label="Доля запасной модели"
-            value={percent(d.fallback, d.requests)}
+            label="Ответы запасной модели"
+            value={percent(d.fallback_answers, answered)}
             tone={
-              d.requests && d.fallback / d.requests > 0.2 ? "warn" : "default"
+              answered && d.fallback_answers / answered > 0.2
+                ? "warn"
+                : "default"
             }
-            hint={`${formatInt(d.fallback)} из ${formatInt(d.requests)}`}
+            hint={`${formatInt(d.fallback_answers)} из ${formatInt(answered)} ответов`}
           />
           <Stat
             label="Средняя задержка"
@@ -78,23 +83,25 @@ export function AiSection() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat
             label="Ответила основная"
-            value={formatInt(d.primary_answers ?? 0)}
+            value={formatInt(d.primary_answers)}
+            hint={`задержка ${formatMs(d.latency_primary_ms)}`}
           />
           <Stat
             label="Ответила запасная"
-            value={formatInt(d.fallback_answers ?? 0)}
-            tone={(d.fallback_answers ?? 0) ? "warn" : "default"}
+            value={formatInt(d.fallback_answers)}
+            tone={d.fallback_answers ? "warn" : "default"}
+            hint={`задержка ${formatMs(d.latency_fallback_ms)} (с ожиданием основной)`}
           />
           <Stat
             label="Ответов 429"
-            value={formatInt(d.http_429 ?? 0)}
-            tone={(d.http_429 ?? 0) ? "warn" : "good"}
+            value={formatInt(d.http_429)}
+            tone={d.http_429 ? "warn" : "good"}
             hint="квота / частота запросов; модель на паузе до сброса"
           />
           <Stat
             label="Отказы «перегружен»"
-            value={formatInt(d.overloaded_refusals ?? 0)}
-            tone={(d.overloaded_refusals ?? 0) ? "bad" : "good"}
+            value={formatInt(d.overloaded_refusals)}
+            tone={d.overloaded_refusals ? "bad" : "good"}
             hint="не ответила ни одна модель, лимит пользователя не списан"
           />
         </div>
@@ -143,7 +150,8 @@ export function AiSection() {
               {a.models.map((m) => (
                 <Badge key={m.model} tone="default">
                   <span className="font-mono">{m.model}</span> ×{" "}
-                  {formatInt(m.requests)}
+                  {formatInt(m.requests)} · ответов {formatInt(m.answers)}
+                  {m.answers ? ` · ${formatMs(m.latency_ms)}` : ""}
                 </Badge>
               ))}
             </div>
@@ -166,6 +174,10 @@ export function AiSection() {
           <DailyBars
             title="Отказы «ИИ перегружен»"
             days={series("overloaded")}
+          />
+          <DailyBars
+            title="Ответила основная модель"
+            days={series("primary")}
           />
           <DailyBars
             title="Ответила запасная модель"

@@ -150,7 +150,9 @@ async function main() {
   }
   // Сессии проверок — как вход с пройденной 2FA (aal2): админу и
   // разработчику без неё база закрыта (mfa_ok())
-  await pg.exec(`select set_config('request.jwt.claims', '{"aal": "aal2"}', false)`);
+  await pg.exec(
+    `select set_config('request.jwt.claims', '{"aal": "aal2"}', false)`,
+  );
   const seedSql = readFileSync(join(root, "seed.sql"), "utf8");
   await pg.exec(seedSql);
   check("seed.sql применяется к чистой базе после миграций", true);
@@ -1285,6 +1287,82 @@ async function main() {
       accounts.every((a) => a.confirmed),
     accounts.map((a) => `${a.email}→${a.role}/${a.linked_to}`).join(", "),
   );
+
+  // Панель «ИИ»: кто ответил — по fallback_used (ai_usage_outcome), не по
+  // status: старые строки ответа запасной — status ok + fallback_used
+  {
+    const inst = "00000000-0000-4000-8000-000000000001";
+    type AiLast24 = Record<string, number>;
+    type AiDays = { date: string; primary: number; fallback: number }[];
+    const read = async (): Promise<Record<string, number>> => {
+      const [row] = await asUser<{ r: { last24: AiLast24; days: AiDays } }>(
+        developerUid,
+        `select public.dev_ai_usage('${inst}') as r`,
+      );
+      const days = row.r.days;
+      return {
+        ...row.r.last24,
+        days_primary: days.reduce((n, d) => n + d.primary, 0),
+        days_fallback: days.reduce((n, d) => n + d.fallback, 0),
+      };
+    };
+    const before = await read();
+    await pg.exec(`
+      insert into public.ai_usage
+        (institution_id, role, feature, model, fallback_used, status, latency_ms, http_429, created_at)
+      values
+        -- старые строки (до 20261104120000_ai_fallback)
+        ('${inst}', 'student', 'blink', 'gemini-3.5-flash-lite', true,  'ok',          18000, 0, now()),
+        ('${inst}', 'student', 'blink', 'gemini-3.8-flash',      false, 'ok',           3000, 0, now()),
+        ('${inst}', 'teacher', 'blink', 'gemini-3.5-flash-lite', true,  'overloaded',  25000, 0, now()),
+        ('${inst}', 'student', 'blink', 'gemini-3.5-flash-lite', true,  'ok',          20000, 0, now() - interval '3 days'),
+        -- новые
+        ('${inst}', 'student', 'blink', 'gemini-3.5-flash-lite', true,  'fallback',     1500, 1, now()),
+        ('${inst}', 'student', 'blink', 'gemini-3.8-flash',      false, 'ok',           2000, 0, now()),
+        ('${inst}', 'student', 'blink', 'gemini-3.5-flash-lite', true,  'blocked',      1800, 0, now()),
+        ('${inst}', 'student', 'blink', 'gemini-3.5-flash-lite', true,  'quota_429',     900, 2, now()),
+        ('${inst}', 'student', 'blink', null,                    false, 'quota_429',       1, 0, now()),
+        ('${inst}', 'teacher', 'generate-test', 'gemini-3.8-flash', false, 'bad_response', 9000, 0, now())`);
+    const after = await read();
+    const delta = (k: string) => (after[k] ?? 0) - (before[k] ?? 0);
+    const got = {
+      primary: delta("primary_answers"),
+      fallback: delta("fallback_answers"),
+      refused: delta("overloaded_refusals"),
+      errors: delta("errors"),
+      requests: delta("requests"),
+      http429: delta("http_429"),
+      daysPrimary: delta("days_primary"),
+      daysFallback: delta("days_fallback"),
+    };
+    check(
+      "панель ИИ: ответы основной / запасной — по fallback_used, старые строки (ok + fallback_used) — запасная",
+      got.primary === 2 &&
+        got.fallback === 3 &&
+        got.refused === 3 &&
+        got.errors === 4 &&
+        got.requests === 9 &&
+        got.http429 === 3 &&
+        got.daysPrimary === 2 &&
+        got.daysFallback === 4,
+      JSON.stringify(got),
+    );
+    const outcome = await one<{ v: string }>(`
+      select string_agg(public.ai_usage_outcome(s, f), ',' order by n) as v
+        from (values (1, 'ok', false), (2, 'ok', true), (3, 'fallback', true),
+                     (4, 'blocked', true), (5, 'blocked', false), (6, 'quota_429', false),
+                     (7, 'overloaded', true), (8, 'limit', false), (9, 'network', true))
+             t(n, s, f)`);
+    check(
+      "ai_usage_outcome: ok/blocked → по fallback_used, quota_429/overloaded → refused, прочее → error",
+      outcome.v ===
+        "primary,fallback,fallback,fallback,primary,refused,refused,error,error",
+      outcome.v,
+    );
+    await pg.exec(
+      `delete from public.ai_usage where institution_id = '${inst}' and latency_ms in (18000, 3000, 25000, 20000, 1500, 2000, 1800, 900, 1, 9000)`,
+    );
+  }
 
   // Архив и журнал массовых действий (под админом admin@blk.edu)
   const gradesBefore = await one<{ n: number }>(
