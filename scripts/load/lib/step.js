@@ -96,6 +96,9 @@ export function summary(data) {
     max: pick(dur, "max"),
     requests: pick(m.http_reqs, "count"),
     rps: pick(m.http_reqs, "rate"),
+    // Трафик: received ≈ egress Supabase (лимит Free — 5 ГБ в месяц)
+    bytesReceived: pick(m.data_received, "count") || 0,
+    bytesSent: pick(m.data_sent, "count") || 0,
     errorRate: pick(m.load_failed, "rate") || 0,
     errors: {
       429: pick(m.err_429, "count") || 0,
@@ -106,7 +109,7 @@ export function summary(data) {
     endpoints,
     custom,
   };
-  const line = `VUS ${VUS}: p50 ${Math.round(result.p50 || 0)} мс, p95 ${Math.round(result.p95 || 0)} мс, p99 ${Math.round(result.p99 || 0)} мс, ${Math.round(result.rps || 0)} RPS, ошибок ${(result.errorRate * 100).toFixed(2)}% (429: ${result.errors["429"]}, 5xx: ${result.errors["5xx"]}, 4xx: ${result.errors["4xx"]}, таймауты: ${result.errors.timeout})\n`;
+  const line = `VUS ${VUS}: p50 ${Math.round(result.p50 || 0)} мс, p95 ${Math.round(result.p95 || 0)} мс, p99 ${Math.round(result.p99 || 0)} мс, ${Math.round(result.rps || 0)} RPS, ошибок ${(result.errorRate * 100).toFixed(2)}% (429: ${result.errors["429"]}, 5xx: ${result.errors["5xx"]}, 4xx: ${result.errors["4xx"]}, таймауты: ${result.errors.timeout}), принято ${(result.bytesReceived / 1048576).toFixed(1)} МБ\n`;
   const out = { stdout: line };
   if (__ENV.RESULT_FILE)
     out[__ENV.RESULT_FILE] = JSON.stringify(result, null, 1);

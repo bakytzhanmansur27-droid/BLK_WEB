@@ -24,6 +24,8 @@ if (!QR)
 const WAVE_SEC = Number(__ENV.WAVE_SEC || 20);
 
 const markMs = new Trend("qr_mark_ms", true);
+/** Возраст токена у «экрана» в момент скана: QR принимается ~10 с (два окна по 5 с) */
+const tokenAge = new Trend("qr_token_age_ms", true);
 const marked = new Counter("qr_marked");
 const already = new Counter("qr_already");
 const rejected = new Counter("qr_rejected");
@@ -47,6 +49,9 @@ export default function scan() {
     return;
   }
   const token = qr.body;
+  tokenAge.add(
+    Number(qr.headers["X-Token-Age-Ms"] || qr.headers["x-token-age-ms"] || 0),
+  );
   // Камера без входа: proxy меняет токен на пропуск (anon)
   const claim = rpc("claim_attendance_token", { p_token: token }, null);
   const started = Date.now();
@@ -67,7 +72,7 @@ export default function scan() {
     } catch {}
     rejected.add(1, { reason });
   }
-  snapshot(me.access_token, ["attendance", "audit"]);
+  snapshot(me, ["attendance", "audit"]);
 }
 
 export const handleSummary = summary;

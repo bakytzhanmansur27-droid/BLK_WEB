@@ -57,8 +57,13 @@ function sessions() {
   return s;
 }
 
-export const students = new SharedArray("students", () => sessions().students);
-export const teachers = new SharedArray("teachers", () => sessions().teachers);
+// role — для фильтров снимка (own / adminOnly), как у приложения
+export const students = new SharedArray("students", () =>
+  sessions().students.map((s) => Object.assign({ role: "student" }, s)),
+);
+export const teachers = new SharedArray("teachers", () =>
+  sessions().teachers.map((s) => Object.assign({ role: "teacher" }, s)),
+);
 
 /** Файл состояния подготовки (prepare.ts): s2-qr.json, s3-tests.json… */
 export function state(name) {

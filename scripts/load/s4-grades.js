@@ -51,7 +51,7 @@ export default function gradebook() {
   );
   saveMs.add(Date.now() - t);
   if (res.status < 300) saved.add(rows.length);
-  snapshot(me.access_token, ["grades", "audit"]);
+  snapshot(me, ["grades", "audit"]);
   sleep(30 + Math.random() * 30);
 }
 

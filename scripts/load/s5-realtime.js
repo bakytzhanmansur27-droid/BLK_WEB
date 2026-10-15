@@ -36,6 +36,16 @@ const events = new Counter("rt_events");
 const dropped = new Counter("rt_closed_early");
 const WRITE_SEC = Number(__ENV.WRITE_SEC || 2);
 
+/** Отказ подключения: счётчик + первая причина VU — в консоль (для отчёта). */
+let reported = false;
+function fail(reason) {
+  joinFail.add(1, { reason });
+  if (!reported) {
+    reported = true;
+    console.log(`RT_FAIL ${reason}`);
+  }
+}
+
 const seconds = (d) => {
   const m = /^(\d+)(s|m|h)$/.exec(d);
   return m ? Number(m[1]) * { s: 1, m: 60, h: 3600 }[m[2]] : 180;
@@ -138,7 +148,7 @@ export function listen() {
           joinMs.add(Date.now() - pending[m.topic]);
         } else {
           const reason = JSON.stringify(m.payload.response || {}).slice(0, 80);
-          joinFail.add(1, { reason });
+          fail(reason);
         }
         pending[`ready:${m.topic}`] = pending[m.topic];
         delete pending[m.topic];
@@ -148,9 +158,7 @@ export function listen() {
           readyMs.add(Date.now() - since);
           delete pending[`ready:${m.topic}`];
         } else if (m.payload.status === "error") {
-          joinFail.add(1, {
-            reason: String(m.payload.message || "system error").slice(0, 80),
-          });
+          fail(String(m.payload.message || "system error").slice(0, 80));
         }
       } else if (
         m.event === "postgres_changes" &&
@@ -161,18 +169,17 @@ export function listen() {
         const at = Date.parse(m.payload.data.commit_timestamp);
         if (at) lagMs.add(Math.max(0, Date.now() - at));
       } else if (m.event === "phx_error" || m.event === "phx_close") {
-        joinFail.add(1, { reason: m.event });
+        fail(m.event);
       }
     });
     socket.on("close", () => {
       if (!closedByUs) dropped.add(1);
     });
     socket.on("error", (e) => {
-      joinFail.add(1, { reason: String(e.error()).slice(0, 80) });
+      fail(String(e.error()).slice(0, 80));
     });
   });
-  if (!res || res.status !== 101)
-    joinFail.add(1, { reason: `http_${res ? res.status : 0}` });
+  if (!res || res.status !== 101) fail(`http_${res ? res.status : 0}`);
 }
 
 /**

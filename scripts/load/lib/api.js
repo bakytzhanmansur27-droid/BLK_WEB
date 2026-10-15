@@ -17,6 +17,16 @@ export const errTimeout = new Counter("err_timeout");
 export const failed = new Rate("load_failed");
 
 const TIMEOUT = __ENV.HTTP_TIMEOUT || "30s";
+/**
+ * LEGACY_SNAPSHOT=1 — снимок как у клиента до исправления (все таблицы, без
+ * фильтров own): замер «до» и отдельный эффект клиентской правки.
+ */
+const LEGACY = __ENV.LEGACY_SNAPSHOT === "1";
+/**
+ * SNAPSHOT_MODE=tables — по таблицам с фильтрами (без RPC); по умолчанию —
+ * как приложение: студент и преподаватель — одним запросом cabinet_snapshot.
+ */
+const RPC = !LEGACY && __ENV.SNAPSHOT_MODE !== "tables";
 
 const ok2xx = (r) => r.status >= 200 && r.status < 300;
 
@@ -30,7 +40,20 @@ export function track(res, name, ok = ok2xx) {
   else if (res.status === 429) err429.add(1, tags);
   else if (res.status >= 500) err5xx.add(1, tags);
   else err4xx.add(1, tags);
+  sampleError(res, name);
   return res;
+}
+
+/** Образцы ошибок для разбора: первые SAMPLE_ERRORS на VU — статус и начало тела. */
+const SAMPLE_ERRORS = Number(__ENV.SAMPLE_ERRORS || 2);
+let sampled = 0;
+function sampleError(res, name) {
+  if (sampled >= SAMPLE_ERRORS || res.status === 0) return;
+  sampled++;
+  const body = String(res.body || "")
+    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "<jwt>")
+    .slice(0, 160);
+  console.log(`ERR ${name} HTTP ${res.status} ${body}`);
 }
 
 export const headers = (token, extra = {}) =>
@@ -89,8 +112,11 @@ export function write(method, table, query, body, token, prefer) {
 }
 
 /** Запрос страницы таблицы снимка (как selectAll / fetchTable в supabase.ts). */
-function pageRequest(t, token, offset) {
+function pageRequest(t, me, offset) {
+  const token = me.access_token;
   const q = [`select=${encodeURIComponent(t.select)}`];
+  if (!LEGACY && t.own && me.role === "student")
+    q.push(`${t.own}=eq.${encodeURIComponent(me.id)}`);
   if (t.order) q.push(`order=${t.order}`);
   if (t.limit) q.push(`limit=${t.limit}`);
   else q.push(`offset=${offset}`, `limit=1000`);
@@ -113,12 +139,32 @@ const total = (res) => {
 /**
  * Снимок кабинета: первые страницы всех таблиц параллельно (HTTP/2, как
  * браузер), затем остальные страницы. keys — подмножество (refresh после
- * записи); без него — все таблицы. Возвращает { key: rows } для нужных
+ * записи); без него — все таблицы. me — сессия с role и id (фильтры own /
+ * adminOnly, как в supabase.ts). Возвращает { key: rows } для нужных
  * сценарию таблиц (parse).
  */
-export function snapshot(token, keys, parse = []) {
-  const list = keys ? SNAPSHOT.filter((t) => keys.includes(t.key)) : SNAPSHOT;
-  const first = http.batch(list.map((t) => pageRequest(t, token, 0)));
+export function snapshot(me, keys, parse = []) {
+  if (RPC && (me.role === "student" || me.role === "teacher")) {
+    const res = rpc(
+      "cabinet_snapshot",
+      { p_keys: keys || null },
+      me.access_token,
+    );
+    const out = {};
+    if (res.status === 200 && parse.length) {
+      const data = res.json();
+      for (const k of parse) out[k] = data[k] || [];
+    }
+    return out;
+  }
+  const list = (
+    keys ? SNAPSHOT.filter((t) => keys.includes(t.key)) : SNAPSHOT
+  ).filter(
+    // Как fetchTable: таблицы только для админа остальным не запрашиваются
+    (t) => LEGACY || !t.adminOnly || me.role === "admin",
+  );
+  if (!list.length) return {};
+  const first = http.batch(list.map((t) => pageRequest(t, me, 0)));
   const out = {};
   const more = [];
   first.forEach((res, i) => {
@@ -129,7 +175,7 @@ export function snapshot(token, keys, parse = []) {
       for (let off = 1000; off < total(res); off += 1000) more.push([t, off]);
   });
   if (more.length) {
-    const rest = http.batch(more.map(([t, off]) => pageRequest(t, token, off)));
+    const rest = http.batch(more.map(([t, off]) => pageRequest(t, me, off)));
     rest.forEach((res, i) => {
       const key = more[i][0].key;
       track(res, `snap:${key}`);
@@ -181,7 +227,7 @@ export function openCabinet(session, parse = []) {
       track(r, ["profile", "profile:teacher", "profile:student"][i]),
     );
   rpc("close_expired_attendance_sessions", {}, t);
-  return snapshot(t, null, parse);
+  return snapshot(session, null, parse);
 }
 
 /** Пороги, чтобы в итогах были p95 по нужным запросам (по тегу name). */

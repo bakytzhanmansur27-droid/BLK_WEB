@@ -10,7 +10,10 @@ import { join } from "node:path";
 
 export const SUPABASE_DIR = join(__dirname, "..", "..", "supabase");
 
-export async function supabaseLikePglite(): Promise<PGlite> {
+/** skip — миграции, которые не применять (замер «до» в scripts/load/bench-rls.ts). */
+export async function supabaseLikePglite(
+  opts: { skip?: string[] } = {},
+): Promise<PGlite> {
   const pg = new PGlite();
   // Окружение Supabase: схема auth, auth.uid(), роли
   await pg.exec(`
@@ -62,6 +65,7 @@ export async function supabaseLikePglite(): Promise<PGlite> {
   create publication supabase_realtime;
 `);
   for (const file of readdirSync(join(SUPABASE_DIR, "migrations")).sort()) {
+    if (opts.skip?.includes(file)) continue;
     await pg.exec(readFileSync(join(SUPABASE_DIR, "migrations", file), "utf8"));
   }
   return pg;

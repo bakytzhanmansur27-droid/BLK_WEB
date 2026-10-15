@@ -44,7 +44,7 @@ export default function passTest() {
     return;
   }
   const token = me.access_token;
-  snapshot(token, ["tests", "testQuestions", "testKeys"]);
+  snapshot(me, ["tests", "testQuestions", "testKeys"]);
   sleep(Math.random() * 30);
   let t = Date.now();
   const start = rpc("start_test", { p_test_id: test.test }, token);
@@ -65,7 +65,7 @@ export default function passTest() {
   submitMs.add(Date.now() - t);
   if (res.status === 200) submitted.add(1);
   else refused.add(1, { reason: `submit_${res.status}` });
-  snapshot(token, ["testResults", "audit"]);
+  snapshot(me, ["testResults", "audit"]);
 }
 
 export const handleSummary = summary;

@@ -2,7 +2,8 @@
  * S6 «Сдача работ»: студент загружает PDF (SIZE_KB, по умолчанию 500 КБ) —
  * как api.submitSolution: подписанная ссылка Storage
  * (createSignedUploadUrl) → PUT файла → upsert submissions (on_conflict
- * assignment_id,student_id) → перечитать submissions и audit_log. Раз в
+ * assignment_id,student_id) → удалить прежний файл (пересдача) → перечитать
+ * submissions (audit_log — только админу). Раз в
  * 30…60 с на пользователя — «умеренно». Файлы — load-<uuid>.pdf; run.ts
  * удаляет их после прогона (лимит места Storage).
  *
@@ -43,13 +44,15 @@ const uuid = () =>
   );
 
 let assignment = null;
+/** Прежний файл этой VU — после пересдачи удаляется, как removeFile в supabase.ts */
+let previous = null;
 
 export default function upload() {
   const me = students[(exec.vu.idInTest - 1) % students.length];
   const token = me.access_token;
   if (exec.vu.iterationInScenario === 0) {
     sleep(Math.random() * 20);
-    const snap = snapshot(token, ["assignments"], ["assignments"]);
+    const snap = snapshot(me, ["assignments"], ["assignments"]);
     assignment = (snap.assignments || [])[0] || null;
   }
   if (!assignment) return;
@@ -101,8 +104,23 @@ export default function upload() {
     "resolution=merge-duplicates,return=minimal",
   );
   uploadMs.add(Date.now() - t);
-  if (row.status < 300) uploaded.add(1);
-  snapshot(token, ["submissions", "audit"]);
+  if (row.status < 300) {
+    uploaded.add(1);
+    if (previous)
+      track(
+        http.del(
+          `${SUPABASE}/storage/v1/object/${BUCKET}`,
+          JSON.stringify({ prefixes: [previous] }),
+          {
+            headers: headers(token),
+            tags: { name: "storage:remove", kind: "supabase" },
+          },
+        ),
+        "storage:remove",
+      );
+    previous = path;
+  }
+  snapshot(me, ["submissions", "audit"]);
   sleep(30 + Math.random() * 30);
 }
 

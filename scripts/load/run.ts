@@ -7,6 +7,8 @@
  *
  *   npx tsx scripts/load/run.ts s1 [--steps 50,200,500,1000,2000] [--duration 3m]
  *   npx tsx scripts/load/run.ts s2 | s3 | s4 [--push-subs] | s5 | s6 | b [--blink 3] | s0
+ *   --legacy — запросы снимка как у клиента до исправления (замер «до»)
+ *   --tables — снимок по таблицам с фильтрами, без RPC cabinet_snapshot
  *
  * Перед стартом — сверка цели с продакшеном (config.ts; k6 проверяет ещё раз
  * сам). Итоги — scripts/load/.state/results/<сценарий>-<время>.json и таблица
@@ -32,6 +34,7 @@ import {
   resetQr,
   type QrPlan,
 } from "./prepare";
+import { cpuBusy, scrapeMetrics } from "./metrics";
 import type { LoadAccounts } from "./seed-core";
 import type { Sessions } from "./sessions";
 import { GROUP_SIZE, LOAD_INSTITUTION } from "./synthetic";
@@ -91,6 +94,17 @@ const SCENARIOS: Record<
 };
 
 const STOP_ERROR_RATE = 0.02;
+/** Бюджет трафика всех прогонов, МБ (egress Free — 5 ГБ в месяц на проект). */
+const EGRESS_BUDGET_MB = Number(process.env.EGRESS_BUDGET_MB ?? 3000);
+const EGRESS_FILE = join(STATE_DIR, "egress.json");
+type Egress = {
+  totalBytes: number;
+  runs: { at: string; scenario: string; vus: number; bytes: number }[];
+};
+const readEgress = (): Egress =>
+  existsSync(EGRESS_FILE)
+    ? readJson<Egress>(EGRESS_FILE)
+    : { totalBytes: 0, runs: [] };
 const STOP_P95_MS = 3000;
 
 const argOf = (name: string) => {
@@ -111,6 +125,7 @@ type StepResult = {
   p95?: number;
   p99?: number;
   rps?: number;
+  bytesReceived?: number;
   errorRate: number;
   errors: Record<string, number>;
   endpoints?: Record<string, { p95?: number }>;
@@ -127,6 +142,69 @@ async function dbStats(t: Target) {
 }
 async function dbStatsReset(t: Target) {
   await admin(t).rpc("load_test_stats_reset");
+}
+
+// ─── Сервер staging во время ступени (Metrics API) ─────────────────────────
+type Sample = Record<string, number>;
+const sum = (m: Sample, prefix: string) =>
+  Object.entries(m)
+    .filter(([k]) => k.startsWith(prefix))
+    .reduce((a, [, v]) => a + v, 0);
+
+/** Раз в 15 с: CPU (доля занятости), load1, свободная память, соединения. */
+function serverSampler(t: Target) {
+  const cpu: number[] = [];
+  const load: number[] = [];
+  const mem: number[] = [];
+  const backends: number[] = [];
+  const waiting: number[] = [];
+  let prev: Sample | null = null;
+  let first: Sample | null = null;
+  let last: Sample | null = null;
+  let stopped = false;
+  const tick = async () => {
+    const m = await scrapeMetrics(t).catch(() => null);
+    if (!m || "unavailable" in m) return;
+    if (prev) {
+      const busy = cpuBusy(prev, m);
+      if (busy !== null) cpu.push(busy);
+    }
+    first ??= m;
+    prev = last = m;
+    load.push(sum(m, "node_load1"));
+    mem.push(sum(m, "node_memory_MemAvailable_bytes"));
+    backends.push(sum(m, "pg_stat_database_num_backends"));
+    waiting.push(sum(m, "pgbouncer_pools_client_waiting_connections"));
+  };
+  const loop = (async () => {
+    while (!stopped) {
+      await tick();
+      for (let i = 0; i < 15 && !stopped; i++)
+        await new Promise((r) => setTimeout(r, 1000));
+    }
+  })();
+  const max = (a: number[]) => (a.length ? Math.max(...a) : null);
+  return async () => {
+    stopped = true;
+    await loop;
+    await tick();
+    const memTotal = last ? sum(last, "node_memory_MemTotal_bytes") : null;
+    return {
+      samples: load.length,
+      cpu_busy_avg: cpu.length
+        ? cpu.reduce((a, b) => a + b, 0) / cpu.length
+        : null,
+      cpu_busy_max: max(cpu),
+      cpu_busy_step: first && last ? cpuBusy(first, last) : null,
+      load1_max: max(load),
+      mem_available_min_mb: mem.length
+        ? Math.round(Math.min(...mem) / 1048576)
+        : null,
+      mem_total_mb: memTotal ? Math.round(memTotal / 1048576) : null,
+      backends_max: max(backends),
+      pool_waiting_max: max(waiting),
+    };
+  };
 }
 
 // ─── S2: экран QR преподавателей ───────────────────────────────────────────
@@ -153,7 +231,8 @@ async function qrScreens(
     return res.ok ? res.json() : null;
   };
   const stats: { fn: string; ms: number; status: number }[] = [];
-  const tokens = new Map<string, string>();
+  /** Текущий токен группы и когда его выдала база (возраст — в заголовке ответа) */
+  const tokens = new Map<string, { token: string; at: number }>();
   const live = plan.slice(0, groups).map((p) => ({
     ...p,
     token:
@@ -180,7 +259,7 @@ async function qrScreens(
             { p_session_id: g.session },
             g.token,
           )) as { token?: string } | null;
-          if (r?.token) tokens.set(g.group, r.token);
+          if (r?.token) tokens.set(g.group, { token: r.token, at: Date.now() });
         }),
     );
   await rotate();
@@ -188,9 +267,12 @@ async function qrScreens(
   const server = createServer((req, res) => {
     const group =
       new URL(req.url ?? "", "http://x").searchParams.get("group") ?? "";
-    const token = tokens.get(group);
-    res.writeHead(token ? 200 : 404, { "content-type": "text/plain" });
-    res.end(token ?? "");
+    const t = tokens.get(group);
+    res.writeHead(t ? 200 : 404, {
+      "content-type": "text/plain",
+      "x-token-age-ms": String(t ? Date.now() - t.at : -1),
+    });
+    res.end(t?.token ?? "");
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
   const port = (server.address() as { port: number }).port;
@@ -277,6 +359,11 @@ async function pushQueue(t: Target) {
   return { push_pending: count ?? 0 };
 }
 
+/**
+ * Файлы S6 (load-*.pdf) — после прогона: по папкам сдач нагрузки
+ * ({задание}/{студент}/) удаляются все load-*, в том числе прежние версии
+ * пересдач, на которые строки уже не ссылаются (лимит Storage Free — 1 ГБ).
+ */
 async function cleanupUploads(t: Target) {
   const db = admin(t);
   const { data } = await db
@@ -284,24 +371,60 @@ async function cleanupUploads(t: Target) {
     .select("storage_path")
     .eq("institution_id", LOAD_INSTITUTION)
     .like("storage_path", "%/load-%");
-  const paths = (data ?? []).map((r) => r.storage_path as string);
-  for (let i = 0; i < paths.length; i += 100)
-    await db.storage.from("submissions").remove(paths.slice(i, i + 100));
-  return { removed_files: paths.length };
+  const folders = new Set(
+    (data ?? []).map((r) =>
+      (r.storage_path as string).split("/").slice(0, 2).join("/"),
+    ),
+  );
+  let removed = 0;
+  for (const folder of folders) {
+    const { data: files } = await db.storage
+      .from("submissions")
+      .list(folder, { limit: 1000 });
+    const paths = (files ?? [])
+      .filter((f) => f.name.startsWith("load-"))
+      .map((f) => `${folder}/${f.name}`);
+    if (paths.length) {
+      await db.storage.from("submissions").remove(paths);
+      removed += paths.length;
+    }
+  }
+  return { folders: folders.size, removed_files: removed };
 }
 
 // ─── k6 ────────────────────────────────────────────────────────────────────
+/** k6: K6_BIN, иначе из PATH; на Windows — и стандартная папка установки winget. */
+function k6Bin(): string | null {
+  const candidates = [
+    process.env.K6_BIN,
+    "k6",
+    process.platform === "win32" ? "C:/Program Files/k6/k6.exe" : undefined,
+  ].filter(Boolean) as string[];
+  for (const bin of candidates)
+    if (spawnSync(bin, ["version"], { encoding: "utf8" }).status === 0)
+      return bin;
+  return null;
+}
+const K6 = k6Bin();
+
 function runK6(file: string, env: Record<string, string>): Promise<number> {
   const args = ["run", "--quiet", join(ROOT, "scripts", "load", file)];
   for (const [k, v] of Object.entries(env)) args.push("-e", `${k}=${v}`);
   return new Promise((resolve) => {
-    const child = spawn("k6", args, { stdio: "inherit", cwd: ROOT });
+    const child = spawn(K6!, args, { stdio: "inherit", cwd: ROOT });
     child.on("close", (code) => resolve(code ?? 1));
   });
 }
 
 async function main() {
   const name = process.argv[2];
+  // npx tsx scripts/load/run.ts cleanup — удалить файлы S6 (load-*.pdf) из Storage
+  if (name === "cleanup") {
+    const t = loadTarget({ needSecret: true });
+    await assertLooksLikeStaging(t);
+    console.log(await cleanupUploads(t));
+    return;
+  }
   const sc = SCENARIOS[name];
   if (!sc) {
     console.error(`Сценарий: ${Object.keys(SCENARIOS).join(" | ")}`);
@@ -309,7 +432,7 @@ async function main() {
   }
   const t = loadTarget({ needSecret: true });
   await assertLooksLikeStaging(t);
-  if (spawnSync("k6", ["version"], { encoding: "utf8" }).status !== 0) {
+  if (!K6) {
     console.error(
       "Нет k6 — установите: winget install k6 --source winget (docs/load-test-setup.md, шаг 1)",
     );
@@ -362,7 +485,17 @@ async function main() {
   console.log(
     `\n${name} — ${sc.note}: ступени ${steps.join(" → ")}, по ${duration}\n`,
   );
+  let bytesPerVu = 0;
   for (const vus of steps) {
+    const egress = readEgress();
+    const forecast = bytesPerVu * vus;
+    if ((egress.totalBytes + forecast) / 1048576 > EGRESS_BUDGET_MB) {
+      console.log(
+        `
+■ Бюджет трафика: уже ${Math.round(egress.totalBytes / 1048576)} МБ, ступень ${vus} ≈ ${Math.round(forecast / 1048576)} МБ > ${EGRESS_BUDGET_MB} МБ (EGRESS_BUDGET_MB). Остановка.`,
+      );
+      break;
+    }
     if (vus > sessions.students.length && name !== "s4")
       console.log(
         `⚠ ${vus} VU > ${sessions.students.length} сессий студентов — сессии повторяются`,
@@ -396,8 +529,12 @@ async function main() {
       await prepareTests(t, acc, groups);
     }
     if (name === "b" && argOf("blink")) env.BLINK = argOf("blink")!;
+    if (process.argv.includes("--legacy")) env.LEGACY_SNAPSHOT = "1";
+    if (process.argv.includes("--tables")) env.SNAPSHOT_MODE = "tables";
 
+    const stopSampler = serverSampler(t);
     const code = await runK6(sc.file, env);
+    const server = await stopSampler();
     if (screens) side = await screens.stop();
     if (name === "s4") side = await pushQueue(t);
     if (name === "s6") side = await cleanupUploads(t);
@@ -411,8 +548,28 @@ async function main() {
           errors: { k6: code },
           stopped: `k6 завершился с кодом ${code} без итога`,
         };
+    if (r.bytesReceived) {
+      bytesPerVu = r.bytesReceived / vus;
+      const e = readEgress();
+      e.totalBytes += r.bytesReceived;
+      e.runs.push({
+        at: new Date().toISOString(),
+        scenario: name,
+        vus,
+        bytes: r.bytesReceived,
+      });
+      writeFileSync(EGRESS_FILE, JSON.stringify(e, null, 1));
+      console.log(
+        `Трафик ступени ${Math.round(r.bytesReceived / 1048576)} МБ, всего ${Math.round(e.totalBytes / 1048576)} МБ из бюджета ${EGRESS_BUDGET_MB} МБ`,
+      );
+    }
     r.db = await dbStats(t).catch((e) => ({ unavailable: String(e) }));
     r.side = side;
+    (r as StepResult & { server?: unknown }).server = server;
+    if (server.cpu_busy_avg !== null)
+      console.log(
+        `Сервер: CPU в среднем ${Math.round(server.cpu_busy_avg * 100)}%, пик ${Math.round((server.cpu_busy_max ?? 0) * 100)}%, load1 до ${server.load1_max}, свободно памяти от ${server.mem_available_min_mb} из ${server.mem_total_mb} МБ, соединений до ${server.backends_max}`,
+      );
     if (r.errorRate > STOP_ERROR_RATE)
       r.stopped = `ошибки ${(r.errorRate * 100).toFixed(2)}% > 2%`;
     else if ((r.p95 ?? 0) > STOP_P95_MS)
