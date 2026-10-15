@@ -7,22 +7,18 @@ import {
   Eye,
   EyeOff,
   GraduationCap,
-  Laptop,
   LoaderCircle,
-  LogOut,
   Mail,
-  Monitor,
   RotateCcw,
   DatabaseZap,
   Save,
   ShieldCheck,
-  Smartphone,
   UserRound,
   Volume2,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DataError } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
@@ -34,6 +30,7 @@ import {
 } from "@/components/ui/modal";
 import { ReportProblemButton } from "@/components/support/report-problem";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
+import { LoginJournal } from "./login-journal";
 
 type Settings = {
   profile: { name: string; email: string; role: string };
@@ -48,16 +45,6 @@ type Section = keyof Settings;
 type Passwords = { current: string; next: string; confirm: string };
 type PasswordErrors = Partial<Record<keyof Passwords, string>>;
 
-type Session = {
-  id: number;
-  device: string;
-  icon: LucideIcon;
-  location: string;
-  ip: string;
-  lastActive: string;
-  current?: boolean;
-};
-
 const initialSettings: Settings = {
   profile: {
     name: "Администратор BLK",
@@ -71,33 +58,6 @@ const initialSettings: Settings = {
 
 const ROLES = ["Суперадмин", "Администратор", "Методист"];
 
-const demoSessions: Session[] = [
-  {
-    id: 1,
-    device: "Chrome · Windows 11",
-    icon: Monitor,
-    location: "Алматы, KZ",
-    ip: "95.56.12.84",
-    lastActive: "Сейчас",
-    current: true,
-  },
-  {
-    id: 2,
-    device: "Safari · iPhone 15",
-    icon: Smartphone,
-    location: "Алматы, KZ",
-    ip: "95.56.12.91",
-    lastActive: "2 часа назад",
-  },
-  {
-    id: 3,
-    device: "Firefox · macOS",
-    icon: Laptop,
-    location: "Астана, KZ",
-    ip: "178.89.40.17",
-    lastActive: "Вчера, 21:14",
-  },
-];
 
 const tabs: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Профиль", icon: UserRound },
@@ -336,15 +296,8 @@ export function SettingsView() {
   const [draft, setDraft] = useState<Settings>(initialSettings);
   const [passwords, setPasswords] = useState<Passwords>(emptyPasswords);
   const [passwordErrors, setPasswordErrors] = useState<PasswordErrors>({});
-  const [sessions, setSessions] = useState<Session[]>(demoSessions);
   const [saving, setSaving] = useState(false);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, []);
+  const api = useDataApi();
 
   const passwordTouched = Object.values(passwords).some(Boolean);
   const dirtySections = new Set(
@@ -389,7 +342,7 @@ export function SettingsView() {
     return errors;
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!isDirty || saving) return;
 
     const errors = validatePasswords();
@@ -417,36 +370,31 @@ export function SettingsView() {
       platform: { ...draft.platform, name: draft.platform.name.trim() },
     };
 
-    saveTimerRef.current = setTimeout(() => {
-      setSaved(next);
-      setDraft(next);
-      setPasswords(emptyPasswords);
-      setSaving(false);
-      toast.success("Изменения сохранены", {
-        description: passwordChanged
-          ? "Настройки обновлены, пароль изменен"
-          : "Настройки системы обновлены",
-      });
-    }, 900);
+    // Пароль меняет сервер (проверка текущего, правила passwordError())
+    if (passwordChanged)
+      try {
+        await api.changePassword(passwords.current, passwords.next);
+      } catch (e) {
+        setSaving(false);
+        setTab("profile");
+        toast.error("Пароль не изменён", { description: (e as Error).message });
+        return;
+      }
+    setSaved(next);
+    setDraft(next);
+    setPasswords(emptyPasswords);
+    setSaving(false);
+    toast.success("Изменения сохранены", {
+      description: passwordChanged
+        ? "Настройки обновлены, пароль изменен"
+        : "Настройки системы обновлены",
+    });
   }
 
   function handleReset() {
     setDraft(saved);
     setPasswords(emptyPasswords);
     setPasswordErrors({});
-  }
-
-  function endSession(session: Session) {
-    setSessions((prev) => prev.filter((s) => s.id !== session.id));
-    toast.success("Сессия завершена", { description: session.device });
-  }
-
-  function endOtherSessions() {
-    const count = sessions.filter((s) => !s.current).length;
-    setSessions((prev) => prev.filter((s) => s.current));
-    toast.success("Остальные сессии завершены", {
-      description: `Отключено устройств: ${count}`,
-    });
   }
 
   const strength = passwords.next ? passwordStrength(passwords.next) : null;
@@ -712,57 +660,10 @@ export function SettingsView() {
               </Card>
 
               <Card
-                title="Активные сессии"
-                description="Завершение сессии применяется сразу, без сохранения"
+                title="Журнал входов"
+                description="Кто, когда и с какого устройства входил в учреждение (последние 50)"
               >
-                <ul className="divide-y divide-blk-border">
-                  {sessions.map((s) => {
-                    const Icon = s.icon;
-                    return (
-                      <li
-                        key={s.id}
-                        className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#1f1f24] text-[#c9c9cf]">
-                          <Icon className="size-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 text-sm font-medium">
-                            {s.device}
-                            {s.current && (
-                              <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 text-[11px] font-medium text-blk-accent">
-                                Текущая
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-blk-muted">
-                            {s.location} · {s.ip} · {s.lastActive}
-                          </div>
-                        </div>
-                        {!s.current && (
-                          <button
-                            type="button"
-                            onClick={() => endSession(s)}
-                            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
-                          >
-                            <LogOut className="size-4" />
-                            Завершить
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {sessions.some((s) => !s.current) && (
-                  <button
-                    type="button"
-                    onClick={endOtherSessions}
-                    className="mt-5 flex items-center gap-2 rounded-xl border border-[#ff5c8a]/30 px-4 py-2.5 text-sm text-[#ff8fae] transition-colors hover:bg-[#ff5c8a]/10"
-                  >
-                    <LogOut className="size-4" />
-                    Завершить все остальные сессии
-                  </button>
-                )}
+                <LoginJournal />
               </Card>
             </>
           )}

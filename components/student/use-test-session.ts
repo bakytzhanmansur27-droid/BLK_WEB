@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { isCorrectAnswer, type TestReviewQuestion } from "@/lib/data";
+import type { TestOrder } from "@/lib/data/api";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useNow } from "@/components/ui/use-now";
 import {
@@ -44,8 +45,11 @@ type RunState = {
   testId: string | null;
   running: boolean;
   deadline: number | null;
+  /** Ответы в исходных индексах вариантов (как в базе и черновике) */
   answers: Record<string, number>;
   current: number;
+  /** Порядок вопросов и вариантов этого студента (с сервера) */
+  order: TestOrder | null;
 };
 
 const initial = (testId: string | null): RunState => ({
@@ -54,7 +58,45 @@ const initial = (testId: string | null): RunState => ({
   deadline: null,
   answers: {},
   current: 0,
+  order: null,
 });
+
+/**
+ * Тест в порядке студента: вопросы и варианты переставлены, toOriginal /
+ * toDisplay — индекс варианта показа ↔ исходный. null — порядок не подходит
+ * к тесту (нет, старая попытка) — показываем исходный.
+ */
+function shuffled(test: ActiveTest, order: TestOrder | null) {
+  if (!order || order.length !== test.questions.length) return null;
+  const byId = new Map(test.questions.map((q) => [q.id, q]));
+  const perms = new Map<string, number[]>();
+  for (const { q, o } of order) {
+    const question = byId.get(q);
+    if (
+      !question ||
+      perms.has(q) ||
+      !Array.isArray(o) ||
+      o.length !== question.options.length ||
+      [...o].sort((a, b) => a - b).some((v, i) => v !== i)
+    )
+      return null;
+    perms.set(q, o);
+  }
+  return {
+    test: {
+      ...test,
+      questions: order.map(({ q, o }) => {
+        const question = byId.get(q)!;
+        return { ...question, options: o.map((i) => question.options[i]) };
+      }),
+    },
+    toOriginal: (q: string, shown: number) => perms.get(q)?.[shown] ?? shown,
+    toDisplay: (q: string, original: number) => {
+      const i = perms.get(q)?.indexOf(original) ?? -1;
+      return i === -1 ? original : i;
+    },
+  };
+}
 
 /**
  * Черновик ответов в браузере: переживает перезагрузку, удаляется после
@@ -135,7 +177,7 @@ export function useTestSession(): TestSession {
   const resuming = status === "idle" && !!testId && checked !== testId;
 
   /** Тест идёт: дедлайн — по остатку с сервера, ответы — из черновика. */
-  function enterRunning(remainingSec: number) {
+  function enterRunning(remainingSec: number, order: TestOrder | null) {
     if (!test) return;
     const t = Date.now();
     const draft = readDraft(test.id, studentId);
@@ -146,6 +188,7 @@ export function useTestSession(): TestSession {
       deadline: t + remainingSec * 1000,
       answers: { ...draft.answers, ...prev.answers },
       current: Math.min(draft.current, Math.max(0, test.questions.length - 1)),
+      order,
     }));
   }
   const onResumed = useEffectEvent(enterRunning);
@@ -160,7 +203,7 @@ export function useTestSession(): TestSession {
       .then((attempt) => {
         if (cancelled) return;
         setChecked(testId);
-        if (attempt) onResumed(attempt.remainingSec);
+        if (attempt) onResumed(attempt.remainingSec, attempt.order);
       })
       .catch(() => {
         if (!cancelled) setChecked(testId);
@@ -250,8 +293,12 @@ export function useTestSession(): TestSession {
         loaded.questions.flatMap((q) => (q.correct ? [[q.id, q.correct]] : [])),
       )
     : null;
-  const shownTest =
-    test && loaded?.questions.length
+  // Идёт тест — в порядке этого студента; сданный — в исходном (разбор)
+  const layout =
+    status === "running" && test ? shuffled(test, run.order) : null;
+  const shownTest = layout
+    ? layout.test
+    : test && loaded?.questions.length
       ? {
           ...test,
           questions: loaded.questions.map(({ id, text, options }) => ({
@@ -274,7 +321,14 @@ export function useTestSession(): TestSession {
         : Object.fromEntries(
             Object.entries(stored.answers).map(([q, a]) => [q, a[0]]),
           )
-      : run.answers;
+      : layout
+        ? Object.fromEntries(
+            Object.entries(run.answers).map(([q, a]) => [
+              q,
+              layout.toDisplay(q, a),
+            ]),
+          )
+        : run.answers;
 
   const remainingSec =
     status === "running" && run.deadline !== null
@@ -308,8 +362,8 @@ export function useTestSession(): TestSession {
       // таймер — по оставшимся секундам с сервера, лимит проверяет submit_test
       api
         .startTest(test.id)
-        .then(({ remainingSec }) => {
-          enterRunning(remainingSec);
+        .then(({ remainingSec, order }) => {
+          enterRunning(remainingSec, order);
           toast.success("Тест начат", {
             description: `${test.questions.length} вопросов · ${Math.ceil(remainingSec / 60)} мин`,
           });
@@ -319,9 +373,11 @@ export function useTestSession(): TestSession {
     },
     answer: (questionId, option) => {
       if (status !== "running" || submitting) return;
+      // На экране — вариант в порядке студента, храним исходный индекс
+      const original = layout ? layout.toOriginal(questionId, option) : option;
       setRun((prev) => ({
         ...prev,
-        answers: { ...prev.answers, [questionId]: option },
+        answers: { ...prev.answers, [questionId]: original },
       }));
     },
     goTo: (index) =>

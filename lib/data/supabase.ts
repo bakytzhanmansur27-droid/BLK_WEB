@@ -28,6 +28,7 @@ import {
   DataError,
   nextRoomId,
   type DataApi,
+  type TestOrder,
 } from "./api";
 import {
   BUCKETS,
@@ -2274,17 +2275,20 @@ export function createSupabaseData(
     },
 
     async startTest(testId) {
-      const row = await run<{ remaining_sec: number }>(
+      const row = await run<{ remaining_sec: number; order?: TestOrder | null }>(
         client().rpc("start_test", { p_test_id: testId }),
       );
-      return { remainingSec: row.remaining_sec };
+      return { remainingSec: row.remaining_sec, order: row.order ?? null };
     },
 
     async getTestAttempt(testId) {
-      const row = await run<{ remaining_sec: number } | null>(
-        client().rpc("test_attempt", { p_test_id: testId }),
-      );
-      return row ? { remainingSec: row.remaining_sec } : null;
+      const row = await run<{
+        remaining_sec: number;
+        order?: TestOrder | null;
+      } | null>(client().rpc("test_attempt", { p_test_id: testId }));
+      return row
+        ? { remainingSec: row.remaining_sec, order: row.order ?? null }
+        : null;
     },
 
     async submitTest(testId, answers, timedOut) {

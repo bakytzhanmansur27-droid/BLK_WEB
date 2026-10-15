@@ -1575,6 +1575,7 @@ begin
     insert into public.attendance_code_attempts (institution_id, student_id) values (i2, v_sid);
     insert into public.student_private (institution_id, student_id, iin) values (i2, v_sid, '990101300009');
     insert into public.teacher_private (institution_id, teacher_id, phone) values (i2, v_tid, '+7 700 000 00 02');
+    insert into public.login_events (institution_id, profile_id, device) values (i2, u_stu2, 'rls-test');
 
     -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
     insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)

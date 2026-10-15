@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { recordLogin } from "@/lib/auth/login-events-server";
 import type { LoginErrorCode, LoginResponse } from "@/lib/auth/login";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured, requireSupabaseEnv } from "@/lib/supabase/env";
@@ -49,7 +50,7 @@ const minutes = (sec: number) => Math.max(1, Math.ceil(sec / 60));
  * «IP + email» — 5 за 15 мин, по IP — 30 за 15 мин. Ответ не раскрывает,
  * есть ли такой email. Дальше браузер ставит сессию сам; если аккаунту
  * нужна 2FA — /auth/mfa (сессия пока aal1, база ему закрыта).
- * Секретный ключ — только для закрытой таблицы лимита.
+ * Секретный ключ — только для закрытых таблиц лимита и журнала входов.
  */
 export async function POST(request: Request) {
   if (!sameSite(request))
@@ -141,6 +142,9 @@ export async function POST(request: Request) {
   }
 
   await record(true);
+  // Журнал входов админа учреждения: время и устройство (без IP)
+  const userAgent = request.headers.get("user-agent");
+  after(() => recordLogin(admin, data.user.id, userAgent));
   return NextResponse.json<LoginResponse>({
     access_token: data.session.access_token,
     refresh_token: data.session.refresh_token,

@@ -134,6 +134,14 @@ export type MaterialInput = {
 /** Ответы на тест: id вопроса → выбранные варианты (индексы с 0). */
 export type TestAnswers = Record<string, number[]>;
 
+/**
+ * Порядок теста этого студента (start_test / test_attempt, миграция
+ * 20261103120000_test_shuffle): вопросы по порядку показа, у каждого —
+ * исходные индексы вариантов в порядке показа. null — исходный порядок.
+ * Ответы всегда отправляются в исходных индексах.
+ */
+export type TestOrder = { q: string; o: number[] }[];
+
 /** Ручная отметка в журнале (method = manual). */
 export type AttendanceEntry = {
   studentId: string;
@@ -398,12 +406,16 @@ export type DataApi = {
    * Студент начинает тест: сервер запоминает время начала (повторно — то же)
    * и возвращает, сколько секунд осталось. Лимит проверяет submit_test().
    */
-  startTest: (testId: string) => Promise<{ remainingSec: number }>;
+  startTest: (
+    testId: string,
+  ) => Promise<{ remainingSec: number; order: TestOrder | null }>;
   /**
    * Начатый, но не сданный тест: сколько секунд осталось по часам сервера
    * (null — не начинал). Попытку не создаёт — для продолжения после перезагрузки.
    */
-  getTestAttempt: (testId: string) => Promise<{ remainingSec: number } | null>;
+  getTestAttempt: (
+    testId: string,
+  ) => Promise<{ remainingSec: number; order: TestOrder | null } | null>;
   /** Балл считает сервер по ключам (в Supabase — submit_test()). */
   submitTest: (
     testId: string,
@@ -2291,7 +2303,11 @@ export function createDataApi(store: DataStore): DataApi {
       } catch {
         // Хранилище недоступно — время начала живёт до перезагрузки
       }
-      return { remainingSec: testRemainingSec(attempts[key], test.timeLimit) };
+      // Демо — без перестановки (её хранит и отдаёт только сервер)
+      return {
+        remainingSec: testRemainingSec(attempts[key], test.timeLimit),
+        order: null,
+      };
     },
     async getTestAttempt(testId) {
       const test = db().tests.find((t) => t.id === testId);
@@ -2306,7 +2322,10 @@ export function createDataApi(store: DataStore): DataApi {
         )
       )
         return null;
-      return { remainingSec: testRemainingSec(startedAt, test.timeLimit) };
+      return {
+        remainingSec: testRemainingSec(startedAt, test.timeLimit),
+        order: null,
+      };
     },
     async submitTest(testId, answers, timedOut) {
       const test = db().tests.find((t) => t.id === testId);
