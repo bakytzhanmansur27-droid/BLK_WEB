@@ -1153,7 +1153,9 @@ begin
     perform public.create_support_ticket('rls-test: не грузится журнал', '/teacher', 'rls-test', '0.1.0');
     reset role;
     perform pg_temp.clear_claims();
-    d_own := (pg_temp.val(stu, 'select count(*) from public.support_tickets where profile_id = auth.uid()'))::int;
+    -- По id: на живой базе у тестового студента бывают и другие обращения
+    d_own := (pg_temp.val(stu, format(
+      'select count(*) from public.support_tickets where id = %L and profile_id = auth.uid()', d_ticket)))::int;
     d_foreign_stu := pg_temp.val(stu, 'select count(*) from public.support_tickets where profile_id is distinct from auth.uid()');
     d_foreign_tea := pg_temp.val(tea, 'select count(*) from public.support_tickets where profile_id is distinct from auth.uid()');
     d_foreign_adm := pg_temp.val(adm, 'select count(*) from public.support_tickets where profile_id is distinct from auth.uid()');
@@ -1263,7 +1265,7 @@ begin
   perform pg_temp.check('dev', 'ai_usage: преподаватель не пишет', d_ai_tea_insert like 'error:%permission denied%', d_ai_tea_insert);
   perform pg_temp.check('dev', 'ai_usage: админ не читает', d_ai_adm like 'error:%permission denied%', d_ai_adm);
   perform pg_temp.check('dev', 'ai_usage: anon не читает', d_ai_anon like 'error:%permission denied%', d_ai_anon);
-  perform pg_temp.check('dev', 'обращение: своё видно', d_own = 1, d_own::text);
+  perform pg_temp.check('dev', 'обращение: своё созданное видно', d_own = 1, d_own::text);
   perform pg_temp.check('dev', 'обращения: студент не видит чужие', d_foreign_stu = '0', d_foreign_stu);
   perform pg_temp.check('dev', 'обращения: преподаватель не видит чужие', d_foreign_tea = '0', d_foreign_tea);
   perform pg_temp.check('dev', 'обращения: админ не видит чужие', d_foreign_adm = '0', d_foreign_adm);
@@ -2473,8 +2475,17 @@ begin
     insert into public.attendance_sessions (institution_id, lesson_id, teacher_id, date, started_at, secret)
     values (v_inst, v_lesson1.id, v_lesson1.teacher_id, pg_temp.last_date(v_lesson1.day), now(), 'rls-test')
     returning id into s1;
-    insert into public.inbox (profile_id, kind, title, body, target)
-    values (v_suid, 'announcement', 'rls-test security', 'текст', 'announcement')
+    -- Push-подписки, как у живых аккаунтов: триггер inbox_push_state и
+    -- push_wanted() идут тем же путём, что в настоящей базе (в PGlite
+    -- подписок нет — без этого расхождения не видно)
+    insert into public.push_subscriptions (profile_id, endpoint, p256dh, auth, user_agent)
+    values (v_suid, 'https://fcm.googleapis.com/fcm/send/rls-test-security-' || v_suid, 'rls-test', 'rls-test', 'rls-test'),
+           (u_a1, 'https://fcm.googleapis.com/fcm/send/rls-test-security-' || u_a1, 'rls-test', 'rls-test', 'rls-test')
+    on conflict (endpoint) do nothing;
+    -- Объявление — как его пишет notifications_fanout: ref.level всегда задан
+    insert into public.inbox (profile_id, kind, title, body, target, ref)
+    values (v_suid, 'announcement', 'rls-test security', 'текст', 'announcement',
+            jsonb_build_object('level', 'important'))
     returning id into n1;
 
     -- -------------------------------------------------------------------------
