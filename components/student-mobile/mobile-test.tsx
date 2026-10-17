@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Flag,
+  LoaderCircle,
   Timer,
 } from "lucide-react";
 import { useState } from "react";
@@ -31,6 +32,33 @@ export function MobileTest({
 
   // Сдан — разбор открывается отдельным экраном (test-review-screen.tsx)
   if (session.status === "finished") return null;
+
+  // До ответа start_test вопросы не показываем: порядок у студента свой
+  // (перестановка приходит с сервера), иначе на медленной сети вопросы
+  // перемешивались бы под пальцем
+  if (session.status !== "running")
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-blk-bg">
+        <div className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Свернуть тест"
+            className="rounded-full bg-blk-card p-2.5"
+          >
+            <ChevronDown className="size-5" />
+          </button>
+        </div>
+        <div
+          role="status"
+          className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+        >
+          <LoaderCircle className="size-6 animate-spin text-blk-accent motion-reduce:animate-none" />
+          <div className="text-base font-medium">Начинаем тест…</div>
+          <div className="text-sm text-blk-muted">{test.title}</div>
+        </div>
+      </div>
+    );
 
   const { current, answers, remainingSec } = session;
   const q = test.questions[current];
