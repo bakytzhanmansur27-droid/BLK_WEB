@@ -20,7 +20,9 @@
     "load:sessions": "tsx scripts/load/sessions.ts",
     "load:run": "tsx scripts/load/run.ts",
     "load:target": "tsx scripts/load/target.ts",
-    "perf:lighthouse": "tsx scripts/perf/lighthouse.ts"
+    "perf:lighthouse": "tsx scripts/perf/lighthouse.ts",
+    "test:e2e": "playwright test",
+    "e2e:seed": "tsx scripts/e2e/seed.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "11.8.0",

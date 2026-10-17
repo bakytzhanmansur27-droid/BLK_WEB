@@ -1,0 +1,120 @@
+/**
+ * Сервер E2E (Playwright webServer): мок Gemini на MOCK_GEMINI_PORT +
+ * next build / next start на E2E_PORT с ключами staging.
+ *
+ * Окружение — явно, главнее .env.local: Supabase — staging (после сверки с
+ * продакшеном, config.ts), GEMINI_API_KEY — фиктивный, GEMINI_BASE_URL —
+ * мок (lib/ai/server.ts принимает только loopback), push и Sentry выключены.
+ * После старта адрес Supabase сверяется с CSP (connect-src).
+ *
+ *   E2E_SKIP_BUILD=1 — без сборки (уже собрано этой командой)
+ *
+ * Мок Gemini: POST …:generateContent → короткий ответ; GET /__calls —
+ * тела запросов (тест проверяет, что ушло в модель), DELETE /__calls —
+ * очистить.
+ */
+import { createServer, type IncomingMessage } from "node:http";
+import { connectHosts, nextBuild, nextStart } from "../support/next-server";
+import {
+  E2E_PORT,
+  MOCK_BLINK_ANSWER,
+  MOCK_GEMINI_BASE,
+  MOCK_GEMINI_PORT,
+  e2eTarget,
+} from "./config";
+
+const calls: { model: string; body: unknown }[] = [];
+
+const readBody = (req: IncomingMessage) =>
+  new Promise<string>((resolve) => {
+    let raw = "";
+    req.on("data", (d) => (raw += d));
+    req.on("end", () => resolve(raw));
+  });
+
+function startGeminiMock() {
+  const server = createServer(async (req, res) => {
+    const url = req.url ?? "/";
+    if (url === "/__calls") {
+      if (req.method === "DELETE") calls.length = 0;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(calls));
+      return;
+    }
+    const m = /\/models\/([\w.-]+):generateContent$/.exec(url.split("?")[0]);
+    if (req.method !== "POST" || !m) {
+      res.writeHead(404).end();
+      return;
+    }
+    const raw = await readBody(req);
+    let body: unknown = null;
+    try {
+      body = JSON.parse(raw);
+    } catch {}
+    calls.push({ model: m[1], body });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      JSON.stringify({
+        candidates: [
+          {
+            content: { parts: [{ text: MOCK_BLINK_ANSWER }] },
+            finishReason: "STOP",
+          },
+        ],
+        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
+      }),
+    );
+  });
+  return new Promise<void>((resolve) =>
+    server.listen(MOCK_GEMINI_PORT, "127.0.0.1", () => resolve()),
+  );
+}
+
+async function main() {
+  const target = e2eTarget();
+  const env: Record<string, string> = {
+    NEXT_PUBLIC_SUPABASE_URL: target.supabaseUrl,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: target.publishableKey,
+    SUPABASE_SECRET_KEY: target.secretKey,
+    NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${E2E_PORT}`,
+    GEMINI_API_KEY: "e2e-mock-key-not-a-real-key",
+    GEMINI_BASE_URL: `${MOCK_GEMINI_BASE}/v1beta/models`,
+    GEMINI_MODEL: "",
+    GEMINI_FALLBACK_MODEL: "",
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY: "",
+    VAPID_PRIVATE_KEY: "",
+    PUSH_DISPATCH_SECRET: "",
+    CRON_SECRET: "",
+    NEXT_PUBLIC_SENTRY_DSN: "",
+    SENTRY_AUTH_TOKEN: "",
+  };
+  await startGeminiMock();
+  if (!process.env.E2E_SKIP_BUILD) nextBuild(env);
+  const server = await nextStart(env, E2E_PORT);
+  const hosts = await connectHosts(server.base);
+  const supabaseHost = new URL(target.supabaseUrl).host;
+  if (
+    !hosts.includes(supabaseHost) ||
+    hosts.some((h) => h !== supabaseHost && !/^127\.0\.0\.1(:\d+)?$/.test(h))
+  ) {
+    server.stop();
+    throw new Error(
+      `STOP: сервер E2E ходит не на staging (${hosts.join(", ")}) — пересоберите без E2E_SKIP_BUILD`,
+    );
+  }
+  console.log(
+    `E2E: ${server.base} → Supabase ${supabaseHost}, мок Gemini ${MOCK_GEMINI_BASE}`,
+  );
+  const stop = () => {
+    server.stop();
+    process.exit(0);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  server.child.on("exit", (code) => process.exit(code ?? 1));
+}
+
+main().catch((e) => {
+  console.error((e as Error).message);
+  process.exit(1);
+});

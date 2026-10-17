@@ -1,0 +1,162 @@
+import { expect, test } from "@playwright/test";
+import { E2E, tinyPdf } from "../seed";
+import {
+  accounts,
+  attendanceToken,
+  clearGeminiCalls,
+  expectDarkAndNotBlank,
+  expectSignedOut,
+  geminiCalls,
+  login,
+} from "../helpers";
+import { MOCK_BLINK_ANSWER } from "../config";
+
+/** Правильные ответы теста из сида — по тексту (порядок у студента свой). */
+const ANSWERS: Record<string, string> = {
+  "Сложность сортировки слиянием?": "O(n log n)",
+  "Какая структура работает по принципу LIFO?": "Стек",
+  "Что вернёт бинарный поиск в пустом массиве?": "«Не найдено»",
+};
+
+test("студент (телефон): вход → Главная → оценки → QR → PDF → тест → Blink → история → выход", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const nav = page.getByRole("navigation", { name: "Навигация" });
+
+  await test.step("вход → мобилка студента", async () => {
+    await login(page, "student");
+    await expect(page).toHaveURL(/\/m\/student/);
+    await expect(page.getByText("Привет,")).toBeVisible();
+    await expectDarkAndNotBlank(page);
+  });
+
+  await test.step("Главная: пары и тест", async () => {
+    await expect(page.getByText("Ближайшие пары")).toBeVisible();
+    await expect(
+      page.getByText(E2E.testTitle).filter({ visible: true }).first(),
+    ).toBeVisible();
+  });
+
+  await test.step("Оценки → предмет: РК1", async () => {
+    await nav.getByRole("button", { name: "Оценки" }).click();
+    await page
+      .getByRole("button", { name: /Базы данных/ })
+      .first()
+      .click();
+    await expect(
+      page.getByText("88", { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+  });
+
+  await test.step("QR-отметка в окне пары", async () => {
+    const qr = accounts().qrLesson;
+    test.skip(!qr, "Сейчас нет пары в окне QR (ночь или воскресенье)");
+    const token = await attendanceToken(qr!.id);
+    await page.goto(`/m/attend?t=${encodeURIComponent(token)}`);
+    await expect(page.getByRole("heading", { name: "Отмечено" })).toBeVisible();
+    await expect(
+      page.getByText("Алгоритмы").filter({ visible: true }).first(),
+    ).toBeVisible();
+    await page.goto("/m/student");
+  });
+
+  await test.step("Учёба: сдача PDF", async () => {
+    await nav.getByRole("button", { name: "Учёба" }).click();
+    await page.getByLabel(`Решение: ${E2E.labTitle}`).setInputFiles({
+      name: "отчёт.pdf",
+      mimeType: "application/pdf",
+      buffer: tinyPdf("Lab report"),
+    });
+    // Сдано: бейдж «Учёба» — только эссе; в блоке предмета — файл
+    await expect(nav.getByRole("button", { name: "Учёба" })).toContainText(
+      "1",
+      { timeout: 30_000 },
+    );
+    const subject = page
+      .getByRole("button", { name: /Алгоритмы/ })
+      .filter({ visible: true })
+      .last();
+    if ((await subject.getAttribute("aria-expanded")) !== "true")
+      await subject.click();
+    await expect(
+      page.getByText("отчёт.pdf").filter({ visible: true }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("button", { name: "Заменить файл" })
+        .filter({ visible: true }),
+    ).toBeVisible();
+  });
+
+  await test.step("тест: старт, ответы, сдача", async () => {
+    await nav.getByRole("button", { name: "Главная" }).click();
+    await page.getByRole("button", { name: new RegExp(E2E.testTitle) }).click();
+    for (let i = 0; i < 3; i++) {
+      const question = (
+        await page
+          .getByRole("radiogroup")
+          .filter({ visible: true })
+          .locator("xpath=preceding-sibling::h2")
+          .innerText()
+      ).trim();
+      const answer = ANSWERS[question];
+      expect(answer, `неизвестный вопрос: ${question}`).toBeTruthy();
+      await page
+        .getByRole("radio", {
+          name: new RegExp(answer.replace(/[()]/g, "\\$&")),
+        })
+        .click();
+      await page
+        .getByRole("button", { name: i < 2 ? "Далее" : "Завершить тест" })
+        .click();
+    }
+    // Сдан → «Разбор теста»: 100 из 100
+    await expect(
+      page.getByText("верно 3 из 3").filter({ visible: true }).first(),
+    ).toBeVisible({ timeout: 30_000 });
+  });
+
+  await test.step("Blink: карточка дедлайнов → «как подготовиться» — ИИ (мок) видит задания", async () => {
+    await clearGeminiCalls();
+    await page.goto("/m/student/blink");
+    const input = page.getByLabel("Вопрос для Blink");
+    await input.fill("Мои дедлайны");
+    await page.getByRole("button", { name: "Отправить" }).click();
+    await expect(
+      page.getByText(E2E.essayTitle).filter({ visible: true }).first(),
+    ).toBeVisible();
+
+    await input.fill("Как подготовиться к этим задачам?");
+    await page.getByRole("button", { name: "Отправить" }).click();
+    await expect(page.getByText(MOCK_BLINK_ANSWER)).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const calls = await geminiCalls();
+    expect(calls.length).toBeGreaterThan(0);
+    const sent = JSON.stringify(calls.at(-1)!.body);
+    expect(sent).toContain(E2E.essayTitle);
+    // В модель — без ФИО и id
+    for (const leak of [E2E.names.me, E2E.students.me, E2E.assignments.essay])
+      expect(sent).not.toContain(leak);
+  });
+
+  await test.step("история Blink после перезагрузки", async () => {
+    await page.reload();
+    await expect(
+      page.getByText("Как подготовиться к этим задачам?"),
+    ).toBeVisible();
+    await expect(page.getByText(MOCK_BLINK_ANSWER)).toBeVisible();
+  });
+
+  await test.step("выход", async () => {
+    await page.goto("/m/student");
+    await nav.getByRole("button", { name: "Профиль" }).click();
+    await page.getByRole("button", { name: "Выйти" }).click();
+    await expectSignedOut(page);
+    // После выхода история Blink с устройства удалена
+    const keys = await page.evaluate(() => Object.keys(localStorage));
+    expect(keys.filter((k) => k.startsWith("blk:blink-chat"))).toEqual([]);
+  });
+});
