@@ -11,7 +11,7 @@ import {
   type InstitutionInput,
 } from "./institution";
 import { compareGroupCodes } from "./groups";
-import { DATA_VERSION } from "./seed";
+import { DATA_VERSION } from "./version";
 import {
   importActivityText,
   peopleLabel,

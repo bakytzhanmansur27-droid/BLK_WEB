@@ -2,7 +2,9 @@ import { createSeed, DATA_VERSION } from "./seed";
 import { DEFAULT_INSTITUTION } from "./institution";
 import type { Database } from "./types";
 
-export const STORAGE_KEY = "blk:data";
+import { STORAGE_KEY } from "./version";
+
+export { STORAGE_KEY };
 
 /** Реактивное хранилище базы: подписка + снимок (контракт useSyncExternalStore). */
 export type DataStore = {

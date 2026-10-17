@@ -6,7 +6,8 @@ import { InstitutionSync } from "@/components/institution-sync";
 import { Toaster } from "@/components/toaster";
 import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { accentBootScript } from "@/lib/data/institution";
-import { DataProvider } from "@/lib/data/provider";
+import { LocalDataProvider } from "@/lib/data/local-provider";
+import { SupabaseDataProvider } from "@/lib/data/supabase-provider";
 import { NONCE_HEADER } from "@/lib/security/csp";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
@@ -17,10 +18,21 @@ const geistSans = Geist({
   subsets: ["latin", "cyrillic"],
 });
 
+// Моноширинный — только ID и коды: без предзагрузки (≈45 КБ на первом
+// экране медленного 4G), подтянется, когда понадобится
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin", "cyrillic"],
+  preload: false,
 });
+
+/**
+ * Одна реализация данных на сборку: браузер грузит только её модуль (в
+ * режиме Supabase — без демо-seed и localStorage-хранилища).
+ */
+const DataProvider = isSupabaseConfigured
+  ? SupabaseDataProvider
+  : LocalDataProvider;
 
 export const metadata: Metadata = {
   title: {
@@ -67,7 +79,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-full flex flex-col">
-        <DataProvider source={isSupabaseConfigured ? "supabase" : "local"}>
+        <DataProvider>
           {/* Раньше children: настройки учреждения нужны им при рендере */}
           <InstitutionSync />
           {/* Режим обслуживания, предупреждение о работах, флаг разработчика */}

@@ -25,7 +25,7 @@ import {
   nextDayLabel,
 } from "@/components/teacher/current-lesson";
 import type { TodayLesson } from "@/components/teacher/data";
-import { BlinkEntry } from "@/components/blink/blink-screen";
+import { BlinkEntry } from "@/components/blink/blink-entry";
 import { plural } from "./format";
 import type { TeacherDay } from "./use-teacher-day";
 

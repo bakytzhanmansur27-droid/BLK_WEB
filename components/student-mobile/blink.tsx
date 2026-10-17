@@ -12,7 +12,7 @@ import {
 } from "@/components/student/data";
 import { useAssignments } from "@/components/student/use-solution-upload";
 import { MyProfileProvider, useMyProfile } from "./my-profile";
-import { pendingByUrgency, timeLeft } from "./study-screen";
+import { pendingByUrgency, timeLeft } from "./pending";
 
 /** Кнопки под ответами → экраны мобилки (/m/student#…, см. mobile-app.tsx). */
 const HREFS = {

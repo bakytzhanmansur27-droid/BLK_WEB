@@ -78,6 +78,13 @@ export const IOS_STARTUP_IMAGES: { url: string; media: string }[] =
     media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`,
   }));
 
+/**
+ * Условие пропуска заставки (JS-выражение для introBootScript): меньше
+ * движения, экономия трафика, 2G/3G, ≤ 2 ГБ памяти.
+ */
+const INTRO_SKIP =
+  'matchMedia("(prefers-reduced-motion: reduce)").matches||(function(n){var c=n.connection;return !!(c&&(c.saveData||/(^|-)[23]g$/.test(c.effectiveType||"")))||(n.deviceMemory>0&&n.deviceMemory<=2)})(navigator)';
+
 /** Ключ sessionStorage: заставка «Blvck.App» уже была в этой сессии. */
 export const INTRO_SEEN_KEY = "blk:intro-seen";
 
@@ -94,11 +101,16 @@ export const INTRO_GO_ATTR = "data-blk-intro-go";
  * (стили в components/ui/mobile-intro.tsx): не мелькает при переходах.
  * Через два кадра — INTRO_GO_ATTR: анимации стартуют, когда страница уже
  * на экране, а не под системной заставкой, и не ждут JS-бандла.
+ *
+ * Не играем и там, где она только задержит первый экран (introSkipped):
+ * prefers-reduced-motion, Save-Data, медленная сеть (2G/3G по Network
+ * Information API) и слабый телефон (navigator.deviceMemory ≤ 2 ГБ). Там
+ * кабинет показывается сразу, как при повторном открытии за сессию.
  */
 export function introBootScript() {
   const homes = JSON.stringify([STUDENT_MOBILE_HOME, TEACHER_MOBILE_HOME]);
   const key = JSON.stringify(INTRO_SEEN_KEY);
   const play = JSON.stringify(INTRO_PLAY_ATTR);
   const go = JSON.stringify(INTRO_GO_ATTR);
-  return `try{var s=sessionStorage,d=document.documentElement;if(!s.getItem(${key})){s.setItem(${key},"1");if(${homes}.indexOf(location.pathname)>=0){d.setAttribute(${play},"");requestAnimationFrame(function(){requestAnimationFrame(function(){d.setAttribute(${go},"")})})}}}catch(e){}`;
+  return `try{var s=sessionStorage,d=document.documentElement;if(!s.getItem(${key})){s.setItem(${key},"1");if(${homes}.indexOf(location.pathname)>=0&&!(${INTRO_SKIP})){d.setAttribute(${play},"");requestAnimationFrame(function(){requestAnimationFrame(function(){d.setAttribute(${go},"")})})}}}catch(e){}`;
 }

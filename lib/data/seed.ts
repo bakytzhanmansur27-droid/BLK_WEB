@@ -27,8 +27,9 @@ import type {
 } from "./types";
 import { HOURS_PER_CREDIT } from "./types";
 
-/** Меняйте при несовместимом изменении seed/схемы — старые данные в localStorage сбросятся. */
-export const DATA_VERSION = 8;
+import { DATA_VERSION } from "./version";
+
+export { DATA_VERSION };
 
 /** Стабильное псевдослучайное число 0..mod-1 по строке: демо-данные не «прыгают». */
 export function seeded(key: string, mod: number) {

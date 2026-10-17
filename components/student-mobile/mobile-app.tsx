@@ -37,25 +37,63 @@ import {
 import { useDatabase } from "@/lib/data/provider";
 import { useAssignments } from "@/components/student/use-solution-upload";
 import { useTestSession } from "@/components/student/use-test-session";
-import { MobileTest } from "./mobile-test";
-import { TestReviewScreen } from "./test-review-screen";
-import { QrScanner } from "./qr-scanner";
+import dynamic from "next/dynamic";
+import {
+  usePreloadWhenIdle,
+  useShownScreens,
+} from "@/components/ui/lazy-screens";
 import {
   HomeScreen,
   ProfileScreen,
   ScheduleScreen,
   type ProfileSection,
 } from "./screens";
-import { GpaCalculator } from "./gpa-calculator";
-import { GradesScreen } from "./grades-screen";
-import { SubjectScreen } from "./subject-screen";
-import { pendingByUrgency, StudyScreen } from "./study-screen";
+import { pendingByUrgency } from "./pending";
 import { MyProfileProvider, useMyProfile } from "./my-profile";
-import { ProfileEditScreen } from "./profile-edit";
-import { SettingsScreen } from "./settings-screen";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
 import { useSwipeNav } from "./use-swipe-nav";
+
+// Экраны, которых нет на Главной, — по требованию (components/ui/lazy-screens.ts)
+const loadGrades = () => import("./grades-screen");
+const loadSubject = () => import("./subject-screen");
+const loadStudy = () => import("./study-screen");
+const loadReview = () => import("./test-review-screen");
+const loadEdit = () => import("./profile-edit");
+const loadGpa = () => import("./gpa-calculator");
+const loadSettings = () => import("./settings-screen");
+const loadScanner = () => import("./qr-scanner");
+const loadTest = () => import("./mobile-test");
+const GradesScreen = dynamic(() => loadGrades().then((m) => m.GradesScreen));
+const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
+const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));
+const TestReviewScreen = dynamic(() =>
+  loadReview().then((m) => m.TestReviewScreen),
+);
+const ProfileEditScreen = dynamic(() =>
+  loadEdit().then((m) => m.ProfileEditScreen),
+);
+const GpaCalculator = dynamic(() => loadGpa().then((m) => m.GpaCalculator));
+const SettingsScreen = dynamic(() =>
+  loadSettings().then((m) => m.SettingsScreen),
+);
+const QrScanner = dynamic(() => loadScanner().then((m) => m.QrScanner), {
+  ssr: false,
+});
+const MobileTest = dynamic(() => loadTest().then((m) => m.MobileTest), {
+  ssr: false,
+});
+const PRELOAD = [
+  loadGrades,
+  loadStudy,
+  loadScanner,
+  loadSubject,
+  loadReview,
+  loadTest,
+  loadEdit,
+  loadGpa,
+  loadSettings,
+];
 
 // Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
@@ -161,6 +199,8 @@ function MobileShell() {
     now,
   );
   const parent = PARENT[screen];
+  const shown = useShownScreens(screen);
+  usePreloadWhenIdle(PRELOAD);
 
   function go(next: Screen) {
     setScreen(next);
@@ -324,24 +364,34 @@ function MobileShell() {
           />
         </div>
         <div hidden={screen !== "grades"}>
-          <GradesScreen
-            active={screen === "grades"}
-            newCount={newGrades}
-            onCalculator={() => go("gpa")}
-            onSubject={(id) => {
-              setSubjectId(id);
-              go("subject");
-            }}
-          />
+          {shown("grades") && (
+            <GradesScreen
+              active={screen === "grades"}
+              newCount={newGrades}
+              onCalculator={() => go("gpa")}
+              onSubject={(id) => {
+                setSubjectId(id);
+                go("subject");
+              }}
+            />
+          )}
         </div>
         <div hidden={screen !== "subject"}>
-          {subject && <SubjectScreen result={subject} now={now} />}
+          {shown("subject") && subject && (
+            <SubjectScreen result={subject} now={now} />
+          )}
         </div>
         <div hidden={screen !== "study"}>
-          <StudyScreen assignments={assignments} now={now} onSubmit={submit} />
+          {shown("study") && (
+            <StudyScreen
+              assignments={assignments}
+              now={now}
+              onSubmit={submit}
+            />
+          )}
         </div>
         <div hidden={screen !== "test"}>
-          <TestReviewScreen session={session} />
+          {shown("test") && <TestReviewScreen session={session} />}
         </div>
         <div hidden={screen !== "notifications"}>
           <NotificationsScreen
@@ -358,13 +408,11 @@ function MobileShell() {
           <ProfileScreen onOpen={go} onGrades={() => go("grades")} />
         </div>
         <div hidden={screen !== "edit"}>
-          <ProfileEditScreen onDone={() => go("profile")} />
+          {shown("edit") && <ProfileEditScreen onDone={() => go("profile")} />}
         </div>
-        <div hidden={screen !== "gpa"}>
-          <GpaCalculator />
-        </div>
+        <div hidden={screen !== "gpa"}>{shown("gpa") && <GpaCalculator />}</div>
         <div hidden={screen !== "settings"}>
-          <SettingsScreen />
+          {shown("settings") && <SettingsScreen />}
         </div>
       </main>
 

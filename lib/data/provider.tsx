@@ -7,17 +7,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { createDataApi, type DataApi } from "./api";
+import type { DataApi } from "./api";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
-import {
-  createLocalStore,
-  localStatus,
-  type DataStatus,
-  type DataStore,
-  type StatusSource,
-} from "./store";
-import { createSupabaseData } from "./supabase";
+import type { DataStatus, DataStore, StatusSource } from "./store";
 import type { Database } from "./types";
 
 type ReadableStore = Pick<
@@ -25,7 +17,7 @@ type ReadableStore = Pick<
   "getSnapshot" | "getServerSnapshot" | "subscribe"
 >;
 
-type DataContextValue = {
+export type DataContextValue = {
   store: ReadableStore;
   status: StatusSource;
   api: DataApi;
@@ -33,25 +25,21 @@ type DataContextValue = {
 
 const DataContext = createContext<DataContextValue | null>(null);
 
-function createSource(source: DataApi["source"]): DataContextValue {
-  if (source === "supabase") return createSupabaseData(createClient);
-  const store = createLocalStore();
-  return { store, status: localStatus, api: createDataApi(store) };
-}
-
 /**
- * Корень слоя данных. source="local" — localStorage (по умолчанию),
- * "supabase" — база Supabase под сессией пользователя. Вложенный провайдер
- * перекрывает внешний: так админка работает с Supabase, а кабинеты — пока нет.
+ * Корень слоя данных — с реализацией из create(): LocalDataProvider
+ * (localStorage, local-provider.tsx) или SupabaseDataProvider (база под
+ * сессией, supabase-provider.tsx). Реализации — в своих модулях: корневой
+ * layout рендерит одну, и браузер грузит только её (в режиме Supabase —
+ * без демо-seed и localStorage-хранилища).
  */
-export function DataProvider({
+export function DataSourceProvider({
+  create,
   children,
-  source = "local",
 }: {
+  create: () => DataContextValue;
   children: ReactNode;
-  source?: DataApi["source"];
 }) {
-  const [value] = useState(() => createSource(source));
+  const [value] = useState(create);
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 

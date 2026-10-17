@@ -33,11 +33,11 @@ import {
   useCurrentStudent,
   type Assignment,
 } from "@/components/student/data";
-import { IdCard } from "@/components/student/student-header";
+import { IdCard } from "@/components/student/id-card";
 import { Avatar } from "@/components/ui/avatar";
 import { useMyProfile } from "./my-profile";
-import { timeLeft } from "./study-screen";
-import { BlinkEntry } from "@/components/blink/blink-screen";
+import { timeLeft } from "./pending";
+import { BlinkEntry } from "@/components/blink/blink-entry";
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import {

@@ -11,16 +11,19 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import {
+  usePreloadWhenIdle,
+  useShownScreens,
+} from "@/components/ui/lazy-screens";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal, primaryButtonClass } from "@/components/ui/modal";
 import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
 import { useNow } from "@/components/ui/use-now";
-import { AttendanceQrScreen } from "@/components/teacher/attendance-qr-screen";
 import { useCurrentTeacher, type TodayLesson } from "@/components/teacher/data";
 import { useAttendanceJournal } from "@/components/teacher/use-attendance-journal";
 import { MyProfileProvider } from "@/components/student-mobile/my-profile";
-import { SettingsScreen } from "@/components/student-mobile/settings-screen";
 import { useKeyboardOpen } from "@/components/student-mobile/use-keyboard-open";
 import { useOnline } from "@/components/student-mobile/use-online";
 import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
@@ -30,17 +33,38 @@ import {
   TEACHER_NOTIFY_KINDS,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
-import { JournalScreen } from "./journal-screen";
-import { ProfileScreen } from "./profile-screen";
-import { ReviewScreen } from "./review-screen";
 import { TodayScreen } from "./today-screen";
 import { useTeacherDay } from "./use-teacher-day";
-import { AnnouncementModal } from "@/components/notifications-center/announcement-modal";
 import {
   MobileBellButton,
   NotificationsScreen,
 } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
+
+// Экраны, которых нет на «Сегодня», — по требованию (components/ui/lazy-screens.ts)
+const loadJournal = () => import("./journal-screen");
+const loadReview = () => import("./review-screen");
+const loadProfile = () => import("./profile-screen");
+const loadSettings = () =>
+  import("@/components/student-mobile/settings-screen");
+const loadQr = () => import("@/components/teacher/attendance-qr-screen");
+const loadAnnouncement = () =>
+  import("@/components/notifications-center/announcement-modal");
+const JournalScreen = dynamic(() => loadJournal().then((m) => m.JournalScreen));
+const ReviewScreen = dynamic(() => loadReview().then((m) => m.ReviewScreen));
+const ProfileScreen = dynamic(() => loadProfile().then((m) => m.ProfileScreen));
+const SettingsScreen = dynamic(() =>
+  loadSettings().then((m) => m.SettingsScreen),
+);
+const AttendanceQrScreen = dynamic(
+  () => loadQr().then((m) => m.AttendanceQrScreen),
+  { ssr: false },
+);
+const AnnouncementModal = dynamic(
+  () => loadAnnouncement().then((m) => m.AnnouncementModal),
+  { ssr: false },
+);
+const PRELOAD = [loadJournal, loadQr, loadReview, loadProfile, loadSettings];
 
 // Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль.
 // Создание заданий, тестов и ведомость РК — только в полной версии (/teacher).
@@ -114,6 +138,8 @@ function MobileShell() {
     (hashTarget === "journal" || hashTarget === "review"
       ? hashTarget
       : "today");
+  const shown = useShownScreens(screen);
+  usePreloadWhenIdle(PRELOAD);
   const [pickedLessonId, setPickedLessonId] = useState<string | null>(null);
   const [openedQr, setQrLesson] = useState<TodayLesson | null>(null);
   const [openedHint, setQrHint] = useState<string | null>(null);
@@ -249,17 +275,21 @@ function MobileShell() {
           />
         </div>
         <div hidden={screen !== "journal"}>
-          <JournalScreen
-            journal={journal}
-            keyboardOpen={keyboardOpen}
-            onLessonChange={setPickedLessonId}
-          />
+          {shown("journal") && (
+            <JournalScreen
+              journal={journal}
+              keyboardOpen={keyboardOpen}
+              onLessonChange={setPickedLessonId}
+            />
+          )}
         </div>
         <div hidden={screen !== "review"}>
-          <ReviewScreen />
+          {shown("review") && <ReviewScreen />}
         </div>
         <div hidden={screen !== "profile"}>
-          <ProfileScreen onSettings={() => go("settings")} />
+          {shown("profile") && (
+            <ProfileScreen onSettings={() => go("settings")} />
+          )}
         </div>
         <div hidden={screen !== "notifications"}>
           <NotificationsScreen
@@ -280,10 +310,12 @@ function MobileShell() {
           </button>
         </div>
         <div hidden={screen !== "settings"}>
-          <SettingsScreen
-            notifyKinds={TEACHER_NOTIFY_KINDS}
-            email={teacher?.email}
-          />
+          {shown("settings") && (
+            <SettingsScreen
+              notifyKinds={TEACHER_NOTIFY_KINDS}
+              email={teacher?.email}
+            />
+          )}
         </div>
       </main>
 

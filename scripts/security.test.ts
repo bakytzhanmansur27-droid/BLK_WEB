@@ -640,7 +640,8 @@ describe("XSS: пользовательский текст — только те
       feedback: payload,
       files: [{ id: "f1", name: payload, size: 100, storagePath: "a/b.pdf" }],
     };
-    const { DataProvider } = await import("../lib/data/provider");
+    const { LocalDataProvider: DataProvider } =
+      await import("../lib/data/local-provider");
     const html = renderToStaticMarkup(
       createElement(
         DataProvider,

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useDataApi } from "@/lib/data/provider";
-import { STORAGE_KEY } from "@/lib/data/store";
+import { STORAGE_KEY } from "@/lib/data/version";
 import { disablePush } from "@/lib/push/client";
 import { createClient } from "@/lib/supabase/client";
 import { clearLocalData } from "@/lib/local-data";
