@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import pkg from "./package.json";
 
@@ -66,4 +67,24 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Sentry — только при NEXT_PUBLIC_SENTRY_DSN: без него конфиг не меняется и
+ * SDK в сборку не попадает. Source maps уходят в Sentry только с
+ * SENTRY_AUTH_TOKEN (только сборка, никогда не NEXT_PUBLIC_) и после загрузки
+ * удаляются из .next — браузеру не отдаются; без токена не создаются.
+ */
+const sentryToken = process.env.SENTRY_AUTH_TOKEN?.trim();
+export default process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()
+  ? withSentryConfig(nextConfig, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: sentryToken,
+      silent: !process.env.CI,
+      telemetry: false,
+      widenClientFileUpload: true,
+      sourcemaps: {
+        disable: !sentryToken,
+        deleteSourcemapsAfterUpload: true,
+      },
+    })
+  : nextConfig;

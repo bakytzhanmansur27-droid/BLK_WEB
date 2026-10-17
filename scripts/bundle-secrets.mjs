@@ -27,6 +27,9 @@ const MARKERS = [
   /PUSH_DISPATCH_SECRET/,
   /CRON_SECRET/,
   /GEMINI_(EVAL_)?API_KEY/,
+  /SENTRY_AUTH_TOKEN/,
+  // Токены Sentry: пользовательский sntryu_ и организации sntrys_
+  /sntry[us]_[A-Za-z0-9_+/=-]{16,}/,
 ];
 /** Серверные переменные: их значения ищем дословно */
 const SECRET_ENV = /^(?!NEXT_PUBLIC_).*(SECRET|PRIVATE|_KEY|TOKEN|PASSWORD)/;

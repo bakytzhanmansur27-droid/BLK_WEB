@@ -40,7 +40,26 @@ export const geminiModel = () =>
 export const geminiFallbackModel = () =>
   envModel(process.env.GEMINI_FALLBACK_MODEL, DEFAULT_GEMINI_FALLBACK_MODEL);
 
-const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+const GOOGLE_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+/**
+ * Адрес API. GEMINI_BASE_URL — только для E2E (мок Gemini на этом же
+ * компьютере, scripts/e2e/server.ts): принимается лишь http(s)://127.0.0.1 /
+ * localhost, иначе — Google. Так ошибка в окружении не отправит ключ на
+ * чужой адрес.
+ */
+export function geminiEndpoint(): string {
+  const raw = process.env.GEMINI_BASE_URL?.trim();
+  if (!raw) return GOOGLE_ENDPOINT;
+  try {
+    const url = new URL(raw);
+    if (
+      /^https?:$/.test(url.protocol) &&
+      (url.hostname === "127.0.0.1" || url.hostname === "localhost")
+    )
+      return url.href.replace(/\/+$/, "");
+  } catch {}
+  return GOOGLE_ENDPOINT;
+}
 /** Меньше maxDuration маршрута (60 с) — успеем ответить понятной ошибкой. */
 const GEMINI_TIMEOUT_MS = 56_000;
 /**
@@ -311,7 +330,7 @@ export async function requestGemini(
   });
   const post = (model: string, deadline: number) => {
     trace.model = model;
-    return fetch(`${ENDPOINT}/${model}:generateContent`, {
+    return fetch(`${geminiEndpoint()}/${model}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -449,7 +468,7 @@ export async function requestGemini(
 export async function pingGemini(model: string, apiKey: string) {
   const started = Date.now();
   try {
-    const res = await fetch(`${ENDPOINT}/${model}:generateContent`, {
+    const res = await fetch(`${geminiEndpoint()}/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({

@@ -30,6 +30,17 @@ function supabaseSources(url: string | undefined) {
   }
 }
 
+/** Адрес приёма событий Sentry из DSN (https://<ключ>@o1.ingest.sentry.io/2 → https://o1.ingest.sentry.io); без DSN — пусто. */
+export function sentrySource(dsn: string | undefined) {
+  if (!dsn?.trim()) return "";
+  try {
+    const { protocol, host } = new URL(dsn.trim());
+    return /^https?:$/.test(protocol) ? `${protocol}//${host}` : "";
+  } catch {
+    return "";
+  }
+}
+
 export function contentSecurityPolicy({
   nonce,
   dev,
@@ -58,11 +69,13 @@ export function contentSecurityPolicy({
     // Аватары и логотипы — ссылки Storage; превью файлов — blob:/data:
     "img-src": ["'self'", "data:", "blob:", supabase.http],
     "font-src": ["'self'"],
-    // REST, Storage (загрузка по подписанной ссылке), Realtime
+    // REST, Storage (загрузка по подписанной ссылке), Realtime; события
+    // Sentry — только его адрес из NEXT_PUBLIC_SENTRY_DSN
     "connect-src": [
       "'self'",
       supabase.http,
       supabase.ws,
+      sentrySource(process.env.NEXT_PUBLIC_SENTRY_DSN),
       ...(dev ? ["ws:"] : []),
     ],
     // Воркер pdfjs (new Worker(new URL(…))) и service worker push

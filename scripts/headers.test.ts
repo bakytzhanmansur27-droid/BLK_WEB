@@ -15,6 +15,9 @@ import { after, before, describe, it } from "node:test";
 const root = join(__dirname, "..");
 const NEXT = join(root, "node_modules", "next", "dist", "bin", "next");
 const SUPABASE = "https://headers-test.supabase.co";
+/** Фиктивный DSN: сборка с Sentry, в connect-src — только его адрес */
+const SENTRY_DSN = "https://0123456789abcdef@o42.ingest.de.sentry.io/7";
+const SENTRY_INGEST = "https://o42.ingest.de.sentry.io";
 
 /** Фиктивное окружение: главнее .env.local (Next не перезаписывает process.env) */
 const FAKE_ENV = {
@@ -26,6 +29,9 @@ const FAKE_ENV = {
   VAPID_PRIVATE_KEY: "vapid-private-headers-test-0123456789",
   PUSH_DISPATCH_SECRET: "push-dispatch-headers-test-0123456789",
   CRON_SECRET: "push-dispatch-headers-test-0123456789",
+  NEXT_PUBLIC_SENTRY_DSN: SENTRY_DSN,
+  // Без токена source maps не создаются и не загружаются
+  SENTRY_AUTH_TOKEN: "",
   NEXT_TELEMETRY_DISABLED: "1",
 };
 
@@ -141,6 +147,12 @@ for (const path of ["/", "/login"]) {
       );
       assert.ok(
         !connect.includes("*") && !(csp.get("default-src") ?? []).includes("*"),
+      );
+      // Sentry: ровно адрес приёма из DSN, без ключа и без *.sentry.io
+      assert.ok(connect.includes(SENTRY_INGEST), connect.join(" "));
+      assert.ok(
+        !connect.some((v) => v.includes("*") || v.includes("0123456789abcdef")),
+        connect.join(" "),
       );
     });
 

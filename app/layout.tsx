@@ -8,6 +8,8 @@ import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { accentBootScript } from "@/lib/data/institution";
 import { LocalDataProvider } from "@/lib/data/local-provider";
 import { SupabaseDataProvider } from "@/lib/data/supabase-provider";
+import { SENTRY_DSN } from "@/lib/sentry/options";
+import { SentryUser } from "@/components/sentry-user";
 import { NONCE_HEADER } from "@/lib/security/csp";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
@@ -82,6 +84,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <DataProvider>
           {/* Раньше children: настройки учреждения нужны им при рендере */}
           <InstitutionSync />
+          {/* Sentry: id и роль вошедшего (только при DSN) */}
+          {SENTRY_DSN && <SentryUser />}
           {/* Режим обслуживания, предупреждение о работах, флаг разработчика */}
           <AppStatusProvider enabled={isSupabaseConfigured}>
             {children}

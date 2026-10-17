@@ -14,6 +14,8 @@ export const DEV_ENV_KEYS = [
   "VAPID_SUBJECT",
   "PUSH_DISPATCH_SECRET",
   "CRON_SECRET",
+  "NEXT_PUBLIC_SENTRY_DSN",
+  "SENTRY_AUTH_TOKEN",
 ] as const;
 export type DevEnvKey = (typeof DEV_ENV_KEYS)[number];
 
