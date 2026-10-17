@@ -174,4 +174,6 @@ export type BlinkEngine = (
   context: BlinkContext,
   /** Прошлые обмены с ИИ (aiHistory) — в модель уходят только они */
   history?: { role: "user" | "assistant"; text: string }[],
+  /** Названия с карточек последних ответов (shownCards) — без ФИО и оценок */
+  shown?: string[],
 ) => Promise<BlinkAnswer>;

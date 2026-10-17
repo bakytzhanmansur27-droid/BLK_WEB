@@ -116,20 +116,26 @@ const inline = (s: string) =>
     .trim();
 
 /**
- * Блок <context>: роль, язык интерфейса, названия своих дисциплин и
- * разделы приложения. Больше ничего о пользователе в модель не уходит.
+ * Блок <context>: роль, язык интерфейса, названия своих дисциплин, что Blink
+ * только что показал карточкой (названия заданий и дисциплин — shownCards)
+ * и разделы приложения. Больше ничего о пользователе в модель не уходит.
  */
 export function blinkContext(
   role: BlinkRole,
   language: BlinkLang,
   subjects: string[],
+  shown: string[] = [],
 ): string {
   const list = subjects.map(inline).filter(Boolean);
+  const cards = shown.map(inline).filter(Boolean);
+  const onScreen = cards.length
+    ? `На экране только что показано (к этому относятся «эти задачи», «они»):\n${cards.map((c) => `— ${c}`).join("\n")}\n`
+    : "";
   return `<context>
 Роль: ${ROLE[role]}.
 Язык интерфейса: ${LANGUAGE[language]}.
 Дисциплины пользователя: ${list.length ? list.join(", ") : "не указаны"}.
-Разделы приложения (называй только их):
+${onScreen}Разделы приложения (называй только их):
 ${BLINK_NAVIGATION[role].map((s) => `— ${s.name}: ${s.what}`).join("\n")}
 </context>`;
 }

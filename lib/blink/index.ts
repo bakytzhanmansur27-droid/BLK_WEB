@@ -12,13 +12,18 @@ import { localAnswer } from "./local";
 import { BLINK_MAX_QUESTION, REFUSALS, detectLanguage } from "./refusals";
 import type { BlinkEngine } from "./types";
 
-export const answer: BlinkEngine = async (question, context, history) => {
+export const answer: BlinkEngine = async (
+  question,
+  context,
+  history,
+  shown,
+) => {
   // R6 — без локального разбора и без сети (сервер проверяет так же)
   if (question.trim().length > BLINK_MAX_QUESTION)
     return { text: REFUSALS.R6[detectLanguage(question, "ru")] };
   const local = localAnswer(question, context);
   if (!local.unknown) return local;
-  const ai = await aiAnswer(question, context, history);
+  const ai = await aiAnswer(question, context, history, shown);
   if (!ai) return local;
   return {
     ...ai,
@@ -26,7 +31,7 @@ export const answer: BlinkEngine = async (question, context, history) => {
   };
 };
 
-export { aiHistory, type BlinkHistoryTurn } from "./ai";
+export { aiHistory, shownCards, type BlinkHistoryTurn } from "./ai";
 export { BLINK_CHIPS, contextHint } from "./local";
 export { greeting } from "./shared";
 export * from "./types";

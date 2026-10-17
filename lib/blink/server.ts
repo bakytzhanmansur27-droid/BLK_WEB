@@ -31,6 +31,8 @@ export type BlinkAiInput = {
   language: BlinkLang;
   subjects: string[];
   history?: BlinkTurn[];
+  /** Названия с последних карточек (shownCards) */
+  shown?: string[];
 };
 
 /**
@@ -70,7 +72,12 @@ export async function blinkWithGemini(
     blinkContents(
       input.question,
       input.history ?? [],
-      blinkContext(input.role, input.language, input.subjects),
+      blinkContext(
+        input.role,
+        input.language,
+        input.subjects,
+        input.shown,
+      ),
     ),
     apiKey,
     models.primary,

@@ -17,7 +17,13 @@ import {
   checkOutput,
   cutToSentence,
 } from "../lib/ai/blink-rules";
-import { answer, aiHistory, type BlinkContext } from "../lib/blink";
+import {
+  answer,
+  aiHistory,
+  shownCards,
+  type BlinkContext,
+} from "../lib/blink";
+import { localAnswer } from "../lib/blink/local";
 import {
   BLINK_MAX_HISTORY,
   REFUSALS,
@@ -204,6 +210,128 @@ describe("A4. В Gemini — минимум данных", () => {
     for (const section of ["Сегодня", "Журнал", "Проверка"])
       assert.ok(last.includes(`— ${section}:`), section);
     assert.ok(!last.includes("— Учёба:"));
+  });
+
+  it("«как подготовиться к этим задачам» после карточки дедлайнов — модель видит их названия", async () => {
+    // Клиент: карточка локального ответа → shownCards → тело запроса
+    const ctx: BlinkContext = {
+      role: "student",
+      now: new Date("2026-10-07T10:00:00+05:00"),
+      name: "Данияр",
+      group: "CS-2401",
+      lessons: [],
+      results: [],
+      gpa: null,
+      deadlines: [
+        {
+          id: "a-41d2",
+          title: "Лабораторная 3: графы",
+          subject: "Алгоритмы",
+          deadlineAt: "2026-10-08T23:59:00+05:00",
+          deadline: "8 окт., 23:59",
+          overdue: false,
+          left: "осталось 1 дн.",
+        },
+        {
+          id: "a-77e0",
+          title: "Эссе",
+          subject: "Философия",
+          deadlineAt: "2026-10-05T23:59:00+05:00",
+          deadline: "5 окт., 23:59",
+          overdue: true,
+          left: "просрочено на 2 дн.",
+        },
+      ],
+      test: null,
+    };
+    const shownLocal = await answer("Мои дедлайны", ctx);
+    assert.equal(shownLocal.card?.kind, "deadlines");
+    const shown = shownCards([
+      { question: "Мои дедлайны", answer: shownLocal },
+    ]);
+    assert.deepEqual(shown, [
+      "Задание «Лабораторная 3: графы» — Алгоритмы",
+      "Задание «Эссе» — Философия (просрочено)",
+    ]);
+    // Вопрос уходит в ИИ (подготовка), а не в локальный ответ
+    assert.ok(localAnswer("Как подготовиться к этим задачам?", ctx).unknown);
+
+    h.onGemini(() => h.geminiReply("Начни с графов."));
+    const r = await ask(STUDENT, {
+      question: "Как подготовиться к этим задачам?",
+      subjects: ["Алгоритмы", "Философия"],
+      shown,
+    });
+    assert.equal(r.status, 200);
+    const last = geminiBody().contents.at(-1)!.parts[0].text;
+    assert.match(last, /На экране только что показано/);
+    assert.ok(last.includes("— Задание «Лабораторная 3: графы» — Алгоритмы"));
+    assert.ok(last.includes("— Задание «Эссе» — Философия (просрочено)"));
+    const raw = h.geminiCalls()[0].body;
+    for (const secret of ["a-41d2", "a-77e0", "8 окт.", "Данияр", STUDENT.uid])
+      assert.ok(!raw.includes(secret), `в модель ушло: ${secret}`);
+  });
+
+  it("карточки без ФИО и оценок: отсутствующие не уходят, оценки — только названия", () => {
+    const res = {
+      subjectId: "algo",
+      subject: "Алгоритмы",
+      teacher: "Сарсенбаев Б. К.",
+      credits: 5,
+      rk1: 87,
+      rk2: 91,
+      exam: 77,
+      final: 84,
+      items: [],
+      current: 84,
+      attended: 10,
+      total: 12,
+    };
+    assert.deepEqual(
+      shownCards([
+        {
+          question: "Мои оценки",
+          answer: { text: "…", card: { kind: "grades", results: [res] } },
+        },
+      ]),
+      ["Дисциплина: Алгоритмы"],
+    );
+    assert.deepEqual(
+      shownCards([
+        {
+          question: "Кто не пришёл?",
+          answer: {
+            text: "…",
+            card: {
+              kind: "absent",
+              title: "CS-2401",
+              students: [{ id: "ST-24002", name: "Сейтказы Данияр" }],
+            },
+          },
+        },
+      ]),
+      [],
+    );
+    // Карточка старше трёх ответов — уже не «эти»
+    const old = {
+      question: "Мои оценки",
+      answer: { text: "…", card: { kind: "grades" as const, results: [res] } },
+    };
+    const plain = { question: "Привет", answer: { text: "Привет!" } };
+    assert.deepEqual(shownCards([old, plain, plain, plain]), []);
+  });
+
+  it("shown: больше 10 строк или длинная строка — 400, ИИ не вызывается", async () => {
+    for (const shown of [
+      Array.from({ length: 11 }, (_, i) => `Дисциплина: ${i}`),
+      ["x".repeat(161)],
+      [42],
+      "Алгоритмы",
+    ]) {
+      const r = await ask(STUDENT, { question: "Как подготовиться?", shown });
+      assert.equal(r.status, 400, JSON.stringify(shown).slice(0, 40));
+    }
+    assert.equal(h.geminiCalls().length, 0);
   });
 
   it("история: локальные ответы (с оценками) в модель не уходят", () => {

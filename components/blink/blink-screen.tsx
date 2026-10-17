@@ -25,6 +25,7 @@ import {
   BLINK_CHIPS,
   contextHint,
   greeting,
+  shownCards,
   type BlinkAnswer,
   type BlinkCard,
   type BlinkContext,
@@ -149,7 +150,10 @@ function BlinkChat({
     const text = question.trim();
     if (!text || busy) return;
     setDraft("");
-    const history = aiHistory(dialog(messages));
+    const pairs = dialog(messages);
+    const history = aiHistory(pairs);
+    // Названия с карточек последних ответов: «как подготовиться к этим задачам»
+    const shown = shownCards(pairs);
     const userId = nextId.current++;
     const pendingId = nextId.current++;
     setMessages((list) => [
@@ -159,7 +163,7 @@ function BlinkChat({
     ]);
     let reply: BlinkAnswer;
     try {
-      reply = await answer(text, contextAt(new Date()), history);
+      reply = await answer(text, contextAt(new Date()), history, shown);
     } catch {
       reply = {
         text: `Не получилось ответить — ${role === "student" ? "попробуй" : "попробуйте"} ещё раз.`,

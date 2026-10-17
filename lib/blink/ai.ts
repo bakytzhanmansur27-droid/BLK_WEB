@@ -18,6 +18,11 @@ import type { BlinkAnswer, BlinkContext } from "./types";
 export const BLINK_COOLDOWN_SEC = 3;
 /** Длина списка дисциплин, которую принимает маршрут. */
 export const BLINK_MAX_SUBJECTS = 30;
+/** Сколько строк «показано на экране» принимает маршрут и их длина. */
+export const BLINK_MAX_SHOWN = 10;
+export const BLINK_MAX_SHOWN_CHARS = 160;
+/** Карточки скольких последних ответов попадают в shownCards. */
+const SHOWN_LOOKBACK = 3;
 export { BLINK_MAX_QUESTION };
 
 /** Сообщение диалога с ИИ (в модель — последние BLINK_MAX_HISTORY). */
@@ -28,6 +33,11 @@ export type BlinkAiRequest = {
   question: string;
   subjects: string[];
   history?: BlinkHistoryTurn[];
+  /**
+   * Что Blink только что показал карточкой (shownCards): названия заданий и
+   * дисциплин — чтобы «как подготовиться к этим задачам» не переспрашивал.
+   */
+  shown?: string[];
 };
 
 /**
@@ -96,6 +106,58 @@ export function aiHistory(
 }
 
 /**
+ * Карточка последнего ответа с карточкой (среди SHOWN_LOOKBACK последних) —
+ * строками для модели: названия заданий и дисциплин. Без ФИО (отсутствующие,
+ * авторы сдач), оценок и id: у карточек «grades» и «groups» — только
+ * названия дисциплин, «absent» не уходит совсем.
+ */
+export function shownCards(
+  dialog: { question: string; answer: BlinkAnswer }[],
+): string[] {
+  const card = dialog
+    .slice(-SHOWN_LOOKBACK)
+    .reverse()
+    .find((d) => d.answer.card)?.answer.card;
+  if (!card) return [];
+  let lines: string[];
+  switch (card.kind) {
+    case "deadlines":
+      lines = card.items.map(
+        (d) =>
+          `Задание «${d.title}» — ${d.subject}${d.overdue ? " (просрочено)" : ""}`,
+      );
+      break;
+    case "lessons":
+      lines = card.lessons.map((l) => `Пара: ${l.subject}`);
+      break;
+    case "late":
+      lines = [`Пара: ${card.lesson.subject}`];
+      break;
+    case "grades":
+      lines = card.results.map((r) => `Дисциплина: ${r.subject}`);
+      break;
+    case "groups":
+      lines = card.items.map((g) => `Дисциплина: ${g.subject}`);
+      break;
+    case "submissions":
+      lines = card.items.map((s) => `Работы по заданию «${s.assignment}»`);
+      break;
+    case "absent":
+      lines = [];
+      break;
+  }
+  return [
+    ...new Set(
+      lines.map((l) =>
+        l.replace(/\s+/g, " ").trim().slice(0, BLINK_MAX_SHOWN_CHARS),
+      ),
+    ),
+  ]
+    .filter(Boolean)
+    .slice(0, BLINK_MAX_SHOWN);
+}
+
+/**
  * Ответ ИИ на вопрос; null — ИИ не подключён (демо без Supabase или нет
  * ключа Gemini), тогда остаётся локальный ответ.
  */
@@ -103,6 +165,7 @@ export async function aiAnswer(
   question: string,
   ctx: BlinkContext,
   history: BlinkHistoryTurn[] = [],
+  shown: string[] = [],
 ): Promise<BlinkAnswer | null> {
   if (!isSupabaseConfigured) return null;
   const failed: BlinkAnswer = {
@@ -118,6 +181,7 @@ export async function aiAnswer(
         question,
         subjects: contextSubjects(ctx),
         history: history.slice(-(BLINK_MAX_HISTORY - 1)),
+        shown: shown.slice(0, BLINK_MAX_SHOWN),
       } satisfies BlinkAiRequest),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

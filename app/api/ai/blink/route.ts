@@ -11,6 +11,8 @@ import {
 import { aiUsageStatus, answeredStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import {
+  BLINK_MAX_SHOWN,
+  BLINK_MAX_SHOWN_CHARS,
   BLINK_MAX_SUBJECTS,
   type BlinkAiErrorCode,
   type BlinkAiResponse,
@@ -109,8 +111,10 @@ export async function POST(request: Request) {
     question?: unknown;
     subjects?: unknown;
     history?: unknown;
+    shown?: unknown;
   } | null;
   const subjects = body?.subjects;
+  const shown = body?.shown ?? [];
   const history = parseHistory(body?.history);
   if (
     !body ||
@@ -119,6 +123,11 @@ export async function POST(request: Request) {
     !Array.isArray(subjects) ||
     subjects.length > BLINK_MAX_SUBJECTS * 2 ||
     subjects.some((s) => typeof s !== "string" || s.length > 200) ||
+    !Array.isArray(shown) ||
+    shown.length > BLINK_MAX_SHOWN ||
+    shown.some(
+      (s) => typeof s !== "string" || s.length > BLINK_MAX_SHOWN_CHARS,
+    ) ||
     !history
   )
     return error(400, "Неверный запрос", "invalid");
@@ -189,6 +198,7 @@ export async function POST(request: Request) {
           .filter(Boolean)
           .slice(0, BLINK_MAX_SUBJECTS),
         history,
+        shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
       },
       apiKey,
       trace,
