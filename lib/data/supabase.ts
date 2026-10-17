@@ -551,21 +551,29 @@ export function createSupabaseData(
    */
   let snapshotRpc = true;
 
+  /** Снимок кабинета RPC; null — функции в базе нет (дальше — по таблицам). */
+  async function fetchSnapshot(
+    keys: TableKey[],
+  ): Promise<Partial<Rows> | null> {
+    if (!snapshotRpc) return null;
+    const { data, error } = await getClient().rpc("cabinet_snapshot", {
+      p_keys: keys,
+    });
+    if (!error)
+      return Object.fromEntries(
+        keys.map((k) => [k, ((data ?? {}) as Partial<Rows>)[k] ?? []]),
+      ) as Partial<Rows>;
+    if (error.code === "PGRST202" || error.code === "42883") {
+      snapshotRpc = false;
+      return null;
+    }
+    throw toDataError(error);
+  }
+
   async function fetchRows(keys: TableKey[]): Promise<Partial<Rows>> {
-    if (
-      snapshotRpc &&
-      (scope?.role === "student" || scope?.role === "teacher")
-    ) {
-      const { data, error } = await getClient().rpc("cabinet_snapshot", {
-        p_keys: keys,
-      });
-      if (!error)
-        return Object.fromEntries(
-          keys.map((k) => [k, ((data ?? {}) as Partial<Rows>)[k] ?? []]),
-        ) as Partial<Rows>;
-      if (error.code === "PGRST202" || error.code === "42883")
-        snapshotRpc = false;
-      else throw toDataError(error);
+    if (scope?.role === "student" || scope?.role === "teacher") {
+      const snap = await fetchSnapshot(keys);
+      if (snap) return snap;
     }
     const entries = await Promise.all(
       keys.map(async (k) => [k, await fetchTable(k)] as const),
@@ -573,28 +581,41 @@ export function createSupabaseData(
     return Object.fromEntries(entries);
   }
 
-  async function loadUser(): Promise<SessionUser | null> {
+  /**
+   * Кто вошёл — из локальной сессии (куки), без запроса: getClaims() сначала
+   * ходил за JWKS, и вся загрузка кабинета ждала лишний круг по сети. Права
+   * всё равно проверяет база (RLS) по токену.
+   */
+  async function sessionAccount(): Promise<{
+    id: string;
+    email: string;
+  } | null> {
+    const { data, error } = await getClient().auth.getSession();
+    if (error) throw toDataError(error);
+    const user = data.session?.user;
+    return user ? { id: user.id, email: user.email ?? "" } : null;
+  }
+
+  /** Профиль и привязанные записи — тремя параллельными запросами. */
+  async function loadUser(account: {
+    id: string;
+    email: string;
+  }): Promise<SessionUser> {
     const client = getClient();
-    const { data, error } = await client.auth.getClaims();
-    if (error) {
-      if (error.name === "AuthSessionMissingError") return null;
-      throw toDataError(error);
-    }
-    if (!data) return null;
-    const id = data.claims.sub;
-    const profile = await run<{
-      role: SessionUser["role"];
-      full_name: string;
-      email: string | null;
-      institution_id: string | null;
-    } | null>(
-      client
-        .from("profiles")
-        .select("role, full_name, email, institution_id")
-        .eq("id", id)
-        .maybeSingle(),
-    );
-    const [teacher, student] = await Promise.all([
+    const id = account.id;
+    const [profile, teacher, student] = await Promise.all([
+      run<{
+        role: SessionUser["role"];
+        full_name: string;
+        email: string | null;
+        institution_id: string | null;
+      } | null>(
+        client
+          .from("profiles")
+          .select("role, full_name, email, institution_id")
+          .eq("id", id)
+          .maybeSingle(),
+      ),
       run<{ id: string } | null>(
         client.from("teachers").select("id").eq("profile_id", id).maybeSingle(),
       ),
@@ -604,7 +625,7 @@ export function createSupabaseData(
     ]);
     return {
       id,
-      email: profile?.email ?? data.claims.email ?? "",
+      email: profile?.email ?? account.email,
       name: profile?.full_name ?? "",
       role: profile?.role ?? "student",
       institutionId: profile?.institution_id ?? null,
@@ -692,6 +713,23 @@ export function createSupabaseData(
     inboxChannel = null;
   }
 
+  /** Аккаунт загрузки, которая идёт сейчас (дубли SIGNED_IN не перезапускают её). */
+  let loadingAccount: Promise<{ id: string } | null> | null = null;
+
+  /** Открыт кабинет студента / преподавателя — снимок можно просить сразу. */
+  function cabinetPath() {
+    return (
+      typeof window !== "undefined" &&
+      /^\/(?:m\/)?(?:student|teacher)(?:\/|$)/.test(window.location.pathname)
+    );
+  }
+
+  /**
+   * Загрузка кабинета — за два круга по сети, а не пять: сессия — локально;
+   * затем параллельно профиль с привязками, закрытие истёкших QR-сессий и —
+   * если адрес — кабинет студента или преподавателя — сам снимок (он
+   * строится в базе по auth.uid(), роль знать заранее не нужно).
+   */
   async function load() {
     const seq = ++loadSeq;
     if (status.state !== "loading") {
@@ -699,28 +737,43 @@ export function createSupabaseData(
       emit();
     }
     try {
-      const user = await loadUser();
+      const accountPromise = sessionAccount();
+      loadingAccount = accountPromise;
+      const account = await accountPromise;
       if (seq !== loadSeq) return;
-      scope = user ? { role: user.role, studentId: user.studentId } : null;
-      if (!user) {
+      if (!account) {
+        scope = null;
         unsubscribeRealtime();
         setRows(emptyRows());
         status = { state: "signed-out" };
-      } else {
-        // Отметки по QR на закончившихся парах закрываются сами (не отметившиеся
-        // — absent). Обычно это делает pg_cron; здесь — на случай, если его нет.
-        await getClient()
-          .rpc("close_expired_attendance_sessions")
-          .then(
-            () => {},
-            () => {},
-          );
-        const all = await fetchRows(ALL_TABLES);
-        if (seq !== loadSeq) return;
-        setRows(all);
-        status = { state: "ready", user };
-        void subscribeRealtime(user.id);
+        emit();
+        return;
       }
+      // Отметки по QR на закончившихся парах закрываются сами (не отметившиеся
+      // — absent). Обычно это делает pg_cron; здесь — на случай, если его нет.
+      const closing = getClient()
+        .rpc("close_expired_attendance_sessions")
+        .then(
+          ({ data }) => (typeof data === "number" ? data : 0),
+          () => 0,
+        );
+      const early = cabinetPath()
+        ? fetchSnapshot(ALL_TABLES).catch(() => null)
+        : null;
+      const user = await loadUser(account);
+      if (seq !== loadSeq) return;
+      scope = { role: user.role, studentId: user.studentId };
+      const cabinet = user.role === "student" || user.role === "teacher";
+      const all =
+        (cabinet && early ? await early : null) ??
+        (await fetchRows(ALL_TABLES));
+      // Закрылись сессии — в снимке могли не успеть появиться absent
+      if ((await closing) > 0)
+        Object.assign(all, await fetchRows(["attendance"]));
+      if (seq !== loadSeq) return;
+      setRows(all);
+      status = { state: "ready", user };
+      void subscribeRealtime(user.id);
     } catch (e) {
       if (seq !== loadSeq) return;
       status = { state: "error", message: toDataError(e).message };
@@ -733,11 +786,21 @@ export function createSupabaseData(
     started = true;
     void load();
     getClient().auth.onAuthStateChange((event, session) => {
-      const changed =
-        event === "SIGNED_OUT" ||
-        (event === "SIGNED_IN" && session?.user.id !== currentUser()?.id);
+      if (event !== "SIGNED_OUT" && event !== "SIGNED_IN") return;
       // Внутри колбэка нельзя ждать запросов Supabase — откладываем
-      if (changed) setTimeout(() => void load(), 0);
+      setTimeout(async () => {
+        if (event === "SIGNED_IN") {
+          // SIGNED_IN приходит и при инициализации той же сессии, пока идёт
+          // первая загрузка, — второй load() удвоил бы все запросы
+          const known =
+            currentUser()?.id ??
+            (status.state === "loading"
+              ? (await loadingAccount?.catch(() => null))?.id
+              : undefined);
+          if (session?.user.id === known) return;
+        }
+        void load();
+      }, 0);
     });
   }
 

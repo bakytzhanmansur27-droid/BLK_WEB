@@ -92,14 +92,16 @@ test("студент (телефон): вход → Главная → оцен�
   await test.step("тест: старт, ответы, сдача", async () => {
     await nav.getByRole("button", { name: "Главная" }).click();
     await page.getByRole("button", { name: new RegExp(E2E.testTitle) }).click();
+    const heading = page
+      .getByRole("radiogroup")
+      .filter({ visible: true })
+      .locator("xpath=preceding-sibling::h2");
+    let previous = "";
     for (let i = 0; i < 3; i++) {
-      const question = (
-        await page
-          .getByRole("radiogroup")
-          .filter({ visible: true })
-          .locator("xpath=preceding-sibling::h2")
-          .innerText()
-      ).trim();
+      // Следующий вопрос уже на экране
+      if (previous) await expect(heading).not.toHaveText(previous);
+      const question = (await heading.innerText()).trim();
+      previous = question;
       const answer = ANSWERS[question];
       expect(answer, `неизвестный вопрос: ${question}`).toBeTruthy();
       await page
