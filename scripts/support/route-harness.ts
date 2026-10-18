@@ -73,6 +73,13 @@ let signIn: (email: string, password: string) => Result = () => ({
   },
 });
 
+/** Ответ verifyOtp (ссылки из писем, /auth/confirm); по умолчанию — успех. */
+let verifyOtp: (args: { type: string; token_hash: string }) => Result = () =>
+  ok({ session: { access_token: "a" }, user: { id: "u-link" } });
+export function onVerifyOtp(fn: typeof verifyOtp) {
+  verifyOtp = fn;
+}
+
 export function setSession(s: Session | null) {
   session = s;
 }
@@ -114,6 +121,8 @@ export function reset() {
   fetches.length = 0;
   logs.length = 0;
   gemini = null;
+  verifyOtp = () =>
+    ok({ session: { access_token: "a" }, user: { id: "u-link" } });
   signIn = () => ({
     data: { session: null, user: null },
     error: {
@@ -302,6 +311,10 @@ function fakeClient(client: Call["client"]) {
         });
         return signIn(args.email, args.password);
       },
+      verifyOtp: async (args: { type: string; token_hash: string }) => (
+        auth("verifyOtp", args),
+        verifyOtp(args)
+      ),
       updateUser: async (args: unknown) => (
         auth("updateUser", Object.keys(args as object)),
         ok({ user: {} })

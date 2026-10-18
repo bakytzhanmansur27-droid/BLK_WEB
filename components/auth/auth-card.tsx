@@ -36,10 +36,10 @@ import {
 import { fetchAppStatus } from "@/components/app-status";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import type { LoginResponse } from "@/lib/auth/login";
+import { requestPasswordReset } from "@/lib/auth/reset";
 import {
   CAPTCHA_ERROR,
   captchaToken,
-  isCaptchaFailure,
   preloadTurnstile,
 } from "@/lib/auth/turnstile";
 import {
@@ -49,7 +49,7 @@ import {
   SUSPENDED_PATH,
 } from "@/lib/dev/maintenance";
 import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   DEVELOPER_HOME,
   isPhoneUserAgent,
@@ -482,7 +482,7 @@ export function AuthCard() {
   }
 
   /**
-   * «Забыли пароль?»: письмо со ссылкой на /auth/accept, там задаётся новый
+   * «Забыли пароль?»: письмо со ссылкой на /auth/confirm → /auth/accept, там задаётся новый
    * пароль. Ответ одинаковый, есть такой email или нет (не раскрываем базу).
    */
   async function handleForgotPassword() {
@@ -496,29 +496,11 @@ export function AuthCard() {
     }
     if (remote) {
       setResetting(true);
-      let captcha: string | undefined;
-      try {
-        captcha = await captchaToken("reset");
-      } catch {
-        setResetting(false);
-        toast.error("Письмо не отправлено", { description: CAPTCHA_ERROR });
-        return;
-      }
-      const { error } = await createClient().auth.resetPasswordForEmail(email, {
-        redirectTo: `${SITE_URL}/auth/accept`,
-        captchaToken: captcha,
-      });
-      setResetting(false);
       // Ответ не должен раскрывать, есть ли такой email: подробности — нет
+      const error = await requestPasswordReset(email);
+      setResetting(false);
       if (error) {
-        toast.error("Письмо не отправлено", {
-          description: isCaptchaFailure(error)
-            ? CAPTCHA_ERROR
-            : error.status === 429 ||
-                /rate limit|security purposes/i.test(error.message)
-              ? "Слишком часто — попробуйте через минуту"
-              : "Попробуйте позже",
-        });
+        toast.error("Письмо не отправлено", { description: error });
         return;
       }
     }

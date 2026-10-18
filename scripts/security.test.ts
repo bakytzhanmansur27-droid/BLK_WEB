@@ -3,7 +3,7 @@
  * Blink с подменённой базой и Gemini), логи без личных данных, push на
  * экране блокировки, журнал входов, порядок теста, таймаут неактивности,
  * типы и размеры файлов, XSS в компонентах и печатном отчёте, CSP и
- * Turnstile без ключа и с ключом.
+ * Turnstile без ключа и с ключом, ссылки из писем (/auth/confirm).
  *
  *   npm test
  */
@@ -18,6 +18,15 @@ import { deviceLabel } from "../lib/auth/device";
 import { IDLE_LIMIT_MS, idleState } from "../lib/auth/idle";
 import { MAX_PASSWORD, passwordError } from "../lib/auth/password";
 import { FILE_MAX_MB, FILE_TYPES, storageContentType } from "../lib/data/files";
+import { NextRequest } from "next/server";
+import {
+  canRequestNewLink,
+  EMAIL_LINK_TYPES,
+  LINK_ERROR_TITLE,
+  linkErrorText,
+  linkFailure,
+  type EmailLinkType,
+} from "../lib/auth/email-link";
 import { bodyCaptchaToken, isCaptchaFailure } from "../lib/auth/turnstile";
 import { lockScreenText } from "../lib/push/shared";
 import { contentSecurityPolicy } from "../lib/security/csp";
@@ -853,5 +862,109 @@ describe("Turnstile: CSP и токен", () => {
     );
     assert.ok(!isCaptchaFailure({ code: "invalid_credentials" }));
     assert.ok(!isCaptchaFailure(null));
+  });
+});
+
+describe("ссылки из писем: /auth/confirm (verifyOtp на сервере)", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { GET } = require("../app/auth/confirm/route") as {
+    GET: (r: NextRequest) => Promise<Response>;
+  };
+  const open = async (query: string) => {
+    const res = await GET(
+      new NextRequest(
+        h.request("GET", `/auth/confirm${query}`, { origin: null }),
+      ),
+    );
+    const location = new URL(res.headers.get("location") ?? "", "https://x");
+    return { status: res.status, path: location.pathname + location.search };
+  };
+  beforeEach(() => h.reset());
+
+  it("каждый тип — verifyOtp с token_hash и переход по типу", async () => {
+    const expected: Record<EmailLinkType, string> = {
+      recovery: "/auth/accept?type=recovery",
+      invite: "/auth/accept",
+      magiclink: "/login",
+      email_change: "/login",
+    };
+    for (const type of EMAIL_LINK_TYPES) {
+      h.reset();
+      const r = await open(`?token_hash=hash-${type}&type=${type}`);
+      assert.equal(r.status, 303, type);
+      assert.equal(r.path, expected[type], type);
+      const call = h.calls.find((c) => c.name === "verifyOtp")!;
+      assert.equal(call.client, "session", "куки — серверный клиент сессии");
+      assert.deepEqual(call.args, { type, token_hash: `hash-${type}` });
+    }
+  });
+
+  it("нет токена, чужой тип, слишком длинный токен — экран ошибки без verifyOtp", async () => {
+    for (const query of [
+      "?type=recovery",
+      "?token_hash=abc&type=signup",
+      "?token_hash=abc",
+      `?token_hash=${"a".repeat(600)}&type=invite`,
+    ]) {
+      h.reset();
+      const r = await open(query);
+      assert.match(r.path, /^\/auth\/link-error\?/, query);
+      assert.match(r.path, /reason=invalid/, query);
+      assert.equal(h.calls.filter((c) => c.name === "verifyOtp").length, 0);
+    }
+  });
+
+  it("истёкшая ссылка — reason=expired с типом, в лог не пишется", async () => {
+    h.onVerifyOtp(() => ({
+      data: { session: null, user: null },
+      error: {
+        code: "otp_expired",
+        status: 403,
+        message: "Email link is invalid or has expired",
+      },
+    }));
+    const r = await open("?token_hash=old&type=recovery");
+    assert.equal(r.path, "/auth/link-error?type=recovery&reason=expired");
+    assert.equal(h.logs.length, 0);
+  });
+
+  it("сбой Supabase — reason=unavailable; в адресе и логе нет токена", async () => {
+    h.onVerifyOtp(() => ({
+      data: { session: null, user: null },
+      error: { code: "unexpected_failure", status: 500, message: "boom" },
+    }));
+    const r = await open("?token_hash=secret-token-hash&type=invite");
+    assert.equal(r.path, "/auth/link-error?type=invite&reason=unavailable");
+    assert.ok(!h.logs.join("\n").includes("secret-token-hash"));
+    assert.ok(h.logs.join("\n").includes("unexpected_failure"));
+  });
+
+  it("причины: otp_expired → expired, 5xx/сеть → unavailable, прочее → invalid", () => {
+    assert.equal(linkFailure({ code: "otp_expired", status: 403 }), "expired");
+    assert.equal(linkFailure({ status: 502 }), "unavailable");
+    assert.equal(
+      linkFailure({ name: "AuthRetryableFetchError" }),
+      "unavailable",
+    );
+    assert.equal(
+      linkFailure({ code: "pkce_code_verifier_not_found", status: 400 }),
+      "invalid",
+    );
+    assert.equal(linkFailure(null), "invalid");
+  });
+
+  it("тексты экрана ошибки — по типу, без технических деталей", () => {
+    assert.equal(
+      LINK_ERROR_TITLE.recovery,
+      "Ссылка для сброса пароля не сработала",
+    );
+    for (const type of [...EMAIL_LINK_TYPES, null])
+      for (const failure of ["expired", "invalid", "unavailable"] as const) {
+        const text = linkErrorText(type, failure);
+        assert.ok(text.length > 20);
+        assert.ok(!/pkce|otp|token|verifier|supabase|http/i.test(text), text);
+      }
+    assert.ok(canRequestNewLink("recovery") && canRequestNewLink("invite"));
+    assert.ok(!canRequestNewLink("email_change"));
   });
 });
