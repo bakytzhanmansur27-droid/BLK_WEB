@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { E2E } from "../seed";
-import { expectDarkAndNotBlank, expectSignedOut, login } from "../helpers";
+import { E2E, journalWeekday } from "../seed";
+import {
+  accounts,
+  expectDarkAndNotBlank,
+  expectSignedOut,
+  login,
+} from "../helpers";
 
 test("преподаватель (десктоп): вход → журнал → ведомость → проверка работы → создание теста", async ({
   page,
@@ -14,6 +19,19 @@ test("преподаватель (десктоп): вход → журнал →
     await login(page, "teacher");
     await expect(page).toHaveURL(/\/teacher/);
     await expectDarkAndNotBlank(page);
+  });
+
+  await test.step("часы браузера — будний день", async () => {
+    // Журнал открывает пары «сегодня» по часам браузера: в выходные у
+    // преподавателя пар нет. Часы — на будний день, согласованный с днём
+    // сида (journalWeekday); таймеры идут как обычно, стоит только Date.
+    // После входа: со стоящими часами не проходит невидимая проверка
+    // Turnstile на форме входа (её iframe тоже получает эти часы).
+    await page.clock.setFixedTime(
+      journalWeekday(new Date(accounts().seededAt)),
+    );
+    await page.reload();
+    await expect(tabs).toBeVisible();
   });
 
   await test.step("журнал: статус и балл за занятие", async () => {

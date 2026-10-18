@@ -110,6 +110,27 @@ const addDays = (date: string, n: number) =>
     .toISOString()
     .slice(0, 10);
 
+/** История посещаемости seed: дни 1…N до дня сида (Пн–Сб, третий — absent). */
+const ATTENDANCE_HISTORY_DAYS = 7;
+
+/**
+ * Время для page.clock журнала преподавателя: будний день в 12:00 по Алматы
+ * (пара slot 0 уже прошла, у её группы — чистый журнал). Пн–Пт — сам день
+ * сида: отметок за него нет. Сб/Вс — пятница раньше истории посещаемости
+ * (иначе журнал открыл бы прошедший день с отметками seed, где третий
+ * студент «отсутствовал» и балл ему не поставить). Дата не позже сегодня —
+ * база не даёт отмечать будущие пары (validate_attendance_date), день
+ * недели совпадает с парой seed (уроки Пн–Сб).
+ */
+export function journalWeekday(seededAt = new Date()): Date {
+  const { date, weekday } = almatyNow(seededAt);
+  const day =
+    weekday <= 4
+      ? date
+      : addDays(date, -(weekday - 4) - ATTENDANCE_HISTORY_DAYS);
+  return new Date(`${day}T12:00:00+05:00`);
+}
+
 /** Маленький корректный PDF (одна пустая страница). */
 export function tinyPdf(text = "BLK E2E"): Buffer {
   const objects = [
@@ -496,7 +517,7 @@ export async function seedE2E(log: (s: string) => void = console.log) {
 
   log("E2E: оценки, задания, тест");
   const attendance: Record<string, unknown>[] = [];
-  for (let back = 7; back >= 1; back--) {
+  for (let back = ATTENDANCE_HISTORY_DAYS; back >= 1; back--) {
     const date = addDays(today, -back);
     const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
     if (weekday > 5) continue;
