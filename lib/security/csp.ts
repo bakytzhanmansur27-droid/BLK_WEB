@@ -4,6 +4,8 @@
  * headers().get(NONCE_HEADER). Остальные заголовки безопасности — next.config.ts.
  */
 
+import { TURNSTILE_ORIGIN, turnstileSiteKey } from "../auth/turnstile";
+
 /** Заголовок запроса с nonce для серверного рендера. */
 export const NONCE_HEADER = "x-nonce";
 
@@ -41,6 +43,14 @@ export function sentrySource(dsn: string | undefined) {
   }
 }
 
+/**
+ * Cloudflare Turnstile (CAPTCHA входа): api.js и iframe проверки — только при
+ * NEXT_PUBLIC_TURNSTILE_SITE_KEY, без ключа политика прежняя.
+ */
+export function turnstileSource() {
+  return turnstileSiteKey() ? TURNSTILE_ORIGIN : "";
+}
+
 export function contentSecurityPolicy({
   nonce,
   dev,
@@ -53,14 +63,17 @@ export function contentSecurityPolicy({
   https: boolean;
 }) {
   const supabase = supabaseSources(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const turnstile = turnstileSource();
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // strict-dynamic: скрипты, загруженные доверенными (чанки Next.js,
-    // pdfjs, jsqr), разрешены; inline без nonce — нет
+    // pdfjs, jsqr, Turnstile), разрешены; inline без nonce — нет. Адрес
+    // Turnstile — для браузеров без strict-dynamic
     "script-src": [
       "'self'",
       `'nonce-${nonce}'`,
       "'strict-dynamic'",
+      turnstile,
       ...(dev ? ["'unsafe-eval'"] : []),
     ],
     // style="…" у React-элементов и стили sonner — атрибуты, nonce к ним не
@@ -82,7 +95,8 @@ export function contentSecurityPolicy({
     "worker-src": ["'self'", "blob:"],
     "media-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
-    "frame-src": ["'none'"],
+    // Виджет Turnstile — iframe challenges.cloudflare.com; без ключа — ничего
+    "frame-src": turnstile ? [turnstile] : ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

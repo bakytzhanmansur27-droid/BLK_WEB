@@ -435,6 +435,29 @@ describe("чужие id в теле запроса", () => {
     assert.equal(h.adminCalls().length, 0);
   });
 
+  it("password: проверка текущего — с captchaToken; CAPTCHA не пройдена — пароль не меняется", async () => {
+    h.onSignIn(() => ({
+      data: { session: null },
+      error: { code: "captcha_failed", status: 400, message: "captcha" },
+    }));
+    const r = await call(ROUTES[7], STUDENT, {
+      body: {
+        currentPassword: "old-password-1",
+        password: "new-password-1",
+        captchaToken: "XXXX.DUMMY.TOKEN.XXXX",
+      },
+    });
+    assert.equal(r.status, 400);
+    assert.match(String(r.json.error), /проверку безопасности/);
+    const probe = h.calls.find((c) => c.name === "signInWithPassword")!;
+    assert.equal(
+      (probe.args as { captchaToken?: string }).captchaToken,
+      "XXXX.DUMMY.TOKEN.XXXX",
+    );
+    assert.equal(h.calls.filter((c) => c.name === "updateUser").length, 0);
+    assert.equal(h.adminCalls().length, 0);
+  });
+
   it("password: слабый пароль (< 8, равен email) — отказ до проверки текущего", async () => {
     for (const password of ["short1", STUDENT.email!, "s"]) {
       h.reset();
@@ -551,6 +574,51 @@ describe("вход: ответ не раскрывает email, лимит по�
       assert.match(String(args[key]), /^[0-9a-f]{64}$/);
     const all = JSON.stringify(h.calls.filter((c) => c.kind === "rpc"));
     assert.ok(!all.includes("s@blk.edu") && !all.includes("203.0.113.7"));
+  });
+
+  it("captchaToken уходит в signInWithPassword; без него — вход как раньше", async () => {
+    await call(login, null, {
+      body: {
+        email: "s@blk.edu",
+        password: "wrong-password",
+        captchaToken: "XXXX.DUMMY.TOKEN.XXXX",
+      },
+    });
+    const withToken = h.calls.find((c) => c.name === "signInWithPassword")!;
+    assert.equal(
+      (withToken.args as { captchaToken?: string }).captchaToken,
+      "XXXX.DUMMY.TOKEN.XXXX",
+    );
+    h.reset();
+    await call(login, null, {
+      body: { email: "s@blk.edu", password: "wrong-password", captchaToken: 1 },
+    });
+    const without = h.calls.find((c) => c.name === "signInWithPassword")!;
+    assert.equal(
+      (without.args as { captchaToken?: string }).captchaToken,
+      undefined,
+    );
+  });
+
+  it("CAPTCHA не пройдена — 400 captcha_failed, неудачей входа не считается", async () => {
+    h.onSignIn(() => ({
+      data: { session: null, user: null },
+      error: {
+        code: "captcha_failed",
+        status: 400,
+        message:
+          "captcha protection: request disallowed (timeout-or-duplicate)",
+      },
+    }));
+    const r = await call(login, null, {
+      body: { email: "s@blk.edu", password: "x-password", captchaToken: "t" },
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.json.code, "captcha_failed");
+    assert.equal(
+      h.calls.filter((c) => c.name === "login_throttle_record").length,
+      0,
+    );
   });
 
   it("в логах нет пароля и email", async () => {

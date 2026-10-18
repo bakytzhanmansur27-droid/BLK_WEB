@@ -3,13 +3,17 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { after, NextResponse } from "next/server";
 import { recordLogin } from "@/lib/auth/login-events-server";
 import type { LoginErrorCode, LoginResponse } from "@/lib/auth/login";
+import {
+  bodyCaptchaToken,
+  CAPTCHA_ERROR,
+  isCaptchaFailure,
+} from "@/lib/auth/turnstile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured, requireSupabaseEnv } from "@/lib/supabase/env";
 import { logError } from "@/lib/supabase/errors";
 import { sameSite } from "@/lib/supabase/route-auth";
 
 export const dynamic = "force-dynamic";
-
 
 const fail = (
   status: number,
@@ -45,12 +49,15 @@ function throttleKey(secret: string, value: string) {
 const minutes = (sec: number) => Math.max(1, Math.ceil(sec / 60));
 
 /**
- * POST { email, password } — вход по паролю с лимитом попыток на сервере
+ * POST { email, password, captchaToken? } — вход по паролю с лимитом попыток на сервере
  * (login_throttle_*, миграция 20261031120000_mfa_auth): неудачи по паре
  * «IP + email» — 5 за 15 мин, по IP — 30 за 15 мин. Ответ не раскрывает,
  * есть ли такой email. Дальше браузер ставит сессию сам; если аккаунту
  * нужна 2FA — /auth/mfa (сессия пока aal1, база ему закрыта).
  * Секретный ключ — только для закрытых таблиц лимита и журнала входов.
+ * captchaToken (Cloudflare Turnstile, lib/auth/turnstile.ts) уходит в
+ * signInWithPassword как есть — проверяет его Supabase, если CAPTCHA включена
+ * в Attack Protection; иначе он игнорируется.
  */
 export async function POST(request: Request) {
   if (!sameSite(request))
@@ -61,6 +68,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     email?: unknown;
     password?: unknown;
+    captchaToken?: unknown;
   } | null;
   if (
     typeof body?.email !== "string" ||
@@ -75,7 +83,10 @@ export async function POST(request: Request) {
 
   const secret = process.env.SUPABASE_SECRET_KEY;
   if (!secret) {
-    logError("auth/login", "SUPABASE_SECRET_KEY не задан — вход без лимита попыток");
+    logError(
+      "auth/login",
+      "SUPABASE_SECRET_KEY не задан — вход без лимита попыток",
+    );
     return fail(503, "Вход временно недоступен", "unavailable");
   }
   const admin = createAdminClient();
@@ -113,12 +124,17 @@ export async function POST(request: Request) {
       detectSessionInUrl: false,
     },
   });
+  const captchaToken = bodyCaptchaToken(body.captchaToken);
   const { data, error } = await auth.auth.signInWithPassword({
     email,
     password: body.password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   });
 
   if (error || !data.session) {
+    // CAPTCHA проверяется до пароля — неудачей входа не считается
+    if (isCaptchaFailure(error))
+      return fail(400, CAPTCHA_ERROR, "captcha_failed");
     // Supabase Auth отвечает так только при верном пароле — email не раскрыт
     if (error?.code === "email_not_confirmed")
       return fail(
@@ -135,7 +151,11 @@ export async function POST(request: Request) {
       );
     if (error && error.status && error.status >= 500) {
       logError("auth/login", { code: error.code, status: error.status });
-      return fail(503, "Вход временно недоступен — попробуйте позже", "unavailable");
+      return fail(
+        503,
+        "Вход временно недоступен — попробуйте позже",
+        "unavailable",
+      );
     }
     await record(false);
     return fail(400, INVALID, "invalid_credentials");

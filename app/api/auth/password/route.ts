@@ -1,6 +1,11 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { passwordError } from "@/lib/auth/password";
+import {
+  bodyCaptchaToken,
+  CAPTCHA_ERROR,
+  isCaptchaFailure,
+} from "@/lib/auth/turnstile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSupabaseEnv } from "@/lib/supabase/env";
 import { logError } from "@/lib/supabase/errors";
@@ -12,12 +17,14 @@ const fail = (status: number, error: string) =>
   NextResponse.json({ error }, { status });
 
 /**
- * POST { currentPassword, password } — смена пароля вошедшего (настройки и
+ * POST { currentPassword, password, captchaToken? } — смена пароля вошедшего (настройки и
  * первый вход по временному паролю). Текущий пароль проверяется отдельным
  * входом (сессия браузера не меняется), новый — по passwordError() (не короче
  * 8 символов, не равен email) и не равен текущему; меняет его Supabase Auth
  * под сессией пользователя. Только после этого сервер (секретный ключ)
  * снимает profiles.must_change_password — клиентского RPC для этого нет.
+ * Проверочный вход — тоже signInWithPassword, поэтому при включённой CAPTCHA
+ * ему нужен токен Turnstile (captchaToken из тела, проверяет Supabase).
  */
 export async function POST(request: Request) {
   const auth = await requireSession(request);
@@ -26,6 +33,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     currentPassword?: unknown;
     password?: unknown;
+    captchaToken?: unknown;
   } | null;
   if (
     typeof body?.currentPassword !== "string" ||
@@ -51,10 +59,15 @@ export async function POST(request: Request) {
       detectSessionInUrl: false,
     },
   });
+  const captchaToken = bodyCaptchaToken(body.captchaToken);
   const check = await probe.auth.signInWithPassword({
     email: auth.email,
     password: currentPassword,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   });
+  if (isCaptchaFailure(check.error)) return fail(400, CAPTCHA_ERROR);
+  if (check.error?.status === 429)
+    return fail(429, "Слишком много попыток — попробуйте позже");
   if (check.error || !check.data.session)
     return fail(400, "Текущий пароль неверный");
   // Проверочная сессия больше не нужна
@@ -83,7 +96,10 @@ export async function POST(request: Request) {
     .eq("must_change_password", true);
   if (flagError) {
     logError("auth/password: flag", flagError);
-    return fail(502, "Пароль сохранён, но не удалось продолжить — обновите страницу");
+    return fail(
+      502,
+      "Пароль сохранён, но не удалось продолжить — обновите страницу",
+    );
   }
   return NextResponse.json({ ok: true });
 }

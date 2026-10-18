@@ -37,6 +37,12 @@ import { fetchAppStatus } from "@/components/app-status";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import type { LoginResponse } from "@/lib/auth/login";
 import {
+  CAPTCHA_ERROR,
+  captchaToken,
+  isCaptchaFailure,
+  preloadTurnstile,
+} from "@/lib/auth/turnstile";
+import {
   CHANGE_PASSWORD_PATH,
   MAINTENANCE_PATH,
   MFA_PATH,
@@ -260,6 +266,11 @@ export function AuthCard() {
     return () => timers.forEach(clearTimeout);
   }, []);
 
+  // Turnstile (если задан ключ) — заранее, чтобы «Войти» не ждало загрузки
+  useEffect(() => {
+    if (isSupabaseConfigured) preloadTurnstile();
+  }, []);
+
   // Уже вошли — в свой кабинет. Обычно это делает proxy, а здесь — для
   // страницы из кеша роутера (например, «Назад» после входа).
   useEffect(() => {
@@ -324,13 +335,28 @@ export function AuthCard() {
       toast.error(title, { description });
     };
 
+    // Невидимая CAPTCHA (без ключа сайта — undefined): токен одноразовый,
+    // поэтому берём свежий на каждую попытку
+    let captcha: string | undefined;
+    try {
+      captcha = await captchaToken("login");
+    } catch {
+      setSubmitting(false);
+      toast.error("Не удалось войти", { description: CAPTCHA_ERROR });
+      return;
+    }
+
     // Пароль проверяет сервер (лимит попыток по IP и email), сессию ставим здесь
     let result: LoginResponse | null = null;
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password: values.password }),
+        body: JSON.stringify({
+          email,
+          password: values.password,
+          captchaToken: captcha,
+        }),
       });
       result = (await res.json().catch(() => null)) as LoginResponse | null;
     } catch {
@@ -470,16 +496,26 @@ export function AuthCard() {
     }
     if (remote) {
       setResetting(true);
+      let captcha: string | undefined;
+      try {
+        captcha = await captchaToken("reset");
+      } catch {
+        setResetting(false);
+        toast.error("Письмо не отправлено", { description: CAPTCHA_ERROR });
+        return;
+      }
       const { error } = await createClient().auth.resetPasswordForEmail(email, {
         redirectTo: `${SITE_URL}/auth/accept`,
+        captchaToken: captcha,
       });
       setResetting(false);
       // Ответ не должен раскрывать, есть ли такой email: подробности — нет
       if (error) {
         toast.error("Письмо не отправлено", {
-          description:
-            error.status === 429 ||
-            /rate limit|security purposes/i.test(error.message)
+          description: isCaptchaFailure(error)
+            ? CAPTCHA_ERROR
+            : error.status === 429 ||
+                /rate limit|security purposes/i.test(error.message)
               ? "Слишком часто — попробуйте через минуту"
               : "Попробуйте позже",
         });

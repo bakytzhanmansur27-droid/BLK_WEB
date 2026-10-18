@@ -22,6 +22,7 @@ import { assertLooksLikeStaging } from "../load/prepare";
 import {
   E2E_EMAIL,
   E2E_INSTITUTION as INST,
+  TURNSTILE_DUMMY_TOKEN,
   e2eTarget,
   readAccounts,
   writeAccounts,
@@ -235,7 +236,11 @@ async function ensureTotp(
   });
   await must(
     "вход админа для 2FA",
-    user.auth.signInWithPassword({ email, password }),
+    user.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken: TURNSTILE_DUMMY_TOKEN },
+    }),
   );
   const enrolled = await must(
     "2FA enroll",

@@ -21,6 +21,11 @@ const acc = state("accounts.json");
 if (!acc) throw new Error("Нет .state/accounts.json");
 const LOGINS = Number(__ENV.LOGINS || 10);
 const TOKENS = Number(__ENV.TOKENS || 20);
+/**
+ * Токен Turnstile: фиктивный тестовый (его принимает тестовый секрет на
+ * staging; без CAPTCHA Supabase его не смотрит). Свой — CAPTCHA_TOKEN.
+ */
+const CAPTCHA = __ENV.CAPTCHA_TOKEN || "XXXX.DUMMY.TOKEN.XXXX";
 
 const loginMs = new Trend("auth_login_ms", true);
 const tokenMs = new Trend("auth_token_ms", true);
@@ -64,6 +69,7 @@ export default function auth() {
       const r = site("/api/auth/login", {
         email: people[i].email,
         password: acc.password,
+        captchaToken: CAPTCHA,
       });
       loginMs.add(Date.now() - t);
       note("login_ok", i + 1, r);
@@ -74,6 +80,7 @@ export default function auth() {
       const r = site("/api/auth/login", {
         email: victim.email,
         password: `wrong-${i}-password`,
+        captchaToken: CAPTCHA,
       });
       note("login_wrong", i, r);
     }
@@ -82,7 +89,11 @@ export default function auth() {
     const t = Date.now();
     const r = http.post(
       `${SUPABASE}/auth/v1/token?grant_type=password`,
-      JSON.stringify({ email: people[i].email, password: acc.password }),
+      JSON.stringify({
+        email: people[i].email,
+        password: acc.password,
+        gotrue_meta_security: { captcha_token: CAPTCHA },
+      }),
       {
         headers: { apikey: ANON, "Content-Type": "application/json" },
         tags: { name: "auth:token", kind: "supabase" },

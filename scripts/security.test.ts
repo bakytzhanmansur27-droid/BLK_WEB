@@ -2,7 +2,8 @@
  * Безопасность без сети и браузера: редиректы, пароли, лимиты ИИ (маршрут
  * Blink с подменённой базой и Gemini), логи без личных данных, push на
  * экране блокировки, журнал входов, порядок теста, таймаут неактивности,
- * типы и размеры файлов, XSS в компонентах и печатном отчёте.
+ * типы и размеры файлов, XSS в компонентах и печатном отчёте, CSP и
+ * Turnstile без ключа и с ключом.
  *
  *   npm test
  */
@@ -17,7 +18,9 @@ import { deviceLabel } from "../lib/auth/device";
 import { IDLE_LIMIT_MS, idleState } from "../lib/auth/idle";
 import { MAX_PASSWORD, passwordError } from "../lib/auth/password";
 import { FILE_MAX_MB, FILE_TYPES, storageContentType } from "../lib/data/files";
+import { bodyCaptchaToken, isCaptchaFailure } from "../lib/auth/turnstile";
 import { lockScreenText } from "../lib/push/shared";
+import { contentSecurityPolicy } from "../lib/security/csp";
 import { logError, redact } from "../lib/supabase/errors";
 import { safeNext, sameOriginPath } from "../lib/supabase/home";
 import { shuffled } from "../components/student/test-order";
@@ -786,5 +789,69 @@ describe("XSS: пользовательский текст — только те
       "app/layout.tsx",
       "components/ui/mobile-intro.tsx",
     ]);
+  });
+});
+
+describe("Turnstile: CSP и токен", () => {
+  const policy = (key: string | undefined) => {
+    const prev = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    try {
+      if (key === undefined) delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+      else process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = key;
+      const csp = contentSecurityPolicy({
+        nonce: "n",
+        dev: false,
+        https: true,
+      });
+      return new Map(
+        csp.split(";").map((d) => {
+          const [name, ...values] = d.trim().split(/\s+/);
+          return [name, values] as const;
+        }),
+      );
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+      else process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = prev;
+    }
+  };
+
+  it("без ключа — политика прежняя: frame-src 'none', Cloudflare нет", () => {
+    for (const key of [undefined, "", "  "]) {
+      const csp = policy(key);
+      assert.deepEqual(csp.get("frame-src"), ["'none'"]);
+      assert.ok(
+        ![...csp.values()].flat().some((v) => v.includes("cloudflare")),
+      );
+    }
+  });
+
+  it("с ключом — challenges.cloudflare.com в script-src и frame-src, и только там", () => {
+    const csp = policy("1x00000000000000000000BB");
+    const cf = "https://challenges.cloudflare.com";
+    assert.deepEqual(csp.get("frame-src"), [cf]);
+    const script = csp.get("script-src")!;
+    assert.ok(script.includes(cf) && script.includes("'strict-dynamic'"));
+    for (const [name, values] of csp)
+      if (name !== "script-src" && name !== "frame-src")
+        assert.ok(!values.includes(cf), name);
+    assert.deepEqual(csp.get("frame-ancestors"), ["'none'"]);
+  });
+
+  it("captchaToken из тела: только непустая строка до 2048 символов", () => {
+    assert.equal(
+      bodyCaptchaToken("XXXX.DUMMY.TOKEN.XXXX"),
+      "XXXX.DUMMY.TOKEN.XXXX",
+    );
+    for (const bad of [undefined, null, "", 42, { t: 1 }, "x".repeat(2049)])
+      assert.equal(bodyCaptchaToken(bad), undefined);
+  });
+
+  it("ошибка Supabase «CAPTCHA не пройдена» узнаётся по коду и тексту", () => {
+    assert.ok(isCaptchaFailure({ code: "captcha_failed" }));
+    assert.ok(
+      isCaptchaFailure({ message: "captcha protection: request disallowed" }),
+    );
+    assert.ok(!isCaptchaFailure({ code: "invalid_credentials" }));
+    assert.ok(!isCaptchaFailure(null));
   });
 });

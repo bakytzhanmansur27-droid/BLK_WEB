@@ -291,8 +291,15 @@ function fakeClient(client: Call["client"]) {
               : null,
         });
       },
-      signInWithPassword: async (args: { email: string; password: string }) => {
-        auth("signInWithPassword", { email: args.email });
+      signInWithPassword: async (args: {
+        email: string;
+        password: string;
+        options?: { captchaToken?: string };
+      }) => {
+        auth("signInWithPassword", {
+          email: args.email,
+          captchaToken: args.options?.captchaToken,
+        });
         return signIn(args.email, args.password);
       },
       updateUser: async (args: unknown) => (

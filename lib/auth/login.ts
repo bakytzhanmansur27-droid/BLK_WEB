@@ -3,6 +3,8 @@ export type LoginErrorCode =
   | "invalid_credentials"
   | "email_not_confirmed"
   | "rate_limited"
+  /** Supabase не принял токен Turnstile (нет, истёк, уже использован) */
+  | "captcha_failed"
   | "unavailable"
   | "invalid";
 

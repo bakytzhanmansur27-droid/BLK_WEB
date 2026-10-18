@@ -4,7 +4,8 @@
  *
  * Окружение — явно, главнее .env.local: Supabase — staging (после сверки с
  * продакшеном, config.ts), GEMINI_API_KEY — фиктивный, GEMINI_BASE_URL —
- * мок (lib/ai/server.ts принимает только loopback), push и Sentry выключены.
+ * мок (lib/ai/server.ts принимает только loopback), push и Sentry выключены,
+ * Turnstile — тестовый ключ, который всегда проходит (config.ts).
  * После старта адрес Supabase сверяется с CSP (connect-src).
  *
  *   E2E_SKIP_BUILD=1 — без сборки (уже собрано этой командой)
@@ -17,6 +18,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { connectHosts, nextBuild, nextStart } from "../support/next-server";
 import {
   E2E_PORT,
+  E2E_TURNSTILE_SITE_KEY,
   MOCK_BLINK_ANSWER,
   MOCK_GEMINI_BASE,
   MOCK_GEMINI_PORT,
@@ -87,6 +89,7 @@ async function main() {
     CRON_SECRET: "",
     NEXT_PUBLIC_SENTRY_DSN: "",
     SENTRY_AUTH_TOKEN: "",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: E2E_TURNSTILE_SITE_KEY,
   };
   await startGeminiMock();
   if (!process.env.E2E_SKIP_BUILD) nextBuild(env);

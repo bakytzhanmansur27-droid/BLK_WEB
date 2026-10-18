@@ -35,12 +35,14 @@ const arg = (name: string) => {
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Фиктивный токен Turnstile: его принимает тестовый секрет на staging. */
+const CAPTCHA_TOKEN = process.env.CAPTCHA_TOKEN || "XXXX.DUMMY.TOKEN.XXXX";
 
 /** /auth/v1/token: 429 — подождать и повторить (лимит на IP). */
 async function token(
   t: Target,
   grant: "password" | "refresh_token",
-  body: Record<string, string>,
+  body: Record<string, unknown>,
 ) {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(
@@ -143,6 +145,8 @@ async function main() {
                     : await token(t, "password", {
                         email: a.email,
                         password: acc.password,
+                        // CAPTCHA staging с тестовым секретом Turnstile
+                        gotrue_meta_security: { captcha_token: CAPTCHA_TOKEN },
                       })),
                 };
           done.push(fresh as LoadSession);

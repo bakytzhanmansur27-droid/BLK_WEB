@@ -27,6 +27,18 @@ export const MOCK_GEMINI_BASE = `http://127.0.0.1:${MOCK_GEMINI_PORT}`;
 export const MOCK_BLINK_ANSWER =
   "Начни с лабораторной: повтори сортировку слиянием и разбери пример на бумаге.";
 
+/**
+ * Cloudflare Turnstile в E2E: тестовый невидимый ключ сайта (всегда проходит)
+ * выдаёт фиктивный токен. Его принимает только тестовый секрет
+ * 1x0000000000000000000000000000000AA — так staging может держать CAPTCHA
+ * включённой. Без CAPTCHA на staging Supabase токен просто игнорирует.
+ * Свой ключ — E2E_TURNSTILE_SITE_KEY (пусто — сборка без Turnstile).
+ */
+export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000BB";
+export const TURNSTILE_DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+export const E2E_TURNSTILE_SITE_KEY =
+  process.env.E2E_TURNSTILE_SITE_KEY ?? TURNSTILE_TEST_SITE_KEY;
+
 export const E2E_INSTITUTION = "e2e00000-0000-4000-8000-000000000001";
 export const E2E_DOMAIN = "example.com";
 

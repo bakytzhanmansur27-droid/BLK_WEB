@@ -30,6 +30,8 @@ const FAKE_ENV = {
   PUSH_DISPATCH_SECRET: "push-dispatch-headers-test-0123456789",
   CRON_SECRET: "push-dispatch-headers-test-0123456789",
   NEXT_PUBLIC_SENTRY_DSN: SENTRY_DSN,
+  // Тестовый ключ Turnstile: в CSP — challenges.cloudflare.com
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
   // Без токена source maps не создаются и не загружаются
   SENTRY_AUTH_TOKEN: "",
   NEXT_TELEMETRY_DISABLED: "1",
@@ -137,6 +139,11 @@ for (const path of ["/", "/login"]) {
       );
       assert.ok(!header("content-security-policy").includes("unsafe-eval"));
       assert.deepEqual(csp.get("frame-ancestors"), ["'none'"]);
+      // Turnstile: iframe и api.js — только challenges.cloudflare.com
+      assert.deepEqual(csp.get("frame-src"), [
+        "https://challenges.cloudflare.com",
+      ]);
+      assert.ok(script.includes("https://challenges.cloudflare.com"));
       assert.deepEqual(csp.get("object-src"), ["'none'"]);
       assert.deepEqual(csp.get("base-uri"), ["'self'"]);
       const connect = csp.get("connect-src") ?? [];

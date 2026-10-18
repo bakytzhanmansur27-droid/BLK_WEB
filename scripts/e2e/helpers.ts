@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   E2E_EMAIL,
   MOCK_GEMINI_BASE,
+  TURNSTILE_DUMMY_TOKEN,
   e2eTarget,
   readAccounts,
   writeAccounts,
@@ -96,6 +97,7 @@ export async function teacherClient(): Promise<SupabaseClient> {
   const { error } = await client.auth.signInWithPassword({
     email: E2E_EMAIL.teacher,
     password: accounts().password,
+    options: { captchaToken: TURNSTILE_DUMMY_TOKEN },
   });
   if (error) throw new Error(`вход преподавателя: ${error.message}`);
   return client;
