@@ -42,6 +42,49 @@ export function roleHome(role: Role, phone: boolean) {
   return (phone && MOBILE_HOME[role]) || ROLE_HOME[role];
 }
 
+/** Кабинет аккаунта: разработчику — /dev, остальным — roleHome. */
+export function accountHome(role: AccountRole, phone: boolean) {
+  return role === "developer" ? DEVELOPER_HOME : roleHome(role, phone);
+}
+
+/** Разделы админки (группа app/(dashboard)), кроме «/». */
+const ADMIN_SECTIONS = [
+  "/analytics",
+  "/students",
+  "/teachers",
+  "/groups",
+  "/rooms",
+  "/curriculum",
+  "/schedule",
+  "/notifications",
+  "/institution",
+  "/settings",
+];
+
+/** Путь — сам раздел или страница внутри него. */
+const within = (pathname: string, section: string) =>
+  pathname === section || pathname.startsWith(`${section}/`);
+
+/**
+ * Чей это раздел: страница, которую без входа не показываем, а вошедшего
+ * с другой ролью уводим в свой кабинет (proxy, RoleGate). null — общая
+ * страница (вход, /auth/*, заглушки, API, манифесты) или /dev (своя проверка).
+ */
+export function sectionRole(pathname: string): Role | null {
+  if (pathname.endsWith(".webmanifest")) return null;
+  if (pathname === "/" || ADMIN_SECTIONS.some((s) => within(pathname, s)))
+    return "admin";
+  if (within(pathname, "/teacher") || within(pathname, TEACHER_MOBILE_HOME))
+    return "teacher";
+  if (
+    within(pathname, "/student") ||
+    within(pathname, STUDENT_MOBILE_HOME) ||
+    pathname === "/m/attend"
+  )
+    return "student";
+  return null;
+}
+
 /**
  * Кабинет вошедшего пользователя по роли из profiles; null — сессии нет.
  * Работает и с серверным (proxy), и с браузерным клиентом. phone — вход с
@@ -54,14 +97,21 @@ export async function signedInHome(
   const { data } = await supabase.auth.getClaims();
   const uid = data?.claims.sub;
   if (!uid) return null;
-  const { data: profile } = await supabase
+  return accountHome((await accountRole(supabase, uid)) ?? "student", phone);
+}
+
+/** Роль аккаунта из profiles; null — профиль не прочитался (нет сессии, сбой, 2FA). */
+export async function accountRole(
+  supabase: SupabaseClient,
+  uid: string,
+): Promise<AccountRole | null> {
+  const { data: profile, error } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", uid)
     .maybeSingle();
-  const role = profile?.role as AccountRole | undefined;
-  if (role === "developer") return DEVELOPER_HOME;
-  return roleHome(role ?? "student", phone);
+  if (error) return null;
+  return (profile?.role as AccountRole | undefined) ?? null;
 }
 
 /** Управляющие и пробельные символы и «\»: URL вырезает таб/LF/CR («/\t/evil.com» → «//evil.com»). */

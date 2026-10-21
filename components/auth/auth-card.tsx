@@ -56,6 +56,7 @@ import {
   roleHome,
   safeNext,
   signedInHome,
+  type Role,
 } from "@/lib/supabase/home";
 import { WelcomeSplash } from "./welcome-splash";
 
@@ -95,8 +96,6 @@ function teacherWelcome(db: Database, ids: SessionIds) {
   }`;
 }
 
-type Role = "student" | "teacher" | "admin";
-
 type FormValues = {
   identifier: string;
   password: string;
@@ -104,41 +103,42 @@ type FormValues = {
 
 type Errors = Partial<Record<keyof FormValues, string>>;
 
-const roles: {
-  id: Role;
-  label: string;
-  icon: LucideIcon;
-  identifierLabel: string;
-  placeholder: string;
-  /** Текст приветствия — считается по расписанию в момент входа. */
-  welcome: (db: Database, ids: SessionIds) => string;
-}[] = [
+/** Приветствие после входа — по фактической роли аккаунта (не выбирается в форме). */
+const ROLE_META: Record<
+  Role,
   {
-    id: "student",
-    label: "Студент",
-    icon: GraduationCap,
-    identifierLabel: "Email или ИИН",
-    placeholder: "student@blk.edu или 040512345678",
-    welcome: studentWelcome,
-  },
-  {
-    id: "teacher",
+    label: string;
+    icon: LucideIcon;
+    /** Текст приветствия — считается по расписанию в момент входа. */
+    welcome: (db: Database, ids: SessionIds) => string;
+  }
+> = {
+  student: { label: "Студент", icon: GraduationCap, welcome: studentWelcome },
+  teacher: {
     label: "Преподаватель",
     icon: Presentation,
-    identifierLabel: "Email или логин",
-    placeholder: "teacher@blk.edu",
     welcome: teacherWelcome,
   },
-  {
-    id: "admin",
+  admin: {
     label: "Админ",
     icon: ShieldCheck,
-    identifierLabel: "Логин или email",
-    placeholder: "admin",
     welcome: () =>
       "Успешный вход в панель управления Blvck.App. Все системы работают штатно.",
   },
-];
+};
+
+/**
+ * Демо (без Supabase): кабинет — по введённым данным, как роль аккаунта в
+ * базе: ИИН или email студента из демо-данных — студент, email
+ * преподавателя — преподаватель, остальное — админ.
+ */
+function demoRole(db: Database, identifier: string): Role {
+  const v = identifier.trim().toLowerCase();
+  if (/^\d{12}$/.test(v)) return "student";
+  if (db.students.some((s) => s.email.toLowerCase() === v)) return "student";
+  if (db.teachers.some((t) => t.email.toLowerCase() === v)) return "teacher";
+  return "admin";
+}
 
 /** Сколько показываем приветствие перед переходом в панель. */
 const SPLASH_MS = 2500;
@@ -157,16 +157,13 @@ function identifierIcon(value: string): LucideIcon {
   return AtSign;
 }
 
-function validateIdentifier(value: string, role: Role): string | undefined {
+function validateIdentifier(value: string): string | undefined {
   const v = value.trim();
   if (!v) return "Заполните поле";
-  if (/^\d+$/.test(v)) {
-    if (role !== "student") return "Вход по ИИН доступен только студентам";
+  if (/^\d+$/.test(v))
     return v.length === 12 ? undefined : "ИИН должен содержать 12 цифр";
-  }
   if (v.includes("@"))
     return EMAIL_RE.test(v) ? undefined : "Некорректный email";
-  if (role === "student") return "Введите email или ИИН (12 цифр)";
   return LOGIN_RE.test(v)
     ? undefined
     : "Логин: от 3 символов, латиница и цифры";
@@ -244,7 +241,6 @@ function returnTo() {
 
 export function AuthCard() {
   const router = useRouter();
-  const [role, setRole] = useState<Role>("admin");
   const [values, setValues] = useState<FormValues>(emptyForm);
   const [errors, setErrors] = useState<Errors>({});
   const [showPassword, setShowPassword] = useState(false);
@@ -285,7 +281,6 @@ export function AuthCard() {
     };
   }, [router]);
 
-  const roleMeta = roles.find((r) => r.id === role)!;
   /** С Supabase вход настоящий (email + пароль), без него — демо. */
   const remote = isSupabaseConfigured;
   const IdentifierIcon = identifierIcon(values.identifier.trim());
@@ -295,14 +290,9 @@ export function AuthCard() {
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   }
 
-  function switchRole(next: Role) {
-    setRole(next);
-    setErrors((prev) => ({ ...prev, identifier: undefined }));
-  }
-
   function validate(): Errors {
     const next: Errors = {};
-    const idError = validateIdentifier(values.identifier, role);
+    const idError = validateIdentifier(values.identifier);
     if (idError) next.identifier = idError;
 
     if (!values.password) next.password = "Введите пароль";
@@ -310,8 +300,7 @@ export function AuthCard() {
   }
 
   function showWelcome(as: Role, snapshot: Database, ids: SessionIds) {
-    const meta = roles.find((r) => r.id === as)!;
-    setSplash({ role: as, message: meta.welcome(snapshot, ids) });
+    setSplash({ role: as, message: ROLE_META[as].welcome(snapshot, ids) });
     timersRef.current.push(
       setTimeout(
         () => router.push(returnTo() ?? roleHome(as, isPhone())),
@@ -427,6 +416,7 @@ export function AuthCard() {
           .eq("profile_id", uid)
           .maybeSingle(),
       ]);
+    // Кабинет — по роли аккаунта в базе (в форме роль не выбирается)
     const actual = (profile?.role ?? "student") as Role;
     const ids: SessionIds = {
       teacherId: teacher?.id ?? null,
@@ -443,11 +433,6 @@ export function AuthCard() {
         "Email должен совпадать с указанным в карточке студента",
       );
 
-    // Кабинет выбираем по фактической роли, а не по вкладке формы
-    if (actual !== role)
-      toast(
-        `Вы вошли как ${roles.find((r) => r.id === actual)!.label.toLowerCase()}`,
-      );
     try {
       await api.reload();
     } catch {
@@ -477,7 +462,10 @@ export function AuthCard() {
     setSubmitting(true);
     // Демо: имитация запроса к API авторизации → приветствие → переход в панель
     timersRef.current.push(
-      setTimeout(() => showWelcome(role, db, DEMO_IDS), 700),
+      setTimeout(
+        () => showWelcome(demoRole(db, values.identifier), db, DEMO_IDS),
+        700,
+      ),
     );
   }
 
@@ -521,49 +509,19 @@ export function AuthCard() {
           </p>
         </div>
 
-        {/* Role selector */}
-        <div className="mt-5">
-          <span className="text-xs font-medium text-[#c9c9cf]">Роль</span>
-          <div
-            role="radiogroup"
-            aria-label="Роль"
-            className="mt-1.5 grid grid-cols-3 gap-1.5"
-          >
-            {roles.map(({ id, label, icon: Icon }) => {
-              const active = role === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => switchRole(id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-colors ${
-                    active
-                      ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                      : "border-zinc-800/60 text-blk-muted hover:border-zinc-700 hover:text-blk-text"
-                  }`}
-                >
-                  <Icon className="size-3.5 shrink-0" />
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
+        {/* Одна форма для всех: кабинет выбирается по роли аккаунта после входа */}
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-5 flex flex-col gap-4"
+          className="mt-6 flex flex-col gap-4"
         >
           <InputField
-            label={roleMeta.identifierLabel}
+            label="Логин или email"
             icon={IdentifierIcon}
             error={errors.identifier}
             value={values.identifier}
             onChange={(e) => update("identifier", e.target.value)}
-            placeholder={roleMeta.placeholder}
+            placeholder="Логин или email"
             // name/id + autocomplete — iOS/Android предлагают сохранённый пароль
             id="username"
             name="username"
@@ -638,18 +596,19 @@ export function AuthCard() {
           свой email.
         </p>
 
-        <p className="mt-4 rounded-lg border border-dashed border-zinc-800/80 px-3 py-2 text-center text-[11px] text-[#6b6b74]">
-          {remote
-            ? "Вход через Supabase: email и пароль учётной записи"
-            : "Демо-режим: подойдут любые корректные данные"}
-        </p>
+        {!remote && (
+          <p className="mt-4 rounded-lg border border-dashed border-zinc-800/80 px-3 py-2 text-center text-[11px] text-[#6b6b74]">
+            Демо-режим: email студента или преподавателя из демо-данных откроет
+            его кабинет, другой логин — панель администратора
+          </p>
+        )}
       </div>
 
       {/* Вне карточки: её backdrop-blur стал бы containing block для fixed-оверлея */}
       {splash && (
         <WelcomeSplash
-          roleLabel={roles.find((r) => r.id === splash.role)!.label}
-          icon={roles.find((r) => r.id === splash.role)!.icon}
+          roleLabel={ROLE_META[splash.role].label}
+          icon={ROLE_META[splash.role].icon}
           message={splash.message}
           durationMs={SPLASH_MS}
         />

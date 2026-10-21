@@ -19,11 +19,7 @@ const TURNSTILE = "https://challenges.cloudflare.com";
 
 async function fillStudentForm(page: Page) {
   await page.goto("/login");
-  await page
-    .getByRole("radiogroup", { name: "Роль" })
-    .getByRole("radio", { name: "Студент" })
-    .click();
-  await page.getByLabel("Email или ИИН").fill(E2E_EMAIL.student);
+  await page.getByLabel("Логин или email").fill(E2E_EMAIL.student);
   await page.getByLabel("Пароль", { exact: true }).fill(accounts().password);
 }
 

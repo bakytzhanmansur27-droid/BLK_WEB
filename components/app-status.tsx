@@ -34,9 +34,17 @@ const AppStatusContext = createContext<AppStatus | null>(null);
 /** app_status() вошедшего; null — демо, не вошёл или ещё не загружено. */
 export const useAppStatus = () => useContext(AppStatusContext);
 
-/** app_status() из браузера; null — нет сессии или база недоступна. */
+/**
+ * app_status() из браузера; null — нет сессии или база недоступна. Без
+ * сессии запрос не отправляем: anon функцию вызвать не может (401), а
+ * режим обслуживания невошедшим не нужен — вход открыт и в нём.
+ */
 export async function fetchAppStatus(): Promise<AppStatus | null> {
-  const { data, error } = await createClient().rpc("app_status");
+  const supabase = createClient();
+  // getSession() читает сохранённую сессию, без запроса к серверу
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return null;
+  const { data, error } = await supabase.rpc("app_status");
   return error ? null : ((data as AppStatus | null) ?? null);
 }
 

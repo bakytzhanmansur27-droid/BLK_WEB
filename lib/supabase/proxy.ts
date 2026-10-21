@@ -14,18 +14,23 @@ import {
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import {
+  accountHome,
+  accountRole,
   DEVELOPER_HOME,
   isPhoneUserAgent,
   loginHref,
   safeNext,
-  signedInHome,
+  sectionRole,
+  type AccountRole,
 } from "./home";
 
 /**
  * Обновляет сессию Supabase на каждом запросе (вызывается из proxy.ts).
- * Вошедший пользователь на /login уходит в свой кабинет (или на ?next=),
- * невошедший на /m/attend — на вход с возвратом. Доступ к разделам
- * проверяет RoleGate на клиенте (и RLS в базе).
+ * Вошедший пользователь на /login уходит в свой кабинет (или на ?next=).
+ * Невошедший на странице раздела (sectionRole: админка, кабинеты, /m/*, /dev)
+ * — сразу на вход с возвратом, без рендера оболочки; вошедший в чужой раздел
+ * — в свой кабинет по роли из profiles. На клиенте то же делает RoleGate
+ * (сессия кончилась в открытой вкладке), данные закрывает RLS.
  *
  * Режим обслуживания (app_status()): вошедшим, кроме разработчика, вместо
  * страницы — /maintenance (адрес не меняется), /api/* — 503. Вход остаётся
@@ -102,6 +107,8 @@ export async function updateSession(
   }
 
   const uid = data?.claims.sub;
+  const phone = isPhoneUserAgent(request.headers.get("user-agent"));
+  const section = sectionRole(pathname);
   /** app_status() вошедшего (null — не вошёл или база не ответила) */
   let status: AppStatus | null = null;
   if (uid) {
@@ -171,18 +178,29 @@ export async function updateSession(
         return withCookies(
           NextResponse.json({ error: "Нет доступа" }, { status: 403 }),
         );
-      const home = await signedInHome(
-        supabase,
-        isPhoneUserAgent(request.headers.get("user-agent")),
-      );
+      const role = await cachedRole(supabase, uid);
       return withCookies(
-        NextResponse.redirect(new URL(home ?? "/login", request.url)),
+        NextResponse.redirect(
+          new URL(accountHome(role ?? "student", phone), request.url),
+        ),
       );
     }
-  } else if (isDevPath(pathname) && !pathname.startsWith("/api/")) {
-    return withCookies(
-      NextResponse.redirect(new URL(loginHref(pathname), request.url)),
-    );
+    // Чужой раздел (студент открыл админку по ссылке и т. п.) — в свой кабинет.
+    // Роль не прочиталась — пропускаем: RoleGate покажет ошибку или «Нет доступа»
+    if (section && status?.mfa_ok) {
+      const role = await cachedRole(supabase, uid);
+      if (role && role !== section)
+        return withCookies(
+          NextResponse.redirect(new URL(accountHome(role, phone), request.url)),
+        );
+    }
+  } else if (
+    !pathname.startsWith("/api/") &&
+    (isDevPath(pathname) || section)
+  ) {
+    // Без входа — сразу на /login: оболочку раздела (сайдбар админки) не рендерим
+    const target = pathname === "/" ? "/login" : loginHref(pathname + search);
+    return withCookies(NextResponse.redirect(new URL(target, request.url)));
   }
 
   // Вошёл паролем, но без кода 2FA — на /auth/mfa (кабинет по роли база
@@ -194,15 +212,12 @@ export async function updateSession(
     return withCookies(NextResponse.redirect(target));
   }
 
-  if (pathname === "/login") {
-    const home = await signedInHome(
-      supabase,
-      isPhoneUserAgent(request.headers.get("user-agent")),
-    );
-    if (home) {
-      const target = safeNext(searchParams.get("next")) ?? home;
-      return withCookies(NextResponse.redirect(new URL(target, request.url)));
-    }
+  if (pathname === "/login" && uid) {
+    const role = await cachedRole(supabase, uid);
+    const target =
+      safeNext(searchParams.get("next")) ??
+      accountHome(role ?? "student", phone);
+    return withCookies(NextResponse.redirect(new URL(target, request.url)));
   }
 
   if (data?.claims.sub && !refreshed)
@@ -239,6 +254,23 @@ async function appStatus(
   if (statusCache.size >= STATUS_CACHE_MAX) statusCache.clear();
   statusCache.set(cacheKey, { at: now, status });
   return status;
+}
+
+/** Роль из profiles — тоже на STATUS_TTL_MS (меняется редко). */
+const roleCache = new Map<string, { at: number; role: AccountRole }>();
+
+async function cachedRole(
+  supabase: SupabaseClient,
+  uid: string,
+): Promise<AccountRole | null> {
+  const now = Date.now();
+  const hit = roleCache.get(uid);
+  if (hit && now - hit.at < STATUS_TTL_MS) return hit.role;
+  const role = await accountRole(supabase, uid);
+  if (roleCache.size >= STATUS_CACHE_MAX) roleCache.clear();
+  // Сбой не кешируем — следующий запрос спросит снова
+  if (role) roleCache.set(uid, { at: now, role });
+  return role;
 }
 
 /** Куки сессии @supabase/ssr: sb-<проект>-auth-token и его части .0, .1… */

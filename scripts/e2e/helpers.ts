@@ -49,30 +49,14 @@ export async function freshTotp(): Promise<string> {
 }
 
 /**
- * Вход через форму /login: роль → email → пароль → (2FA у админа) → свой
+ * Вход через форму /login: email → пароль → (2FA у админа) → свой
  * кабинет. Возвращает, когда открылся кабинет.
  */
 export async function login(page: Page, role: E2ERole) {
   const a = accounts();
   await page.goto("/login");
-  const roleLabel = {
-    admin: "Админ",
-    teacher: "Преподаватель",
-    student: "Студент",
-  }[role];
-  await page
-    .getByRole("radiogroup", { name: "Роль" })
-    .getByRole("radio", { name: roleLabel })
-    .click();
-  await page
-    .getByLabel(
-      role === "student"
-        ? "Email или ИИН"
-        : role === "teacher"
-          ? "Email или логин"
-          : "Логин или email",
-    )
-    .fill(E2E_EMAIL[role]);
+  // Одна форма для всех ролей: кабинет выбирает база по аккаунту
+  await page.getByLabel("Логин или email").fill(E2E_EMAIL[role]);
   await page.getByLabel("Пароль", { exact: true }).fill(a.password);
   await page.getByRole("button", { name: "Войти в систему" }).click();
   if (role === "admin") {

@@ -2,45 +2,38 @@
 
 import {
   CloudOff,
-  LockKeyhole,
-  LogIn,
   LogOut,
   RotateCcw,
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
-import type { SessionUser } from "@/lib/data/store";
+import type { DataStatus, SessionUser } from "@/lib/data/store";
 import { useDataApi, useDataStatus } from "@/lib/data/provider";
 import { useSignOut } from "@/components/ui/use-sign-out";
-import { loginHref } from "@/lib/supabase/home";
+import {
+  accountHome,
+  isPhoneUserAgent,
+  loginHref,
+} from "@/lib/supabase/home";
 
 type Role = Exclude<SessionUser["role"], "developer">;
+
+const DENIED: Record<Role, string> = {
+  admin: "Раздел доступен только администраторам.",
+  teacher: "Кабинет доступен только преподавателям.",
+  student: "Кабинет доступен только студентам.",
+};
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = {
   admin: "администратор",
   teacher: "преподаватель",
   student: "студент",
   developer: "разработчик платформы",
-};
-
-const AREA: Record<Role, { signIn: string; denied: string }> = {
-  admin: {
-    signIn: "Войдите как администратор",
-    denied: "Раздел доступен только администраторам.",
-  },
-  teacher: {
-    signIn: "Войдите как преподаватель",
-    denied: "Кабинет доступен только преподавателям.",
-  },
-  student: {
-    signIn: "Войдите как студент",
-    denied: "Кабинет доступен только студентам.",
-  },
 };
 
 /** У пользователя есть роль и привязанная запись для этого раздела. */
@@ -52,24 +45,67 @@ function allowed(user: SessionUser | null, role: Role) {
 }
 
 /**
- * Раздел, доступный одной роли. С Supabase показывает загрузку, ошибку,
- * вход или «нет доступа»; на локальных демо-данных пропускает всех.
+ * Куда увести со страницы раздела: без сессии — на вход с возвратом, другая
+ * роль — в свой кабинет. null — остаёмся. Обычно это уже сделал proxy на
+ * сервере; здесь — для открытой вкладки, где сессия кончилась или сменилась.
+ */
+function redirectTarget(status: DataStatus, role: Role): string | null {
+  if (status.state === "signed-out")
+    return loginHref(window.location.pathname + window.location.search);
+  if (status.state !== "ready" || !status.user) return null;
+  if (status.user.role === role) return null;
+  return accountHome(status.user.role, isPhoneUserAgent(navigator.userAgent));
+}
+
+/**
+ * Раздел, доступный одной роли. С Supabase показывает загрузку или ошибку,
+ * без входа уводит на /login, вошедшего с другой ролью — в свой кабинет;
+ * роль та, но запись не привязана — «нет доступа». На локальных демо-данных
+ * пропускает всех. shell (сайдбар админки) — только своей роли.
  */
 export function RoleGate({
   role,
+  shell,
   children,
 }: {
   role: Role;
+  shell?: ReactNode;
   children: ReactNode;
 }) {
   const api = useDataApi();
   const status = useDataStatus();
-  if (api.source === "local") return children;
-  const area = AREA[role];
+  const local = api.source === "local";
+  const leaving =
+    !local &&
+    (status.state === "signed-out" ||
+      (status.state === "ready" &&
+        status.user !== null &&
+        status.user.role !== role));
+
+  useEffect(() => {
+    if (local) return;
+    const target = redirectTarget(status, role);
+    if (target) window.location.replace(target);
+  }, [local, status, role]);
+
+  if (local)
+    return (
+      <>
+        {shell}
+        {children}
+      </>
+    );
+  // Уходим на вход или в свой кабинет — оболочку раздела не показываем
+  if (leaving) return <LoadingSkeleton />;
 
   switch (status.state) {
     case "loading":
-      return <LoadingSkeleton />;
+      return (
+        <>
+          {shell}
+          <LoadingSkeleton />
+        </>
+      );
     case "error":
       return (
         <GateMessage
@@ -89,29 +125,16 @@ export function RoleGate({
         </GateMessage>
       );
     case "signed-out":
-      return (
-        <GateMessage
-          icon={LockKeyhole}
-          title={area.signIn}
-          text="Данные хранятся в Supabase и доступны только после входа."
-        >
-          <button
-            type="button"
-            onClick={() =>
-              window.location.assign(
-                loginHref(window.location.pathname + window.location.search),
-              )
-            }
-            className={primaryButtonClass}
-          >
-            <LogIn className="size-4" />
-            Войти
-          </button>
-        </GateMessage>
-      );
+      return <LoadingSkeleton />;
     case "ready": {
       const user = status.user;
-      if (allowed(user, role)) return children;
+      if (allowed(user, role))
+        return (
+          <>
+            {shell}
+            {children}
+          </>
+        );
       // Роль совпала, но запись преподавателя/студента не привязана
       const unlinked = user?.role === role;
       return (
@@ -126,7 +149,7 @@ export function RoleGate({
                 }. Email должен совпадать с указанным в базе.`
               : `${user?.email ?? "Эта учётная запись"} — ${
                   ROLE_LABEL[user?.role ?? "student"]
-                }. ${area.denied}`
+                }. ${DENIED[role]}`
           }
         >
           <SignOutButton />

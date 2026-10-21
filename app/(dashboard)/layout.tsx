@@ -6,8 +6,8 @@ import { Sidebar } from "@/components/sidebar";
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-1 bg-blk-bg text-blk-text">
-      <Sidebar />
-      <RoleGate role="admin">
+      {/* Сайдбар — только вошедшему админу: без входа proxy уже увёл на /login */}
+      <RoleGate role="admin" shell={<Sidebar />}>
         {children}
         {/* 30 минут без действий — выход (админ видит все данные учреждения) */}
         <IdleTimeout />
