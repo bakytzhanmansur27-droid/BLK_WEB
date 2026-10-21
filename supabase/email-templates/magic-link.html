@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="color-scheme" content="dark light">
+<meta name="supported-color-schemes" content="dark light">
+<title>Вход в Blvck.App</title>
+<style>
+  :root { color-scheme: dark light; supported-color-schemes: dark light; }
+  body { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+  @media (prefers-color-scheme: dark) {
+    .blk-bg { background-color: #0a0a0c !important; }
+    .blk-card { background-color: #131316 !important; }
+    .blk-button { color: #1a1014 !important; }
+  }
+  @media only screen and (max-width: 620px) {
+    .blk-outer { padding: 24px 12px !important; }
+    .blk-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    .blk-title { font-size: 22px !important; line-height: 30px !important; }
+  }
+</style>
+</head>
+<body class="blk-bg" style="margin:0;padding:0;width:100%;background-color:#0a0a0c;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0a0a0c;">Одноразовая ссылка для входа без пароля.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" class="blk-bg" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#0a0a0c" style="width:100%;background-color:#0a0a0c;">
+  <tr>
+    <td align="center" class="blk-outer" style="padding:40px 16px;">
+      <table role="presentation" width="600" border="0" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;">
+        <tr>
+          <td align="center" style="padding:0 0 24px 0;"><span style="font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;">Blvck</span><span style="display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;">&nbsp;</span><span style="font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;">App</span></td>
+        </tr>
+        <tr>
+          <td class="blk-card" bgcolor="#131316" style="background-color:#131316;border:1px solid #26262c;border-radius:20px;">
+            <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td class="blk-pad" style="padding:40px 40px 32px 40px;">
+                  <h1 class="blk-title" style="margin:0;padding:0 0 16px 0;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:24px;line-height:32px;font-weight:600;color:#f3f3f5;">Ссылка для входа</h1>
+                  <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 14px 0;font-size:16px;line-height:24px;color:#c9c9cf;">Нажмите кнопку, чтобы войти в Blvck.App как {{ .Email }} — пароль не понадобится.</p>
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:10px 0 24px 0;">
+                    <tr>
+                      <td>
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="border-collapse:separate;">
+                    <tr>
+                      <td align="center" bgcolor="#e2a8b8" style="border-radius:12px;background-color:#e2a8b8;">
+                        <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=magiclink" target="_blank" class="blk-button" style="display:inline-block;padding:14px 32px;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:16px;font-weight:600;line-height:20px;color:#1a1014;text-decoration:none;border-radius:12px;border:1px solid #e2a8b8;">Войти в Blvck.App</a>
+                      </td>
+                    </tr>
+                  </table>
+                      </td>
+                    </tr>
+                  </table>
+                  <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 20px 0;font-size:14px;line-height:22px;color:#8a8a93;">Ссылка одноразовая и действует 1 час.</p>
+                  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                    <tr>
+                      <td bgcolor="#17171b" style="padding:14px 16px;background-color:#17171b;border:1px solid #26262c;border-radius:12px;">
+                        <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 6px 0;font-size:13px;line-height:20px;color:#8a8a93;">Кнопка не нажимается? Скопируйте ссылку в браузер:</p>
+                        <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:13px;line-height:20px;word-break:break-all;color:#e2a8b8;"><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=magiclink" target="_blank" style="color:#e2a8b8;text-decoration:underline;word-break:break-all;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=magiclink</a></p>
+                      </td>
+                    </tr>
+                  </table>
+                  <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:20px 0 0 0;font-size:14px;line-height:22px;color:#8a8a93;">Если вы не запрашивали — просто проигнорируйте письмо.</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:28px 24px 0 24px;">
+            <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 6px 0;font-size:13px;line-height:20px;color:#8a8a93;">Blvck.App — платформа для колледжей и вузов</p>
+            <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 12px 0;font-size:13px;line-height:20px;"><a href="https://blvckapp.com" target="_blank" style="color:#e2a8b8;text-decoration:none;">blvckapp.com</a></p>
+            <p style="margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:12px;line-height:18px;color:#5c5c66;">Письмо отправлено автоматически, не отвечайте на него.</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

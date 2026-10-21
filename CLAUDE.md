@@ -233,7 +233,7 @@ Supabase: схема — `supabase/migrations/`; демо-данные — `supa
 
 `NEXT_PUBLIC_*` подставляются при сборке — после их изменения нужен Redeploy.
 
-Шаблоны писем (Supabase → Authentication → Email Templates) — ссылки на `/auth/confirm` с `{{ .TokenHash }}`, не `{{ .ConfirmationURL }}`: Invite user — `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`, Reset Password — `…&type=recovery`, Magic Link — `…&type=magiclink`, Change Email Address — `…&type=email_change`. Сначала деплой кода, потом шаблоны (старые письма продолжает принимать `/auth/accept`).
+Шаблоны писем (Supabase → Authentication → Email Templates) — фирменные HTML из `supabase/email-templates/` (собирает `build.mjs`, Subject и файлы — README там же, предпросмотр — `preview.html`), ссылки на `/auth/confirm` с `{{ .TokenHash }}`, не `{{ .ConfirmationURL }}`: Invite user — `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`, Reset Password — `…&type=recovery`, Magic Link — `…&type=magiclink`, Change Email Address — `…&type=email_change`. Сначала деплой кода, потом шаблоны (старые письма продолжает принимать `/auth/accept`).
 
 После деплоя в Supabase → Authentication → URL Configuration: **Site URL** = адрес Vercel, в **Redirect URLs** добавить `https://<адрес>/auth/accept` и `https://<адрес>/login` (для превью-деплоев можно `https://*-<team>.vercel.app/**`). Иначе ссылки из писем будут вести на localhost.
 
