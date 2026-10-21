@@ -104,6 +104,25 @@ after(() => {
   server?.kill();
 });
 
+describe("GET /email/blvck-logo.png (логотип в письмах)", () => {
+  it("открывается без входа, PNG, кешируется", async () => {
+    // Без куки сессии: proxy не должен уводить на /login
+    const res = await fetch(`${base}/email/blvck-logo.png`, {
+      redirect: "manual",
+    });
+    assert.equal(res.status, 200, res.headers.get("location") ?? "");
+    assert.equal(res.headers.get("content-type"), "image/png");
+    const cache = res.headers.get("cache-control") ?? "";
+    assert.match(cache, /\bpublic\b/);
+    assert.ok(Number(/max-age=(\d+)/.exec(cache)?.[1] ?? 0) >= 3600, cache);
+    const png = new Uint8Array(await res.arrayBuffer());
+    // Сигнатура PNG и размер 560×120 (2x к width="280" в шаблонах)
+    assert.deepEqual([...png.slice(1, 4)], [0x50, 0x4e, 0x47]);
+    const view = new DataView(png.buffer);
+    assert.deepEqual([view.getUint32(16), view.getUint32(20)], [560, 120]);
+  });
+});
+
 const directives = (csp: string) =>
   new Map(
     csp

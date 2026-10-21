@@ -8,8 +8,8 @@
  * сервере, app/auth/confirm/route.ts): работают на любом устройстве.
  *
  * Почтовики: табличная вёрстка, стили инлайн (в <style> — только адаптив и
- * подсказки тёмного режима), ширина 600px, без картинок, шрифтов, JS и
- * трекинга. Без HTML-комментариев (и условных для Outlook): Supabase
+ * подсказки тёмного режима), ширина 600px, без JS, шрифтов и трекинга.
+ * Единственная картинка — логотип с нашего сайта ({{ .SiteURL }}/email/…). Без HTML-комментариев (и условных для Outlook): Supabase
  * разбирает шаблон Go html/template, а он комментарии вырезает — поэтому
  * кнопка — ячейка таблицы с bgcolor, она держится и в Outlook.
  */
@@ -29,7 +29,8 @@ const C = {
   body: "#c9c9cf",
   muted: "#8a8a93",
   faint: "#5c5c66",
-  silver: "#e4e4e8",
+  /** alt логотипа: почти белый с розовым, как начало перелива */
+  blush: "#f6dfe8",
   accent: "#e2a8b8",
   onAccent: "#1a1014",
 };
@@ -113,12 +114,14 @@ const EMAILS = [
   },
 ];
 
+/** Логотип — public/email/blvck-logo.png (собирает logo.mjs), 560×120, показываем 280×60. */
+const LOGO_PATH = "/email/blvck-logo.png";
+
 /**
- * «Blvck.App»: Blvck — серебристый, точка и App — розовые. Точка круглая
- * (как у логотипа в приложении), не символом шрифта; Outlook без
- * border-radius нарисует её квадратной — тоже читается.
+ * «Blvck.App» картинкой (металлический перелив, как на обоях). Картинки
+ * отключены — вместо неё alt, оформленный стилями img: крупный, светло-розовый.
  */
-const LOGO = `<span style="font-family:${FONT};font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:${C.silver};">Blvck</span><span style="display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:${C.accent};font-size:1px;line-height:6px;vertical-align:baseline;">&nbsp;</span><span style="font-family:${FONT};font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:${C.accent};">App</span>`;
+const LOGO = `<img src="{{ .SiteURL }}${LOGO_PATH}" width="280" height="60" alt="Blvck.App" border="0" style="display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:${FONT};font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:${C.blush};text-align:center;">`;
 
 /** Bulletproof-кнопка: ячейка с bgcolor (Outlook) + ссылка с отступами. */
 function button(href, label) {
@@ -233,15 +236,19 @@ const SAMPLE = {
   Email: "a.nurlanova@example.com",
   NewEmail: "aigerim.nurlanova@example.com",
 };
-const fill = (html) =>
-  html.replace(/\{\{ \.(\w+) \}\}/g, (m, key) => SAMPLE[key] ?? m);
+/** Логотип в предпросмотре — локальный файл (на сайте он появится после деплоя). */
+const LOCAL_LOGO = `../../public${LOGO_PATH}`;
+const fill = (html, logo = LOCAL_LOGO) =>
+  html
+    .replace(`{{ .SiteURL }}${LOGO_PATH}`, logo)
+    .replace(/\{\{ \.(\w+) \}\}/g, (m, key) => SAMPLE[key] ?? m);
 const attr = (s) =>
   s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 function preview(rendered) {
   const items = rendered
     .map(
-      ({ email, html }) => `
+      ({ email, html }, i) => `
   <section>
     <header>
       <h2>${email.name}</h2>
@@ -249,7 +256,13 @@ function preview(rendered) {
     </header>
     <div class="frames">
       <figure><figcaption>Десктоп · 640px</figcaption><iframe title="${email.name} — десктоп" width="640" height="760" srcdoc="${attr(fill(html))}"></iframe></figure>
-      <figure><figcaption>Телефон · 375px</figcaption><iframe title="${email.name} — телефон" width="375" height="760" srcdoc="${attr(fill(html))}"></iframe></figure>
+      <figure><figcaption>Телефон · 375px</figcaption><iframe title="${email.name} — телефон" width="375" height="760" srcdoc="${attr(fill(html))}"></iframe></figure>${
+        // Как выглядит шапка, когда почтовик не грузит картинки (вместо логотипа — alt)
+        i === 0
+          ? `
+      <figure><figcaption>Картинки отключены · 375px</figcaption><iframe title="${email.name} — без картинок" width="375" height="760" srcdoc="${attr(fill(html, "blocked.invalid/logo.png"))}"></iframe></figure>`
+          : ""
+      }
     </div>
   </section>`,
     )
@@ -277,7 +290,7 @@ function preview(rendered) {
 </head>
 <body>
 <h1>Письма Supabase Auth — Blvck.App</h1>
-<p class="lead">Предпросмотр с примерными значениями ({{ .SiteURL }} = ${SITE}). В Supabase вставлять файлы из supabase/email-templates/, не этот.</p>
+<p class="lead">Предпросмотр с примерными значениями ({{ .SiteURL }} = ${SITE}; логотип — локальный public/email/blvck-logo.png, в письме — с сайта). В Supabase вставлять файлы из supabase/email-templates/, не этот.</p>
 ${items}
 </body>
 </html>

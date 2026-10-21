@@ -21,7 +21,7 @@
 </head>
 <body>
 <h1>Письма Supabase Auth — Blvck.App</h1>
-<p class="lead">Предпросмотр с примерными значениями ({{ .SiteURL }} = https://blvckapp.com). В Supabase вставлять файлы из supabase/email-templates/, не этот.</p>
+<p class="lead">Предпросмотр с примерными значениями ({{ .SiteURL }} = https://blvckapp.com; логотип — локальный public/email/blvck-logo.png, в письме — с сайта). В Supabase вставлять файлы из supabase/email-templates/, не этот.</p>
 
   <section>
     <header>
@@ -63,7 +63,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -148,7 +148,92 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
+        </tr>
+        <tr>
+          <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
+            <table role=&quot;presentation&quot; width=&quot;100%&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot;>
+              <tr>
+                <td class=&quot;blk-pad&quot; style=&quot;padding:40px 40px 32px 40px;&quot;>
+                  <h1 class=&quot;blk-title&quot; style=&quot;margin:0;padding:0 0 16px 0;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:24px;line-height:32px;font-weight:600;color:#f3f3f5;&quot;>Вас пригласили в Blvck.App</h1>
+                  <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 14px 0;font-size:16px;line-height:24px;color:#c9c9cf;&quot;>Администратор вашего учебного заведения создал для вас аккаунт. Нажмите кнопку, чтобы задать пароль и войти в свой кабинет.</p>
+                  <table role=&quot;presentation&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;margin:10px 0 24px 0;&quot;>
+                    <tr>
+                      <td>
+                  <table role=&quot;presentation&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;border-collapse:separate;&quot;>
+                    <tr>
+                      <td align=&quot;center&quot; bgcolor=&quot;#e2a8b8&quot; style=&quot;border-radius:12px;background-color:#e2a8b8;&quot;>
+                        <a href=&quot;https://blvckapp.com/auth/confirm?token_hash=pkce_3f9a1c7e5b2d4a6f8e0c1b3d5f7a9c2e4b6d8f0a1c3e5&amp;amp;type=invite&quot; target=&quot;_blank&quot; class=&quot;blk-button&quot; style=&quot;display:inline-block;padding:14px 32px;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:16px;font-weight:600;line-height:20px;color:#1a1014;text-decoration:none;border-radius:12px;border:1px solid #e2a8b8;&quot;>Принять приглашение</a>
+                      </td>
+                    </tr>
+                  </table>
+                      </td>
+                    </tr>
+                  </table>
+                  <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 20px 0;font-size:14px;line-height:22px;color:#8a8a93;&quot;>Ссылка одноразовая и действует 1 час.</p>
+                  <table role=&quot;presentation&quot; width=&quot;100%&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot;>
+                    <tr>
+                      <td bgcolor=&quot;#17171b&quot; style=&quot;padding:14px 16px;background-color:#17171b;border:1px solid #26262c;border-radius:12px;&quot;>
+                        <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 6px 0;font-size:13px;line-height:20px;color:#8a8a93;&quot;>Кнопка не нажимается? Скопируйте ссылку в браузер:</p>
+                        <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:13px;line-height:20px;word-break:break-all;color:#e2a8b8;&quot;><a href=&quot;https://blvckapp.com/auth/confirm?token_hash=pkce_3f9a1c7e5b2d4a6f8e0c1b3d5f7a9c2e4b6d8f0a1c3e5&amp;amp;type=invite&quot; target=&quot;_blank&quot; style=&quot;color:#e2a8b8;text-decoration:underline;word-break:break-all;&quot;>https://blvckapp.com/auth/confirm?token_hash=pkce_3f9a1c7e5b2d4a6f8e0c1b3d5f7a9c2e4b6d8f0a1c3e5&amp;amp;type=invite</a></p>
+                      </td>
+                    </tr>
+                  </table>
+                  <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:20px 0 0 0;font-size:14px;line-height:22px;color:#8a8a93;&quot;>Если вы не ждали приглашения — просто проигнорируйте письмо.</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td align=&quot;center&quot; style=&quot;padding:28px 24px 0 24px;&quot;>
+            <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 6px 0;font-size:13px;line-height:20px;color:#8a8a93;&quot;>Blvck.App — платформа для колледжей и вузов</p>
+            <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;padding:0 0 12px 0;font-size:13px;line-height:20px;&quot;><a href=&quot;https://blvckapp.com&quot; target=&quot;_blank&quot; style=&quot;color:#e2a8b8;text-decoration:none;&quot;>blvckapp.com</a></p>
+            <p style=&quot;margin:0;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:12px;line-height:18px;color:#5c5c66;&quot;>Письмо отправлено автоматически, не отвечайте на него.</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
+"></iframe></figure>
+      <figure><figcaption>Картинки отключены · 375px</figcaption><iframe title="Invite user — без картинок" width="375" height="760" srcdoc="<!DOCTYPE html>
+<html lang=&quot;ru&quot; xmlns=&quot;http://www.w3.org/1999/xhtml&quot;>
+<head>
+<meta charset=&quot;utf-8&quot;>
+<meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;>
+<meta http-equiv=&quot;X-UA-Compatible&quot; content=&quot;IE=edge&quot;>
+<meta name=&quot;x-apple-disable-message-reformatting&quot;>
+<meta name=&quot;format-detection&quot; content=&quot;telephone=no, date=no, address=no, email=no&quot;>
+<meta name=&quot;color-scheme&quot; content=&quot;dark light&quot;>
+<meta name=&quot;supported-color-schemes&quot; content=&quot;dark light&quot;>
+<title>Приглашение в Blvck.App</title>
+<style>
+  :root { color-scheme: dark light; supported-color-schemes: dark light; }
+  body { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+  @media (prefers-color-scheme: dark) {
+    .blk-bg { background-color: #0a0a0c !important; }
+    .blk-card { background-color: #131316 !important; }
+    .blk-button { color: #1a1014 !important; }
+  }
+  @media only screen and (max-width: 620px) {
+    .blk-outer { padding: 24px 12px !important; }
+    .blk-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    .blk-title { font-size: 22px !important; line-height: 30px !important; }
+  }
+</style>
+</head>
+<body class=&quot;blk-bg&quot; style=&quot;margin:0;padding:0;width:100%;background-color:#0a0a0c;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;&quot;>
+<div style=&quot;display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#0a0a0c;&quot;>Для вас создан аккаунт — задайте пароль и войдите.&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;&amp;#8199;&amp;#847;</div>
+<table role=&quot;presentation&quot; class=&quot;blk-bg&quot; width=&quot;100%&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; bgcolor=&quot;#0a0a0c&quot; style=&quot;width:100%;background-color:#0a0a0c;&quot;>
+  <tr>
+    <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
+      <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
+        <tr>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;blocked.invalid/logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -242,7 +327,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -327,7 +412,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -421,7 +506,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -506,7 +591,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -600,7 +685,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -685,7 +770,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -779,7 +864,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
@@ -864,7 +949,7 @@
     <td align=&quot;center&quot; class=&quot;blk-outer&quot; style=&quot;padding:40px 16px;&quot;>
       <table role=&quot;presentation&quot; width=&quot;600&quot; border=&quot;0&quot; cellpadding=&quot;0&quot; cellspacing=&quot;0&quot; style=&quot;width:100%;max-width:600px;&quot;>
         <tr>
-          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e4e4e8;&quot;>Blvck</span><span style=&quot;display:inline-block;width:6px;height:6px;margin:0 2px 0 3px;border-radius:50%;background-color:#e2a8b8;font-size:1px;line-height:6px;vertical-align:baseline;&quot;>&amp;nbsp;</span><span style=&quot;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:26px;font-weight:700;letter-spacing:-0.5px;line-height:32px;color:#e2a8b8;&quot;>App</span></td>
+          <td align=&quot;center&quot; style=&quot;padding:0 0 24px 0;&quot;><img src=&quot;../../public/email/blvck-logo.png&quot; width=&quot;280&quot; height=&quot;60&quot; alt=&quot;Blvck.App&quot; border=&quot;0&quot; style=&quot;display:block;margin:0 auto;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:Poppins, Arial, Helvetica, sans-serif;font-size:28px;font-weight:700;line-height:60px;letter-spacing:-0.5px;color:#f6dfe8;text-align:center;&quot;></td>
         </tr>
         <tr>
           <td class=&quot;blk-card&quot; bgcolor=&quot;#131316&quot; style=&quot;background-color:#131316;border:1px solid #26262c;border-radius:20px;&quot;>
