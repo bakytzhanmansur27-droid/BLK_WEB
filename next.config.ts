@@ -46,18 +46,6 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
       {
-        // Картинки писем (логотип в шаблонах Supabase): открываются без входа
-        // (matcher proxy их пропускает) и кешируются — у public по умолчанию max-age=0.
-        // Имя постоянное: новый логотип — после деплоя дойдёт за сутки (+ неделя stale)
-        source: "/email/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=86400, stale-while-revalidate=604800",
-          },
-        ],
-      },
-      {
         // Service worker push-уведомлений: браузер всегда берёт свежую версию
         source: "/sw.js",
         headers: [
