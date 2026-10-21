@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Кабинет каждой роли — куда ведём после входа и с /login, если уже вошли. */
 export const ROLE_HOME = {
-  admin: "/",
+  admin: "/admin",
   teacher: "/teacher",
   student: "/student",
 } as const;
@@ -47,8 +47,29 @@ export function accountHome(role: AccountRole, phone: boolean) {
   return role === "developer" ? DEVELOPER_HOME : roleHome(role, phone);
 }
 
-/** Разделы админки (группа app/(dashboard)), кроме «/». */
+/** Обзор админки: «/» — публичный лендинг (components/landing). */
+export const ADMIN_HOME = ROLE_HOME.admin;
+
+/**
+ * Лендинг (ru — «/», kk — «/kk»): публичный, вошедшего proxy уводит в его
+ * кабинет. Индексируются только эти страницы (robots, X-Robots-Tag).
+ */
+export const LANDING_PATHS = ["/", "/kk"] as const;
+export const isLandingPath = (pathname: string) =>
+  (LANDING_PATHS as readonly string[]).includes(pathname);
+
+/** Заголовок запроса с языком страницы (proxy.ts → <html lang> в app/layout.tsx). */
+export const LANG_HEADER = "x-blk-lang";
+
+/** Индексируемые адреса: лендинг и файлы для роботов. */
+export const isIndexablePath = (pathname: string) =>
+  isLandingPath(pathname) ||
+  pathname === "/robots.txt" ||
+  pathname === "/sitemap.xml";
+
+/** Разделы админки (группа app/(dashboard)). */
 const ADMIN_SECTIONS = [
+  ADMIN_HOME,
   "/analytics",
   "/students",
   "/teachers",
@@ -72,8 +93,7 @@ const within = (pathname: string, section: string) =>
  */
 export function sectionRole(pathname: string): Role | null {
   if (pathname.endsWith(".webmanifest")) return null;
-  if (pathname === "/" || ADMIN_SECTIONS.some((s) => within(pathname, s)))
-    return "admin";
+  if (ADMIN_SECTIONS.some((s) => within(pathname, s))) return "admin";
   if (within(pathname, "/teacher") || within(pathname, TEACHER_MOBILE_HOME))
     return "teacher";
   if (

@@ -17,6 +17,7 @@ import {
   accountHome,
   accountRole,
   DEVELOPER_HOME,
+  isLandingPath,
   isPhoneUserAgent,
   loginHref,
   safeNext,
@@ -26,6 +27,7 @@ import {
 
 /**
  * Обновляет сессию Supabase на каждом запросе (вызывается из proxy.ts).
+ * Лендинг («/», «/kk») открыт всем, вошедшего уводит в его кабинет.
  * Вошедший пользователь на /login уходит в свой кабинет (или на ?next=).
  * Невошедший на странице раздела (sectionRole: админка, кабинеты, /m/*, /dev)
  * — сразу на вход с возвратом, без рендера оболочки; вошедший в чужой раздел
@@ -185,6 +187,15 @@ export async function updateSession(
         ),
       );
     }
+    // Лендинг вошедшему не нужен — сразу в свой кабинет (роль не прочиталась —
+    // остаётся лендинг, там есть «Войти»)
+    if (isLandingPath(pathname) && status?.mfa_ok) {
+      const role = await cachedRole(supabase, uid);
+      if (role)
+        return withCookies(
+          NextResponse.redirect(new URL(accountHome(role, phone), request.url)),
+        );
+    }
     // Чужой раздел (студент открыл админку по ссылке и т. п.) — в свой кабинет.
     // Роль не прочиталась — пропускаем: RoleGate покажет ошибку или «Нет доступа»
     if (section && status?.mfa_ok) {
@@ -199,8 +210,9 @@ export async function updateSession(
     (isDevPath(pathname) || section)
   ) {
     // Без входа — сразу на /login: оболочку раздела (сайдбар админки) не рендерим
-    const target = pathname === "/" ? "/login" : loginHref(pathname + search);
-    return withCookies(NextResponse.redirect(new URL(target, request.url)));
+    return withCookies(
+      NextResponse.redirect(new URL(loginHref(pathname + search), request.url)),
+    );
   }
 
   // Вошёл паролем, но без кода 2FA — на /auth/mfa (кабинет по роли база

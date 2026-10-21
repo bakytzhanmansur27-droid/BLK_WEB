@@ -1,6 +1,7 @@
 /**
  * Lighthouse mobile (Moto G Power, CPU 4×, медленный 4G — пресет Lighthouse
- * mobileSlow4G) для /login, /m/student, /m/teacher на собранном сервере.
+ * mobileSlow4G) для лендинга (/, /kk), /login, /m/student, /m/teacher на
+ * собранном сервере; Performance и Accessibility. --pages /,/kk — выборочно.
  *
  * Цели:
  *   demo    (по умолчанию) — без Supabase: данные — localStorage, кабинеты
@@ -42,7 +43,10 @@ import {
  * заставка пропускается, как при повторном открытии за сессию, Save-Data,
  * 2G/3G и слабом телефоне: introBootScript в lib/pwa.ts).
  */
-const PAGES: { key: string; path: string; flags: string[] }[] = [
+const ALL_PAGES: { key: string; path: string; flags: string[] }[] = [
+  // Лендинг: цель — Performance ≥ 85, Accessibility ≥ 90
+  { key: "/", path: "/", flags: [] },
+  { key: "/kk", path: "/kk", flags: [] },
   { key: "/login", path: "/login", flags: [] },
   { key: "/m/student", path: "/m/student", flags: [] },
   {
@@ -68,6 +72,14 @@ const runs = Math.max(1, Number(opt("runs", "3")) || 3);
 const throttling =
   opt("throttling", "devtools") === "simulate" ? "simulate" : "devtools";
 const target = opt("target", "demo") === "staging" ? "staging" : "demo";
+/** --pages /,/kk — только эти страницы (ключи ALL_PAGES через запятую) */
+const only = opt("pages", "")
+  .split(",")
+  .map((p) => p.trim())
+  .filter(Boolean);
+const PAGES = only.length
+  ? ALL_PAGES.filter((p) => only.includes(p.key))
+  : ALL_PAGES;
 
 /** Демо: ключи Supabase и Sentry пустые — главнее .env.local */
 const DEMO_ENV: Record<string, string> = {
@@ -86,6 +98,8 @@ const DEMO_ENV: Record<string, string> = {
 
 type Metrics = {
   score: number;
+  /** Accessibility, 0–100 */
+  a11y: number;
   fcp: number;
   lcp: number;
   tbt: number;
@@ -111,7 +125,10 @@ type Request = {
   networkRequestTime?: number;
 };
 type Lhr = {
-  categories: { performance: { score: number | null } };
+  categories: {
+    performance: { score: number | null };
+    accessibility?: { score: number | null };
+  };
   audits: Record<
     string,
     { numericValue?: number; details?: { items?: unknown[] } }
@@ -137,6 +154,7 @@ function metricsOf(lhr: Lhr): Metrics {
   );
   return {
     score: Math.round((lhr.categories.performance.score ?? 0) * 100),
+    a11y: Math.round((lhr.categories.accessibility?.score ?? 0) * 100),
     fcp: num("first-contentful-paint"),
     lcp: num("largest-contentful-paint"),
     tbt: num("total-blocking-time"),
@@ -234,7 +252,7 @@ async function main() {
             port: chrome.port,
             output: "json",
             logLevel: "error",
-            onlyCategories: ["performance"],
+            onlyCategories: ["performance", "accessibility"],
             throttlingMethod: throttling,
             ...(cookie ? { extraHeaders: { Cookie: cookie } } : {}),
           });
@@ -254,6 +272,7 @@ async function main() {
       results[page] = {
         ...mid,
         score: median(list.map((m) => m.score)),
+        a11y: median(list.map((m) => m.a11y)),
         fcp: median(list.map((m) => m.fcp)),
         tbt: median(list.map((m) => m.tbt)),
         cls: median(list.map((m) => m.cls)),
@@ -285,11 +304,11 @@ async function main() {
       `\nLighthouse mobile (${target}, ${throttling}), ${label}, медиана из ${runs}:`,
     );
     console.log(
-      "страница | score | FCP | LCP | TBT | CLS | JS до load (запросов) | JS всего | шрифты",
+      "страница | score | a11y | FCP | LCP | TBT | CLS | JS до load (запросов) | JS всего | шрифты",
     );
     for (const [page, m] of Object.entries(results))
       console.log(
-        `${page} | ${m.score} | ${s(m.fcp)} | ${s(m.lcp)} | ${Math.round(m.tbt)} мс | ${m.cls.toFixed(3)} | ${kb(m.jsBeforeLoad)} (${m.jsBeforeLoadRequests}) | ${kb(m.jsTransfer)} | ${kb(m.fontTransfer)}`,
+        `${page} | ${m.score} | ${m.a11y} | ${s(m.fcp)} | ${s(m.lcp)} | ${Math.round(m.tbt)} мс | ${m.cls.toFixed(3)} | ${kb(m.jsBeforeLoad)} (${m.jsBeforeLoadRequests}) | ${kb(m.jsTransfer)} | ${kb(m.fontTransfer)}`,
       );
   } finally {
     server.stop();

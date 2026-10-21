@@ -14,7 +14,7 @@ test("без входа: защищённые страницы → /login на �
 }) => {
   // Ответ сервера — сразу редирект, страница раздела не отдаётся
   for (const [path, location] of [
-    ["/", "/login"],
+    ["/admin", "/login?next=%2Fadmin"],
     ["/analytics", "/login?next=%2Fanalytics"],
     ["/teacher", "/login?next=%2Fteacher"],
     ["/m/student", "/login?next=%2Fm%2Fstudent"],
@@ -25,8 +25,8 @@ test("без входа: защищённые страницы → /login на �
     expect(res.headers()["location"], path).toBe(location);
   }
 
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/);
   await expect(
     page.getByRole("button", { name: "Войти в систему" }),
   ).toBeVisible();
@@ -58,7 +58,7 @@ test("форма входа: без выбора роли и упоминани�
 test("вошедший студент в чужом разделе — в свой кабинет", async ({ page }) => {
   await login(page, "student");
   await expect(page).toHaveURL(studentHome(page));
-  for (const path of ["/", "/students", "/teacher", "/m/teacher", "/dev"]) {
+  for (const path of ["/admin", "/students", "/teacher", "/m/teacher", "/dev"]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(studentHome(page));
   }

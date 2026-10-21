@@ -18,7 +18,7 @@ test("админ (десктоп): вход с 2FA → расписание → 
 
   await test.step("вход: пароль → код TOTP → админка", async () => {
     await login(page, "admin");
-    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/admin$/);
     await expectDarkAndNotBlank(page);
   });
 

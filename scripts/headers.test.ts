@@ -1,7 +1,8 @@
 /**
  * Заголовки безопасности на собранном сервере: next build + next start на
  * свободном порту (ключи Supabase и секреты — фиктивные, переопределяют
- * .env.local: ни одного запроса к настоящему Supabase), GET / и /login.
+ * .env.local: ни одного запроса к настоящему Supabase), GET / (лендинг) и
+ * /login.
  *
  *   npm run test:headers                      — со сборкой
  *   HEADERS_SKIP_BUILD=1 npm run test:headers — уже собранный .next
@@ -211,6 +212,17 @@ for (const path of ["/", "/login"]) {
 
     it("без X-Powered-By", () =>
       assert.equal(res().headers.get("x-powered-by"), null));
+
+    it("индексация: лендинг «/» — да, остальное — X-Robots-Tag noindex", () => {
+      if (path === "/") {
+        assert.equal(res().status, 200);
+        assert.equal(header("x-robots-tag"), "");
+        assert.match(res().html, /<meta name="robots" content="index, follow"/);
+      } else {
+        assert.equal(header("x-robots-tag"), "noindex, nofollow");
+        assert.match(res().html, /<meta name="robots" content="noindex, nofollow"/);
+      }
+    });
 
     it("в HTML нет значений серверных секретов", () => {
       for (const name of [

@@ -11,7 +11,8 @@ import { SupabaseDataProvider } from "@/lib/data/supabase-provider";
 import { SENTRY_DSN } from "@/lib/sentry/options";
 import { SentryUser } from "@/components/sentry-user";
 import { NONCE_HEADER } from "@/lib/security/csp";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
+import { LANG_HEADER } from "@/lib/supabase/home";
 import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
 import "./globals.css";
 
@@ -37,6 +38,10 @@ const DataProvider = isSupabaseConfigured
   : LocalDataProvider;
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  // Индексируется только лендинг (свои metadata у app/page.tsx и app/kk);
+  // кабинетам — noindex, плюс X-Robots-Tag в proxy.ts
+  robots: { index: false, follow: false },
   title: {
     default: "Blvck.App",
     template: "%s · Blvck.App",
@@ -55,10 +60,13 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // nonce CSP этого запроса (proxy.ts): без него boot-скрипты не выполнятся
-  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get(NONCE_HEADER) ?? undefined;
+  // Язык документа: казахский лендинг (/kk) — kk, остальное — ru (proxy.ts)
+  const lang = requestHeaders.get(LANG_HEADER) === "kk" ? "kk" : "ru";
   return (
     <html
-      lang="ru"
+      lang={lang}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       // Акцент учреждения ставит скрипт ниже (style на <html>) до гидратации
       suppressHydrationWarning

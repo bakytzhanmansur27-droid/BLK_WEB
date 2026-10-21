@@ -42,6 +42,10 @@ const nextConfig: NextConfig = {
   // Версия в «Настройки → О приложении»
   env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   poweredByHeader: false,
+  async redirects() {
+    // Черновой адрес лендинга — теперь он на «/»
+    return [{ source: "/welcome", destination: "/", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

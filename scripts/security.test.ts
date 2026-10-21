@@ -796,6 +796,8 @@ describe("XSS: пользовательский текст — только те
     assert.deepEqual(found, []);
     assert.deepEqual(dangerous.sort(), [
       "app/layout.tsx",
+      // JSON-LD лендинга: статичный JSON из content.ts, «<» экранирован
+      "components/landing/seo.tsx",
       "components/ui/mobile-intro.tsx",
     ]);
   });

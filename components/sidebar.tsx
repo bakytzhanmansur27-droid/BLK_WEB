@@ -20,9 +20,10 @@ import { usePathname } from "next/navigation";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
+import { ADMIN_HOME } from "@/lib/supabase/home";
 
 const navItems: { label: string; icon: LucideIcon; href?: string }[] = [
-  { label: "Обзор", icon: ChartNoAxesColumn, href: "/" },
+  { label: "Обзор", icon: ChartNoAxesColumn, href: ADMIN_HOME },
   { label: "Аналитика", icon: ChartNoAxesCombined, href: "/analytics" },
   { label: "Студенты", icon: Users, href: "/students" },
   { label: "Преподаватели", icon: GraduationCap, href: "/teachers" },
@@ -42,7 +43,7 @@ const itemActive =
   "bg-[#1c1c21] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]";
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function Sidebar() {
@@ -52,7 +53,7 @@ export function Sidebar() {
   return (
     // На телефоне — узкая колонка из иконок (подписи — title и sr-only)
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-blk-border bg-[#0e0e11] px-4 py-8 max-md:w-14 max-md:px-2 max-md:py-5">
-      <Link href="/" className="self-start px-3 max-md:self-center max-md:px-0">
+      <Link href={ADMIN_HOME} className="self-start px-3 max-md:self-center max-md:px-0">
         <BlkLogo className="text-3xl max-md:text-base" />
       </Link>
       <InstitutionBadge className="mt-4 px-3 max-md:hidden" />

@@ -1,5 +1,10 @@
 import type { NextRequest } from "next/server";
-import { contentSecurityPolicy, createNonce, NONCE_HEADER } from "@/lib/security/csp";
+import {
+  contentSecurityPolicy,
+  createNonce,
+  NONCE_HEADER,
+} from "@/lib/security/csp";
+import { isIndexablePath, LANG_HEADER } from "@/lib/supabase/home";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /**
@@ -14,11 +19,16 @@ export async function proxy(request: NextRequest) {
     dev: process.env.NODE_ENV === "development",
     https: request.nextUrl.protocol === "https:",
   });
+  const { pathname } = request.nextUrl;
   const response = await updateSession(request, {
     [NONCE_HEADER]: nonce,
     "content-security-policy": csp,
+    [LANG_HEADER]: pathname === "/kk" ? "kk" : "ru",
   });
   response.headers.set("Content-Security-Policy", csp);
+  // Индексируется только лендинг: кабинеты, вход, /auth/*, API — noindex
+  if (!isIndexablePath(pathname))
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 
