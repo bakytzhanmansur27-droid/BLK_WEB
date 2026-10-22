@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   E2E_EMAIL,
@@ -135,6 +135,39 @@ export async function expectDarkAndNotBlank(page: Page) {
   });
   expect([state.bg, state.html]).toContain("rgb(10, 10, 12)");
   expect(state.text).toBeGreaterThan(0);
+}
+
+/**
+ * Blink — экран внутри мобилки: карточка «Спроси Blink» → #blink и поле
+ * ввода, «Назад» → снова кабинет. Ни страницы с сервера (документ / RSC), ни
+ * повторных запросов кабинета (профиль, notify_deadlines — так было, когда
+ * Blink был отдельной страницей и кабинет монтировался заново).
+ */
+export async function expectBlinkInApp(page: Page, home: string) {
+  const card = page.getByRole("button", { name: /Спроси Blink/ });
+  await expect(card).toBeVisible();
+  const requests: string[] = [];
+  const track = (r: Request) => {
+    const url = r.url();
+    if (
+      r.resourceType() === "document" ||
+      url.includes("_rsc=") ||
+      /\/rest\/v1\/(profiles|rpc\/notify_deadlines)\b/.test(url)
+    )
+      requests.push(url);
+  };
+  page.on("request", track);
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`${home}#blink$`));
+  await expect(page.getByLabel("Вопрос для Blink")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Назад" })
+    .filter({ visible: true })
+    .click();
+  await expect(card).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${home}$`));
+  page.off("request", track);
+  expect(requests).toEqual([]);
 }
 
 /** Выход: экран → «Выйти» → /login (полная перезагрузка). */

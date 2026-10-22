@@ -5,7 +5,9 @@
  * — Deployment Protection Preview пропускает автоматизацию.
  * Сессия — кука @supabase/ssr (sb-<ref>-auth-token, base64-…, кусками по
  * 3180 символов), как после входа в браузере.
- *   студенты (80%): /m/student → /m/student/blink;
+ *   студенты (80%): /m/student → /m/student/blink (теперь redirect на
+ *   /m/student#blink — вторая страница кабинета; профиль не меняли, чтобы
+ *   прогоны сравнивались с docs/load-test-report.md);
  *   преподаватели (20%): /m/teacher → GET /api/ai/generate-test (функция без Gemini).
  * Blink (Gemini) — только BLINK=N запросов один раз в setup, ради задержки.
  *

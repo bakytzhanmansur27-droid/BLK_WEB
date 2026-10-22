@@ -1,0 +1,830 @@
+{
+  "label": "before",
+  "date": "2026-10-22T17:37:41.005Z",
+  "target": "demo",
+  "cpu": 4,
+  "network": "150 мс, 1,6 Мбит/с",
+  "runs": 3,
+  "cycles": 5,
+  "chunks": [
+    {
+      "file": "chunks/3zyi9dwyw3jcc.js",
+      "bytes": 36376,
+      "gzip": 11707
+    }
+  ],
+  "roles": {
+    "student": {
+      "cold": {
+        "open": {
+          "screen": 1074.3999999761581,
+          "ready": 2482.100000023842,
+          "busy": 370,
+          "settled": 1112,
+          "requests": {
+            "page": 2,
+            "js": 12,
+            "jsBytes": 56075,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": [
+            "js /_next/static/chunks/4105s8pfz53n0.js",
+            "page /m/student/blink?_rsc=sAzynGKqRLJ4Rdfn",
+            "page /m/student/blink?_rsc=e6ZVU3bukYIC5VP9",
+            "js /_next/static/chunks/16eqorb-rktsw.js",
+            "js /_next/static/chunks/21vgbe-d-_cj1.js",
+            "js /_next/static/chunks/441_ogvl62uwh.js",
+            "js /_next/static/chunks/41jhv3jgl-wxg.js",
+            "js /_next/static/chunks/03m5eb14tm385.js",
+            "js /_next/static/chunks/13jbnuqtrvg92.js",
+            "js /_next/static/chunks/1qww28r_ky9j5.js",
+            "js /_next/static/chunks/3x131x5l_nl0z.js",
+            "js /_next/static/chunks/02p9_svhw5_2r.js",
+            "js /_next/static/chunks/1vb_7t23adri3.js",
+            "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+          ]
+        },
+        "close": {
+          "screen": 149.5,
+          "ready": 149.5,
+          "busy": 0,
+          "settled": 150.89990234375,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 1095.6000000238419,
+              "ready": 2503.2000000476837,
+              "busy": 386,
+              "settled": 1112,
+              "requests": {
+                "page": 2,
+                "js": 12,
+                "jsBytes": 56075,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/4105s8pfz53n0.js",
+                "page /m/student/blink?_rsc=sAzynGKqRLJ4Rdfn",
+                "page /m/student/blink?_rsc=e6ZVU3bukYIC5VP9",
+                "js /_next/static/chunks/16eqorb-rktsw.js",
+                "js /_next/static/chunks/21vgbe-d-_cj1.js",
+                "js /_next/static/chunks/441_ogvl62uwh.js",
+                "js /_next/static/chunks/41jhv3jgl-wxg.js",
+                "js /_next/static/chunks/03m5eb14tm385.js",
+                "js /_next/static/chunks/13jbnuqtrvg92.js",
+                "js /_next/static/chunks/1qww28r_ky9j5.js",
+                "js /_next/static/chunks/3x131x5l_nl0z.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/1vb_7t23adri3.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 149.5,
+              "ready": 149.5,
+              "busy": 0,
+              "settled": 150.89990234375,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 1041.1999999284744,
+              "ready": 2455.899999976158,
+              "busy": 350,
+              "settled": 1108.89990234375,
+              "requests": {
+                "page": 2,
+                "js": 12,
+                "jsBytes": 56075,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/4105s8pfz53n0.js",
+                "page /m/student/blink?_rsc=sAzynGKqRLJ4Rdfn",
+                "page /m/student/blink?_rsc=e6ZVU3bukYIC5VP9",
+                "js /_next/static/chunks/16eqorb-rktsw.js",
+                "js /_next/static/chunks/21vgbe-d-_cj1.js",
+                "js /_next/static/chunks/441_ogvl62uwh.js",
+                "js /_next/static/chunks/41jhv3jgl-wxg.js",
+                "js /_next/static/chunks/03m5eb14tm385.js",
+                "js /_next/static/chunks/13jbnuqtrvg92.js",
+                "js /_next/static/chunks/1qww28r_ky9j5.js",
+                "js /_next/static/chunks/3x131x5l_nl0z.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/1vb_7t23adri3.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 146.80000007152557,
+              "ready": 146.80000007152557,
+              "busy": 0,
+              "settled": 147.800048828125,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 1074.3999999761581,
+              "ready": 2482.100000023842,
+              "busy": 370,
+              "settled": 1142.39990234375,
+              "requests": {
+                "page": 2,
+                "js": 12,
+                "jsBytes": 56075,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/4105s8pfz53n0.js",
+                "page /m/student/blink?_rsc=sAzynGKqRLJ4Rdfn",
+                "page /m/student/blink?_rsc=e6ZVU3bukYIC5VP9",
+                "js /_next/static/chunks/16eqorb-rktsw.js",
+                "js /_next/static/chunks/21vgbe-d-_cj1.js",
+                "js /_next/static/chunks/441_ogvl62uwh.js",
+                "js /_next/static/chunks/41jhv3jgl-wxg.js",
+                "js /_next/static/chunks/03m5eb14tm385.js",
+                "js /_next/static/chunks/13jbnuqtrvg92.js",
+                "js /_next/static/chunks/1qww28r_ky9j5.js",
+                "js /_next/static/chunks/3x131x5l_nl0z.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/1vb_7t23adri3.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 182.29999995231628,
+              "ready": 182.29999995231628,
+              "busy": 0,
+              "settled": 182.89990234375,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      },
+      "warm": {
+        "first": {
+          "open": {
+            "screen": 587.7000000476837,
+            "ready": 2005.9000000953674,
+            "busy": 66,
+            "settled": 590.5,
+            "requests": {
+              "page": 1,
+              "js": 2,
+              "jsBytes": 21382,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": [
+              "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE",
+              "js /_next/static/chunks/1vb_7t23adri3.js",
+              "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+            ]
+          },
+          "close": {
+            "screen": 152.60000002384186,
+            "ready": 152.60000002384186,
+            "busy": 0,
+            "settled": 153.800048828125,
+            "requests": {
+              "page": 0,
+              "js": 0,
+              "jsBytes": 0,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": []
+          }
+        },
+        "open": {
+          "screen": 258.3000000715256,
+          "ready": 1653.1999999284744,
+          "busy": 0,
+          "settled": 212,
+          "requests": {
+            "page": 1,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": [
+            "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE",
+            "js /_next/static/chunks/1vb_7t23adri3.js",
+            "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+          ]
+        },
+        "close": {
+          "screen": 130.20000004768372,
+          "ready": 130.20000004768372,
+          "busy": 0,
+          "settled": 130.5,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 587.7000000476837,
+              "ready": 2005.9000000953674,
+              "busy": 66,
+              "settled": 590.5,
+              "requests": {
+                "page": 1,
+                "js": 2,
+                "jsBytes": 21382,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE",
+                "js /_next/static/chunks/1vb_7t23adri3.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 152.60000002384186,
+              "ready": 152.60000002384186,
+              "busy": 0,
+              "settled": 153.800048828125,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 258.1999999284744,
+              "ready": 1653.1999999284744,
+              "busy": 0,
+              "settled": 201,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE"
+              ]
+            },
+            "close": {
+              "screen": 130,
+              "ready": 130,
+              "busy": 0,
+              "settled": 130.5,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 253.10000002384186,
+              "ready": 1650.2999999523163,
+              "busy": 0,
+              "settled": 202,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE"
+              ]
+            },
+            "close": {
+              "screen": 130.20000004768372,
+              "ready": 130.20000004768372,
+              "busy": 0,
+              "settled": 130.5,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 258.3000000715256,
+              "ready": 1661.1000000238419,
+              "busy": 56,
+              "settled": 260.10009765625,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE"
+              ]
+            },
+            "close": {
+              "screen": 117.89999997615814,
+              "ready": 117.89999997615814,
+              "busy": 0,
+              "settled": 118.800048828125,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 258.60000002384186,
+              "ready": 1652,
+              "busy": 0,
+              "settled": 212,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/student/blink?_rsc=QRUozXUMPMw8aKoE"
+              ]
+            },
+            "close": {
+              "screen": 139.60000002384186,
+              "ready": 139.60000002384186,
+              "busy": 0,
+              "settled": 139.89990234375,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      }
+    },
+    "teacher": {
+      "cold": {
+        "open": {
+          "screen": 887.1000000238419,
+          "ready": 2295.2999999523163,
+          "busy": 341,
+          "settled": 964.5,
+          "requests": {
+            "page": 2,
+            "js": 7,
+            "jsBytes": 42024,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": [
+            "page /m/teacher/blink?_rsc=XAaGBgQHRwY0mzGJ",
+            "page /m/teacher/blink?_rsc=cDyQR5Hxr4cmot0q",
+            "js /_next/static/chunks/1odtsspybdr6f.js",
+            "js /_next/static/chunks/08ao48-ob3d0o.js",
+            "js /_next/static/chunks/3aophqh23a54e.js",
+            "js /_next/static/chunks/0jvd9re_upu-a.js",
+            "js /_next/static/chunks/02p9_svhw5_2r.js",
+            "js /_next/static/chunks/3vq8b1ber7pxe.js",
+            "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+          ]
+        },
+        "close": {
+          "screen": 57.799999952316284,
+          "ready": 57.799999952316284,
+          "busy": 0,
+          "settled": 58,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 884.7999999523163,
+              "ready": 2295.2999999523163,
+              "busy": 341,
+              "settled": 964.5,
+              "requests": {
+                "page": 2,
+                "js": 7,
+                "jsBytes": 42024,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=XAaGBgQHRwY0mzGJ",
+                "page /m/teacher/blink?_rsc=cDyQR5Hxr4cmot0q",
+                "js /_next/static/chunks/1odtsspybdr6f.js",
+                "js /_next/static/chunks/08ao48-ob3d0o.js",
+                "js /_next/static/chunks/3aophqh23a54e.js",
+                "js /_next/static/chunks/0jvd9re_upu-a.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/3vq8b1ber7pxe.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 52.299999952316284,
+              "ready": 52.299999952316284,
+              "busy": 0,
+              "settled": 53.5,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 887.1000000238419,
+              "ready": 2292.899999976158,
+              "busy": 274,
+              "settled": 951.5,
+              "requests": {
+                "page": 2,
+                "js": 7,
+                "jsBytes": 42024,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=XAaGBgQHRwY0mzGJ",
+                "page /m/teacher/blink?_rsc=cDyQR5Hxr4cmot0q",
+                "js /_next/static/chunks/1odtsspybdr6f.js",
+                "js /_next/static/chunks/08ao48-ob3d0o.js",
+                "js /_next/static/chunks/3aophqh23a54e.js",
+                "js /_next/static/chunks/0jvd9re_upu-a.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/3vq8b1ber7pxe.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 60.299999952316284,
+              "ready": 60.299999952316284,
+              "busy": 0,
+              "settled": 61.10009765625,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 916.6000000238419,
+              "ready": 2324.100000023842,
+              "busy": 412,
+              "settled": 997.89990234375,
+              "requests": {
+                "page": 2,
+                "js": 7,
+                "jsBytes": 42024,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=XAaGBgQHRwY0mzGJ",
+                "page /m/teacher/blink?_rsc=cDyQR5Hxr4cmot0q",
+                "js /_next/static/chunks/1odtsspybdr6f.js",
+                "js /_next/static/chunks/08ao48-ob3d0o.js",
+                "js /_next/static/chunks/3aophqh23a54e.js",
+                "js /_next/static/chunks/0jvd9re_upu-a.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/3vq8b1ber7pxe.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 57.799999952316284,
+              "ready": 57.799999952316284,
+              "busy": 0,
+              "settled": 58,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      },
+      "warm": {
+        "first": {
+          "open": {
+            "screen": 655,
+            "ready": 2058.0999999046326,
+            "busy": 123,
+            "settled": 651.39990234375,
+            "requests": {
+              "page": 1,
+              "js": 2,
+              "jsBytes": 20268,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": [
+              "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA",
+              "js /_next/static/chunks/3vq8b1ber7pxe.js",
+              "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+            ]
+          },
+          "close": {
+            "screen": 62.199999928474426,
+            "ready": 62.199999928474426,
+            "busy": 0,
+            "settled": 62.10009765625,
+            "requests": {
+              "page": 0,
+              "js": 0,
+              "jsBytes": 0,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": []
+          }
+        },
+        "open": {
+          "screen": 276.7999999523163,
+          "ready": 1666.7999999523163,
+          "busy": 0,
+          "settled": 209,
+          "requests": {
+            "page": 1,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": [
+            "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA",
+            "js /_next/static/chunks/3vq8b1ber7pxe.js",
+            "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+          ]
+        },
+        "close": {
+          "screen": 42.60000002384186,
+          "ready": 42.60000002384186,
+          "busy": 0,
+          "settled": 0,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 655,
+              "ready": 2058.0999999046326,
+              "busy": 123,
+              "settled": 651.39990234375,
+              "requests": {
+                "page": 1,
+                "js": 2,
+                "jsBytes": 20268,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA",
+                "js /_next/static/chunks/3vq8b1ber7pxe.js",
+                "js /_next/static/chunks/3zyi9dwyw3jcc.js"
+              ]
+            },
+            "close": {
+              "screen": 62.199999928474426,
+              "ready": 62.199999928474426,
+              "busy": 0,
+              "settled": 62.10009765625,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 276.7999999523163,
+              "ready": 1666.7999999523163,
+              "busy": 0,
+              "settled": 190,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA"
+              ]
+            },
+            "close": {
+              "screen": 43.90000009536743,
+              "ready": 43.90000009536743,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 294.5,
+              "ready": 1686,
+              "busy": 0,
+              "settled": 231,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA"
+              ]
+            },
+            "close": {
+              "screen": 42.60000002384186,
+              "ready": 42.60000002384186,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 274.40000009536743,
+              "ready": 1665.5,
+              "busy": 0,
+              "settled": 195,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA"
+              ]
+            },
+            "close": {
+              "screen": 39.59999990463257,
+              "ready": 39.59999990463257,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 262.8000000715256,
+              "ready": 1659.8999999761581,
+              "busy": 0,
+              "settled": 209,
+              "requests": {
+                "page": 1,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "page /m/teacher/blink?_rsc=wycgdv9aVb3TibdA"
+              ]
+            },
+            "close": {
+              "screen": 39.799999952316284,
+              "ready": 39.799999952316284,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      }
+    }
+  }
+}

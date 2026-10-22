@@ -67,6 +67,7 @@ export function HomeScreen({
   onTest,
   onSchedule,
   onStudy,
+  preloadBlink,
 }: {
   now: Date | null;
   session: TestSession;
@@ -76,6 +77,8 @@ export function HomeScreen({
   onTest: () => void;
   onSchedule: () => void;
   onStudy: () => void;
+  /** Код экрана Blink — заранее, пока карточка на экране */
+  preloadBlink: () => Promise<unknown>;
 }) {
   const { lessons } = useCurrentStudent();
   const next = now ? findNextLesson(lessons, now) : null;
@@ -144,10 +147,10 @@ export function HomeScreen({
         )}
       </section>
 
-      {/* Blink — ассистент: отдельный экран /m/student/blink */}
+      {/* Blink — ассистент: свой экран поверх кабинета (#blink) */}
       <BlinkEntry
-        href="/m/student/blink"
         hint="Пары, оценки, дедлайны — одним вопросом"
+        preload={preloadBlink}
       />
 
       {/* Отметка после скана (сам сканер — в центре нижней навигации) */}

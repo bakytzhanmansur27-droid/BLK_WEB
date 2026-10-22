@@ -40,6 +40,8 @@ import {
   NotificationsScreen,
 } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
+import { BlinkSkeleton } from "@/components/blink/blink-entry";
+import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
 
 // Экраны, которых нет на «Сегодня», — по требованию (components/ui/lazy-screens.ts)
 const loadJournal = () => import("./journal-screen");
@@ -64,6 +66,12 @@ const AnnouncementModal = dynamic(
   () => loadAnnouncement().then((m) => m.AnnouncementModal),
   { ssr: false },
 );
+// Blink — свой экран (#blink): код — когда карточка на «Сегодня» видна (BlinkEntry)
+const loadBlink = () => import("./blink");
+const TeacherBlink = dynamic(() => loadBlink().then((m) => m.TeacherBlink), {
+  ssr: false,
+  loading: () => <BlinkSkeleton role="teacher" />,
+});
 const PRELOAD = [loadJournal, loadQr, loadReview, loadProfile, loadSettings];
 
 // Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль.
@@ -89,7 +97,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   notifications: "today",
 };
 
-/** Что открывается ссылкой /m/teacher#… (кнопки ответов Blink). */
+/** Что открывается ссылкой /m/teacher#…. */
 type HashTarget = "journal" | "review" | "qr";
 const HASH_TARGETS: HashTarget[] = ["journal", "review", "qr"];
 
@@ -148,6 +156,10 @@ function MobileShell() {
   const hashQr = hashTarget === "qr" && !hashQrClosed && now !== null;
   const paneRef = useRef<HTMLElement>(null);
   const parent = PARENT[screen];
+  // Blink — поверх кабинета, без перехода на другую страницу; смонтирован с первого открытия
+  const blinkOpen = useBlinkOpen();
+  const [blinkShown, setBlinkShown] = useState(false);
+  if (blinkOpen && !blinkShown) setBlinkShown(true);
 
   // Журнал по умолчанию — на текущей/следующей паре дня (как в веб-кабинете)
   const dayLessons = day.journalDay?.lessons ?? [];
@@ -209,184 +221,211 @@ function MobileShell() {
 
   const name = teacher?.name ?? "Преподаватель";
 
+  /** Кнопки под ответами Blink: экраны мобилки; ведомость и тесты — ссылки (blink.tsx). */
+  const blinkActions = {
+    journal: () => {
+      closeBlink({ toTop: true });
+      go("journal");
+    },
+    review: () => {
+      closeBlink({ toTop: true });
+      go("review");
+    },
+    qr: () => {
+      closeBlink();
+      openQr();
+    },
+  };
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
-      <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <Avatar seed={teacher?.id ?? ""} name={name} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-base font-semibold">
-              {firstName ? `Здравствуйте, ${firstName}` : lastName}
-            </div>
-            <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-              Преподаватель ·
-              <span
-                className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
-              >
-                {online ? (
-                  <Wifi className="size-3" />
-                ) : (
-                  <WifiOff className="size-3" />
-                )}
-                {online ? "онлайн" : "офлайн"}
-              </span>
-            </div>
-          </div>
-          <MobileBellButton
-            unread={inbox.unread}
-            onClick={() => go("notifications")}
-          />
-        </div>
-        {!online && (
-          <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
-            Нет соединения — показаны последние сохраненные данные
-          </div>
-        )}
-      </header>
-
-      <main
-        ref={paneRef}
-        className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
+    <>
+      <div
+        hidden={blinkOpen}
+        className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
       >
-        <h1 className="sr-only">{TITLES[screen]}</h1>
-        {parent && (
-          <button
-            type="button"
-            onClick={() => go(parent)}
-            className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
-          >
-            <ChevronLeft className="size-4" />
-            {TITLES[parent]}
-          </button>
-        )}
-        {screen !== "today" && (
-          <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
-            {TITLES[screen]}
+        <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
+          <div className="flex items-center gap-3">
+            <Avatar seed={teacher?.id ?? ""} name={name} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-base font-semibold">
+                {firstName ? `Здравствуйте, ${firstName}` : lastName}
+              </div>
+              <div className="flex items-center gap-1.5 text-sm text-blk-muted">
+                Преподаватель ·
+                <span
+                  className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+                >
+                  {online ? (
+                    <Wifi className="size-3" />
+                  ) : (
+                    <WifiOff className="size-3" />
+                  )}
+                  {online ? "онлайн" : "офлайн"}
+                </span>
+              </div>
+            </div>
+            <MobileBellButton
+              unread={inbox.unread}
+              onClick={() => go("notifications")}
+            />
           </div>
-        )}
-        {/* Экраны остаются смонтированными: несохранённый журнал не теряется */}
-        <div hidden={screen !== "today"}>
-          <TodayScreen
-            now={now}
-            day={day}
-            onQr={openQr}
-            onJournal={openJournal}
-            onReview={() => go("review")}
-          />
-        </div>
-        <div hidden={screen !== "journal"}>
-          {shown("journal") && (
-            <JournalScreen
-              journal={journal}
-              keyboardOpen={keyboardOpen}
-              onLessonChange={setPickedLessonId}
-            />
+          {!online && (
+            <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+              Нет соединения — показаны последние сохраненные данные
+            </div>
           )}
-        </div>
-        <div hidden={screen !== "review"}>
-          {shown("review") && <ReviewScreen />}
-        </div>
-        <div hidden={screen !== "profile"}>
-          {shown("profile") && (
-            <ProfileScreen onSettings={() => go("settings")} />
-          )}
-        </div>
-        <div hidden={screen !== "notifications"}>
-          <NotificationsScreen
-            inbox={inbox}
-            now={now}
-            onOpen={(item) => {
-              if (item.target === "review") go("review");
-            }}
-            onShow={() => go("notifications")}
-          />
-          <button
-            type="button"
-            onClick={() => setComposing(true)}
-            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card text-sm text-[#c9c9cf]"
-          >
-            <Megaphone className="size-4 text-blk-accent" />
-            Объявление группе
-          </button>
-        </div>
-        <div hidden={screen !== "settings"}>
-          {shown("settings") && (
-            <SettingsScreen
-              notifyKinds={TEACHER_NOTIFY_KINDS}
-              email={teacher?.email}
-            />
-          )}
-        </div>
-      </main>
+        </header>
 
-      {/* Пока открыта клавиатура — навигация скрыта, чтобы не закрывать поле */}
-      <nav
-        aria-label="Навигация"
-        hidden={keyboardOpen}
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
-      >
-        <div className="flex items-end px-2">
-          <NavButton
-            icon={CalendarDays}
-            label="Сегодня"
-            active={screen === "today"}
-            onClick={() => go("today")}
-          />
-          <NavButton
-            icon={NotebookPen}
-            label="Журнал"
-            active={screen === "journal"}
-            onClick={() => go("journal")}
-          />
-          <NavCenterButton
-            icon={QrCode}
-            label="QR-отметка посещаемости"
-            onClick={openQr}
-          />
-          <NavButton
-            icon={ClipboardCheck}
-            label="Проверка"
-            active={screen === "review"}
-            badge={day.toReview}
-            onClick={() => go("review")}
-          />
-          <NavButton
-            icon={UserRound}
-            label="Профиль"
-            active={screen === "profile" || screen === "settings"}
-            onClick={() => go("profile")}
-          />
-        </div>
-      </nav>
-
-      {qrLesson && (
-        <AttendanceQrScreen
-          key={qrLesson.id}
-          lesson={qrLesson}
-          students={groupRoster(db, qrLesson.group)}
-          onClose={closeQr}
-          onFinished={finishQr}
-        />
-      )}
-      {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
-      {qrHint && (
-        <Modal title="QR-отметка" onClose={closeHint}>
-          <div className="flex flex-col gap-4 px-6 py-5">
-            <p className="text-sm leading-relaxed text-[#c9c9cf]">{qrHint}</p>
-            <p className="text-sm text-blk-muted">
-              QR можно открыть за {QR_OPEN_BEFORE_MIN} минут до начала пары и до
-              её конца.
-            </p>
+        <main
+          ref={paneRef}
+          className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
+        >
+          <h1 className="sr-only">{TITLES[screen]}</h1>
+          {parent && (
             <button
               type="button"
-              onClick={closeHint}
-              className={`${primaryButtonClass} h-12 justify-center`}
+              onClick={() => go(parent)}
+              className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
             >
-              Понятно
+              <ChevronLeft className="size-4" />
+              {TITLES[parent]}
+            </button>
+          )}
+          {screen !== "today" && (
+            <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
+              {TITLES[screen]}
+            </div>
+          )}
+          {/* Экраны остаются смонтированными: несохранённый журнал не теряется */}
+          <div hidden={screen !== "today"}>
+            <TodayScreen
+              now={now}
+              day={day}
+              onQr={openQr}
+              onJournal={openJournal}
+              onReview={() => go("review")}
+              preloadBlink={loadBlink}
+            />
+          </div>
+          <div hidden={screen !== "journal"}>
+            {shown("journal") && (
+              <JournalScreen
+                journal={journal}
+                keyboardOpen={keyboardOpen}
+                onLessonChange={setPickedLessonId}
+              />
+            )}
+          </div>
+          <div hidden={screen !== "review"}>
+            {shown("review") && <ReviewScreen />}
+          </div>
+          <div hidden={screen !== "profile"}>
+            {shown("profile") && (
+              <ProfileScreen onSettings={() => go("settings")} />
+            )}
+          </div>
+          <div hidden={screen !== "notifications"}>
+            <NotificationsScreen
+              inbox={inbox}
+              now={now}
+              onOpen={(item) => {
+                if (item.target === "review") go("review");
+              }}
+              onShow={() => go("notifications")}
+            />
+            <button
+              type="button"
+              onClick={() => setComposing(true)}
+              className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card text-sm text-[#c9c9cf]"
+            >
+              <Megaphone className="size-4 text-blk-accent" />
+              Объявление группе
             </button>
           </div>
-        </Modal>
+          <div hidden={screen !== "settings"}>
+            {shown("settings") && (
+              <SettingsScreen
+                notifyKinds={TEACHER_NOTIFY_KINDS}
+                email={teacher?.email}
+              />
+            )}
+          </div>
+        </main>
+
+        {/* Пока открыта клавиатура — навигация скрыта, чтобы не закрывать поле */}
+        <nav
+          aria-label="Навигация"
+          hidden={keyboardOpen}
+          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+        >
+          <div className="flex items-end px-2">
+            <NavButton
+              icon={CalendarDays}
+              label="Сегодня"
+              active={screen === "today"}
+              onClick={() => go("today")}
+            />
+            <NavButton
+              icon={NotebookPen}
+              label="Журнал"
+              active={screen === "journal"}
+              onClick={() => go("journal")}
+            />
+            <NavCenterButton
+              icon={QrCode}
+              label="QR-отметка посещаемости"
+              onClick={openQr}
+            />
+            <NavButton
+              icon={ClipboardCheck}
+              label="Проверка"
+              active={screen === "review"}
+              badge={day.toReview}
+              onClick={() => go("review")}
+            />
+            <NavButton
+              icon={UserRound}
+              label="Профиль"
+              active={screen === "profile" || screen === "settings"}
+              onClick={() => go("profile")}
+            />
+          </div>
+        </nav>
+
+        {qrLesson && (
+          <AttendanceQrScreen
+            key={qrLesson.id}
+            lesson={qrLesson}
+            students={groupRoster(db, qrLesson.group)}
+            onClose={closeQr}
+            onFinished={finishQr}
+          />
+        )}
+        {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
+        {qrHint && (
+          <Modal title="QR-отметка" onClose={closeHint}>
+            <div className="flex flex-col gap-4 px-6 py-5">
+              <p className="text-sm leading-relaxed text-[#c9c9cf]">{qrHint}</p>
+              <p className="text-sm text-blk-muted">
+                QR можно открыть за {QR_OPEN_BEFORE_MIN} минут до начала пары и
+                до её конца.
+              </p>
+              <button
+                type="button"
+                onClick={closeHint}
+                className={`${primaryButtonClass} h-12 justify-center`}
+              >
+                Понятно
+              </button>
+            </div>
+          </Modal>
+        )}
+      </div>
+      {blinkShown && (
+        <div hidden={!blinkOpen}>
+          <TeacherBlink actions={blinkActions} active={blinkOpen} />
+        </div>
       )}
-    </div>
+    </>
   );
 }

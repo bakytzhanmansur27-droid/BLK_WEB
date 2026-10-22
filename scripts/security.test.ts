@@ -814,35 +814,18 @@ describe("голосовой режим Blink выключен: микрофон
   it("на экране Blink (студент и преподаватель) нет кнопки микрофона и заглушки «Слушаю…»", async () => {
     const { BlinkScreen } = await import("../components/blink/blink-screen");
     const { LocalDataProvider } = await import("../lib/data/local-provider");
-    const { AppRouterContext } =
-      await import("next/dist/shared/lib/app-router-context.shared-runtime");
-    const noop = () => {};
-    const router = {
-      back: noop,
-      forward: noop,
-      refresh: noop,
-      hmrRefresh: noop,
-      push: noop,
-      replace: noop,
-      prefetch: noop,
-    };
     for (const role of ["student", "teacher"] as const) {
       const html = renderToStaticMarkup(
         createElement(
-          AppRouterContext.Provider,
-          { value: router as never },
-          createElement(
-            LocalDataProvider,
-            null,
-            createElement(BlinkScreen, {
-              role,
-              // До монтирования (useNow() = null) снимок данных не нужен
-              contextAt: () => assert.fail("contextAt на сервере"),
-              hrefs: {},
-              home: "/",
-              tagline: "",
-            }),
-          ),
+          LocalDataProvider,
+          null,
+          createElement(BlinkScreen, {
+            role,
+            // На сервере useNow() = null — снимок данных не нужен
+            contextAt: () => assert.fail("contextAt на сервере"),
+            actions: {},
+            active: true,
+          }),
         ),
       );
       assert.match(html, /aria-label="Вопрос для Blink"/, `${role}: нет поля`);

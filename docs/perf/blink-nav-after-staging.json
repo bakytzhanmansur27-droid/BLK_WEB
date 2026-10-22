@@ -1,0 +1,753 @@
+{
+  "label": "after-staging",
+  "date": "2026-10-22T17:49:44.516Z",
+  "target": "staging",
+  "cpu": 4,
+  "network": "150 мс, 1,6 Мбит/с",
+  "runs": 3,
+  "cycles": 5,
+  "chunks": [
+    {
+      "file": "chunks/3652wi_evlxme.js",
+      "bytes": 38797,
+      "gzip": 12851
+    }
+  ],
+  "roles": {
+    "student": {
+      "cold": {
+        "open": {
+          "screen": 39.60000002384186,
+          "ready": 774.8999999761581,
+          "busy": 0,
+          "settled": 1165,
+          "requests": {
+            "page": 0,
+            "js": 11,
+            "jsBytes": 42625,
+            "supabase": 1,
+            "other": 0
+          },
+          "urls": [
+            "js /_next/static/chunks/03ts7pjdvdcxj.js",
+            "js /_next/static/chunks/3652wi_evlxme.js",
+            "js /_next/static/chunks/16eqorb-rktsw.js",
+            "js /_next/static/chunks/21vgbe-d-_cj1.js",
+            "js /_next/static/chunks/441_ogvl62uwh.js",
+            "js /_next/static/chunks/41jhv3jgl-wxg.js",
+            "js /_next/static/chunks/03m5eb14tm385.js",
+            "js /_next/static/chunks/13jbnuqtrvg92.js",
+            "js /_next/static/chunks/1qww28r_ky9j5.js",
+            "js /_next/static/chunks/3x131x5l_nl0z.js",
+            "js /_next/static/chunks/02p9_svhw5_2r.js",
+            "supabase /rest/v1/rpc/test_attempt"
+          ]
+        },
+        "close": {
+          "screen": 37.5,
+          "ready": 37.5,
+          "busy": 0,
+          "settled": 0,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 44,
+              "ready": 774.8999999761581,
+              "busy": 0,
+              "settled": 1355,
+              "requests": {
+                "page": 0,
+                "js": 11,
+                "jsBytes": 42625,
+                "supabase": 1,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/03ts7pjdvdcxj.js",
+                "js /_next/static/chunks/3652wi_evlxme.js",
+                "js /_next/static/chunks/16eqorb-rktsw.js",
+                "js /_next/static/chunks/21vgbe-d-_cj1.js",
+                "js /_next/static/chunks/441_ogvl62uwh.js",
+                "js /_next/static/chunks/41jhv3jgl-wxg.js",
+                "js /_next/static/chunks/03m5eb14tm385.js",
+                "js /_next/static/chunks/13jbnuqtrvg92.js",
+                "js /_next/static/chunks/1qww28r_ky9j5.js",
+                "js /_next/static/chunks/3x131x5l_nl0z.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "supabase /rest/v1/rpc/test_attempt"
+              ]
+            },
+            "close": {
+              "screen": 54.199999928474426,
+              "ready": 54.199999928474426,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 39.60000002384186,
+              "ready": 492.60000002384186,
+              "busy": 74,
+              "settled": 1165,
+              "requests": {
+                "page": 0,
+                "js": 11,
+                "jsBytes": 42625,
+                "supabase": 1,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/03ts7pjdvdcxj.js",
+                "js /_next/static/chunks/3652wi_evlxme.js",
+                "js /_next/static/chunks/16eqorb-rktsw.js",
+                "js /_next/static/chunks/21vgbe-d-_cj1.js",
+                "js /_next/static/chunks/441_ogvl62uwh.js",
+                "js /_next/static/chunks/41jhv3jgl-wxg.js",
+                "js /_next/static/chunks/03m5eb14tm385.js",
+                "js /_next/static/chunks/13jbnuqtrvg92.js",
+                "js /_next/static/chunks/1qww28r_ky9j5.js",
+                "js /_next/static/chunks/3x131x5l_nl0z.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "supabase /rest/v1/rpc/test_attempt"
+              ]
+            },
+            "close": {
+              "screen": 32.200000047683716,
+              "ready": 32.200000047683716,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 37.300000071525574,
+              "ready": 784.7000000476837,
+              "busy": 0,
+              "settled": 1148,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 1,
+                "other": 0
+              },
+              "urls": [
+                "supabase /rest/v1/rpc/test_attempt"
+              ]
+            },
+            "close": {
+              "screen": 37.5,
+              "ready": 37.5,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      },
+      "warm": {
+        "first": {
+          "open": {
+            "screen": 33.90000009536743,
+            "ready": 430.40000009536743,
+            "busy": 0,
+            "settled": 1018,
+            "requests": {
+              "page": 0,
+              "js": 0,
+              "jsBytes": 0,
+              "supabase": 1,
+              "other": 0
+            },
+            "urls": [
+              "supabase /rest/v1/rpc/test_attempt"
+            ]
+          },
+          "close": {
+            "screen": 33.5,
+            "ready": 33.5,
+            "busy": 0,
+            "settled": 0,
+            "requests": {
+              "page": 0,
+              "js": 0,
+              "jsBytes": 0,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": []
+          }
+        },
+        "open": {
+          "screen": 48.299999952316284,
+          "ready": 93,
+          "busy": 0,
+          "settled": 55.800048828125,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": [
+            "supabase /rest/v1/rpc/test_attempt"
+          ]
+        },
+        "close": {
+          "screen": 25.100000023841858,
+          "ready": 25.100000023841858,
+          "busy": 0,
+          "settled": 0,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 33.90000009536743,
+              "ready": 430.40000009536743,
+              "busy": 0,
+              "settled": 1018,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 1,
+                "other": 0
+              },
+              "urls": [
+                "supabase /rest/v1/rpc/test_attempt"
+              ]
+            },
+            "close": {
+              "screen": 33.5,
+              "ready": 33.5,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 52.299999952316284,
+              "ready": 94.20000004768372,
+              "busy": 52,
+              "settled": 55.800048828125,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 23.09999990463257,
+              "ready": 23.09999990463257,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 48.10000002384186,
+              "ready": 79.80000007152557,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 26.800000071525574,
+              "ready": 26.800000071525574,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 48.299999952316284,
+              "ready": 93,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 25.100000023841858,
+              "ready": 25.100000023841858,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 52.60000002384186,
+              "ready": 90.80000007152557,
+              "busy": 53,
+              "settled": 56,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 23.300000071525574,
+              "ready": 23.300000071525574,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      }
+    },
+    "teacher": {
+      "cold": {
+        "open": {
+          "screen": 35.39999997615814,
+          "ready": 628.8999999761581,
+          "busy": 0,
+          "settled": 506,
+          "requests": {
+            "page": 0,
+            "js": 7,
+            "jsBytes": 37003,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "close": {
+          "screen": 27.59999990463257,
+          "ready": 27.59999990463257,
+          "busy": 0,
+          "settled": 0,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 32,
+              "ready": 668.6000000238419,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 35.700000047683716,
+              "ready": 35.700000047683716,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 42.700000047683716,
+              "ready": 613.9000000953674,
+              "busy": 0,
+              "settled": 506,
+              "requests": {
+                "page": 0,
+                "js": 7,
+                "jsBytes": 37003,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/1odtsspybdr6f.js",
+                "js /_next/static/chunks/08ao48-ob3d0o.js",
+                "js /_next/static/chunks/3aophqh23a54e.js",
+                "js /_next/static/chunks/0jvd9re_upu-a.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/3z70ubox06pai.js",
+                "js /_next/static/chunks/3652wi_evlxme.js"
+              ]
+            },
+            "close": {
+              "screen": 26,
+              "ready": 26,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 35.39999997615814,
+              "ready": 628.8999999761581,
+              "busy": 0,
+              "settled": 510,
+              "requests": {
+                "page": 0,
+                "js": 7,
+                "jsBytes": 37003,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": [
+                "js /_next/static/chunks/1odtsspybdr6f.js",
+                "js /_next/static/chunks/08ao48-ob3d0o.js",
+                "js /_next/static/chunks/3aophqh23a54e.js",
+                "js /_next/static/chunks/0jvd9re_upu-a.js",
+                "js /_next/static/chunks/02p9_svhw5_2r.js",
+                "js /_next/static/chunks/3z70ubox06pai.js",
+                "js /_next/static/chunks/3652wi_evlxme.js"
+              ]
+            },
+            "close": {
+              "screen": 27.59999990463257,
+              "ready": 27.59999990463257,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      },
+      "warm": {
+        "first": {
+          "open": {
+            "screen": 33.800000071525574,
+            "ready": 444,
+            "busy": 50,
+            "settled": 402.800048828125,
+            "requests": {
+              "page": 0,
+              "js": 0,
+              "jsBytes": 0,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": []
+          },
+          "close": {
+            "screen": 28.600000023841858,
+            "ready": 28.600000023841858,
+            "busy": 0,
+            "settled": 0,
+            "requests": {
+              "page": 0,
+              "js": 0,
+              "jsBytes": 0,
+              "supabase": 0,
+              "other": 0
+            },
+            "urls": []
+          }
+        },
+        "open": {
+          "screen": 49.90000009536743,
+          "ready": 100.60000002384186,
+          "busy": 50,
+          "settled": 55,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "close": {
+          "screen": 19.699999928474426,
+          "ready": 19.699999928474426,
+          "busy": 0,
+          "settled": 0,
+          "requests": {
+            "page": 0,
+            "js": 0,
+            "jsBytes": 0,
+            "supabase": 0,
+            "other": 0
+          },
+          "urls": []
+        },
+        "runs": [
+          {
+            "open": {
+              "screen": 33.800000071525574,
+              "ready": 444,
+              "busy": 50,
+              "settled": 402.800048828125,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 28.600000023841858,
+              "ready": 28.600000023841858,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 49.90000009536743,
+              "ready": 100.60000002384186,
+              "busy": 50,
+              "settled": 52.699951171875,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 18.799999952316284,
+              "ready": 18.799999952316284,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 45.39999997615814,
+              "ready": 87.69999992847443,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 19.399999976158142,
+              "ready": 19.399999976158142,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 51.39999997615814,
+              "ready": 101.79999995231628,
+              "busy": 52,
+              "settled": 55,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 20.299999952316284,
+              "ready": 20.299999952316284,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          },
+          {
+            "open": {
+              "screen": 57.200000047683716,
+              "ready": 100.5,
+              "busy": 57,
+              "settled": 60,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            },
+            "close": {
+              "screen": 19.699999928474426,
+              "ready": 19.699999928474426,
+              "busy": 0,
+              "settled": 0,
+              "requests": {
+                "page": 0,
+                "js": 0,
+                "jsBytes": 0,
+                "supabase": 0,
+                "other": 0
+              },
+              "urls": []
+            }
+          }
+        ]
+      }
+    }
+  }
+}

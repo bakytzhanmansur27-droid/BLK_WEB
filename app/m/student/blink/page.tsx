@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
-import { StudentBlinkApp } from "@/components/student-mobile/blink";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Blink",
-};
-
+/**
+ * Blink — экран внутри мобилки (#blink, components/blink/use-blink-open.ts):
+ * старый адрес открывает его там.
+ */
 export default function BlinkPage() {
-  return <StudentBlinkApp />;
+  redirect("/m/student#blink");
 }

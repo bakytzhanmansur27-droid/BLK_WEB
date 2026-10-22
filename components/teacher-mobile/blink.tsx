@@ -17,7 +17,10 @@ import type {
   BlinkGroupStats,
   BlinkTeacherTest,
 } from "@/lib/blink";
-import { BlinkScreen } from "@/components/blink/blink-screen";
+import {
+  BlinkScreen,
+  type BlinkScreenProps,
+} from "@/components/blink/blink-screen";
 import { submissionViews } from "@/components/teacher/assignments-data";
 import {
   lastPastLesson,
@@ -25,28 +28,27 @@ import {
   useTeacherId,
 } from "@/components/teacher/data";
 
-/**
- * Кнопки под ответами: QR, журнал и проверка — в мобилке (/m/teacher#…,
- * см. teacher-mobile-app.tsx), ведомость — только в полной версии.
- */
-const HREFS = {
-  qr: "/m/teacher#qr",
-  journal: "/m/teacher#journal",
-  review: "/m/teacher#review",
+/** Ведомость и тесты — только в полной версии: кнопки ответов — ссылки туда. */
+const FULL_VERSION = {
   gradebook: `${ROLE_HOME.teacher}#gradebook`,
   tests: `${ROLE_HOME.teacher}#tests`,
 };
 
-/** Blink преподавателя: /m/teacher/blink. */
-export function TeacherBlinkApp() {
+/**
+ * Blink преподавателя — экран мобилки (/m/teacher#blink,
+ * teacher-mobile-app.tsx): QR, журнал и проверка — её экраны (actions).
+ */
+export function TeacherBlink({
+  actions,
+  active,
+}: Pick<BlinkScreenProps, "actions" | "active">) {
   const contextAt = useTeacherBlinkContext();
   return (
     <BlinkScreen
       role="teacher"
       contextAt={contextAt}
-      hrefs={HREFS}
-      home="/m/teacher"
-      tagline="ваш учебный ассистент"
+      actions={{ ...FULL_VERSION, ...actions }}
+      active={active}
     />
   );
 }

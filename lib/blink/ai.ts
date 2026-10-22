@@ -66,9 +66,7 @@ const ROUTE = "/api/ai/blink";
 /** Дольше maxDuration маршрута: ответ сервера о таймауте понятнее. */
 const TIMEOUT_MS = 35_000;
 
-/** /m/student#run-test — открыть идущий тест (mobile-app.tsx). */
-export const RUN_TEST_HASH = "run-test";
-/** Кнопка под ответом, пока тест идёт: /m/student#run-test. */
+/** Кнопка под ответом, пока тест идёт: открыть идущий тест (mobile-app.tsx). */
 export const CONTINUE_TEST = {
   label: "Продолжить тест",
   target: "test",

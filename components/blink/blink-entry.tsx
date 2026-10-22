@@ -1,15 +1,34 @@
-import { Sparkles } from "lucide-react";
-import Link from "next/link";
+"use client";
+
+import { ChevronLeft, Sparkles } from "lucide-react";
+import { useRef, type ReactNode } from "react";
+import type { BlinkRole } from "@/lib/blink/types";
+import { usePreloadWhenVisible } from "@/components/ui/lazy-screens";
+import { closeBlink, openBlink } from "./use-blink-open";
 
 /**
- * Карточка «Спроси Blink» на Главной / «Сегодня» и знак Blink — отдельно от
- * экрана чата (blink-screen.tsx): Главная не тянет код чата и движка Blink.
+ * Карточка «Спроси Blink» на Главной / «Сегодня», шапка, скелетон и знак
+ * Blink — отдельно от экрана чата (blink-screen.tsx): Главная не тянет код
+ * чата и движка Blink. Код чата грузится, когда карточка видна на экране
+ * (и по касанию); не успел — сразу скелетон с той же шапкой.
  */
-export function BlinkEntry({ href, hint }: { href: string; hint: string }) {
+export function BlinkEntry({
+  hint,
+  preload,
+}: {
+  hint: string;
+  /** Загрузка кода экрана чата (тот же import(), что у next/dynamic) */
+  preload: () => Promise<unknown>;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  usePreloadWhenVisible(ref, preload);
   return (
-    <Link
-      href={href}
-      className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3.5 active:scale-[0.99]"
+    <button
+      ref={ref}
+      type="button"
+      onClick={openBlink}
+      onPointerDown={() => void preload().catch(() => {})}
+      className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3.5 text-left active:scale-[0.99]"
     >
       <BlinkMark />
       <div className="min-w-0 flex-1">
@@ -17,7 +36,68 @@ export function BlinkEntry({ href, hint }: { href: string; hint: string }) {
         <div className="truncate text-sm text-blk-muted">{hint}</div>
       </div>
       <Sparkles className="size-4 shrink-0 text-blk-accent" />
-    </Link>
+    </button>
+  );
+}
+
+const TAGLINE: Record<BlinkRole, string> = {
+  student: "твой учебный ассистент",
+  teacher: "ваш учебный ассистент",
+};
+
+/** Шапка Blink: «Назад», знак, название; справа — children (история). */
+export function BlinkHeader({
+  role,
+  children,
+}: {
+  role: BlinkRole;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => closeBlink()}
+          aria-label="Назад"
+          className="rounded-xl p-2 text-blk-accent active:bg-[#17171b]"
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+        <BlinkMark />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-base leading-tight font-semibold">Blink</h1>
+          <div className="flex items-center gap-1.5 truncate text-sm text-blk-muted">
+            {TAGLINE[role]} ·
+            <span className="flex items-center gap-1 text-emerald-300">
+              <span className="size-1.5 rounded-full bg-emerald-300" />
+              онлайн
+            </span>
+          </div>
+        </div>
+        {children}
+      </div>
+    </header>
+  );
+}
+
+/** Blink, пока грузится код чата: та же шапка с «Назад», место под приветствие и поле. */
+export function BlinkSkeleton({ role }: { role: BlinkRole }) {
+  return (
+    <div
+      aria-busy
+      className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
+    >
+      <BlinkHeader role={role} />
+      <div className="flex flex-1 flex-col justify-end gap-4 px-5 pt-4 pb-6">
+        <BlinkMark large />
+        <div className="h-16 w-full animate-pulse rounded-2xl bg-blk-card" />
+        <div className="h-10 w-2/3 animate-pulse rounded-full bg-blk-card" />
+      </div>
+      <div className="sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="h-11 rounded-xl border border-blk-border bg-[#17171b]" />
+      </div>
+    </div>
   );
 }
 

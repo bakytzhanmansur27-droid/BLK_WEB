@@ -2,47 +2,29 @@
 
 import { useEffect, useState } from "react";
 import type { BlinkContext } from "@/lib/blink";
-import { RUN_TEST_HASH } from "@/lib/blink/ai";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
-import { BlinkScreen } from "@/components/blink/blink-screen";
+import {
+  BlinkScreen,
+  type BlinkScreenProps,
+} from "@/components/blink/blink-screen";
 import {
   activeTest,
   isOverdue,
   useCurrentStudent,
 } from "@/components/student/data";
 import { useAssignments } from "@/components/student/use-solution-upload";
-import { MyProfileProvider, useMyProfile } from "./my-profile";
+import { useMyProfile } from "./my-profile";
 import { pendingByUrgency, timeLeft } from "./pending";
 
-/** Кнопки под ответами → экраны мобилки (/m/student#…, см. mobile-app.tsx). */
-const HREFS = {
-  home: "/m/student",
-  test: `/m/student#${RUN_TEST_HASH}`,
-  schedule: "/m/student#schedule",
-  grades: "/m/student#grades",
-  study: "/m/student#study",
-};
-
-/** Blink студента: /m/student/blink. */
-export function StudentBlinkApp() {
-  return (
-    <MyProfileProvider>
-      <StudentBlink />
-    </MyProfileProvider>
-  );
-}
-
-function StudentBlink() {
+/**
+ * Blink студента — экран мобилки (/m/student#blink, mobile-app.tsx): ник и
+ * настройки — из MyProfileProvider кабинета, кнопки под ответами — его экраны.
+ */
+export function StudentBlink(
+  props: Pick<BlinkScreenProps, "actions" | "active">,
+) {
   const contextAt = useStudentBlinkContext();
-  return (
-    <BlinkScreen
-      role="student"
-      contextAt={contextAt}
-      hrefs={HREFS}
-      home="/m/student"
-      tagline="твой учебный ассистент"
-    />
-  );
+  return <BlinkScreen role="student" contextAt={contextAt} {...props} />;
 }
 
 /**

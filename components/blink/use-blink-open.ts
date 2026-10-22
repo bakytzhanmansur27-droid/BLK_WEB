@@ -1,0 +1,77 @@
+"use client";
+
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+
+/**
+ * Blink — экран внутри мобилки (/m/student, /m/teacher), а не отдельная
+ * страница: открыть и вернуться — без запроса к серверу и без нового
+ * монтирования кабинета (его данные, экраны и запросы остаются как были).
+ *
+ * Открыт, пока в адресе #blink: системное «Назад» (Android, свайп браузера)
+ * закрывает чат, ссылка /m/…/blink (redirect) и перезагрузка открывают его.
+ */
+export const BLINK_HASH = "#blink";
+
+/** Отметка записи истории, которую добавила кнопка: её закрываем шагом назад. */
+const MARK = "blkBlink";
+
+const listeners = new Set<() => void>();
+/** Прокрутка кабинета перед открытием — вернуть после закрытия */
+let scrollBefore = 0;
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  window.addEventListener("popstate", onChange);
+  window.addEventListener("hashchange", onChange);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener("hashchange", onChange);
+  };
+}
+
+const isOpen = () => window.location.hash === BLINK_HASH;
+// pushState / replaceState событий не шлют — сообщаем подписчикам сами
+const changed = () => listeners.forEach((onChange) => onChange());
+
+export function openBlink() {
+  if (isOpen()) return;
+  scrollBefore = window.scrollY;
+  window.history.pushState({ [MARK]: true }, "", BLINK_HASH);
+  changed();
+}
+
+/**
+ * «Назад» в чате: открыли кнопкой — шаг назад по истории; пришли по ссылке —
+ * убрать #blink. toTop — кабинет сверху (кнопка ответа ведёт на другой
+ * экран), иначе — на прежней прокрутке.
+ */
+export function closeBlink({ toTop = false }: { toTop?: boolean } = {}) {
+  if (!isOpen()) return;
+  if (toTop) scrollBefore = 0;
+  const state = window.history.state as Record<string, unknown> | null;
+  if (state?.[MARK]) {
+    window.history.back();
+    return;
+  }
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  changed();
+}
+
+/**
+ * Открыт ли Blink (на сервере и при гидратации — нет). Закрыли — кабинет
+ * снова на той прокрутке, с которой открывали.
+ */
+export function useBlinkOpen() {
+  const open = useSyncExternalStore(subscribe, isOpen, () => false);
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    if (wasOpen.current && !open) window.scrollTo(0, scrollBefore);
+    wasOpen.current = open;
+  }, [open]);
+  return open;
+}

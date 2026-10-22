@@ -1,14 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { E2E } from "../seed";
-import { expectDarkAndNotBlank, expectSignedOut, login } from "../helpers";
+import {
+  expectBlinkInApp,
+  expectDarkAndNotBlank,
+  expectSignedOut,
+  login,
+} from "../helpers";
 
-test("преподаватель (телефон): вход → Сегодня → журнал → проверка → выход", async ({
+test("преподаватель (телефон): вход → Сегодня → Blink → журнал → проверка → выход", async ({
   page,
 }) => {
   const nav = page.getByRole("navigation", { name: "Навигация" });
   await login(page, "teacher");
   await expect(page).toHaveURL(/\/m\/teacher/);
   await expectDarkAndNotBlank(page);
+
+  await expectBlinkInApp(page, "/m/teacher");
 
   await nav.getByRole("button", { name: "Журнал" }).click();
   await expect(

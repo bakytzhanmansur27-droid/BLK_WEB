@@ -3,7 +3,6 @@
 import {
   ArrowRight,
   CalendarClock,
-  ChevronLeft,
   Clock,
   History,
   MapPin,
@@ -16,8 +15,13 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { formatRoom, slots } from "@/lib/data";
 import {
   aiHistory,
@@ -44,23 +48,29 @@ import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal, secondaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
-import { BlinkMark } from "./blink-entry";
+import { BlinkHeader, BlinkMark } from "./blink-entry";
+import { closeBlink } from "./use-blink-open";
 
 /**
- * Экран Blink — общий для мобилок студента (/m/student/blink) и
- * преподавателя (/m/teacher/blink). Обёртка роли даёт снимок данных
- * (contextAt) и адреса кнопок под ответами; ответы — lib/blink.
+ * Экран Blink — общий для мобилок студента (/m/student#blink) и
+ * преподавателя (/m/teacher#blink): экран внутри кабинета, открыт, пока в
+ * адресе #blink (use-blink-open.ts). Обёртка роли даёт снимок данных
+ * (contextAt) и действия кнопок под ответами; ответы — lib/blink.
+ *
+ * Только в браузере (next/dynamic, ssr: false): история читается сразу при
+ * монтировании, без второго рендера.
  */
 export type BlinkScreenProps = {
   role: BlinkRole;
   /** Снимок данных пользователя на момент now */
   contextAt: (now: Date) => BlinkContext;
-  /** Кнопка под ответом → адрес; цели без адреса — без кнопки */
-  hrefs: Partial<Record<BlinkTarget, string>>;
-  /** Куда «Назад», если открыли не из приложения */
-  home: string;
-  /** Подзаголовок: «твой учебный ассистент» */
-  tagline: string;
+  /**
+   * Кнопка под ответом: функция — экран мобилки (Blink закрывает она сама),
+   * строка — адрес (полная версия); цели без действия — без кнопки
+   */
+  actions: Partial<Record<BlinkTarget, (() => void) | string>>;
+  /** Чат на экране; false — смонтирован под hidden (кабинет открыт) */
+  active: boolean;
 };
 
 /** Сообщения с отметкой времени хранятся на устройстве (lib/blink/history.ts). */
@@ -87,49 +97,45 @@ function dialog(messages: Message[]) {
 }
 
 /**
- * История чата — на устройстве, своя у каждого аккаунта. Читается после
- * монтирования (на сервере localStorage нет): до этого — пустой чат, затем
- * BlinkChat пересоздаётся с ключом аккаунта и историей.
+ * История чата — на устройстве, своя у каждого аккаунта: другой аккаунт —
+ * BlinkChat с его историей.
  */
 export function BlinkScreen(props: BlinkScreenProps) {
   const account = useAccountKey(props.role);
-  const mounted = useNow() !== null;
-  const key = mounted ? account : null;
-  return <BlinkChat key={key ?? ""} account={key} {...props} />;
+  return <BlinkChat key={account ?? ""} account={account} {...props} />;
+}
+
+/** Прокрутить к последнему сообщению (под ним — закреплённое поле ввода). */
+function scrollToEnd(behavior: ScrollBehavior) {
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
 }
 
 function BlinkChat({
   role,
   contextAt,
-  hrefs,
-  home,
-  tagline,
+  actions,
+  active,
   account,
 }: BlinkScreenProps & { account: string | null }) {
-  const router = useRouter();
   const now = useNow();
   const chips = BLINK_CHIPS[role];
-  const [messages, setMessages] = useState<Message[]>(() =>
-    account ? loadBlinkHistory(account) : [],
+  const [restored] = useState(() => (account ? loadBlinkHistory(account) : []));
+  // Новые сообщения — после восстановленных; анимация появления — только у них
+  const [firstNewId] = useState(() =>
+    restored.reduce((max, m) => Math.max(max, m.id + 1), 0),
   );
+  const [messages, setMessages] = useState<Message[]>(restored);
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const nextId = useRef(
-    messages.reduce((max, m) => Math.max(max, m.id + 1), 0),
-  );
-  const endRef = useRef<HTMLDivElement>(null);
+  const nextId = useRef(firstNewId);
+  const shownCount = useRef(messages.length);
   const paneRef = useRef<HTMLElement>(null);
   const busy = messages.some((m) => m.role === "pending");
 
-  function back() {
-    if (window.history.length > 1) router.back();
-    else router.replace(home);
-  }
-
   useSwipeNav(paneRef, {
-    enabled: !historyOpen && !voiceOpen,
-    onPrev: back,
+    enabled: active && !historyOpen && !voiceOpen,
+    onPrev: () => closeBlink(),
     onNext: null,
   });
 
@@ -148,11 +154,16 @@ function BlinkChat({
     setHistoryOpen(false);
   }
 
-  // Новое сообщение — прокрутить к нему
+  // Чат на экране (открыли или вернулись) — сразу внизу, без анимации прокрутки
+  useLayoutEffect(() => {
+    if (active) scrollToEnd("instant");
+  }, [active]);
+
+  // Новое сообщение — плавно к нему (скрытый чат не двигает прокрутку кабинета)
   useEffect(() => {
-    if (messages.length)
-      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length]);
+    if (active && messages.length > shownCount.current) scrollToEnd("smooth");
+    shownCount.current = messages.length;
+  }, [active, messages.length]);
 
   async function ask(question: string) {
     const text = question.trim();
@@ -198,40 +209,19 @@ function BlinkChat({
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
-      <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={back}
-            aria-label="Назад"
-            className="rounded-xl p-2 text-blk-accent active:bg-[#17171b]"
-          >
-            <ChevronLeft className="size-5" />
-          </button>
-          <BlinkMark />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-base leading-tight font-semibold">Blink</h1>
-            <div className="flex items-center gap-1.5 truncate text-sm text-blk-muted">
-              {tagline} ·
-              <span className="flex items-center gap-1 text-emerald-300">
-                <span className="size-1.5 rounded-full bg-emerald-300" />
-                онлайн
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(true)}
-            aria-label="История вопросов"
-            className="relative rounded-xl p-2 text-blk-muted active:bg-[#17171b]"
-          >
-            <History className="size-5" />
-            {questions.length > 0 && (
-              <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
-            )}
-          </button>
-        </div>
-      </header>
+      <BlinkHeader role={role}>
+        <button
+          type="button"
+          onClick={() => setHistoryOpen(true)}
+          aria-label="История вопросов"
+          className="relative rounded-xl p-2 text-blk-muted active:bg-[#17171b]"
+        >
+          <History className="size-5" />
+          {questions.length > 0 && (
+            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
+          )}
+        </button>
+      </BlinkHeader>
 
       <main ref={paneRef} className="flex flex-1 flex-col gap-3 px-4 pt-4 pb-4">
         {/* Приветствие и подсказка — до первого сообщения */}
@@ -267,7 +257,11 @@ function BlinkChat({
             <div
               key={m.id}
               id={messageId(m.id)}
-              className="max-w-[85%] scroll-mt-24 self-end rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium text-[#1a1014] motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
+              className={`max-w-[85%] scroll-mt-24 self-end rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium text-[#1a1014] ${
+                m.id >= firstNewId
+                  ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
+                  : ""
+              }`}
             >
               {m.text}
             </div>
@@ -289,13 +283,13 @@ function BlinkChat({
             <BlinkReply
               key={m.id}
               answer={m.answer}
-              hrefs={hrefs}
+              actions={actions}
               onPick={ask}
               busy={busy}
+              animate={m.id >= firstNewId}
             />
           ),
         )}
-        <div ref={endRef} />
       </main>
 
       {/* Ввод: чипы (после первого сообщения), поле, отправка */}
@@ -453,20 +447,30 @@ function Chips({
   );
 }
 
+const actionClass =
+  "ml-11 flex items-center gap-1 self-start px-1 py-1 text-sm font-medium text-blk-accent";
+
 function BlinkReply({
   answer,
-  hrefs,
+  actions,
   onPick,
   busy,
+  animate,
 }: {
   answer: BlinkAnswer;
-  hrefs: BlinkScreenProps["hrefs"];
+  actions: BlinkScreenProps["actions"];
   onPick: (question: string) => void;
   busy: boolean;
+  /** Новый ответ — с анимацией появления; из истории — сразу на месте */
+  animate: boolean;
 }) {
-  const href = answer.action && hrefs[answer.action.target];
+  const go = answer.action && actions[answer.action.target];
   return (
-    <div className="flex max-w-[92%] flex-col gap-2 self-start motion-safe:animate-[blk-fade-in_0.25s_ease-out]">
+    <div
+      className={`flex max-w-[92%] flex-col gap-2 self-start ${
+        animate ? "motion-safe:animate-[blk-fade-in_0.25s_ease-out]" : ""
+      }`}
+    >
       <div className="flex items-end gap-2">
         <BlinkMark />
         <div className="rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
@@ -486,15 +490,19 @@ function BlinkReply({
           <ReplyCard card={answer.card} />
         </div>
       )}
-      {answer.action && href && (
-        <Link
-          href={href}
-          className="ml-11 flex items-center gap-1 self-start px-1 py-1 text-sm font-medium text-blk-accent"
-        >
-          {answer.action.label}
-          <ArrowRight className="size-3.5" />
-        </Link>
-      )}
+      {answer.action &&
+        go &&
+        (typeof go === "string" ? (
+          <Link href={go} className={actionClass}>
+            {answer.action.label}
+            <ArrowRight className="size-3.5" />
+          </Link>
+        ) : (
+          <button type="button" onClick={go} className={actionClass}>
+            {answer.action.label}
+            <ArrowRight className="size-3.5" />
+          </button>
+        ))}
       {answer.suggestions && (
         <div className="ml-11 flex flex-wrap gap-2">
           {answer.suggestions.map((s) => (

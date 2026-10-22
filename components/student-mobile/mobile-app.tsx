@@ -11,15 +11,10 @@ import {
   WifiOff,
 } from "lucide-react";
 import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { RUN_TEST_HASH } from "@/lib/blink/ai";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { formatClock, type InboxItem, type QrMarkResult } from "@/lib/data";
+import { BlinkSkeleton } from "@/components/blink/blink-entry";
+import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
 import {
   MobileBellButton,
   NotificationsScreen,
@@ -64,6 +59,8 @@ const loadGpa = () => import("./gpa-calculator");
 const loadSettings = () => import("./settings-screen");
 const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
+// Blink — свой экран (#blink): код — когда карточка на Главной видна (BlinkEntry)
+const loadBlink = () => import("./blink");
 const GradesScreen = dynamic(() => loadGrades().then((m) => m.GradesScreen));
 const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
 const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));
@@ -82,6 +79,10 @@ const QrScanner = dynamic(() => loadScanner().then((m) => m.QrScanner), {
 });
 const MobileTest = dynamic(() => loadTest().then((m) => m.MobileTest), {
   ssr: false,
+});
+const StudentBlink = dynamic(() => loadBlink().then((m) => m.StudentBlink), {
+  ssr: false,
+  loading: () => <BlinkSkeleton role="student" />,
 });
 const PRELOAD = [
   loadGrades,
@@ -110,7 +111,7 @@ type Screen =
   | "notifications"
   | ProfileSection;
 
-/** Экраны, которые открываются ссылкой /m/student#… (кнопки ответов Blink). */
+/** Экраны, которые открываются ссылкой /m/student#…. */
 const HASH_SCREENS: Screen[] = ["schedule", "grades", "study"];
 
 function subscribeHash(onChange: () => void) {
@@ -182,11 +183,10 @@ function MobileShell() {
   const [markedAt, setMarkedAt] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const paneRef = useRef<HTMLElement>(null);
-  const runTestHash = useSyncExternalStore(
-    subscribeHash,
-    () => window.location.hash === `#${RUN_TEST_HASH}`,
-    () => false,
-  );
+  // Blink — поверх кабинета, без перехода на другую страницу; смонтирован с первого открытия
+  const blinkOpen = useBlinkOpen();
+  const [blinkShown, setBlinkShown] = useState(false);
+  if (blinkOpen && !blinkShown) setBlinkShown(true);
 
   const { student, gpa, results } = useCurrentStudent();
   const subject = results.find((r) => r.subjectId === subjectId) ?? null;
@@ -231,19 +231,6 @@ function MobileShell() {
     setScreen("test");
   }
 
-  // «Продолжить тест» из Blink: когда useTestSession узнал у сервера, что
-  // тест идёт, — открыть его; не идёт (сдан, время вышло) — просто Главная
-  const [runHandled, setRunHandled] = useState(false);
-  if (runTestHash && !runHandled && !session.resuming) {
-    setRunHandled(true);
-    if (session.test && session.status === "running") setTestOpen(true);
-  }
-  if (!runTestHash && runHandled) setRunHandled(false);
-  useEffect(() => {
-    if (runHandled && window.location.hash === `#${RUN_TEST_HASH}`)
-      window.history.replaceState(null, "", window.location.pathname);
-  }, [runHandled]);
-
   /** Уведомление → раздел: оценки предмета, учёба, тест, разбор, профиль. */
   function openNotification(item: InboxItem) {
     switch (item.target) {
@@ -283,201 +270,237 @@ function MobileShell() {
     setTestOpen(true);
   }
 
+  /** Кнопка под ответом Blink: закрыть чат и открыть экран сверху. */
+  function fromBlink(next: Screen) {
+    closeBlink({ toTop: true });
+    go(next);
+  }
+  const blinkActions = {
+    home: () => fromBlink("home"),
+    schedule: () => fromBlink("schedule"),
+    grades: () => fromBlink("grades"),
+    study: () => fromBlink("study"),
+    // «Продолжить тест» — как карточка теста на Главной
+    test: () => {
+      closeBlink();
+      openTest();
+    },
+  };
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <Avatar seed={student.id} name={student.name} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-base font-semibold">
-              Привет, {profile?.nickname ?? firstName}
+    <>
+      <div
+        hidden={blinkOpen}
+        className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
+      >
+        {/* Header */}
+        <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
+          <div className="flex items-center gap-3">
+            <Avatar seed={student.id} name={student.name} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-base font-semibold">
+                Привет, {profile?.nickname ?? firstName}
+              </div>
+              <div className="flex items-center gap-1.5 text-sm text-blk-muted">
+                {student.group} · {student.course} курс ·
+                <span
+                  className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+                >
+                  {online ? (
+                    <Wifi className="size-3" />
+                  ) : (
+                    <WifiOff className="size-3" />
+                  )}
+                  {online ? "онлайн" : "офлайн"}
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-              {student.group} · {student.course} курс ·
-              <span
-                className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
-              >
-                {online ? (
-                  <Wifi className="size-3" />
-                ) : (
-                  <WifiOff className="size-3" />
-                )}
-                {online ? "онлайн" : "офлайн"}
+            <MobileBellButton
+              unread={inbox.unread}
+              onClick={() => go("notifications")}
+            />
+            <button
+              type="button"
+              onClick={() => go("grades")}
+              className="flex flex-col items-center rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5"
+              aria-label={
+                gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)}`
+              }
+            >
+              <span className="text-base leading-none font-bold text-blk-accent">
+                {gpa === null ? "—" : gpa.toFixed(2)}
               </span>
+              <span className="mt-0.5 text-sm text-blk-muted uppercase">
+                GPA
+              </span>
+            </button>
+          </div>
+          {!online && (
+            <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+              Нет соединения — показаны последние сохраненные данные
             </div>
-          </div>
-          <MobileBellButton
-            unread={inbox.unread}
-            onClick={() => go("notifications")}
-          />
-          <button
-            type="button"
-            onClick={() => go("grades")}
-            className="flex flex-col items-center rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5"
-            aria-label={
-              gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)}`
-            }
-          >
-            <span className="text-base leading-none font-bold text-blk-accent">
-              {gpa === null ? "—" : gpa.toFixed(2)}
-            </span>
-            <span className="mt-0.5 text-sm text-blk-muted uppercase">GPA</span>
-          </button>
-        </div>
-        {!online && (
-          <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
-            Нет соединения — показаны последние сохраненные данные
-          </div>
-        )}
-      </header>
+          )}
+        </header>
 
-      <main
-        ref={paneRef}
-        className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
-      >
-        <h1 className="sr-only">{TITLES[screen]}</h1>
-        {parent && (
-          <button
-            type="button"
-            onClick={() => go(parent)}
-            className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
-          >
-            <ChevronLeft className="size-4" />
-            {TITLES[parent]}
-          </button>
-        )}
-        {screen !== "home" && screen !== "subject" && (
-          <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
-            {TITLES[screen]}
-          </div>
-        )}
-        <div hidden={screen !== "home"}>
-          <HomeScreen
-            now={now}
-            session={session}
-            markedAt={markedAt}
-            urgent={urgent}
-            onTest={openTest}
-            onSchedule={() => go("schedule")}
-            onStudy={() => go("study")}
-          />
-        </div>
-        <div hidden={screen !== "grades"}>
-          {shown("grades") && (
-            <GradesScreen
-              active={screen === "grades"}
-              newCount={newGrades}
-              onCalculator={() => go("gpa")}
-              onSubject={(id) => {
-                setSubjectId(id);
-                go("subject");
-              }}
-            />
+        <main
+          ref={paneRef}
+          className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
+        >
+          <h1 className="sr-only">{TITLES[screen]}</h1>
+          {parent && (
+            <button
+              type="button"
+              onClick={() => go(parent)}
+              className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
+            >
+              <ChevronLeft className="size-4" />
+              {TITLES[parent]}
+            </button>
           )}
-        </div>
-        <div hidden={screen !== "subject"}>
-          {shown("subject") && subject && (
-            <SubjectScreen result={subject} now={now} />
+          {screen !== "home" && screen !== "subject" && (
+            <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
+              {TITLES[screen]}
+            </div>
           )}
-        </div>
-        <div hidden={screen !== "study"}>
-          {shown("study") && (
-            <StudyScreen
-              assignments={assignments}
+          <div hidden={screen !== "home"}>
+            <HomeScreen
               now={now}
-              onSubmit={submit}
+              session={session}
+              markedAt={markedAt}
+              urgent={urgent}
+              onTest={openTest}
+              onSchedule={() => go("schedule")}
+              onStudy={() => go("study")}
+              preloadBlink={loadBlink}
             />
-          )}
-        </div>
-        <div hidden={screen !== "test"}>
-          {shown("test") && <TestReviewScreen session={session} />}
-        </div>
-        <div hidden={screen !== "notifications"}>
-          <NotificationsScreen
-            inbox={inbox}
-            now={now}
-            onOpen={openNotification}
-            onShow={() => go("notifications")}
-          />
-        </div>
-        <div hidden={screen !== "schedule"}>
-          <ScheduleScreen now={now} />
-        </div>
-        <div hidden={screen !== "profile"}>
-          <ProfileScreen onOpen={go} onGrades={() => go("grades")} />
-        </div>
-        <div hidden={screen !== "edit"}>
-          {shown("edit") && <ProfileEditScreen onDone={() => go("profile")} />}
-        </div>
-        <div hidden={screen !== "gpa"}>{shown("gpa") && <GpaCalculator />}</div>
-        <div hidden={screen !== "settings"}>
-          {shown("settings") && <SettingsScreen />}
-        </div>
-      </main>
+          </div>
+          <div hidden={screen !== "grades"}>
+            {shown("grades") && (
+              <GradesScreen
+                active={screen === "grades"}
+                newCount={newGrades}
+                onCalculator={() => go("gpa")}
+                onSubject={(id) => {
+                  setSubjectId(id);
+                  go("subject");
+                }}
+              />
+            )}
+          </div>
+          <div hidden={screen !== "subject"}>
+            {shown("subject") && subject && (
+              <SubjectScreen result={subject} now={now} />
+            )}
+          </div>
+          <div hidden={screen !== "study"}>
+            {shown("study") && (
+              <StudyScreen
+                assignments={assignments}
+                now={now}
+                onSubmit={submit}
+              />
+            )}
+          </div>
+          <div hidden={screen !== "test"}>
+            {shown("test") && <TestReviewScreen session={session} />}
+          </div>
+          <div hidden={screen !== "notifications"}>
+            <NotificationsScreen
+              inbox={inbox}
+              now={now}
+              onOpen={openNotification}
+              onShow={() => go("notifications")}
+            />
+          </div>
+          <div hidden={screen !== "schedule"}>
+            <ScheduleScreen now={now} />
+          </div>
+          <div hidden={screen !== "profile"}>
+            <ProfileScreen onOpen={go} onGrades={() => go("grades")} />
+          </div>
+          <div hidden={screen !== "edit"}>
+            {shown("edit") && (
+              <ProfileEditScreen onDone={() => go("profile")} />
+            )}
+          </div>
+          <div hidden={screen !== "gpa"}>
+            {shown("gpa") && <GpaCalculator />}
+          </div>
+          <div hidden={screen !== "settings"}>
+            {shown("settings") && <SettingsScreen />}
+          </div>
+        </main>
 
-      {/* Bottom navigation */}
-      {/* Пока открыта клавиатура — навигация и кнопка QR скрыты, чтобы не
+        {/* Bottom navigation */}
+        {/* Пока открыта клавиатура — навигация и кнопка QR скрыты, чтобы не
           закрывать поле ввода */}
-      <nav
-        aria-label="Навигация"
-        hidden={keyboardOpen}
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
-      >
-        <div className="flex items-end px-2">
-          <NavButton
-            icon={House}
-            label="Главная"
-            active={
-              screen === "home" || screen === "schedule" || screen === "test"
-            }
-            onClick={() => go("home")}
-          />
-          <NavButton
-            icon={GraduationCap}
-            label="Оценки"
-            active={
-              screen === "grades" || screen === "gpa" || screen === "subject"
-            }
-            badge={newGrades}
-            onClick={() => go("grades")}
-          />
-          <NavCenterButton
-            icon={ScanQrCode}
-            label="QR-сканер посещаемости"
-            onClick={() => setScannerOpen(true)}
-          />
-          <NavButton
-            icon={BookOpen}
-            label="Учёба"
-            active={screen === "study"}
-            badge={pending}
-            onClick={() => go("study")}
-          />
-          <NavButton
-            icon={UserRound}
-            label="Профиль"
-            active={
-              screen === "profile" || screen === "edit" || screen === "settings"
-            }
-            onClick={() => go("profile")}
-          />
-        </div>
-      </nav>
+        <nav
+          aria-label="Навигация"
+          hidden={keyboardOpen}
+          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+        >
+          <div className="flex items-end px-2">
+            <NavButton
+              icon={House}
+              label="Главная"
+              active={
+                screen === "home" || screen === "schedule" || screen === "test"
+              }
+              onClick={() => go("home")}
+            />
+            <NavButton
+              icon={GraduationCap}
+              label="Оценки"
+              active={
+                screen === "grades" || screen === "gpa" || screen === "subject"
+              }
+              badge={newGrades}
+              onClick={() => go("grades")}
+            />
+            <NavCenterButton
+              icon={ScanQrCode}
+              label="QR-сканер посещаемости"
+              onClick={() => setScannerOpen(true)}
+            />
+            <NavButton
+              icon={BookOpen}
+              label="Учёба"
+              active={screen === "study"}
+              badge={pending}
+              onClick={() => go("study")}
+            />
+            <NavButton
+              icon={UserRound}
+              label="Профиль"
+              active={
+                screen === "profile" ||
+                screen === "edit" ||
+                screen === "settings"
+              }
+              onClick={() => go("profile")}
+            />
+          </div>
+        </nav>
 
-      {scannerOpen && (
-        <QrScanner
-          onClose={closeScanner}
-          onMarked={handleMarked}
-          onHome={() => {
-            setScannerOpen(false);
-            go("home");
-          }}
-        />
+        {scannerOpen && (
+          <QrScanner
+            onClose={closeScanner}
+            onMarked={handleMarked}
+            onHome={() => {
+              setScannerOpen(false);
+              go("home");
+            }}
+          />
+        )}
+        {testOpen && (
+          <MobileTest session={session} onClose={() => setTestOpen(false)} />
+        )}
+      </div>
+      {blinkShown && (
+        <div hidden={!blinkOpen}>
+          <StudentBlink actions={blinkActions} active={blinkOpen} />
+        </div>
       )}
-      {testOpen && (
-        <MobileTest session={session} onClose={() => setTestOpen(false)} />
-      )}
-    </div>
+    </>
   );
 }

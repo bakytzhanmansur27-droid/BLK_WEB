@@ -4,6 +4,7 @@ import {
   accounts,
   attendanceToken,
   clearGeminiCalls,
+  expectBlinkInApp,
   expectDarkAndNotBlank,
   expectSignedOut,
   geminiCalls,
@@ -119,9 +120,16 @@ test("студент (телефон): вход → Главная → оцен�
     ).toBeVisible({ timeout: 30_000 });
   });
 
+  await test.step("Blink открывается с Главной внутри кабинета, «Назад» — без запросов", async () => {
+    await page.goto("/m/student");
+    await expectBlinkInApp(page, "/m/student");
+  });
+
   await test.step("Blink: карточка дедлайнов → «как подготовиться» — ИИ (мок) видит задания", async () => {
     await clearGeminiCalls();
+    // Старый адрес — redirect на /m/student#blink
     await page.goto("/m/student/blink");
+    await expect(page).toHaveURL(/\/m\/student#blink$/);
     const input = page.getByLabel("Вопрос для Blink");
     // Голосовой режим до запуска выключен — кнопки микрофона нет
     await expect(input).toBeVisible();

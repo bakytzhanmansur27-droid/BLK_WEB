@@ -35,6 +35,7 @@ export function TodayScreen({
   onQr,
   onJournal,
   onReview,
+  preloadBlink,
 }: {
   now: Date | null;
   day: TeacherDay;
@@ -42,6 +43,8 @@ export function TodayScreen({
   /** Открыть журнал на паре (если она в дне журнала) */
   onJournal: (lesson?: TodayLesson) => void;
   onReview: () => void;
+  /** Код экрана Blink — заранее, пока карточка на экране */
+  preloadBlink: () => Promise<unknown>;
 }) {
   const { planDay, journalDay, past, toReview, qrLesson } = day;
   const nowMin = now ? almatyMinutes(now) : null;
@@ -61,8 +64,8 @@ export function TodayScreen({
       />
 
       <BlinkEntry
-        href="/m/teacher/blink"
         hint="Пары, пропуски, проверка, успеваемость"
+        preload={preloadBlink}
       />
 
       {toReview > 0 && (

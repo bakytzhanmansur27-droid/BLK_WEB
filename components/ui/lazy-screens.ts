@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 
 /**
  * Экраны мобилок, которых не видно при старте, грузятся по требованию
@@ -22,6 +22,16 @@ type IdleWindow = Window & {
   cancelIdleCallback?: (id: number) => void;
 };
 
+/** Save-Data или 2G: заранее ничего не грузим — экран подтянется при открытии. */
+function slowConnection() {
+  const conn = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  return !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? "");
+}
+
 /**
  * Код остальных экранов — заранее, когда браузер свободен после старта:
  * первое нажатие на вкладку не ждёт сети. На Save-Data / 2G — не грузим,
@@ -29,12 +39,7 @@ type IdleWindow = Window & {
  */
 export function usePreloadWhenIdle(loaders: (() => Promise<unknown>)[]) {
   useEffect(() => {
-    const conn = (
-      navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      }
-    ).connection;
-    if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? "")) return;
+    if (slowConnection()) return;
     const w = window as IdleWindow;
     const run = () => {
       for (const load of loaders) void load().catch(() => {});
@@ -48,4 +53,34 @@ export function usePreloadWhenIdle(loaders: (() => Promise<unknown>)[]) {
     // Загрузчики — константы модуля, список не меняется
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+/**
+ * Код экрана — заранее, когда вход в него (карточка) появился на экране и
+ * браузер свободен: нажатие не ждёт сети. На Save-Data / 2G — нет; входу
+ * стоит грузить ещё и по onPointerDown (до click — ~100 мс форы).
+ */
+export function usePreloadWhenVisible(
+  ref: RefObject<Element | null>,
+  load: () => Promise<unknown>,
+) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || slowConnection() || !("IntersectionObserver" in window)) return;
+    const w = window as IdleWindow;
+    let idle: number | undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      const run = () => void load().catch(() => {});
+      if (w.requestIdleCallback)
+        idle = w.requestIdleCallback(run, { timeout: 2000 });
+      else run();
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (idle !== undefined) w.cancelIdleCallback?.(idle);
+    };
+  }, [ref, load]);
 }
