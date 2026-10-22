@@ -1,4 +1,4 @@
-import { ArrowUp, Mic, Sparkles } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
 import type { LandingText } from "./content";
 import s from "./landing.module.css";
 
@@ -62,7 +62,6 @@ export function BlinkDemo({ t }: { t: LandingText["blink"]["demo"] }) {
             <span className="min-w-0 flex-1 truncate text-[13px] text-[#6f6f78]">
               {t.input}
             </span>
-            <Mic className="size-4 text-[#6f6f78]" />
             <span className={s.sendBtn}>
               <ArrowUp className="size-3.5" strokeWidth={2.5} />
             </span>

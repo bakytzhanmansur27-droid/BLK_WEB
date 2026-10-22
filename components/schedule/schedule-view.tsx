@@ -81,8 +81,8 @@ const typeStyles: Record<LessonType, { badge: string; stripe: string }> = {
     stripe: "bg-blk-accent",
   },
   Практика: {
-    badge: "bg-violet-400/10 text-violet-300",
-    stripe: "bg-violet-300",
+    badge: "bg-[#c9c9cf]/10 text-[#c9c9cf]",
+    stripe: "bg-[#c9c9cf]",
   },
   Лабораторная: { badge: "bg-sky-400/10 text-sky-300", stripe: "bg-sky-300" },
 };

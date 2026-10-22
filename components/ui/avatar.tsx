@@ -5,7 +5,7 @@ import { useDataApi, useDatabase } from "@/lib/data/provider";
 
 const avatarGradients = [
   "from-[#f7e1e7] to-[#b98796]",
-  "from-[#d9c6f5] to-[#8a74b3]",
+  "from-[#ececf0] to-[#8a8a93]",
   "from-[#c6e3f5] to-[#6f95b3]",
   "from-[#f5e3c6] to-[#b3936f]",
   "from-[#c6f5dc] to-[#6fb391]",

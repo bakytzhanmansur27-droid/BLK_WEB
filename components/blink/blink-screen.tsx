@@ -68,6 +68,13 @@ type Message = StoredBlinkMessage | { id: number; role: "pending" };
 
 const messageId = (id: number) => `blink-msg-${id}`;
 
+/**
+ * Голосовой режим — до запуска выключен: кнопки микрофона нет, экран
+ * недоступен (false — сборщик вырезает их из бандла). Микрофон не
+ * запрашивается, Permissions-Policy его закрывает (next.config.ts).
+ */
+const VOICE_MODE = false;
+
 /** Пары «вопрос → ответ» диалога (для истории ИИ — aiHistory). */
 function dialog(messages: Message[]) {
   const out: { question: string; answer: BlinkAnswer }[] = [];
@@ -291,7 +298,7 @@ function BlinkChat({
         <div ref={endRef} />
       </main>
 
-      {/* Ввод: чипы (после первого сообщения), поле, микрофон, отправка */}
+      {/* Ввод: чипы (после первого сообщения), поле, отправка */}
       <div className="sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         {messages.length > 0 && (
           <div className="pt-2.5">
@@ -307,14 +314,16 @@ function BlinkChat({
             enterKeyHint="send"
             className="h-11 min-w-0 flex-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 text-sm text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60"
           />
-          <button
-            type="button"
-            onClick={() => setVoiceOpen(true)}
-            aria-label="Голосовой ввод"
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-[#17171b] text-blk-muted active:text-blk-accent"
-          >
-            <Mic className="size-5" />
-          </button>
+          {VOICE_MODE && (
+            <button
+              type="button"
+              onClick={() => setVoiceOpen(true)}
+              aria-label="Голосовой ввод"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-[#17171b] text-blk-muted active:text-blk-accent"
+            >
+              <Mic className="size-5" />
+            </button>
+          )}
           <button
             type="submit"
             disabled={!draft.trim() || busy}
@@ -373,7 +382,7 @@ function BlinkChat({
         </Modal>
       )}
 
-      {voiceOpen && (
+      {VOICE_MODE && voiceOpen && (
         <Modal
           title="Голосовой режим"
           size="full"

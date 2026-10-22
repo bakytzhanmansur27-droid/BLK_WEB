@@ -2,8 +2,9 @@
  * Безопасность без сети и браузера: редиректы, пароли, лимиты ИИ (маршрут
  * Blink с подменённой базой и Gemini), логи без личных данных, push на
  * экране блокировки, журнал входов, порядок теста, таймаут неактивности,
- * типы и размеры файлов, XSS в компонентах и печатном отчёте, CSP и
- * Turnstile без ключа и с ключом, ссылки из писем (/auth/confirm).
+ * типы и размеры файлов, XSS в компонентах и печатном отчёте, голосовой
+ * режим Blink выключен (микрофон не запрашивается), CSP и Turnstile без
+ * ключа и с ключом, ссылки из писем (/auth/confirm).
  *
  *   npm test
  */
@@ -37,6 +38,24 @@ import type { ActiveTest, Assignment } from "../components/student/data";
 import type { InboxItem } from "../lib/data/types";
 
 const root = join(__dirname, "..");
+
+/** Исходники приложения (app, components, lib и service worker) с путями от корня. */
+function appSources() {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.(tsx?|mjs|js)$/.test(name)) files.push(p);
+    }
+  };
+  for (const dir of ["app", "components", "lib"]) walk(join(root, dir));
+  files.push(join(root, "public/sw.js"));
+  return files.map((file) => ({
+    rel: relative(root, file).replace(/\\/g, "/"),
+    text: readFileSync(file, "utf8"),
+  }));
+}
 
 describe("safeNext: возврат после входа только на свой сайт", () => {
   const rejected = [
@@ -765,21 +784,9 @@ describe("XSS: пользовательский текст — только те
   });
 
   it("опасные API: innerHTML, eval, new Function, insertAdjacentHTML — нигде; dangerouslySetInnerHTML — только boot-скрипты", () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name);
-        if (statSync(p).isDirectory()) walk(p);
-        else if (/\.(tsx?|mjs|js)$/.test(name)) files.push(p);
-      }
-    };
-    for (const dir of ["app", "components", "lib"]) walk(join(root, dir));
-    files.push(join(root, "public/sw.js"));
     const found: string[] = [];
     const dangerous: string[] = [];
-    for (const file of files) {
-      const text = readFileSync(file, "utf8");
-      const rel = relative(root, file).replace(/\\/g, "/");
+    for (const { rel, text } of appSources()) {
       if (
         /\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|\beval\(|new Function\(/.test(
           text,
@@ -800,6 +807,73 @@ describe("XSS: пользовательский текст — только те
       "components/landing/seo.tsx",
       "components/ui/mobile-intro.tsx",
     ]);
+  });
+});
+
+describe("голосовой режим Blink выключен: микрофон не запрашивается", () => {
+  it("на экране Blink (студент и преподаватель) нет кнопки микрофона и заглушки «Слушаю…»", async () => {
+    const { BlinkScreen } = await import("../components/blink/blink-screen");
+    const { LocalDataProvider } = await import("../lib/data/local-provider");
+    const { AppRouterContext } =
+      await import("next/dist/shared/lib/app-router-context.shared-runtime");
+    const noop = () => {};
+    const router = {
+      back: noop,
+      forward: noop,
+      refresh: noop,
+      hmrRefresh: noop,
+      push: noop,
+      replace: noop,
+      prefetch: noop,
+    };
+    for (const role of ["student", "teacher"] as const) {
+      const html = renderToStaticMarkup(
+        createElement(
+          AppRouterContext.Provider,
+          { value: router as never },
+          createElement(
+            LocalDataProvider,
+            null,
+            createElement(BlinkScreen, {
+              role,
+              // До монтирования (useNow() = null) снимок данных не нужен
+              contextAt: () => assert.fail("contextAt на сервере"),
+              hrefs: {},
+              home: "/",
+              tagline: "",
+            }),
+          ),
+        ),
+      );
+      assert.match(html, /aria-label="Вопрос для Blink"/, `${role}: нет поля`);
+      assert.doesNotMatch(html, /lucide-mic\b|Голосов|Слушаю/, role);
+    }
+  });
+
+  it("getUserMedia — только камера QR-сканера (audio: false); записи и распознавания речи нет; Permissions-Policy: microphone=()", () => {
+    const sources = appSources();
+    const media = sources.filter(({ text }) => /getUserMedia\(/.test(text));
+    assert.deepEqual(
+      media.map((f) => f.rel),
+      ["components/student-mobile/qr-scanner.tsx"],
+    );
+    const audio = media[0].text.match(/\baudio:\s*\w+/g) ?? [];
+    assert.ok(audio.length > 0, "у камеры не указано audio: false");
+    for (const a of audio) assert.match(a, /audio:\s*false/);
+    assert.deepEqual(
+      sources
+        .filter(({ text }) =>
+          /SpeechRecognition|MediaRecorder|name:\s*["']microphone["']/.test(
+            text,
+          ),
+        )
+        .map((f) => f.rel),
+      [],
+    );
+    assert.match(
+      readFileSync(join(root, "next.config.ts"), "utf8"),
+      /"microphone=\(\)"/,
+    );
   });
 });
 

@@ -16,7 +16,7 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     // Камера — QR-сканер студента; Wake Lock — экран QR преподавателя.
-    // Микрофон не нужен: голосовой режим Blink — заглушка.
+    // Микрофон не нужен: голосовой режим Blink до запуска выключен.
     key: "Permissions-Policy",
     value: [
       "camera=(self)",

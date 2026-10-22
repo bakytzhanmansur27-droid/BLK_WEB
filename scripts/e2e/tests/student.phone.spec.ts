@@ -123,6 +123,11 @@ test("студент (телефон): вход → Главная → оцен�
     await clearGeminiCalls();
     await page.goto("/m/student/blink");
     const input = page.getByLabel("Вопрос для Blink");
+    // Голосовой режим до запуска выключен — кнопки микрофона нет
+    await expect(input).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Голосовой ввод" }),
+    ).toHaveCount(0);
     await input.fill("Мои дедлайны");
     await page.getByRole("button", { name: "Отправить" }).click();
     await expect(

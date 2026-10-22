@@ -47,7 +47,7 @@ import {
 
 const typeDot: Record<LessonType, string> = {
   Лекция: "bg-blk-accent",
-  Практика: "bg-violet-300",
+  Практика: "bg-[#c9c9cf]",
   Лабораторная: "bg-sky-300",
 };
 
