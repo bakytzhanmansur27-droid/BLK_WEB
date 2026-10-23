@@ -19,6 +19,7 @@ import {
   analyticsBase,
   analyticsKpis,
   attendanceCode,
+  NO_SPECIALTY,
   studentResults,
   studentSummaries,
   teacherActivity,
@@ -336,6 +337,43 @@ async function main() {
         teachers.length > 0 &&
         teachers.every((t) => pct(t.fill) && t.qr + t.manual === t.marked),
       `${daniyar.attended}/${daniyar.total} · недели ${weeklyTotal} / ${summaryTotal} · ${JSON.stringify(kpis)}`,
+    );
+
+    // Фильтр по специальности: студенты — только её групп, по всем
+    // специальностям вместе — все; «без специальности» — никого (у всех есть)
+    const bySpecialty = mapped.specialties.map((s) => {
+      const b = analyticsBase(mapped, { ...filter, specialty: s.id }, today);
+      return {
+        groups: [...new Set(b.students.map((x) => x.group))].sort(),
+        expected: mapped.groups
+          .filter((g) => g.specialtyId === s.id)
+          .map((g) => g.id)
+          .filter((g) => base.students.some((x) => x.group === g))
+          .sort(),
+        students: b.students.length,
+        teachers: teacherActivity(
+          mapped,
+          { ...filter, specialty: s.id },
+          b,
+          new Date(`${today}T23:59:00+05:00`),
+        ).length,
+      };
+    });
+    const none = analyticsBase(
+      mapped,
+      { ...filter, specialty: NO_SPECIALTY },
+      today,
+    );
+    check(
+      "аналитика: фильтр по специальности — только её группы, вместе — все студенты, без специальности — никого",
+      bySpecialty.every(
+        (x) => JSON.stringify(x.groups) === JSON.stringify(x.expected),
+      ) &&
+        bySpecialty.reduce((a, x) => a + x.students, 0) ===
+          base.students.length &&
+        bySpecialty.some((x) => x.students > 0 && x.teachers > 0) &&
+        none.students.length === 0,
+      JSON.stringify(bySpecialty),
     );
   }
   const notifKey = (n: Notification) =>

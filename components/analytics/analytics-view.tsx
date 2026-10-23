@@ -18,18 +18,21 @@ import {
   ANALYTICS_MODE_LABEL,
   ANALYTICS_PERIOD_LABEL,
   analyticsBase,
+  analyticsGroupFilter,
   analyticsKpis,
   attendanceMin,
   averageByGroup,
   averageBySubject,
   currentSemester,
   hasFinals,
+  NO_SPECIALTY,
   parseIsoDate,
   passScore,
   qualityScore,
   riskRows,
   RISK_MIN_MARKED,
   compareGroupCodes,
+  specialtyLabel,
   studentSummaries,
   subjectName,
   teacherActivity,
@@ -474,6 +477,7 @@ const DEFAULT_FILTER = (now: Date): AnalyticsFilter => ({
   semester: currentSemester(now).index === 2 ? 2 : 1,
   period: "semester",
   group: "all",
+  specialty: "all",
   subjectId: "all",
 });
 
@@ -507,18 +511,20 @@ function Analytics({ now }: { now: Date }) {
   );
 
   const { semesters } = db.institution;
+  const inGroups = analyticsGroupFilter(db, filter);
   const subjectOptions = [
     ...new Set(
-      db.lessons
-        .filter((l) => filter.group === "all" || l.group === filter.group)
-        .map((l) => l.subjectId),
+      db.lessons.filter((l) => inGroups(l.group)).map((l) => l.subjectId),
     ),
   ]
     .map((id) => ({ id, name: subjectName(db, id) }))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
-  const groupOptions = [...db.groups].sort((a, b) =>
-    compareGroupCodes(a.id, b.id),
-  );
+  // Группы — выбранной специальности
+  const inSpecialty = analyticsGroupFilter(db, { ...filter, group: "all" });
+  const groupOptions = db.groups
+    .filter((g) => inSpecialty(g.id))
+    .sort((a, b) => compareGroupCodes(a.id, b.id));
+  const specialty = filter.specialty ?? "all";
   const range = base.range;
   const rangeText = range.empty
     ? "период ещё не начался"
@@ -526,29 +532,43 @@ function Analytics({ now }: { now: Date }) {
   const isDefault =
     filter.period === "semester" &&
     filter.group === "all" &&
+    specialty === "all" &&
     filter.subjectId === "all" &&
     filter.semester === DEFAULT_FILTER(now).semester;
 
   const patch = (p: Partial<AnalyticsFilter>) =>
     setFilter((f) => {
       const next = { ...f, ...p };
-      // Дисциплины нет в выбранной группе — сбросить
+      // Группа не этой специальности — сбросить
       if (
-        p.group !== undefined &&
+        p.specialty !== undefined &&
+        next.group !== "all" &&
+        !analyticsGroupFilter(db, next)(next.group)
+      )
+        next.group = "all";
+      // Дисциплины нет в выбранных группах — сбросить
+      const inNext = analyticsGroupFilter(db, next);
+      if (
+        (p.group !== undefined || p.specialty !== undefined) &&
         next.subjectId !== "all" &&
         !db.lessons.some(
-          (l) =>
-            (next.group === "all" || l.group === next.group) &&
-            l.subjectId === next.subjectId,
+          (l) => inNext(l.group) && l.subjectId === next.subjectId,
         )
       )
         next.subjectId = "all";
       return next;
     });
 
+  const specialtyText =
+    specialty === "all"
+      ? "все"
+      : specialty === NO_SPECIALTY
+        ? "не указана"
+        : (db.specialties.find((s) => s.id === specialty)?.name ?? "—");
   const filterText = [
     `Семестр: ${filter.semester} (${shortDate(semesters[filter.semester - 1].start)} — ${shortDate(semesters[filter.semester - 1].end)})`,
     `Период: ${ANALYTICS_PERIOD_LABEL[filter.period]}, ${rangeText}`,
+    `Специальность: ${specialtyText}`,
     `Группа: ${filter.group === "all" ? "все" : filter.group}`,
     `Дисциплина: ${filter.subjectId === "all" ? "все" : subjectName(db, filter.subjectId)}`,
   ].join(" · ");
@@ -644,6 +664,24 @@ function Analytics({ now }: { now: Date }) {
             ),
           )}
         </select>
+        {db.specialties.length > 0 && (
+          <select
+            value={specialty}
+            onChange={(e) => patch({ specialty: e.target.value })}
+            aria-label="Специальность"
+            className={`${selectClass} max-w-full max-sm:flex-1 sm:max-w-64`}
+          >
+            <option value="all">Все специальности</option>
+            {db.specialties.map((s) => (
+              <option key={s.id} value={s.id}>
+                {specialtyLabel(s)}
+              </option>
+            ))}
+            {db.groups.some((g) => !g.specialtyId) && (
+              <option value={NO_SPECIALTY}>Без специальности</option>
+            )}
+          </select>
+        )}
         <select
           value={filter.group}
           onChange={(e) => patch({ group: e.target.value })}

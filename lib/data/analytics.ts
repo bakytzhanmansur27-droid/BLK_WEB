@@ -56,9 +56,29 @@ export type AnalyticsFilter = {
   period: AnalyticsPeriod;
   /** id группы или «all» */
   group: string;
+  /** id специальности, «all» или NO_SPECIALTY (группы без неё); нет — все */
+  specialty?: string;
   /** id дисциплины или «all» */
   subjectId: string;
 };
+
+/** Специальность в фильтре аналитики: группы, у которых она не указана. */
+export const NO_SPECIALTY = "none";
+
+/** Группа проходит фильтр: выбранная группа и специальность. */
+export function analyticsGroupFilter(
+  db: Pick<Database, "groups">,
+  filter: Pick<AnalyticsFilter, "group" | "specialty">,
+): (group: string) => boolean {
+  const specialty = filter.specialty ?? "all";
+  const of = new Map(db.groups.map((g) => [g.id, g.specialtyId]));
+  return (group) =>
+    (filter.group === "all" || group === filter.group) &&
+    (specialty === "all" ||
+      (specialty === NO_SPECIALTY
+        ? !of.get(group)
+        : of.get(group) === specialty));
+}
 
 /** Даты периода (YYYY-MM-DD, включительно); empty — период ещё не начался. */
 export type AnalyticsRange = {
@@ -127,13 +147,12 @@ export function analyticsBase(
   today: string,
 ): AnalyticsBase {
   const range = analyticsRange(filter, today);
+  const inGroups = analyticsGroupFilter(db, filter);
   const matches = (group: string, subjectId: string) =>
-    (filter.group === "all" || group === filter.group) &&
+    inGroups(group) &&
     (filter.subjectId === "all" || subjectId === filter.subjectId);
 
-  const students = enrolledStudents(db).filter(
-    (s) => filter.group === "all" || s.group === filter.group,
-  );
+  const students = enrolledStudents(db).filter((s) => inGroups(s.group));
   const studentById = new Map(students.map((s) => [s.id, s]));
   const lessons = db.lessons.filter((l) => matches(l.group, l.subjectId));
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
@@ -534,8 +553,9 @@ export function teacherActivity(
   now: Date,
 ): TeacherActivity[] {
   const { range } = base;
+  const inGroups = analyticsGroupFilter(db, filter);
   const matches = (group: string, subjectId: string) =>
-    (filter.group === "all" || group === filter.group) &&
+    inGroups(group) &&
     (filter.subjectId === "all" || subjectId === filter.subjectId);
 
   // Даты периода по дню недели (0 = Пн)
