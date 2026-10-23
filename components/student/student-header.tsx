@@ -5,12 +5,7 @@ import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { NotificationBell } from "@/components/notifications-center/notification-bell";
-import {
-  CURRENT_SEMESTER,
-  maxGpa,
-  semesterLabel,
-  type InboxItem,
-} from "@/lib/data";
+import { maxGpa, semesterLabel, type InboxItem } from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { Modal } from "@/components/ui/modal";
 import { FEATURES } from "@/lib/features";
@@ -52,7 +47,7 @@ export function StudentHeader({
   /** Клик по уведомлению — открыть раздел кабинета */
   onNotification: (item: InboxItem) => void;
 }) {
-  const { student, program, gpa, standing } = useCurrentStudent();
+  const { student, program, gpa, standing, term } = useCurrentStudent();
   const [idOpen, setIdOpen] = useState(false);
   const { signOut, pending: signingOut } = useSignOut();
   const closeId = useCallback(() => setIdOpen(false), []);
@@ -92,7 +87,7 @@ export function StudentHeader({
       <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-4 pr-6">
         <GpaRing gpa={gpa} />
         <div>
-          <div className="text-xs text-blk-muted">Текущий GPA</div>
+          <div className="text-xs text-blk-muted">GPA за семестр</div>
           {gpa === null ? (
             <div className="mt-1 max-w-44 text-xs text-[#c9c9cf]">
               Появится после первой итоговой оценки
@@ -116,7 +111,7 @@ export function StudentHeader({
             )
           )}
           <div className="mt-0.5 text-xs text-blk-muted">
-            {semesterLabel(CURRENT_SEMESTER)}
+            {semesterLabel(term)}
           </div>
         </div>
       </div>

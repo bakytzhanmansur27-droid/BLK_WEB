@@ -43,7 +43,6 @@ import type { QrMarkResult } from "./attendance";
 import { normalizeGroupCode } from "./groups";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET } from "./institution";
-import { CURRENT_SEMESTER } from "./grading";
 import { changePasswordRequest } from "@/lib/auth/change-password";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
@@ -207,6 +206,8 @@ const TABLES: Record<
     order: [
       ["student_id", true],
       ["subject_id", true],
+      ["academic_year", true],
+      ["semester", true],
     ],
   },
   attendance: {
@@ -323,7 +324,7 @@ export { TABLES as SNAPSHOT_TABLES, REALTIME as REALTIME_TABLES };
 
 // Колонки для восстановления после «Отменить» (без генерируемого grades.final)
 const RAW_GRADE_COLUMNS =
-  "id, student_id, subject_id, semester, rk1, rk2, exam, updated_by, updated_at";
+  "id, student_id, subject_id, academic_year, semester, rk1, rk2, exam, updated_by, updated_at";
 
 function emptyRows(): Rows {
   return {
@@ -1884,13 +1885,19 @@ export function createSupabaseData(
               entries.map((g) => ({
                 student_id: g.studentId,
                 subject_id: g.subjectId,
-                semester: CURRENT_SEMESTER,
+                // Семестр — из строки: ведомость открыта на текущем или
+                // (льготный срок) прошлом семестре — editableTerms()
+                academic_year: g.year,
+                semester: g.semester,
                 rk1: g.rk1,
                 rk2: g.rk2,
                 exam: g.exam,
                 updated_by: user.id,
               })),
-              { onConflict: "institution_id,student_id,subject_id,semester" },
+              {
+                onConflict:
+                  "institution_id,student_id,subject_id,academic_year,semester",
+              },
             ),
           { "42501": "Оценки ставит преподаватель этой дисциплины у группы" },
         );

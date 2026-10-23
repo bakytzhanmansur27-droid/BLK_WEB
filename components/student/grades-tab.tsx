@@ -3,14 +3,17 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import {
-  CURRENT_SEMESTER,
   maxGpa,
   averageScore,
+  sameTerm,
   semesterLabel,
+  termKey,
+  type Term,
   finalFormulaLabel,
   gradeScale,
   letter,
 } from "@/lib/data";
+import { selectClass } from "@/components/ui/modal";
 import { useCurrentStudent } from "./data";
 import { GPA_PENDING, letterColor, ScoreDetails } from "./subject-progress";
 
@@ -24,7 +27,8 @@ const scaleRows = () =>
     });
 
 export function GradesTab() {
-  const { results, gpa, credits } = useCurrentStudent();
+  const [picked, setPicked] = useState<Term | undefined>();
+  const { results, gpa, credits, term, terms } = useCurrentStudent(picked);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const finals = results.flatMap((g) => (g.final === null ? [] : [g.final]));
   const avgFinal = finals.length
@@ -46,9 +50,29 @@ export function GradesTab() {
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
-          <h2 className="text-lg font-medium">
-            Успеваемость · {semesterLabel(CURRENT_SEMESTER)}
-          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-medium">Успеваемость</h2>
+            {terms.length > 1 ? (
+              <select
+                aria-label="Семестр"
+                value={termKey(term)}
+                onChange={(e) =>
+                  setPicked(terms.find((t) => termKey(t) === e.target.value))
+                }
+                className={selectClass}
+              >
+                {terms.map((t) => (
+                  <option key={termKey(t)} value={termKey(t)}>
+                    {semesterLabel(t)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-sm text-blk-muted">
+                · {semesterLabel(term)}
+              </span>
+            )}
+          </div>
           <span className="text-xs text-blk-muted">{finalFormulaLabel()}</span>
         </div>
         <div className="overflow-x-auto">
@@ -148,7 +172,9 @@ export function GradesTab() {
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    В расписании группы пока нет дисциплин
+                    {sameTerm(terms[0], term)
+                      ? "В расписании группы пока нет дисциплин"
+                      : "За этот семестр оценок нет"}
                   </td>
                 </tr>
               )}

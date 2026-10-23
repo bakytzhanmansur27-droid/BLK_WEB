@@ -1,14 +1,19 @@
 import {
+  activeTerm,
   addDays,
   almatyDate,
   formatRoom,
+  inTerm,
   isoDate,
   pairsLabel,
   parseIsoDate,
+  sameTerm,
   semesterStart,
   slots,
+  termRange,
   toMinutes,
   weekdayIndex,
+  type Term,
 } from "./calendar";
 import { ATTENDANCE_STATUS_LABEL, attendanceStatus } from "./attendance";
 import {
@@ -382,11 +387,15 @@ export function studentAttendance(
   db: Database,
   studentId: string,
   lessonIds?: Set<string>,
+  /** Только отметки с датой внутри семестра */
+  term?: Term,
 ) {
   return summarize(
     db.attendance.filter(
       (r) =>
-        r.studentId === studentId && (!lessonIds || lessonIds.has(r.lessonId)),
+        r.studentId === studentId &&
+        (!lessonIds || lessonIds.has(r.lessonId)) &&
+        (!term || inTerm(r.date, term)),
     ),
   );
 }
@@ -455,12 +464,14 @@ export const SCORE_KIND_LABEL: Record<ScoreItem["kind"], string> = {
 /**
  * Текущие баллы студента по дисциплине: за занятия (журнал пар,
  * attendance.score), проверенные задания (submissions.grade) и тесты
- * (test_results.score). Новые сверху.
+ * (test_results.score). Новые сверху. term — только баллы с датой внутри
+ * семестра (inTerm), без него — все.
  */
 export function studentScoreItems(
   db: Database,
   studentId: string,
   subjectId: string,
+  term?: Term,
 ): ScoreItem[] {
   const group = db.students.find((s) => s.id === studentId)?.group;
   const lessons = new Map(
@@ -518,13 +529,20 @@ export function studentScoreItems(
         detail: `${res.correct} из ${res.total} верно${res.timedOut ? " · время вышло" : ""}`,
       });
   }
-  return items.sort((a, b) => b.date.localeCompare(a.date));
+  return items
+    .filter((i) => !term || inTerm(i.date, term))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Даты периода части ведомости (gradePeriodWeeks()) — YYYY-MM-DD. */
-export function gradePeriod(part: GradePart) {
+/**
+ * Даты периода части ведомости (gradePeriodWeeks()) — YYYY-MM-DD; недели —
+ * от начала семестра term (по умолчанию текущего).
+ */
+export function gradePeriod(part: GradePart, term?: Term) {
   const [fromWeek, toWeek] = gradePeriodWeeks()[part];
-  const start = parseIsoDate(semesterStart());
+  const start = parseIsoDate(
+    (term && termRange(term)?.from) || semesterStart(),
+  );
   return {
     from: isoDate(addDays(start, (fromWeek - 1) * 7)),
     to: isoDate(addDays(start, toWeek * 7 - 1)),
@@ -544,6 +562,8 @@ export function averageScore(
 
 export type SubjectResult = {
   subjectId: string;
+  /** Семестр ведомости, за который результат */
+  term: Term;
   subject: string;
   teacher: string;
   credits: number;
@@ -562,37 +582,52 @@ export type SubjectResult = {
 };
 
 /**
- * Дисциплины студента (все предметы из расписания его группы): ведомость,
- * текущие баллы, кредиты, преподаватель и посещаемость.
+ * Дисциплины студента за семестр term (по умолчанию текущий — activeTerm()):
+ * ведомость этого семестра, текущие баллы и посещаемость с датами внутри
+ * него, кредиты, преподаватель. Дисциплины текущего семестра — из
+ * расписания группы и ведомости, прошлого — только из ведомости (расписание
+ * уже новое).
  */
 export function studentResults(
   db: Database,
   studentId: string,
+  term: Term = activeTerm(),
 ): SubjectResult[] {
   const student = db.students.find((s) => s.id === studentId);
   if (!student) return [];
   const lessons = db.lessons.filter((l) => l.group === student.group);
-  const subjectIds = [...new Set(lessons.map((l) => l.subjectId))];
+  const grades = db.grades.filter(
+    (g) => g.studentId === studentId && sameTerm(g, term),
+  );
+  const subjectIds = [
+    ...new Set([
+      ...(sameTerm(term, activeTerm()) ? lessons.map((l) => l.subjectId) : []),
+      ...grades.map((g) => g.subjectId),
+    ]),
+  ];
 
   return subjectIds.flatMap((subjectId) => {
-    const grade = db.grades.find(
-      (g) => g.studentId === studentId && g.subjectId === subjectId,
-    );
+    const grade = grades.find((g) => g.subjectId === subjectId);
     const subject = db.subjects.find((s) => s.id === subjectId);
     if (!subject) return [];
     const subjectLessons = lessons.filter((l) => l.subjectId === subjectId);
-    const teacher = db.teachers.find(
-      (t) => t.id === subjectLessons[0]?.teacherId,
-    );
+    const teacherId =
+      subjectLessons[0]?.teacherId ??
+      db.curriculum.find(
+        (c) => c.group === student.group && c.subjectId === subjectId,
+      )?.teacherId;
+    const teacher = db.teachers.find((t) => t.id === teacherId);
     const { attended, total } = studentAttendance(
       db,
       studentId,
       new Set(subjectLessons.map((l) => l.id)),
+      term,
     );
-    const items = studentScoreItems(db, studentId, subjectId);
+    const items = studentScoreItems(db, studentId, subjectId, term);
     return [
       {
         subjectId,
+        term,
         subject: subject.name,
         teacher: teacher ? shortName(teacher.name) : "—",
         credits: subject.credits,
@@ -616,9 +651,9 @@ export function finalResults(results: SubjectResult[]) {
   );
 }
 
-/** GPA по итоговым оценкам; null — итоговых ещё нет. */
-export function studentGpa(db: Database, studentId: string) {
-  const finals = finalResults(studentResults(db, studentId));
+/** GPA за семестр (по умолчанию текущий) по итоговым оценкам; null — итоговых ещё нет. */
+export function studentGpa(db: Database, studentId: string, term?: Term) {
+  const finals = finalResults(studentResults(db, studentId, term));
   return finals.length ? computeGpa(finals) : null;
 }
 

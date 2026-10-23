@@ -30,13 +30,88 @@ export function currentSemester(now = new Date()) {
 }
 
 /**
- * «1 семестр 2026» — номер семестра учебного года и год его начала по
- * настройкам учреждения. Без даты — можно в рендере.
+ * Семестр ведомости (grades.academic_year + grades.semester): учебный год —
+ * год начала его 1-го семестра, semester — 1 или 2.
  */
-export function semesterLabel(index: number) {
-  const list = institution().semesters;
-  const s = list[index - 1] ?? list[0];
-  return `${index} семестр ${s.start.slice(0, 4)}`;
+export type Term = { year: number; semester: number };
+
+/** Учебный год настроек учреждения — год начала 1-го семестра. */
+export const academicYear = () =>
+  Number(institution().semesters[0].start.slice(0, 4));
+
+/**
+ * Текущий семестр учреждения — как public.current_term() в базе: учебный
+ * год из настроек, семестр — по дате (currentSemester()).
+ */
+export function activeTerm(now = new Date()): Term {
+  return { year: academicYear(), semester: currentSemester(now).index };
+}
+
+/** Предыдущий семестр: 2-й → 1-й того же года, 1-й → 2-й прошлого. */
+export function previousTerm(t: Term): Term {
+  return t.semester === 2
+    ? { year: t.year, semester: 1 }
+    : { year: t.year - 1, semester: 2 };
+}
+
+export const sameTerm = (a: Term, b: Term) =>
+  a.year === b.year && a.semester === b.semester;
+
+/** Ключ семестра для списков и select: «2026-1». */
+export const termKey = (t: Term) => `${t.year}-${t.semester}`;
+
+/** Новее — раньше. */
+export const compareTerms = (a: Term, b: Term) =>
+  b.year - a.year || b.semester - a.semester;
+
+/**
+ * Даты семестра (YYYY-MM-DD) по настройкам учреждения: from — начало,
+ * to — последний день до начала следующего (у 2-го — null, без конца).
+ * Только для учебного года настроек; другой год — null (дат нет).
+ */
+export function termRange(t: Term): { from: string; to: string | null } | null {
+  if (t.year !== academicYear()) return null;
+  const [s1, s2] = institution().semesters;
+  if (t.semester === 1)
+    return { from: s1.start, to: isoDate(addDays(parseIsoDate(s2.start), -1)) };
+  return t.semester === 2 ? { from: s2.start, to: null } : null;
+}
+
+/** Дата внутри семестра (диапазон termRange; нет диапазона — false). */
+export function inTerm(date: string, t: Term) {
+  const r = termRange(t);
+  return !!r && date >= r.from && (r.to === null || date <= r.to);
+}
+
+/**
+ * Сколько дней после начала нового семестра преподаватель ещё меняет
+ * ведомость прошлого (экзамены сессии) — = public.grade_grace_days().
+ */
+export const GRADE_GRACE_DAYS = 30;
+
+/**
+ * Семестры, в которые преподаватель может писать ведомость (как
+ * public.grade_term_open()): текущий и, первые GRADE_GRACE_DAYS дней
+ * текущего, — прошлый. Админ — любой (в базе).
+ */
+export function editableTerms(now = new Date()): Term[] {
+  const term = activeTerm(now);
+  const started = parseIsoDate(currentSemester(now).start);
+  return isoDate(now) < isoDate(addDays(started, GRADE_GRACE_DAYS))
+    ? [term, previousTerm(term)]
+    : [term];
+}
+
+/**
+ * «1 семестр 2026» — номер семестра и год его начала: по датам настроек
+ * учреждения, у другого учебного года — осень года / весна следующего.
+ */
+export function semesterLabel(t: Term) {
+  const range = termRange(t);
+  const year = range
+    ? range.from.slice(0, 4)
+    : t.year + (t.semester === 2 ? 1 : 0);
+  return `${t.semester} семестр ${year}`;
 }
 
 /** Понедельник первой недели текущего семестра (YYYY-MM-DD) — от него считаются недели РК. */

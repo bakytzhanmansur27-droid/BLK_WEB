@@ -31,6 +31,7 @@ import {
   type GradePart,
   type ScoreItem,
   type SubjectResult,
+  type Term,
 } from "@/lib/data";
 import { letterColor } from "@/components/student/subject-progress";
 import { Modal } from "@/components/ui/modal";
@@ -58,7 +59,7 @@ export function SubjectScreen({
       <SubjectHero result={result} />
       <SemesterPath result={result} />
       <Insight result={result} />
-      <Dynamics items={result.items} />
+      <Dynamics items={result.items} term={result.term} />
       <GradeFeed items={result.items} now={now} />
     </div>
   );
@@ -343,10 +344,10 @@ function Mark({
   );
 }
 
-function Dynamics({ items }: { items: ScoreItem[] }) {
+function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const first = gradePeriod("rk1");
-  const second = gradePeriod("rk2");
+  const first = gradePeriod("rk1", term);
+  const second = gradePeriod("rk2", term);
   const avg1 = averageScore(items, first);
   const avg2 = averageScore(items, second);
 

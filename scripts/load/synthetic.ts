@@ -11,6 +11,7 @@
  * вчерашнего дня (с баллами), РК1 по всем дисциплинам, задания, сдачи,
  * активный тест у каждой группы.
  */
+import { activeTerm } from "../../lib/data/calendar";
 
 export const LOAD_INSTITUTION = "10ad0000-0000-4000-8000-000000000001";
 export const LOAD_EMAIL_DOMAIN = "example.com";
@@ -250,7 +251,8 @@ export function buildSynthetic(opts: SyntheticOptions): Synthetic {
         institution_id: inst,
         student_id: s.id,
         subject_id: c.subject_id,
-        semester: 1,
+        // Текущий семестр (учебный год — триггер grades_term из настроек)
+        semester: activeTerm(now).semester,
         rk1: 50 + Math.floor(rand() * 51),
       });
   }

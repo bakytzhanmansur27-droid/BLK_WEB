@@ -275,6 +275,7 @@ describe("A4. В Gemini — минимум данных", () => {
   it("карточки без ФИО и оценок: отсутствующие не уходят, оценки — только названия", () => {
     const res = {
       subjectId: "algo",
+      term: { year: 2026, semester: 1 },
       subject: "Алгоритмы",
       teacher: "Сарсенбаев Б. К.",
       credits: 5,

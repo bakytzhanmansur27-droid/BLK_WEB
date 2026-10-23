@@ -7,25 +7,39 @@ import {
   GPA_PENDING,
   SubjectScore,
 } from "@/components/student/subject-progress";
+import { sameTerm, semesterLabel, termKey, type Term } from "@/lib/data";
 import { useMyProfile } from "./my-profile";
 
 /**
- * «Оценки»: GPA и статус успеваемости, по предметам — текущий балл,
- * РК1/РК2/экзамен, итог и буква; нажатие — экран предмета (subject-screen).
+ * «Оценки»: GPA за семестр и статус успеваемости, по предметам — текущий
+ * балл, РК1/РК2/экзамен, итог и буква; нажатие — экран предмета
+ * (subject-screen). Есть ведомость другого семестра — выбор семестра.
  * Пока экран открыт (active), оценки отмечаются просмотренными (бейдж гаснет).
  */
 export function GradesScreen({
   active,
   newCount,
+  term,
+  onTerm,
   onCalculator,
   onSubject,
 }: {
   active: boolean;
   newCount: number;
+  /** Семестр; undefined — текущий */
+  term: Term | undefined;
+  onTerm: (term: Term) => void;
   onCalculator: () => void;
   onSubject: (subjectId: string) => void;
 }) {
-  const { results, gpa, standing, credits } = useCurrentStudent();
+  const {
+    results,
+    gpa,
+    standing,
+    credits,
+    term: shown,
+    terms,
+  } = useCurrentStudent(term);
   const { profile, settings, update } = useMyProfile();
   const saving = useRef(false);
 
@@ -47,6 +61,34 @@ export function GradesScreen({
 
   return (
     <div className="flex flex-col gap-4">
+      {terms.length > 1 && (
+        <div
+          data-no-swipe
+          role="radiogroup"
+          aria-label="Семестр"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4"
+        >
+          {terms.map((t) => {
+            const on = sameTerm(t, shown);
+            return (
+              <button
+                key={termKey(t)}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onTerm(t)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${
+                  on
+                    ? "bg-blk-accent font-medium text-[#1a1014]"
+                    : "bg-blk-card text-[#c9c9cf]"
+                }`}
+              >
+                {semesterLabel(t)}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <section className="flex items-center gap-4 rounded-2xl border border-blk-accent/30 bg-blk-accent/10 p-4">
         <div className="text-center">
           <div className="text-4xl leading-none font-bold tabular-nums text-blk-accent">
@@ -111,7 +153,9 @@ export function GradesScreen({
         ))}
         {results.length === 0 && (
           <li className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
-            В расписании группы пока нет дисциплин
+            {sameTerm(terms[0], shown)
+              ? "В расписании группы пока нет дисциплин"
+              : "За этот семестр оценок нет"}
           </li>
         )}
       </ul>

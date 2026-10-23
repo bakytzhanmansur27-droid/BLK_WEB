@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { formatClock, type InboxItem, type QrMarkResult } from "@/lib/data";
+import {
+  formatClock,
+  type InboxItem,
+  type QrMarkResult,
+  type Term,
+} from "@/lib/data";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
 import {
@@ -182,6 +187,8 @@ function MobileShell() {
   const [testOpen, setTestOpen] = useState(false);
   const [markedAt, setMarkedAt] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  // Семестр «Оценок» и экрана предмета; undefined — текущий
+  const [gradesTerm, setGradesTerm] = useState<Term | undefined>();
   const paneRef = useRef<HTMLElement>(null);
   // Blink — поверх кабинета, без перехода на другую страницу; смонтирован с первого открытия
   const blinkOpen = useBlinkOpen();
@@ -189,7 +196,8 @@ function MobileShell() {
   if (blinkOpen && !blinkShown) setBlinkShown(true);
 
   const { student, gpa, results } = useCurrentStudent();
-  const subject = results.find((r) => r.subjectId === subjectId) ?? null;
+  const { results: termResults } = useCurrentStudent(gradesTerm);
+  const subject = termResults.find((r) => r.subjectId === subjectId) ?? null;
   const firstName = student.name.split(" ")[0];
   const pending = assignments.filter((a) => a.status === "Не сдано").length;
   const urgent = pendingByUrgency(assignments, now)[0] ?? null;
@@ -236,6 +244,7 @@ function MobileShell() {
     switch (item.target) {
       case "grades": {
         const result = results.find((r) => r.subjectId === item.ref.subjectId);
+        setGradesTerm(undefined);
         if (result) {
           setSubjectId(result.subjectId);
           go("subject");
@@ -379,6 +388,8 @@ function MobileShell() {
               <GradesScreen
                 active={screen === "grades"}
                 newCount={newGrades}
+                term={gradesTerm}
+                onTerm={setGradesTerm}
                 onCalculator={() => go("gpa")}
                 onSubject={(id) => {
                   setSubjectId(id);

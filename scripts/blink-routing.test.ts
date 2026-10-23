@@ -17,6 +17,7 @@ import { localAnswer } from "../lib/blink/local";
 
 const subject = (name: string, final: number | null): SubjectResult => ({
   subjectId: name,
+  term: { year: 2026, semester: 1 },
   subject: name,
   teacher: "Сарсенбаев Б. К.",
   credits: 5,

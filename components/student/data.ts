@@ -2,6 +2,7 @@
 
 import {
   academicStanding,
+  activeTerm,
   attendancePercent,
   attendanceStatus,
   byNewest,
@@ -17,9 +18,12 @@ import {
   studentMaterials,
   studentResults,
   subjectName,
+  compareTerms,
+  sameTerm,
   type Database,
   type DeanRequest as DeanRequestRecord,
   type MaterialCategory,
+  type Term,
 } from "@/lib/data";
 import { useDatabase, useSessionIds } from "@/lib/data/provider";
 
@@ -35,16 +39,31 @@ export function useStudentId() {
 }
 
 /**
- * Студент, чей кабинет открыт, со всем, что нужно кабинету:
- * профиль, группа, расписание, дисциплины с оценками, GPA и посещаемость.
- * Всё считается из общей базы — web- и мобильная версии видят одно и то же.
+ * Семестры «Оценок» студента: текущий и те, где у него есть ведомость
+ * (прошлый — итоги сессии), новые первыми.
  */
-export function useCurrentStudent() {
+export function studentTerms(db: Database, studentId: string): Term[] {
+  const terms: Term[] = [activeTerm()];
+  for (const g of db.grades)
+    if (g.studentId === studentId && !terms.some((t) => sameTerm(t, g)))
+      terms.push({ year: g.year, semester: g.semester });
+  return terms.sort(compareTerms);
+}
+
+/**
+ * Студент, чей кабинет открыт, со всем, что нужно кабинету:
+ * профиль, группа, расписание, дисциплины с оценками, GPA за семестр и
+ * посещаемость. term — семестр оценок, GPA и посещаемости (по умолчанию
+ * текущий). Всё считается из общей базы — web- и мобильная версии видят
+ * одно и то же.
+ */
+export function useCurrentStudent(term?: Term) {
   const db = useDatabase();
   const id = useStudentId();
   const student = db.students.find((s) => s.id === id) ?? db.students[0];
   const group = db.groups.find((g) => g.id === student.group);
-  const results = studentResults(db, student.id);
+  const shownTerm = term ?? activeTerm();
+  const results = studentResults(db, student.id, shownTerm);
   const finals = finalResults(results);
   const attended = results.reduce((a, r) => a + r.attended, 0);
   const total = results.reduce((a, r) => a + r.total, 0);
@@ -62,8 +81,12 @@ export function useCurrentStudent() {
     student,
     program: group?.program ?? "",
     lessons: groupLessons(db, student.group),
+    /** Семестр results / gpa / attendance */
+    term: shownTerm,
+    /** Семестры, которые можно открыть в «Оценках» (studentTerms) */
+    terms: studentTerms(db, student.id),
     results,
-    /** Только по итоговым оценкам; null — итоговых ещё нет (не 0.00) */
+    /** GPA за семестр — только по итоговым оценкам; null — итоговых ещё нет (не 0.00) */
     gpa: finals.length ? computeGpa(finals) : null,
     /** Бейдж «Отличник» / «Хорошист» / «Есть задолженности» или null */
     standing: academicStanding(finals),

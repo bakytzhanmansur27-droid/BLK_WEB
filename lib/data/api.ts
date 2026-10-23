@@ -33,7 +33,11 @@ import {
 import {
   almatyMinutes,
   byNewest,
+  editableTerms,
+  GRADE_GRACE_DAYS,
   isoDate,
+  sameTerm,
+  termKey,
   slots,
   toMinutes,
   weekdayIndex,
@@ -714,11 +718,20 @@ export function checkReview(
     throw new DataError(`Оценка — целое число от 0 до ${max}`);
 }
 
-/** Ведомость: целые 0–100 или пусто; студенты — этой дисциплины. */
+/** = текст триггера grades_term (миграция 20261106120000_grade_terms). */
+export const GRADE_TERM_CLOSED = `Ведомость этого семестра закрыта: оценки прошлого семестра можно менять ${GRADE_GRACE_DAYS} дней после начала нового, дальше — через администратора`;
+
+/**
+ * Ведомость: целые 0–100 или пусто; студенты — этой дисциплины; семестр
+ * указан (год и 1 / 2). Открыт ли он преподавателю — editableTerms()
+ * (демо) и триггер grades_term (база; админу — любой).
+ */
 export function checkGrades(db: Database, subjectId: string, entries: Grade[]) {
   for (const g of entries) {
     if (g.subjectId !== subjectId)
       throw new DataError("Оценки разных дисциплин сохраняются отдельно");
+    if (!Number.isInteger(g.year) || (g.semester !== 1 && g.semester !== 2))
+      throw new DataError("Не указан семестр ведомости");
     for (const v of [g.rk1, g.rk2, g.exam])
       if (v !== null && !(Number.isInteger(v) && v >= 0 && v <= 100))
         throw new DataError("Оценка — целое число от 0 до 100");
@@ -1790,7 +1803,11 @@ export function createDataApi(store: DataStore): DataApi {
         );
       if (!teaches)
         throw new DataError("Оценки ставит преподаватель этой дисциплины");
-      const key = (g: Grade) => `${g.studentId}:${g.subjectId}`;
+      // Демо-пользователь — преподаватель: как триггер grades_term
+      const open = editableTerms(new Date(now()));
+      if (entries.some((g) => !open.some((t) => sameTerm(t, g))))
+        throw new DataError(GRADE_TERM_CLOSED);
+      const key = (g: Grade) => `${g.studentId}:${g.subjectId}:${termKey(g)}`;
       const changed = new Set(entries.map(key));
       update((d) => ({
         ...d,

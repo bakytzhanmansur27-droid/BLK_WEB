@@ -508,6 +508,16 @@ const FIXED_GRADES: Record<string, Record<string, [number, number, number]>> = {
   },
 };
 
+/**
+ * Семестр демо-ведомости — 1-й учебного года настроек по умолчанию (там же
+ * демо-отметки и баллы). Скрипты (seed.ts, verify-seed) считают GPA за него
+ * явно: activeTerm() зависит от сегодняшней даты.
+ */
+export const SEED_TERM = {
+  year: Number(DEFAULT_INSTITUTION.semesters[0].start.slice(0, 4)),
+  semester: 1,
+};
+
 function buildGrades(): Grade[] {
   const grades: Grade[] = [];
   for (const s of students) {
@@ -523,7 +533,7 @@ function buildGrades(): Grade[] {
         50 + seeded(`${s.id}:${subjectId}:rk2`, 51),
         45 + seeded(`${s.id}:${subjectId}:exam`, 56),
       ];
-      grades.push({ studentId: s.id, subjectId, rk1, rk2, exam });
+      grades.push({ studentId: s.id, subjectId, ...SEED_TERM, rk1, rk2, exam });
     }
   }
   return grades;

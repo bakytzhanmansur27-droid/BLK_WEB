@@ -51,9 +51,6 @@ export function currentAverage(items: { score: number }[]): number | null {
     : null;
 }
 
-/** Семестр ведомости (grades.semester) — как в демо-данных. */
-export const CURRENT_SEMESTER = 1;
-
 /** Итог — только когда выставлены РК1, РК2 и экзамен; иначе null. */
 export function gradeFinal(g: {
   rk1: number | null;

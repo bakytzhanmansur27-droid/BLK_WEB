@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261029120000_schedule_import должны быть применены.
+-- Миграции до 20261106120100_grade_terms_cleanup должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -137,6 +137,8 @@ declare
   tea constant text := 'b.sarsenbaev@blk.edu';
   adm text;  -- email первого профиля с role = 'admin' (не разработчика) того же учреждения
   v_inst uuid;  -- учреждение тестовых аккаунтов
+  v_year smallint;  -- текущий семестр учреждения (current_term): учебный год…
+  v_sem smallint;   -- …и семестр — запись преподавателя в ведомость только в него
 
   v_sid text;
   v_suid uuid;
@@ -327,6 +329,7 @@ begin
    where lower(u.email) = stu;
   -- Записи от postgres без явного учреждения — в учреждение тестовых аккаунтов
   perform set_config('blk.institution', v_inst::text, false);
+  select t.academic_year, t.semester into v_year, v_sem from public.current_term(v_inst) t;
   select t.id, t.profile_id into v_tid, v_tuid
     from public.teachers t join auth.users u on u.id = t.profile_id
    where lower(u.email) = tea and t.institution_id = v_inst;
@@ -643,8 +646,8 @@ begin
 
   if v_foreign_subject is not null and v_t_student is not null then
     r := pg_temp.run(tea, format(
-      'insert into public.grades (student_id, subject_id, semester, rk1) values (%L, %L, 1, 90)',
-      v_t_student, v_foreign_subject));
+      'insert into public.grades (student_id, subject_id, academic_year, semester, rk1) values (%L, %L, %s, %s, 90)',
+      v_t_student, v_foreign_subject, v_year, v_sem));
     perform pg_temp.check('teacher', 'не ставит оценку по чужой дисциплине', r like 'error:%row-level security%', r);
   else
     perform pg_temp.check('teacher', 'не ставит оценку по чужой дисциплине', null, 'нет чужой дисциплины');
@@ -675,13 +678,27 @@ begin
 
     -- п. 12: updated_by в ведомости — всегда вошедший
     v := pg_temp.val(tea, format(
-      'insert into public.grades (student_id, subject_id, semester, rk1, updated_by)
-       values (%L, %L, 1, 50, gen_random_uuid())
-       on conflict (institution_id, student_id, subject_id, semester) do update
+      'insert into public.grades (student_id, subject_id, academic_year, semester, rk1, updated_by)
+       values (%L, %L, %s, %s, 50, gen_random_uuid())
+       on conflict (institution_id, student_id, subject_id, academic_year, semester) do update
          set rk1 = 50, updated_by = gen_random_uuid()
        returning (updated_by = auth.uid())::text',
-      v_t_student, v_t_lesson.subject_id));
+      v_t_student, v_t_lesson.subject_id, v_year, v_sem));
     perform pg_temp.check('teacher', 'п.12: updated_by оценки — сам преподаватель', v = 'true', v);
+
+    -- Семестры (миграция 20261106120000_grade_terms): в закрытый семестр
+    -- (прошлый учебный год) преподаватель не пишет, админ — пишет
+    r := pg_temp.run(tea, format(
+      'insert into public.grades (student_id, subject_id, academic_year, semester, rk1)
+       values (%L, %L, %s, 1, 50)', v_t_student, v_t_lesson.subject_id, v_year - 1));
+    perform pg_temp.check('teacher', 'не пишет в закрытый семестр ведомости (прошлый учебный год)',
+      r like 'error:%Ведомость этого семестра закрыта%', r);
+    r := pg_temp.run(adm, format(
+      'insert into public.grades (student_id, subject_id, academic_year, semester, rk1)
+       values (%L, %L, %s, 1, 50)', v_t_student, v_t_lesson.subject_id, v_year - 1));
+    perform pg_temp.check('admin', 'пишет в любой семестр ведомости', r = 'ok:1', r);
+    r := pg_temp.run(tea, format('select public.current_term(%L)', v_inst));
+    perform pg_temp.check('teacher', 'current_term() закрыта клиенту', r like 'error:%permission denied%', r);
 
     -- п. 10: флаг blk.recalc не отключает аудит вне пересчёта
     v_n := null;
@@ -689,9 +706,9 @@ begin
     begin
       perform pg_temp.login(tea);
       perform set_config('blk.recalc', 'on', true);
-      insert into public.grades (student_id, subject_id, semester, rk1)
-      values (v_t_student, v_t_lesson.subject_id, 1, 51)
-      on conflict (institution_id, student_id, subject_id, semester) do update set rk1 = 51
+      insert into public.grades (student_id, subject_id, academic_year, semester, rk1)
+      values (v_t_student, v_t_lesson.subject_id, v_year, v_sem, 51)
+      on conflict (institution_id, student_id, subject_id, academic_year, semester) do update set rk1 = 51
       returning id into v_gid;
       reset role;
       select count(*) into v_n from public.audit_log
@@ -878,19 +895,19 @@ begin
     values (v_sid, v_s_lesson.subject_id, 11, 70);
     update public.grades set rk1 = 75 where institution_id = v_inst and student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
     select count(*), max(body) into n_grade_rows, n_grade_body from public.inbox
-     where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
+     where profile_id = v_suid and key = format('grade:%s:%s:11:rk1', v_s_lesson.subject_id, v_year);
     update public.inbox set read_at = now()
-     where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
+     where profile_id = v_suid and key = format('grade:%s:%s:11:rk1', v_s_lesson.subject_id, v_year);
     update public.grades set rk1 = 80 where institution_id = v_inst and student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
     select count(*) into n_grade_after_read from public.inbox
-     where profile_id = v_suid and key = format('grade:%s:11:rk1', v_s_lesson.subject_id);
+     where profile_id = v_suid and key = format('grade:%s:%s:11:rk1', v_s_lesson.subject_id, v_year);
 
     -- Выключенный тип «Оценки» не создаёт уведомлений, «Оценки за занятия» — независимы
     update public.profiles set settings = jsonb_build_object('notify', jsonb_build_object('grades', false))
      where id = v_suid;
     update public.grades set rk2 = 60 where institution_id = v_inst and student_id = v_sid and subject_id = v_s_lesson.subject_id and semester = 11;
     select count(*) into n_grade_off from public.inbox
-     where profile_id = v_suid and key = format('grade:%s:11:rk2', v_s_lesson.subject_id);
+     where profile_id = v_suid and key = format('grade:%s:%s:11:rk2', v_s_lesson.subject_id, v_year);
 
     -- Журнал: балл за занятие (одно на пару), отсутствие и его исправление
     n_date := pg_temp.last_date(v_s_lesson.day);
@@ -1680,7 +1697,7 @@ begin
      where profile_id = v_suid and key = 'assignment:' || a2;
     select count(*) into e_grade_notify from public.inbox
      where profile_id = v_suid and created_at = now()
-       and key = format('grade:%s:1:rk1', v_s_lesson.subject_id);
+       and key like format('grade:%s:%%:rk1', v_s_lesson.subject_id);
     insert into public.assignments (institution_id, subject_id, group_id, teacher_id, title, deadline)
     values (i2, v_s_lesson.subject_id, v_sgroup, v_tid, 'rls-test задание 3', now() + interval '3 hours')
     returning id into a3;
@@ -1856,6 +1873,8 @@ declare
   v_room text;
   v_day date;
   v_lesson uuid;
+  v_year smallint;
+  v_sem smallint;
   v_session jsonb;
   v_token text;
   v_rows bigint;
@@ -1934,10 +1953,12 @@ begin
     e_teacher := pg_temp.val(tea, format('select public.teaches_group(%L)', renamed));
 
     -- Оценка: преподаватель ставит, студент видит итог
+    -- В текущий семестр учреждения — другой преподавателю закрыт
+    select t.academic_year, t.semester into v_year, v_sem from public.current_term(v_inst) t;
     perform pg_temp.login(tea);
-    insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
-    values (v_sid, v_subject, 1, 88, 92, 95, auth.uid())
-    on conflict (institution_id, student_id, subject_id, semester)
+    insert into public.grades (student_id, subject_id, academic_year, semester, rk1, rk2, exam, updated_by)
+    values (v_sid, v_subject, v_year, v_sem, 88, 92, 95, auth.uid())
+    on conflict (institution_id, student_id, subject_id, academic_year, semester)
     do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam;
     get diagnostics v_rows = row_count;
     reset role;
@@ -1945,7 +1966,8 @@ begin
     e_grade := 'ok:' || v_rows;
     e_seen := pg_temp.val(stu, format(
       'select rk1 || ''/'' || coalesce(final::text, ''null'') from public.grades
-        where student_id = %L and subject_id = %L and semester = 1', v_sid, v_subject));
+        where student_id = %L and subject_id = %L and academic_year = %s and semester = %s',
+      v_sid, v_subject, v_year, v_sem));
 
     -- QR: часы — за 5 минут до начала пары
     execute format(

@@ -23,7 +23,7 @@ import {
   weekdayIndex,
   type Database,
 } from "../lib/data";
-import { createSeed, DATA_VERSION } from "../lib/data/seed";
+import { createSeed, DATA_VERSION, SEED_TERM } from "../lib/data/seed";
 import {
   DOCUMENT_TYPE_TO_DB,
   LESSON_TYPE_TO_DB as LESSON_TYPE,
@@ -357,11 +357,20 @@ function generate(db: Database) {
         cast(LESSON_TYPE[l.type], "public.lesson_type"),
       ]),
     ),
-    // final не вставляем — это generated column (та же формула, что finalScore)
+    // final не вставляем — его ставит триггер grades_set_final; academic_year —
+    // триггер grades_term из настроек учреждения (seed.sql применяется и к базе
+    // до миграции 20261106120000_grade_terms — проверка переноса в verify-seed)
     insert(
       "grades",
       ["student_id", "subject_id", "semester", "rk1", "rk2", "exam"],
-      db.grades.map((g) => [g.studentId, g.subjectId, 1, g.rk1, g.rk2, g.exam]),
+      db.grades.map((g) => [
+        g.studentId,
+        g.subjectId,
+        g.semester,
+        g.rk1,
+        g.rk2,
+        g.exam,
+      ]),
     ),
     insert(
       "attendance",
@@ -751,7 +760,7 @@ writeFileSync(OUT_MODULES, generateModules(db), "utf8");
 writeFileSync(OUT_DIRECTORIES, generateDirectories(db), "utf8");
 
 // Сводка — чтобы сразу видеть, что в базе будут те же цифры, что в приложении
-const daniyar = studentResults(db, "ST-24002");
+const daniyar = studentResults(db, "ST-24002", SEED_TERM);
 const attended = daniyar.reduce((a, r) => a + r.attended, 0);
 const total = daniyar.reduce((a, r) => a + r.total, 0);
 const scale = [

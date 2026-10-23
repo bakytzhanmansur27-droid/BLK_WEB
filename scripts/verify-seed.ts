@@ -8,10 +8,12 @@
  *
  * PGlite — dev-зависимость только для этой проверки; настоящий Supabase не нужен.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { supabaseLikePglite } from "./support/pglite-supabase";
+import type { PGlite } from "@electric-sql/pglite";
+import { supabaseLikePglite, SUPABASE_DIR } from "./support/pglite-supabase";
+import { GRADE_TERM_CLOSED } from "../lib/data/api";
 import {
   analyticsBase,
   analyticsKpis,
@@ -21,6 +23,10 @@ import {
   teacherActivity,
   weeklyAttendance,
   DEFAULT_INSTITUTION,
+  editableTerms,
+  GRADE_GRACE_DAYS,
+  sameTerm,
+  type Term,
   institutionError,
   groupCodeError,
   normalizeGroupCode,
@@ -51,7 +57,7 @@ import {
   schedulePayload,
   type ScheduleImportPayload,
 } from "../lib/data/schedule-import";
-import { createSeed } from "../lib/data/seed";
+import { createSeed, SEED_TERM } from "../lib/data/seed";
 import { buildWorkbook, readXlsx } from "../lib/xlsx";
 import { demoUuid } from "../lib/data/seed-modules";
 import {
@@ -94,6 +100,13 @@ function check(name: string, ok: boolean, extra = "") {
   );
 }
 
+/** Подменить «сегодня» семестров ведомости (public.term_today(), Алматы). */
+function setTermToday(db: PGlite, date: string) {
+  return db.exec(`create or replace function public.term_today()
+    returns date language sql stable set search_path = ''
+    as $$ select '${date}'::date $$`);
+}
+
 async function main() {
   const pg = await supabaseLikePglite();
   // Сессии проверок — как вход с пройденной 2FA (aal2): админу и
@@ -104,6 +117,9 @@ async function main() {
   const seedSql = readFileSync(join(root, "seed.sql"), "utf8");
   await pg.exec(seedSql);
   check("seed.sql применяется к чистой базе после миграций", true);
+  // «Сегодня» для семестров ведомости — внутри 1-го семестра демо-данных
+  // (SEED_TERM): иначе после его окончания преподавателю закроется запись
+  await setTermToday(pg, "2026-10-15");
   // Записи от postgres (как в SQL Editor) — в учреждение №1
   await pg.exec(
     `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,
@@ -202,7 +218,7 @@ async function main() {
   select round(sum((${scaleCase}) * s.credits) / sum(s.credits), 2)::text as gpa
   from public.grades g join public.subjects s on s.id = g.subject_id
   where g.student_id = 'ST-24002'`);
-  const appGpa = studentGpa(app, "ST-24002")!.toFixed(2);
+  const appGpa = studentGpa(app, "ST-24002", SEED_TERM)!.toFixed(2);
   check(
     "GPA Данияра в БД = в приложении",
     gpa.gpa === appGpa,
@@ -262,7 +278,7 @@ async function main() {
     JSON.stringify(mapped.lessons.map(lessonKey).sort()) ===
       JSON.stringify(app.lessons.map(lessonKey).sort()),
   );
-  const mappedGpa = studentGpa(mapped, "ST-24002")!.toFixed(2);
+  const mappedGpa = studentGpa(mapped, "ST-24002", SEED_TERM)!.toFixed(2);
   const mappedAtt = studentAttendance(mapped, "ST-24002");
   check(
     "маппинг: GPA и посещаемость Данияра по данным из БД",
@@ -284,7 +300,7 @@ async function main() {
     };
     const base = analyticsBase(mapped, filter, today);
     const own = base.pairs.filter((p) => p.studentId === "ST-24002");
-    const results = studentResults(mapped, "ST-24002");
+    const results = studentResults(mapped, "ST-24002", SEED_TERM);
     const sameFinals = results.every(
       (r) => own.find((p) => p.subjectId === r.subjectId)?.final === r.final,
     );
@@ -2323,7 +2339,7 @@ async function main() {
       teacherUid,
       `insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
        values ('ST-24002', '${own}', 1, 81, null, null, '${teacherUid}')
-       on conflict (institution_id, student_id, subject_id, semester)
+       on conflict (institution_id, student_id, subject_id, academic_year, semester)
        do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam`,
     );
     const row = await one<GradeRow & { final: number | null }>(
@@ -2342,9 +2358,149 @@ async function main() {
         (await denied(
           teacherUid,
           `insert into public.grades (student_id, subject_id, semester, rk1, updated_by)
-           values ('ST-24002', '${foreign}', 2, 90, '${teacherUid}')`,
+           values ('ST-24002', '${foreign}', 1, 90, '${teacherUid}')`,
         )),
       foreign ?? "нет чужих дисциплин",
+    );
+
+    // Семестры (миграция 20261106120000_grade_terms): учебный год — 2026 из
+    // настроек; преподаватель пишет в текущий семестр, в прошлый — первые
+    // grade_grace_days() дней нового; админ — в любой. Всё — в транзакции
+    // с откатом (подмена даты тоже откатится).
+    const attempt = async (uid: string, sql: string) => {
+      await pg.exec(
+        `savepoint term_check;
+         select set_config('request.jwt.claim.sub', '${uid}', true);
+         set local role authenticated;`,
+      );
+      try {
+        await pg.exec(sql);
+        await pg.exec("release savepoint term_check");
+        return "";
+      } catch (e) {
+        const message = String((e as Error).message);
+        await pg.exec("rollback to savepoint term_check");
+        return message;
+      } finally {
+        await pg.exec(
+          "reset role; select set_config('request.jwt.claim.sub', '', false)",
+        );
+      }
+    };
+    const write = (uid: string, year: number, semester: number, rk1: number) =>
+      attempt(
+        uid,
+        `insert into public.grades
+           (student_id, subject_id, academic_year, semester, rk1, updated_by)
+         values ('ST-24002', '${own}', ${year}, ${semester}, ${rk1}, '${uid}')
+         on conflict (institution_id, student_id, subject_id, academic_year, semester)
+         do update set rk1 = excluded.rk1`,
+      );
+    const closed = (r: string) => r.includes(GRADE_TERM_CLOSED);
+    const has = (terms: Term[], year: number, semester: number) =>
+      terms.some((t) => sameTerm(t, { year, semester }));
+    await pg.exec("begin");
+    try {
+      const grace = await one<{ n: number }>(
+        "select public.grade_grace_days() as n",
+      );
+      check(
+        "семестры: льготный срок в базе = GRADE_GRACE_DAYS",
+        grace.n === GRADE_GRACE_DAYS,
+        `${grace.n} / ${GRADE_GRACE_DAYS}`,
+      );
+      const years = await one<{ years: string }>(
+        "select string_agg(distinct academic_year::text, ',') as years from public.grades",
+      );
+      check(
+        "семестры: ведомость seed — учебный год из настроек (SEED_TERM)",
+        years.years === String(SEED_TERM.year),
+        years.years,
+      );
+
+      await setTermToday(pg, "2026-10-15");
+      const own2026 = await write(teacherUid, 2026, 1, 77);
+      const key = await one<{ n: number }>(
+        `select count(*)::int as n from public.inbox
+          where key = 'grade:${own}:2026:1:rk1'`,
+      );
+      const future = await write(teacherUid, 2026, 2, 70);
+      const lastYear = await write(teacherUid, 2025, 2, 70);
+      check(
+        "семестры: 15.10.2026 преподаватель пишет 1-й семестр 2026, но не 2-й и не прошлый год",
+        own2026 === "" && closed(future) && closed(lastYear),
+        [own2026, future, lastYear].map((r) => r || "ok").join(" | "),
+      );
+      check(
+        "семестры: уведомление об оценке — ключ с учебным годом (grade:дисциплина:год:семестр:точка)",
+        key.n === 1,
+        String(key.n),
+      );
+
+      // 1-й семестр 2026 начался 31.08: прошлый (2-й 2025) открыт по 29.09
+      await setTermToday(pg, "2026-09-29");
+      const graceLast = await write(teacherUid, 2025, 2, 70);
+      await setTermToday(pg, "2026-09-30");
+      const graceOver = await write(teacherUid, 2025, 2, 71);
+      check(
+        "семестры: прошлый семестр открыт ровно 30 дней (29.09 — да, 30.09 — нет)",
+        graceLast === "" && closed(graceOver),
+        [graceLast, graceOver].map((r) => r || "ok").join(" | "),
+      );
+
+      // 2-й семестр начался 18.01.2027: экзамены 1-го — по 16.02
+      await setTermToday(pg, "2027-02-16");
+      const exam = await write(teacherUid, 2026, 1, 78);
+      const spring = await write(teacherUid, 2026, 2, 79);
+      await setTermToday(pg, "2027-02-17");
+      const late = await write(teacherUid, 2026, 1, 80);
+      const lateUpdate = await attempt(
+        teacherUid,
+        `update public.grades set rk1 = 81
+          where student_id = 'ST-24002' and subject_id = '${own}'
+            and academic_year = 2026 and semester = 1`,
+      );
+      const moved = await attempt(
+        teacherUid,
+        // В открытый 2-й из закрытого 1-го — тоже нельзя (проверяется и old)
+        `update public.grades set semester = 2
+          where student_id = 'ST-24002' and subject_id = '${own}'
+            and academic_year = 2026 and semester = 1`,
+      );
+      const admin = await write(adminUid, 2026, 1, 82);
+      check(
+        "семестры: 2-й семестр — экзамены 1-го до 16.02.2027, 17.02 закрыто (и правка, и перенос строки), админу — всегда",
+        exam === "" &&
+          spring === "" &&
+          closed(late) &&
+          closed(lateUpdate) &&
+          closed(moved) &&
+          admin === "",
+        [exam, spring, late, lateUpdate, moved, admin]
+          .map((r) => r || "ok")
+          .join(" | "),
+      );
+      const fn = await attempt(
+        teacherUid,
+        `select public.current_term('${FIRST_INSTITUTION}')`,
+      );
+      check(
+        "семестры: current_term() / grade_term_open() клиенту закрыты",
+        /permission denied/.test(fn),
+        fn,
+      );
+    } finally {
+      await pg.exec("rollback");
+    }
+    // Приложение — те же границы (editableTerms по настройкам по умолчанию)
+    check(
+      "семестры: editableTerms() в приложении = grade_term_open() в базе",
+      !has(editableTerms(new Date(2026, 9, 15)), 2025, 2) &&
+        has(editableTerms(new Date(2026, 8, 29)), 2025, 2) &&
+        !has(editableTerms(new Date(2026, 8, 30)), 2025, 2) &&
+        has(editableTerms(new Date(2027, 1, 16)), 2026, 1) &&
+        !has(editableTerms(new Date(2027, 1, 17)), 2026, 1) &&
+        has(editableTerms(new Date(2027, 1, 17)), 2026, 2),
     );
   }
 
@@ -2798,11 +2954,11 @@ async function main() {
       teacherUid,
       `insert into public.grades (student_id, subject_id, semester, rk1, rk2, exam, updated_by)
        values ('ST-24002', '${subjectId}', 1, 88, 92, 95, '${teacherUid}')
-       on conflict (institution_id, student_id, subject_id, semester)
+       on conflict (institution_id, student_id, subject_id, academic_year, semester)
        do update set rk1 = excluded.rk1, rk2 = excluded.rk2, exam = excluded.exam`,
     );
     const studentView = mapDatabase(await rowsAs(studentUid));
-    const result = studentResults(studentView, "ST-24002").find(
+    const result = studentResults(studentView, "ST-24002", SEED_TERM).find(
       (r) => r.subjectId === subjectId,
     );
     const expectedFinal = gradeFinal({ rk1: 88, rk2: 92, exam: 95 });
@@ -3127,7 +3283,7 @@ async function main() {
         submissions: db.submissions.length,
         institution: { ...db.institution, updatedAt: null, logoPath: null },
         gpa: db.students.some((s) => s.id === "ST-24002")
-          ? studentGpa(db, "ST-24002")
+          ? studentGpa(db, "ST-24002", SEED_TERM)
           : null,
       });
     };
@@ -3173,6 +3329,104 @@ async function main() {
             (r) => `\n    ${r.result} ${r.area}: ${r.check_name} — ${r.detail}`,
           )
           .join(""),
+    );
+  }
+
+  // Перенос ведомости (20261106120000_grade_terms + _cleanup) на копии базы
+  // со старой схемой — как прод до миграции: ни одна оценка, итог, автор и
+  // дата не меняются, лента и журнал не пополняются; старый клиент работает
+  // между миграцией и деплоем, новый — после очистки
+  {
+    const GRADE_TERMS = readdirSync(join(SUPABASE_DIR, "migrations"))
+      .filter((f) => /^20261106120\d{3}_grade_terms/.test(f))
+      .sort();
+    const copy = await supabaseLikePglite({ skip: GRADE_TERMS });
+    await copy.exec(seedSql);
+    // Записи от postgres (как в SQL Editor) — в учреждение №1
+    await copy.exec(
+      `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,
+    );
+    const apply = (file: string) =>
+      copy.exec(readFileSync(join(SUPABASE_DIR, "migrations", file), "utf8"));
+    const COLS =
+      "id, institution_id, student_id, subject_id, semester, rk1, rk2, exam, final, updated_by, updated_at";
+    const snap = async () =>
+      JSON.stringify(
+        (await copy.query(`select ${COLS} from public.grades order by id`))
+          .rows,
+      );
+    const counts = async () =>
+      JSON.stringify(
+        (
+          await copy.query(
+            `select (select count(*)::int from public.grades) grades,
+                    (select count(*)::int from public.audit_log) audit,
+                    (select count(*)::int from public.inbox) inbox`,
+          )
+        ).rows[0],
+      );
+    const upsert = async (conflict: string) => {
+      await copy.exec("begin");
+      try {
+        await copy.exec(
+          `insert into public.grades (student_id, subject_id, semester, rk1)
+           select student_id, subject_id, semester, 60 from public.grades
+            where student_id = 'ST-24002' order by subject_id limit 1
+           on conflict (${conflict}) do update set rk1 = excluded.rk1`,
+        );
+        return "";
+      } catch (e) {
+        return String((e as Error).message);
+      } finally {
+        await copy.exec("rollback");
+      }
+    };
+
+    const before = await snap();
+    const countsBefore = await counts();
+    await apply(GRADE_TERMS[0]);
+    const afterMigration = await snap();
+    const years = (
+      await copy.query<{ y: number; n: number }>(
+        "select academic_year y, count(*)::int n from public.grades group by 1",
+      )
+    ).rows;
+    const oldClient = await upsert(
+      "institution_id, student_id, subject_id, semester",
+    );
+    await apply(GRADE_TERMS[1]);
+    const afterCleanup = await snap();
+    const countsAfter = await counts();
+    const newClient = await upsert(
+      "institution_id, student_id, subject_id, academic_year, semester",
+    );
+    const keys = (
+      await copy.query<{ conname: string }>(
+        `select conname from pg_constraint
+          where conrelid = 'public.grades'::regclass and contype = 'u' order by 1`,
+      )
+    ).rows.map((r) => r.conname);
+    await copy.close();
+    check(
+      "перенос ведомости на копии базы: все оценки, итоги, авторы и даты — без изменений",
+      GRADE_TERMS.length === 2 &&
+        before === afterMigration &&
+        before === afterCleanup &&
+        countsBefore === countsAfter,
+      `${GRADE_TERMS.join(", ")} · ${countsBefore} → ${countsAfter}`,
+    );
+    check(
+      "перенос ведомости: каждой строке — учебный год из настроек (2026)",
+      years.length === 1 && years[0].y === SEED_TERM.year,
+      JSON.stringify(years),
+    );
+    check(
+      "перенос ведомости: старый клиент (ключ без года) работает до очистки, новый — после",
+      oldClient === "" &&
+        newClient === "" &&
+        keys.includes("grades_term_key") &&
+        !keys.includes("grades_student_id_subject_id_semester_key"),
+      `${oldClient || "ok"} | ${newClient || "ok"} | ${keys.join(", ")}`,
     );
   }
 

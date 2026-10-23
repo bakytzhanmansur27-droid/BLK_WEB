@@ -30,6 +30,7 @@ import {
   type E2ERole,
 } from "./config";
 import { totp, totpStep } from "./totp";
+import { activeTerm } from "../../lib/data/calendar";
 
 export const E2E = {
   group: "E2E-1",
@@ -539,6 +540,9 @@ export async function seedE2E(log: (s: string) => void = console.log) {
   }
   if (attendance.length)
     await must("attendance", db.from("attendance").insert(attendance));
+  // Ведомость — в текущем семестре (кабинеты показывают его); учебный год
+  // ставит триггер grades_term из настроек учреждения
+  const term = activeTerm(now);
   await must(
     "grades",
     db.from("grades").insert([
@@ -546,14 +550,14 @@ export async function seedE2E(log: (s: string) => void = console.log) {
         institution_id: INST,
         student_id: E2E.students.me,
         subject_id: E2E.subjects.db,
-        semester: 1,
+        semester: term.semester,
         rk1: 88,
       },
       {
         institution_id: INST,
         student_id: E2E.students.second,
         subject_id: E2E.subjects.db,
-        semester: 1,
+        semester: term.semester,
         rk1: 64,
       },
     ]),

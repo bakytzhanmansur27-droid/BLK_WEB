@@ -3,8 +3,8 @@
  * преподавателям. Только чтение снимка базы (под сессией админа — RLS).
  *
  * Пара «студент × дисциплина» — дисциплины из расписания группы студента.
- * У пары два балла: итог из ведомости (gradeFinal, только за семестр
- * ведомости CURRENT_SEMESTER) и текущий средний за период (баллы за занятия,
+ * У пары два балла: итог из ведомости (gradeFinal, за выбранный семестр
+ * учебного года настроек — academicYear()) и текущий средний за период (баллы за занятия,
  * проверенные задания и тесты — как studentScoreItems()). Режим «Итоговые» /
  * «Текущие» выбирает, по какому из них считать средние, успеваемость,
  * качество и риски. Пороги — настройки учреждения: passScore(),
@@ -13,11 +13,16 @@
  * Пустые данные — null («нет данных»), не ноль.
  */
 import { lessonEndsAt } from "./attendance";
-import { addDays, almatyDate, isoDate, parseIsoDate } from "./calendar";
+import {
+  academicYear,
+  addDays,
+  almatyDate,
+  isoDate,
+  parseIsoDate,
+} from "./calendar";
 import {
   attendanceMin,
   attendancePercent,
-  CURRENT_SEMESTER,
   gradeFinal,
   passScore,
   qualityScore,
@@ -207,12 +212,13 @@ export function analyticsBase(
     addScore(pairOf(r.studentId, t.group, t.subjectId), r.score);
   }
 
-  // Ведомость в снимке — за семестр CURRENT_SEMESTER
-  if (filter.semester === CURRENT_SEMESTER)
-    for (const g of db.grades) {
-      const p = acc.get(key(g.studentId, g.subjectId));
-      if (p) p.final = gradeFinal(g);
-    }
+  // Ведомость — за выбранный семестр учебного года настроек
+  const year = academicYear();
+  for (const g of db.grades) {
+    if (g.year !== year || g.semester !== filter.semester) continue;
+    const p = acc.get(key(g.studentId, g.subjectId));
+    if (p) p.final = gradeFinal(g);
+  }
 
   const pairs = [...acc.values()].map(({ sum, n, ...p }) => ({
     ...p,

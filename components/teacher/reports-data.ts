@@ -1,4 +1,5 @@
 import {
+  activeTerm,
   APP_TIME_ZONE,
   currentSemester,
   gradeFinal,
@@ -9,6 +10,7 @@ import {
   qualityScore,
   subjectName,
   teacherSubjectsByGroup,
+  sameTerm,
   type Database,
 } from "@/lib/data";
 
@@ -84,9 +86,12 @@ export function performance(
   ctx: ReportContext,
   { group, subjectId }: ReportScope,
 ): PerformanceRow[] {
+  // Ведомость текущего семестра (как вкладка «Ведомость» по умолчанию)
+  const term = activeTerm();
   return groupRoster(ctx.db, group).flatMap((s) => {
     const g = ctx.db.grades.find(
-      (x) => x.studentId === s.id && x.subjectId === subjectId,
+      (x) =>
+        x.studentId === s.id && x.subjectId === subjectId && sameTerm(x, term),
     );
     if (!g) return [];
     const final = gradeFinal(g);

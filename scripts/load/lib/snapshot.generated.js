@@ -104,8 +104,8 @@ export const SNAPSHOT = [
   {
     "key": "grades",
     "table": "grades",
-    "select": "student_id,subject_id,rk1,rk2,exam,updated_at",
-    "order": "student_id.asc,subject_id.asc",
+    "select": "student_id,subject_id,academic_year,semester,rk1,rk2,exam,updated_at",
+    "order": "student_id.asc,subject_id.asc,academic_year.asc,semester.asc",
     "limit": null,
     "own": "student_id",
     "adminOnly": false

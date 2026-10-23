@@ -6,19 +6,29 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import {
+  addDays,
   averageScore,
+  editableTerms,
   finalFormulaLabel,
   formatShortDate,
+  GRADE_GRACE_DAYS,
   GRADE_PART_LABEL,
   GRADE_PARTS,
   gradeFinal,
   gradePeriod,
   groupRoster,
+  isoDate,
   letter,
+  parseIsoDate,
+  sameTerm,
+  semesterLabel,
+  semesterStart,
   studentScoreItems,
   subjectName,
+  termKey,
   type Grade,
   type GradePart,
+  type Term,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useTeacherId } from "./data";
@@ -32,11 +42,11 @@ const isValid = (v: string) =>
   v === "" ||
   (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100);
 
-/** Периоды колонок — от настроек учреждения (недели РК, начало семестра). */
-const periodText = () =>
+/** Периоды колонок — от настроек учреждения (недели РК, начало семестра term). */
+const periodText = (term: Term) =>
   Object.fromEntries(
     GRADE_PARTS.map((p) => {
-      const { from, to } = gradePeriod(p);
+      const { from, to } = gradePeriod(p, term);
       return [
         p,
         p === "exam"
@@ -46,11 +56,16 @@ const periodText = () =>
     }),
   ) as Record<GradePart, string>;
 
+/** Последний день, когда ещё открыт прошлый семестр (= grade_term_open() в базе). */
+const graceLastDay = () =>
+  isoDate(addDays(parseIsoDate(semesterStart()), GRADE_GRACE_DAYS - 1));
+
 /**
- * Ведомость преподавателя: РК1, РК2 и экзамен по своей дисциплине у группы.
- * Под каждой клеткой — средний балл за занятия, задания и тесты за период
- * этой колонки и «Подставить»: поле заполняется, решение и сохранение —
- * за преподавателем.
+ * Ведомость преподавателя: РК1, РК2 и экзамен по своей дисциплине у группы
+ * за текущий семестр; первые GRADE_GRACE_DAYS дней нового семестра — ещё и
+ * за прошлый (экзамены сессии). Под каждой клеткой — средний балл за
+ * занятия, задания и тесты за период этой колонки и «Подставить»: поле
+ * заполняется, решение и сохранение — за преподавателем.
  */
 export function GradebookSection() {
   const db = useDatabase();
@@ -70,23 +85,32 @@ export function GradebookSection() {
   ].sort((a, b) => a.localeCompare(b, "ru"));
 
   const [picked, setPicked] = useState<string | null>(null);
+  const [pickedTerm, setPickedTerm] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
-  const key = picked && pairs.includes(picked) ? picked : pairs[0];
+  const pair = picked && pairs.includes(picked) ? picked : pairs[0];
+  // Открытые семестры: текущий, в льготный срок — и прошлый
+  const terms = editableTerms();
+  const term = terms.find((t) => termKey(t) === pickedTerm) ?? terms[0];
 
-  if (!key)
+  if (!pair)
     return (
       <section className="rounded-2xl border border-blk-border bg-blk-card px-6 py-12 text-center text-sm text-blk-muted">
         У вас нет дисциплин в расписании — ведомость пуста
       </section>
     );
 
-  const [group, subjectId] = key.split("|");
+  // Черновик — на семестр × группу × дисциплину
+  const key = `${termKey(term)}|${pair}`;
+  const [group, subjectId] = pair.split("|");
   const students = groupRoster(db, group);
   const stored: Draft = Object.fromEntries(
     students.map((s) => {
       const g = db.grades.find(
-        (x) => x.studentId === s.id && x.subjectId === subjectId,
+        (x) =>
+          x.studentId === s.id &&
+          x.subjectId === subjectId &&
+          sameTerm(x, term),
       );
       return [
         s.id,
@@ -134,6 +158,8 @@ export function GradebookSection() {
         changed.map((s): Grade => ({
           studentId: s.id,
           subjectId,
+          year: term.year,
+          semester: term.semester,
           rk1: toValue(row(s.id).rk1),
           rk2: toValue(row(s.id).rk2),
           exam: toValue(row(s.id).exam),
@@ -145,7 +171,7 @@ export function GradebookSection() {
         return next;
       });
       toast.success("Ведомость сохранена", {
-        description: `${group} · ${subjectName(db, subjectId)} · студентов: ${changed.length}`,
+        description: `${semesterLabel(term)} · ${group} · ${subjectName(db, subjectId)} · студентов: ${changed.length}`,
       });
     } catch (e) {
       toast.error("Ведомость не сохранена", {
@@ -162,29 +188,53 @@ export function GradebookSection() {
         <div className="flex items-center gap-3">
           <BookCheck className="size-5 text-blk-accent" />
           <h2 className="text-lg font-medium">Ведомость</h2>
+          {terms.length === 1 && (
+            <span className="text-sm text-blk-muted">
+              {semesterLabel(term)}
+            </span>
+          )}
         </div>
-        <select
-          aria-label="Группа и дисциплина"
-          value={key}
-          onChange={(e) => setPicked(e.target.value)}
-          className={selectClass}
-        >
-          {pairs.map((p) => {
-            const [g, s] = p.split("|");
-            return (
-              <option key={p} value={p}>
-                {g} · {subjectName(db, s)}
-              </option>
-            );
-          })}
-        </select>
+        <div className="flex flex-wrap gap-2">
+          {terms.length > 1 && (
+            <select
+              aria-label="Семестр"
+              value={termKey(term)}
+              onChange={(e) => setPickedTerm(e.target.value)}
+              className={selectClass}
+            >
+              {terms.map((t, i) => (
+                <option key={termKey(t)} value={termKey(t)}>
+                  {semesterLabel(t)}
+                  {i > 0 && ` · открыт до ${formatShortDate(graceLastDay())}`}
+                </option>
+              ))}
+            </select>
+          )}
+          <select
+            aria-label="Группа и дисциплина"
+            value={pair}
+            onChange={(e) => setPicked(e.target.value)}
+            className={selectClass}
+          >
+            {pairs.map((p) => {
+              const [g, s] = p.split("|");
+              return (
+                <option key={p} value={p}>
+                  {g} · {subjectName(db, s)}
+                </option>
+              );
+            })}
+          </select>
+        </div>
       </div>
 
       <p className="px-6 pt-4 text-xs text-blk-muted">
         Под клеткой — средний балл студента за занятия, задания и тесты за
-        период колонки (РК1: {periodText().rk1}; РК2: {periodText().rk2};
-        экзамен: {periodText().exam}). «Подставить» только заполняет поле —
-        оценку решаете и сохраняете вы. {finalFormulaLabel()}.
+        период колонки (РК1: {periodText(term).rk1}; РК2: {periodText(term).rk2}
+        ; экзамен: {periodText(term).exam}). «Подставить» только заполняет поле
+        — оценку решаете и сохраняете вы. {finalFormulaLabel()}.
+        {terms.length > 1 &&
+          ` Прошлый семестр открыт для правок по ${formatShortDate(graceLastDay())} включительно — дальше через администратора.`}
       </p>
 
       <div className="overflow-x-auto px-3 py-3">
@@ -203,7 +253,7 @@ export function GradebookSection() {
           <tbody>
             {students.map((s) => {
               const r = row(s.id);
-              const items = studentScoreItems(db, s.id, subjectId);
+              const items = studentScoreItems(db, s.id, subjectId, term);
               const final = GRADE_PARTS.every((p) => isValid(r[p]))
                 ? gradeFinal({
                     rk1: toValue(r.rk1),
@@ -223,7 +273,7 @@ export function GradebookSection() {
                     </div>
                   </td>
                   {GRADE_PARTS.map((p) => {
-                    const hint = averageScore(items, gradePeriod(p));
+                    const hint = averageScore(items, gradePeriod(p, term));
                     const value = r[p];
                     const bad = !isValid(value);
                     return (

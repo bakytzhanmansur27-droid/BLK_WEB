@@ -9,13 +9,8 @@
  * уведомления — только им.
  */
 import { attendanceStatus } from "./attendance";
-import { almatyDate, APP_TIME_ZONE, formatClock } from "./calendar";
-import {
-  CURRENT_SEMESTER,
-  GRADE_PARTS,
-  GRADE_PART_LABEL,
-  gradeFinal,
-} from "./grading";
+import { almatyDate, APP_TIME_ZONE, formatClock, sameTerm } from "./calendar";
+import { GRADE_PARTS, GRADE_PART_LABEL, gradeFinal } from "./grading";
 import type { AppSettings, NotifyKind } from "./profile";
 import type {
   AttendanceRecord,
@@ -263,12 +258,16 @@ export function demoInbox(
     // Ведомость: РК1 / РК2 / экзамен — одно непрочитанное на точку
     for (const g of after.grades.filter((x) => x.studentId === studentId)) {
       const was = before.grades.find(
-        (x) => x.studentId === studentId && x.subjectId === g.subjectId,
+        (x) =>
+          x.studentId === studentId &&
+          x.subjectId === g.subjectId &&
+          sameTerm(x, g),
       );
       for (const part of GRADE_PARTS) {
         const value = g[part];
         if (value === (was?.[part] ?? null)) continue;
-        const key = `grade:${g.subjectId}:${CURRENT_SEMESTER}:${part}`;
+        // = grades_notify: дисциплина × учебный год × семестр × точка
+        const key = `grade:${g.subjectId}:${g.year}:${g.semester}:${part}`;
         if (value === null) {
           feed.unnotify(me, key);
           continue;

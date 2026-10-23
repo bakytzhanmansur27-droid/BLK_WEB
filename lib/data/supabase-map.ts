@@ -3,6 +3,7 @@
  * Чистые функции без клиента — их проверяет scripts/verify-seed.ts.
  */
 import { ATTENDANCE_STATUS_LABEL } from "./attendance";
+import { academicYear } from "./calendar";
 import {
   ACCENT_IDS,
   DEFAULT_INSTITUTION,
@@ -202,6 +203,9 @@ export type LessonRow = {
 export type GradeRow = {
   student_id: string;
   subject_id: string;
+  /** Нет — база ещё без миграции grade_terms (см. mapGrade) */
+  academic_year?: number;
+  semester?: number;
   rk1: number | null;
   rk2: number | null;
   exam: number | null;
@@ -486,7 +490,8 @@ export const COLUMNS = {
   teacherPrivate: "teacher_id, phone",
   teacherSubjects: "teacher_id, subject_id",
   lessons: "id, day, slot, group_id, subject_id, teacher_id, room_id, type",
-  grades: "student_id, subject_id, rk1, rk2, exam, updated_at",
+  grades:
+    "student_id, subject_id, academic_year, semester, rk1, rk2, exam, updated_at",
   attendance:
     "lesson_id, date, student_id, present, status, method, score, marked_at",
   notifications:
@@ -591,6 +596,10 @@ export const mapLesson = (r: LessonRow): Lesson => ({
 export const mapGrade = (r: GradeRow): Grade => ({
   studentId: r.student_id,
   subjectId: r.subject_id,
+  // База без миграции 20261106120000_grade_terms (код задеплоен раньше SQL):
+  // колонок нет — прежняя ведомость, 1-й семестр учебного года настроек
+  year: r.academic_year ?? academicYear(),
+  semester: r.semester ?? 1,
   rk1: r.rk1,
   rk2: r.rk2,
   exam: r.exam,

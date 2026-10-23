@@ -134,6 +134,10 @@ export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
 export type Grade = {
   studentId: string;
   subjectId: string;
+  /** Учебный год — год начала его 1-го семестра (grades.academic_year) */
+  year: number;
+  /** Семестр учебного года: 1 или 2 (grades.semester); вместе с year — Term */
+  semester: number;
   rk1: number | null;
   rk2: number | null;
   exam: number | null;
