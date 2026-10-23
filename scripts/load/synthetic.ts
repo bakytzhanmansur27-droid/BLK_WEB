@@ -374,6 +374,12 @@ export function buildSynthetic(opts: SyntheticOptions): Synthetic {
     },
     { table: "subjects", rows: subjects },
     { table: "rooms", rows: rooms },
+    // Кафедра — до преподавателей (teachers.department ссылается на название)
+    {
+      table: "departments",
+      rows: [{ institution_id: inst, name: "Информационные технологии" }],
+      conflict: "institution_id,name",
+    },
     { table: "teachers", rows: teachers },
     { table: "groups", rows: groups },
     { table: "students", rows: students },

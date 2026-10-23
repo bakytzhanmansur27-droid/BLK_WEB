@@ -1,4 +1,5 @@
 import { addDays, isoDate, parseIsoDate } from "./calendar";
+import { compareDepartments } from "./departments";
 import { seedInbox } from "./inbox";
 import { DEFAULT_INSTITUTION } from "./institution";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
@@ -15,6 +16,7 @@ import type {
   AttendanceRecord,
   CurriculumItem,
   Database,
+  Department,
   Grade,
   Group,
   Lesson,
@@ -101,6 +103,19 @@ const subjects: Subject[] = [
   { id: "philosophy", name: "Философия", credits: 3 },
   { id: "pe", name: "Физическая культура", credits: 2 },
 ];
+
+/** Кафедры (прежний список в коде) — по названию, как в снимке базы. */
+const departments: Department[] = [
+  "Информационные системы",
+  "Программная инженерия",
+  "Компьютерная инженерия",
+  "Математика",
+  "Иностранные языки",
+  "Гуманитарные науки",
+  "Физическое воспитание",
+]
+  .map((name, i) => ({ id: demoUuid(9, i + 1), name }))
+  .sort(compareDepartments);
 
 const teachersRows: Omit<Teacher, "archivedAt">[] = [
   {
@@ -719,6 +734,7 @@ export function createSeed(): Database {
     institution: DEFAULT_INSTITUTION,
     students,
     teachers,
+    departments,
     groups,
     rooms,
     subjects,

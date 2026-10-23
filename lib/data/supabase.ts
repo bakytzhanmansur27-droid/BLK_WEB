@@ -16,6 +16,8 @@ import {
   sharesFile,
   checkTeacherArchive,
   checkCurriculum,
+  checkDepartment,
+  checkDepartmentDelete,
   checkGrades,
   checkInstitution,
   checkLesson,
@@ -25,6 +27,7 @@ import {
   checkGroupDelete,
   checkRoom,
   checkRoomDelete,
+  checkTeacherDepartment,
   DataError,
   nextRoomId,
   type DataApi,
@@ -41,6 +44,7 @@ import {
 } from "./files";
 import type { QrMarkResult } from "./attendance";
 import { normalizeGroupCode } from "./groups";
+import { normalizeDepartmentName } from "./departments";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
@@ -170,6 +174,12 @@ const TABLES: Record<
       ["created_at", false],
       ["id", true],
     ],
+  },
+  // Справочник кафедр — только админу (у преподавателя — название в teachers)
+  departments: {
+    table: "departments",
+    adminOnly: true,
+    order: [["name", true]],
   },
   // ИИН и телефон — только админу (RLS); остальным приходят пустыми
   studentPrivate: {
@@ -335,6 +345,7 @@ function emptyRows(): Rows {
     curriculum: [],
     students: [],
     teachers: [],
+    departments: [],
     studentPrivate: [],
     teacherPrivate: [],
     teacherSubjects: [],
@@ -985,7 +996,9 @@ export function createSupabaseData(
     const row: Record<string, unknown> = {};
     if (patch.name !== undefined) row.full_name = patch.name;
     if (patch.email !== undefined) row.email = patch.email;
-    if (patch.department !== undefined) row.department = patch.department;
+    // Без кафедры — null (ссылка на справочник departments по названию)
+    if (patch.department !== undefined)
+      row.department = patch.department || null;
     if (patch.position !== undefined) row.position = patch.position;
     if (patch.status !== undefined)
       row.status = TEACHER_STATUS_TO_DB[patch.status];
@@ -1284,6 +1297,7 @@ export function createSupabaseData(
     // ---------- Преподаватели
     async createTeacher(input) {
       assertUniqueEmail(db().teachers, input.email);
+      checkTeacherDepartment(db(), input.department);
       const id = nextTeacherId(db().teachers);
       await run(
         client()
@@ -1310,6 +1324,7 @@ export function createSupabaseData(
 
     async updateTeacher(id, patch) {
       if (patch.email) assertUniqueEmail(db().teachers, patch.email, id);
+      checkTeacherDepartment(db(), patch.department);
       const row = teacherRow(patch);
       if (Object.keys(row).length) {
         const updated = await run(
@@ -1414,6 +1429,7 @@ export function createSupabaseData(
     },
 
     async updateTeachers(ids, patch) {
+      checkTeacherDepartment(db(), patch.department);
       const row = teacherRow(patch);
       if (!ids.length || !Object.keys(row).length) return;
       const updated = await run(
@@ -1565,6 +1581,67 @@ export function createSupabaseData(
       await insertAll("curriculum", trash.get(`group:${group.id}`)?.curriculum);
       trash.delete(`group:${group.id}`);
       await refresh(["groups", "curriculum"]);
+    },
+
+    // ---------- Кафедры
+    async createDepartment(name) {
+      const value = normalizeDepartmentName(name);
+      checkDepartment(db(), value);
+      const row = await run(
+        client()
+          .from("departments")
+          .insert({ name: value })
+          .select("id")
+          .single(),
+        { "23505": `Кафедра «${value}» уже есть` },
+      );
+      const id = (row as unknown as { id: string }).id;
+      await refresh(["departments"]);
+      return db().departments.find((d) => d.id === id) ?? { id, name: value };
+    },
+
+    async updateDepartment(id, name) {
+      const current = db().departments.find((d) => d.id === id);
+      if (!current) throw new DataError("Кафедра не найдена");
+      const value = normalizeDepartmentName(name);
+      checkDepartment(db(), value, id);
+      if (value === current.name) return;
+      const updated = await run(
+        client()
+          .from("departments")
+          .update({ name: value })
+          .eq("id", id)
+          .select("id"),
+        { "23505": `Кафедра «${value}» уже есть` },
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      // Название у преподавателей сменилось каскадом
+      await refresh(["departments", "teachers"]);
+    },
+
+    async deleteDepartment(id) {
+      const department = db().departments.find((d) => d.id === id);
+      if (!department) throw new DataError("Кафедра не найдена");
+      checkDepartmentDelete(db(), id);
+      const deleted = await run(
+        client().from("departments").delete().eq("id", id).select("id"),
+        {
+          "23503":
+            "На кафедре есть преподаватели — сначала переведите их на другую кафедру",
+        },
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      await refresh(["departments"]);
+      return department;
+    },
+
+    async restoreDepartment(department) {
+      await run(
+        client()
+          .from("departments")
+          .insert({ id: department.id, name: department.name }),
+      );
+      await refresh(["departments"]);
     },
 
     // ---------- Аудитории

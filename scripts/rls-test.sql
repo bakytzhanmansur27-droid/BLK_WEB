@@ -1461,6 +1461,7 @@ declare
   e_ins_group text;
   e_ins_grade text;
   e_ins_attendance text;
+  e_foreign_dept text;
   e_stu2_grades text;
   e_tea2_students text;
   e_tea2_teaches text;
@@ -1540,6 +1541,7 @@ begin
     insert into public.groups (institution_id, id, course, program) values (i2, v_sgroup, 1, 'rls-test');
     insert into public.rooms (institution_id, id, name, capacity) values (i2, v_s_lesson.room_id, v_s_lesson.room_id, 30);
     insert into public.subjects (institution_id, id, name, credits) values (i2, v_s_lesson.subject_id, 'rls-test дисциплина', 5);
+    insert into public.departments (institution_id, name) values (i2, 'rls-test');
     insert into public.teachers (institution_id, id, full_name, email, department, position)
     values (i2, v_tid, 'Преподаватель Второй', tea2, 'rls-test', 'rls-test');
     insert into public.students (institution_id, id, full_name, email, group_id)
@@ -1640,6 +1642,10 @@ begin
     e_ins_attendance := pg_temp.run(tea2, format(
       'insert into public.attendance (institution_id, lesson_id, date, student_id, status)
        values (%L, %L, %L, %L, ''present'')', v_inst, v_s_lesson.id, pg_temp.last_date(v_s_lesson.day), v_sid));
+
+    -- Кафедра второго учреждения (есть только там) — своему преподавателю не назначить
+    e_foreign_dept := pg_temp.run(adm, format(
+      'update public.teachers set department = ''rls-test'' where institution_id = %L and id = %L', v_inst, v_tid));
 
     -- Одинаковые коды — разные записи
     select format('%s/%s/%s',
@@ -1794,6 +1800,7 @@ begin
   perform pg_temp.check('tenants', 'админ не пишет в чужое учреждение', e_ins_group like 'error:%row-level security%', e_ins_group);
   perform pg_temp.check('tenants', 'преподаватель не ставит оценку в чужом учреждении', e_ins_grade like 'error:%', e_ins_grade);
   perform pg_temp.check('tenants', 'преподаватель с тем же кодом T-001 не отмечает чужую пару', e_ins_attendance like 'error:%', e_ins_attendance);
+  perform pg_temp.check('tenants', 'кафедру другого учреждения преподавателю не назначить', e_foreign_dept like 'error:%', e_foreign_dept);
   perform pg_temp.check('tenants', 'одинаковые коды группы, студента и преподавателя — разные записи', e_same_codes = '2/2/2', e_same_codes);
   perform pg_temp.check('tenants', 'студент с тем же кодом видит только свою оценку (итог — по долям своего учреждения)',
     e_stu2_grades = '1:40', e_stu2_grades);
@@ -1849,6 +1856,92 @@ begin
   perform pg_temp.check('tenants', 'приостановка: пользователи учреждения блокируются (PT403), другие — нет',
     e_susp_stu2 like 'error:%Доступ приостановлен%' and e_susp_stu = 'ok:1' and e_susp_flag = 'true',
     format('%s · %s · %s', e_susp_stu2, e_susp_stu, e_susp_flag));
+end;
+$$;
+
+-- =============================================================================
+-- Кафедры (миграция 20261107120000_departments): справочник читает и меняет
+-- только админ; переименование каскадом меняет преподавателей и пишет в журнал
+-- одну строку — у кафедры; кафедру с преподавателями не удалить,
+-- несуществующую не назначить, «без кафедры» — можно. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  v_name constant text := 'rls-test кафедра';
+  v_renamed constant text := 'rls-test кафедра (новая)';
+  adm text;
+  v_inst uuid;
+  v_tid text;
+  v_dep uuid;
+  v_audit bigint;
+  r_stu text;
+  r_tea text;
+  r_adm text;
+  r_tea_write text;
+  r_moved text;
+  r_audit text;
+  r_delete text;
+  r_missing text;
+  r_none text;
+begin
+  select t.id, t.institution_id into v_tid, v_inst
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_tid is null or adm is null then
+    perform pg_temp.check('departments', 'кафедры', null, 'нет тестовых аккаунтов — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    insert into public.departments (institution_id, name) values (v_inst, v_name) returning id into v_dep;
+    update public.teachers set department = v_name where institution_id = v_inst and id = v_tid;
+
+    r_stu := pg_temp.val(stu, 'select count(*) from public.departments');
+    r_tea := pg_temp.val(tea, 'select count(*) from public.departments');
+    r_adm := pg_temp.val(adm, format('select count(*) from public.departments where id = %L', v_dep));
+    r_tea_write := pg_temp.run(tea, 'insert into public.departments (name) values (''rls-test чужая'')');
+
+    -- Переименование админом: каскад и одна строка журнала
+    select coalesce(max(id), 0) into v_audit from public.audit_log;
+    perform pg_temp.login(adm);
+    update public.departments set name = v_renamed where id = v_dep;
+    reset role;
+    perform pg_temp.clear_claims();
+    select department into r_moved from public.teachers where institution_id = v_inst and id = v_tid;
+    select format('%s/%s',
+             count(*) filter (where table_name = 'departments'),
+             count(*) filter (where table_name = 'teachers'))
+      into r_audit
+      from public.audit_log where id > v_audit;
+
+    r_delete := pg_temp.run(adm, format('delete from public.departments where id = %L', v_dep));
+    r_missing := pg_temp.run(adm, format(
+      'update public.teachers set department = %L where id = %L', 'rls-test нет такой', v_tid));
+    r_none := pg_temp.run(adm, format('update public.teachers set department = null where id = %L', v_tid));
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then raise; end if;
+  end;
+
+  perform pg_temp.check('departments', 'студент и преподаватель не видят справочник кафедр',
+    r_stu = '0' and r_tea = '0', r_stu || ' / ' || r_tea);
+  perform pg_temp.check('departments', 'админ видит кафедру своего учреждения', r_adm = '1', r_adm);
+  perform pg_temp.check('departments', 'преподаватель не добавляет кафедру', pg_temp.denied(r_tea_write), r_tea_write);
+  perform pg_temp.check('departments', 'переименование кафедры меняет преподавателей (каскад)',
+    r_moved = v_renamed, r_moved);
+  perform pg_temp.check('departments', 'журнал: переименование — одна строка у кафедры, у преподавателей — ни одной',
+    r_audit = '1/0', r_audit);
+  perform pg_temp.check('departments', 'кафедру с преподавателями не удалить', r_delete like 'error:%', r_delete);
+  perform pg_temp.check('departments', 'несуществующую кафедру не назначить', r_missing like 'error:%', r_missing);
+  perform pg_temp.check('departments', 'без кафедры — можно', r_none = 'ok:1', r_none);
 end;
 $$;
 
@@ -2191,7 +2284,7 @@ begin
     insert into public.institution_settings (institution_id, name) values (i2, 'rls-test расписание');
     insert into public.groups (institution_id, id, course, program) values (i2, v_lesson.group_id, 1, 'rls-test');
     insert into public.teachers (institution_id, id, full_name, email, department, position)
-    values (i2, v_tid, 'Преподаватель Расписания', 'rls-schedule-teacher@blk.test', 'rls-test', 'rls-test');
+    values (i2, v_tid, 'Преподаватель Расписания', 'rls-schedule-teacher@blk.test', null, 'rls-test');
     insert into auth.users (id, email) values (u_adm2, adm2);
     update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
 
@@ -2474,7 +2567,7 @@ begin
     insert into public.rooms (institution_id, id, name, capacity) values (i3, 'SEC-101', 'SEC-101', 30);
     insert into public.subjects (institution_id, id, name, credits) values (i3, 'sec-subj', 'rls-test безопасность', 5);
     insert into public.teachers (institution_id, id, full_name, email, department, position)
-    values (i3, 'SEC-T1', 'Преподаватель Безопасность', tea3, 'rls-test', 'rls-test');
+    values (i3, 'SEC-T1', 'Преподаватель Безопасность', tea3, null, 'rls-test');
     insert into public.students (institution_id, id, full_name, email, group_id)
     values (i3, 'SEC-S1', 'Студент А1', a1, 'SEC-A'), (i3, 'SEC-S2', 'Студент А2', a2, 'SEC-A'),
            (i3, 'SEC-S3', 'Студент А3', a3, 'SEC-A'), (i3, 'SEC-S4', 'Студент А4', a4, 'SEC-A'),

@@ -38,6 +38,7 @@ import {
   STUDENT_STATUS_TO_DB as STUDENT_STATUS,
   TEACHER_STATUS_TO_DB as TEACHER_STATUS,
 } from "../lib/data/supabase-map";
+import { newSchemaBlock } from "./support/seed-blocks";
 
 const SUPABASE_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -174,6 +175,8 @@ function validate(db: Database) {
       errors.push(`Учебный план ${key}: нет преподавателя ${c.teacherId}`);
   }
   for (const t of db.teachers) {
+    if (t.department && !db.departments.some((d) => d.name === t.department))
+      errors.push(`Преподаватель ${t.id}: нет кафедры «${t.department}»`);
     for (const sub of t.subjectIds)
       if (!has(db.subjects, sub))
         errors.push(`Преподаватель ${t.id}: нет дисциплины ${sub}`);
@@ -273,6 +276,14 @@ function generate(db: Database) {
       ["id", "name", "credits"],
       db.subjects.map((s) => [s.id, s.name, s.credits]),
     ),
+    // Кафедры — до преподавателей (teachers.department ссылается на название)
+    newSchemaBlock(
+      insert(
+        "departments",
+        ["id", "name"],
+        db.departments.map((d) => [cast(d.id, "uuid"), d.name]),
+      ),
+    ),
     insert(
       "teachers",
       ["id", "full_name", "email", "department", "position", "status"],
@@ -280,7 +291,7 @@ function generate(db: Database) {
         t.id,
         t.name,
         t.email,
-        t.department,
+        t.department || null,
         t.position,
         cast(TEACHER_STATUS[t.status], "public.teacher_status"),
       ]),

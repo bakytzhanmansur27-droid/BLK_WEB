@@ -151,7 +151,8 @@ export function GroupModal({
                 <option value="">Не назначен</option>
                 {curators.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {shortName(t.name)} · {t.department}
+                    {shortName(t.name)}
+                    {t.department ? ` · ${t.department}` : ""}
                   </option>
                 ))}
               </select>

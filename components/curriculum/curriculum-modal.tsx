@@ -206,7 +206,8 @@ export function CurriculumModal({
                 <optgroup label="Остальные преподаватели">
                   {others.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {shortName(t.name)} · {t.department}
+                      {shortName(t.name)}
+                      {t.department ? ` · ${t.department}` : ""}
                     </option>
                   ))}
                 </optgroup>

@@ -117,7 +117,8 @@ async function writeTeachers(
       id: r.id,
       full_name: t.name,
       email: t.email,
-      department: t.department,
+      // Без кафедры — null (ссылка на справочник departments)
+      department: t.department || null,
       position: t.position,
       status: TEACHER_STATUS_TO_DB[t.status],
     });

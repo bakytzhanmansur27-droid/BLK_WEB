@@ -35,27 +35,29 @@ async function selectAll<T>(
 export async function loadImportContext(
   db: AdminSession,
 ): Promise<ImportContext> {
-  const [groups, subjects, students, iins, teachers] = await Promise.all([
-    selectAll<{ id: string; course: number }>(db, "groups", "id, course"),
-    selectAll<{ id: string; name: string }>(db, "subjects", "id, name"),
-    selectAll<{ id: string; email: string; archived_at: string | null }>(
-      db,
-      "students",
-      "id, email, archived_at",
-    ),
-    // ИИН — отдельная таблица, читает только админ
-    selectAll<{ student_id: string; iin: string }>(
-      db,
-      "student_private",
-      "student_id, iin",
-      "student_id",
-    ),
-    selectAll<{ id: string; email: string; archived_at: string | null }>(
-      db,
-      "teachers",
-      "id, email, archived_at",
-    ),
-  ]);
+  const [groups, subjects, students, iins, teachers, departments] =
+    await Promise.all([
+      selectAll<{ id: string; course: number }>(db, "groups", "id, course"),
+      selectAll<{ id: string; name: string }>(db, "subjects", "id, name"),
+      selectAll<{ id: string; email: string; archived_at: string | null }>(
+        db,
+        "students",
+        "id, email, archived_at",
+      ),
+      // ИИН — отдельная таблица, читает только админ
+      selectAll<{ student_id: string; iin: string }>(
+        db,
+        "student_private",
+        "student_id, iin",
+        "student_id",
+      ),
+      selectAll<{ id: string; email: string; archived_at: string | null }>(
+        db,
+        "teachers",
+        "id, email, archived_at",
+      ),
+      selectAll<{ name: string }>(db, "departments", "name", "name"),
+    ]);
   const iinOf = new Map(iins.map((p) => [p.student_id, p.iin]));
   return {
     groups,
@@ -71,6 +73,7 @@ export async function loadImportContext(
       email: t.email,
       archivedAt: t.archived_at,
     })),
+    departments,
   };
 }
 

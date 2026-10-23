@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
 import { supabaseLikePglite, SUPABASE_DIR } from "./support/pglite-supabase";
+import { withoutNewSchema } from "./support/seed-blocks";
 import { GRADE_TERM_CLOSED } from "../lib/data/api";
 import {
   analyticsBase,
@@ -263,8 +264,9 @@ async function main() {
     diffStudents.map((s) => s.id).join(", "),
   );
   check(
-    "маппинг: преподаватели, группы, аудитории, дисциплины совпадают",
+    "маппинг: преподаватели, кафедры, группы, аудитории, дисциплины совпадают",
     byId(mapped.teachers) === byId(app.teachers) &&
+      JSON.stringify(mapped.departments) === JSON.stringify(app.departments) &&
       byId(mapped.groups) === byId(app.groups) &&
       byId(mapped.rooms) === byId(app.rooms) &&
       byId(mapped.subjects) === byId(app.subjects),
@@ -1702,7 +1704,7 @@ async function main() {
           insert into public.groups (id, course, program) values ('ИС ${i + 1}-26', 1, '');
           insert into public.teachers (id, full_name, email, department, position)
           values ('T-IMP-${i + 1}', 'Импортов Преподаватель ${"АБВГДЕЖ"[i]}',
-                  'imp.teacher${i + 1}@blk.test', 'rls-test', 'rls-test');`,
+                  'imp.teacher${i + 1}@blk.test', null, 'rls-test');`,
         ).join(""),
       );
       const before = await snapshot();
@@ -3201,6 +3203,7 @@ async function main() {
     await copy("groups", { curator_id: "null", headman_id: "null" });
     await copy("rooms");
     await copy("subjects");
+    await copy("departments");
     await copy("teachers");
     await copy("students");
     await pg.exec(
@@ -3270,6 +3273,7 @@ async function main() {
       const db = mapDatabase(r);
       return stable({
         groups: byId(db.groups),
+        departments: db.departments.map((d) => d.name),
         rooms: byId(db.rooms),
         subjects: byId(db.subjects),
         teachers: byId(db.teachers.map((t) => ({ ...t, avatarPath: null }))),
@@ -3427,6 +3431,90 @@ async function main() {
         keys.includes("grades_term_key") &&
         !keys.includes("grades_student_id_subject_id_semester_key"),
       `${oldClient || "ok"} | ${newClient || "ok"} | ${keys.join(", ")}`,
+    );
+  }
+
+  // Справочники (миграции 20261107…: кафедры, специальности) на копии базы
+  // со старой схемой — как прод до миграций: seed без блоков новых таблиц,
+  // затем сами миграции. Преподаватели (их updated_at) и журнал не меняются,
+  // кафедры — ровно те, что записаны у преподавателей; старый клиент работает
+  {
+    const DIRECTORIES = readdirSync(join(SUPABASE_DIR, "migrations"))
+      .filter((f) => /^20261107120\d{3}_/.test(f))
+      .sort();
+    const copy = await supabaseLikePglite({ skip: DIRECTORIES });
+    await copy.exec(withoutNewSchema(seedSql));
+    await copy.exec(
+      `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,
+    );
+    const apply = (file: string) =>
+      copy.exec(readFileSync(join(SUPABASE_DIR, "migrations", file), "utf8"));
+    const rowsOf = async (sql: string) =>
+      JSON.stringify((await copy.query(sql)).rows);
+    // Пустая кафедра у одного преподавателя (бывало в старых данных) — станет null
+    await copy.exec(
+      "update public.teachers set department = '' where id = (select max(id) from public.teachers)",
+    );
+    const teachers = () =>
+      rowsOf(`select id, institution_id, full_name, email, nullif(btrim(department), '') department,
+                     position, status, archived_at, profile_id, created_at, updated_at
+                from public.teachers order by id`);
+    const auditCount = () =>
+      rowsOf("select count(*)::int n from public.audit_log");
+    const expectedDepartments = await rowsOf(
+      `select distinct department name from public.teachers
+        where btrim(department) <> '' order by 1`,
+    );
+    const teachersBefore = await teachers();
+    const auditBefore = await auditCount();
+
+    await apply(DIRECTORIES[0]);
+    const departments = await rowsOf(
+      "select name from public.departments order by 1",
+    );
+    const fk = await rowsOf(
+      `select conname from pg_constraint
+        where conrelid = 'public.teachers'::regclass and conname = 'teachers_department_fkey'`,
+    );
+    // Старый клиент (до деплоя): та же кафедра — можно, кафедры не из справочника — нет
+    const oldClient = async (sql: string) => {
+      await copy.exec("begin");
+      try {
+        await copy.exec(sql);
+        return "ok";
+      } catch (e) {
+        return String((e as Error).message);
+      } finally {
+        await copy.exec("rollback");
+      }
+    };
+    const oldSame = await oldClient(
+      "update public.teachers set department = 'Математика' where id = 'T-001'",
+    );
+    const oldUnknown = await oldClient(
+      "update public.teachers set department = 'Нет такой кафедры' where id = 'T-001'",
+    );
+    const teachersAfter = await teachers();
+    const auditAfter = await auditCount();
+    for (const file of DIRECTORIES.slice(1)) await apply(file);
+    await copy.close();
+    check(
+      "перенос кафедр на копии базы: кафедры = записанные у преподавателей",
+      DIRECTORIES.length >= 1 &&
+        departments === expectedDepartments &&
+        JSON.parse(departments).length === app.departments.length &&
+        fk.includes("teachers_department_fkey"),
+      `${DIRECTORIES.join(", ")} · ${departments}`,
+    );
+    check(
+      "перенос кафедр: преподаватели, их updated_at и журнал — без изменений (пустая кафедра → null)",
+      teachersBefore === teachersAfter && auditBefore === auditAfter,
+      `журнал ${auditBefore} → ${auditAfter}`,
+    );
+    check(
+      "перенос кафедр: старый клиент меняет кафедру на существующую, неизвестную база не принимает",
+      oldSame === "ok" && /foreign key/i.test(oldUnknown),
+      `${oldSame} | ${oldUnknown}`,
     );
   }
 

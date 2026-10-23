@@ -21,6 +21,7 @@ export * from "./institution";
 export * from "./analytics";
 export * from "./codes";
 export * from "./groups";
+export * from "./departments";
 export {
   ASSIGNMENT_DESCRIPTION_MAX,
   ASSIGNMENT_TITLE_MAX,

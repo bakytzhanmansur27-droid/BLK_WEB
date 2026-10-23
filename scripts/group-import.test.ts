@@ -28,6 +28,7 @@ const ctx: ImportContext = {
     { id: "T-001", email: "b.sarsenbaev@blk.edu", archivedAt: null },
     { id: "T-002", email: "old@blk.edu", archivedAt: "2026-01-01T00:00:00Z" },
   ],
+  departments: [],
 };
 
 let line = 1;

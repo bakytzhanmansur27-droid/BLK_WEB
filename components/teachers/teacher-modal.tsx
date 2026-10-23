@@ -11,13 +11,12 @@ import {
   usePendingSubmit,
 } from "@/components/ui/modal";
 import {
-  DEPARTMENTS,
   POSITIONS,
   TEACHER_STATUSES,
   type TeacherInput,
   type TeacherStatus,
 } from "@/lib/data";
-import { useSubjects } from "@/lib/data/provider";
+import { useDatabase, useSubjects } from "@/lib/data/provider";
 
 type Props = {
   title: string;
@@ -46,12 +45,13 @@ export function TeacherModal({
   onSubmit,
 }: Props) {
   const subjects = useSubjects();
+  const { departments } = useDatabase();
   const [values, setValues] = useState<TeacherInput>(
     initial ?? {
       name: "",
       email: "",
       phone: "",
-      department: DEPARTMENTS[0],
+      department: departments[0]?.name ?? "",
       position: POSITIONS[3],
       subjectIds: [],
       status: "Активен",
@@ -139,8 +139,9 @@ export function TeacherModal({
               onChange={(e) => update("department", e.target.value)}
               className={fieldClass}
             >
-              {DEPARTMENTS.map((d) => (
-                <option key={d}>{d}</option>
+              <option value="">Без кафедры</option>
+              {departments.map((d) => (
+                <option key={d.id}>{d.name}</option>
               ))}
             </select>
           </Field>

@@ -84,6 +84,11 @@ import {
   normalizeGroupCode,
 } from "./groups";
 import { assignIds } from "./codes";
+import {
+  compareDepartments,
+  departmentNameError,
+  normalizeDepartmentName,
+} from "./departments";
 import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";
@@ -98,6 +103,7 @@ import type {
   Database,
   DeanRequest,
   DeanRequestInput,
+  Department,
   Grade,
   Group,
   GroupInput,
@@ -253,6 +259,12 @@ export type DataApi = {
   updateGroup: (id: string, patch: Partial<GroupInput>) => Promise<void>;
   deleteGroup: (id: string) => Promise<Group>;
   restoreGroup: (group: Group) => Promise<void>;
+
+  // Кафедры (у преподавателей — название: переименование меняет и их)
+  createDepartment: (name: string) => Promise<Department>;
+  updateDepartment: (id: string, name: string) => Promise<void>;
+  deleteDepartment: (id: string) => Promise<Department>;
+  restoreDepartment: (department: Department) => Promise<void>;
 
   // Аудитории
   createRoom: (input: RoomInput) => Promise<Room>;
@@ -627,6 +639,28 @@ export function checkRoomDelete(db: Database, id: string) {
     throw new DataError(
       `В аудитории ${lessons} пар по расписанию — сначала перенесите их`,
     );
+}
+
+/** Кафедра: название (departmentNameError — как check и индекс в базе). */
+export function checkDepartment(db: Database, name: string, exceptId?: string) {
+  const error = departmentNameError(db.departments, name, exceptId);
+  if (error) throw new DataError(error);
+}
+
+/** Удалить можно только кафедру без преподавателей (и архивных: ссылка остаётся). */
+export function checkDepartmentDelete(db: Database, id: string) {
+  const name = db.departments.find((d) => d.id === id)?.name;
+  const teachers = db.teachers.filter((t) => t.department === name).length;
+  if (name && teachers)
+    throw new DataError(
+      `На кафедре «${name}» ${peopleLabel("teachers", teachers)} — сначала переведите их на другую кафедру`,
+    );
+}
+
+/** Кафедра преподавателя — из справочника или пусто (без кафедры). */
+export function checkTeacherDepartment(db: Database, department?: string) {
+  if (department && !db.departments.some((d) => d.name === department))
+    throw new DataError(`Кафедры «${department}» нет в справочнике`);
 }
 
 /** id новой аудитории — её номер (как у существующих), без повторов. */
@@ -1202,6 +1236,7 @@ export function createDataApi(store: DataStore): DataApi {
 
     async createTeacher(input) {
       assertUniqueEmail(db().teachers, input.email);
+      checkTeacherDepartment(db(), input.department);
       const teacher: Teacher = {
         ...input,
         id: nextTeacherId(db().teachers),
@@ -1212,6 +1247,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateTeacher(id, patch) {
       if (patch.email) assertUniqueEmail(db().teachers, patch.email, id);
+      checkTeacherDepartment(db(), patch.department);
       update((d) => ({
         ...d,
         teachers: d.teachers.map((t) => (t.id === id ? { ...t, ...patch } : t)),
@@ -1297,6 +1333,57 @@ export function createDataApi(store: DataStore): DataApi {
       );
     },
 
+    async createDepartment(name) {
+      const department: Department = {
+        id: crypto.randomUUID(),
+        name: normalizeDepartmentName(name),
+      };
+      checkDepartment(db(), department.name);
+      update((d) => ({
+        ...d,
+        departments: [...d.departments, department].sort(compareDepartments),
+      }));
+      return department;
+    },
+    async updateDepartment(id, name) {
+      const current = db().departments.find((d) => d.id === id);
+      if (!current) throw new DataError("Кафедра не найдена");
+      const next = normalizeDepartmentName(name);
+      checkDepartment(db(), next, id);
+      // Преподаватели — как каскад ссылки по названию в базе
+      update((d) => ({
+        ...d,
+        departments: d.departments
+          .map((x) => (x.id === id ? { ...x, name: next } : x))
+          .sort(compareDepartments),
+        teachers: d.teachers.map((t) =>
+          t.department === current.name ? { ...t, department: next } : t,
+        ),
+      }));
+    },
+    async deleteDepartment(id) {
+      const department = db().departments.find((d) => d.id === id);
+      if (!department) throw new DataError("Кафедра не найдена");
+      checkDepartmentDelete(db(), id);
+      update((d) => ({
+        ...d,
+        departments: d.departments.filter((x) => x.id !== id),
+      }));
+      return department;
+    },
+    async restoreDepartment(department) {
+      update((d) =>
+        d.departments.some((x) => x.id === department.id)
+          ? d
+          : {
+              ...d,
+              departments: [...d.departments, department].sort(
+                compareDepartments,
+              ),
+            },
+      );
+    },
+
     async createRoom(input) {
       checkRoom(db(), input);
       const room: Room = { ...input, id: nextRoomId(db(), input.name) };
@@ -1362,6 +1449,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async updateTeachers(ids, patch) {
+      checkTeacherDepartment(db(), patch.department);
       const set = new Set(ids);
       update((d) =>
         logActivity(
@@ -1371,8 +1459,8 @@ export function createDataApi(store: DataStore): DataApi {
               set.has(t.id) ? { ...t, ...patch } : t,
             ),
           },
-          patch.department
-            ? `Кафедра «${patch.department}»: ${peopleLabel("teachers", ids.length)}`
+          patch.department !== undefined
+            ? `${patch.department ? `Кафедра «${patch.department}»` : "Без кафедры"}: ${peopleLabel("teachers", ids.length)}`
             : `Статус «${patch.status}»: ${peopleLabel("teachers", ids.length)}`,
         ),
       );

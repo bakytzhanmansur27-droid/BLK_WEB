@@ -369,6 +369,12 @@ export async function seedE2E(log: (s: string) => void = console.log) {
       type: "lecture",
     },
   ]);
+  // Кафедра — до преподавателя (teachers.department ссылается на название)
+  await up(
+    "departments",
+    [{ institution_id: INST, name: "Информационные технологии" }],
+    "institution_id,name",
+  );
   await up("teachers", [
     {
       institution_id: INST,

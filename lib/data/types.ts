@@ -63,15 +63,8 @@ export type StudentInput = Omit<Student, "id" | "archivedAt">;
 /** Массовое изменение выбранных студентов */
 export type StudentBulkPatch = Partial<Pick<Student, "group" | "status">>;
 
-export const DEPARTMENTS = [
-  "Информационные системы",
-  "Программная инженерия",
-  "Компьютерная инженерия",
-  "Математика",
-  "Иностранные языки",
-  "Гуманитарные науки",
-  "Физическое воспитание",
-];
+/** Кафедра — справочник учреждения; у преподавателя — её название. */
+export type Department = { id: string; name: string };
 
 export const POSITIONS = [
   "Профессор",
@@ -86,6 +79,7 @@ export type Teacher = {
   name: string;
   email: string;
   phone: string;
+  /** Название кафедры из справочника; "" — без кафедры */
   department: string;
   position: string;
   subjectIds: string[];
@@ -440,6 +434,8 @@ export type Database = {
   institution: Institution;
   students: Student[];
   teachers: Teacher[];
+  /** По названию */
+  departments: Department[];
   groups: Group[];
   rooms: Room[];
   subjects: Subject[];

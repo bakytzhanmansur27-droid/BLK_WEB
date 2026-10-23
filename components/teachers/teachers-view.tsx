@@ -24,7 +24,6 @@ import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import {
   DataError,
-  DEPARTMENTS,
   formatShortDate,
   IMPORT_COLUMNS,
   peopleLabel,
@@ -51,6 +50,8 @@ const statusStyles: Record<TeacherStatus, string> = {
 };
 
 const EXPORT_HEADER = [...IMPORT_COLUMNS.teachers];
+/** «Без кафедры» в списке массового изменения ("" там — подсказка). */
+const NO_DEPARTMENT = "__none__";
 
 type ModalState = { mode: "create" } | { mode: "edit"; teacher: Teacher };
 
@@ -145,7 +146,7 @@ export function TeachersView() {
   function bulkUpdate(patch: TeacherBulkPatch) {
     const targets = selectedTeachers;
     if (!targets.length) return;
-    const key = patch.department ? "department" : "status";
+    const key = patch.department !== undefined ? "department" : "status";
     // Для «Отменить» — прежние значения, сгруппированные по значению
     const before = new Map<string, string[]>();
     for (const t of targets)
@@ -157,8 +158,8 @@ export function TeachersView() {
       );
       const who = peopleLabel("teachers", targets.length);
       toast.success(
-        patch.department
-          ? `Кафедра «${patch.department}»: ${who}`
+        key === "department"
+          ? `${patch.department ? `Кафедра «${patch.department}»` : "Без кафедры"}: ${who}`
           : `Статус «${patch.status}»: ${who}`,
         {
           action: {
@@ -344,9 +345,10 @@ export function TeachersView() {
           className={`${selectClass} min-w-[200px]`}
         >
           <option value="all">Все кафедры</option>
-          {DEPARTMENTS.map((d) => (
-            <option key={d}>{d}</option>
+          {db.departments.map((d) => (
+            <option key={d.id}>{d.name}</option>
           ))}
+          <option value="">Без кафедры</option>
         </select>
         <select
           value={status}
@@ -419,16 +421,22 @@ export function TeachersView() {
               <select
                 value=""
                 disabled={busy}
-                onChange={(e) => bulkUpdate({ department: e.target.value })}
+                onChange={(e) =>
+                  bulkUpdate({
+                    department:
+                      e.target.value === NO_DEPARTMENT ? "" : e.target.value,
+                  })
+                }
                 aria-label="Сменить кафедру"
                 className={bulkSelectClass}
               >
                 <option value="" disabled>
                   Сменить кафедру…
                 </option>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d}>{d}</option>
+                {db.departments.map((d) => (
+                  <option key={d.id}>{d.name}</option>
                 ))}
+                <option value={NO_DEPARTMENT}>Без кафедры</option>
               </select>
             </>
           )}
@@ -506,7 +514,13 @@ export function TeachersView() {
                       </div>
                     </td>
                     <td className="py-3 pr-4">
-                      <div className="text-[#e4e4e9]">{t.department}</div>
+                      <div
+                        className={
+                          t.department ? "text-[#e4e4e9]" : "text-blk-muted"
+                        }
+                      >
+                        {t.department || "Без кафедры"}
+                      </div>
                       <div className="text-xs text-blk-muted">{t.position}</div>
                     </td>
                     <td className="py-3 pr-4">

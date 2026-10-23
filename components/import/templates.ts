@@ -3,7 +3,6 @@ import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
   COURSES,
   DAYS,
-  DEPARTMENTS,
   IMPORT_COLUMNS,
   LESSON_TYPES,
   POSITIONS,
@@ -75,14 +74,15 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
         textColumns: textColumns(kind),
       },
       lookupSheet([
-        ["Кафедра", DEPARTMENTS],
+        ["Кафедра", db.departments.map((d) => d.name)],
         ["Должность", POSITIONS],
         ["Дисциплины", db.subjects.map((s) => s.name)],
         ["Статус", [...TEACHER_STATUSES]],
         [
           "Подсказка",
           [
-            "Обязательно: ФИО, Email, Кафедра, Должность",
+            "Обязательно: ФИО, Email, Должность",
+            "Кафедра — как в справочнике, можно пусто",
             "ID — оставьте пустым, выдаст система",
             "Дисциплины — через запятую, как в справочнике",
             "Пар в неделю — не заполнять (считается по расписанию)",

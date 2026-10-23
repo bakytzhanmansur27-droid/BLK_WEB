@@ -5,7 +5,6 @@
  */
 import {
   COURSES,
-  DEPARTMENTS,
   POSITIONS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
@@ -13,6 +12,7 @@ import {
   type TeacherStatus,
 } from "./types";
 import { codeError, normalizeCode, sameCode } from "./codes";
+import { findDepartment } from "./departments";
 import { findGroupByCode, groupCodeError, normalizeGroupCode } from "./groups";
 
 /** Импорт людей (с приглашениями). */
@@ -61,7 +61,7 @@ export const IMPORT_COLUMNS = {
 /** Без этих колонок файл не принимается. */
 export const REQUIRED_COLUMNS: Record<TableKind, string[]> = {
   students: ["ФИО", "Email", "Группа"],
-  teachers: ["ФИО", "Email", "Кафедра", "Должность"],
+  teachers: ["ФИО", "Email", "Должность"],
   groups: ["Группа", "Курс"],
   schedule: [
     "Группа",
@@ -233,6 +233,8 @@ export type ImportContext = {
     archivedAt: string | null;
   }[];
   teachers: { id: string; email: string; archivedAt: string | null }[];
+  /** Справочник кафедр учреждения */
+  departments: { name: string }[];
 };
 
 export type StudentImport = {
@@ -553,11 +555,12 @@ export function validateTeachers(
     if (phone && phone.replace(/\D/g, "").length < 10)
       errors.push(`Телефон «${phone}» — нужно не меньше 10 цифр`);
 
-    const dept = DEPARTMENTS.find(
-      (d) => d.toLowerCase() === department.toLowerCase(),
-    );
-    if (!department) errors.push("Не указана кафедра");
-    else if (!dept) errors.push(`Кафедры «${department}» нет в справочнике`);
+    // Кафедра необязательна; указана — из справочника (название — как там)
+    const dept = department
+      ? findDepartment(ctx.departments, department)?.name
+      : "";
+    if (dept === undefined)
+      errors.push(`Кафедры «${department}» нет в справочнике`);
 
     const pos = POSITIONS.find(
       (p) => p.toLowerCase() === position.toLowerCase(),

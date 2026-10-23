@@ -98,6 +98,7 @@ const ctx: ImportContext = {
     { id: "ST-24002", email: "d@blk.edu", iin: null, archivedAt: null },
   ],
   teachers: [{ id: "T-001", email: "t@blk.edu", archivedAt: null }],
+  departments: [{ name: "Информационные системы" }],
 };
 const row = (n: number, values: Record<string, string>): RawRow => ({
   row: n,
@@ -152,5 +153,23 @@ describe("импорт: свободные ID студентов и препод
     assert.equal(a.input?.id, "T-1000", a.errors.join(" "));
     assert.equal(b.input?.id, "Каф-ИС/12", b.errors.join(" "));
     assert.match(c.errors.join(" "), /T-001 уже занят/);
+  });
+
+  it("кафедра — из справочника учреждения (регистр не важен), пусто — без кафедры", () => {
+    const teacher = (n: number, department: string) =>
+      row(n, {
+        ФИО: `Преподаватель Кафедры${n}`,
+        Email: `dep${n}@blk.edu`,
+        Кафедра: department,
+        Должность: "Преподаватель",
+      });
+    const [a, b, c] = validateTeachers(ctx, [
+      teacher(2, "  информационные   системы "),
+      teacher(3, ""),
+      teacher(4, "Математика"),
+    ]);
+    assert.equal(a.input?.department, "Информационные системы");
+    assert.equal(b.input?.department, "", b.errors.join(" "));
+    assert.match(c.errors.join(" "), /Кафедры «Математика» нет в справочнике/);
   });
 });

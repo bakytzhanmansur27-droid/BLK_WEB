@@ -73,6 +73,7 @@ const ADMIN_SECTIONS = [
   "/analytics",
   "/students",
   "/teachers",
+  "/specialties",
   "/groups",
   "/rooms",
   "/curriculum",

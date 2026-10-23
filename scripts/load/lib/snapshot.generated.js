@@ -66,6 +66,15 @@ export const SNAPSHOT = [
     "adminOnly": false
   },
   {
+    "key": "departments",
+    "table": "departments",
+    "select": "id,name",
+    "order": "name.asc",
+    "limit": null,
+    "own": null,
+    "adminOnly": true
+  },
+  {
     "key": "studentPrivate",
     "table": "student_private",
     "select": "student_id,iin",

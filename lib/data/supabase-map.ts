@@ -29,6 +29,7 @@ import type {
   Database,
   DeanRequest,
   DeliveryStatus,
+  Department,
   DocumentType,
   Grade,
   Group,
@@ -184,12 +185,14 @@ export type TeacherRow = {
   id: string;
   full_name: string;
   email: string;
-  department: string;
+  /** null — без кафедры */
+  department: string | null;
   position: string;
   status: keyof typeof TEACHER_STATUS_FROM_DB;
   archived_at: string | null;
 };
 export type TeacherSubjectRow = { teacher_id: string; subject_id: string };
+export type DepartmentRow = { id: string; name: string };
 export type LessonRow = {
   id: string;
   day: number;
@@ -456,6 +459,7 @@ export type Rows = {
   curriculum: CurriculumRow[];
   students: StudentRow[];
   teachers: TeacherRow[];
+  departments: DepartmentRow[];
   studentPrivate: StudentPrivateRow[];
   teacherPrivate: TeacherPrivateRow[];
   teacherSubjects: TeacherSubjectRow[];
@@ -486,6 +490,7 @@ export const COLUMNS = {
   curriculum: "id, group_id, semester, subject_id, teacher_id, hours, credits",
   students: "id, full_name, email, group_id, status, archived_at, avatar_path",
   teachers: "id, full_name, email, department, position, status, archived_at",
+  departments: "id, name",
   studentPrivate: "student_id, iin",
   teacherPrivate: "teacher_id, phone",
   teacherSubjects: "teacher_id, subject_id",
@@ -572,7 +577,7 @@ export function mapTeacher(
     name: r.full_name,
     email: r.email,
     phone: personal.find((p) => p.teacher_id === r.id)?.phone ?? "",
-    department: r.department,
+    department: r.department ?? "",
     position: r.position,
     subjectIds: links
       .filter((l) => l.teacher_id === r.id)
@@ -845,7 +850,9 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       if (changed("status"))
         return `${who}: статус «${TEACHER_STATUS_FROM_DB[str(row.status) as keyof typeof TEACHER_STATUS_FROM_DB] ?? str(row.status)}»`;
       if (changed("department"))
-        return `${who}: кафедра «${str(row.department)}»`;
+        return row.department
+          ? `${who}: кафедра «${str(row.department)}»`
+          : `${who}: без кафедры`;
       return `${who} ${verb}`;
     }
     case "lessons": {
@@ -867,6 +874,10 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       if (changed("id"))
         return `Группа ${str(was.id)} переименована в ${str(row.id)}`;
       return `Группа ${str(row.id)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
+    case "departments":
+      if (changed("name"))
+        return `Кафедра «${str(was.name)}» переименована в «${str(row.name)}»`;
+      return `Кафедра «${str(row.name)}» ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
     case "rooms":
       return `Аудитория ${str(row.name)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
     case "curriculum": {
@@ -983,6 +994,9 @@ export function mapDatabase(rows: Rows): Database {
     teachers: rows.teachers.map((r) =>
       mapTeacher(r, rows.teacherSubjects, rows.teacherPrivate),
     ),
+    departments: rows.departments
+      .map((r): Department => ({ id: r.id, name: r.name }))
+      .sort((a, b) => byRu(a.name, b.name)),
     lessons: rows.lessons.map(mapLesson),
     // Строка без единой оценки (все null) — оценок ещё нет, а не «0 баллов»
     grades: rows.grades
