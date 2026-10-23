@@ -9,6 +9,7 @@ import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { NotificationBell } from "@/components/notifications-center/notification-bell";
 import type { InboxItem } from "@/lib/data";
+import { FEATURES } from "@/lib/features";
 import { useCurrentTeacher } from "./data";
 
 function greeting(hour: number) {
@@ -104,20 +105,23 @@ export function TeacherHeader({
                   Кафедра: {teacher?.department}
                 </div>
               </div>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  toast("Профиль преподавателя", {
-                    description: "Раздел профиля появится в следующей версии",
-                  });
-                }}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
-              >
-                <UserRound className="size-4 text-blk-accent" />
-                Профиль
-              </button>
+              {/* Раздела профиля пока нет — пункт скрыт (FEATURES.teacherProfileMenu) */}
+              {FEATURES.teacherProfileMenu && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    toast("Профиль преподавателя", {
+                      description: "Раздел профиля появится в следующей версии",
+                    });
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
+                >
+                  <UserRound className="size-4 text-blk-accent" />
+                  Профиль
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"

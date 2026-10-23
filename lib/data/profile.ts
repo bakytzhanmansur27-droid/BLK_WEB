@@ -117,5 +117,10 @@ export function nicknameError(nickname: string): string | null {
 /** Размер аватара после обрезки (квадрат, показывается кругом). */
 export const AVATAR_SIZE = 300;
 
-export const SUPPORT_EMAIL = "support@blk.edu";
-export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0";
+/** Адрес поддержки — единственное место; «Связаться с поддержкой» и др. */
+export const SUPPORT_EMAIL = "support@blvckapp.com";
+/**
+ * Версия из package.json — подставляет сборка (`env` в next.config.ts),
+ * вручную не задаётся. Вне сборки Next (скрипты, тесты) — «dev».
+ */
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";

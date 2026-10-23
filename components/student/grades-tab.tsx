@@ -3,8 +3,10 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import {
+  CURRENT_SEMESTER,
   maxGpa,
   averageScore,
+  semesterLabel,
   finalFormulaLabel,
   gradeScale,
   letter,
@@ -44,7 +46,9 @@ export function GradesTab() {
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
-          <h2 className="text-lg font-medium">Успеваемость · 1 семестр</h2>
+          <h2 className="text-lg font-medium">
+            Успеваемость · {semesterLabel(CURRENT_SEMESTER)}
+          </h2>
           <span className="text-xs text-blk-muted">{finalFormulaLabel()}</span>
         </div>
         <div className="overflow-x-auto">

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNow } from "@/components/ui/use-now";
+import { FEATURES } from "@/lib/features";
 import type { InboxTarget } from "@/lib/data";
 import { AssignmentsTab } from "./assignments-tab";
 import { DeaneryTab } from "./deanery-tab";
@@ -35,7 +36,7 @@ type Tab =
   | "testing"
   | "deanery";
 
-const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
+const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
   { id: "schedule", label: "Расписание", icon: CalendarDays },
   { id: "grades", label: "Оценки & GPA", icon: GraduationCap },
@@ -44,6 +45,9 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "testing", label: "Тестирование", icon: ListChecks },
   { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
 ];
+
+// Деканат скрыт до пилота (FEATURES.deanery)
+const tabs = allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery);
 
 /** Куда ведёт уведомление (target → вкладка). */
 const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
@@ -179,14 +183,16 @@ export function StudentPortal() {
       >
         <TestingTab session={session} />
       </div>
-      <div
-        id="panel-deanery"
-        role="tabpanel"
-        aria-labelledby="tab-deanery"
-        hidden={tab !== "deanery"}
-      >
-        <DeaneryTab />
-      </div>
+      {FEATURES.deanery && (
+        <div
+          id="panel-deanery"
+          role="tabpanel"
+          aria-labelledby="tab-deanery"
+          hidden={tab !== "deanery"}
+        >
+          <DeaneryTab />
+        </div>
+      )}
     </main>
   );
 }

@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DataError } from "@/lib/data";
+import { FEATURES } from "@/lib/features";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import {
   Field,
@@ -58,13 +59,17 @@ const initialSettings: Settings = {
 
 const ROLES = ["Суперадмин", "Администратор", "Методист"];
 
-
-const tabs: { id: Section; label: string; icon: LucideIcon }[] = [
+const allTabs: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Профиль", icon: UserRound },
   { id: "platform", label: "Платформа", icon: GraduationCap },
   { id: "notifications", label: "Уведомления", icon: Bell },
   { id: "security", label: "Безопасность", icon: ShieldCheck },
 ];
+
+// «Уведомления» ни на что не влияют — скрыты до пилота (FEATURES.adminNotifySettings)
+const tabs = allTabs.filter(
+  (t) => t.id !== "notifications" || FEATURES.adminNotifySettings,
+);
 
 const emptyPasswords: Passwords = { current: "", next: "", confirm: "" };
 
@@ -407,7 +412,9 @@ export function SettingsView() {
             Настройки системы
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Профиль, параметры платформы, уведомления и безопасность
+            {FEATURES.adminNotifySettings
+              ? "Профиль, параметры платформы, уведомления и безопасность"
+              : "Профиль, параметры платформы и безопасность"}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -479,63 +486,67 @@ export function SettingsView() {
         <div className="flex min-w-0 flex-col gap-6" role="tabpanel">
           {tab === "profile" && (
             <>
-              <Card
-                title="Профиль администратора"
-                description="Отображается в шапке и в истории действий"
-              >
-                <div className="mb-6 flex items-center gap-4">
-                  <div className="flex size-16 items-center justify-center rounded-full bg-linear-to-br from-[#f7e1e7] to-[#b98796] text-lg font-semibold text-[#1a1014]">
-                    {initials(draft.profile.name)}
-                  </div>
-                  <div>
-                    <div className="font-medium">
-                      {draft.profile.name.trim() || "Без имени"}
+              {/* ФИО, email и роль в базу не сохраняются — скрыты до пилота
+                  (FEATURES.adminProfileFields); остаётся смена пароля */}
+              {FEATURES.adminProfileFields && (
+                <Card
+                  title="Профиль администратора"
+                  description="Отображается в шапке и в истории действий"
+                >
+                  <div className="mb-6 flex items-center gap-4">
+                    <div className="flex size-16 items-center justify-center rounded-full bg-linear-to-br from-[#f7e1e7] to-[#b98796] text-lg font-semibold text-[#1a1014]">
+                      {initials(draft.profile.name)}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-sm text-blk-muted">
-                      {draft.profile.email}
-                      <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 text-[11px] font-medium text-blk-accent">
-                        {draft.profile.role}
-                      </span>
+                    <div>
+                      <div className="font-medium">
+                        {draft.profile.name.trim() || "Без имени"}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 text-sm text-blk-muted">
+                        {draft.profile.email}
+                        <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 text-[11px] font-medium text-blk-accent">
+                          {draft.profile.role}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <Field label="ФИО" error={nameError}>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <Field label="ФИО" error={nameError}>
+                        <input
+                          value={draft.profile.name}
+                          onChange={(e) =>
+                            update("profile", "name", e.target.value)
+                          }
+                          className={fieldClass}
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Email" error={emailError}>
                       <input
-                        value={draft.profile.name}
+                        type="email"
+                        value={draft.profile.email}
                         onChange={(e) =>
-                          update("profile", "name", e.target.value)
+                          update("profile", "email", e.target.value)
                         }
                         className={fieldClass}
                       />
                     </Field>
+                    <Field label="Роль">
+                      <select
+                        value={draft.profile.role}
+                        onChange={(e) =>
+                          update("profile", "role", e.target.value)
+                        }
+                        className={fieldClass}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </Field>
                   </div>
-                  <Field label="Email" error={emailError}>
-                    <input
-                      type="email"
-                      value={draft.profile.email}
-                      onChange={(e) =>
-                        update("profile", "email", e.target.value)
-                      }
-                      className={fieldClass}
-                    />
-                  </Field>
-                  <Field label="Роль">
-                    <select
-                      value={draft.profile.role}
-                      onChange={(e) =>
-                        update("profile", "role", e.target.value)
-                      }
-                      className={fieldClass}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r}>{r}</option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-              </Card>
+                </Card>
+              )}
 
               <Card
                 title="Смена пароля"
@@ -616,7 +627,7 @@ export function SettingsView() {
             </>
           )}
 
-          {tab === "notifications" && (
+          {FEATURES.adminNotifySettings && tab === "notifications" && (
             <Card
               title="Уведомления"
               description="Как платформа сообщает вам о событиях"

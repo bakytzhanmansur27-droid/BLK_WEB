@@ -4,6 +4,7 @@ import { ChevronLeft, Sparkles } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import type { BlinkRole } from "@/lib/blink/types";
 import { usePreloadWhenVisible } from "@/components/ui/lazy-screens";
+import { useOnline } from "@/components/student-mobile/use-online";
 import { closeBlink, openBlink } from "./use-blink-open";
 
 /**
@@ -53,6 +54,8 @@ export function BlinkHeader({
   role: BlinkRole;
   children?: ReactNode;
 }) {
+  // Тот же статус сети, что в шапке кабинета (navigator.onLine)
+  const online = useOnline();
   return (
     <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
       <div className="flex items-center gap-2.5">
@@ -69,9 +72,13 @@ export function BlinkHeader({
           <h1 className="text-base leading-tight font-semibold">Blink</h1>
           <div className="flex items-center gap-1.5 truncate text-sm text-blk-muted">
             {TAGLINE[role]} ·
-            <span className="flex items-center gap-1 text-emerald-300">
-              <span className="size-1.5 rounded-full bg-emerald-300" />
-              онлайн
+            <span
+              className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+            >
+              <span
+                className={`size-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`}
+              />
+              {online ? "онлайн" : "офлайн"}
             </span>
           </div>
         </div>

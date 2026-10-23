@@ -29,6 +29,16 @@ export function currentSemester(now = new Date()) {
   return { index: i + 1, ...list[i] };
 }
 
+/**
+ * «1 семестр 2026» — номер семестра учебного года и год его начала по
+ * настройкам учреждения. Без даты — можно в рендере.
+ */
+export function semesterLabel(index: number) {
+  const list = institution().semesters;
+  const s = list[index - 1] ?? list[0];
+  return `${index} семестр ${s.start.slice(0, 4)}`;
+}
+
 /** Понедельник первой недели текущего семестра (YYYY-MM-DD) — от него считаются недели РК. */
 export const semesterStart = (now?: Date) => currentSemester(now).start;
 

@@ -26,6 +26,7 @@ import {
   type NotifyKind,
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
+import { FEATURES } from "@/lib/features";
 import { useMyProfile } from "./my-profile";
 
 const PASSWORD_MIN = 8;
@@ -200,15 +201,18 @@ export function SettingsScreen({
               <span className="text-sm text-blk-accent">выбран</span>
             )}
           </button>
-          <div
-            aria-disabled
-            className="flex w-full items-center justify-between border-t border-blk-border px-4 py-3 text-sm text-blk-muted"
-          >
-            Қазақша
-            <span className="rounded-full bg-[#26262c] px-2 py-0.5 text-sm">
-              скоро
-            </span>
-          </div>
+          {/* Перевода интерфейса пока нет — скрыто (FEATURES.kazakhLanguage) */}
+          {FEATURES.kazakhLanguage && (
+            <div
+              aria-disabled
+              className="flex w-full items-center justify-between border-t border-blk-border px-4 py-3 text-sm text-blk-muted"
+            >
+              Қазақша
+              <span className="rounded-full bg-[#26262c] px-2 py-0.5 text-sm">
+                скоро
+              </span>
+            </div>
+          )}
         </div>
       </Group>
 

@@ -5,9 +5,15 @@ import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { NotificationBell } from "@/components/notifications-center/notification-bell";
-import { maxGpa, type InboxItem } from "@/lib/data";
+import {
+  CURRENT_SEMESTER,
+  maxGpa,
+  semesterLabel,
+  type InboxItem,
+} from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { Modal } from "@/components/ui/modal";
+import { FEATURES } from "@/lib/features";
 import { useCurrentStudent } from "./data";
 import { IdCard } from "./id-card";
 import { GPA_PENDING } from "./subject-progress";
@@ -109,22 +115,32 @@ export function StudentHeader({
               </div>
             )
           )}
-          <div className="mt-0.5 text-xs text-blk-muted">1 семестр 2026</div>
+          <div className="mt-0.5 text-xs text-blk-muted">
+            {semesterLabel(CURRENT_SEMESTER)}
+          </div>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setIdOpen(true)}
-        aria-label="Открыть цифровой пропуск"
-        className="group w-full rounded-2xl text-left transition-transform hover:-translate-y-0.5 lg:w-[290px]"
-      >
-        <IdCard />
-        <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-blk-muted transition-colors group-hover:text-blk-accent">
-          <QrCode className="size-3" />
-          Нажмите, чтобы показать на турникете
-        </span>
-      </button>
+      {/* Пропуск с QR для турникета — до пилота скрыт (FEATURES.studentIdQr):
+          остаётся карточка с ФИО и номером */}
+      {FEATURES.studentIdQr ? (
+        <button
+          type="button"
+          onClick={() => setIdOpen(true)}
+          aria-label="Открыть цифровой пропуск"
+          className="group w-full rounded-2xl text-left transition-transform hover:-translate-y-0.5 lg:w-[290px]"
+        >
+          <IdCard />
+          <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-blk-muted transition-colors group-hover:text-blk-accent">
+            <QrCode className="size-3" />
+            Нажмите, чтобы показать на турникете
+          </span>
+        </button>
+      ) : (
+        <div className="w-full self-center lg:w-[290px]">
+          <IdCard />
+        </div>
+      )}
 
       {idOpen && (
         <Modal title="Цифровой пропуск" onClose={closeId}>

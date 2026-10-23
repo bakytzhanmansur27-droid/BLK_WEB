@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useRef,
   useState,
@@ -45,7 +46,8 @@ import {
   type RawRow,
 } from "@/lib/data";
 import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
-import { useDatabase } from "@/lib/data/provider";
+import { useDataApi, useDataStatus, useDatabase } from "@/lib/data/provider";
+import type { SessionUser } from "@/lib/data/store";
 
 /**
  * Карточки статистики — считаются по базе. Подпись говорит, что именно
@@ -118,9 +120,33 @@ function highlight(text: string, query: string): ReactNode {
   );
 }
 
+/**
+ * Имя и роль в шапке — из профиля вошедшего (profiles.full_name, role);
+ * имени нет — email. В демо (без Supabase) профиля нет.
+ */
+function useAccountLabel(): { name: string; role: string } {
+  const status = useDataStatus();
+  const demo = useDataApi().source === "local";
+  const user = status.state === "ready" ? status.user : null;
+  if (!user) return { name: "Администратор", role: demo ? "Демо-режим" : "" };
+  return {
+    name: user.name.trim() || user.email || "Администратор",
+    role: ROLE_LABEL[user.role],
+  };
+}
+
+const ROLE_LABEL: Record<SessionUser["role"], string> = {
+  admin: "Администратор",
+  teacher: "Преподаватель",
+  student: "Студент",
+  developer: "Разработчик",
+};
+
 export function DashboardMain() {
   const db = useDatabase();
   const now = useNow();
+  const router = useRouter();
+  const account = useAccountLabel();
   const stats = computeStats(db);
   // Время — только в браузере (useNow), иначе разойдётся гидратация
   const scheduleGaps = now ? groupsWithoutUpcomingLessons(db, now) : [];
@@ -258,7 +284,9 @@ export function DashboardMain() {
                       <button
                         type="button"
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setQuery(s.name)}
+                        onClick={() =>
+                          router.push(`/students#${encodeURIComponent(s.id)}`)
+                        }
                         className="flex w-full items-center justify-between gap-4 px-4 py-2 text-left text-sm hover:bg-[#1c1c21]"
                       >
                         <span>{highlight(s.name, trimmedQuery)}</span>
@@ -291,19 +319,21 @@ export function DashboardMain() {
             <div className="flex size-9 items-center justify-center rounded-full border border-blk-border bg-[#1a1a1e]">
               <CircleUserRound className="size-5 text-[#c9c9cf]" />
             </div>
-            <div className="leading-tight">
-              <div className="text-sm font-medium">Администратор</div>
-              <div className="text-xs text-blk-muted">Суперадмин</div>
+            <div className="min-w-0 leading-tight">
+              <div className="max-w-56 truncate text-sm font-medium">
+                {account.name}
+              </div>
+              <div className="text-xs text-blk-muted">{account.role}</div>
             </div>
           </div>
         </div>
       </header>
 
       {/* Greeting */}
-      <h1 className="mt-4 text-[44px] leading-[1.15] font-semibold tracking-tight">
+      <h1 className="mt-4 text-[44px] leading-[1.15] font-semibold tracking-tight wrap-break-word">
         Добро пожаловать,
         <br />
-        Администратор
+        {account.name}
       </h1>
 
       {/* Stats */}

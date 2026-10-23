@@ -5,7 +5,6 @@ import {
   FileSpreadsheet,
   FileText,
   History,
-  LoaderCircle,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
@@ -14,6 +13,7 @@ import { toast } from "sonner";
 import { fieldClass } from "@/components/ui/modal";
 import { qualityScore, subjectName } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { FEATURES } from "@/lib/features";
 import { useCurrentTeacher } from "./data";
 import { exportExcel, exportPdf, reportFileName } from "./report-export";
 import {
@@ -148,22 +148,16 @@ export function ReportsSection() {
       subjectId: ids.includes(subjectId) ? subjectId : (ids[0] ?? ""),
     };
   };
-  const [busy, setBusy] = useState<`${Kind}:${Format}` | null>(null);
   const [history, setHistory] = useState<ExportRecord[]>([]);
 
   function handleExport(card: ReportCard, format: Format) {
-    if (busy) return;
     const scope = scopeOf(card.kind);
-    setBusy(`${card.kind}:${format}`);
+    const report = buildReport(ctx, card.kind, scope);
+    let filename = "";
+    if (format === "excel") filename = exportExcel(report);
+    else exportPdf(report, reportFileName(report), teacher?.name ?? "");
 
-    // Небольшая пауза — «формирование» отчета; экспорт идет сразу после нее
-    setTimeout(() => {
-      const report = buildReport(ctx, card.kind, scope);
-      let filename = "";
-      if (format === "excel") filename = exportExcel(report);
-      else exportPdf(report, reportFileName(report), teacher?.name ?? "");
-
-      setBusy(null);
+    if (FEATURES.teacherExportHistory)
       setHistory((prev) =>
         [
           {
@@ -184,13 +178,12 @@ export function ReportsSection() {
           ...prev,
         ].slice(0, 6),
       );
-      toast.success(`${card.title} сформирован`, {
-        description:
-          format === "excel"
-            ? `Файл ${filename} сохранен`
-            : "В окне печати выберите «Сохранить как PDF»",
-      });
-    }, 600);
+    toast.success(`${card.title} сформирован`, {
+      description:
+        format === "excel"
+          ? `Файл ${filename} сохранен`
+          : "В окне печати выберите «Сохранить как PDF»",
+    });
   }
 
   return (
@@ -304,70 +297,69 @@ export function ReportsSection() {
                       icon: FileSpreadsheet,
                     },
                   ] as const
-                ).map(({ format, label, icon: BtnIcon }) => {
-                  const loading = busy === `${card.kind}:${format}`;
-                  return (
-                    <button
-                      key={format}
-                      type="button"
-                      disabled={Boolean(busy) || empty}
-                      onClick={() => handleExport(card, format)}
-                      className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition disabled:cursor-wait disabled:opacity-60 ${
-                        format === "pdf"
-                          ? "bg-blk-accent text-[#1a1014] shadow-[0_8px_24px_-12px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] hover:bg-(--blk-accent-hover)"
-                          : "border border-blk-border text-[#e4e4e9] hover:border-blk-accent/40 hover:text-blk-accent"
-                      }`}
-                    >
-                      {loading ? (
-                        <LoaderCircle className="size-4 animate-spin" />
-                      ) : (
-                        <BtnIcon className="size-4" />
-                      )}
-                      {label}
-                    </button>
-                  );
-                })}
+                ).map(({ format, label, icon: BtnIcon }) => (
+                  <button
+                    key={format}
+                    type="button"
+                    disabled={empty}
+                    onClick={() => handleExport(card, format)}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      format === "pdf"
+                        ? "bg-blk-accent text-[#1a1014] shadow-[0_8px_24px_-12px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] hover:bg-(--blk-accent-hover)"
+                        : "border border-blk-border text-[#e4e4e9] hover:border-blk-accent/40 hover:text-blk-accent"
+                    }`}
+                  >
+                    <BtnIcon className="size-4" />
+                    {label}
+                  </button>
+                ))}
               </div>
             </section>
           );
         })}
       </div>
 
-      <section className="rounded-2xl border border-blk-border bg-blk-card">
-        <div className="flex items-center gap-3 border-b border-blk-border px-6 py-4">
-          <History className="size-5 text-blk-accent" />
-          <h2 className="text-lg font-medium">Недавние выгрузки</h2>
-        </div>
-        {history.length > 0 ? (
-          <ul className="divide-y divide-blk-border">
-            {history.map((h) => (
-              <li
-                key={h.id}
-                className="flex items-center gap-3 px-6 py-3 text-sm"
-              >
-                {h.format === "pdf" ? (
-                  <FileText className="size-4 text-blk-accent" />
-                ) : (
-                  <FileSpreadsheet className="size-4 text-emerald-300" />
-                )}
-                <span className="flex-1 truncate">
-                  {h.title} · <span className="text-blk-muted">{h.group}</span>
-                </span>
-                <span className="rounded-md border border-blk-border px-1.5 py-0.5 text-[11px] text-blk-muted uppercase">
-                  {h.format === "pdf" ? "PDF" : "XLSX"}
-                </span>
-                <span className="text-xs text-blk-muted tabular-nums">
-                  {h.time}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-6 py-10 text-center text-sm text-blk-muted">
-            Здесь появятся отчеты, выгруженные в этой сессии
-          </p>
-        )}
-      </section>
+      {/* Журнала выгрузок преподавателя в базе нет (log_export — только
+          админ), а список «этой сессии» пропадает при перезагрузке — скрыт
+          (FEATURES.teacherExportHistory) */}
+      {FEATURES.teacherExportHistory && (
+        <section className="rounded-2xl border border-blk-border bg-blk-card">
+          <div className="flex items-center gap-3 border-b border-blk-border px-6 py-4">
+            <History className="size-5 text-blk-accent" />
+            <h2 className="text-lg font-medium">Недавние выгрузки</h2>
+          </div>
+          {history.length > 0 ? (
+            <ul className="divide-y divide-blk-border">
+              {history.map((h) => (
+                <li
+                  key={h.id}
+                  className="flex items-center gap-3 px-6 py-3 text-sm"
+                >
+                  {h.format === "pdf" ? (
+                    <FileText className="size-4 text-blk-accent" />
+                  ) : (
+                    <FileSpreadsheet className="size-4 text-emerald-300" />
+                  )}
+                  <span className="flex-1 truncate">
+                    {h.title} ·{" "}
+                    <span className="text-blk-muted">{h.group}</span>
+                  </span>
+                  <span className="rounded-md border border-blk-border px-1.5 py-0.5 text-[11px] text-blk-muted uppercase">
+                    {h.format === "pdf" ? "PDF" : "XLSX"}
+                  </span>
+                  <span className="text-xs text-blk-muted tabular-nums">
+                    {h.time}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-6 py-10 text-center text-sm text-blk-muted">
+              Здесь появятся отчеты, выгруженные в этой сессии
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

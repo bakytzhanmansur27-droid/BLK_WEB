@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
+import { FEATURES } from "@/lib/features";
 import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
 
 /**
@@ -60,24 +61,30 @@ export function IdCard({ large = false }: { large?: boolean }) {
           >
             {student.id}
           </div>
+          {/* Срок и QR — до пилота скрыты (FEATURES.studentIdQr): турникетов и
+              сканеров, читающих QR билета, пока нет */}
+          {FEATURES.studentIdQr && (
+            <div
+              className={`mt-1 text-blk-muted ${large ? "text-sm" : "text-[10px]"}`}
+            >
+              Действителен до {STUDENT_CARD_VALID_UNTIL}
+            </div>
+          )}
+        </div>
+        {FEATURES.studentIdQr && (
           <div
-            className={`mt-1 text-blk-muted ${large ? "text-sm" : "text-[10px]"}`}
+            className="rounded-lg bg-white p-1.5"
+            style={{ width: qr + 12, height: qr + 12 }}
           >
-            Действителен до {STUDENT_CARD_VALID_UNTIL}
+            <QRCodeSVG
+              value={`BLK-ID:${student.id}:${student.group}`}
+              size={qr}
+              bgColor="#ffffff"
+              fgColor="#0a0a0c"
+              level="M"
+            />
           </div>
-        </div>
-        <div
-          className="rounded-lg bg-white p-1.5"
-          style={{ width: qr + 12, height: qr + 12 }}
-        >
-          <QRCodeSVG
-            value={`BLK-ID:${student.id}:${student.group}`}
-            size={qr}
-            bgColor="#ffffff"
-            fgColor="#0a0a0c"
-            level="M"
-          />
-        </div>
+        )}
       </div>
     </div>
   );
