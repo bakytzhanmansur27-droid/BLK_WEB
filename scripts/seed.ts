@@ -159,6 +159,8 @@ function validate(db: Database) {
       errors.push(`Материал «${m.name}»: нет группы ${m.group}`);
   }
   for (const g of db.groups) {
+    if (g.specialtyId && !has(db.specialties, g.specialtyId))
+      errors.push(`Группа ${g.id}: нет специальности ${g.specialtyId}`);
     if (g.curatorId && !has(db.teachers, g.curatorId))
       errors.push(`Группа ${g.id}: нет куратора ${g.curatorId}`);
     const head = db.students.find((x) => x.id === g.headmanId);
@@ -259,10 +261,16 @@ function groupLinksSql(db: Database) {
 function generate(db: Database) {
   const sections = [
     // Кураторы и старосты — ниже, когда преподаватели и студенты уже есть
+    // program — прежняя колонка (название специальности): seed применяется и
+    // к копии базы до миграций справочников, их перенос проверяет verify-seed
     insert(
       "groups",
       ["id", "course", "program"],
-      db.groups.map((g) => [g.id, g.course, g.program]),
+      db.groups.map((g) => [
+        g.id,
+        g.course,
+        db.specialties.find((s) => s.id === g.specialtyId)?.name ?? "",
+      ]),
     ),
     insert(
       "rooms",
@@ -304,7 +312,16 @@ function generate(db: Database) {
             ];
           }),
         ),
-      ].join("\n\n"),
+        db.groups
+          .filter((g) => g.specialtyId)
+          .map(
+            (g) =>
+              `update public.groups set specialty_id = ${lit(g.specialtyId)}::uuid where id = ${lit(g.id)};`,
+          )
+          .join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
     ),
     insert(
       "teachers",

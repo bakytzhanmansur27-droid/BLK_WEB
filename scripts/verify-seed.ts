@@ -30,6 +30,7 @@ import {
   type Term,
   institutionError,
   groupCodeError,
+  groupSpecialty,
   normalizeGroupCode,
   weightedFinal,
   attendancePercent,
@@ -3274,7 +3275,13 @@ async function main() {
     const summary = (r: Rows) => {
       const db = mapDatabase(r);
       return stable({
-        groups: byId(db.groups),
+        // Специальность — по названию (uuid копии — свои)
+        groups: byId(
+          db.groups.map((g) => ({
+            ...g,
+            specialtyId: groupSpecialty(db, g.id)?.name ?? null,
+          })),
+        ),
         departments: db.departments.map((d) => d.name),
         specialties: db.specialties.map((x) => [x.code, x.name, x.level]),
         rooms: byId(db.rooms),
@@ -3499,8 +3506,49 @@ async function main() {
     );
     const teachersAfter = await teachers();
     const auditAfter = await auditCount();
+
+    // Специальности групп: программа → специальность (уровень — по типу учреждения)
+    const groups = () =>
+      rowsOf(`select id, institution_id, course, program, curator_id, headman_id, created_at
+                from public.groups order by id`);
+    const groupsBefore = await groups();
+    const programs = await rowsOf(
+      "select id, nullif(btrim(program), '') name from public.groups order by id",
+    );
     for (const file of DIRECTORIES.slice(1)) await apply(file);
+    const linked = await rowsOf(
+      `select g.id, s.name from public.groups g
+         left join public.specialties s
+           on s.institution_id = g.institution_id and s.id = g.specialty_id
+        order by g.id`,
+    );
+    const created = await rowsOf(
+      "select distinct level, code, duration_months from public.specialties",
+    );
+    const groupsAfter = await groups();
+    const auditAll = await auditCount();
+    // Старый клиент (до деплоя): группа с программой, без специальности
+    const oldGroup = await oldClient(
+      "insert into public.groups (id, course, program) values ('СТАР-1', 1, 'Старая программа')",
+    );
     await copy.close();
+    check(
+      "перенос специальностей: у каждой группы — специальность её прежней программы (без кода и срока, бакалавриат)",
+      DIRECTORIES.length === 3 &&
+        linked === programs &&
+        created ===
+          JSON.stringify([
+            { level: "bachelor", code: null, duration_months: null },
+          ]),
+      `${linked} · ${created}`,
+    );
+    check(
+      "перенос специальностей: группы и журнал — без изменений, старый клиент создаёт группу с программой",
+      groupsBefore === groupsAfter &&
+        auditAll === auditBefore &&
+        oldGroup === "ok",
+      `журнал ${auditBefore} → ${auditAll} · ${oldGroup}`,
+    );
     check(
       "перенос кафедр на копии базы: кафедры = записанные у преподавателей",
       DIRECTORIES.length >= 1 &&

@@ -14,7 +14,8 @@ export type Group = {
   /** Код группы — он же первичный ключ: «CS-2401». */
   id: string;
   course: number;
-  program: string;
+  /** Специальность (справочник specialties); null — не указана */
+  specialtyId: string | null;
   /** Куратор — преподаватель */
   curatorId: string | null;
   /** Староста — студент этой группы */

@@ -14,6 +14,7 @@ import {
   groupCodeError,
   normalizeGroupCode,
   shortName,
+  specialtyLabel,
   type GroupInput,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
@@ -27,7 +28,7 @@ type Props = {
   onSubmit: (values: GroupInput) => Promise<void> | void;
 };
 
-type Errors = Partial<Record<"id" | "program", string>>;
+type Errors = Partial<Record<"id", string>>;
 
 export function GroupModal({
   title,
@@ -42,7 +43,7 @@ export function GroupModal({
     initial ?? {
       id: "",
       course: 1,
-      program: "",
+      specialtyId: null,
       curatorId: null,
       headmanId: null,
     },
@@ -50,9 +51,6 @@ export function GroupModal({
   const [errors, setErrors] = useState<Errors>({});
   const [pending, submit] = usePendingSubmit();
 
-  const programs = [...new Set(db.groups.map((g) => g.program))].sort((a, b) =>
-    a.localeCompare(b, "ru"),
-  );
   // Куратором не назначаем тех, кто больше не работает (текущего — оставляем)
   const curators = db.teachers
     .filter(
@@ -85,17 +83,15 @@ export function GroupModal({
     e.preventDefault();
     if (pending) return;
     const id = normalizeGroupCode(values.id);
-    const program = values.program.trim().replace(/\s+/g, " ");
 
     const next: Errors = {};
     const idError = groupCodeError(db.groups, id, initial?.id);
     if (idError) next.id = idError;
-    if (!program) next.program = "Укажите образовательную программу";
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    void submit(() => onSubmit({ ...values, id, program }));
+    void submit(() => onSubmit({ ...values, id }));
   }
 
   return (
@@ -125,20 +121,24 @@ export function GroupModal({
             </select>
           </Field>
           <div className="col-span-2">
-            <Field label="Образовательная программа" error={errors.program}>
-              <input
+            <Field label="Специальность">
+              <select
                 autoFocus={isEdit}
-                list="group-programs"
-                value={values.program}
-                onChange={(e) => update("program", e.target.value)}
-                placeholder="Информационные системы"
+                value={values.specialtyId ?? ""}
+                onChange={(e) => update("specialtyId", e.target.value || null)}
                 className={fieldClass}
-              />
-              <datalist id="group-programs">
-                {programs.map((p) => (
-                  <option key={p} value={p} />
+              >
+                <option value="">
+                  {db.specialties.length
+                    ? "Не указана"
+                    : "Справочник пуст — раздел «Специальности»"}
+                </option>
+                {db.specialties.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {specialtyLabel(s)} · {s.level.toLowerCase()}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </Field>
           </div>
           <div className="col-span-2">

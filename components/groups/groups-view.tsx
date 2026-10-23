@@ -17,6 +17,7 @@ import {
   compareGroupCodes,
   COURSES,
   DataError,
+  groupLine,
   groupView,
   parseTable,
   shortName,
@@ -77,7 +78,8 @@ export function GroupsView() {
       (course === "all" || g.course === Number(course)) &&
       (!normalizedQuery ||
         g.id.toLowerCase().includes(normalizedQuery) ||
-        g.program.toLowerCase().includes(normalizedQuery) ||
+        g.specialty?.name.toLowerCase().includes(normalizedQuery) ||
+        g.specialty?.code.toLowerCase().includes(normalizedQuery) ||
         g.curator?.name.toLowerCase().includes(normalizedQuery)),
   );
   const opened = groups.find((g) => g.id === openId) ?? null;
@@ -146,7 +148,7 @@ export function GroupsView() {
           {
             description:
               values.id === from
-                ? `${values.id} · ${values.program}`
+                ? groupLine({ ...db, groups: [values] }, values.id)
                 : `${from} → ${values.id}`,
           },
         );
@@ -154,7 +156,7 @@ export function GroupsView() {
         const group = await api.createGroup(values);
         setPage(1);
         toast.success("Группа создана", {
-          description: `${group.id} · ${group.course} курс · ${group.program}`,
+          description: groupLine({ ...db, groups: [group] }, group.id),
         });
       }
     } catch (e) {
@@ -227,7 +229,7 @@ export function GroupsView() {
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="Поиск по коду, программе или куратору..."
+            placeholder="Поиск по коду, специальности или куратору..."
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
@@ -297,7 +299,9 @@ export function GroupsView() {
                       <div className="font-mono font-medium text-blk-text">
                         {g.id}
                       </div>
-                      <div className="text-xs text-blk-muted">{g.program}</div>
+                      <div className="text-xs text-blk-muted">
+                        {g.specialty?.name ?? "Специальность не указана"}
+                      </div>
                     </button>
                   </td>
                   <td className="py-3 pr-4 text-[#e4e4e9]">{g.course}</td>
@@ -417,7 +421,7 @@ export function GroupsView() {
               ? {
                   id: modal.group.id,
                   course: modal.group.course,
-                  program: modal.group.program,
+                  specialtyId: modal.group.specialtyId,
                   curatorId: modal.group.curatorId,
                   headmanId: modal.group.headmanId,
                 }

@@ -64,6 +64,12 @@ insert into public.specialties (id, code, name, department_id, level, duration_m
   ('a0000000-0000-4000-8000-000000000003'::uuid, '6B06103', 'Информационные технологии', '90000000-0000-4000-8000-000000000003'::uuid, 'bachelor', 48),
   ('a0000000-0000-4000-8000-000000000002'::uuid, '6B06102', 'Программная инженерия', '90000000-0000-4000-8000-000000000002'::uuid, 'bachelor', 48),
   ('a0000000-0000-4000-8000-000000000004'::uuid, '06130100', 'Программное обеспечение', '90000000-0000-4000-8000-000000000002'::uuid, 'college', 46);
+
+update public.groups set specialty_id = 'a0000000-0000-4000-8000-000000000001'::uuid where id = 'CS-2401';
+update public.groups set specialty_id = 'a0000000-0000-4000-8000-000000000001'::uuid where id = 'CS-2402';
+update public.groups set specialty_id = 'a0000000-0000-4000-8000-000000000002'::uuid where id = 'SE-2402';
+update public.groups set specialty_id = 'a0000000-0000-4000-8000-000000000002'::uuid where id = 'SE-2303';
+update public.groups set specialty_id = 'a0000000-0000-4000-8000-000000000003'::uuid where id = 'IT-2205';
 -- <<< справочники 20261107
 
 insert into public.teachers (id, full_name, email, department, position, status) values

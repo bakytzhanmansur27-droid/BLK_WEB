@@ -8,6 +8,12 @@ test("студент (десктоп): вход → веб-кабинет → о
   await login(page, "student");
   await expect(page).toHaveURL(/\/student/);
   await expectDarkAndNotBlank(page);
+  // Шапка: группа · курс · специальность (groupLine)
+  await expect(
+    page.getByText(`${E2E.group} · 1 курс · ${E2E.specialtyName}`, {
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "Оценки & GPA" }).click();
   await expect(
     page.getByText("Базы данных").filter({ visible: true }).first(),

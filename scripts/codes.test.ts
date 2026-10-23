@@ -99,6 +99,7 @@ const ctx: ImportContext = {
   ],
   teachers: [{ id: "T-001", email: "t@blk.edu", archivedAt: null }],
   departments: [{ name: "Информационные системы" }],
+  specialties: [],
 };
 const row = (n: number, values: Record<string, string>): RawRow => ({
   row: n,

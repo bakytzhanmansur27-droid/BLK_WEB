@@ -14,7 +14,7 @@ export const SNAPSHOT = [
   {
     "key": "groups",
     "table": "groups",
-    "select": "id,course,program,curator_id,headman_id",
+    "select": "id,course,specialty_id,curator_id,headman_id",
     "order": "created_at.asc,id.asc",
     "limit": null,
     "own": null,

@@ -30,6 +30,7 @@ import type {
   Group,
   Lesson,
   LessonInput,
+  Specialty,
   Student,
   Teacher,
 } from "./types";
@@ -660,7 +661,35 @@ export function studentGpa(db: Database, studentId: string, term?: Term) {
 // ─── Группы и учебный план ─────────────────────────────────────────────────
 
 /** Группа для админки: куратор, староста, численность и посещаемость. */
+/** Специальность группы; null — не указана. */
+export function groupSpecialty(
+  db: Pick<Database, "groups" | "specialties">,
+  groupId: string,
+): Specialty | null {
+  const id = db.groups.find((g) => g.id === groupId)?.specialtyId;
+  return db.specialties.find((s) => s.id === id) ?? null;
+}
+
+/**
+ * Строка группы для шапок: «SE-2402 · 1 курс · Программная инженерия»;
+ * без специальности — «SE-2402 · 1 курс» (пустых «·» нет).
+ */
+export function groupLine(
+  db: Pick<Database, "groups" | "specialties">,
+  groupId: string,
+): string {
+  const group = db.groups.find((g) => g.id === groupId);
+  return [
+    groupId,
+    group ? `${group.course} курс` : "",
+    groupSpecialty(db, groupId)?.name ?? "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export type GroupView = Group & {
+  specialty: Specialty | null;
   curator: Teacher | null;
   /** Староста — только если он всё ещё в этой группе */
   headman: Student | null;
@@ -674,6 +703,7 @@ export function groupView(db: Database, group: Group): GroupView {
   const att = groupAttendance(db, group.id);
   return {
     ...group,
+    specialty: db.specialties.find((s) => s.id === group.specialtyId) ?? null,
     curator: db.teachers.find((t) => t.id === group.curatorId) ?? null,
     headman:
       db.students.find(

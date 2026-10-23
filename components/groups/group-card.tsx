@@ -10,6 +10,7 @@ import {
   groupLessons,
   shortName,
   slots,
+  specialtyLabel,
   subjectName,
   type GroupView,
   type StudentStatus,
@@ -71,7 +72,9 @@ export function GroupCard({
             {group.course} курс
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
-            {group.program}
+            {group.specialty
+              ? specialtyLabel(group.specialty)
+              : "Специальность не указана"}
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
             Куратор:{" "}

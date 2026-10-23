@@ -13,6 +13,7 @@ import {
   formatClock,
   formatShortDate,
   groupLessons,
+  groupLine,
   REQUEST_LANGUAGES,
   shortName,
   studentMaterials,
@@ -61,7 +62,6 @@ export function useCurrentStudent(term?: Term) {
   const db = useDatabase();
   const id = useStudentId();
   const student = db.students.find((s) => s.id === id) ?? db.students[0];
-  const group = db.groups.find((g) => g.id === student.group);
   const shownTerm = term ?? activeTerm();
   const results = studentResults(db, student.id, shownTerm);
   const finals = finalResults(results);
@@ -79,7 +79,8 @@ export function useCurrentStudent(term?: Term) {
 
   return {
     student,
-    program: group?.program ?? "",
+    /** «SE-2402 · 1 курс · Программная инженерия» (groupLine) */
+    groupLine: groupLine(db, student.group),
     lessons: groupLessons(db, student.group),
     /** Семестр results / gpa / attendance */
     term: shownTerm,

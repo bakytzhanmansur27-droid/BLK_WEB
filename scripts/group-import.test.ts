@@ -29,6 +29,9 @@ const ctx: ImportContext = {
     { id: "T-002", email: "old@blk.edu", archivedAt: "2026-01-01T00:00:00Z" },
   ],
   departments: [],
+  specialties: [
+    { id: "sp-is", code: "6B06101", name: "Информационные системы" },
+  ],
 };
 
 let line = 1;
@@ -146,15 +149,17 @@ describe("импорт студентов: группы, которых нет �
 describe("импорт групп из файла", () => {
   const parsed = parseTable(
     [
+      // Прежний шаблон: «Образовательная программа» — та же колонка «Специальность»
       ["Группа", "Курс", "Образовательная программа", "Куратор"],
       ["ИС 1-26", "1", "Информационные системы", "T-001"],
-      ["ис 2-26", "2", "", "B.Sarsenbaev@blk.edu"],
+      ["ис 2-26", "2", "6b06101", "B.Sarsenbaev@blk.edu"],
       ["ИС 1-26", "1", "", ""],
       ["cs-2401", "2", "", ""],
       ["Мех-1", "5", "", ""],
       ["Мех-2", "", "", "T-404"],
       ["Мех-3", "1", "", "old@blk.edu"],
       ["", "1", "", ""],
+      ["Мех-4", "1", "Нет такой", ""],
     ],
     "groups",
   );
@@ -174,15 +179,17 @@ describe("импорт групп из файла", () => {
   const checked = parsed.ok ? validateGroups(ctx, parsed.rows) : [];
   const errorsOf = (n: number) => checked[n].errors.join(" ");
 
-  it("куратор — по ID или email; программа необязательна", () => {
+  it("куратор — по ID или email; специальность — по названию или коду, необязательна", () => {
     assert.deepEqual(checked[0].input, {
       id: "ИС 1-26",
       course: 1,
-      program: "Информационные системы",
+      specialtyId: "sp-is",
       curatorId: "T-001",
     });
     assert.equal(checked[1].input?.curatorId, "T-001");
     assert.equal(checked[1].input?.id, "ис 2-26");
+    assert.equal(checked[1].input?.specialtyId, "sp-is");
+    assert.match(errorsOf(8), /Специальности «Нет такой» нет в справочнике/);
   });
 
   it("ошибки: дубль в файле и в базе, курс, неизвестный и архивный куратор, пусто", () => {

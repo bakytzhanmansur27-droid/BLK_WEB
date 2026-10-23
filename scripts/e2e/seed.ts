@@ -54,6 +54,8 @@ export const E2E = {
   testTitle: "Тест E2E: основы алгоритмов",
   qrLesson: "e2e01e55-0000-4000-8000-000000000001",
   submission: "e2e05b00-0000-4000-8000-000000000001",
+  specialty: "e2e05bec-0000-4000-8000-000000000001",
+  specialtyName: "Программная инженерия",
 } as const;
 
 /** 12 пар: 06:00–07:20, 07:30–08:50, … 22:30–23:50 */
@@ -387,12 +389,35 @@ export async function seedE2E(log: (s: string) => void = console.log) {
       archived_at: null,
     },
   ]);
+  // Специальность группы — по названию: перенос программ (миграция
+  // 20261107120200_group_specialty) мог уже создать её без кода
+  const specialty = (await must(
+    "специальность",
+    db
+      .from("specialties")
+      .select("id")
+      .eq("institution_id", INST)
+      .eq("level", "bachelor")
+      .ilike("name", E2E.specialtyName)
+      .maybeSingle(),
+  )) as { id: string } | null;
+  const specialtyId = specialty?.id ?? E2E.specialty;
+  await up("specialties", [
+    {
+      institution_id: INST,
+      id: specialtyId,
+      code: "6B06102",
+      name: E2E.specialtyName,
+      level: "bachelor",
+      duration_months: 48,
+    },
+  ]);
   await up("groups", [
     {
       institution_id: INST,
       id: E2E.group,
       course: 1,
-      program: "Программная инженерия",
+      specialty_id: specialtyId,
       curator_id: E2E.teacher,
       headman_id: null,
     },

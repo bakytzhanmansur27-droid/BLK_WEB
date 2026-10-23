@@ -20,6 +20,7 @@ import { findGroupByCode, groupCodeError, normalizeGroupCode } from "./groups";
 import {
   DURATION_MAX,
   DURATION_MIN,
+  findSpecialty,
   normalizeSpecialtyText,
   parseDuration,
   parseLevel,
@@ -55,7 +56,7 @@ export const IMPORT_COLUMNS = {
     "Статус",
     "В архиве с",
   ],
-  groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+  groups: ["Группа", "Курс", "Специальность", "Куратор"],
   specialties: ["Код", "Специальность", "Уровень", "Срок обучения", "Кафедра"],
   // Одна строка — одна пара; «Пара №» или «Начало» (время из звонков)
   schedule: [
@@ -106,7 +107,7 @@ export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
     "Дисциплины",
     "Статус",
   ],
-  groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+  groups: ["Группа", "Курс", "Специальность", "Куратор"],
   specialties: ["Код", "Специальность", "Уровень", "Срок обучения", "Кафедра"],
   schedule: [
     "Группа",
@@ -140,7 +141,9 @@ const ALIASES: Record<string, string> = {
   дисциплины: "Дисциплины",
   предметы: "Дисциплины",
   "код группы": "Группа",
-  программа: "Образовательная программа",
+  // У групп «Специальность» — код или название из справочника
+  программа: "Специальность",
+  "образовательная программа": "Специальность",
   "код специальности": "Код",
   наименование: "Специальность",
   "название специальности": "Специальность",
@@ -256,6 +259,8 @@ export type ImportContext = {
   teachers: { id: string; email: string; archivedAt: string | null }[];
   /** Справочник кафедр учреждения */
   departments: { name: string }[];
+  /** Справочник специальностей (группы) */
+  specialties: Pick<Specialty, "id" | "code" | "name">[];
 };
 
 export type StudentImport = {
@@ -644,14 +649,14 @@ export function validateImport(
 export type GroupImport = {
   id: string;
   course: number;
-  program: string;
+  specialtyId: string | null;
   curatorId: string | null;
 };
 
 /**
  * Строки файла групп: код (свободен в учреждении и не повторяется в файле),
- * курс из COURSES, программа (необязательно), куратор — ID или email
- * работающего преподавателя.
+ * курс из COURSES, специальность — код или название из справочника
+ * (необязательно), куратор — ID или email работающего преподавателя.
  */
 export function validateGroups(
   ctx: ImportContext,
@@ -664,7 +669,7 @@ export function validateGroups(
     const id = normalizeGroupCode(v["Группа"] ?? "");
     const courseRaw = v["Курс"] ?? "";
     const course = parseCourse(courseRaw);
-    const program = normalizeName(v["Образовательная программа"] ?? "");
+    const specialtyRaw = normalizeName(v["Специальность"] ?? "");
     const curatorRaw = (v["Куратор"] ?? "").trim();
 
     if (!id) errors.push("Не указана группа");
@@ -694,10 +699,23 @@ export function validateGroups(
       else curatorId = curator.id;
     }
 
+    const specialty = specialtyRaw
+      ? findSpecialty(ctx.specialties, specialtyRaw)
+      : undefined;
+    if (specialtyRaw && !specialty)
+      errors.push(`Специальности «${specialtyRaw}» нет в справочнике`);
+
     return {
       ...raw,
       errors,
-      input: errors.length ? null : { id, course: course!, program, curatorId },
+      input: errors.length
+        ? null
+        : {
+            id,
+            course: course!,
+            specialtyId: specialty?.id ?? null,
+            curatorId,
+          },
     };
   });
 }

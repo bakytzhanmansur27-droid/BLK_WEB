@@ -1463,7 +1463,9 @@ declare
   e_ins_attendance text;
   e_foreign_dept text;
   e_foreign_spec text;
+  e_foreign_group_spec text;
   d2 uuid;
+  sp2 uuid;
   e_stu2_grades text;
   e_tea2_students text;
   e_tea2_teaches text;
@@ -1544,7 +1546,8 @@ begin
     insert into public.rooms (institution_id, id, name, capacity) values (i2, v_s_lesson.room_id, v_s_lesson.room_id, 30);
     insert into public.subjects (institution_id, id, name, credits) values (i2, v_s_lesson.subject_id, 'rls-test дисциплина', 5);
     insert into public.departments (institution_id, name) values (i2, 'rls-test') returning id into d2;
-    insert into public.specialties (institution_id, name, department_id, level) values (i2, 'rls-test', d2, 'bachelor');
+    insert into public.specialties (institution_id, name, department_id, level) values (i2, 'rls-test', d2, 'bachelor')
+    returning id into sp2;
     insert into public.teachers (institution_id, id, full_name, email, department, position)
     values (i2, v_tid, 'Преподаватель Второй', tea2, 'rls-test', 'rls-test');
     insert into public.students (institution_id, id, full_name, email, group_id)
@@ -1649,6 +1652,8 @@ begin
     -- Кафедра второго учреждения (есть только там) — своему преподавателю не назначить
     e_foreign_dept := pg_temp.run(adm, format(
       'update public.teachers set department = ''rls-test'' where institution_id = %L and id = %L', v_inst, v_tid));
+    e_foreign_group_spec := pg_temp.run(adm, format(
+      'update public.groups set specialty_id = %L where institution_id = %L and id = %L', sp2, v_inst, v_sgroup));
     e_foreign_spec := pg_temp.run(adm, format(
       'insert into public.specialties (name, department_id, level) values (''rls-test чужая кафедра'', %L, ''college'')', d2));
 
@@ -1807,6 +1812,7 @@ begin
   perform pg_temp.check('tenants', 'преподаватель с тем же кодом T-001 не отмечает чужую пару', e_ins_attendance like 'error:%', e_ins_attendance);
   perform pg_temp.check('tenants', 'кафедру другого учреждения преподавателю не назначить', e_foreign_dept like 'error:%', e_foreign_dept);
   perform pg_temp.check('tenants', 'кафедру другого учреждения специальности не назначить', e_foreign_spec like 'error:%', e_foreign_spec);
+  perform pg_temp.check('tenants', 'специальность другого учреждения группе не назначить', e_foreign_group_spec like 'error:%', e_foreign_group_spec);
   perform pg_temp.check('tenants', 'одинаковые коды группы, студента и преподавателя — разные записи', e_same_codes = '2/2/2', e_same_codes);
   perform pg_temp.check('tenants', 'студент с тем же кодом видит только свою оценку (итог — по долям своего учреждения)',
     e_stu2_grades = '1:40', e_stu2_grades);
@@ -1903,6 +1909,10 @@ declare
   s_other_level text;
   s_bad_duration text;
   s_dep_delete text;
+  v_sgroup text;
+  s_group_set text;
+  s_stu_group text;
+  s_spec_delete text;
 begin
   select t.id, t.institution_id into v_tid, v_inst
     from public.teachers t join auth.users u on u.id = t.profile_id
@@ -1965,6 +1975,19 @@ begin
     -- Преподаватель ушёл с кафедры (r_none), но к ней привязана специальность
     update public.teachers set department = null where institution_id = v_inst and id = v_tid;
     s_dep_delete := pg_temp.run(adm, format('delete from public.departments where id = %L', v_dep));
+
+    -- Группа студента → специальность (20261107120200_group_specialty)
+    select s.group_id into v_sgroup
+      from public.students s join auth.users u on u.id = s.profile_id
+     where lower(u.email) = stu;
+    s_group_set := pg_temp.run(adm, format(
+      'update public.groups set specialty_id = %L where id = %L', v_spec, v_sgroup));
+    update public.groups set specialty_id = v_spec where institution_id = v_inst and id = v_sgroup;
+    s_stu_group := pg_temp.val(stu, format(
+      'select s.name from public.groups g join public.specialties s
+          on s.institution_id = g.institution_id and s.id = g.specialty_id
+        where g.id = %L', v_sgroup));
+    s_spec_delete := pg_temp.run(adm, format('delete from public.specialties where id = %L', v_spec));
     raise exception 'blk:rollback';
   exception when others then
     if sqlerrm <> 'blk:rollback' then raise; end if;
@@ -1990,6 +2013,10 @@ begin
     s_dup_name like 'error:%' and s_other_level = 'ok:1', s_dup_name || ' · ' || s_other_level);
   perform pg_temp.check('specialties', 'срок обучения — от 6 до 72 месяцев', s_bad_duration like 'error:%', s_bad_duration);
   perform pg_temp.check('specialties', 'кафедру со специальностями не удалить', s_dep_delete like 'error:%', s_dep_delete);
+  perform pg_temp.check('specialties', 'админ привязывает группу к специальности', s_group_set = 'ok:1', s_group_set);
+  perform pg_temp.check('specialties', 'студент видит специальность своей группы (шапка кабинета)',
+    s_stu_group = 'rls-test специальность', s_stu_group);
+  perform pg_temp.check('specialties', 'специальность с группами не удалить', s_spec_delete like 'error:%', s_spec_delete);
 end;
 $$;
 

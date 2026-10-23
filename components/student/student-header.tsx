@@ -47,7 +47,7 @@ export function StudentHeader({
   /** Клик по уведомлению — открыть раздел кабинета */
   onNotification: (item: InboxItem) => void;
 }) {
-  const { student, program, gpa, standing, term } = useCurrentStudent();
+  const { student, groupLine, gpa, standing, term } = useCurrentStudent();
   const [idOpen, setIdOpen] = useState(false);
   const { signOut, pending: signingOut } = useSignOut();
   const closeId = useCallback(() => setIdOpen(false), []);
@@ -61,15 +61,8 @@ export function StudentHeader({
           <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
             {student.name}
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 font-medium text-blk-accent">
-              Группа {student.group}
-            </span>
-            <span className="rounded-full border border-blk-border px-2 py-0.5 text-[#c9c9cf]">
-              {student.course} курс
-            </span>
-            <span className="text-blk-muted">{program}</span>
-          </div>
+          {/* «SE-2402 · 1 курс · Программная инженерия» — без пустых «·» */}
+          <p className="mt-1 truncate text-sm text-[#c9c9cf]">{groupLine}</p>
         </div>
         <NotificationBell role="student" onOpen={onNotification} />
         <button

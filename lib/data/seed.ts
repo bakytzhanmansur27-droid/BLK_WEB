@@ -42,18 +42,26 @@ export function seeded(key: string, mod: number) {
   return h % mod;
 }
 
+/** id специальностей (ниже — сами специальности) */
+const SPECIALTY = {
+  is: demoUuid("a", 1),
+  se: demoUuid("a", 2),
+  it: demoUuid("a", 3),
+  software: demoUuid("a", 4),
+};
+
 const groups: Group[] = (
   [
-    ["CS-2401", 1, "Информационные системы", "T-001", "ST-24001"],
-    ["CS-2402", 1, "Информационные системы", "T-003", "ST-24008"],
-    ["SE-2402", 1, "Программная инженерия", "T-004", "ST-24004"],
-    ["SE-2303", 2, "Программная инженерия", "T-009", "ST-23005"],
-    ["IT-2205", 3, "Информационные технологии", "T-005", null],
+    ["CS-2401", 1, SPECIALTY.is, "T-001", "ST-24001"],
+    ["CS-2402", 1, SPECIALTY.is, "T-003", "ST-24008"],
+    ["SE-2402", 1, SPECIALTY.se, "T-004", "ST-24004"],
+    ["SE-2303", 2, SPECIALTY.se, "T-009", "ST-23005"],
+    ["IT-2205", 3, SPECIALTY.it, "T-005", null],
   ] as const
-).map(([id, course, program, curatorId, headmanId]) => ({
+).map(([id, course, specialtyId, curatorId, headmanId]) => ({
   id,
   course,
-  program,
+  specialtyId,
   curatorId,
   headmanId,
 }));
@@ -126,6 +134,7 @@ const departmentId = (name: string) =>
 const specialties: Specialty[] = (
   [
     [
+      SPECIALTY.is,
       "6B06101",
       "Информационные системы",
       "Информационные системы",
@@ -133,6 +142,7 @@ const specialties: Specialty[] = (
       48,
     ],
     [
+      SPECIALTY.se,
       "6B06102",
       "Программная инженерия",
       "Программная инженерия",
@@ -140,6 +150,7 @@ const specialties: Specialty[] = (
       48,
     ],
     [
+      SPECIALTY.it,
       "6B06103",
       "Информационные технологии",
       "Компьютерная инженерия",
@@ -147,6 +158,7 @@ const specialties: Specialty[] = (
       48,
     ],
     [
+      SPECIALTY.software,
       "06130100",
       "Программное обеспечение",
       "Программная инженерия",
@@ -155,8 +167,8 @@ const specialties: Specialty[] = (
     ],
   ] as const
 )
-  .map(([code, name, department, level, durationMonths], i) => ({
-    id: demoUuid("a", i + 1),
+  .map(([id, code, name, department, level, durationMonths]) => ({
+    id,
     code,
     name,
     departmentId: departmentId(department),

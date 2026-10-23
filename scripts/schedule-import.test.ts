@@ -69,7 +69,7 @@ function withSevenGroups(): Database {
       ...Array.from({ length: 7 }, (_, i) => ({
         id: `ИС ${i + 1}-26`,
         course: 1,
-        program: "",
+        specialtyId: null,
         curatorId: null,
         headmanId: null,
       })),
@@ -308,7 +308,7 @@ describe("замена расписания группы", () => {
         {
           id: target,
           course: 1,
-          program: "",
+          specialtyId: null,
           curatorId: null,
           headmanId: null,
         },

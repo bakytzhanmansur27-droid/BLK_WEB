@@ -3,6 +3,7 @@ import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
   COURSES,
   DAYS,
+  groupSpecialty,
   IMPORT_COLUMNS,
   LESSON_TYPES,
   POSITIONS,
@@ -51,7 +52,10 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
       lookupSheet([
         ["Группа", db.groups.map((g) => `${g.id}`)],
         ["Курс группы", db.groups.map((g) => String(g.course))],
-        ["Программа", db.groups.map((g) => g.program)],
+        [
+          "Специальность группы",
+          db.groups.map((g) => groupSpecialty(db, g.id)?.name ?? ""),
+        ],
         ["Статус", [...STUDENT_STATUSES]],
         [
           "Подсказка",
@@ -97,9 +101,9 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
 }
 
 /**
- * Шаблон импорта групп: Группа, Курс, Образовательная программа, Куратор
- * (ID или email преподавателя) + «Справочник» — курсы, программы и
- * работающие преподаватели.
+ * Шаблон импорта групп: Группа, Курс, Специальность (код или название из
+ * справочника), Куратор (ID или email преподавателя) + «Справочник» —
+ * курсы, специальности и работающие преподаватели.
  */
 export function downloadGroupsTemplate(db: Database) {
   const working = db.teachers.filter((t) => !t.archivedAt);
@@ -108,17 +112,14 @@ export function downloadGroupsTemplate(db: Database) {
       name: "Группы",
       header: [...IMPORT_COLUMNS.groups],
       rows: [],
-      // Код группы и куратора — как текст: «01», «2-23» Excel не превратит в число/дату
-      textColumns: [0, 3],
+      // Код группы, специальности и куратора — как текст: «01», «2-23»,
+      // «06130100» Excel не превратит в число/дату и не съест ведущий ноль
+      textColumns: [0, 2, 3],
     },
     lookupSheet([
       ["Курс", COURSES.map(String)],
-      [
-        "Программа",
-        [...new Set(db.groups.map((g) => g.program).filter(Boolean))].sort(
-          (a, b) => a.localeCompare(b, "ru"),
-        ),
-      ],
+      ["Код специальности", db.specialties.map((s) => s.code)],
+      ["Специальность", db.specialties.map((s) => s.name)],
       ["ID преподавателя", working.map((t) => t.id)],
       ["Преподаватель", working.map((t) => t.name)],
       ["Email преподавателя", working.map((t) => t.email)],
@@ -128,6 +129,7 @@ export function downloadGroupsTemplate(db: Database) {
           "Обязательно: Группа, Курс",
           `Курс — от ${Math.min(...COURSES)} до ${Math.max(...COURSES)}`,
           "Группа — любое название до 30 символов, не повторяется",
+          "Специальность — код или название из справочника, можно пусто",
           "Куратор — ID или email преподавателя, можно пусто",
           "Студентов добавьте импортом студентов",
         ],

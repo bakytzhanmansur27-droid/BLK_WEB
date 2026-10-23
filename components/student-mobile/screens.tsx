@@ -380,7 +380,7 @@ export function ProfileScreen({
   onGrades: () => void;
 }) {
   const { signOut, pending: signingOut } = useSignOut();
-  const { student, program, gpa, credits, attendance } = useCurrentStudent();
+  const { student, groupLine, gpa, credits, attendance } = useCurrentStudent();
   const { profile } = useMyProfile();
 
   return (
@@ -451,7 +451,8 @@ export function ProfileScreen({
 
       <div className="flex flex-col gap-2">
         <div className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
-          {student.email} · {program}
+          <div className="text-[#e4e4e9]">{groupLine}</div>
+          <div className="mt-0.5 truncate">{student.email}</div>
         </div>
         <Link
           href="/student"

@@ -35,7 +35,7 @@ async function selectAll<T>(
 export async function loadImportContext(
   db: AdminSession,
 ): Promise<ImportContext> {
-  const [groups, subjects, students, iins, teachers, departments] =
+  const [groups, subjects, students, iins, teachers, departments, specialties] =
     await Promise.all([
       selectAll<{ id: string; course: number }>(db, "groups", "id, course"),
       selectAll<{ id: string; name: string }>(db, "subjects", "id, name"),
@@ -57,6 +57,11 @@ export async function loadImportContext(
         "id, email, archived_at",
       ),
       selectAll<{ name: string }>(db, "departments", "name", "name"),
+      selectAll<{ id: string; code: string | null; name: string }>(
+        db,
+        "specialties",
+        "id, code, name",
+      ),
     ]);
   const iinOf = new Map(iins.map((p) => [p.student_id, p.iin]));
   return {
@@ -74,6 +79,7 @@ export async function loadImportContext(
       archivedAt: t.archived_at,
     })),
     departments,
+    specialties: specialties.map((s) => ({ ...s, code: s.code ?? "" })),
   };
 }
 

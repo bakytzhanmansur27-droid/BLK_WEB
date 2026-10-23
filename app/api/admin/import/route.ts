@@ -70,7 +70,7 @@ async function writeStudents(
   groups: { id: string; course: number }[],
 ): Promise<Written<StudentImport>> {
   const { data, error } = await db.rpc("import_students", {
-    p_groups: groups.map((g) => ({ id: g.id, course: g.course, program: "" })),
+    p_groups: groups.map((g) => ({ id: g.id, course: g.course })),
     p_students: rows.map((r) => ({
       row: r.row,
       id: r.id,

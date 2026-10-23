@@ -28,6 +28,7 @@ import {
   checkRoom,
   checkRoomDelete,
   checkSpecialty,
+  checkSpecialtyDelete,
   checkTeacherDepartment,
   DataError,
   normalizeSpecialty,
@@ -1046,7 +1047,7 @@ export function createSupabaseData(
     const row: Record<string, unknown> = {};
     if (patch.id !== undefined) row.id = patch.id;
     if (patch.course !== undefined) row.course = patch.course;
-    if (patch.program !== undefined) row.program = patch.program;
+    if (patch.specialtyId !== undefined) row.specialty_id = patch.specialtyId;
     if (patch.curatorId !== undefined) row.curator_id = patch.curatorId;
     if (patch.headmanId !== undefined) row.headman_id = patch.headmanId;
     return row;
@@ -1701,6 +1702,7 @@ export function createSupabaseData(
     async deleteSpecialty(id) {
       const specialty = db().specialties.find((s) => s.id === id);
       if (!specialty) throw new DataError("Специальность не найдена");
+      checkSpecialtyDelete(db(), id);
       const deleted = await run(
         client().from("specialties").delete().eq("id", id).select("id"),
         {

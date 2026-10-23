@@ -158,7 +158,8 @@ export const DELIVERY_STATUS_FROM_DB: Record<string, DeliveryStatus> = {
 export type GroupRow = {
   id: string;
   course: number;
-  program: string;
+  /** Прежняя groups.program клиент не читает (удалится после пилота) */
+  specialty_id: string | null;
   curator_id: string | null;
   headman_id: string | null;
 };
@@ -503,7 +504,7 @@ export type Rows = {
 export const COLUMNS = {
   institution:
     "name, short_name, logo_path, accent, kind, bell, slots, grade_scale, weight_rk1, weight_rk2, weight_exam, final_formula, semester1_start, semester1_end, semester2_start, semester2_end, rk1_week, rk2_week, quality_score, attendance_min, updated_at",
-  groups: "id, course, program, curator_id, headman_id",
+  groups: "id, course, specialty_id, curator_id, headman_id",
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
   curriculum: "id, group_id, semester, subject_id, teacher_id, hours, credits",
@@ -545,7 +546,7 @@ export const COLUMNS = {
 export const mapGroup = (r: GroupRow): Group => ({
   id: r.id,
   course: r.course,
-  program: r.program,
+  specialtyId: r.specialty_id,
   curatorId: r.curator_id,
   headmanId: r.headman_id,
 });

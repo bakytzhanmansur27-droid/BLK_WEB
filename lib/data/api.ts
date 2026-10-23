@@ -597,6 +597,11 @@ export function checkGroup(
   if (codeError) throw new DataError(codeError);
   if (group.curatorId && !db.teachers.some((t) => t.id === group.curatorId))
     throw new DataError("Куратор не найден среди преподавателей");
+  if (
+    group.specialtyId &&
+    !db.specialties.some((s) => s.id === group.specialtyId)
+  )
+    throw new DataError("Специальность не найдена — обновите страницу");
   const roster = currentId ?? group.id;
   if (
     group.headmanId &&
@@ -694,6 +699,15 @@ export function normalizeSpecialty(input: SpecialtyInput): SpecialtyInput {
     code: normalizeSpecialtyText(input.code),
     name: normalizeSpecialtyText(input.name),
   };
+}
+
+/** Удалить можно только специальность без групп (ссылка в базе — restrict). */
+export function checkSpecialtyDelete(db: Database, id: string) {
+  const groups = db.groups.filter((g) => g.specialtyId === id).length;
+  if (groups)
+    throw new DataError(
+      `К специальности привязано ${peopleLabel("groups", groups)} — сначала смените у них специальность`,
+    );
 }
 
 /** Специальность: specialtyErrors() — как check и индексы в базе. */
@@ -1467,6 +1481,7 @@ export function createDataApi(store: DataStore): DataApi {
     async deleteSpecialty(id) {
       const specialty = db().specialties.find((s) => s.id === id);
       if (!specialty) throw new DataError("Специальность не найдена");
+      checkSpecialtyDelete(db(), id);
       update((d) => ({
         ...d,
         specialties: d.specialties.filter((s) => s.id !== id),
@@ -1644,7 +1659,7 @@ export function createDataApi(store: DataStore): DataApi {
         (g) => ({
           id: g.id,
           course: g.course!,
-          program: "",
+          specialtyId: null,
           curatorId: null,
           headmanId: null,
         }),

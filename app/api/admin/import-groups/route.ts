@@ -10,7 +10,8 @@ import {
 
 function dbErrorText(e: { code?: string; message?: string }) {
   if (e.code === "23505") return "такая группа уже есть — обновите страницу";
-  if (e.code === "23503") return "куратор не найден среди преподавателей";
+  if (e.code === "23503")
+    return "куратор или специальность не найдены — обновите страницу";
   if (e.code === "23514") return "значение не прошло проверку базы";
   return errorInfo(e).message;
 }
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
         p_groups: valid.map((r) => ({
           id: r.input!.id,
           course: r.input!.course,
-          program: r.input!.program,
+          specialty_id: r.input!.specialtyId,
           curator_id: r.input!.curatorId,
         })),
       });
