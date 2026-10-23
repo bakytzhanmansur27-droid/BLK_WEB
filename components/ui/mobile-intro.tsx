@@ -13,7 +13,14 @@ import { APP_BACKGROUND, INTRO_GO_ATTR, INTRO_PLAY_ATTR } from "@/lib/pwa";
 
 const LETTERS = [..."Blvck"];
 /** Кроссфейд заставки и приложения (мс) — то же, что --blk-intro-leave. */
-const LEAVE_MS = 560;
+const LEAVE_MS = 300;
+/**
+ * Данные пришли, а сборка ещё идёт — доиграть остаток за столько (мс):
+ * анимации те же, только быстрее; готовый кабинет заставка не держит.
+ */
+const FINALE_MS = 300;
+/** …но не быстрее, чем в столько раз (иначе вместо финала — мелькание). */
+const MAX_FINALE_RATE = 8;
 /** Без «.App» в анимациях (старый браузер) — уйти через столько (мс). */
 const FALLBACK_PLAYED_MS = 2000;
 /** Даже если анимации стоят (rAF не пришёл) — не держать дольше (мс). */
@@ -24,7 +31,8 @@ const MAX_PLAY_MS = 6000;
  * от внешнего CSS и JS-бандла. Тайминги (мс от первого кадра): буквы
  * «Blvck» — 150 + i·125 (из размытия с подъёмом); блик — 700 + i·70;
  * точка падает с отскоком — 1050 (удар ≈1430, вспышка свечения); «App» —
- * 1300…1900. Анимации стоят на паузе до html[data-blk-intro-go] — его
+ * 1300…1900 (данные готовы раньше — остаток доигрывается за FINALE_MS).
+ * Анимации стоят на паузе до html[data-blk-intro-go] — его
  * ставит introBootScript() после первого кадра, иначе на iOS часть
  * анимации проигрывается ещё под системной заставкой.
  */
@@ -52,7 +60,7 @@ html:not([${INTRO_GO_ATTR}]) .blk-intro *::after{animation-play-state:paused}
   display:flex;align-items:baseline;
   font-family:var(--font-geist-sans),system-ui,-apple-system,sans-serif;
   font-size:clamp(48px,15vw,64px);font-weight:700;line-height:1;letter-spacing:-.035em;
-  transition:transform 640ms cubic-bezier(.2,.7,.2,1);
+  transition:transform calc(var(--blk-intro-leave) + 60ms) cubic-bezier(.2,.7,.2,1);
 }
 .blk-intro[data-state=leave] .blk-intro-word{transform:scale(1.05)}
 
@@ -180,6 +188,7 @@ function IntroOverlay({ onDone }: { onDone: () => void }) {
   const ready = useDataStatus().state !== "loading";
   const [played, setPlayed] = useState(false);
   const [settled, setSettled] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<HTMLSpanElement>(null);
   const leaving = played && settled;
 
@@ -218,6 +227,21 @@ function IntroOverlay({ onDone }: { onDone: () => void }) {
     };
   }, [ready]);
 
+  // Кабинет готов, а сборка ещё идёт — ускорить все анимации заставки так,
+  // чтобы «App» доиграла за FINALE_MS; её finished → played → уход
+  useEffect(() => {
+    if (!settled || played) return;
+    const app = appRef.current?.getAnimations?.()[0];
+    const end = Number(app?.effect?.getComputedTiming().endTime);
+    const now = Number(app?.currentTime);
+    if (!app || !Number.isFinite(end) || !Number.isFinite(now)) return;
+    const remaining = end - now;
+    if (remaining <= FINALE_MS) return;
+    const rate = Math.min(MAX_FINALE_RATE, remaining / FINALE_MS);
+    for (const a of overlayRef.current?.getAnimations({ subtree: true }) ?? [])
+      a.updatePlaybackRate(rate);
+  }, [settled, played]);
+
   useEffect(() => {
     if (!leaving) return;
     const t = window.setTimeout(onDone, LEAVE_MS + 60);
@@ -226,6 +250,7 @@ function IntroOverlay({ onDone }: { onDone: () => void }) {
 
   return (
     <div
+      ref={overlayRef}
       role="status"
       aria-label="Blvck.App — загрузка"
       className="blk-intro"
