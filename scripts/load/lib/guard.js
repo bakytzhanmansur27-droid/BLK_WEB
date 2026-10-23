@@ -16,6 +16,29 @@
 
 export const PRODUCTION_SITES = ["blk-web-iota.vercel.app"];
 
+/**
+ * Потолок одновременных пользователей (VU) ступени. На Free у Supabase —
+ * 200 одновременных подключений Realtime на проект (Concurrent Peak
+ * Connections; превышение — ограничение проекта), а в кабинете каждый
+ * вошедший держит одно; 150 оставляет запас под живых пользователей и E2E.
+ * Действует на все сценарии: проверяют и run.ts, и сам k6 (lib/config.js).
+ */
+export const MAX_CONCURRENT = 150;
+
+/** Бросает Error, если ступень больше MAX_CONCURRENT. */
+export function assertConcurrency(vus) {
+  const n = Number(vus);
+  if (!Number.isInteger(n) || n < 1)
+    throw new Error(
+      `STOP: число одновременных пользователей — целое > 0 (${vus})`,
+    );
+  if (n > MAX_CONCURRENT)
+    throw new Error(
+      `STOP: ${n} одновременных пользователей > ${MAX_CONCURRENT} — лимит Realtime Free-тарифа Supabase (200 на проект). Ступени — не больше ${MAX_CONCURRENT}.`,
+    );
+  return n;
+}
+
 /** KEY=value из текста .env (без подстановок; кавычки снимаются). */
 export function parseEnv(text) {
   const out = {};

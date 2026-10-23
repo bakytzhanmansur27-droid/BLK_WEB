@@ -8,7 +8,12 @@
  * Запуск — через run.ts (передаёт LOAD_ROOT, VUS, DURATION, RESULT_FILE).
  */
 import { SharedArray } from "k6/data";
-import { assertNotProduction, parseEnv, productionHosts } from "./guard.js";
+import {
+  assertConcurrency,
+  assertNotProduction,
+  parseEnv,
+  productionHosts,
+} from "./guard.js";
 
 export const ROOT = (__ENV.LOAD_ROOT || "")
   .replace(/\\/g, "/")
@@ -71,5 +76,6 @@ export function state(name) {
   return text ? JSON.parse(text) : null;
 }
 
-export const VUS = Number(__ENV.VUS || 10);
+// Не больше MAX_CONCURRENT — и при запуске k6 напрямую, мимо run.ts
+export const VUS = assertConcurrency(__ENV.VUS || 10);
 export const DURATION = __ENV.DURATION || "3m";

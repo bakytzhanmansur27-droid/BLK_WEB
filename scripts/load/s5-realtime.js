@@ -8,7 +8,7 @@
  * доставки (commit_timestamp → получение; часы машины и базы могут
  * расходиться на доли секунды).
  *
- *   npx tsx scripts/load/run.ts s5 --steps 50,200,500,1000,2000
+ *   npx tsx scripts/load/run.ts s5 --steps 25,50,100,150   (не больше MAX_CONCURRENT)
  */
 import ws from "k6/ws";
 import { sleep } from "k6";

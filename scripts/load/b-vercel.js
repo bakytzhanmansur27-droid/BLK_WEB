@@ -11,7 +11,7 @@
  *   преподаватели (20%): /m/teacher → GET /api/ai/generate-test (функция без Gemini).
  * Blink (Gemini) — только BLINK=N запросов один раз в setup, ради задержки.
  *
- *   npx tsx scripts/load/run.ts b --steps 10,25,50,100,200
+ *   npx tsx scripts/load/run.ts b --steps 10,25,50,100,150
  */
 import http from "k6/http";
 import encoding from "k6/encoding";

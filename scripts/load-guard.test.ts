@@ -13,8 +13,10 @@ import { describe, it } from "node:test";
 import ts from "typescript";
 import { snapshotModule, SNAPSHOT_FILE } from "./load/gen-snapshot";
 import {
+  assertConcurrency,
   assertNotProduction,
   hostOf,
+  MAX_CONCURRENT,
   parseEnv,
   productionHosts,
 } from "./load/lib/guard.js";
@@ -42,6 +44,30 @@ const check =
   ) =>
   () =>
     assertNotProduction(target, productionHosts(local, staging));
+
+describe("потолок одновременных пользователей (lib/guard.js)", () => {
+  const load = join(__dirname, "load");
+  it("150 — лимит Realtime Free (200 на проект) с запасом", () => {
+    assert.equal(MAX_CONCURRENT, 150);
+    assert.equal(assertConcurrency("150"), 150);
+    assert.throws(() => assertConcurrency(151), /> 150/);
+    assert.throws(() => assertConcurrency("abc"), /целое/);
+  });
+  it("ступени сценариев по умолчанию в run.ts — не больше потолка", () => {
+    const text = readFileSync(join(load, "run.ts"), "utf8");
+    const steps = [...text.matchAll(/steps: \[([\d, ]+)\]/g)].flatMap((m) =>
+      m[1].split(",").map(Number),
+    );
+    assert.ok(steps.length > 0);
+    assert.ok(Math.max(...steps) <= MAX_CONCURRENT, steps.join(","));
+    assert.match(text, /\.map\(assertConcurrency\)/);
+  });
+  it("k6 сам проверяет VUS (запуск мимо run.ts)", () =>
+    assert.match(
+      readFileSync(join(load, "lib", "config.js"), "utf8"),
+      /VUS = assertConcurrency\(__ENV\.VUS/,
+    ));
+});
 
 describe("защита от продакшена (lib/guard.js)", () => {
   const envLocal = {

@@ -5,13 +5,14 @@
  * установлена sql/load-stats.sql). Остановка — при ошибках > 2% или p95 > 3 с:
  * эта ступень — потолок сценария.
  *
- *   npx tsx scripts/load/run.ts s1 [--steps 50,200,500,1000,2000] [--duration 3m]
+ *   npx tsx scripts/load/run.ts s1 [--steps 25,50,100,150] [--duration 3m]
  *   npx tsx scripts/load/run.ts s2 | s3 | s4 [--push-subs] | s5 | s6 | b [--blink 3] | s0
  *   --legacy — запросы снимка как у клиента до исправления (замер «до»)
  *   --tables — снимок по таблицам с фильтрами, без RPC cabinet_snapshot
  *
  * Перед стартом — сверка цели с продакшеном (config.ts; k6 проверяет ещё раз
- * сам). Итоги — scripts/load/.state/results/<сценарий>-<время>.json и таблица
+ * сам) и потолок ступени MAX_CONCURRENT = 150 одновременных (lib/guard.js:
+ * лимит Realtime Free — 200 на проект; тоже дважды — здесь и в k6). Итоги — scripts/load/.state/results/<сценарий>-<время>.json и таблица
  * в консоли.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -35,6 +36,7 @@ import {
   type QrPlan,
 } from "./prepare";
 import { cpuBusy, scrapeMetrics } from "./metrics";
+import { assertConcurrency } from "./lib/guard.js";
 import type { LoadAccounts } from "./seed-core";
 import type { Sessions } from "./sessions";
 import { GROUP_SIZE, LOAD_INSTITUTION } from "./synthetic";
@@ -51,19 +53,19 @@ const SCENARIOS: Record<
   },
   s1: {
     file: "s1-morning.js",
-    steps: [50, 200, 500, 1000, 2000],
+    steps: [25, 50, 100, 150],
     duration: "3m",
     note: "утро: открытие кабинета",
   },
   s2: {
     file: "s2-qr.js",
-    steps: [50, 200, 500, 1000, 2000],
+    steps: [25, 50, 100, 150],
     duration: "2m",
     note: "QR-волна",
   },
   s3: {
     file: "s3-test.js",
-    steps: [50, 200, 500, 1000],
+    steps: [25, 50, 100, 150],
     duration: "5m",
     note: "тест группами",
   },
@@ -75,7 +77,7 @@ const SCENARIOS: Record<
   },
   s5: {
     file: "s5-realtime.js",
-    steps: [50, 200, 500, 1000, 2000],
+    steps: [25, 50, 100, 150],
     duration: "3m",
     note: "Realtime",
   },
@@ -87,7 +89,7 @@ const SCENARIOS: Record<
   },
   b: {
     file: "b-vercel.js",
-    steps: [10, 25, 50, 100, 200],
+    steps: [10, 25, 50, 100, 150],
     duration: "3m",
     note: "Vercel Preview",
   },
@@ -464,7 +466,10 @@ async function main() {
     console.error("sessions.json — для другой цели");
     process.exit(1);
   }
-  const steps = (argOf("steps") ?? sc.steps.join(",")).split(",").map(Number);
+  // Все ступени — до старта: > MAX_CONCURRENT — отказ целиком (lib/guard.js)
+  const steps = (argOf("steps") ?? sc.steps.join(","))
+    .split(",")
+    .map(assertConcurrency);
   const duration = argOf("duration") ?? sc.duration;
   const totalSec = steps.length * (seconds(duration) + 180);
   const firstExpiry = Math.min(
