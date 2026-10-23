@@ -16,6 +16,7 @@ import {
   sharesFile,
   checkTeacherArchive,
   checkCurriculum,
+  checkCurriculumBatch,
   checkDepartment,
   checkDepartmentDelete,
   checkGrades,
@@ -1852,6 +1853,33 @@ export function createSupabaseData(
           .from("curriculum")
           .insert({ id: item.id, ...curriculumRow(item) }),
       );
+      await refresh(["curriculum"]);
+    },
+
+    async createCurriculumItems(inputs) {
+      checkCurriculumBatch(db(), inputs);
+      if (!inputs.length) return [];
+      // Один insert — все строки вместе или ни одной
+      const rows = await run(
+        client()
+          .from("curriculum")
+          .insert(inputs.map(curriculumRow))
+          .select("id"),
+        {
+          "23505":
+            "План изменился: часть дисциплин уже есть — обновите страницу",
+        },
+      );
+      const ids = new Set(
+        ((rows ?? []) as unknown as { id: string }[]).map((r) => r.id),
+      );
+      await refresh(["curriculum"]);
+      return db().curriculum.filter((c) => ids.has(c.id));
+    },
+
+    async deleteCurriculumItems(ids) {
+      if (!ids.length) return;
+      await run(client().from("curriculum").delete().in("id", ids));
       await refresh(["curriculum"]);
     },
 

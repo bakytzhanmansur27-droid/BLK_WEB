@@ -300,6 +300,15 @@ export type DataApi = {
   ) => Promise<void>;
   deleteCurriculumItem: (id: string) => Promise<CurriculumItem>;
   restoreCurriculumItem: (item: CurriculumItem) => Promise<void>;
+  /**
+   * Несколько строк плана одним insert — все или ни одной
+   * («Скопировать план из группы», curriculumCopyPlan).
+   */
+  createCurriculumItems: (
+    inputs: CurriculumInput[],
+  ) => Promise<CurriculumItem[]>;
+  /** Убрать строки плана (отмена копирования) */
+  deleteCurriculumItems: (ids: string[]) => Promise<void>;
 
   // Расписание. Конфликты (преподаватель, аудитория, группа, вместимость)
   // бросают LessonConflictError, пока не передано confirmConflicts.
@@ -861,6 +870,22 @@ export function checkCurriculum(
     throw new DataError(
       `Дисциплина уже есть в плане ${item.group} на ${item.semester} семестр`,
     );
+}
+
+/** Пачка строк плана: каждая — checkCurriculum, и без повторов внутри пачки. */
+export function checkCurriculumBatch(db: Database, inputs: CurriculumInput[]) {
+  const seen = new Set<string>();
+  for (const item of inputs) {
+    checkCurriculum(db, item);
+    const key = `${item.group}|${item.subjectId}|${item.semester}`;
+    if (seen.has(key))
+      throw new DataError(
+        `Дисциплина повторяется в плане ${item.group} на ${item.semester} семестр`,
+      );
+    seen.add(key);
+    if (!db.groups.some((g) => g.id === item.group))
+      throw new DataError(`Группа ${item.group} не найдена`);
+  }
 }
 
 /** Преподавателя с парами в расписании нельзя убрать в архив (как удалить). */
@@ -1597,6 +1622,22 @@ export function createDataApi(store: DataStore): DataApi {
           ? d
           : { ...d, curriculum: [...d.curriculum, item] },
       );
+    },
+    async createCurriculumItems(inputs) {
+      checkCurriculumBatch(db(), inputs);
+      const items = inputs.map((input) => ({
+        ...input,
+        id: crypto.randomUUID(),
+      }));
+      update((d) => ({ ...d, curriculum: [...d.curriculum, ...items] }));
+      return items;
+    },
+    async deleteCurriculumItems(ids) {
+      const set = new Set(ids);
+      update((d) => ({
+        ...d,
+        curriculum: d.curriculum.filter((c) => !set.has(c.id)),
+      }));
     },
 
     async updateTeachers(ids, patch) {

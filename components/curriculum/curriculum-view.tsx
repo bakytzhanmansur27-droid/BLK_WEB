@@ -1,12 +1,13 @@
 "use client";
 
-import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { CopyPlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import {
   compareGroupCodes,
   DataError,
   HOURS_PER_CREDIT,
+  peopleLabel,
   SEMESTERS,
   shortName,
   subjectName,
@@ -15,9 +16,14 @@ import {
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { Avatar } from "@/components/ui/avatar";
-import { primaryButtonClass, selectClass } from "@/components/ui/modal";
+import {
+  primaryButtonClass,
+  secondaryButtonClass,
+  selectClass,
+} from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
+import { CopyCurriculumModal } from "./copy-curriculum-modal";
 import { CurriculumModal } from "./curriculum-modal";
 
 const PAGE_SIZE = 10;
@@ -34,8 +40,32 @@ export function CurriculumView() {
   const [semester, setSemester] = useState("all");
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [copying, setCopying] = useState(false);
 
   const closeModal = useCallback(() => setModal(null), []);
+  const closeCopy = useCallback(() => setCopying(false), []);
+
+  async function copyPlan(inputs: CurriculumInput[], source: string) {
+    let created: CurriculumItem[];
+    try {
+      created = await api.createCurriculumItems(inputs);
+    } catch (e) {
+      toastDataError(e, "План не скопирован");
+      return;
+    }
+    const groups = new Set(created.map((c) => c.group)).size;
+    toast.success(`План ${source} скопирован`, {
+      description: `Дисциплин: ${created.length} · ${peopleLabel("groups", groups)} · ведущих назначьте в плане групп`,
+      action: {
+        label: "Отменить",
+        onClick: () =>
+          api
+            .deleteCurriculumItems(created.map((c) => c.id))
+            .catch((e) => toastDataError(e, "Не удалось отменить")),
+      },
+    });
+    setCopying(false);
+  }
 
   const rows = db.curriculum
     .map((c) => ({
@@ -144,14 +174,30 @@ export function CurriculumView() {
             планах: {rows.length}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className={primaryButtonClass}
-        >
-          <Plus className="size-4" strokeWidth={2.5} />
-          Добавить дисциплину
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCopying(true)}
+            disabled={rows.length === 0}
+            title={
+              rows.length === 0
+                ? "Сначала составьте план хотя бы одной группы"
+                : "Дисциплины, часы и кредиты одной группы — в другие"
+            }
+            className={`${secondaryButtonClass} disabled:opacity-50`}
+          >
+            <CopyPlus className="size-4 text-blk-accent" />
+            Скопировать план из группы
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className={primaryButtonClass}
+          >
+            <Plus className="size-4" strokeWidth={2.5} />
+            Добавить дисциплину
+          </button>
+        </div>
       </header>
 
       {/* Filters */}
@@ -341,6 +387,15 @@ export function CurriculumView() {
           editId={modal.mode === "edit" ? modal.item.id : undefined}
           onClose={closeModal}
           onSubmit={handleSubmit}
+        />
+      )}
+
+      {copying && (
+        <CopyCurriculumModal
+          initialSource={group === "all" ? null : group}
+          initialSemester={semester === "all" ? null : Number(semester)}
+          onClose={closeCopy}
+          onSubmit={copyPlan}
         />
       )}
     </main>

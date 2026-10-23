@@ -19,6 +19,7 @@ import {
   analyticsBase,
   analyticsKpis,
   attendanceCode,
+  curriculumCopyPlan,
   NO_SPECIALTY,
   studentResults,
   studentSummaries,
@@ -1293,6 +1294,61 @@ async function main() {
       accounts.every((a) => a.confirmed),
     accounts.map((a) => `${a.email}→${a.role}/${a.linked_to}`).join(", "),
   );
+
+  // «Скопировать план из группы»: план приложения (curriculumCopyPlan) —
+  // одним insert под админом (как createCurriculumItems); повтор дисциплины
+  // — ни одной строки; преподавателю — нельзя
+  {
+    const { insert } = curriculumCopyPlan(
+      { curriculum: planRows.map(mapCurriculum) },
+      "CS-2401",
+      ["IT-2205"],
+    );
+    const values = insert
+      .map(
+        (c) =>
+          `('${c.group}', '${c.subjectId}', null, ${c.semester}, ${c.hours}, ${c.credits})`,
+      )
+      .join(", ");
+    const cols = "(group_id, subject_id, teacher_id, semester, hours, credits)";
+    const countOf = async () =>
+      (
+        await one<{ n: number }>(
+          "select count(*)::int n from public.curriculum where group_id = 'IT-2205'",
+        )
+      ).n;
+    const before = await countOf();
+    const byTeacher = await denied(
+      teacherUid,
+      `insert into public.curriculum ${cols} values ${values}`,
+    );
+    await pg.exec("begin");
+    let copied = 0;
+    let repeat = false;
+    try {
+      await asUser(
+        adminUid,
+        `insert into public.curriculum ${cols} values ${values}`,
+      );
+      copied = (await countOf()) - before;
+      // Ещё раз то же: уникальный ключ — ошибка всего insert
+      repeat = await denied(
+        adminUid,
+        `insert into public.curriculum ${cols} values ${values}`,
+      );
+    } finally {
+      await pg.exec("rollback");
+    }
+    check(
+      "копирование плана: админ — одним insert, повтор — ни одной строки, преподаватель — нельзя",
+      insert.length > 0 &&
+        copied === insert.length &&
+        repeat &&
+        byTeacher &&
+        (await countOf()) === before,
+      `${insert.length} строк, добавлено ${copied}`,
+    );
+  }
 
   // Панель «ИИ»: кто ответил — по fallback_used (ai_usage_outcome), не по
   // status: старые строки ответа запасной — status ok + fallback_used

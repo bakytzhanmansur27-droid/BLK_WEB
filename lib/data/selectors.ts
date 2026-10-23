@@ -26,6 +26,7 @@ import {
 } from "./grading";
 import type {
   AttendanceRecord,
+  CurriculumInput,
   Database,
   Group,
   Lesson,
@@ -726,6 +727,51 @@ export function groupCurriculum(db: Database, groupId: string) {
           "ru",
         ),
     );
+}
+
+export type CurriculumCopyPlan = {
+  /** Новые строки планов групп-получателей */
+  insert: CurriculumInput[];
+  /** Уже есть в плане получателя (дисциплина × семестр) — без изменений */
+  existing: number;
+};
+
+/**
+ * «Скопировать план из группы»: строки плана `source` (семестр `semester`
+ * или все — null) в планы `targets`. Ведущий преподаватель не копируется:
+ * он даёт доступ к группе (RLS teaches_group), его назначают в плане
+ * группы. Дисциплина, которая уже есть в плане получателя на этот
+ * семестр, пропускается.
+ */
+export function curriculumCopyPlan(
+  db: Pick<Database, "curriculum">,
+  source: string,
+  targets: string[],
+  semester: number | null = null,
+): CurriculumCopyPlan {
+  const from = db.curriculum.filter(
+    (c) => c.group === source && (semester === null || c.semester === semester),
+  );
+  const taken = new Set(
+    db.curriculum.map((c) => `${c.group}|${c.subjectId}|${c.semester}`),
+  );
+  const plan: CurriculumCopyPlan = { insert: [], existing: 0 };
+  for (const group of targets) {
+    if (group === source) continue;
+    for (const c of from) {
+      if (taken.has(`${group}|${c.subjectId}|${c.semester}`)) plan.existing++;
+      else
+        plan.insert.push({
+          group,
+          semester: c.semester,
+          subjectId: c.subjectId,
+          teacherId: null,
+          hours: c.hours,
+          credits: c.credits,
+        });
+    }
+  }
+  return plan;
 }
 
 /** «3 студента», «5 преподавателей», «2 группы» — для журнала и тостов. */
