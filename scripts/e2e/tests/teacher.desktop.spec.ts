@@ -34,6 +34,23 @@ test("преподаватель (десктоп): вход → журнал →
     await expect(tabs).toBeVisible();
   });
 
+  await test.step("расписание: неделя по всем группам (/teacher#schedule)", async () => {
+    await page.goto("/teacher#schedule");
+    await expect(tabs.getByRole("tab", { name: "Расписание" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const panel = page.getByRole("tabpanel", { name: "Расписание" });
+    // Сид: «Базы данных» Пн–Сб + «Алгоритмы»; число — не точное: импорт
+    // расписания в тесте админа может добавить пары
+    await expect(
+      panel.getByText(/^\d+ пар\S* в неделю · \d+ групп/),
+    ).toBeVisible();
+    const monday = panel.getByRole("region", { name: "Понедельник" });
+    await expect(monday.getByText(`Группа ${E2E.group}`).first()).toBeVisible();
+    await expect(monday.getByText("Аудитория 101").first()).toBeVisible();
+  });
+
   await test.step("журнал: статус и балл за занятие", async () => {
     await tabs.getByRole("tab", { name: "Журнал" }).click();
     const name = E2E.names.third;

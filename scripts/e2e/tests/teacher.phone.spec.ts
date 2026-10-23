@@ -17,6 +17,24 @@ test("преподаватель (телефон): вход → Сегодня �
 
   await expectBlinkInApp(page, "/m/teacher");
 
+  // «Вся неделя» на «Сегодня» → «Расписание»: свои пары на неделю (число не
+  // точное — импорт расписания в тесте админа может добавить пары)
+  await page
+    .getByRole("button", { name: "Вся неделя" })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page
+      .getByText(/^\d+ пар\S* в неделю · \d+ групп/)
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByText(`Группа ${E2E.group}`, { exact: false })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+
   await nav.getByRole("button", { name: "Журнал" }).click();
   await expect(
     page.getByText(E2E.names.third).filter({ visible: true }).first(),

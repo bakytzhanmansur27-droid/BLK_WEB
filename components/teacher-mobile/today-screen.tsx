@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRight,
   CalendarClock,
   Check,
   ChevronRight,
@@ -35,6 +36,7 @@ export function TodayScreen({
   onQr,
   onJournal,
   onReview,
+  onSchedule,
   preloadBlink,
 }: {
   now: Date | null;
@@ -43,6 +45,8 @@ export function TodayScreen({
   /** Открыть журнал на паре (если она в дне журнала) */
   onJournal: (lesson?: TodayLesson) => void;
   onReview: () => void;
+  /** «Вся неделя» — экран «Расписание» */
+  onSchedule: () => void;
   /** Код экрана Blink — заранее, пока карточка на экране */
   preloadBlink: () => Promise<unknown>;
 }) {
@@ -175,6 +179,14 @@ export function TodayScreen({
             </li>
           )}
         </ol>
+        <button
+          type="button"
+          onClick={onSchedule}
+          className="mt-1 flex w-full items-center justify-center gap-1 py-1.5 text-sm text-blk-accent"
+        >
+          Вся неделя
+          <ArrowRight className="size-3.5" />
+        </button>
       </section>
     </div>
   );

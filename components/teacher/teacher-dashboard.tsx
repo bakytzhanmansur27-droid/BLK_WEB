@@ -3,6 +3,7 @@
 import {
   BookCheck,
   CalendarClock,
+  CalendarDays,
   ChartColumn,
   Check,
   ChevronRight,
@@ -40,6 +41,7 @@ import {
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { ReportsSection } from "./reports-section";
+import { ScheduleSection } from "./schedule-section";
 import { TeacherHeader } from "./teacher-header";
 import { TestsSection } from "./tests-section";
 import { useNow } from "@/components/ui/use-now";
@@ -47,10 +49,17 @@ import { MobileVersionBanner } from "@/components/ui/mobile-banner";
 import { TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
 
 type Tab =
-  "overview" | "journal" | "gradebook" | "tests" | "assignments" | "reports";
+  | "overview"
+  | "schedule"
+  | "journal"
+  | "gradebook"
+  | "tests"
+  | "assignments"
+  | "reports";
 
 const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
+  { id: "schedule", label: "Расписание", icon: CalendarDays },
   { id: "journal", label: "Журнал", icon: NotebookPen },
   { id: "gradebook", label: "Ведомость", icon: BookCheck },
   { id: "tests", label: "Тесты", icon: ClipboardList },
@@ -366,6 +375,15 @@ export function TeacherDashboard() {
             />
           </div>
         </div>
+      </div>
+
+      <div
+        id="panel-schedule"
+        role="tabpanel"
+        aria-labelledby="tab-schedule"
+        hidden={tab !== "schedule"}
+      >
+        <ScheduleSection now={now} />
       </div>
 
       <div

@@ -28,10 +28,14 @@ import {
   useTeacherId,
 } from "@/components/teacher/data";
 
-/** Ведомость и тесты — только в полной версии: кнопки ответов — ссылки туда. */
+/**
+ * Ведомость и тесты — только в полной версии: кнопки ответов — ссылки туда.
+ * Расписание — экран мобилки (actions), ссылка — запасная.
+ */
 const FULL_VERSION = {
   gradebook: `${ROLE_HOME.teacher}#gradebook`,
   tests: `${ROLE_HOME.teacher}#tests`,
+  schedule: `${ROLE_HOME.teacher}#schedule`,
 };
 
 /**

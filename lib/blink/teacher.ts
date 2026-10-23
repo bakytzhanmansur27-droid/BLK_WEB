@@ -1,4 +1,5 @@
 import {
+  DAYS,
   findNextLesson,
   formatShortDate,
   isoDate,
@@ -86,6 +87,8 @@ const STEMS = {
     "қалып",
   ],
   qr: ["qr", "кьюар", "куар", "отмет", "белгіле"],
+  /** «Мои пары на неделе» — вся неделя, а не ближайший день */
+  week: ["недел", "апта"],
 };
 
 const OPEN_JOURNAL = { label: "Открыть журнал", target: "journal" } as const;
@@ -96,6 +99,23 @@ const UNKNOWN: BlinkAnswer = {
   suggestions: TEACHER_CHIPS,
   unknown: true,
 };
+
+/**
+ * Пары на неделе: сколько всего, у скольких групп и по дням — подробно на
+ * экране «Расписание» (кнопка; в полной версии — вкладка /teacher#schedule).
+ */
+function weekAnswer(ctx: Ctx): BlinkAnswer {
+  if (!ctx.lessons.length) return { text: "В расписании пока нет ваших пар." };
+  const groups = new Set(ctx.lessons.map((l) => l.group)).size;
+  const byDay = DAYS.flatMap((d, i) => {
+    const n = ctx.lessons.filter((l) => l.day === i).length;
+    return n ? [`${d.short} — ${n}`] : [];
+  });
+  return {
+    text: `На неделе у вас ${pairsLabel(ctx.lessons.length)} у ${groups} ${plural(groups, ["группы", "групп", "групп"])}: ${byDay.join(", ")}.`,
+    action: { label: "Открыть расписание", target: "schedule" },
+  };
+}
 
 function testsAnswer(ctx: Ctx): BlinkAnswer {
   const action = { label: "Открыть тесты", target: "tests" } as const;
@@ -234,6 +254,10 @@ export function teacherAnswer(question: string, ctx: Ctx): BlinkAnswer {
 
   const day = dayQuestion(ctx, w);
   if (day) return day;
+  // «Пары / расписание на неделе» — сводка; просто «неделя» («нагрузка на
+  // неделю») — вопрос к ИИ
+  if (has(w, STEMS.week) && has(w, COMMON_STEMS.schedule))
+    return weekAnswer(ctx);
   if (has(w, COMMON_STEMS.next) || has(w, STEMS.qr)) return nextAnswer(ctx);
   if (has(w, COMMON_STEMS.today)) return dayAnswer(ctx, 0);
   if (has(w, COMMON_STEMS.schedule) || has(w, COMMON_STEMS.where))

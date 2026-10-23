@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { SubjectResult } from "../lib/data";
+import type { LessonView, SubjectResult } from "../lib/data";
 import type {
   StudentBlinkContext,
   TeacherBlinkContext,
@@ -161,7 +161,52 @@ describe("преподаватель → local", () => {
     "Кім келмеді?",
     "Тексеретін жұмыстар",
     "Тест нәтижелері",
+    "Мои пары на неделе",
+    "Сколько у меня пар на этой неделе?",
+    "Осы аптадағы сабақтарым",
   ]);
+});
+
+describe("преподаватель: пары на неделе", () => {
+  const lesson = (id: string, day: number, group: string): LessonView => ({
+    id,
+    day,
+    slot: 0,
+    group,
+    subjectId: "phil",
+    type: "Лекция",
+    teacherId: "T-001",
+    roomId: "402",
+    subject: "Философия",
+    teacher: "Сарсенбаев Б. К.",
+    room: "402",
+  });
+  const week = {
+    ...teacher,
+    lessons: [
+      lesson("a", 0, "CS-2401"),
+      lesson("b", 0, "SE-2402"),
+      lesson("c", 4, "CS-2401"),
+    ],
+  };
+  it("сколько пар, у скольких групп и по дням + «Открыть расписание»", () => {
+    const a = localAnswer("Мои пары на неделе", week);
+    assert.equal(a.text, "На неделе у вас 3 пары у 2 групп: Пн — 2, Пт — 1.");
+    assert.deepEqual(a.action, {
+      label: "Открыть расписание",
+      target: "schedule",
+    });
+  });
+  it("день недели главнее «недели»: «в пятницу на этой неделе» — пары пятницы", () =>
+    assert.notEqual(
+      localAnswer("Пары в пятницу на этой неделе", week).text,
+      localAnswer("Мои пары на неделе", week).text,
+    ));
+  it("пар нет — так и сказано", () =>
+    assert.equal(
+      localAnswer("Мои пары на неделе", teacher).text,
+      "В расписании пока нет ваших пар.",
+    ));
 });
 
 describe("преподаватель → ai", () => {
@@ -174,6 +219,7 @@ describe("преподаватель → ai", () => {
     "Почему студенты не слушают лекции?",
     "Философияны қалай түсіндіру керек?",
     "Семинарға мысал",
+    "Как распределить нагрузку на неделю?",
   ]);
 });
 

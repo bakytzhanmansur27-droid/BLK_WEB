@@ -16,7 +16,6 @@ import {
   User,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import {
   DAYS,
   findNextLesson,
@@ -40,6 +39,7 @@ import { timeLeft } from "./pending";
 import { BlinkEntry } from "@/components/blink/blink-entry";
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useSignOut } from "@/components/ui/use-sign-out";
+import { WeekScheduleDays } from "@/components/ui/week-schedule";
 import {
   formatTimer,
   type TestSession,
@@ -357,87 +357,13 @@ function UpcomingLessons({
 }
 
 export function ScheduleScreen({ now }: { now: Date | null }) {
-  const { lessons: weekLessons } = useCurrentStudent();
-  const today = now ? weekdayIndex(now) : -1;
-  const [picked, setPicked] = useState<number | null>(null);
-  const day = picked ?? Math.max(today, 0);
-  const lessons = weekLessons
-    .filter((l) => l.day === day)
-    .sort((a, b) => a.slot - b.slot);
-
+  const { lessons } = useCurrentStudent();
   return (
-    <div className="flex flex-col gap-4">
-      <div data-no-swipe className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {DAYS.map((d, i) => {
-          const active = i === day;
-          return (
-            <button
-              key={d.full}
-              type="button"
-              onClick={() => setPicked(i)}
-              aria-pressed={active}
-              className={`relative flex min-w-14 shrink-0 flex-col items-center rounded-2xl px-3 py-2.5 ${
-                active
-                  ? "bg-blk-accent text-[#1a1014]"
-                  : "bg-blk-card text-[#c9c9cf]"
-              }`}
-            >
-              <span className="text-sm font-semibold">{d.short}</span>
-              <span
-                className={`text-sm ${active ? "text-[#1a1014]/70" : "text-blk-muted"}`}
-              >
-                {weekLessons.filter((l) => l.day === i).length} пар.
-              </span>
-              {i === today && !active && (
-                <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <h2 className="px-1 text-lg font-semibold">
-        {DAYS[day].full}
-        {day === today && (
-          <span className="ml-2 text-sm font-normal text-blk-accent">
-            сегодня
-          </span>
-        )}
-      </h2>
-
-      <div className="flex flex-col gap-2.5">
-        {lessons.map((l) => (
-          <div
-            key={l.id}
-            className="flex gap-3 rounded-2xl border border-blk-border bg-blk-card p-4"
-          >
-            <div className="w-12 shrink-0 text-center">
-              <div className="text-sm font-semibold tabular-nums">
-                {slots()[l.slot].start}
-              </div>
-              <div className="text-sm text-blk-muted tabular-nums">
-                {slots()[l.slot].end}
-              </div>
-            </div>
-            <div className="min-w-0 flex-1 border-l border-blk-border pl-3">
-              <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-                <span className={`size-1.5 rounded-full ${typeDot[l.type]}`} />
-                {l.type}
-              </div>
-              <div className="mt-0.5 text-sm font-medium">{l.subject}</div>
-              <div className="mt-1 text-sm text-blk-muted">
-                {formatRoom(l.room)} · {l.teacher}
-              </div>
-            </div>
-          </div>
-        ))}
-        {lessons.length === 0 && (
-          <p className="rounded-2xl bg-blk-card px-4 py-8 text-center text-sm text-blk-muted">
-            В этот день занятий нет
-          </p>
-        )}
-      </div>
-    </div>
+    <WeekScheduleDays
+      lessons={lessons}
+      now={now}
+      secondary={(l) => l.teacher}
+    />
   );
 }
 

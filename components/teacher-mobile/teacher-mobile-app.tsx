@@ -47,6 +47,7 @@ import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
 const loadJournal = () => import("./journal-screen");
 const loadReview = () => import("./review-screen");
 const loadProfile = () => import("./profile-screen");
+const loadSchedule = () => import("./schedule-screen");
 const loadSettings = () =>
   import("@/components/student-mobile/settings-screen");
 const loadQr = () => import("@/components/teacher/attendance-qr-screen");
@@ -55,6 +56,9 @@ const loadAnnouncement = () =>
 const JournalScreen = dynamic(() => loadJournal().then((m) => m.JournalScreen));
 const ReviewScreen = dynamic(() => loadReview().then((m) => m.ReviewScreen));
 const ProfileScreen = dynamic(() => loadProfile().then((m) => m.ProfileScreen));
+const ScheduleScreen = dynamic(() =>
+  loadSchedule().then((m) => m.ScheduleScreen),
+);
 const SettingsScreen = dynamic(() =>
   loadSettings().then((m) => m.SettingsScreen),
 );
@@ -72,12 +76,26 @@ const TeacherBlink = dynamic(() => loadBlink().then((m) => m.TeacherBlink), {
   ssr: false,
   loading: () => <BlinkSkeleton role="teacher" />,
 });
-const PRELOAD = [loadJournal, loadQr, loadReview, loadProfile, loadSettings];
+const PRELOAD = [
+  loadJournal,
+  loadQr,
+  loadReview,
+  loadProfile,
+  loadSettings,
+  loadSchedule,
+];
 
-// Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль.
+// Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль. «Расписание» — не
+// в навигации, ссылкой «Вся неделя» с «Сегодня».
 // Создание заданий, тестов и ведомость РК — только в полной версии (/teacher).
 type Screen =
-  "today" | "journal" | "review" | "profile" | "settings" | "notifications";
+  | "today"
+  | "journal"
+  | "review"
+  | "profile"
+  | "settings"
+  | "notifications"
+  | "schedule";
 
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["today", "journal", "review", "profile"];
@@ -89,12 +107,14 @@ const TITLES: Record<Screen, string> = {
   profile: "Профиль",
   settings: "Настройки",
   notifications: "Уведомления",
+  schedule: "Расписание",
 };
 
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = {
   settings: "profile",
   notifications: "today",
+  schedule: "today",
 };
 
 /** Что открывается ссылкой /m/teacher#…. */
@@ -231,6 +251,10 @@ function MobileShell() {
       closeBlink({ toTop: true });
       go("review");
     },
+    schedule: () => {
+      closeBlink({ toTop: true });
+      go("schedule");
+    },
     qr: () => {
       closeBlink();
       openQr();
@@ -304,6 +328,7 @@ function MobileShell() {
               onQr={openQr}
               onJournal={openJournal}
               onReview={() => go("review")}
+              onSchedule={() => go("schedule")}
               preloadBlink={loadBlink}
             />
           </div>
@@ -315,6 +340,9 @@ function MobileShell() {
                 onLessonChange={setPickedLessonId}
               />
             )}
+          </div>
+          <div hidden={screen !== "schedule"}>
+            {shown("schedule") && <ScheduleScreen now={now} />}
           </div>
           <div hidden={screen !== "review"}>
             {shown("review") && <ReviewScreen />}

@@ -10,7 +10,9 @@ import {
   groupRoster,
   isoDate,
   nearestDay,
+  pairsLabel,
   splitName,
+  teacherLessons,
   type Database,
   type LessonView,
   type Student,
@@ -168,6 +170,27 @@ export function useCurrentTeacher() {
   const teacher = db.teachers.find((t) => t.id === id);
   const { lastName, firstName } = splitName(teacher?.name ?? "Преподаватель");
   return { id, teacher, lastName, firstName };
+}
+
+function groupsLabel(n: number) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} группа`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} группы`;
+  return `${n} групп`;
+}
+
+/**
+ * Неделя преподавателя: все его пары (все группы и дисциплины) и сводка
+ * «12 пар в неделю · 3 группы» — вкладка «Расписание» и экран мобилки.
+ */
+export function useTeacherWeek() {
+  const lessons = teacherLessons(useDatabase(), useTeacherId());
+  const groups = new Set(lessons.map((l) => l.group)).size;
+  return {
+    lessons,
+    summary: `${pairsLabel(lessons.length)} в неделю · ${groupsLabel(groups)}`,
+  };
 }
 
 /** Группы текущего преподавателя — для тестов, заданий и отчетов. */
