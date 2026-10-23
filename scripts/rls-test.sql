@@ -1462,6 +1462,8 @@ declare
   e_ins_grade text;
   e_ins_attendance text;
   e_foreign_dept text;
+  e_foreign_spec text;
+  d2 uuid;
   e_stu2_grades text;
   e_tea2_students text;
   e_tea2_teaches text;
@@ -1541,7 +1543,8 @@ begin
     insert into public.groups (institution_id, id, course, program) values (i2, v_sgroup, 1, 'rls-test');
     insert into public.rooms (institution_id, id, name, capacity) values (i2, v_s_lesson.room_id, v_s_lesson.room_id, 30);
     insert into public.subjects (institution_id, id, name, credits) values (i2, v_s_lesson.subject_id, 'rls-test дисциплина', 5);
-    insert into public.departments (institution_id, name) values (i2, 'rls-test');
+    insert into public.departments (institution_id, name) values (i2, 'rls-test') returning id into d2;
+    insert into public.specialties (institution_id, name, department_id, level) values (i2, 'rls-test', d2, 'bachelor');
     insert into public.teachers (institution_id, id, full_name, email, department, position)
     values (i2, v_tid, 'Преподаватель Второй', tea2, 'rls-test', 'rls-test');
     insert into public.students (institution_id, id, full_name, email, group_id)
@@ -1646,6 +1649,8 @@ begin
     -- Кафедра второго учреждения (есть только там) — своему преподавателю не назначить
     e_foreign_dept := pg_temp.run(adm, format(
       'update public.teachers set department = ''rls-test'' where institution_id = %L and id = %L', v_inst, v_tid));
+    e_foreign_spec := pg_temp.run(adm, format(
+      'insert into public.specialties (name, department_id, level) values (''rls-test чужая кафедра'', %L, ''college'')', d2));
 
     -- Одинаковые коды — разные записи
     select format('%s/%s/%s',
@@ -1801,6 +1806,7 @@ begin
   perform pg_temp.check('tenants', 'преподаватель не ставит оценку в чужом учреждении', e_ins_grade like 'error:%', e_ins_grade);
   perform pg_temp.check('tenants', 'преподаватель с тем же кодом T-001 не отмечает чужую пару', e_ins_attendance like 'error:%', e_ins_attendance);
   perform pg_temp.check('tenants', 'кафедру другого учреждения преподавателю не назначить', e_foreign_dept like 'error:%', e_foreign_dept);
+  perform pg_temp.check('tenants', 'кафедру другого учреждения специальности не назначить', e_foreign_spec like 'error:%', e_foreign_spec);
   perform pg_temp.check('tenants', 'одинаковые коды группы, студента и преподавателя — разные записи', e_same_codes = '2/2/2', e_same_codes);
   perform pg_temp.check('tenants', 'студент с тем же кодом видит только свою оценку (итог — по долям своего учреждения)',
     e_stu2_grades = '1:40', e_stu2_grades);
@@ -1863,7 +1869,10 @@ $$;
 -- Кафедры (миграция 20261107120000_departments): справочник читает и меняет
 -- только админ; переименование каскадом меняет преподавателей и пишет в журнал
 -- одну строку — у кафедры; кафедру с преподавателями не удалить,
--- несуществующую не назначить, «без кафедры» — можно. Всё откатывается.
+-- несуществующую не назначить, «без кафедры» — можно.
+-- Специальности (20261107120100_specialties): читают все вошедшие, меняет
+-- админ; код и название на уровне не повторяются, срок — 6…72 мес.; кафедру
+-- со специальностями не удалить. Всё откатывается.
 -- =============================================================================
 do $$
 declare
@@ -1885,6 +1894,15 @@ declare
   r_delete text;
   r_missing text;
   r_none text;
+  v_spec uuid;
+  s_stu text;
+  s_tea_write text;
+  s_adm_write text;
+  s_dup_code text;
+  s_dup_name text;
+  s_other_level text;
+  s_bad_duration text;
+  s_dep_delete text;
 begin
   select t.id, t.institution_id into v_tid, v_inst
     from public.teachers t join auth.users u on u.id = t.profile_id
@@ -1926,6 +1944,27 @@ begin
     r_missing := pg_temp.run(adm, format(
       'update public.teachers set department = %L where id = %L', 'rls-test нет такой', v_tid));
     r_none := pg_temp.run(adm, format('update public.teachers set department = null where id = %L', v_tid));
+
+    -- Специальности
+    insert into public.specialties (institution_id, code, name, department_id, level, duration_months)
+    values (v_inst, 'RLS-01', 'rls-test специальность', v_dep, 'bachelor', 48)
+    returning id into v_spec;
+    s_stu := pg_temp.val(stu, format('select count(*) from public.specialties where id = %L', v_spec));
+    s_tea_write := pg_temp.run(tea,
+      'insert into public.specialties (name, level, duration_months) values (''rls-test чужая'', ''college'', 46)');
+    s_adm_write := pg_temp.run(adm,
+      'insert into public.specialties (name, level, duration_months) values (''rls-test колледж'', ''college'', 46)');
+    s_dup_code := pg_temp.run(adm,
+      'insert into public.specialties (code, name, level) values (''rls-01'', ''rls-test другая'', ''bachelor'')');
+    s_dup_name := pg_temp.run(adm,
+      'insert into public.specialties (name, level) values (''RLS-TEST специальность'', ''bachelor'')');
+    s_other_level := pg_temp.run(adm,
+      'insert into public.specialties (name, level) values (''rls-test специальность'', ''college'')');
+    s_bad_duration := pg_temp.run(adm,
+      'insert into public.specialties (name, level, duration_months) values (''rls-test срок'', ''college'', 100)');
+    -- Преподаватель ушёл с кафедры (r_none), но к ней привязана специальность
+    update public.teachers set department = null where institution_id = v_inst and id = v_tid;
+    s_dep_delete := pg_temp.run(adm, format('delete from public.departments where id = %L', v_dep));
     raise exception 'blk:rollback';
   exception when others then
     if sqlerrm <> 'blk:rollback' then raise; end if;
@@ -1942,6 +1981,15 @@ begin
   perform pg_temp.check('departments', 'кафедру с преподавателями не удалить', r_delete like 'error:%', r_delete);
   perform pg_temp.check('departments', 'несуществующую кафедру не назначить', r_missing like 'error:%', r_missing);
   perform pg_temp.check('departments', 'без кафедры — можно', r_none = 'ok:1', r_none);
+
+  perform pg_temp.check('specialties', 'студент видит специальности своего учреждения', s_stu = '1', s_stu);
+  perform pg_temp.check('specialties', 'преподаватель не добавляет специальность', pg_temp.denied(s_tea_write), s_tea_write);
+  perform pg_temp.check('specialties', 'админ добавляет специальность', s_adm_write = 'ok:1', s_adm_write);
+  perform pg_temp.check('specialties', 'код не повторяется (без учёта регистра)', s_dup_code like 'error:%', s_dup_code);
+  perform pg_temp.check('specialties', 'название не повторяется на том же уровне, на другом — можно',
+    s_dup_name like 'error:%' and s_other_level = 'ok:1', s_dup_name || ' · ' || s_other_level);
+  perform pg_temp.check('specialties', 'срок обучения — от 6 до 72 месяцев', s_bad_duration like 'error:%', s_bad_duration);
+  perform pg_temp.check('specialties', 'кафедру со специальностями не удалить', s_dep_delete like 'error:%', s_dep_delete);
 end;
 $$;
 

@@ -264,9 +264,10 @@ async function main() {
     diffStudents.map((s) => s.id).join(", "),
   );
   check(
-    "маппинг: преподаватели, кафедры, группы, аудитории, дисциплины совпадают",
+    "маппинг: преподаватели, кафедры, специальности, группы, аудитории, дисциплины совпадают",
     byId(mapped.teachers) === byId(app.teachers) &&
       JSON.stringify(mapped.departments) === JSON.stringify(app.departments) &&
+      JSON.stringify(mapped.specialties) === JSON.stringify(app.specialties) &&
       byId(mapped.groups) === byId(app.groups) &&
       byId(mapped.rooms) === byId(app.rooms) &&
       byId(mapped.subjects) === byId(app.subjects),
@@ -3200,10 +3201,11 @@ async function main() {
       `insert into public.institutions (id, name) values ('${SECOND}', 'Учреждение №2')`,
     );
     await copy("institution_settings");
+    await copy("departments");
+    await copy("specialties");
     await copy("groups", { curator_id: "null", headman_id: "null" });
     await copy("rooms");
     await copy("subjects");
-    await copy("departments");
     await copy("teachers");
     await copy("students");
     await pg.exec(
@@ -3274,6 +3276,7 @@ async function main() {
       return stable({
         groups: byId(db.groups),
         departments: db.departments.map((d) => d.name),
+        specialties: db.specialties.map((x) => [x.code, x.name, x.level]),
         rooms: byId(db.rooms),
         subjects: byId(db.subjects),
         teachers: byId(db.teachers.map((t) => ({ ...t, avatarPath: null }))),

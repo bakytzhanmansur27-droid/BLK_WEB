@@ -15,8 +15,8 @@ import type {
   TestResult,
 } from "./types";
 
-/** Стабильный uuid для демо-записи: вид (1–9) + номер. */
-export function demoUuid(kind: number, n: number) {
+/** Стабильный uuid для демо-записи: вид (первая hex-цифра: 1–9, a–f) + номер. */
+export function demoUuid(kind: number | string, n: number) {
   return `${kind}0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 

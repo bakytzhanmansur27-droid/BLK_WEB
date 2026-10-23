@@ -21,6 +21,8 @@ export function DepartmentsPanel() {
   // Вместе с архивными: ссылка на кафедру у них остаётся
   const teachersOf = (name: string) =>
     db.teachers.filter((t) => t.department === name).length;
+  const specialtiesOf = (id: string) =>
+    db.specialties.filter((s) => s.departmentId === id).length;
   const without = db.teachers.filter(
     (t) => !t.department && !t.archivedAt,
   ).length;
@@ -86,6 +88,7 @@ export function DepartmentsPanel() {
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-5 font-medium">Кафедра</th>
                 <th className="py-3.5 pr-4 font-medium">Преподавателей</th>
+                <th className="py-3.5 pr-4 font-medium">Специальностей</th>
                 <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
               </tr>
             </thead>
@@ -98,6 +101,9 @@ export function DepartmentsPanel() {
                   <td className="py-3 pr-4 pl-5 font-medium">{d.name}</td>
                   <td className="py-3 pr-4 text-[#e4e4e9] tabular-nums">
                     {teachersOf(d.name)}
+                  </td>
+                  <td className="py-3 pr-4 text-[#e4e4e9] tabular-nums">
+                    {specialtiesOf(d.id)}
                   </td>
                   <td className="py-3 pr-5">
                     <div className="flex justify-end gap-1">
@@ -126,7 +132,7 @@ export function DepartmentsPanel() {
               {db.departments.length === 0 && (
                 <tr>
                   <td
-                    colSpan={3}
+                    colSpan={4}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
                     Кафедр пока нет — добавьте первую

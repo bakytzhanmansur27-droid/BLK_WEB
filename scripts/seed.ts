@@ -34,6 +34,7 @@ import {
   REQUEST_STATUS_TO_DB,
   requestNumber,
   ROOM_TYPE_TO_DB,
+  specialtyToDb,
   SUBMISSION_STATUS_TO_DB,
   STUDENT_STATUS_TO_DB as STUDENT_STATUS,
   TEACHER_STATUS_TO_DB as TEACHER_STATUS,
@@ -174,6 +175,9 @@ function validate(db: Database) {
     if (c.teacherId && !has(db.teachers, c.teacherId))
       errors.push(`Учебный план ${key}: нет преподавателя ${c.teacherId}`);
   }
+  for (const s of db.specialties)
+    if (s.departmentId && !has(db.departments, s.departmentId))
+      errors.push(`Специальность «${s.name}»: нет кафедры ${s.departmentId}`);
   for (const t of db.teachers) {
     if (t.department && !db.departments.some((d) => d.name === t.department))
       errors.push(`Преподаватель ${t.id}: нет кафедры «${t.department}»`);
@@ -276,13 +280,31 @@ function generate(db: Database) {
       ["id", "name", "credits"],
       db.subjects.map((s) => [s.id, s.name, s.credits]),
     ),
-    // Кафедры — до преподавателей (teachers.department ссылается на название)
+    // Кафедры — до преподавателей (teachers.department ссылается на название),
+    // специальности — до групп
     newSchemaBlock(
-      insert(
-        "departments",
-        ["id", "name"],
-        db.departments.map((d) => [cast(d.id, "uuid"), d.name]),
-      ),
+      [
+        insert(
+          "departments",
+          ["id", "name"],
+          db.departments.map((d) => [cast(d.id, "uuid"), d.name]),
+        ),
+        insert(
+          "specialties",
+          ["id", "code", "name", "department_id", "level", "duration_months"],
+          db.specialties.map((s) => {
+            const row = specialtyToDb(s);
+            return [
+              cast(s.id, "uuid"),
+              row.code,
+              row.name,
+              row.department_id ? cast(row.department_id, "uuid") : null,
+              row.level,
+              row.duration_months,
+            ];
+          }),
+        ),
+      ].join("\n\n"),
     ),
     insert(
       "teachers",

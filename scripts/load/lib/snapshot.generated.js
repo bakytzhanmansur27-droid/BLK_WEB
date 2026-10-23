@@ -75,6 +75,15 @@ export const SNAPSHOT = [
     "adminOnly": true
   },
   {
+    "key": "specialties",
+    "table": "specialties",
+    "select": "id,code,name,department_id,level,duration_months",
+    "order": "name.asc,level.asc",
+    "limit": null,
+    "own": null,
+    "adminOnly": false
+  },
+  {
     "key": "studentPrivate",
     "table": "student_private",
     "select": "student_id,iin",

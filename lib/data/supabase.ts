@@ -27,8 +27,10 @@ import {
   checkGroupDelete,
   checkRoom,
   checkRoomDelete,
+  checkSpecialty,
   checkTeacherDepartment,
   DataError,
+  normalizeSpecialty,
   nextRoomId,
   type DataApi,
   type TestOrder,
@@ -50,7 +52,12 @@ import { BRANDING_BUCKET } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
-import type { GroupImportReport, ImportReport, InviteResult } from "./import";
+import {
+  validateSpecialties,
+  type GroupImportReport,
+  type ImportReport,
+  type InviteResult,
+} from "./import";
 import type { ScheduleImportReport } from "./schedule-import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
 import {
@@ -72,6 +79,7 @@ import {
   REQUEST_FORMAT_TO_DB,
   ROOM_TYPE_TO_DB,
   scheduleImportArgs,
+  specialtyToDb,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
   type AssignmentRow,
@@ -180,6 +188,14 @@ const TABLES: Record<
     table: "departments",
     adminOnly: true,
     order: [["name", true]],
+  },
+  // Специальности — всем вошедшим (у студента — в шапке кабинета)
+  specialties: {
+    table: "specialties",
+    order: [
+      ["name", true],
+      ["level", true],
+    ],
   },
   // ИИН и телефон — только админу (RLS); остальным приходят пустыми
   studentPrivate: {
@@ -346,6 +362,7 @@ function emptyRows(): Rows {
     students: [],
     teachers: [],
     departments: [],
+    specialties: [],
     studentPrivate: [],
     teacherPrivate: [],
     teacherSubjects: [],
@@ -1093,6 +1110,9 @@ export function createSupabaseData(
   }
 
   const EMAIL_TAKEN = { "23505": "Такой email уже используется" };
+  const SPECIALTY_TAKEN = {
+    "23505": "Такая специальность (код или название) уже есть",
+  };
   function lessonRow(input: LessonInput) {
     return {
       day: input.day,
@@ -1627,7 +1647,7 @@ export function createSupabaseData(
         client().from("departments").delete().eq("id", id).select("id"),
         {
           "23503":
-            "На кафедре есть преподаватели — сначала переведите их на другую кафедру",
+            "К кафедре привязаны преподаватели или специальности — сначала смените у них кафедру",
         },
       );
       if (!deleted?.length) throw new DataError(NOT_FOUND);
@@ -1642,6 +1662,92 @@ export function createSupabaseData(
           .insert({ id: department.id, name: department.name }),
       );
       await refresh(["departments"]);
+    },
+
+    // ---------- Специальности
+    async createSpecialty(input) {
+      const value = normalizeSpecialty(input);
+      checkSpecialty(db(), value);
+      const row = await run(
+        client()
+          .from("specialties")
+          .insert(specialtyToDb(value))
+          .select("id")
+          .single(),
+        SPECIALTY_TAKEN,
+      );
+      const id = (row as unknown as { id: string }).id;
+      await refresh(["specialties"]);
+      return db().specialties.find((s) => s.id === id) ?? { ...value, id };
+    },
+
+    async updateSpecialty(id, input) {
+      if (!db().specialties.some((s) => s.id === id))
+        throw new DataError("Специальность не найдена");
+      const value = normalizeSpecialty(input);
+      checkSpecialty(db(), value, id);
+      const updated = await run(
+        client()
+          .from("specialties")
+          .update(specialtyToDb(value))
+          .eq("id", id)
+          .select("id"),
+        SPECIALTY_TAKEN,
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["specialties"]);
+    },
+
+    async deleteSpecialty(id) {
+      const specialty = db().specialties.find((s) => s.id === id);
+      if (!specialty) throw new DataError("Специальность не найдена");
+      const deleted = await run(
+        client().from("specialties").delete().eq("id", id).select("id"),
+        {
+          "23503":
+            "К специальности привязаны группы — сначала смените у них специальность",
+        },
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      await refresh(["specialties"]);
+      return specialty;
+    },
+
+    async restoreSpecialty(specialty) {
+      await run(
+        client()
+          .from("specialties")
+          .insert({ id: specialty.id, ...specialtyToDb(specialty) }),
+      );
+      await refresh(["specialties"]);
+    },
+
+    async importSpecialties(rows) {
+      // Проверка по свежему снимку; база повторит её (check и индексы)
+      const checked = validateSpecialties(db(), rows);
+      const valid = checked.filter((r) => r.input);
+      // Один insert — все строки вместе или ни одной
+      if (valid.length)
+        await run(
+          client()
+            .from("specialties")
+            .insert(valid.map((r) => specialtyToDb(r.input!))),
+          {
+            ...SPECIALTY_TAKEN,
+            "23503": "Кафедра не найдена — обновите страницу и повторите",
+          },
+        );
+      await refresh(["specialties"]);
+      return {
+        added: valid.map((r) => ({ row: r.row, name: r.input!.name })),
+        skipped: checked
+          .filter((r) => !r.input)
+          .map((r) => ({
+            row: r.row,
+            name: r.values["Специальность"] ?? "",
+            reasons: r.errors,
+          })),
+      };
     },
 
     // ---------- Аудитории

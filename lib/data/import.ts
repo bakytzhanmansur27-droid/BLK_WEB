@@ -6,19 +6,30 @@
 import {
   COURSES,
   POSITIONS,
+  SPECIALTY_LEVELS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
+  type Specialty,
+  type SpecialtyInput,
   type StudentStatus,
   type TeacherStatus,
 } from "./types";
 import { codeError, normalizeCode, sameCode } from "./codes";
 import { findDepartment } from "./departments";
 import { findGroupByCode, groupCodeError, normalizeGroupCode } from "./groups";
+import {
+  DURATION_MAX,
+  DURATION_MIN,
+  normalizeSpecialtyText,
+  parseDuration,
+  parseLevel,
+  specialtyErrors,
+} from "./specialties";
 
 /** Импорт людей (с приглашениями). */
 export type ImportKind = "students" | "teachers";
 /** Что загружается из файла: люди, группы или расписание. */
-export type TableKind = ImportKind | "groups" | "schedule";
+export type TableKind = ImportKind | "groups" | "schedule" | "specialties";
 
 /** Колонки шаблона = колонки экспорта (лишние при импорте игнорируются). */
 export const IMPORT_COLUMNS = {
@@ -45,6 +56,7 @@ export const IMPORT_COLUMNS = {
     "В архиве с",
   ],
   groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+  specialties: ["Код", "Специальность", "Уровень", "Срок обучения", "Кафедра"],
   // Одна строка — одна пара; «Пара №» или «Начало» (время из звонков)
   schedule: [
     "Группа",
@@ -63,6 +75,7 @@ export const REQUIRED_COLUMNS: Record<TableKind, string[]> = {
   students: ["ФИО", "Email", "Группа"],
   teachers: ["ФИО", "Email", "Должность"],
   groups: ["Группа", "Курс"],
+  specialties: ["Специальность", "Уровень", "Срок обучения"],
   schedule: [
     "Группа",
     "День недели",
@@ -76,6 +89,7 @@ const KIND_GENITIVE: Record<TableKind, string> = {
   students: "студентов",
   teachers: "преподавателей",
   groups: "групп",
+  specialties: "специальностей",
   schedule: "расписания",
 };
 
@@ -93,6 +107,7 @@ export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
     "Статус",
   ],
   groups: ["Группа", "Курс", "Образовательная программа", "Куратор"],
+  specialties: ["Код", "Специальность", "Уровень", "Срок обучения", "Кафедра"],
   schedule: [
     "Группа",
     "День недели",
@@ -126,6 +141,12 @@ const ALIASES: Record<string, string> = {
   предметы: "Дисциплины",
   "код группы": "Группа",
   программа: "Образовательная программа",
+  "код специальности": "Код",
+  наименование: "Специальность",
+  "название специальности": "Специальность",
+  "уровень образования": "Уровень",
+  срок: "Срок обучения",
+  "нормативный срок": "Срок обучения",
   куратор: "Куратор",
   день: "День недели",
   пара: "Пара №",
@@ -684,6 +705,80 @@ export function validateGroups(
 export type GroupImportReport = {
   added: { row: number; id: string }[];
   skipped: { row: number; id: string; reasons: string[] }[];
+};
+
+// ─── Импорт специальностей ──────────────────────────────────────────────────
+
+/** Что нужно знать о справочниках для проверки специальностей. */
+export type SpecialtyImportContext = {
+  specialties: Pick<Specialty, "id" | "code" | "name" | "level">[];
+  departments: { id: string; name: string }[];
+};
+
+/**
+ * Строки файла специальностей: название, уровень и срок обязательны,
+ * код и кафедра — нет; код и название (на уровне) не повторяются ни в
+ * базе, ни в файле — specialtyErrors(), как check и индексы в базе.
+ */
+export function validateSpecialties(
+  ctx: SpecialtyImportContext,
+  rows: RawRow[],
+): ValidatedRow<SpecialtyInput>[] {
+  const codeSeen = firstSeen();
+  const nameSeen = firstSeen();
+  return rows.map((raw) => {
+    const v = raw.values;
+    const errors: string[] = [];
+    const code = normalizeSpecialtyText(v["Код"] ?? "");
+    const name = normalizeSpecialtyText(v["Специальность"] ?? "");
+    const levelRaw = (v["Уровень"] ?? "").trim();
+    const durationRaw = (v["Срок обучения"] ?? "").trim();
+    const departmentRaw = normalizeName(v["Кафедра"] ?? "");
+
+    const level = parseLevel(levelRaw);
+    if (!levelRaw) errors.push("Не указан уровень");
+    else if (!level)
+      errors.push(
+        `Уровень «${levelRaw}» — допустимо: ${SPECIALTY_LEVELS.join(", ")}`,
+      );
+    const duration = parseDuration(durationRaw);
+    if (duration === null) errors.push("Не указан срок обучения");
+    else if (Number.isNaN(duration))
+      errors.push(
+        `Срок «${durationRaw}» — например «4 года» или «3 г. 10 мес.» (от ${DURATION_MIN} мес. до ${DURATION_MAX / 12} лет)`,
+      );
+    const department = departmentRaw
+      ? findDepartment(ctx.departments, departmentRaw)
+      : undefined;
+    if (departmentRaw && !department)
+      errors.push(`Кафедры «${departmentRaw}» нет в справочнике`);
+
+    const input: SpecialtyInput = {
+      code,
+      name,
+      departmentId: department?.id ?? null,
+      level: level ?? "Бакалавриат",
+      durationMonths: Number.isNaN(duration) ? null : duration,
+    };
+    const fields = specialtyErrors(ctx.specialties, ctx.departments, input);
+    if (fields.name) errors.push(fields.name);
+    if (fields.code) errors.push(fields.code);
+    if (code && !fields.code) {
+      const dup = codeSeen(code, raw.row);
+      if (dup !== undefined) errors.push(`Код повторяется (строка ${dup})`);
+    }
+    if (name && !fields.name && level) {
+      const dup = nameSeen(`${level}:${name}`, raw.row);
+      if (dup !== undefined)
+        errors.push(`Специальность повторяется (строка ${dup})`);
+    }
+    return { ...raw, errors, input: errors.length ? null : input };
+  });
+}
+
+export type SpecialtyImportReport = {
+  added: { row: number; name: string }[];
+  skipped: { row: number; name: string; reasons: string[] }[];
 };
 
 // ─── Приглашения и отчёт ───────────────────────────────────────────────────

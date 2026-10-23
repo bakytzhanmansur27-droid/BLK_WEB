@@ -12,6 +12,7 @@ import {
   type InstitutionInput,
 } from "./institution";
 import { compareGroupCodes } from "./groups";
+import { compareSpecialties } from "./specialties";
 import { DATA_VERSION } from "./version";
 import {
   importActivityText,
@@ -31,6 +32,9 @@ import type {
   DeliveryStatus,
   Department,
   DocumentType,
+  Specialty,
+  SpecialtyInput,
+  SpecialtyLevel,
   Grade,
   Group,
   InboxItem,
@@ -134,6 +138,12 @@ export const ROOM_TYPE_TO_DB = {
 } as const satisfies Record<RoomType, string>;
 export const ROOM_TYPE_FROM_DB = invert(ROOM_TYPE_TO_DB);
 
+export const SPECIALTY_LEVEL_TO_DB = {
+  Колледж: "college",
+  Бакалавриат: "bachelor",
+} as const satisfies Record<SpecialtyLevel, string>;
+export const SPECIALTY_LEVEL_FROM_DB = invert(SPECIALTY_LEVEL_TO_DB);
+
 /** «R-0987» ↔ 987 (dean_requests.id — bigint identity). */
 export const requestCode = (id: number) => `R-${String(id).padStart(4, "0")}`;
 export const requestNumber = (code: string) => Number(code.replace(/\D/g, ""));
@@ -193,6 +203,14 @@ export type TeacherRow = {
 };
 export type TeacherSubjectRow = { teacher_id: string; subject_id: string };
 export type DepartmentRow = { id: string; name: string };
+export type SpecialtyRow = {
+  id: string;
+  code: string | null;
+  name: string;
+  department_id: string | null;
+  level: keyof typeof SPECIALTY_LEVEL_FROM_DB;
+  duration_months: number | null;
+};
 export type LessonRow = {
   id: string;
   day: number;
@@ -460,6 +478,7 @@ export type Rows = {
   students: StudentRow[];
   teachers: TeacherRow[];
   departments: DepartmentRow[];
+  specialties: SpecialtyRow[];
   studentPrivate: StudentPrivateRow[];
   teacherPrivate: TeacherPrivateRow[];
   teacherSubjects: TeacherSubjectRow[];
@@ -491,6 +510,7 @@ export const COLUMNS = {
   students: "id, full_name, email, group_id, status, archived_at, avatar_path",
   teachers: "id, full_name, email, department, position, status, archived_at",
   departments: "id, name",
+  specialties: "id, code, name, department_id, level, duration_months",
   studentPrivate: "student_id, iin",
   teacherPrivate: "teacher_id, phone",
   teacherSubjects: "teacher_id, subject_id",
@@ -546,6 +566,22 @@ export const mapCurriculum = (r: CurriculumRow): CurriculumItem => ({
   credits: r.credits,
 });
 export const mapSubject = (r: SubjectRow): Subject => ({ ...r });
+export const mapSpecialty = (r: SpecialtyRow): Specialty => ({
+  id: r.id,
+  code: r.code ?? "",
+  name: r.name,
+  departmentId: r.department_id,
+  level: SPECIALTY_LEVEL_FROM_DB[r.level],
+  durationMonths: r.duration_months,
+});
+/** Поля формы → колонки specialties (код "" — null: у перенесённых его нет). */
+export const specialtyToDb = (s: SpecialtyInput) => ({
+  code: s.code || null,
+  name: s.name,
+  department_id: s.departmentId,
+  level: SPECIALTY_LEVEL_TO_DB[s.level],
+  duration_months: s.durationMonths,
+});
 
 /** Курс студента берётся из группы (в таблице students его нет). */
 export function mapStudent(
@@ -874,6 +910,10 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       if (changed("id"))
         return `Группа ${str(was.id)} переименована в ${str(row.id)}`;
       return `Группа ${str(row.id)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
+    case "specialties": {
+      const code = str(row.code);
+      return `Специальность ${code ? `${code} ` : ""}«${str(row.name)}» ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
+    }
     case "departments":
       if (changed("name"))
         return `Кафедра «${str(was.name)}» переименована в «${str(row.name)}»`;
@@ -997,6 +1037,7 @@ export function mapDatabase(rows: Rows): Database {
     departments: rows.departments
       .map((r): Department => ({ id: r.id, name: r.name }))
       .sort((a, b) => byRu(a.name, b.name)),
+    specialties: rows.specialties.map(mapSpecialty).sort(compareSpecialties),
     lessons: rows.lessons.map(mapLesson),
     // Строка без единой оценки (все null) — оценок ещё нет, а не «0 баллов»
     grades: rows.grades

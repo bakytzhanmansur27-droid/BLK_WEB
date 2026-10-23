@@ -8,12 +8,14 @@ import {
   POSITIONS,
   scheduleExportRows,
   slots,
+  SPECIALTY_LEVELS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
   type Database,
   type GroupImportReport,
   type ImportKind,
   type ImportReport,
+  type SpecialtyImportReport,
 } from "@/lib/data";
 import type { Cell } from "@/lib/xlsx";
 
@@ -131,6 +133,51 @@ export function downloadGroupsTemplate(db: Database) {
         ],
       ],
     ]),
+  ]);
+}
+
+/**
+ * Шаблон импорта специальностей: Код, Специальность, Уровень, Срок
+ * обучения, Кафедра + «Справочник» — уровни, примеры срока, кафедры.
+ */
+export function downloadSpecialtiesTemplate(db: Database) {
+  downloadWorkbook("template-specialties", [
+    {
+      name: "Специальности",
+      header: [...IMPORT_COLUMNS.specialties],
+      rows: [],
+      // Код — как текст: «06130100» Excel не превратит в число без нуля
+      textColumns: [0],
+    },
+    lookupSheet([
+      ["Уровень", [...SPECIALTY_LEVELS]],
+      [
+        "Срок обучения",
+        ["4 года", "3 г. 10 мес.", "2 г. 10 мес.", "1 г. 10 мес."],
+      ],
+      ["Кафедра", db.departments.map((d) => d.name)],
+      [
+        "Подсказка",
+        [
+          "Обязательно: Специальность, Уровень, Срок обучения",
+          "Код — по классификатору (6B06102, 06130100), можно пусто",
+          "Срок — «4 года», «3 г. 10 мес.» или число лет",
+          "Кафедра — как в справочнике, можно пусто",
+          "Код и название не повторяются",
+        ],
+      ],
+    ]),
+  ]);
+}
+
+/** Ошибки импорта специальностей в .xlsx. */
+export function downloadSpecialtyErrors(report: SpecialtyImportReport) {
+  downloadWorkbook("import-errors-specialties", [
+    {
+      name: "Пропущено",
+      header: ["Строка файла", "Специальность", "Причины"],
+      rows: report.skipped.map((s) => [s.row, s.name, s.reasons.join("; ")]),
+    },
   ]);
 }
 

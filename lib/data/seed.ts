@@ -1,5 +1,6 @@
 import { addDays, isoDate, parseIsoDate } from "./calendar";
 import { compareDepartments } from "./departments";
+import { compareSpecialties } from "./specialties";
 import { seedInbox } from "./inbox";
 import { DEFAULT_INSTITUTION } from "./institution";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
@@ -19,6 +20,7 @@ import type {
   Department,
   Grade,
   Group,
+  Specialty,
   Lesson,
   LessonType,
   Notification,
@@ -116,6 +118,52 @@ const departments: Department[] = [
 ]
   .map((name, i) => ({ id: demoUuid(9, i + 1), name }))
   .sort(compareDepartments);
+
+const departmentId = (name: string) =>
+  departments.find((d) => d.name === name)!.id;
+
+/** Специальности: три — у групп (их программы), колледжная — без групп. */
+const specialties: Specialty[] = (
+  [
+    [
+      "6B06101",
+      "Информационные системы",
+      "Информационные системы",
+      "Бакалавриат",
+      48,
+    ],
+    [
+      "6B06102",
+      "Программная инженерия",
+      "Программная инженерия",
+      "Бакалавриат",
+      48,
+    ],
+    [
+      "6B06103",
+      "Информационные технологии",
+      "Компьютерная инженерия",
+      "Бакалавриат",
+      48,
+    ],
+    [
+      "06130100",
+      "Программное обеспечение",
+      "Программная инженерия",
+      "Колледж",
+      46,
+    ],
+  ] as const
+)
+  .map(([code, name, department, level, durationMonths], i) => ({
+    id: demoUuid("a", i + 1),
+    code,
+    name,
+    departmentId: departmentId(department),
+    level,
+    durationMonths,
+  }))
+  .sort(compareSpecialties);
 
 const teachersRows: Omit<Teacher, "archivedAt">[] = [
   {
@@ -735,6 +783,7 @@ export function createSeed(): Database {
     students,
     teachers,
     departments,
+    specialties,
     groups,
     rooms,
     subjects,

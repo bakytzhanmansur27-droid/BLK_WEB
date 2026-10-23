@@ -66,6 +66,22 @@ export type StudentBulkPatch = Partial<Pick<Student, "group" | "status">>;
 /** Кафедра — справочник учреждения; у преподавателя — её название. */
 export type Department = { id: string; name: string };
 
+export const SPECIALTY_LEVELS = ["Колледж", "Бакалавриат"] as const;
+export type SpecialtyLevel = (typeof SPECIALTY_LEVELS)[number];
+
+/** Специальность (образовательная программа) — справочник учреждения. */
+export type Specialty = {
+  id: string;
+  /** Код по классификатору: «6B06102», «06130100»; "" — не указан */
+  code: string;
+  name: string;
+  departmentId: string | null;
+  level: SpecialtyLevel;
+  /** Срок обучения в месяцах («3 г. 10 мес.» = 46); null — не указан */
+  durationMonths: number | null;
+};
+export type SpecialtyInput = Omit<Specialty, "id">;
+
 export const POSITIONS = [
   "Профессор",
   "Доцент",
@@ -436,6 +452,8 @@ export type Database = {
   teachers: Teacher[];
   /** По названию */
   departments: Department[];
+  /** По названию */
+  specialties: Specialty[];
   groups: Group[];
   rooms: Room[];
   subjects: Subject[];

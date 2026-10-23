@@ -1,18 +1,22 @@
 "use client";
 
-import { Building, type LucideIcon } from "lucide-react";
+import { Building, GraduationCap, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { useDatabase } from "@/lib/data/provider";
 import { DepartmentsPanel } from "./departments-panel";
+import { SpecialtiesPanel } from "./specialties-panel";
 
-type Tab = "departments";
+type Tab = "specialties" | "departments";
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
+  { id: "specialties", label: "Специальности", icon: GraduationCap },
   { id: "departments", label: "Кафедры", icon: Building },
 ];
 
-/** Раздел «Специальности»: справочники учреждения. */
+/** Раздел «Специальности»: справочники специальностей и кафедр учреждения. */
 export function SpecialtiesView() {
-  const [tab, setTab] = useState<Tab>("departments");
+  const db = useDatabase();
+  const [tab, setTab] = useState<Tab>("specialties");
 
   return (
     <main className="flex min-w-0 flex-1 flex-col px-8 py-7">
@@ -22,7 +26,8 @@ export function SpecialtiesView() {
             Специальности
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Справочники учреждения: кафедры
+            Специальностей: {db.specialties.length} · кафедр:{" "}
+            {db.departments.length}
           </p>
         </div>
         <div
@@ -52,6 +57,9 @@ export function SpecialtiesView() {
         </div>
       </header>
 
+      <div hidden={tab !== "specialties"}>
+        <SpecialtiesPanel />
+      </div>
       <div hidden={tab !== "departments"}>
         <DepartmentsPanel />
       </div>

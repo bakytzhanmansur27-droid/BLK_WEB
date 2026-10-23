@@ -52,8 +52,10 @@ import {
   groupsToCreate,
   studentImportPlan,
   validateGroups,
+  validateSpecialties,
   validateTeachers,
   type GroupImportReport,
+  type SpecialtyImportReport,
   type ImportKind,
   type ImportReport,
   type InviteResult,
@@ -89,6 +91,11 @@ import {
   departmentNameError,
   normalizeDepartmentName,
 } from "./departments";
+import {
+  compareSpecialties,
+  normalizeSpecialtyText,
+  specialtyErrors,
+} from "./specialties";
 import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";
@@ -104,6 +111,8 @@ import type {
   DeanRequest,
   DeanRequestInput,
   Department,
+  Specialty,
+  SpecialtyInput,
   Grade,
   Group,
   GroupInput,
@@ -265,6 +274,17 @@ export type DataApi = {
   updateDepartment: (id: string, name: string) => Promise<void>;
   deleteDepartment: (id: string) => Promise<Department>;
   restoreDepartment: (department: Department) => Promise<void>;
+
+  // Специальности (образовательные программы)
+  createSpecialty: (input: SpecialtyInput) => Promise<Specialty>;
+  updateSpecialty: (id: string, input: SpecialtyInput) => Promise<void>;
+  deleteSpecialty: (id: string) => Promise<Specialty>;
+  restoreSpecialty: (specialty: Specialty) => Promise<void>;
+  /**
+   * Импорт из Excel/CSV (validateSpecialties): все проверенные строки
+   * записываются вместе или ни одна (один insert).
+   */
+  importSpecialties: (rows: RawRow[]) => Promise<SpecialtyImportReport>;
 
   // Аудитории
   createRoom: (input: RoomInput) => Promise<Room>;
@@ -647,7 +667,10 @@ export function checkDepartment(db: Database, name: string, exceptId?: string) {
   if (error) throw new DataError(error);
 }
 
-/** Удалить можно только кафедру без преподавателей (и архивных: ссылка остаётся). */
+/**
+ * Удалить можно только кафедру без преподавателей (и архивных: ссылка
+ * остаётся) и без специальностей.
+ */
 export function checkDepartmentDelete(db: Database, id: string) {
   const name = db.departments.find((d) => d.id === id)?.name;
   const teachers = db.teachers.filter((t) => t.department === name).length;
@@ -655,6 +678,39 @@ export function checkDepartmentDelete(db: Database, id: string) {
     throw new DataError(
       `На кафедре «${name}» ${peopleLabel("teachers", teachers)} — сначала переведите их на другую кафедру`,
     );
+  const specialties = db.specialties.filter(
+    (s) => s.departmentId === id,
+  ).length;
+  if (specialties)
+    throw new DataError(
+      `К кафедре «${name}» привязаны специальности (${specialties}) — сначала смените у них кафедру`,
+    );
+}
+
+/** Поля специальности без лишних пробелов — как их хранит база. */
+export function normalizeSpecialty(input: SpecialtyInput): SpecialtyInput {
+  return {
+    ...input,
+    code: normalizeSpecialtyText(input.code),
+    name: normalizeSpecialtyText(input.name),
+  };
+}
+
+/** Специальность: specialtyErrors() — как check и индексы в базе. */
+export function checkSpecialty(
+  db: Database,
+  input: SpecialtyInput,
+  exceptId?: string,
+) {
+  const errors = specialtyErrors(
+    db.specialties,
+    db.departments,
+    input,
+    exceptId,
+  );
+  const first =
+    errors.name ?? errors.code ?? errors.duration ?? errors.department;
+  if (first) throw new DataError(first);
 }
 
 /** Кафедра преподавателя — из справочника или пусто (без кафедры). */
@@ -1382,6 +1438,86 @@ export function createDataApi(store: DataStore): DataApi {
               ),
             },
       );
+    },
+
+    async createSpecialty(input) {
+      const specialty: Specialty = {
+        ...normalizeSpecialty(input),
+        id: crypto.randomUUID(),
+      };
+      checkSpecialty(db(), specialty);
+      update((d) => ({
+        ...d,
+        specialties: [...d.specialties, specialty].sort(compareSpecialties),
+      }));
+      return specialty;
+    },
+    async updateSpecialty(id, input) {
+      if (!db().specialties.some((s) => s.id === id))
+        throw new DataError("Специальность не найдена");
+      const next = normalizeSpecialty(input);
+      checkSpecialty(db(), next, id);
+      update((d) => ({
+        ...d,
+        specialties: d.specialties
+          .map((s) => (s.id === id ? { ...next, id } : s))
+          .sort(compareSpecialties),
+      }));
+    },
+    async deleteSpecialty(id) {
+      const specialty = db().specialties.find((s) => s.id === id);
+      if (!specialty) throw new DataError("Специальность не найдена");
+      update((d) => ({
+        ...d,
+        specialties: d.specialties.filter((s) => s.id !== id),
+      }));
+      return specialty;
+    },
+    async restoreSpecialty(specialty) {
+      update((d) =>
+        d.specialties.some((s) => s.id === specialty.id)
+          ? d
+          : {
+              ...d,
+              specialties: [...d.specialties, specialty].sort(
+                compareSpecialties,
+              ),
+            },
+      );
+    },
+    async importSpecialties(rows) {
+      const checked = validateSpecialties(db(), rows);
+      const added = checked.flatMap((r) =>
+        r.input
+          ? [{ row: r.row, specialty: { ...r.input, id: crypto.randomUUID() } }]
+          : [],
+      );
+      update((d) =>
+        logActivity(
+          {
+            ...d,
+            specialties: [
+              ...d.specialties,
+              ...added.map((a) => a.specialty),
+            ].sort(compareSpecialties),
+          },
+          `Импорт специальностей: добавлено ${added.length}${
+            checked.length > added.length
+              ? `, пропущено ${checked.length - added.length}`
+              : ""
+          }`,
+        ),
+      );
+      return {
+        added: added.map((a) => ({ row: a.row, name: a.specialty.name })),
+        skipped: checked
+          .filter((r) => !r.input)
+          .map((r) => ({
+            row: r.row,
+            name: r.values["Специальность"] ?? "",
+            reasons: r.errors,
+          })),
+      };
     },
 
     async createRoom(input) {
