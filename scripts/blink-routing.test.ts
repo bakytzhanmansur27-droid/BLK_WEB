@@ -42,6 +42,20 @@ const student: StudentBlinkContext = {
   results: [subject("Философия", 95), subject("Базы данных", null)],
   gpa: 4,
   deadlines: [],
+  modules: [
+    {
+      id: "m1",
+      title: "Модуль 1. Введение",
+      subject: "Философия",
+      group: "CS-2401",
+      checkpoint: "РК1",
+      files: 2,
+      videos: 1,
+      assignments: 1,
+      pending: 1,
+      hidden: false,
+    },
+  ],
   test: null,
 };
 
@@ -56,6 +70,7 @@ const teacher: TeacherBlinkContext = {
     { group: "CS-2401", subject: "Философия", average: 80, students: [] },
   ],
   tests: [],
+  modules: [],
 };
 
 const route = (q: string, ctx: StudentBlinkContext | TeacherBlinkContext) =>
@@ -113,7 +128,32 @@ describe("студент → local (вопросы о своих данных)",
     "Қатысуым қандай?",
     "Тест нәтижесі",
     "Бүгін сабақ қайда?",
+    // модули курса
+    "Какие модули по философии?",
+    "Материалы по философии",
+    "Где видео лекции?",
+    "Философия бойынша модульдер",
+    "Бейне сабақтар қайда?",
   ]);
+});
+
+describe("студент: модули курса", () => {
+  it("«Модули по философии» — карточка модулей и кнопка «Открыть в Учёбе»", () => {
+    const a = localAnswer("Какие модули по философии?", student);
+    assert.equal(a.card?.kind, "modules");
+    assert.equal(a.action?.target, "study");
+    assert.match(a.text, /Философия: 1 модуль/);
+    assert.match(a.text, /Несданных заданий в них: 1/);
+  });
+  it("предмет без модулей — «модулей пока нет»", () => {
+    assert.match(
+      localAnswer("Модули по базам данных", student).text,
+      /модулей пока нет/,
+    );
+  });
+  it("объяснение темы модуля — к ИИ", () => {
+    assert.equal(route("Объясни модуль 1 по философии", student), "ai");
+  });
 });
 
 describe("студент → ai (объяснения и темы)", () => {
@@ -164,7 +204,39 @@ describe("преподаватель → local", () => {
     "Мои пары на неделе",
     "Сколько у меня пар на этой неделе?",
     "Осы аптадағы сабақтарым",
+    "Мои модули",
+    "Модули CS-2401",
   ]);
+});
+
+describe("преподаватель: модули", () => {
+  const withModules: TeacherBlinkContext = {
+    ...teacher,
+    modules: [
+      {
+        id: "m1",
+        title: "Модуль 1",
+        subject: "Философия",
+        group: "CS-2401",
+        checkpoint: null,
+        files: 1,
+        videos: 0,
+        assignments: 2,
+        pending: 3,
+        hidden: true,
+      },
+    ],
+  };
+  it("сколько модулей, скрытые, работы на проверке; кнопка — полная версия", () => {
+    const a = localAnswer("Мои модули", withModules);
+    assert.equal(a.card?.kind, "modules");
+    assert.equal(a.action?.target, "modules");
+    assert.match(a.text, /1 модуль, скрыто от студентов — 1/);
+    assert.match(a.text, /Ждут проверки: 3 работы/);
+  });
+  it("модулей нет — подсказка про вкладку «Модули»", () => {
+    assert.match(localAnswer("Мои модули", teacher).text, /вкладке «Модули»/);
+  });
 });
 
 describe("преподаватель: пары на неделе", () => {

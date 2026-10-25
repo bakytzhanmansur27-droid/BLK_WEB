@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Inbox } from "lucide-react";
+import { ExternalLink, FileText, Inbox, MessageSquareText } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -113,6 +113,18 @@ export function ReviewScreen() {
                 </span>
               </button>
             )}
+            {s.answer && (
+              <div
+                role="group"
+                aria-label={`Ответ студента: ${s.student}`}
+                className="mt-3 flex gap-2.5 rounded-xl bg-[#17171b] px-3 py-3 text-sm"
+              >
+                <MessageSquareText className="mt-0.5 size-4 shrink-0 text-blk-accent" />
+                <p className="max-h-48 min-w-0 flex-1 overflow-y-auto break-words whitespace-pre-wrap text-[#e4e4e9]">
+                  {s.answer}
+                </p>
+              </div>
+            )}
             <div className="mt-2 text-sm text-blk-muted">
               Сдано {s.submittedAt}
               {s.late && (
@@ -152,7 +164,7 @@ export function ReviewScreen() {
         href="/teacher#assignments"
         className="flex items-center justify-between rounded-2xl bg-blk-card px-4 py-3.5 text-sm"
       >
-        Создать задание — в полной версии
+        Модули и задания — в полной версии
         <ExternalLink className="size-4 text-blk-muted" />
       </Link>
 

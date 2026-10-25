@@ -21,6 +21,7 @@ import {
   upcomingAnswer,
   explains,
   GREETING_MAX_WORDS,
+  MODULE_STEMS,
   words,
   type Words,
 } from "./shared";
@@ -242,6 +243,41 @@ function performanceAnswer(ctx: Ctx, w: Words): BlinkAnswer {
   };
 }
 
+/**
+ * Свои модули: сколько, скрытые, работы на проверке; группа или дисциплина
+ * в вопросе сужают список. Ведутся в полной версии (/teacher#assignments).
+ */
+function modulesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
+  const action = {
+    label: "Модули — в полной версии",
+    target: "modules",
+  } as const;
+  const byGroup = ctx.modules.filter((m) => mentionsGroup(w, m.group));
+  const base = byGroup.length ? byGroup : ctx.modules;
+  const bySubject = base.filter((m) => mentions(w, m.subject));
+  const list = bySubject.length ? bySubject : base;
+  if (!list.length)
+    return {
+      text: "Модулей пока нет — их создают во вкладке «Модули» полной версии.",
+      action,
+    };
+  const n = list.length;
+  const hidden = list.filter((m) => m.hidden).length;
+  const pending = list.reduce((a, m) => a + m.pending, 0);
+  const parts = [
+    `У вас ${n} ${plural(n, ["модуль", "модуля", "модулей"])}${hidden ? `, скрыто от студентов — ${hidden}` : ""}.`,
+  ];
+  if (pending)
+    parts.push(
+      `Ждут проверки: ${pending} ${plural(pending, ["работа", "работы", "работ"])}.`,
+    );
+  return {
+    text: parts.join(" "),
+    card: { kind: "modules", items: list.slice(0, 6), who: "teacher" },
+    action,
+  };
+}
+
 export function teacherAnswer(question: string, ctx: Ctx): BlinkAnswer {
   const w = words(question);
 
@@ -249,6 +285,7 @@ export function teacherAnswer(question: string, ctx: Ctx): BlinkAnswer {
   if (explains(w)) return UNKNOWN;
   if (has(w, STEMS.absent) || notCame(w)) return absentAnswer(ctx);
   if (has(w, COMMON_STEMS.tests)) return testsAnswer(ctx);
+  if (has(w, MODULE_STEMS)) return modulesAnswer(ctx, w);
   if (has(w, STEMS.review)) return reviewAnswer(ctx, w);
   if (has(w, STEMS.performance)) return performanceAnswer(ctx, w);
 

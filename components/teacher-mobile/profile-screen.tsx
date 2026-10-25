@@ -5,7 +5,7 @@ import {
   ChevronRight,
   ClipboardList,
   ExternalLink,
-  FolderOpen,
+  Layers,
   LogOut,
   Monitor,
   Settings,
@@ -21,7 +21,7 @@ import { ROLE_HOME } from "@/lib/supabase/home";
 /** Что есть только в полной версии — ссылки на вкладки (/teacher#…). */
 const FULL_ONLY: { tab: string; label: string; icon: LucideIcon }[] = [
   { tab: "gradebook", label: "Ведомость РК и экзамен", icon: BookCheck },
-  { tab: "assignments", label: "Задания и материалы", icon: FolderOpen },
+  { tab: "assignments", label: "Модули: задания, файлы, видео", icon: Layers },
   { tab: "tests", label: "Тесты", icon: ClipboardList },
 ];
 

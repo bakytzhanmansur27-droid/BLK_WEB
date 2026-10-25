@@ -4,7 +4,9 @@ import {
   ArrowRight,
   CalendarClock,
   Clock,
+  EyeOff,
   History,
+  Layers,
   MapPin,
   Mic,
   SendHorizontal,
@@ -23,6 +25,7 @@ import {
   type FormEvent,
 } from "react";
 import { formatRoom, slots } from "@/lib/data";
+import { plural } from "@/lib/blink/shared";
 import {
   aiHistory,
   answer,
@@ -718,6 +721,61 @@ function ReplyCard({ card }: { card: BlinkCard }) {
           );
         })}
       </div>
+    );
+
+  if (card.kind === "modules")
+    return (
+      <ul className="flex flex-col gap-2">
+        {card.items.map((m) => {
+          const parts = [
+            m.assignments &&
+              `${m.assignments} ${plural(m.assignments, ["задание", "задания", "заданий"])}`,
+            m.files &&
+              `${m.files} ${plural(m.files, ["файл", "файла", "файлов"])}`,
+            m.videos && `${m.videos} видео`,
+          ].filter(Boolean);
+          return (
+            <li
+              key={m.id}
+              className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card px-3.5 py-3"
+            >
+              <Layers className="size-5 shrink-0 text-blk-accent" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-medium">
+                    {m.title}
+                  </span>
+                  {m.checkpoint && (
+                    <span className="shrink-0 rounded-full bg-blk-accent/15 px-1.5 text-sm text-blk-accent">
+                      {m.checkpoint}
+                    </span>
+                  )}
+                  {m.hidden && (
+                    <EyeOff
+                      aria-label="Скрыт от студентов"
+                      className="size-3.5 shrink-0 text-blk-muted"
+                    />
+                  )}
+                </div>
+                <div className="truncate text-sm text-blk-muted">
+                  {card.who === "teacher" ? `${m.group} · ` : ""}
+                  {m.subject}
+                  {parts.length ? ` · ${parts.join(", ")}` : " · пусто"}
+                </div>
+              </div>
+              {m.pending > 0 && (
+                <span
+                  className={`shrink-0 text-sm ${card.who === "teacher" ? "text-amber-300" : "text-blk-accent"}`}
+                >
+                  {card.who === "teacher"
+                    ? `${m.pending} на проверке`
+                    : `не сдано ${m.pending}`}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     );
 
   // «Я опаздываю»: идущая (или ближайшая сегодня) пара

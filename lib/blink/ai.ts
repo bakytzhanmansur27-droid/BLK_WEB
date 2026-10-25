@@ -122,8 +122,11 @@ export function shownCards(
     case "deadlines":
       lines = card.items.map(
         (d) =>
-          `Задание «${d.title}» — ${d.subject}${d.overdue ? " (просрочено)" : ""}`,
+          `Задание «${d.title}»${d.module ? ` (модуль «${d.module}»)` : ""} — ${d.subject}${d.overdue ? " (просрочено)" : ""}`,
       );
+      break;
+    case "modules":
+      lines = card.items.map((m) => `Модуль «${m.title}» — ${m.subject}`);
       break;
     case "lessons":
       lines = card.lessons.map((l) => `Пара: ${l.subject}`);

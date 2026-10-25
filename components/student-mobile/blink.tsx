@@ -10,6 +10,7 @@ import {
 import {
   activeTest,
   isOverdue,
+  studentCourse,
   useCurrentStudent,
 } from "@/components/student/data";
 import { useAssignments } from "@/components/student/use-solution-upload";
@@ -73,6 +74,23 @@ function useStudentBlinkContext() {
   const { assignments } = useAssignments();
   const { profile } = useMyProfile();
   const name = profile?.nickname ?? student.name.split(" ")[0];
+  // Нескрытые модули своей группы — как экран «Учёба»
+  const course = studentCourse(db, student.id, assignments);
+  const modules = course.flatMap((s) =>
+    s.modules.map(({ module: m, files, videos, assignments: tasks }) => ({
+      id: m.id,
+      title: m.title,
+      subject: s.subject,
+      group: m.group,
+      checkpoint: m.checkpoint,
+      files: files.length,
+      videos: videos.length,
+      assignments: tasks.length,
+      pending: tasks.filter((a) => a.status === "Не сдано").length,
+      hidden: false,
+    })),
+  );
+  const moduleTitle = new Map(modules.map((m) => [m.id, m.title]));
 
   return (now: Date): BlinkContext => {
     const test = activeTest(db, student.id, now);
@@ -95,9 +113,11 @@ function useStudentBlinkContext() {
         subject: a.subject,
         deadlineAt: a.deadlineAt,
         deadline: a.deadline,
+        module: moduleTitle.get(a.moduleId),
         overdue: isOverdue(a, now),
         left: timeLeft(a.deadlineAt, now),
       })),
+      modules,
       test: test && {
         title: test.title,
         subject: test.subject,

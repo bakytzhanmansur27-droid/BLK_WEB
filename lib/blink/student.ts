@@ -27,6 +27,7 @@ import {
   asksForHelp,
   explains,
   GREETING_MAX_WORDS,
+  MODULE_STEMS,
   words,
   type Words,
 } from "./shared";
@@ -238,11 +239,43 @@ function deadlinesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
     `Ждут сдачи: ${list.length} ${plural(list.length, ["задание", "задания", "заданий"])}.`,
   ];
   if (overdue) parts.push(`Просрочено: ${overdue}.`);
-  if (first) parts.push(`Ближайший срок — «${first.title}», ${first.left}.`);
+  if (first)
+    parts.push(
+      `Ближайший срок — «${first.title}»${first.module ? ` (${first.module})` : ""}, ${first.left}.`,
+    );
   return {
     text: parts.join(" "),
     card: { kind: "deadlines", items: list.slice(0, 5) },
     action: { label: "Открыть в Учёбе", target: "study" },
+  };
+}
+
+/** Модули предметов: что внутри и сколько не сдано (только нескрытые). */
+function modulesAnswer(ctx: Ctx, w: Words): BlinkAnswer {
+  const subjects = mentionedSubjects(w, ctx.results).map((r) => r.subject);
+  const list = subjects.length
+    ? ctx.modules.filter((m) => subjects.includes(m.subject))
+    : ctx.modules;
+  const study = { label: "Открыть в Учёбе", target: "study" } as const;
+  if (!list.length)
+    return {
+      text: subjects.length
+        ? `По предмету «${subjects[0]}» модулей пока нет.`
+        : "Преподаватели ещё не добавили модули.",
+      action: study,
+    };
+  const count = `${list.length} ${plural(list.length, ["модуль", "модуля", "модулей"])}`;
+  const pending = list.reduce((n, m) => n + m.pending, 0);
+  const parts = [
+    subjects.length === 1
+      ? `${subjects[0]}: ${count}.`
+      : `${count} по ${new Set(list.map((m) => m.subject)).size} ${plural(new Set(list.map((m) => m.subject)).size, ["предмету", "предметам", "предметам"])}.`,
+  ];
+  if (pending) parts.push(`Несданных заданий в них: ${pending}.`);
+  return {
+    text: parts.join(" "),
+    card: { kind: "modules", items: list.slice(0, 6), who: "student" },
+    action: study,
   };
 }
 
@@ -267,6 +300,7 @@ export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   if (has(w, STEMS.grades) || exact(w, EXACT.grades))
     return gradesAnswer(ctx, w);
   if (has(w, ATTENDANCE)) return attendanceAnswer(ctx, w);
+  if (has(w, MODULE_STEMS)) return modulesAnswer(ctx, w);
 
   const day = dayQuestion(ctx, w);
   if (day) return day;

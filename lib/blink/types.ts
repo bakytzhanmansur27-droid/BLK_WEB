@@ -27,6 +27,8 @@ export type StudentBlinkContext = BaseContext & {
   gpa: number | null;
   /** Несданные задания: просроченные первыми, затем по сроку (pendingByUrgency) */
   deadlines: BlinkDeadline[];
+  /** Нескрытые модули своей группы (studentCourse) */
+  modules: BlinkModule[];
   /** Тест с карточки на Главной (activeTest); null — нет */
   test: BlinkStudentTest | null;
 };
@@ -41,6 +43,25 @@ export type TeacherBlinkContext = BaseContext & {
   groups: BlinkGroupStats[];
   /** Свои активные тесты */
   tests: BlinkTeacherTest[];
+  /** Свои модули по группам и дисциплинам */
+  modules: BlinkModule[];
+};
+
+/** Модуль курса: что внутри — только названия и количества. */
+export type BlinkModule = {
+  id: string;
+  title: string;
+  subject: string;
+  /** Группа (у преподавателя) */
+  group: string;
+  checkpoint: "РК1" | "РК2" | null;
+  files: number;
+  videos: number;
+  assignments: number;
+  /** Студенту — несданные задания; преподавателю — работы на проверке */
+  pending: number;
+  /** Скрыт от студентов (видит только преподаватель) */
+  hidden: boolean;
 };
 
 export type BlinkStudentTest = {
@@ -75,6 +96,8 @@ export type BlinkDeadline = {
   deadlineAt: string;
   /** «27 сент., 23:59» */
   deadline: string;
+  /** Модуль задания */
+  module?: string;
   overdue: boolean;
   /** «осталось 2 дн.» / «просрочено на 3 ч» */
   left: string;
@@ -123,7 +146,8 @@ export type BlinkTarget =
   | "journal"
   | "review"
   | "gradebook"
-  | "tests";
+  | "tests"
+  | "modules";
 
 /** Визуальный блок ответа — экран рисует его карточками. */
 export type BlinkCard =
@@ -146,6 +170,12 @@ export type BlinkCard =
     }
   | { kind: "absent"; title: string; students: BlinkPerson[] }
   | { kind: "submissions"; items: BlinkSubmission[] }
+  | {
+      kind: "modules";
+      items: BlinkModule[];
+      /** Что в правой колонке: «не сдано» студенту, «на проверке» и группа — преподавателю */
+      who: "student" | "teacher";
+    }
   | { kind: "groups"; items: BlinkGroupStats[]; behindBelow: number };
 
 export type BlinkLesson = LessonView & { live?: boolean };

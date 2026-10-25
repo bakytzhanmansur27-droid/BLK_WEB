@@ -17,12 +17,7 @@ import {
   checkOutput,
   cutToSentence,
 } from "../lib/ai/blink-rules";
-import {
-  answer,
-  aiHistory,
-  shownCards,
-  type BlinkContext,
-} from "../lib/blink";
+import { answer, aiHistory, shownCards, type BlinkContext } from "../lib/blink";
 import { localAnswer } from "../lib/blink/local";
 import {
   BLINK_MAX_HISTORY,
@@ -229,6 +224,7 @@ describe("A4. В Gemini — минимум данных", () => {
           subject: "Алгоритмы",
           deadlineAt: "2026-10-08T23:59:00+05:00",
           deadline: "8 окт., 23:59",
+          module: "Модуль 3. Графы",
           overdue: false,
           left: "осталось 1 дн.",
         },
@@ -242,6 +238,7 @@ describe("A4. В Gemini — минимум данных", () => {
           left: "просрочено на 2 дн.",
         },
       ],
+      modules: [],
       test: null,
     };
     const shownLocal = await answer("Мои дедлайны", ctx);
@@ -250,7 +247,7 @@ describe("A4. В Gemini — минимум данных", () => {
       { question: "Мои дедлайны", answer: shownLocal },
     ]);
     assert.deepEqual(shown, [
-      "Задание «Лабораторная 3: графы» — Алгоритмы",
+      "Задание «Лабораторная 3: графы» (модуль «Модуль 3. Графы») — Алгоритмы",
       "Задание «Эссе» — Философия (просрочено)",
     ]);
     // Вопрос уходит в ИИ (подготовка), а не в локальный ответ
@@ -265,11 +262,45 @@ describe("A4. В Gemini — минимум данных", () => {
     assert.equal(r.status, 200);
     const last = geminiBody().contents.at(-1)!.parts[0].text;
     assert.match(last, /На экране только что показано/);
-    assert.ok(last.includes("— Задание «Лабораторная 3: графы» — Алгоритмы"));
+    assert.ok(
+      last.includes(
+        "— Задание «Лабораторная 3: графы» (модуль «Модуль 3. Графы») — Алгоритмы",
+      ),
+    );
     assert.ok(last.includes("— Задание «Эссе» — Философия (просрочено)"));
     const raw = h.geminiCalls()[0].body;
     for (const secret of ["a-41d2", "a-77e0", "8 окт.", "Данияр", STUDENT.uid])
       assert.ok(!raw.includes(secret), `в модель ушло: ${secret}`);
+  });
+
+  it("карточка модулей — названия модулей и дисциплин, без счётчиков и id", () => {
+    const shown = shownCards([
+      {
+        question: "Какие модули?",
+        answer: {
+          text: "…",
+          card: {
+            kind: "modules",
+            who: "student",
+            items: [
+              {
+                id: "m-91f0",
+                title: "Модуль 2. Деревья поиска",
+                subject: "Алгоритмы",
+                group: "CS-2401",
+                checkpoint: "РК2",
+                files: 3,
+                videos: 1,
+                assignments: 2,
+                pending: 1,
+                hidden: false,
+              },
+            ],
+          },
+        },
+      },
+    ]);
+    assert.deepEqual(shown, ["Модуль «Модуль 2. Деревья поиска» — Алгоритмы"]);
   });
 
   it("карточки без ФИО и оценок: отсутствующие не уходят, оценки — только названия", () => {

@@ -39,6 +39,9 @@ export const exact = (w: Words, list: string[]) =>
   w.some((t) => list.includes(t));
 
 /** Основы, общие для обеих ролей. */
+/** Модули курса: «модули», «материалы», «видео», «файлы» (рус/каз). */
+export const MODULE_STEMS = ["модул", "материал", "видео", "файл", "бейне"];
+
 export const COMMON_STEMS = {
   next: ["следующ", "ближайш", "келесі", "дальше", "сейчас", "қазір"],
   schedule: [

@@ -3,10 +3,12 @@
 import { useMemo } from "react";
 import {
   compareGroupCodes,
+  compareModules,
   currentAverage,
   groupRoster,
   studentName,
   studentResults,
+  subjectName,
   teacherLessons,
   type Database,
 } from "@/lib/data";
@@ -15,6 +17,7 @@ import { ROLE_HOME } from "@/lib/supabase/home";
 import type {
   BlinkContext,
   BlinkGroupStats,
+  BlinkModule,
   BlinkTeacherTest,
 } from "@/lib/blink";
 import {
@@ -36,6 +39,7 @@ const FULL_VERSION = {
   gradebook: `${ROLE_HOME.teacher}#gradebook`,
   tests: `${ROLE_HOME.teacher}#tests`,
   schedule: `${ROLE_HOME.teacher}#schedule`,
+  modules: `${ROLE_HOME.teacher}#assignments`,
 };
 
 /**
@@ -109,6 +113,39 @@ function activeTests(db: Database, teacherId: string): BlinkTeacherTest[] {
     }));
 }
 
+/** Свои модули: что внутри, скрыт ли, сколько работ ждут проверки. */
+function teacherModules(db: Database, teacherId: string): BlinkModule[] {
+  return db.modules
+    .filter((m) => m.teacherId === teacherId)
+    .sort(
+      (a, b) =>
+        compareGroupCodes(a.group, b.group) ||
+        a.subjectId.localeCompare(b.subjectId) ||
+        compareModules(a, b),
+    )
+    .map((m) => {
+      const tasks = db.assignments.filter((a) => a.moduleId === m.id);
+      return {
+        id: m.id,
+        title: m.title,
+        subject: subjectName(db, m.subjectId),
+        group: m.group,
+        checkpoint: m.checkpoint,
+        files: db.materials.filter(
+          (f) => f.moduleId === m.id && !f.assignmentId,
+        ).length,
+        videos: db.moduleVideos.filter((v) => v.moduleId === m.id).length,
+        assignments: tasks.length,
+        pending: db.submissions.filter(
+          (s) =>
+            s.status === "На проверке" &&
+            tasks.some((a) => a.id === s.assignmentId),
+        ).length,
+        hidden: m.hidden,
+      };
+    });
+}
+
 /**
  * Снимок данных преподавателя для Blink — только свои пары, свои задания и
  * группы, которые он ведёт (как в кабинете; в Supabase — ещё и RLS).
@@ -119,6 +156,7 @@ function useTeacherBlinkContext() {
   const { firstName, lastName } = useCurrentTeacher();
   const groups = useMemo(() => groupStats(db, teacherId), [db, teacherId]);
   const tests = activeTests(db, teacherId);
+  const modules = teacherModules(db, teacherId);
   const lessons = teacherLessons(db, teacherId);
   const toReview = submissionViews(db, teacherId)
     .filter((s) => s.status === "На проверке")
@@ -151,6 +189,7 @@ function useTeacherBlinkContext() {
       },
       groups,
       tests,
+      modules,
     };
   };
 }
