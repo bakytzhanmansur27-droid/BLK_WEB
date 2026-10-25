@@ -53,7 +53,7 @@ export function StudentHeader({
   const closeId = useCallback(() => setIdOpen(false), []);
 
   return (
-    <header className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+    <header className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
       <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-5">
         <BlkLogo className="pr-2 text-3xl max-sm:hidden" />
         <Avatar seed={student.id} name={student.name} />
