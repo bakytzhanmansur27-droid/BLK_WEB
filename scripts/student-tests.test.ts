@@ -2,15 +2,23 @@
  * «Пройденные тесты» студента (studentTestResults в components/student/data.ts):
  * только свои результаты, группы по дисциплинам, свежие сверху, тесты прежней
  * группы — без дисциплины и названия, ключи — только у завершённых. Один
- * тест для разбора — passedTest.
+ * тест для разбора — passedTest; фильтр по дисциплине — filterPassedTests,
+ * пометка «ключи после завершения» — keysPending.
  *
  *   npm test
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ALL_SUBJECTS,
+  filterPassedTests,
+  KEYS_PENDING,
+  keysPending,
+  OTHER_GROUP_FILTER,
   OTHER_GROUP_TEST,
+  OTHER_GROUP_TESTS,
   passedTest,
+  passedTestGroupLabel,
   studentTestResults,
 } from "../components/student/data";
 import type { Database, Test, TestResult } from "../lib/data";
@@ -141,6 +149,59 @@ describe("пройденные тесты студента", () => {
     // Тест сдал только одногруппник — студенту его результата нет
     assert.equal(passedTest(db, STUDENT, "none"), null);
     assert.equal(passedTest(db, STUDENT, "missing"), null);
+  });
+
+  it("фильтр по дисциплине: одна дисциплина, прежняя группа, все", () => {
+    const { db, a, b } = fixture();
+    const groups = studentTestResults(db, STUDENT);
+
+    const onlyB = filterPassedTests(groups, b.id);
+    assert.equal(onlyB.filter, b.id);
+    assert.deepEqual(
+      onlyB.groups.flatMap((g) => g.tests.map((t) => t.testId)),
+      ["b1"],
+    );
+
+    const old = filterPassedTests(groups, OTHER_GROUP_FILTER);
+    assert.deepEqual(
+      old.groups.map((g) => [g.subjectId, passedTestGroupLabel(g)]),
+      [[null, OTHER_GROUP_TESTS]],
+    );
+
+    const all = filterPassedTests(groups, ALL_SUBJECTS);
+    assert.equal(all.filter, ALL_SUBJECTS);
+    assert.deepEqual(
+      all.groups.map((g) => g.subjectId),
+      [a.id, b.id, null],
+    );
+  });
+
+  it("фильтр, которого больше нет в списке, — как «Все дисциплины»", () => {
+    const { db, a } = fixture();
+    // У студента остались только тесты прежней группы — дисциплины a в списке нет
+    db.testResults = db.testResults.filter(
+      (r) => r.studentId !== STUDENT || r.testId === "old",
+    );
+    const res = filterPassedTests(studentTestResults(db, STUDENT), a.id);
+    assert.equal(res.filter, ALL_SUBJECTS);
+    assert.equal(res.groups.length, 1);
+  });
+
+  it("пометка «ключи после завершения» — у незавершённых и тестов прежней группы", () => {
+    const { db } = fixture();
+    const marks = Object.fromEntries(
+      studentTestResults(db, STUDENT)
+        .flatMap((g) => g.tests)
+        .map((t) => [t.testId, keysPending(t)]),
+    );
+    assert.deepEqual(marks, {
+      a1: false,
+      a2: true,
+      b1: false,
+      old: true,
+      gone: true,
+    });
+    assert.equal(KEYS_PENDING, "ключи после завершения");
   });
 
   it("нет сданных тестов — пустой список", () => {

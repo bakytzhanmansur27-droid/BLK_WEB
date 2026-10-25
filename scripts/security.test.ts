@@ -791,10 +791,48 @@ describe("XSS: пользовательский текст — только те
       goTo: () => {},
       finish: () => {},
     };
+    // Вкладка читает снимок («Пройденные тесты») — нужен провайдер данных
+    const { LocalDataProvider } = await import("../lib/data/local-provider");
     const html = renderToStaticMarkup(
-      createElement(TestingTab, { session } as never),
+      createElement(
+        LocalDataProvider,
+        null,
+        createElement(TestingTab, { session } as never),
+      ),
     );
     assertInert(html);
+  });
+
+  it("пройденные тесты: название и дисциплина — в списке и в фильтре (PassedTests)", async () => {
+    const { PassedTests } = await import("../components/student/passed-tests");
+    const test = {
+      testId: "t1",
+      title: payload,
+      subjectId: "s1",
+      subject: payload,
+      teacher: payload,
+      submittedAt: "2026-10-01T09:00:00+05:00",
+      date: "1 окт.",
+      score: 80,
+      correct: 4,
+      total: 5,
+      timedOut: false,
+      finished: false,
+    };
+    const html = renderToStaticMarkup(
+      createElement(PassedTests, {
+        groups: [{ subjectId: "s1", subject: payload, tests: [test] }],
+        filter: "",
+        onFilter: () => {},
+        onOpen: () => {},
+        scrollOnMount: false,
+      }),
+    );
+    assertInert(html);
+    assert.ok(
+      (html.match(/&lt;script&gt;/g) ?? []).length >= 3,
+      "не все поля отрендерены",
+    );
   });
 
   it("печатный отчёт (exportPdf): данные экранированы и в тексте, и в атрибутах", async () => {

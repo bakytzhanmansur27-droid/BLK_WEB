@@ -527,6 +527,38 @@ export function studentTestResults(
   ];
 }
 
+/** Пометка у сданного теста, пока ключи закрыты (тест не завершён или статус неизвестен). */
+export const KEYS_PENDING = "ключи после завершения";
+
+export function keysPending(test: PassedTest) {
+  return test.finished !== true;
+}
+
+/** Фильтр «Пройденных тестов»: "" — все, иначе id дисциплины или `OTHER_GROUP_FILTER`. */
+export const ALL_SUBJECTS = "";
+export const OTHER_GROUP_FILTER = "other-group";
+/** Заголовок группы и пункт фильтра для тестов прежней группы. */
+export const OTHER_GROUP_TESTS = "Тесты прежней группы";
+
+export function passedTestGroupKey(group: PassedTestGroup) {
+  return group.subjectId ?? OTHER_GROUP_FILTER;
+}
+
+export function passedTestGroupLabel(group: PassedTestGroup) {
+  return group.subjectId ? group.subject : OTHER_GROUP_TESTS;
+}
+
+/**
+ * Группы по фильтру. Фильтр, которого больше нет в списке (тесты удалили,
+ * студента перевели), — как «Все дисциплины»: `filter` — действующий.
+ */
+export function filterPassedTests(groups: PassedTestGroup[], filter: string) {
+  const picked = groups.filter((g) => passedTestGroupKey(g) === filter);
+  return picked.length
+    ? { filter, groups: picked }
+    : { filter: ALL_SUBJECTS, groups };
+}
+
 // ─── Деканат ───────────────────────────────────────────────────────────────
 
 /** Заявка в таблице: язык и дата — уже в виде для показа. */

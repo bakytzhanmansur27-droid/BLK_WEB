@@ -3,21 +3,24 @@
 import {
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
-  CircleX,
   Flag,
   ListChecks,
   Play,
   Timer,
-  TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
 import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
-import type { ActiveTest } from "./data";
-import { correctText, isRight, useTestReview } from "./use-test-review";
+import { useDatabase } from "@/lib/data/provider";
+import {
+  ALL_SUBJECTS,
+  studentTestResults,
+  useStudentId,
+  type ActiveTest,
+} from "./data";
+import { PassedTestReview, PassedTests, TestResults } from "./passed-tests";
 import { formatTimer, type TestSession } from "./use-test-session";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
@@ -70,93 +73,6 @@ function Intro({
   );
 }
 
-/** Разбор сданного теста по id (`useTestReview`); без своего результата — ничего. */
-function Results({ testId }: { testId: string }) {
-  const r = useTestReview(testId);
-  if (!r) return null;
-  return (
-    <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <section className="self-start rounded-2xl border border-blk-border bg-blk-card p-6 text-center">
-        <div className="text-sm text-blk-muted">Ваш результат</div>
-        <div className="mt-2 text-6xl font-bold tracking-tight tabular-nums">
-          {r.score}
-        </div>
-        <div className="text-sm text-blk-muted">из 100 баллов</div>
-        <div className="mt-4 text-sm">
-          Верно {r.correct} из {r.total}
-        </div>
-        {r.timedOut && (
-          <div className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-amber-400/10 px-3 py-2 text-xs text-amber-300">
-            <TriangleAlert className="size-3.5" />
-            Завершен по истечении времени
-          </div>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-blk-border bg-blk-card">
-        <h2 className="border-b border-blk-border px-6 py-4 text-lg font-medium">
-          Разбор ответов
-        </h2>
-        {r.locked && (
-          <p className="px-6 pt-4 text-sm text-blk-muted">
-            Правильные ответы откроются, когда преподаватель завершит тест
-          </p>
-        )}
-        <ol className="flex flex-col gap-3 p-4">
-          {r.questions.map((q, i) => {
-            const chosen = r.answers[q.id];
-            // null — разбор ещё загружается
-            const ok = isRight(r, q);
-            return (
-              <li
-                key={q.id}
-                className="rounded-xl border border-blk-border bg-[#17171b] p-4"
-              >
-                <div className="flex items-start gap-2">
-                  {ok === null ? (
-                    <span className="mt-0.5 size-4 shrink-0" />
-                  ) : ok ? (
-                    <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-300" />
-                  ) : (
-                    <CircleX className="mt-0.5 size-4 shrink-0 text-[#ff8fae]" />
-                  )}
-                  <span className="text-sm font-medium">
-                    {i + 1}. {q.text}
-                  </span>
-                </div>
-                <div className="mt-2 pl-6 text-xs">
-                  <div className="text-blk-muted">
-                    Ваш ответ:{" "}
-                    <span
-                      className={
-                        ok === null
-                          ? "text-[#e4e4e9]"
-                          : ok
-                            ? "text-emerald-300"
-                            : "text-[#ff8fae]"
-                      }
-                    >
-                      {chosen === undefined ? "нет ответа" : q.options[chosen]}
-                    </span>
-                  </div>
-                  {ok === false && (
-                    <div className="mt-0.5 text-blk-muted">
-                      Правильно:{" "}
-                      <span className="text-emerald-300">
-                        {correctText(r, q)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-    </div>
-  );
-}
-
 function NoTest() {
   return (
     <section className="mx-auto w-full max-w-2xl rounded-2xl border border-blk-border bg-blk-card p-7 text-center">
@@ -176,19 +92,75 @@ function NoTest() {
 
 export function TestingTab({ session }: { session: TestSession }) {
   const [confirming, setConfirming] = useState(false);
+  const db = useDatabase();
+  const studentId = useStudentId();
+  const passed = studentTestResults(db, studentId);
+  /** Открытый разбор из «Пройденных тестов» */
+  const [opened, setOpened] = useState<string | null>(null);
+  const [filter, setFilter] = useState(ALL_SUBJECTS);
+  /** Вернулись из разбора — список прокручивается к себе */
+  const [returned, setReturned] = useState(false);
 
-  if (!session.test) return <NoTest />;
-  if (session.status === "idle")
+  // Идёт тест — только он: ни списка, ни разборов прошлых тестов
+  const running = !!session.test && session.status === "running";
+  // Тест начался (или продолжился после перезагрузки) — после сдачи вкладка
+  // показывает его результат, а не открытый раньше разбор
+  if (running && (opened || returned)) {
+    setOpened(null);
+    setReturned(false);
+  }
+  if (!running) {
+    if (opened)
+      return (
+        <PassedTestReview
+          testId={opened}
+          groups={passed}
+          filter={filter}
+          onList={(f) => {
+            setFilter(f);
+            setOpened(null);
+            setReturned(true);
+          }}
+        />
+      );
+    // Ширина списка — по блоку над ним: карточка теста, результат или ничего
+    const list = (className?: string) =>
+      passed.length > 0 && (
+        <PassedTests
+          groups={passed}
+          filter={filter}
+          onFilter={setFilter}
+          onOpen={(id) => {
+            setOpened(id);
+            setReturned(false);
+          }}
+          scrollOnMount={returned}
+          className={className}
+        />
+      );
+    // Активных нет: сданные — вместо «Активных тестов нет»
+    if (!session.test) return list() || <NoTest />;
     return (
-      <Intro
-        test={session.test}
-        resuming={session.resuming}
-        onStart={session.start}
-      />
+      <div className="flex flex-col gap-6">
+        {session.status === "idle" ? (
+          <>
+            <Intro
+              test={session.test}
+              resuming={session.resuming}
+              onStart={session.start}
+            />
+            {list("max-w-2xl")}
+          </>
+        ) : (
+          <>
+            <TestResults testId={session.test.id} />
+            {list("")}
+          </>
+        )}
+      </div>
     );
-  if (session.status === "finished")
-    return <Results testId={session.test.id} />;
-  const test = session.test;
+  }
+  const test = session.test!;
 
   const { current, answers, remainingSec } = session;
   const q = test.questions[current];
