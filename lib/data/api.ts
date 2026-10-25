@@ -96,6 +96,11 @@ import {
   normalizeSpecialtyText,
   specialtyErrors,
 } from "./specialties";
+import {
+  DEFAULT_MODULE_TITLE,
+  defaultModule,
+  nextModulePosition,
+} from "./modules";
 import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStore } from "./store";
@@ -120,6 +125,7 @@ import type {
   LessonInput,
   Material,
   MaterialCategory,
+  Module,
   AnnouncementStats,
   Notification,
   NotificationInput,
@@ -638,6 +644,7 @@ export function renameGroupRefs(
     students: move(d.students),
     curriculum: move(d.curriculum),
     lessons: move(d.lessons),
+    modules: move(d.modules),
     materials: move(d.materials),
     assignments: move(d.assignments),
     tests: move(d.tests),
@@ -811,6 +818,80 @@ export function checkAssignment(
 }
 
 /** На тот же файл в Storage ссылается другая запись материалов. */
+/**
+ * Модуль для задания или файла группы без модуля — как default_module() в
+ * базе: первый нескрытый модуль преподавателя, иначе новый «Материалы курса»
+ * (created — его нужно добавить в снимок).
+ */
+export function placeInModule(
+  db: Database,
+  teacherId: string,
+  group: string,
+  subjectId: string,
+): { moduleId: string; created: Module | null } {
+  const found = defaultModule(db, teacherId, group, subjectId);
+  if (found) return { moduleId: found.id, created: null };
+  const created: Module = {
+    id: crypto.randomUUID(),
+    teacherId,
+    group,
+    subjectId,
+    title: DEFAULT_MODULE_TITLE,
+    description: "",
+    checkpoint: null,
+    position: nextModulePosition(db, teacherId, group, subjectId),
+    hidden: false,
+    createdAt: new Date().toISOString(),
+  };
+  return { moduleId: created.id, created };
+}
+
+/**
+ * Модуль задания (как assignments_sync_module() в базе): указан — группа и
+ * дисциплина из него; нет или сменились группа / дисциплина — по умолчанию.
+ */
+export function assignmentModule(
+  db: Database,
+  teacherId: string,
+  input: AssignmentInput,
+  existing?: Assignment,
+): {
+  moduleId: string;
+  group: string;
+  subjectId: string;
+  created: Module | null;
+} {
+  const target = input.moduleId
+    ? db.modules.find((m) => m.id === input.moduleId)
+    : undefined;
+  if (input.moduleId) {
+    if (target?.teacherId !== teacherId)
+      throw new DataError("Задание можно добавить только в свой модуль");
+    return {
+      moduleId: target.id,
+      group: target.group,
+      subjectId: target.subjectId,
+      created: null,
+    };
+  }
+  if (
+    existing &&
+    existing.group === input.group &&
+    existing.subjectId === input.subjectId
+  )
+    return {
+      moduleId: existing.moduleId,
+      group: existing.group,
+      subjectId: existing.subjectId,
+      created: null,
+    };
+  return {
+    ...placeInModule(db, teacherId, input.group, input.subjectId),
+    group: input.group,
+    subjectId: input.subjectId,
+  };
+}
+
 export function sharesFile(db: Database, material: Material) {
   return db.materials.some(
     (m) => m.id !== material.id && m.storagePath === material.storagePath,
@@ -2336,21 +2417,32 @@ export function createDataApi(store: DataStore): DataApi {
       const id = crypto.randomUUID();
       const storagePath = materialPath(null, CURRENT_TEACHER_ID, id, file.name);
       localFiles.set(storagePath, URL.createObjectURL(file));
+      const subjectId =
+        assignment?.subjectId ??
+        materialSubject(db(), CURRENT_TEACHER_ID, group);
+      // Файл группы без задания — в модуль по умолчанию (как в базе)
+      const placed =
+        !assignment && group && subjectId
+          ? placeInModule(db(), CURRENT_TEACHER_ID, group, subjectId)
+          : null;
       const material: Material = {
         id,
         teacherId: CURRENT_TEACHER_ID,
         group: assignment?.group ?? group,
-        subjectId:
-          assignment?.subjectId ??
-          materialSubject(db(), CURRENT_TEACHER_ID, group),
+        subjectId,
         assignmentId: assignment?.id ?? null,
+        moduleId: assignment?.moduleId ?? placed?.moduleId ?? null,
         category,
         name: file.name,
         storagePath,
         size: file.size,
         createdAt: now(),
       };
-      update((d) => ({ ...d, materials: [material, ...d.materials] }));
+      update((d) => ({
+        ...d,
+        modules: placed?.created ? [...d.modules, placed.created] : d.modules,
+        materials: [material, ...d.materials],
+      }));
       return material;
     },
     async deleteMaterial(id) {
@@ -2388,6 +2480,7 @@ export function createDataApi(store: DataStore): DataApi {
         ...material,
         id: crypto.randomUUID(),
         assignmentId: assignment.id,
+        moduleId: assignment.moduleId,
         group: assignment.group,
         subjectId: assignment.subjectId,
         createdAt: now(),
@@ -2410,31 +2503,45 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async createAssignment(input) {
       checkAssignment(db(), CURRENT_TEACHER_ID, input);
+      const placed = assignmentModule(db(), CURRENT_TEACHER_ID, input);
       const assignment: Assignment = {
         id: crypto.randomUUID(),
+        moduleId: placed.moduleId,
         teacherId: CURRENT_TEACHER_ID,
-        group: input.group,
-        subjectId: input.subjectId,
+        group: placed.group,
+        subjectId: placed.subjectId,
         title: input.title.trim(),
         description: input.description.trim(),
         deadline: input.deadline,
         maxScore: input.maxScore,
       };
-      update((d) => ({ ...d, assignments: [...d.assignments, assignment] }));
+      update((d) => ({
+        ...d,
+        modules: placed.created ? [...d.modules, placed.created] : d.modules,
+        assignments: [...d.assignments, assignment],
+      }));
       return assignment;
     },
     async updateAssignment(id, input) {
       const existing = db().assignments.find((a) => a.id === id);
       if (!existing) throw new DataError("Задание не найдено");
       checkAssignment(db(), CURRENT_TEACHER_ID, input, existing);
+      const placed = assignmentModule(
+        db(),
+        CURRENT_TEACHER_ID,
+        input,
+        existing,
+      );
       update((d) => ({
         ...d,
+        modules: placed.created ? [...d.modules, placed.created] : d.modules,
         assignments: d.assignments.map((a) =>
           a.id === id
             ? {
                 ...a,
-                group: input.group,
-                subjectId: input.subjectId,
+                moduleId: placed.moduleId,
+                group: placed.group,
+                subjectId: placed.subjectId,
                 title: input.title.trim(),
                 description: input.description.trim(),
                 deadline: input.deadline,
@@ -2445,7 +2552,12 @@ export function createDataApi(store: DataStore): DataApi {
         // Файлы задания следуют за ним (как триггер в базе)
         materials: d.materials.map((m) =>
           m.assignmentId === id
-            ? { ...m, group: input.group, subjectId: input.subjectId }
+            ? {
+                ...m,
+                moduleId: placed.moduleId,
+                group: placed.group,
+                subjectId: placed.subjectId,
+              }
             : m,
         ),
       }));
@@ -2486,6 +2598,7 @@ export function createDataApi(store: DataStore): DataApi {
         fileName: file.name,
         storagePath,
         size: file.size,
+        answer: "",
         status: "На проверке",
         grade: null,
         feedback: "",

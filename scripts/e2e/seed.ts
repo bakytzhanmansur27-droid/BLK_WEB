@@ -179,6 +179,8 @@ const RESET_TABLES = [
   "submissions",
   "materials",
   "assignments",
+  "module_videos",
+  "modules",
   "grades",
   "lessons",
   "curriculum",

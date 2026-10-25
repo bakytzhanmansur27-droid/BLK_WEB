@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import { almatyDate, parseIsoDate } from "@/lib/data/calendar";
+import { formatSize, STORAGE_QUOTA_DEFAULT_MB } from "@/lib/data/files";
 import { devApi } from "@/lib/dev/client";
 import {
   INSTITUTION_STATUS_LABEL,
@@ -57,6 +58,14 @@ function formatDate(iso: string) {
     month: "short",
     year: "numeric",
   });
+}
+
+/** Хранилище занято на ≥ 80 % — жёлтый, квота исчерпана — красный. */
+function storageTone(used: number, quotaMb: number): Tone {
+  const share = used / (quotaMb * 1024 * 1024);
+  if (share >= 1) return "bad";
+  if (share >= 0.8) return "warn";
+  return "default";
 }
 
 /** Срок договора: прошёл — красный, скоро — жёлтый. */
@@ -197,6 +206,10 @@ export function InstitutionsSection() {
                       ? `Договор до ${formatDate(i.contract_until)}`
                       : "Договор без срока"}
                   </Badge>
+                  <Badge tone={storageTone(i.storage_used, i.storage_quota_mb)}>
+                    Хранилище {formatSize(i.storage_used)} из{" "}
+                    {formatInt(i.storage_quota_mb)} МБ
+                  </Badge>
                   <span className="text-blk-muted tabular-nums">
                     Студентов {formatInt(i.students)} · преподавателей{" "}
                     {formatInt(i.teachers)} · админов {formatInt(i.admins)}
@@ -266,8 +279,10 @@ function InstitutionModal({
     contact: initial?.contact ?? "",
     contractUntil: initial?.contract_until ?? null,
     status: initial?.status ?? "active",
+    storageQuotaMb: initial?.storage_quota_mb ?? STORAGE_QUOTA_DEFAULT_MB,
   });
   const [nameError, setNameError] = useState<string | null>(null);
+  const [quotaError, setQuotaError] = useState<string | null>(null);
   const [pending, submit] = usePendingSubmit();
   const set = <K extends keyof DevInstitutionInput>(
     key: K,
@@ -279,6 +294,10 @@ function InstitutionModal({
     const name = values.name.trim();
     if (!name) return setNameError("Укажите название");
     setNameError(null);
+    const quota = values.storageQuotaMb;
+    if (!Number.isInteger(quota) || quota < 1 || quota > 1_048_576)
+      return setQuotaError("Квота — целое число МБ от 1 до 1 048 576");
+    setQuotaError(null);
     void submit(async () => {
       try {
         await devApi.saveInstitution({ ...values, name });
@@ -342,6 +361,19 @@ function InstitutionModal({
               onChange={(e) => set("contact", e.target.value)}
               placeholder="Ответственный, телефон или email"
               className={fieldClass}
+            />
+          </Field>
+          <Field label="Квота хранилища, МБ" error={quotaError ?? undefined}>
+            <input
+              inputMode="numeric"
+              value={values.storageQuotaMb || ""}
+              onChange={(e) =>
+                set(
+                  "storageQuotaMb",
+                  Number(e.target.value.replace(/\D/g, "").slice(0, 7)),
+                )
+              }
+              className={`${fieldClass} w-40`}
             />
           </Field>
           <Field label="Статус">

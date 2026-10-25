@@ -2,6 +2,7 @@
 
 import {
   ClipboardCheck,
+  FileText,
   FolderOpen,
   Inbox,
   Trash2,
@@ -440,7 +441,7 @@ export function AssignmentsSection() {
             </thead>
             <tbody>
               {visible.map((s) => {
-                const Icon = fileIcon(s.file);
+                const Icon = s.file ? fileIcon(s.file) : FileText;
                 const pending = s.status === "На проверке";
                 return (
                   <tr
@@ -466,10 +467,12 @@ export function AssignmentsSection() {
                         <Icon className="size-4 shrink-0 text-blk-accent" />
                         <div className="min-w-0">
                           <div className="max-w-[180px] truncate text-[#e4e4e9]">
-                            {s.file}
+                            {s.file ?? "Текстовый ответ"}
                           </div>
                           <div className="text-xs text-blk-muted">
-                            {formatSize(s.size)}
+                            {s.size === null
+                              ? `${s.answer.length} симв.`
+                              : formatSize(s.size)}
                           </div>
                         </div>
                       </div>

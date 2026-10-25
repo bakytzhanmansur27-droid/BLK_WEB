@@ -51,8 +51,11 @@ export type SubmissionView = {
   student: string;
   group: string;
   assignment: string;
-  file: string;
-  size: number;
+  /** Файл сдачи; null — только текст */
+  file: string | null;
+  size: number | null;
+  /** Текстовый ответ; "" — без текста */
+  answer: string;
   submittedAt: string;
   late: boolean;
   status: SubmissionStatus;
@@ -60,7 +63,7 @@ export type SubmissionView = {
   /** Максимальный балл задания */
   maxScore: number;
   comment: string;
-  storagePath: string;
+  storagePath: string | null;
 };
 
 /** «28 сент., 21:14» */
@@ -104,6 +107,7 @@ export function submissionViews(
           assignment: a.title,
           file: s.fileName,
           size: s.size,
+          answer: s.answer,
           submittedAt: formatDateTime(s.submittedAt),
           late: Date.parse(s.submittedAt) > Date.parse(a.deadline),
           status: s.status,

@@ -57,6 +57,7 @@ export const devApi = {
       p_contact: input.contact,
       p_contract_until: input.contractUntil,
       p_status: input.status,
+      p_storage_quota_mb: input.storageQuotaMb,
     }),
   createAdmin: (input: {
     institutionId: string;

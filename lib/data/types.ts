@@ -266,6 +266,53 @@ export type InboxItem = {
   owner?: string;
 };
 
+// ─── Модули курса ──────────────────────────────────────────────────────────
+
+/** Контрольная точка модуля: задания — подсказка к РК в ведомости. */
+export const MODULE_CHECKPOINTS = ["РК1", "РК2"] as const;
+export type ModuleCheckpoint = (typeof MODULE_CHECKPOINTS)[number];
+
+/**
+ * Модуль курса преподавателя у одной группы по одной дисциплине; внутри —
+ * файлы (Material.moduleId), видео YouTube и задания (Assignment.moduleId).
+ */
+export type Module = {
+  id: string;
+  teacherId: string;
+  group: string;
+  subjectId: string;
+  title: string;
+  /** "" — без описания */
+  description: string;
+  /** null — без контрольной точки */
+  checkpoint: ModuleCheckpoint | null;
+  /** Порядок у преподавателя в группе × дисциплине (1, 2, …) */
+  position: number;
+  /** Скрыт от студентов */
+  hidden: boolean;
+  createdAt: string;
+};
+
+/** Новый модуль или правка (группа и дисциплина меняются только у нового). */
+export type ModuleInput = {
+  group: string;
+  subjectId: string;
+  title: string;
+  description: string;
+  checkpoint: ModuleCheckpoint | null;
+};
+
+/** Видео YouTube в модуле. */
+export type ModuleVideo = {
+  id: string;
+  moduleId: string;
+  teacherId: string;
+  title: string;
+  /** id ролика (11 символов) */
+  youtubeId: string;
+  createdAt: string;
+};
+
 // ─── Задания, материалы, сдачи ─────────────────────────────────────────────
 
 export const MATERIAL_CATEGORIES = [
@@ -285,6 +332,8 @@ export type Material = {
   subjectId: string | null;
   /** Файл ТЗ к заданию; null — просто материал */
   assignmentId: string | null;
+  /** Модуль (у ТЗ — модуль задания); null — «Общее» (для всех групп) */
+  moduleId: string | null;
   category: MaterialCategory;
   /** Исходное имя файла */
   name: string;
@@ -295,6 +344,8 @@ export type Material = {
 
 export type Assignment = {
   id: string;
+  /** Модуль; группа и дисциплина — его */
+  moduleId: string;
   subjectId: string;
   group: string;
   teacherId: string;
@@ -309,6 +360,8 @@ export type Assignment = {
 
 /** Новое задание или правка (преподаватель — текущий). */
 export type AssignmentInput = {
+  /** Модуль; нет — первый нескрытый модуль группы × дисциплины (как в базе) */
+  moduleId?: string;
   group: string;
   subjectId: string;
   title: string;
@@ -325,14 +378,19 @@ export const SUBMISSION_STATUSES = [
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
-/** Сдача решения студентом; файл — в Storage (bucket «submissions»). */
+/**
+ * Сдача решения студентом: файл (Storage, bucket «submissions») и/или текст.
+ * Без файла fileName, storagePath и size — null.
+ */
 export type Submission = {
   id: string;
   assignmentId: string;
   studentId: string;
-  fileName: string;
-  storagePath: string;
-  size: number;
+  fileName: string | null;
+  storagePath: string | null;
+  size: number | null;
+  /** Текстовый ответ; "" — без текста */
+  answer: string;
   status: SubmissionStatus;
   grade: number | null;
   feedback: string;
@@ -468,6 +526,9 @@ export type Database = {
   inbox: InboxItem[];
   /** Новые сверху. */
   activity: ActivityEntry[];
+  /** По порядку (position), затем по созданию */
+  modules: Module[];
+  moduleVideos: ModuleVideo[];
   materials: Material[];
   assignments: Assignment[];
   submissions: Submission[];

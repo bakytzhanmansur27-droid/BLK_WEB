@@ -165,9 +165,27 @@ export const SNAPSHOT = [
     "adminOnly": true
   },
   {
+    "key": "modules",
+    "table": "modules",
+    "select": "id,teacher_id,group_id,subject_id,title,description,checkpoint,position,hidden,created_at",
+    "order": "position.asc,created_at.asc,id.asc",
+    "limit": null,
+    "own": null,
+    "adminOnly": false
+  },
+  {
+    "key": "moduleVideos",
+    "table": "module_videos",
+    "select": "id,module_id,teacher_id,title,youtube_id,created_at",
+    "order": "created_at.asc,id.asc",
+    "limit": null,
+    "own": null,
+    "adminOnly": false
+  },
+  {
     "key": "materials",
     "table": "materials",
-    "select": "id,teacher_id,group_id,subject_id,assignment_id,category,name,storage_path,size_bytes,created_at",
+    "select": "id,teacher_id,group_id,subject_id,assignment_id,module_id,category,name,storage_path,size_bytes,created_at",
     "order": "created_at.desc,id.asc",
     "limit": null,
     "own": null,
@@ -176,7 +194,7 @@ export const SNAPSHOT = [
   {
     "key": "assignments",
     "table": "assignments",
-    "select": "id,subject_id,group_id,teacher_id,title,description,deadline,max_score",
+    "select": "id,module_id,subject_id,group_id,teacher_id,title,description,deadline,max_score",
     "order": "deadline.asc,id.asc",
     "limit": null,
     "own": null,
@@ -185,7 +203,7 @@ export const SNAPSHOT = [
   {
     "key": "submissions",
     "table": "submissions",
-    "select": "id,assignment_id,student_id,file_name,storage_path,size_bytes,status,grade,feedback,submitted_at,reviewed_at",
+    "select": "id,assignment_id,student_id,file_name,storage_path,size_bytes,answer,status,grade,feedback,submitted_at,reviewed_at",
     "order": "submitted_at.desc,id.asc",
     "limit": null,
     "own": "student_id",
@@ -239,6 +257,6 @@ export const SNAPSHOT = [
 ];
 
 /** Таблицы канала db:{uid} (postgres_changes без фильтра) */
-export const REALTIME_TABLES = ["institution_settings","attendance","grades","assignments","submissions","materials","tests","test_results","notifications","dean_requests"];
+export const REALTIME_TABLES = ["institution_settings","attendance","grades","assignments","submissions","materials","modules","module_videos","tests","test_results","notifications","dean_requests"];
 
 export const INBOX_LIMIT = 200;

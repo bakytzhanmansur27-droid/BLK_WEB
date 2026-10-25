@@ -271,6 +271,23 @@ const TABLES: Record<
     limit: 30,
     adminOnly: true,
   },
+  // Модули своей группы (студенту — только нескрытые, RLS)
+  modules: {
+    table: "modules",
+    studentScope: "group",
+    order: [
+      ["position", true],
+      ["created_at", true],
+      ["id", true],
+    ],
+  },
+  moduleVideos: {
+    table: "module_videos",
+    order: [
+      ["created_at", true],
+      ["id", true],
+    ],
+  },
   materials: {
     table: "materials",
     order: [
@@ -333,6 +350,8 @@ const REALTIME: Record<string, TableKey[]> = {
   assignments: ["assignments"],
   submissions: ["submissions"],
   materials: ["materials"],
+  modules: ["modules"],
+  module_videos: ["moduleVideos"],
   tests: ["tests", "testQuestions", "testKeys"],
   test_results: ["testResults"],
   notifications: ["notifications"],
@@ -374,6 +393,8 @@ function emptyRows(): Rows {
     notifications: [],
     inbox: [],
     audit: [],
+    modules: [],
+    moduleVideos: [],
     materials: [],
     assignments: [],
     submissions: [],
@@ -2531,7 +2552,7 @@ export function createSupabaseData(
         removeFile("submission", path);
         throw e;
       }
-      if (existing) removeFile("submission", existing.storagePath);
+      if (existing?.storagePath) removeFile("submission", existing.storagePath);
       await refresh(["submissions"]);
       return mapSubmission(row);
     },

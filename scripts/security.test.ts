@@ -550,12 +550,26 @@ describe("файлы: типы и размер — в браузере и в б�
       .split(/;\s*\n/)
       .find((s) => new RegExp(`where id = '${id}'`).test(s))!;
     return {
-      size: Number(/file_size_limit = (\d+)/.exec(block)![1]),
       types: [...block.matchAll(/'([a-z0-9.+-]+\/[a-z0-9.+-]+)'/g)]
         .map((m) => m[1])
         .sort(),
     };
   };
+
+  /** Предел бакета — из последней миграции, где он менялся (модули: 15 / 5 МБ) */
+  const sizeLimit = (id: string) =>
+    readdirSync(join(root, "supabase/migrations"))
+      .sort()
+      .flatMap((f) =>
+        readFileSync(join(root, "supabase/migrations", f), "utf8")
+          .split(";")
+          .filter((s) => s.includes(`where id = '${id}'`))
+          .flatMap((s) => {
+            const m = /file_size_limit = (\d+)/.exec(s);
+            return m ? [Number(m[1])] : [];
+          }),
+      )
+      .pop();
 
   for (const kind of ["material", "submission"] as const) {
     const id = kind === "material" ? "materials" : "submissions";
@@ -580,7 +594,7 @@ describe("файлы: типы и размер — в браузере и в б�
         [...new Set(Object.values(FILE_TYPES[kind]))].sort(),
         b.types,
       );
-      assert.equal(b.size, FILE_MAX_MB[kind] * 1024 * 1024);
+      assert.equal(sizeLimit(id), FILE_MAX_MB[kind] * 1024 * 1024);
       for (const t of b.types)
         assert.ok(!/html|svg|javascript|msdownload|octet-stream/.test(t), t);
     });

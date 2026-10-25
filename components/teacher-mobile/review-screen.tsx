@@ -100,17 +100,19 @@ export function ReviewScreen() {
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => openFile("submission", s.storagePath, s.file)}
-              className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-[#17171b] px-3 py-3 text-left text-sm active:bg-[#1f1f24]"
-            >
-              <FileText className="size-4 shrink-0 text-blk-accent" />
-              <span className="min-w-0 flex-1 truncate">{s.file}</span>
-              <span className="shrink-0 text-blk-muted">
-                {formatSize(s.size)}
-              </span>
-            </button>
+            {s.storagePath && s.file && (
+              <button
+                type="button"
+                onClick={() => openFile("submission", s.storagePath!, s.file!)}
+                className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-[#17171b] px-3 py-3 text-left text-sm active:bg-[#1f1f24]"
+              >
+                <FileText className="size-4 shrink-0 text-blk-accent" />
+                <span className="min-w-0 flex-1 truncate">{s.file}</span>
+                <span className="shrink-0 text-blk-muted">
+                  {formatSize(s.size ?? 0)}
+                </span>
+              </button>
+            )}
             <div className="mt-2 text-sm text-blk-muted">
               Сдано {s.submittedAt}
               {s.late && (

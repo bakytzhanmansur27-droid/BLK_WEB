@@ -13,6 +13,7 @@ import {
 } from "./institution";
 import { compareGroupCodes } from "./groups";
 import { compareSpecialties } from "./specialties";
+import { compareModules } from "./modules";
 import { DATA_VERSION } from "./version";
 import {
   importActivityText,
@@ -44,6 +45,10 @@ import type {
   LessonType,
   Material,
   MaterialCategory,
+  Module,
+  ModuleCheckpoint,
+  ModuleInput,
+  ModuleVideo,
   Notification,
   NotificationType,
   Room,
@@ -104,6 +109,12 @@ export const MATERIAL_CATEGORY_TO_DB = {
   Лабораторная: "lab",
 } as const satisfies Record<MaterialCategory, string>;
 export const MATERIAL_CATEGORY_FROM_DB = invert(MATERIAL_CATEGORY_TO_DB);
+
+export const MODULE_CHECKPOINT_TO_DB = {
+  РК1: "rk1",
+  РК2: "rk2",
+} as const satisfies Record<ModuleCheckpoint, string>;
+export const MODULE_CHECKPOINT_FROM_DB = invert(MODULE_CHECKPOINT_TO_DB);
 
 export const SUBMISSION_STATUS_TO_DB = {
   "На проверке": "submitted",
@@ -283,12 +294,33 @@ export type AuditRow = {
   created_at: string;
 };
 
+export type ModuleRow = {
+  id: string;
+  teacher_id: string;
+  group_id: string;
+  subject_id: string;
+  title: string;
+  description: string;
+  checkpoint: keyof typeof MODULE_CHECKPOINT_FROM_DB | null;
+  position: number;
+  hidden: boolean;
+  created_at: string;
+};
+export type ModuleVideoRow = {
+  id: string;
+  module_id: string;
+  teacher_id: string;
+  title: string;
+  youtube_id: string;
+  created_at: string;
+};
 export type MaterialRow = {
   id: string;
   teacher_id: string;
   group_id: string | null;
   subject_id: string | null;
   assignment_id: string | null;
+  module_id: string | null;
   category: keyof typeof MATERIAL_CATEGORY_FROM_DB;
   name: string;
   storage_path: string;
@@ -297,6 +329,7 @@ export type MaterialRow = {
 };
 export type AssignmentRow = {
   id: string;
+  module_id: string;
   subject_id: string;
   group_id: string;
   teacher_id: string;
@@ -309,9 +342,10 @@ export type SubmissionRow = {
   id: string;
   assignment_id: string;
   student_id: string;
-  file_name: string;
-  storage_path: string;
-  size_bytes: number;
+  file_name: string | null;
+  storage_path: string | null;
+  size_bytes: number | null;
+  answer: string | null;
   status: keyof typeof SUBMISSION_STATUS_FROM_DB;
   grade: number | null;
   feedback: string | null;
@@ -489,6 +523,8 @@ export type Rows = {
   notifications: NotificationRow[];
   inbox: InboxRow[];
   audit: AuditRow[];
+  modules: ModuleRow[];
+  moduleVideos: ModuleVideoRow[];
   materials: MaterialRow[];
   assignments: AssignmentRow[];
   submissions: SubmissionRow[];
@@ -525,12 +561,15 @@ export const COLUMNS = {
   inbox:
     "id, kind, title, body, target, ref, key, notification_id, created_at, read_at",
   audit: "id, action, table_name, record_id, old_data, new_data, created_at",
+  modules:
+    "id, teacher_id, group_id, subject_id, title, description, checkpoint, position, hidden, created_at",
+  moduleVideos: "id, module_id, teacher_id, title, youtube_id, created_at",
   materials:
-    "id, teacher_id, group_id, subject_id, assignment_id, category, name, storage_path, size_bytes, created_at",
+    "id, teacher_id, group_id, subject_id, assignment_id, module_id, category, name, storage_path, size_bytes, created_at",
   assignments:
-    "id, subject_id, group_id, teacher_id, title, description, deadline, max_score",
+    "id, module_id, subject_id, group_id, teacher_id, title, description, deadline, max_score",
   submissions:
-    "id, assignment_id, student_id, file_name, storage_path, size_bytes, status, grade, feedback, submitted_at, reviewed_at",
+    "id, assignment_id, student_id, file_name, storage_path, size_bytes, answer, status, grade, feedback, submitted_at, reviewed_at",
   tests:
     "id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at, created_at",
   testQuestions: "id, test_id, position, text, options",
@@ -715,12 +754,44 @@ export function mapInbox(r: InboxRow): InboxItem {
   };
 }
 
+export const mapModule = (r: ModuleRow): Module => ({
+  id: r.id,
+  teacherId: r.teacher_id,
+  group: r.group_id,
+  subjectId: r.subject_id,
+  title: r.title,
+  description: r.description,
+  checkpoint: r.checkpoint ? MODULE_CHECKPOINT_FROM_DB[r.checkpoint] : null,
+  position: r.position,
+  hidden: r.hidden,
+  createdAt: r.created_at,
+});
+
+export const mapModuleVideo = (r: ModuleVideoRow): ModuleVideo => ({
+  id: r.id,
+  moduleId: r.module_id,
+  teacherId: r.teacher_id,
+  title: r.title,
+  youtubeId: r.youtube_id,
+  createdAt: r.created_at,
+});
+
+/** Поля модуля → колонки (группа и дисциплина — только у нового). */
+export const moduleRow = (input: ModuleInput) => ({
+  title: input.title.trim(),
+  description: input.description.trim(),
+  checkpoint: input.checkpoint
+    ? MODULE_CHECKPOINT_TO_DB[input.checkpoint]
+    : null,
+});
+
 export const mapMaterial = (r: MaterialRow): Material => ({
   id: r.id,
   teacherId: r.teacher_id,
   group: r.group_id,
   subjectId: r.subject_id,
   assignmentId: r.assignment_id,
+  moduleId: r.module_id,
   category: MATERIAL_CATEGORY_FROM_DB[r.category],
   name: r.name,
   storagePath: r.storage_path,
@@ -730,6 +801,7 @@ export const mapMaterial = (r: MaterialRow): Material => ({
 
 export const mapAssignment = (r: AssignmentRow): Assignment => ({
   id: r.id,
+  moduleId: r.module_id,
   subjectId: r.subject_id,
   group: r.group_id,
   teacherId: r.teacher_id,
@@ -745,7 +817,8 @@ export const mapSubmission = (r: SubmissionRow): Submission => ({
   studentId: r.student_id,
   fileName: r.file_name,
   storagePath: r.storage_path,
-  size: Number(r.size_bytes),
+  size: r.size_bytes === null ? null : Number(r.size_bytes),
+  answer: r.answer ?? "",
   status: SUBMISSION_STATUS_FROM_DB[r.status],
   grade: r.grade,
   feedback: r.feedback ?? "",
@@ -1048,6 +1121,8 @@ export function mapDatabase(rows: Rows): Database {
     notifications: rows.notifications.map(mapNotification),
     inbox: rows.inbox.map(mapInbox),
     activity: mapActivity(rows.audit, subjects),
+    modules: rows.modules.map(mapModule).sort(compareModules),
+    moduleVideos: rows.moduleVideos.map(mapModuleVideo),
     materials: rows.materials.map(mapMaterial),
     assignments: rows.assignments.map(mapAssignment),
     submissions: rows.submissions.map(mapSubmission),

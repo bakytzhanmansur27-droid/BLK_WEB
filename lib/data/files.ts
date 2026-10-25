@@ -69,11 +69,21 @@ export const FILE_TYPES: Record<FileKind, Record<string, string>> = {
   },
 };
 
-/** Предел размера файла, МБ (= file_size_limit бакета). */
+/**
+ * Предел размера файла, МБ (= file_size_limit бакета, миграция
+ * 20261108120000_modules; на Supabase Free — 50 МБ на файл, 1 ГБ всего).
+ */
 export const FILE_MAX_MB: Record<FileKind, number> = {
-  material: 25,
-  submission: 20,
+  material: 15,
+  submission: 5,
 };
+
+/**
+ * Квота хранилища учреждения по умолчанию, МБ (institutions.storage_quota_mb,
+ * меняет разработчик в /dev → «Учреждения»). Новый файл сверх квоты база не
+ * примет (storage_limits()); ещё одна запись на тот же файл места не занимает.
+ */
+export const STORAGE_QUOTA_DEFAULT_MB = 600;
 
 /** MIME файла для Storage по расширению; null — такой файл не принимаем. */
 export function storageContentType(kind: FileKind, name: string) {

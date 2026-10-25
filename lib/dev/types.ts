@@ -210,6 +210,10 @@ export type DevInstitution = {
   students: number;
   teachers: number;
   admins: number;
+  /** Квота хранилища учреждения, МБ (institutions.storage_quota_mb) */
+  storage_quota_mb: number;
+  /** Занято файлами материалов и сдач, байт (storage_used()) */
+  storage_used: number;
 };
 
 /** dev_save_institution(): id null — новое учреждение. */
@@ -220,6 +224,7 @@ export type DevInstitutionInput = {
   contact: string;
   contractUntil: string | null;
   status: InstitutionStatus;
+  storageQuotaMb: number;
 };
 
 /** POST /api/dev/institutions/admin — пароль показывается один раз. */

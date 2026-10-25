@@ -358,7 +358,7 @@ begin
   select id into v_assign_other from public.assignments
    where institution_id = v_inst and id is distinct from v_assign_open order by created_at limit 1;
   select storage_path into v_other_path from public.submissions
-   where institution_id = v_inst and student_id <> v_sid
+   where institution_id = v_inst and student_id <> v_sid and storage_path is not null
    order by (assignment_id = v_assign_open) desc limit 1;
   select storage_path into v_graded_path from public.submissions
    where institution_id = v_inst and student_id = v_sid and status = 'graded' limit 1;
@@ -1583,6 +1583,9 @@ begin
     values (i2, v_tid, v_s_lesson.subject_id, v_sgroup, 'lecture', 'x.pdf', i2 || '/' || v_tid || '/x.pdf', 1);
     insert into public.submissions (institution_id, assignment_id, student_id, file_name, storage_path, size_bytes)
     values (i2, a2, v_sid, 'x.pdf', a2 || '/' || v_sid || '/x.pdf', 1);
+    -- Модуль второго — его создало задание (default_module), в нём видео
+    insert into public.module_videos (institution_id, module_id, teacher_id, title, youtube_id)
+    select i2, module_id, v_tid, 'rls-test видео 2', 'dQw4w9WgXcQ' from public.assignments where id = a2;
     insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
     values (i2, 'rls-test тест 2', v_s_lesson.subject_id, v_sgroup, v_tid, 10, 'active', now())
     returning id into t2;
@@ -2017,6 +2020,296 @@ begin
   perform pg_temp.check('specialties', 'студент видит специальность своей группы (шапка кабинета)',
     s_stu_group = 'rls-test специальность', s_stu_group);
   perform pg_temp.check('specialties', 'специальность с группами не удалить', s_spec_delete like 'error:%', s_spec_delete);
+end;
+$$;
+
+-- =============================================================================
+-- Модули курса (миграция 20261108120000_modules): студент не видит скрытый
+-- модуль и модули чужой группы (ни задания, ни файлы, ни видео) и не сдаёт в
+-- них; преподаватель не создаёт модуль в чужой группе или дисциплине; сдача
+-- текстом; проверка не меняет текст; уведомления при скрытии; копия в другую
+-- группу; порядок ↑↓ без журнала; старый клиент; квота. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  v_inst uuid;
+  v_tid text;
+  v_sid text;
+  v_suid uuid;
+  v_sgroup text;
+  v_subject text;
+  v_other text;          -- другая группа преподавателя с той же дисциплиной
+  v_foreign_group text;  -- группа, где он не ведёт ничего
+  v_foreign_subject text;  -- дисциплина, которую он не ведёт у группы студента
+  v_other_teacher text;
+  mh uuid;  -- скрытый модуль группы студента
+  mv uuid;  -- открытый
+  mo uuid;  -- модуль другой группы
+  ah uuid;
+  av uuid;
+  ao uuid;
+  v_sub uuid;
+  v_copy uuid;
+  v_audit bigint;
+  v_order_before uuid[];
+  v_order_after uuid[];
+  r_create text;
+  r_foreign_group text;
+  r_foreign_subject text;
+  r_other_teacher text;
+  r_stu_create text;
+  r_regroup text;
+  s_hidden text;
+  s_hidden_items text;
+  s_visible text;
+  s_other text;
+  s_fn text;
+  s_submit_hidden text;
+  s_submit_text text;
+  s_submit_empty text;
+  t_answer text;
+  t_hidden text;
+  n_hidden int;
+  n_open int;
+  n_rehidden int;
+  c_foreign text;
+  c_copy text;
+  m_moved text;
+  m_audit int;
+  o_module text;
+  q_full text;
+  q_shared text;
+  v_bad text;
+  v_ok text;
+  v_foreign_video text;
+begin
+  select t.id, t.institution_id into v_tid, v_inst
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select s.id, s.profile_id, s.group_id into v_sid, v_suid, v_sgroup
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu and s.institution_id = v_inst;
+  select l.subject_id into v_subject from public.lessons l
+   where l.institution_id = v_inst and l.teacher_id = v_tid and l.group_id = v_sgroup
+   order by l.subject_id limit 1;
+  if v_tid is null or v_sid is null or v_subject is null then
+    perform pg_temp.check('modules', 'модули', null, 'нет тестовых аккаунтов или пар преподавателя у группы студента');
+    return;
+  end if;
+  select l.group_id into v_other from public.lessons l
+   where l.institution_id = v_inst and l.teacher_id = v_tid and l.subject_id = v_subject
+     and l.group_id <> v_sgroup
+   order by l.group_id limit 1;
+  select g.id into v_foreign_group from public.groups g
+   where g.institution_id = v_inst
+     and not exists (select 1 from public.lessons l where l.institution_id = v_inst
+                       and l.teacher_id = v_tid and l.group_id = g.id)
+     and not exists (select 1 from public.curriculum c where c.institution_id = v_inst
+                       and c.teacher_id = v_tid and c.group_id = g.id)
+   order by g.id limit 1;
+  select s.id into v_foreign_subject from public.subjects s
+   where s.institution_id = v_inst
+     and not exists (select 1 from public.lessons l where l.institution_id = v_inst
+                       and l.teacher_id = v_tid and l.group_id = v_sgroup and l.subject_id = s.id)
+     and not exists (select 1 from public.curriculum c where c.institution_id = v_inst
+                       and c.teacher_id = v_tid and c.group_id = v_sgroup and c.subject_id = s.id)
+   order by s.id limit 1;
+  select id into v_other_teacher from public.teachers
+   where institution_id = v_inst and id <> v_tid order by id limit 1;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+
+    -- Создание модуля преподавателем: своя группа × дисциплина — да, чужие — нет
+    r_create := pg_temp.run(tea, format(
+      'insert into public.modules (teacher_id, group_id, subject_id, title) values (%L, %L, %L, ''rls-test модуль'')',
+      v_tid, v_sgroup, v_subject));
+    r_foreign_group := case when v_foreign_group is null then null else pg_temp.run(tea, format(
+      'insert into public.modules (teacher_id, group_id, subject_id, title) values (%L, %L, %L, ''rls-test чужая группа'')',
+      v_tid, v_foreign_group, v_subject)) end;
+    r_foreign_subject := case when v_foreign_subject is null then null else pg_temp.run(tea, format(
+      'insert into public.modules (teacher_id, group_id, subject_id, title) values (%L, %L, %L, ''rls-test чужая дисциплина'')',
+      v_tid, v_sgroup, v_foreign_subject)) end;
+    r_other_teacher := pg_temp.run(tea, format(
+      'insert into public.modules (teacher_id, group_id, subject_id, title) values (%L, %L, %L, ''rls-test за другого'')',
+      v_other_teacher, v_sgroup, v_subject));
+    r_stu_create := pg_temp.run(stu, format(
+      'insert into public.modules (teacher_id, group_id, subject_id, title) values (%L, %L, %L, ''rls-test студент'')',
+      v_tid, v_sgroup, v_subject));
+
+    -- Модули: скрытый и открытый у группы студента, ещё один — у другой группы
+    insert into public.modules (institution_id, teacher_id, group_id, subject_id, title, hidden)
+    values (v_inst, v_tid, v_sgroup, v_subject, 'rls-test скрытый', true) returning id into mh;
+    insert into public.modules (institution_id, teacher_id, group_id, subject_id, title)
+    values (v_inst, v_tid, v_sgroup, v_subject, 'rls-test открытый') returning id into mv;
+    insert into public.assignments (institution_id, module_id, teacher_id, group_id, subject_id, title, deadline)
+    values (v_inst, mh, v_tid, v_sgroup, v_subject, 'rls-test задание скрытого', now() + interval '2 days')
+    returning id into ah;
+    insert into public.assignments (institution_id, module_id, teacher_id, group_id, subject_id, title, deadline)
+    values (v_inst, mv, v_tid, v_sgroup, v_subject, 'rls-test задание открытого', now() + interval '2 days')
+    returning id into av;
+    insert into public.materials (institution_id, teacher_id, module_id, category, name, storage_path, size_bytes)
+    values (v_inst, v_tid, mh, 'lecture', 'hidden.pdf', v_inst || '/' || v_tid || '/rls-hidden.pdf', 1),
+           (v_inst, v_tid, mv, 'lecture', 'open.pdf', v_inst || '/' || v_tid || '/rls-open.pdf', 1);
+    insert into public.module_videos (institution_id, module_id, teacher_id, title, youtube_id)
+    values (v_inst, mh, v_tid, 'rls-test видео', 'dQw4w9WgXcQ'),
+           (v_inst, mv, v_tid, 'rls-test видео', 'dQw4w9WgXcQ');
+    if v_other is not null then
+      insert into public.modules (institution_id, teacher_id, group_id, subject_id, title)
+      values (v_inst, v_tid, v_other, v_subject, 'rls-test другая группа') returning id into mo;
+      insert into public.assignments (institution_id, module_id, teacher_id, group_id, subject_id, title, deadline)
+      values (v_inst, mo, v_tid, v_other, v_subject, 'rls-test задание другой группы', now() + interval '2 days')
+      returning id into ao;
+    end if;
+
+    -- Студент: скрытого и чужого не видит
+    s_hidden := pg_temp.val(stu, format('select count(*) from public.modules where id = %L', mh));
+    s_hidden_items := pg_temp.val(stu, format(
+      'select (select count(*) from public.assignments where module_id = %1$L) || ''/''
+           || (select count(*) from public.materials where module_id = %1$L) || ''/''
+           || (select count(*) from public.module_videos where module_id = %1$L)', mh));
+    s_visible := pg_temp.val(stu, format(
+      'select (select count(*) from public.modules where id = %1$L) || ''/''
+           || (select count(*) from public.assignments where module_id = %1$L) || ''/''
+           || (select count(*) from public.materials where module_id = %1$L) || ''/''
+           || (select count(*) from public.module_videos where module_id = %1$L)', mv));
+    s_other := case when mo is null then null else pg_temp.val(stu, format(
+      'select (select count(*) from public.modules where id = %1$L) || ''/''
+           || (select count(*) from public.assignments where module_id = %1$L)', mo)) end;
+    s_fn := pg_temp.val(stu, format(
+      'select public.module_visible(%L)::text || ''/'' || public.module_visible(%L)::text', mh, mv));
+    t_hidden := pg_temp.val(tea, format('select count(*) from public.modules where id = %L', mh));
+
+    -- Сдача: в скрытый — нет; текстом без файла — да; пустая — нет
+    s_submit_hidden := pg_temp.run(stu, format(
+      'insert into public.submissions (assignment_id, student_id, answer) values (%L, %L, ''ответ'')', ah, v_sid));
+    s_submit_text := pg_temp.run(stu, format(
+      'insert into public.submissions (assignment_id, student_id, answer) values (%L, %L, ''Ответ текстом'')', av, v_sid));
+    s_submit_empty := pg_temp.run(stu, format(
+      'insert into public.submissions (assignment_id, student_id, answer) values (%L, %L, ''   '')', av, v_sid));
+
+    -- Проверка текстовой сдачи: оценка ставится, текст не меняется
+    insert into public.submissions (institution_id, assignment_id, student_id, answer)
+    values (v_inst, av, v_sid, 'Исходный ответ') returning id into v_sub;
+    t_answer := pg_temp.val(tea, format(
+      'update public.submissions set status = ''graded'', grade = 90, answer = ''подмена'',
+              reviewed_by = auth.uid() where id = %L returning answer || ''/'' || grade', v_sub));
+
+    -- Уведомления: скрытый — без «Новое задание»; открыли — пришло; скрыли — убрано
+    select count(*) into n_hidden from public.inbox where profile_id = v_suid and key = 'assignment:' || ah;
+    perform pg_temp.login(tea);
+    update public.modules set hidden = false where id = mh;
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) into n_open from public.inbox where profile_id = v_suid and key = 'assignment:' || ah;
+    perform pg_temp.login(tea);
+    update public.modules set hidden = true where id = mh;
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) into n_rehidden from public.inbox where profile_id = v_suid and key = 'assignment:' || ah;
+
+    -- Модуль не переносится в другую группу
+    r_regroup := case when v_other is null then null else pg_temp.run(tea, format(
+      'update public.modules set group_id = %L where id = %L', v_other, mv)) end;
+
+    -- Копия: в чужую группу — нет; в свою — скрыта, файлы — те же объекты
+    c_foreign := case when v_foreign_group is null then null else pg_temp.run(tea, format(
+      'select public.copy_module(%L, %L)', mv, v_foreign_group)) end;
+    if v_other is not null then
+      perform pg_temp.login(tea);
+      v_copy := public.copy_module(mv, v_other);
+      reset role;
+      perform pg_temp.clear_claims();
+      select format('%s/%s/%s/%s/%s', m.hidden::text, m.group_id,
+               (select count(*) from public.materials c where c.module_id = v_copy
+                   and c.storage_path = v_inst || '/' || v_tid || '/rls-open.pdf'),
+               (select count(*) from public.module_videos c where c.module_id = v_copy),
+               (select count(*) from public.assignments c where c.module_id = v_copy and c.deadline > now()))
+        into c_copy
+        from public.modules m where m.id = v_copy;
+    end if;
+
+    -- Порядок: ↑ меняет местами с соседом, журнал не пополняется
+    select array_agg(id order by position, created_at, id) into v_order_before from public.modules
+     where institution_id = v_inst and teacher_id = v_tid and group_id = v_sgroup and subject_id = v_subject;
+    select coalesce(max(id), 0) into v_audit from public.audit_log;
+    perform pg_temp.login(tea);
+    perform public.move_module(mv, -1);
+    reset role;
+    perform pg_temp.clear_claims();
+    select array_agg(id order by position, created_at, id) into v_order_after from public.modules
+     where institution_id = v_inst and teacher_id = v_tid and group_id = v_sgroup and subject_id = v_subject;
+    m_moved := (array_position(v_order_before, mv) - array_position(v_order_after, mv))::text;
+    select count(*) into m_audit from public.audit_log where id > v_audit and table_name = 'modules';
+
+    -- Старый клиент: задание без модуля — в первый нескрытый модуль группы × дисциплины
+    o_module := pg_temp.val(tea, format(
+      'insert into public.assignments (subject_id, group_id, teacher_id, title, deadline)
+       values (%L, %L, %L, ''rls-test старый клиент'', now() + interval ''1 day'')
+       returning (select m.teacher_id || ''/'' || m.hidden from public.modules m where m.id = module_id)',
+      v_subject, v_sgroup, v_tid));
+
+    -- Видео: только ролик YouTube и только в свой модуль
+    v_bad := pg_temp.run(tea, format(
+      'insert into public.module_videos (module_id, teacher_id, title, youtube_id) values (%L, %L, ''x'', ''not-an-id'')', mv, v_tid));
+    v_ok := pg_temp.run(tea, format(
+      'insert into public.module_videos (module_id, teacher_id, title, youtube_id) values (%L, %L, ''x'', ''dQw4w9WgXcQ'')', mv, v_tid));
+    v_foreign_video := pg_temp.run(tea, format(
+      'insert into public.module_videos (module_id, teacher_id, title, youtube_id)
+       select id, %L, ''x'', ''dQw4w9WgXcQ'' from public.modules where teacher_id <> %L limit 1', v_tid, v_tid));
+
+    -- Квота: новый файл сверх квоты не принимается, ещё одна запись на тот же — да
+    update public.institutions set storage_quota_mb = 1 where id = v_inst;
+    q_full := pg_temp.run(tea, format(
+      'insert into public.materials (teacher_id, module_id, category, name, storage_path, size_bytes)
+       values (%L, %L, ''lecture'', ''big.pdf'', %L, 2097152)', v_tid, mv, v_inst || '/' || v_tid || '/rls-big.pdf'));
+    q_shared := pg_temp.run(tea, format(
+      'insert into public.materials (teacher_id, module_id, category, name, storage_path, size_bytes)
+       values (%L, %L, ''lecture'', ''open.pdf'', %L, 1)', v_tid, mv, v_inst || '/' || v_tid || '/rls-open.pdf'));
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then
+      perform pg_temp.check('modules', 'сценарии выполнились без ошибок', false, sqlerrm);
+      return;
+    end if;
+  end;
+
+  perform pg_temp.check('modules', 'преподаватель создаёт модуль своей дисциплины у своей группы', r_create = 'ok:1', r_create);
+  perform pg_temp.check('modules', 'преподаватель не создаёт модуль в чужой группе', pg_temp.denied(r_foreign_group), r_foreign_group);
+  perform pg_temp.check('modules', 'преподаватель не создаёт модуль по дисциплине, которую не ведёт у группы',
+    pg_temp.denied(r_foreign_subject), r_foreign_subject);
+  perform pg_temp.check('modules', 'преподаватель не создаёт модуль за другого', pg_temp.denied(r_other_teacher), r_other_teacher);
+  perform pg_temp.check('modules', 'студент не создаёт модуль', pg_temp.denied(r_stu_create), r_stu_create);
+  perform pg_temp.check('modules', 'студент не видит скрытый модуль', s_hidden = '0', s_hidden);
+  perform pg_temp.check('modules', 'студент не видит задания, файлы и видео скрытого модуля', s_hidden_items = '0/0/0', s_hidden_items);
+  perform pg_temp.check('modules', 'студент видит открытый модуль своей группы с заданием, файлом и видео',
+    s_visible = '1/1/1/1', s_visible);
+  perform pg_temp.check('modules', 'студент не видит модуль и задание чужой группы', s_other = '0/0', coalesce(s_other, 'нет другой группы'));
+  perform pg_temp.check('modules', 'module_visible: скрытый — false, открытый — true', s_fn = 'false/true', s_fn);
+  perform pg_temp.check('modules', 'автор видит свой скрытый модуль', t_hidden = '1', t_hidden);
+  perform pg_temp.check('modules', 'студент не сдаёт задание скрытого модуля', pg_temp.denied(s_submit_hidden), s_submit_hidden);
+  perform pg_temp.check('modules', 'сдача текстом без файла — можно, пустая — нет',
+    s_submit_text = 'ok:1' and s_submit_empty like 'error:%', s_submit_text || ' · ' || s_submit_empty);
+  perform pg_temp.check('modules', 'проверка текстовой сдачи: оценка ставится, текст не меняется',
+    t_answer = 'Исходный ответ/90', t_answer);
+  perform pg_temp.check('modules', 'скрытый модуль — без «Новое задание»; открыли — пришло; скрыли — убрано',
+    n_hidden = 0 and n_open = 1 and n_rehidden = 0, format('%s/%s/%s', n_hidden, n_open, n_rehidden));
+  perform pg_temp.check('modules', 'модуль не переносится в другую группу', r_regroup like 'error:%', coalesce(r_regroup, 'нет другой группы'));
+  perform pg_temp.check('modules', 'copy_module: в чужую группу — отказ', pg_temp.denied(c_foreign), c_foreign);
+  perform pg_temp.check('modules', 'copy_module: копия скрыта, в другой группе, файл — тот же объект, видео и задание',
+    c_copy = format('true/%s/1/1/1', v_other), coalesce(c_copy, 'нет другой группы'));
+  perform pg_temp.check('modules', 'move_module: ↑ на одну позицию, журнал не пополняется',
+    m_moved = '1' and m_audit = 0, m_moved || ' · журнал ' || m_audit);
+  perform pg_temp.check('modules', 'старый клиент: задание без модуля — в нескрытый модуль преподавателя',
+    o_module = v_tid || '/false', o_module);
+  perform pg_temp.check('modules', 'видео: только id ролика YouTube и только в свой модуль',
+    v_bad like 'error:%' and v_ok = 'ok:1' and pg_temp.denied(v_foreign_video),
+    v_bad || ' · ' || v_ok || ' · ' || v_foreign_video);
+  perform pg_temp.check('modules', 'квота: новый файл сверх квоты не принимается, запись на уже загруженный — да',
+    q_full like 'error:%Хранилище учреждения заполнено%' and q_shared = 'ok:1', q_full || ' · ' || q_shared);
 end;
 $$;
 
@@ -2530,6 +2823,8 @@ declare
     'save_push_subscription',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
+    -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
+    'my_visible_modules', 'module_visible',
     -- с id: чужое — отказ или пусто (проверки ниже)
     'attendance_token', 'claim_attendance_token', 'close_attendance_session',
     'open_attendance_session', 'mark_attendance_qr', 'mark_attendance_code',
@@ -2609,7 +2904,7 @@ begin
   -- Storage: опасные типы и размер больше лимита бакет не примет
   -- ---------------------------------------------------------------------------
   for b in
-    select * from (values ('materials', 26214400::bigint), ('submissions', 20971520::bigint),
+    select * from (values ('materials', 15728640::bigint), ('submissions', 5242880::bigint),
                           ('avatars', 1048576::bigint), ('branding', 1048576::bigint)) t(id, max_bytes)
   loop
     select string_agg(m, ', ') into v
@@ -2826,6 +3121,14 @@ begin
     v2 := pg_temp.val(tea3, format('select public.teaches_subject(%L, %L)', v_sgroup, v_lesson1.subject_id));
     res := res || pg_temp.res('teaches_group / teaches_subject: чужая группа — false',
       v = 'false' and v2 = 'false', v || ' · ' || v2);
+    q := (select module_id::text from public.assignments where id = v_assignment1);
+    v := concat_ws('/',
+      pg_temp.val(a1, format('select public.module_visible(%L)', q)),
+      pg_temp.val(tea3, format('select public.module_visible(%L)', q)),
+      pg_temp.val(adm3, format('select public.module_visible(%L)', q)));
+    v2 := pg_temp.val(a1, format('select count(*) from public.my_visible_modules() m where m = %L', q));
+    res := res || pg_temp.res('module_visible / my_visible_modules: модуль другого учреждения — нет',
+      q is not null and v = 'false/false/false' and v2 = '0', coalesce(v, 'нет модуля') || ' · ' || coalesce(v2, '-'));
     v := pg_temp.val(tea3, format('select public.file_institution(''materials'', %L)', v_inst || '/' || v_tid || '/x.pdf'));
     v2 := pg_temp.val(tea3, format('select public.file_institution(''submissions'', %L)',
       coalesce(v_assignment1::text, gen_random_uuid()::text) || '/' || v_sid || '/x.pdf'));

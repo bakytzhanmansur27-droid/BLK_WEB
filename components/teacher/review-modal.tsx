@@ -67,26 +67,28 @@ export function ReviewModal({
             <div className="mt-0.5 text-xs text-blk-muted">
               {submission.group} · {submission.assignment}
             </div>
-            <div className="mt-3 flex items-center gap-2 text-sm">
-              <FileText className="size-4 shrink-0 text-blk-accent" />
-              <button
-                type="button"
-                title="Скачать работу"
-                onClick={() =>
-                  openFile(
-                    "submission",
-                    submission.storagePath,
-                    submission.file,
-                  )
-                }
-                className="truncate hover:underline"
-              >
-                {submission.file}
-              </button>
-              <span className="text-xs text-blk-muted">
-                {formatSize(submission.size)}
-              </span>
-            </div>
+            {submission.storagePath && submission.file && (
+              <div className="mt-3 flex items-center gap-2 text-sm">
+                <FileText className="size-4 shrink-0 text-blk-accent" />
+                <button
+                  type="button"
+                  title="Скачать работу"
+                  onClick={() =>
+                    openFile(
+                      "submission",
+                      submission.storagePath!,
+                      submission.file!,
+                    )
+                  }
+                  className="truncate hover:underline"
+                >
+                  {submission.file}
+                </button>
+                <span className="text-xs text-blk-muted">
+                  {formatSize(submission.size ?? 0)}
+                </span>
+              </div>
+            )}
             <div className="mt-1 text-xs text-blk-muted">
               Сдано {submission.submittedAt}
               {submission.late && (

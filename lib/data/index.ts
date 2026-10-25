@@ -23,6 +23,7 @@ export * from "./codes";
 export * from "./groups";
 export * from "./departments";
 export * from "./specialties";
+export * from "./modules";
 export {
   ASSIGNMENT_DESCRIPTION_MAX,
   ASSIGNMENT_TITLE_MAX,

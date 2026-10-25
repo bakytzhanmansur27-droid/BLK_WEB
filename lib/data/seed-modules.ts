@@ -8,6 +8,8 @@ import type {
   Assignment,
   DeanRequest,
   Material,
+  Module,
+  ModuleVideo,
   Submission,
   Test,
   TestKey,
@@ -27,9 +29,136 @@ const KIND = {
   test: 5,
   question: 6,
   result: 7,
+  module: "b",
+  video: "c",
 } as const;
 
 const at = (date: string, time: string) => `${date}T${time}:00+05:00`;
+
+// ─── Модули ────────────────────────────────────────────────────────────────
+
+const M = (n: number) => demoUuid(KIND.module, n);
+
+/**
+ * У каждой группы × дисциплины заданий — свой модуль: seed.sql вставляет
+ * задания без модуля (как старый клиент), и база кладёт их в первый
+ * нескрытый модуль (default_module), остальные переносит блок модулей.
+ */
+const demoModule = (
+  n: number,
+  teacherId: string,
+  group: string,
+  subjectId: string,
+  position: number,
+  title: string,
+  description: string,
+  checkpoint: Module["checkpoint"],
+  date: string,
+  hidden = false,
+): Module => ({
+  id: M(n),
+  teacherId,
+  group,
+  subjectId,
+  title,
+  description,
+  checkpoint,
+  position,
+  hidden,
+  createdAt: at(date, "09:00"),
+});
+
+export const demoModules: Module[] = [
+  demoModule(
+    1,
+    "T-001",
+    "CS-2401",
+    "algo",
+    1,
+    "Модуль 1. Сортировки",
+    "Простые и быстрые сортировки, оценка сложности. Лабораторная №3 — к РК1.",
+    "РК1",
+    "2026-09-01",
+  ),
+  demoModule(
+    2,
+    "T-001",
+    "CS-2401",
+    "algo",
+    2,
+    "Модуль 2. Деревья поиска",
+    "Двоичные деревья поиска, обходы, балансировка.",
+    "РК2",
+    "2026-09-24",
+  ),
+  demoModule(
+    3,
+    "T-001",
+    "CS-2401",
+    "algo",
+    3,
+    "Модуль 3. Графы",
+    "",
+    null,
+    "2026-10-01",
+    true,
+  ),
+  demoModule(
+    4,
+    "T-001",
+    "SE-2402",
+    "algo",
+    1,
+    "Модуль 1. Рекурсия",
+    "Рекурсия и разбиение задачи на подзадачи.",
+    "РК1",
+    "2026-09-01",
+  ),
+  demoModule(
+    5,
+    "T-003",
+    "CS-2401",
+    "db",
+    1,
+    "Материалы курса",
+    "",
+    null,
+    "2026-09-01",
+  ),
+  demoModule(
+    6,
+    "T-004",
+    "CS-2401",
+    "web",
+    1,
+    "Материалы курса",
+    "",
+    null,
+    "2026-09-01",
+  ),
+  demoModule(
+    7,
+    "T-005",
+    "CS-2401",
+    "os",
+    1,
+    "Материалы курса",
+    "",
+    null,
+    "2026-09-01",
+  ),
+];
+
+export const demoModuleVideos: ModuleVideo[] = [
+  {
+    id: demoUuid(KIND.video, 1),
+    moduleId: M(1),
+    teacherId: "T-001",
+    title: "Алгоритмы сортировки за 6 минут",
+    youtubeId: "kPRA0W1kECg",
+    createdAt: at("2026-09-02", "12:00"),
+  },
+];
 
 // ─── Материалы (Сарсенбаев, АиСД) ──────────────────────────────────────────
 
@@ -73,6 +202,8 @@ export const demoMaterials: Material[] = (
     subjectId: "algo",
     assignmentId:
       assignment === null ? null : demoUuid(KIND.assignment, assignment),
+    // ТЗ — в модуле задания; материалы «для всех групп» — «Общее»
+    moduleId: assignment === null ? null : M(1),
     category,
     name,
     storagePath: `T-001/${id}${name.slice(name.lastIndexOf("."))}`,
@@ -84,6 +215,16 @@ export const demoMaterials: Material[] = (
 // ─── Задания ───────────────────────────────────────────────────────────────
 
 const A = (n: number) => demoUuid(KIND.assignment, n);
+
+/** Задание → модуль (demoModules). */
+const ASSIGNMENT_MODULE: Record<number, number> = {
+  1: 1,
+  2: 4,
+  3: 2,
+  4: 5,
+  5: 6,
+  6: 7,
+};
 
 export const demoAssignments: Assignment[] = [
   [1, "algo", "CS-2401", "T-001", "Лабораторная №3: сортировки", "2026-09-28"],
@@ -115,6 +256,7 @@ export const demoAssignments: Assignment[] = [
   ],
 ].map(([n, subjectId, group, teacherId, title, date]) => ({
   id: A(n as number),
+  moduleId: M(ASSIGNMENT_MODULE[n as number]),
   subjectId: subjectId as string,
   group: group as string,
   teacherId: teacherId as string,
@@ -240,7 +382,7 @@ const submissionRows: SubmissionRow[] = [
   ],
 ];
 
-export const demoSubmissions: Submission[] = submissionRows.map(
+const fileSubmissions: Submission[] = submissionRows.map(
   ([a, studentId, fileName, size, date, time, status, grade, feedback], i) => {
     const id = demoUuid(KIND.submission, i + 1);
     const assignmentId = A(a);
@@ -251,6 +393,7 @@ export const demoSubmissions: Submission[] = submissionRows.map(
       fileName,
       storagePath: `${assignmentId}/${studentId}/${id}${fileName.slice(fileName.lastIndexOf("."))}`,
       size,
+      answer: "",
       status,
       grade,
       feedback,
@@ -259,6 +402,29 @@ export const demoSubmissions: Submission[] = submissionRows.map(
     };
   },
 );
+
+/** Сдачи текстом, без файла (миграция 20261108120000_modules). */
+export const demoTextSubmissions: Submission[] = [
+  {
+    id: demoUuid(KIND.submission, fileSubmissions.length + 1),
+    assignmentId: A(3),
+    studentId: "ST-24001",
+    fileName: null,
+    storagePath: null,
+    size: null,
+    answer:
+      "Вставка в BST: идём от корня, меньшее — влево, большее — вправо, пока не найдём пустое место. Поиск — так же, O(h). Обход in-order даёт ключи по возрастанию. Без балансировки на отсортированных данных дерево вырождается в список — O(n).",
+    status: "На проверке",
+    grade: null,
+    feedback: "",
+    submittedAt: at("2026-10-02", "19:30"),
+  },
+];
+
+export const demoSubmissions: Submission[] = [
+  ...fileSubmissions,
+  ...demoTextSubmissions,
+];
 
 // ─── Тесты ─────────────────────────────────────────────────────────────────
 

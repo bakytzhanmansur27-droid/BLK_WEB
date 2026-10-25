@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import {
   attendancePercent,
   computeGpa,
+  defaultModule,
   finalResults,
   finalScore,
   groupRoster,
@@ -28,6 +29,7 @@ import {
   DOCUMENT_TYPE_TO_DB,
   LESSON_TYPE_TO_DB as LESSON_TYPE,
   MATERIAL_CATEGORY_TO_DB,
+  MODULE_CHECKPOINT_TO_DB,
   NOTIFICATION_TYPE_TO_DB,
   recipientToDb,
   REQUEST_FORMAT_TO_DB,
@@ -131,6 +133,39 @@ function validate(db: Database) {
     if (!a || !st) errors.push(`Сдача ${s.id}: нет задания или студента`);
     else if (st.group !== a.group)
       errors.push(`Сдача ${s.id}: ${st.id} не из группы ${a.group}`);
+  }
+  for (const s of db.submissions)
+    if (s.storagePath && s.answer)
+      errors.push(
+        `Сдача ${s.id}: файл и текст — seed вставляет текст только у сдач без файла`,
+      );
+  for (const a of db.assignments) {
+    const m = db.modules.find((x) => x.id === a.moduleId);
+    if (
+      m?.teacherId !== a.teacherId ||
+      m.group !== a.group ||
+      m.subjectId !== a.subjectId
+    )
+      errors.push(
+        `Задание «${a.title}»: модуль не того преподавателя/группы/дисциплины`,
+      );
+    if (!defaultModule(db, a.teacherId, a.group, a.subjectId))
+      errors.push(
+        `Задание «${a.title}»: у группы × дисциплины нет модуля — база создаст «Материалы курса»`,
+      );
+  }
+  for (const m of db.materials) {
+    const mod = db.modules.find((x) => x.id === m.moduleId);
+    const a = db.assignments.find((x) => x.id === m.assignmentId);
+    if (
+      m.assignmentId
+        ? m.moduleId !== a?.moduleId
+        : m.group
+          ? mod?.id !==
+            defaultModule(db, m.teacherId, m.group, m.subjectId ?? "")?.id
+          : m.moduleId !== null
+    )
+      errors.push(`Материал «${m.name}»: модуль не тот, что выберет база`);
   }
   for (const t of db.tests) {
     if (!teaches(t.teacherId, t.group, t.subjectId))
@@ -505,9 +540,89 @@ function notificationsSql(db: Database) {
 const json = (v: unknown) => cast(JSON.stringify(v), "jsonb");
 const smallintArray = (v: number[]) => cast(`{${v.join(",")}}`, "smallint[]");
 
-/** Модули кабинетов: материалы, задания и сдачи, тесты, справки деканата. */
+/**
+ * Сдачи; колонка answer (миграция 20261108120000_modules) — только если есть
+ * текст, иначе вставка подходит и старой схеме. reviewed_by — null:
+ * проверяющих учётных записей в seed нет.
+ */
+function submissionsInsert(list: Database["submissions"]) {
+  const withAnswer = list.some((s) => s.answer);
+  return insert(
+    "submissions",
+    [
+      "id",
+      "assignment_id",
+      "student_id",
+      "file_name",
+      "storage_path",
+      "size_bytes",
+      ...(withAnswer ? ["answer"] : []),
+      "status",
+      "grade",
+      "feedback",
+      "submitted_at",
+      "reviewed_at",
+    ],
+    list.map((s) => [
+      cast(s.id, "uuid"),
+      cast(s.assignmentId, "uuid"),
+      s.studentId,
+      s.fileName,
+      s.storagePath,
+      s.size,
+      ...(withAnswer ? [s.answer || null] : []),
+      cast(SUBMISSION_STATUS_TO_DB[s.status], "public.submission_status"),
+      s.grade,
+      s.feedback || null,
+      cast(s.submittedAt, "timestamptz"),
+      s.status === "На проверке" ? null : cast(s.submittedAt, "timestamptz"),
+    ]),
+  );
+}
+
+/**
+ * Модули кабинетов: модули курса, материалы, задания и сдачи, тесты, справки.
+ * Задания и материалы — без module_id (как старый клиент): база кладёт их в
+ * первый нескрытый модуль группы × дисциплины; блок модулей (его вырезает
+ * проверка переноса на старой схеме) вставляет модули до них, а после —
+ * переносит задания из других модулей, видео и сдачи текстом.
+ */
 function moduleSections(db: Database) {
+  const moved = db.assignments.filter(
+    (a) =>
+      a.moduleId !== defaultModule(db, a.teacherId, a.group, a.subjectId)?.id,
+  );
   return [
+    newSchemaBlock(
+      insert(
+        "modules",
+        [
+          "id",
+          "teacher_id",
+          "group_id",
+          "subject_id",
+          "title",
+          "description",
+          "checkpoint",
+          "position",
+          "hidden",
+          "created_at",
+        ],
+        db.modules.map((m) => [
+          cast(m.id, "uuid"),
+          m.teacherId,
+          m.group,
+          m.subjectId,
+          m.title,
+          m.description,
+          m.checkpoint ? MODULE_CHECKPOINT_TO_DB[m.checkpoint] : null,
+          m.position,
+          m.hidden,
+          cast(m.createdAt, "timestamptz"),
+        ]),
+      ),
+      "modules",
+    ),
     insert(
       "assignments",
       [
@@ -558,36 +673,38 @@ function moduleSections(db: Database) {
         cast(m.createdAt, "timestamptz"),
       ]),
     ),
-    // reviewed_by — null: проверяющих учётных записей в seed нет
-    insert(
-      "submissions",
+    newSchemaBlock(
       [
-        "id",
-        "assignment_id",
-        "student_id",
-        "file_name",
-        "storage_path",
-        "size_bytes",
-        "status",
-        "grade",
-        "feedback",
-        "submitted_at",
-        "reviewed_at",
-      ],
-      db.submissions.map((s) => [
-        cast(s.id, "uuid"),
-        cast(s.assignmentId, "uuid"),
-        s.studentId,
-        s.fileName,
-        s.storagePath,
-        s.size,
-        cast(SUBMISSION_STATUS_TO_DB[s.status], "public.submission_status"),
-        s.grade,
-        s.feedback || null,
-        cast(s.submittedAt, "timestamptz"),
-        s.status === "На проверке" ? null : cast(s.submittedAt, "timestamptz"),
-      ]),
+        ...moved.map(
+          (a) =>
+            `update public.assignments set module_id = ${lit(a.moduleId)}::uuid where id = ${lit(a.id)}::uuid;`,
+        ),
+        insert(
+          "module_videos",
+          [
+            "id",
+            "module_id",
+            "teacher_id",
+            "title",
+            "youtube_id",
+            "created_at",
+          ],
+          db.moduleVideos.map((v) => [
+            cast(v.id, "uuid"),
+            cast(v.moduleId, "uuid"),
+            v.teacherId,
+            v.title,
+            v.youtubeId,
+            cast(v.createdAt, "timestamptz"),
+          ]),
+        ),
+        submissionsInsert(db.submissions.filter((s) => !s.storagePath)),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      "modules",
     ),
+    submissionsInsert(db.submissions.filter((s) => s.storagePath)),
     insert(
       "tests",
       [
@@ -724,8 +841,9 @@ begin
     raise exception 'Сначала залейте seed.sql — в базе нет студентов';
   end if;
   if exists (select 1 from public.assignments) or exists (select 1 from public.tests)
-     or exists (select 1 from public.materials) or exists (select 1 from public.dean_requests) then
-    raise exception 'Модули уже заполнены: в assignments/tests/materials/dean_requests есть данные';
+     or exists (select 1 from public.materials) or exists (select 1 from public.dean_requests)
+     or exists (select 1 from public.modules) then
+    raise exception 'Модули уже заполнены: в assignments/tests/materials/dean_requests/modules есть данные';
   end if;
 end;
 $$;
@@ -743,7 +861,7 @@ ${moduleSections(db)}
 
 -- Заполнение базы — не действие пользователя: убираем записи аудита от seed
 delete from public.audit_log where actor_id is null
-  and table_name in ('submissions', 'tests', 'dean_requests');
+  and table_name in ('modules', 'module_videos', 'assignments', 'submissions', 'tests', 'dean_requests');
 
 commit;
 `;

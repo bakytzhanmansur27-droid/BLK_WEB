@@ -9,6 +9,8 @@ import {
   demoAssignments,
   demoDeanRequests,
   demoMaterials,
+  demoModules,
+  demoModuleVideos,
   demoSubmissions,
   demoUuid,
 } from "./seed-modules";
@@ -805,6 +807,8 @@ export function createSeed(): Database {
     attendance: buildAttendance(),
     notifications,
     activity,
+    modules: demoModules,
+    moduleVideos: demoModuleVideos,
     materials: demoMaterials,
     assignments: demoAssignments,
     submissions: demoSubmissions,

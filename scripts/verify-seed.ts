@@ -91,6 +91,7 @@ const TABLE_OF: Partial<Record<keyof Rows, string>> = {
   testKeys: "test_question_keys",
   testResults: "test_results",
   deanRequests: "dean_requests",
+  moduleVideos: "module_videos",
   institution: "institution_settings",
 };
 
@@ -468,8 +469,10 @@ async function main() {
     stable([...b].sort((x, y) => x.id.localeCompare(y.id)));
   const keyOf = (k: { questionId: string }) => k.questionId;
   check(
-    "маппинг: материалы, задания, сдачи, тесты, вопросы, результаты, справки",
-    same(mapped.materials, app.materials) &&
+    "маппинг: модули, видео, материалы, задания, сдачи, тесты, вопросы, результаты, справки",
+    same(mapped.modules, app.modules) &&
+      same(mapped.moduleVideos, app.moduleVideos) &&
+      same(mapped.materials, app.materials) &&
       same(mapped.assignments, app.assignments) &&
       same(mapped.submissions, app.submissions) &&
       same(mapped.tests, app.tests) &&
@@ -486,7 +489,7 @@ async function main() {
     delete from public.test_questions; delete from public.tests;
     delete from public.submissions; delete from public.assignments;
     delete from public.materials; delete from public.dean_requests;
-    delete from public.notifications;`);
+    delete from public.notifications; delete from public.modules;`);
   const modulesSql = readFileSync(join(root, "seed_modules.sql"), "utf8");
   await pg.exec(modulesSql);
   check(
@@ -3316,8 +3319,10 @@ async function main() {
       "attendance_sessions",
       "attendance",
       "grades",
+      "modules",
       "assignments",
       "materials",
+      "module_videos",
       "submissions",
       "tests",
       "test_questions",
@@ -3546,7 +3551,13 @@ async function main() {
     const DIRECTORIES = readdirSync(join(SUPABASE_DIR, "migrations"))
       .filter((f) => /^20261107120\d{3}_/.test(f))
       .sort();
-    const copy = await supabaseLikePglite({ skip: DIRECTORIES });
+    // Миграции после справочников (модули) этой копии не нужны
+    const LATER = readdirSync(join(SUPABASE_DIR, "migrations")).filter(
+      (f) => f > DIRECTORIES[DIRECTORIES.length - 1],
+    );
+    const copy = await supabaseLikePglite({
+      skip: [...DIRECTORIES, ...LATER],
+    });
     await copy.exec(withoutNewSchema(seedSql));
     await copy.exec(
       `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,
@@ -3660,6 +3671,154 @@ async function main() {
       "перенос кафедр: старый клиент меняет кафедру на существующую, неизвестную база не принимает",
       oldSame === "ok" && /foreign key/i.test(oldUnknown),
       `${oldSame} | ${oldUnknown}`,
+    );
+  }
+
+  // Модули (20261108120000_modules) на копии базы со старой схемой — как прод
+  // до миграции: seed без блока модулей, затем миграция. Задания, материалы,
+  // сдачи, журнал и уведомления не меняются; задания и файлы групп — в
+  // «Материалы курса» своей группы × дисциплины; студент видит то же, что до
+  // миграции; старый клиент создаёт задание, материал и сдачу как раньше
+  {
+    const MODULES = readdirSync(join(SUPABASE_DIR, "migrations")).filter((f) =>
+      /^20261108120000_modules/.test(f),
+    );
+    const copy = await supabaseLikePglite({ skip: MODULES });
+    await copy.exec(withoutNewSchema(seedSql, ["modules"]));
+    await copy.exec(
+      `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,
+    );
+    const rowsOf = async (sql: string) =>
+      JSON.stringify((await copy.query(sql)).rows);
+    const studentUid = "00000000-0000-0000-0000-0000000000a2";
+    const teacherUid = "00000000-0000-0000-0000-0000000000a1";
+    await copy.exec(`
+      select set_config('request.jwt.claims', '{"aal": "aal2"}', false);
+      insert into auth.users (id, email) values ('${teacherUid}', 'b.sarsenbaev@blk.edu'),
+                                                ('${studentUid}', 'd.seitkazy@blk.edu');
+      update public.profiles set role = 'teacher', institution_id = '${FIRST_INSTITUTION}' where id = '${teacherUid}';
+      update public.profiles set role = 'student', institution_id = '${FIRST_INSTITUTION}' where id = '${studentUid}';
+      update public.teachers set profile_id = '${teacherUid}' where id = 'T-001';
+      update public.students set profile_id = '${studentUid}' where id = 'ST-24002';`);
+    const as = async <T>(uid: string, sql: string): Promise<T> => {
+      await copy.exec(
+        `select set_config('request.jwt.claim.sub', '${uid}', false); set role authenticated;`,
+      );
+      try {
+        return JSON.parse(JSON.stringify((await copy.query(sql)).rows)) as T;
+      } finally {
+        await copy.exec(
+          "reset role; select set_config('request.jwt.claim.sub', '', false);",
+        );
+      }
+    };
+    const studentView = () =>
+      as(
+        studentUid,
+        `select (select json_agg(id order by id) from public.assignments) a,
+                (select json_agg(id order by id) from public.materials) m`,
+      );
+    const data = () =>
+      rowsOf(`select
+        (select json_agg(a order by a.id) from (select id, institution_id, subject_id, group_id, teacher_id, title,
+                description, deadline, created_at, max_score from public.assignments) a) a,
+        (select json_agg(m order by m.id) from (select id, institution_id, teacher_id, subject_id, group_id,
+                assignment_id, category, name, storage_path, size_bytes, created_at from public.materials) m) m,
+        (select json_agg(s order by s.id) from (select id, assignment_id, student_id, file_name, storage_path,
+                size_bytes, status, grade, feedback, submitted_at, reviewed_at, updated_at from public.submissions) s) s,
+        (select count(*) from public.audit_log) audit,
+        (select count(*) from public.inbox) inbox`);
+    const tuples = await rowsOf(
+      `select distinct teacher_id, group_id, subject_id from (
+         select teacher_id, group_id, subject_id from public.assignments
+         union all
+         select teacher_id, group_id, subject_id from public.materials
+          where assignment_id is null and group_id is not null and subject_id is not null) x
+        order by 1, 2, 3`,
+    );
+    const before = await data();
+    const seenBefore = await studentView();
+
+    await copy.exec(
+      readFileSync(join(SUPABASE_DIR, "migrations", MODULES[0]), "utf8"),
+    );
+    const after = await data();
+    const seenAfter = await studentView();
+    const modules = await rowsOf(
+      `select teacher_id, group_id, subject_id from public.modules
+        where title = 'Материалы курса' and position = 1 and not hidden and checkpoint is null
+        order by 1, 2, 3`,
+    );
+    const moduleCount = await rowsOf(
+      "select count(*)::int n from public.modules",
+    );
+    const misplaced = await rowsOf(
+      `select 'assignment ' || a.id from public.assignments a
+         join public.modules m on m.id = a.module_id
+        where (m.teacher_id, m.group_id, m.subject_id) <> (a.teacher_id, a.group_id, a.subject_id)
+       union all
+       select 'material ' || mt.id from public.materials mt
+         left join public.assignments a on a.id = mt.assignment_id
+         left join public.modules m on m.id = mt.module_id
+        where case when mt.assignment_id is not null then mt.module_id is distinct from a.module_id
+                   when mt.group_id is null then mt.module_id is not null
+                   else (m.teacher_id, m.group_id, m.subject_id)
+                          is distinct from (mt.teacher_id, mt.group_id, mt.subject_id) end`,
+    );
+    // Старый клиент (до деплоя): задание и материал группы без модуля, сдача файлом
+    const oldClient = async (uid: string, sql: string) => {
+      await copy.exec("begin");
+      try {
+        await copy.exec(
+          `select set_config('request.jwt.claim.sub', '${uid}', true); set local role authenticated;`,
+        );
+        return JSON.stringify((await copy.query(sql)).rows);
+      } catch (e) {
+        return String((e as Error).message);
+      } finally {
+        await copy.exec("rollback");
+      }
+    };
+    const oldAssignment = await oldClient(
+      teacherUid,
+      `insert into public.assignments (subject_id, group_id, teacher_id, title, deadline)
+       values ('algo', 'CS-2401', 'T-001', 'Старый клиент', now() + interval '3 days')
+       returning (select m.title from public.modules m where m.id = module_id) as module`,
+    );
+    const oldMaterial = await oldClient(
+      teacherUid,
+      `insert into public.materials (teacher_id, group_id, category, name, storage_path, size_bytes)
+       values ('T-001', 'CS-2401', 'lecture', 'old.pdf', '${FIRST_INSTITUTION}/T-001/old.pdf', 10)
+       returning (select m.title from public.modules m where m.id = module_id) as module`,
+    );
+    const lab4 = demoUuid(3, 3);
+    const oldSubmission = await oldClient(
+      studentUid,
+      `insert into public.submissions (assignment_id, student_id, file_name, storage_path, size_bytes)
+       values ('${lab4}', 'ST-24002', 'x.py', '${lab4}/ST-24002/x.py', 10)
+       returning status`,
+    );
+    await copy.close();
+    check(
+      "перенос модулей на копии базы: «Материалы курса» на каждого преподавателя × группу × дисциплину, задания и файлы — в своём",
+      MODULES.length === 1 &&
+        modules === tuples &&
+        moduleCount === JSON.stringify([{ n: JSON.parse(tuples).length }]) &&
+        misplaced === "[]",
+      `${MODULES.join(", ")} · модулей ${moduleCount} · не на месте ${misplaced}`,
+    );
+    check(
+      "перенос модулей: задания, материалы, сдачи, журнал и уведомления — без изменений; студент видит то же",
+      before === after &&
+        JSON.stringify(seenBefore) === JSON.stringify(seenAfter),
+      `${JSON.stringify(seenBefore)} → ${JSON.stringify(seenAfter)}`,
+    );
+    check(
+      "перенос модулей: старый клиент создаёт задание и материал группы (→ «Материалы курса») и сдаёт файлом",
+      oldAssignment === '[{"module":"Материалы курса"}]' &&
+        oldMaterial === '[{"module":"Материалы курса"}]' &&
+        oldSubmission === '[{"status":"submitted"}]',
+      `${oldAssignment} | ${oldMaterial} | ${oldSubmission}`,
     );
   }
 

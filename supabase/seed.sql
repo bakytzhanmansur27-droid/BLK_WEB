@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Демо-данные BLK_WEB. СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts
--- (DATA_VERSION 11) — не править вручную, а перегенерировать:
+-- (DATA_VERSION 12) — не править вручную, а перегенерировать:
 --   npm run db:seed-sql
 --
 -- Рассчитан на пустую базу после миграций (supabase db reset выполняет его сам).
@@ -1452,6 +1452,17 @@ insert into public.notifications (title, message, type, audience, group_id, stat
   ('Отключение отопления', 'В корпусе A временно отключено отопление. Занятия 1–2 пары переведены в онлайн-формат.', 'urgent'::public.notification_type, 'group'::public.notification_audience, 'IT-2205', 'delivered'::public.notification_status, '2026-09-25T07:50:00+05:00'::timestamptz),
   ('Методическое совещание', 'Совещание кафедры состоится в среду в 15:00 в конференц-зале. Повестка во вложении LMS.', 'info'::public.notification_type, 'teachers'::public.notification_audience, null, 'delivered'::public.notification_status, '2026-09-24T11:10:00+05:00'::timestamptz);
 
+-- >>> модули 20261108
+insert into public.modules (id, teacher_id, group_id, subject_id, title, description, checkpoint, position, hidden, created_at) values
+  ('b0000000-0000-4000-8000-000000000001'::uuid, 'T-001', 'CS-2401', 'algo', 'Модуль 1. Сортировки', 'Простые и быстрые сортировки, оценка сложности. Лабораторная №3 — к РК1.', 'rk1', 1, false, '2026-09-01T09:00:00+05:00'::timestamptz),
+  ('b0000000-0000-4000-8000-000000000002'::uuid, 'T-001', 'CS-2401', 'algo', 'Модуль 2. Деревья поиска', 'Двоичные деревья поиска, обходы, балансировка.', 'rk2', 2, false, '2026-09-24T09:00:00+05:00'::timestamptz),
+  ('b0000000-0000-4000-8000-000000000003'::uuid, 'T-001', 'CS-2401', 'algo', 'Модуль 3. Графы', '', null, 3, true, '2026-10-01T09:00:00+05:00'::timestamptz),
+  ('b0000000-0000-4000-8000-000000000004'::uuid, 'T-001', 'SE-2402', 'algo', 'Модуль 1. Рекурсия', 'Рекурсия и разбиение задачи на подзадачи.', 'rk1', 1, false, '2026-09-01T09:00:00+05:00'::timestamptz),
+  ('b0000000-0000-4000-8000-000000000005'::uuid, 'T-003', 'CS-2401', 'db', 'Материалы курса', '', null, 1, false, '2026-09-01T09:00:00+05:00'::timestamptz),
+  ('b0000000-0000-4000-8000-000000000006'::uuid, 'T-004', 'CS-2401', 'web', 'Материалы курса', '', null, 1, false, '2026-09-01T09:00:00+05:00'::timestamptz),
+  ('b0000000-0000-4000-8000-000000000007'::uuid, 'T-005', 'CS-2401', 'os', 'Материалы курса', '', null, 1, false, '2026-09-01T09:00:00+05:00'::timestamptz);
+-- <<< модули 20261108
+
 insert into public.assignments (id, subject_id, group_id, teacher_id, title, description, deadline, max_score) values
   ('30000000-0000-4000-8000-000000000001'::uuid, 'algo', 'CS-2401', 'T-001', 'Лабораторная №3: сортировки', null, '2026-09-28T23:59:00+05:00'::timestamptz, 100),
   ('30000000-0000-4000-8000-000000000002'::uuid, 'algo', 'SE-2402', 'T-001', 'Практика №2: рекурсия', null, '2026-09-27T23:59:00+05:00'::timestamptz, 100),
@@ -1464,6 +1475,16 @@ insert into public.materials (id, teacher_id, group_id, subject_id, assignment_i
   ('20000000-0000-4000-8000-000000000001'::uuid, 'T-001', null, 'algo', null, 'syllabus'::public.material_category, 'Силлабус_АиСД_2026.pdf', 'T-001/20000000-0000-4000-8000-000000000001.pdf', 842000, '2026-09-01T10:00:00+05:00'::timestamptz),
   ('20000000-0000-4000-8000-000000000002'::uuid, 'T-001', null, 'algo', null, 'lecture'::public.material_category, 'Лекция_04_Сортировки.pptx', 'T-001/20000000-0000-4000-8000-000000000002.pptx', 5430000, '2026-09-22T18:30:00+05:00'::timestamptz),
   ('20000000-0000-4000-8000-000000000003'::uuid, 'T-001', 'CS-2401', 'algo', '30000000-0000-4000-8000-000000000001'::uuid, 'lab'::public.material_category, 'Лаб_03_Сортировки_задание.docx', 'T-001/20000000-0000-4000-8000-000000000003.docx', 214000, '2026-09-23T09:15:00+05:00'::timestamptz);
+
+-- >>> модули 20261108
+update public.assignments set module_id = 'b0000000-0000-4000-8000-000000000002'::uuid where id = '30000000-0000-4000-8000-000000000003'::uuid;
+
+insert into public.module_videos (id, module_id, teacher_id, title, youtube_id, created_at) values
+  ('c0000000-0000-4000-8000-000000000001'::uuid, 'b0000000-0000-4000-8000-000000000001'::uuid, 'T-001', 'Алгоритмы сортировки за 6 минут', 'kPRA0W1kECg', '2026-09-02T12:00:00+05:00'::timestamptz);
+
+insert into public.submissions (id, assignment_id, student_id, file_name, storage_path, size_bytes, answer, status, grade, feedback, submitted_at, reviewed_at) values
+  ('40000000-0000-4000-8000-000000000010'::uuid, '30000000-0000-4000-8000-000000000003'::uuid, 'ST-24001', null, null, null, 'Вставка в BST: идём от корня, меньшее — влево, большее — вправо, пока не найдём пустое место. Поиск — так же, O(h). Обход in-order даёт ключи по возрастанию. Без балансировки на отсортированных данных дерево вырождается в список — O(n).', 'submitted'::public.submission_status, null, null, '2026-10-02T19:30:00+05:00'::timestamptz, null);
+-- <<< модули 20261108
 
 insert into public.submissions (id, assignment_id, student_id, file_name, storage_path, size_bytes, status, grade, feedback, submitted_at, reviewed_at) values
   ('40000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, 'ST-24001', 'lab3_nurlanova.zip', '30000000-0000-4000-8000-000000000001/ST-24001/40000000-0000-4000-8000-000000000001.zip', 1240000, 'submitted'::public.submission_status, null, null, '2026-09-28T21:14:00+05:00'::timestamptz, null),
