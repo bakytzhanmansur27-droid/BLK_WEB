@@ -25,7 +25,9 @@ test("модули: преподаватель — модуль с файлом 
       .getByRole("tablist", { name: "Разделы кабинета" })
       .getByRole("tab", { name: "Модули" })
       .click();
+    // Такая же подпись — у выбора в «Ведомости» (панель под hidden)
     await page
+      .getByRole("tabpanel", { name: "Модули" })
       .getByLabel("Группа и дисциплина")
       .selectOption({ label: `${E2E.group} · Алгоритмы` });
     return page.getByRole("article", { name: moduleTitle });

@@ -79,7 +79,9 @@ test("преподаватель (десктоп): вход → журнал →
 
   await test.step("ведомость: РК2", async () => {
     await tabs.getByRole("tab", { name: "Ведомость" }).click();
+    // Такая же подпись — у выбора в «Модулях» (панель под hidden)
     await page
+      .getByRole("tabpanel", { name: "Ведомость" })
       .getByLabel("Группа и дисциплина")
       .selectOption({ label: `${E2E.group} · Базы данных` });
     await page.getByLabel(`РК2: ${E2E.names.me}`).fill("81");
