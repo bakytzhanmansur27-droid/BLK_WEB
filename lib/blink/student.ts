@@ -98,6 +98,21 @@ const UNKNOWN: BlinkAnswer = {
   unknown: true,
 };
 
+const MY_TESTS = { label: "Мои тесты", target: "tests" } as const;
+const MY_TESTS_SHOWN = 3;
+/** «Мои тесты», «результаты тестов», «пройденные», «тесттерім» — вместе со словом о тесте. */
+const MY_TESTS_STEMS = [
+  "мои",
+  "моих",
+  "мой",
+  "результат",
+  "пройден",
+  "сданн",
+  "прошл",
+  "нәтиже",
+];
+const MY_TESTS_KK = ["тесттерім", "тестілерім"];
+
 const OPEN_SCHEDULE = {
   label: "Открыть расписание",
   target: "schedule",
@@ -214,9 +229,25 @@ function testAnswer(ctx: Ctx): BlinkAnswer {
     };
   return {
     text: t.finished
-      ? `Тест ${name}: ${t.score}/100. Разбор ответов — на Главной.`
-      : `Тест ${name} сдан: ${t.score}/100. Разбор откроется, когда преподаватель завершит тест.`,
-    action: { label: "На Главную", target: "home" },
+      ? `Тест ${name}: ${t.score}/100. Разбор — в «Мои тесты».`
+      : `Тест ${name} сдан: ${t.score}/100. Разбор откроется в «Мои тесты», когда преподаватель завершит тест.`,
+    action: MY_TESTS,
+  };
+}
+
+/** «Мои тесты», «результаты тестов»: последние сданные тесты с баллом. */
+function myTestsAnswer(ctx: Ctx): BlinkAnswer {
+  // Во время теста — как на любой вопрос о тесте, без результатов прошлых
+  if (testRunning(ctx)) return testAnswer(ctx);
+  const list = ctx.passedTests.slice(0, MY_TESTS_SHOWN);
+  if (!list.length) return { text: "Сданных тестов пока нет." };
+  const items = list.map(
+    (t) =>
+      `«${t.title}»${t.subject ? ` (${t.subject})` : ""} — ${t.score}/100, верно ${t.correct} из ${t.total}`,
+  );
+  return {
+    text: `${list.length === 1 ? "Сданный тест" : "Последние тесты"}: ${items.join("; ")}. Разбор — в «Мои тесты».`,
+    action: MY_TESTS,
   };
 }
 
@@ -296,6 +327,11 @@ export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   if (has(w, STEMS.late)) return lateAnswer(ctx);
   if (has(w, STEMS.deadlines) || exact(w, EXACT.deadlines))
     return deadlinesAnswer(ctx, w);
+  if (
+    has(w, MY_TESTS_KK) ||
+    (has(w, COMMON_STEMS.tests) && has(w, MY_TESTS_STEMS))
+  )
+    return myTestsAnswer(ctx);
   if (has(w, COMMON_STEMS.tests)) return testAnswer(ctx);
   if (has(w, STEMS.grades) || exact(w, EXACT.grades))
     return gradesAnswer(ctx, w);

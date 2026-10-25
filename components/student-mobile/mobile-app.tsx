@@ -338,6 +338,11 @@ function MobileShell() {
     schedule: () => fromBlink("schedule"),
     grades: () => fromBlink("grades"),
     study: () => fromBlink("study"),
+    // «Мои тесты»: «Назад» ведёт на экран, под которым был чат
+    tests: () => {
+      closeBlink({ toTop: true });
+      openList();
+    },
     // «Продолжить тест» — как карточка теста на Главной
     test: () => {
       closeBlink();

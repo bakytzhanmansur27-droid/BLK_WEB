@@ -11,6 +11,7 @@ import {
   activeTest,
   isOverdue,
   studentCourse,
+  studentTestResults,
   useCurrentStudent,
 } from "@/components/student/data";
 import { useAssignments } from "@/components/student/use-solution-upload";
@@ -118,6 +119,16 @@ function useStudentBlinkContext() {
         left: timeLeft(a.deadlineAt, now),
       })),
       modules,
+      passedTests: studentTestResults(db, student.id)
+        .flatMap((g) => g.tests)
+        .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+        .map(({ title, subject, score, correct, total }) => ({
+          title,
+          subject,
+          score,
+          correct,
+          total,
+        })),
       test: test && {
         title: test.title,
         subject: test.subject,

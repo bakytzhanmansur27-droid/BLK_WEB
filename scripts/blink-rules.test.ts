@@ -239,6 +239,7 @@ describe("A4. В Gemini — минимум данных", () => {
         },
       ],
       modules: [],
+      passedTests: [],
       test: null,
     };
     const shownLocal = await answer("Мои дедлайны", ctx);

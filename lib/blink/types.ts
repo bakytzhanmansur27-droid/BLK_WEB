@@ -31,6 +31,8 @@ export type StudentBlinkContext = BaseContext & {
   modules: BlinkModule[];
   /** Тест с карточки на Главной (activeTest); null — нет */
   test: BlinkStudentTest | null;
+  /** Последние сданные тесты, свежие первыми (studentTestResults) */
+  passedTests: BlinkPassedTest[];
 };
 
 export type TeacherBlinkContext = BaseContext & {
@@ -62,6 +64,16 @@ export type BlinkModule = {
   pending: number;
   /** Скрыт от студентов (видит только преподаватель) */
   hidden: boolean;
+};
+
+/** Сданный тест: название, дисциплина и результат (разбор — экран «Мои тесты»). */
+export type BlinkPassedTest = {
+  title: string;
+  /** "" — тест прежней группы */
+  subject: string;
+  score: number;
+  correct: number;
+  total: number;
 };
 
 export type BlinkStudentTest = {

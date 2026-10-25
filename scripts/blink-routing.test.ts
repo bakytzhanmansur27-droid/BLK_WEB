@@ -57,6 +57,7 @@ const student: StudentBlinkContext = {
     },
   ],
   test: null,
+  passedTests: [],
 };
 
 const teacher: TeacherBlinkContext = {
@@ -379,4 +380,86 @@ describe("тест открыт, не начат", () => {
   it("«Есть тест?» → «Начать можно на Главной»", () =>
     assert.match(localAnswer("Есть тест?", notStarted).text, /Начать можно/));
   cases(notStarted, "ai", ["Помоги подготовиться к тесту по философии"]);
+});
+
+/** Сданные тесты: свежие первыми. */
+const passedTests = [
+  { title: "Логика", subject: "Философия", score: 86, correct: 9, total: 10 },
+  {
+    title: "Модели данных",
+    subject: "Базы данных",
+    score: 70,
+    correct: 7,
+    total: 10,
+  },
+  { title: "Этика", subject: "Философия", score: 55, correct: 11, total: 20 },
+  {
+    title: "Старый тест",
+    subject: "Философия",
+    score: 40,
+    correct: 4,
+    total: 10,
+  },
+];
+const withResults: StudentBlinkContext = { ...student, passedTests };
+/** Тест сдан, преподаватель ещё не завершил. */
+const submitted: StudentBlinkContext = {
+  ...withResults,
+  test: { ...quiz, score: 86, attempt: null },
+};
+
+describe("«мои тесты» → последние 3 теста с баллом и кнопкой на «Мои тесты»", () => {
+  for (const q of [
+    "Мои тесты",
+    "Результаты тестов",
+    "Результаты моих тестов",
+    "Пройденные тесты",
+    "Сданные тесты",
+    "Тест нәтижелерім",
+    "Тесттерім",
+  ])
+    it(q, () => {
+      const a = localAnswer(q, withResults);
+      assert.equal(a.unknown, undefined);
+      assert.match(
+        a.text,
+        /«Логика».*86[/]100.*«Модели данных».*70[/]100.*«Этика».*55[/]100/,
+      );
+      assert.doesNotMatch(a.text, /Старый тест/);
+      assert.equal(a.action?.target, "tests");
+      assert.equal(a.action?.label, "Мои тесты");
+    });
+  it("сданных нет — «Сданных тестов пока нет»", () =>
+    assert.match(
+      localAnswer("Мои тесты", student).text,
+      /Сданных тестов пока нет/,
+    ));
+  it("«Мои оценки» — не про тесты", () =>
+    assert.doesNotMatch(localAnswer("Мои оценки", withResults).text, /Логика/));
+});
+
+describe("сданный тест → «Разбор — в «Мои тесты»» вместо «на Главной»", () => {
+  it("Тест", () => {
+    const a = localAnswer("Тест", submitted);
+    assert.match(a.text, /Разбор откроется в «Мои тесты»/);
+    assert.doesNotMatch(a.text, /на Главной/);
+    assert.equal(a.action?.target, "tests");
+  });
+  it("завершённый", () => {
+    const a = localAnswer("Тест", {
+      ...submitted,
+      test: { ...quiz, finished: true, score: 86, attempt: null },
+    });
+    assert.match(a.text, /Разбор — в «Мои тесты»/);
+    assert.equal(a.action?.target, "tests");
+  });
+});
+
+describe("тест идёт → «мои тесты» молчит о прошлых результатах", () => {
+  it("Мои тесты", () => {
+    const a = localAnswer("Мои тесты", { ...testing, passedTests });
+    assert.match(a.text, /идёт · осталось 12 мин/);
+    assert.doesNotMatch(a.text, /86|Модели данных|Этика/);
+    assert.equal(a.action?.label, "Продолжить тест");
+  });
 });
