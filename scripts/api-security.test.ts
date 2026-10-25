@@ -218,6 +218,19 @@ function untouched() {
 
 beforeEach(() => h.reset());
 
+/** Ключ сайта Turnstile на время теста (turnstileSiteKey() читает env при вызове). */
+async function withSiteKey<T>(key: string | undefined, fn: () => Promise<T>) {
+  const prev = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  if (key === undefined) delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  else process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = key;
+  try {
+    return await fn();
+  } finally {
+    if (prev === undefined) delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    else process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = prev;
+  }
+}
+
 describe("каждый маршрут /api/* — в матрице", () => {
   it("список ROUTES совпадает с app/api/**/route.ts", () => {
     const root = join(__dirname, "..", "app", "api");
@@ -442,13 +455,15 @@ describe("чужие id в теле запроса", () => {
       data: { session: null },
       error: { code: "captcha_failed", status: 400, message: "captcha" },
     }));
-    const r = await call(ROUTES[7], STUDENT, {
-      body: {
-        currentPassword: "old-password-1",
-        password: "new-password-1",
-        captchaToken: "XXXX.DUMMY.TOKEN.XXXX",
-      },
-    });
+    const r = await withSiteKey("1x00000000000000000000BB", () =>
+      call(ROUTES[7], STUDENT, {
+        body: {
+          currentPassword: "old-password-1",
+          password: "new-password-1",
+          captchaToken: "XXXX.DUMMY.TOKEN.XXXX",
+        },
+      }),
+    );
     assert.equal(r.status, 400);
     assert.match(String(r.json.error), /проверку безопасности/);
     const probe = h.calls.find((c) => c.name === "signInWithPassword")!;
@@ -602,7 +617,7 @@ describe("вход: ответ не раскрывает email, лимит по�
     );
   });
 
-  it("CAPTCHA не пройдена — 400 captcha_failed, неудачей входа не считается", async () => {
+  const captchaRejected = () =>
     h.onSignIn(() => ({
       data: { session: null, user: null },
       error: {
@@ -612,15 +627,40 @@ describe("вход: ответ не раскрывает email, лимит по�
           "captcha protection: request disallowed (timeout-or-duplicate)",
       },
     }));
-    const r = await call(login, null, {
-      body: { email: "s@blk.edu", password: "x-password", captchaToken: "t" },
-    });
+
+  it("CAPTCHA не пройдена — 400 captcha_failed, неудачей входа не считается", async () => {
+    captchaRejected();
+    const r = await withSiteKey("1x00000000000000000000BB", () =>
+      call(login, null, {
+        body: { email: "s@blk.edu", password: "x-password", captchaToken: "t" },
+      }),
+    );
     assert.equal(r.status, 400);
     assert.equal(r.json.code, "captcha_failed");
     assert.equal(
       h.calls.filter((c) => c.name === "login_throttle_record").length,
       0,
     );
+  });
+
+  it("Supabase требует CAPTCHA, а ключа сайта нет — 503 «не настроена», в логе — что чинить", async () => {
+    captchaRejected();
+    const r = await withSiteKey(undefined, () =>
+      call(login, null, {
+        body: { email: "s@blk.edu", password: "x-password" },
+      }),
+    );
+    assert.equal(r.status, 503);
+    assert.equal(r.json.code, "unavailable");
+    assert.match(String(r.json.error), /не настроена проверка безопасности/);
+    assert.equal(
+      h.calls.filter((c) => c.name === "login_throttle_record").length,
+      0,
+      "ошибка настройки — не неудача входа",
+    );
+    const text = h.logs.join("\n");
+    assert.match(text, /NEXT_PUBLIC_TURNSTILE_SITE_KEY не задан/);
+    assert.ok(!text.includes("s@blk.edu") && !text.includes("x-password"));
   });
 
   it("в логах нет пароля и email", async () => {

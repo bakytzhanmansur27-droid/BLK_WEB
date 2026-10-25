@@ -18,6 +18,17 @@ const TOKEN_TIMEOUT_MS = 60_000;
 export const CAPTCHA_ERROR =
   "Не удалось пройти проверку безопасности — обновите страницу и попробуйте ещё раз";
 
+/**
+ * Supabase требует CAPTCHA, а ключа сайта нет — токена не будет ни у одной
+ * попытки, обновление страницы не поможет (`captchaNotConfigured()`).
+ */
+export const CAPTCHA_SETUP_ERROR =
+  "Вход временно недоступен: не настроена проверка безопасности. Сообщите администратору";
+
+/** Для лога сервера: что не так и где чинить (без значений ключей). */
+export const CAPTCHA_SETUP_LOG =
+  "Supabase требует CAPTCHA (Authentication → Attack Protection), а NEXT_PUBLIC_TURNSTILE_SITE_KEY не задан — задайте ключ сайта Turnstile (и хост в виджете Cloudflare) или выключите CAPTCHA в Supabase";
+
 /** Публичный ключ сайта; читается при вызове (тесты CSP меняют env). */
 export function turnstileSiteKey() {
   return process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
@@ -144,4 +155,13 @@ export function isCaptchaFailure(
     !!error &&
     (error.code === "captcha_failed" || /captcha/i.test(error.message ?? ""))
   );
+}
+
+/**
+ * Отказ CAPTCHA при пустом ключе сайта — ошибка настройки, а не попытки:
+ * CAPTCHA включили в Supabase раньше, чем задали ключ (или ключа нет в
+ * локальном .env.local).
+ */
+export function captchaNotConfigured() {
+  return !turnstileSiteKey();
 }

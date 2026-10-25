@@ -6,6 +6,9 @@ import type { LoginErrorCode, LoginResponse } from "@/lib/auth/login";
 import {
   bodyCaptchaToken,
   CAPTCHA_ERROR,
+  CAPTCHA_SETUP_ERROR,
+  CAPTCHA_SETUP_LOG,
+  captchaNotConfigured,
   isCaptchaFailure,
 } from "@/lib/auth/turnstile";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -133,8 +136,13 @@ export async function POST(request: Request) {
 
   if (error || !data.session) {
     // CAPTCHA проверяется до пароля — неудачей входа не считается
-    if (isCaptchaFailure(error))
+    if (isCaptchaFailure(error)) {
+      if (captchaNotConfigured()) {
+        logError("auth/login", CAPTCHA_SETUP_LOG);
+        return fail(503, CAPTCHA_SETUP_ERROR, "unavailable");
+      }
       return fail(400, CAPTCHA_ERROR, "captcha_failed");
+    }
     // Supabase Auth отвечает так только при верном пароле — email не раскрыт
     if (error?.code === "email_not_confirmed")
       return fail(

@@ -1,7 +1,13 @@
 import { createClient } from "@/lib/supabase/client";
 import { SITE_URL } from "@/lib/supabase/env";
 import { ACCEPT_PATH } from "./email-link";
-import { CAPTCHA_ERROR, captchaToken, isCaptchaFailure } from "./turnstile";
+import {
+  CAPTCHA_ERROR,
+  CAPTCHA_SETUP_ERROR,
+  captchaNotConfigured,
+  captchaToken,
+  isCaptchaFailure,
+} from "./turnstile";
 
 /**
  * Письмо «Сбросить пароль» (Supabase resetPasswordForEmail) — «Забыли
@@ -24,7 +30,8 @@ export async function requestPasswordReset(
     captchaToken: captcha,
   });
   if (!error) return null;
-  if (isCaptchaFailure(error)) return CAPTCHA_ERROR;
+  if (isCaptchaFailure(error))
+    return captchaNotConfigured() ? CAPTCHA_SETUP_ERROR : CAPTCHA_ERROR;
   return error.status === 429 ||
     /rate limit|security purposes/i.test(error.message)
     ? "Слишком часто — попробуйте через минуту"

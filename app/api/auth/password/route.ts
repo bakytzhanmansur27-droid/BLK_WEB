@@ -4,6 +4,9 @@ import { passwordError } from "@/lib/auth/password";
 import {
   bodyCaptchaToken,
   CAPTCHA_ERROR,
+  CAPTCHA_SETUP_ERROR,
+  CAPTCHA_SETUP_LOG,
+  captchaNotConfigured,
   isCaptchaFailure,
 } from "@/lib/auth/turnstile";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -65,7 +68,13 @@ export async function POST(request: Request) {
     password: currentPassword,
     ...(captchaToken ? { options: { captchaToken } } : {}),
   });
-  if (isCaptchaFailure(check.error)) return fail(400, CAPTCHA_ERROR);
+  if (isCaptchaFailure(check.error)) {
+    if (captchaNotConfigured()) {
+      logError("auth/password", CAPTCHA_SETUP_LOG);
+      return fail(503, CAPTCHA_SETUP_ERROR);
+    }
+    return fail(400, CAPTCHA_ERROR);
+  }
   if (check.error?.status === 429)
     return fail(429, "Слишком много попыток — попробуйте позже");
   if (check.error || !check.data.session)
