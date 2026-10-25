@@ -31,6 +31,9 @@ import {
   type QrMarkResult,
 } from "./attendance";
 import {
+  addDays,
+  almatyDate,
+  almatyIso,
   almatyMinutes,
   byNewest,
   editableTerms,
@@ -97,9 +100,14 @@ import {
   specialtyErrors,
 } from "./specialties";
 import {
+  compareModules,
   DEFAULT_MODULE_TITLE,
   defaultModule,
+  moduleError,
+  teacherModules,
   nextModulePosition,
+  videoTitleError,
+  youtubeId,
 } from "./modules";
 import { demoInbox } from "./inbox";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
@@ -126,6 +134,8 @@ import type {
   Material,
   MaterialCategory,
   Module,
+  ModuleInput,
+  ModuleVideo,
   AnnouncementStats,
   Notification,
   NotificationInput,
@@ -150,11 +160,18 @@ import type {
 export type MaterialInput = {
   file: File;
   category: MaterialCategory;
-  /** null — для всех групп (при задании — группа задания) */
+  /** null — для всех групп («Общее»; при задании и модуле — их группа) */
   group: string | null;
   /** Прикрепить как файл ТЗ к заданию */
   assignmentId?: string | null;
+  /** Файл модуля (группа и дисциплина — модуля) */
+  moduleId?: string | null;
+  /** Дисциплина «Общего»; нет — основная у преподавателя для группы */
+  subjectId?: string | null;
 };
+
+/** Видео YouTube в модуль: ссылка (или id ролика) и название. */
+export type ModuleVideoInput = { title: string; url: string };
 
 /** Ответы на тест: id вопроса → выбранные варианты (индексы с 0). */
 export type TestAnswers = Record<string, number[]>;
@@ -423,6 +440,25 @@ export type DataApi = {
    * исходного материала), единственная запись становится обычным материалом.
    */
   detachMaterial: (materialId: string) => Promise<void>;
+  // Модули курса текущего преподавателя: только свои группы × дисциплины
+  createModule: (input: ModuleInput) => Promise<Module>;
+  /** Название, описание, контрольная точка (группа и дисциплина — как были). */
+  updateModule: (id: string, input: ModuleInput) => Promise<void>;
+  setModuleHidden: (id: string, hidden: boolean) => Promise<void>;
+  /** На одну позицию вверх (-1) или вниз (1). */
+  moveModule: (id: string, delta: -1 | 1) => Promise<void>;
+  /**
+   * Копия в другую свою группу той же дисциплины: файлы (те же объекты),
+   * видео, задания с ТЗ; копия скрыта, прошедшие сроки — через неделю.
+   */
+  copyModule: (id: string, group: string) => Promise<Module>;
+  /** Вместе с файлами, видео, заданиями и сдачами (без «Отменить»). */
+  deleteModule: (id: string) => Promise<void>;
+  addModuleVideo: (
+    moduleId: string,
+    input: ModuleVideoInput,
+  ) => Promise<ModuleVideo>;
+  deleteModuleVideo: (id: string) => Promise<void>;
   /** Задания текущего преподавателя: только свои группы × дисциплины. */
   createAssignment: (input: AssignmentInput) => Promise<Assignment>;
   updateAssignment: (id: string, input: AssignmentInput) => Promise<void>;
@@ -818,6 +854,42 @@ export function checkAssignment(
 }
 
 /** На тот же файл в Storage ссылается другая запись материалов. */
+/**
+ * Модуль: название и описание (как check modules_* в базе); новый — только
+ * в своей группе × дисциплине (как teaches_subject в RLS).
+ */
+export function checkModule(
+  db: Database,
+  teacherId: string,
+  input: ModuleInput,
+  existing?: Module,
+) {
+  const error = moduleError(input);
+  if (error) throw new DataError(error);
+  if (existing) {
+    if (existing.teacherId !== teacherId)
+      throw new DataError("Модуль не найден");
+    return;
+  }
+  const teaches = teacherSubjectsByGroup(db, teacherId).some(
+    (t) => t.group === input.group && t.subjectIds.includes(input.subjectId),
+  );
+  if (!teaches)
+    throw new DataError("Вы не ведёте эту дисциплину у выбранной группы");
+}
+
+/** Видео: название и ссылка YouTube; id ролика или ошибка. */
+export function checkModuleVideo(input: ModuleVideoInput): string {
+  const titleError = videoTitleError(input.title);
+  if (titleError) throw new DataError(titleError);
+  const id = youtubeId(input.url);
+  if (!id)
+    throw new DataError(
+      "Нужна ссылка на видео YouTube — например, https://youtu.be/…",
+    );
+  return id;
+}
+
 /**
  * Модуль для задания или файла группы без модуля — как default_module() в
  * базе: первый нескрытый модуль преподавателя, иначе новый «Материалы курса»
@@ -2404,34 +2476,50 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async uploadMaterial(
-      { file, category, group, assignmentId = null },
+      {
+        file,
+        category,
+        group,
+        assignmentId = null,
+        moduleId = null,
+        subjectId: commonSubject = null,
+      },
       onProgress,
     ) {
-      // Как триггер в базе: группа и дисциплина — из задания
+      // Как триггер в базе: группа и дисциплина — из задания или модуля
       const assignment = db().assignments.find((a) => a.id === assignmentId);
       if (assignmentId && assignment?.teacherId !== CURRENT_TEACHER_ID)
         throw new DataError(
           "Материал можно прикрепить только к своему заданию",
         );
+      const target = moduleId
+        ? db().modules.find((m) => m.id === moduleId)
+        : undefined;
+      if (moduleId && target?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Файл можно добавить только в свой модуль");
       await simulateUpload(onProgress);
       const id = crypto.randomUUID();
       const storagePath = materialPath(null, CURRENT_TEACHER_ID, id, file.name);
       localFiles.set(storagePath, URL.createObjectURL(file));
       const subjectId =
         assignment?.subjectId ??
+        target?.subjectId ??
+        commonSubject ??
         materialSubject(db(), CURRENT_TEACHER_ID, group);
-      // Файл группы без задания — в модуль по умолчанию (как в базе)
+      const fileGroup = assignment?.group ?? target?.group ?? group;
+      // Файл группы без задания и модуля — в модуль по умолчанию (как в базе)
       const placed =
-        !assignment && group && subjectId
-          ? placeInModule(db(), CURRENT_TEACHER_ID, group, subjectId)
+        !assignment && !target && fileGroup && subjectId
+          ? placeInModule(db(), CURRENT_TEACHER_ID, fileGroup, subjectId)
           : null;
       const material: Material = {
         id,
         teacherId: CURRENT_TEACHER_ID,
-        group: assignment?.group ?? group,
+        group: fileGroup,
         subjectId,
         assignmentId: assignment?.id ?? null,
-        moduleId: assignment?.moduleId ?? placed?.moduleId ?? null,
+        moduleId:
+          assignment?.moduleId ?? target?.id ?? placed?.moduleId ?? null,
         category,
         name: file.name,
         storagePath,
@@ -2499,6 +2587,187 @@ export function createDataApi(store: DataStore): DataApi {
           : d.materials.map((m) =>
               m.id === materialId ? { ...m, assignmentId: null } : m,
             ),
+      }));
+    },
+    async createModule(input) {
+      checkModule(db(), CURRENT_TEACHER_ID, input);
+      const created: Module = {
+        id: crypto.randomUUID(),
+        teacherId: CURRENT_TEACHER_ID,
+        group: input.group,
+        subjectId: input.subjectId,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        checkpoint: input.checkpoint,
+        position: nextModulePosition(
+          db(),
+          CURRENT_TEACHER_ID,
+          input.group,
+          input.subjectId,
+        ),
+        hidden: false,
+        createdAt: now(),
+      };
+      update((d) => ({ ...d, modules: [...d.modules, created] }));
+      return created;
+    },
+    async updateModule(id, input) {
+      const existing = db().modules.find((m) => m.id === id);
+      if (!existing) throw new DataError("Модуль не найден");
+      checkModule(db(), CURRENT_TEACHER_ID, input, existing);
+      update((d) => ({
+        ...d,
+        modules: d.modules.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                title: input.title.trim(),
+                description: input.description.trim(),
+                checkpoint: input.checkpoint,
+              }
+            : m,
+        ),
+      }));
+    },
+    async setModuleHidden(id, hidden) {
+      const existing = db().modules.find((m) => m.id === id);
+      if (existing?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Модуль не найден");
+      update((d) => ({
+        ...d,
+        modules: d.modules.map((m) => (m.id === id ? { ...m, hidden } : m)),
+      }));
+    },
+    async moveModule(id, delta) {
+      const existing = db().modules.find((m) => m.id === id);
+      if (existing?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Модуль не найден");
+      // Как move_module(): порядок 1…n, соседи меняются местами
+      const list = teacherModules(
+        db(),
+        existing.teacherId,
+        existing.group,
+        existing.subjectId,
+      ).map((m) => m.id);
+      const i = list.indexOf(id);
+      const j = i + delta;
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      update((d) => ({
+        ...d,
+        modules: d.modules
+          .map((m) =>
+            list.includes(m.id)
+              ? { ...m, position: list.indexOf(m.id) + 1 }
+              : m,
+          )
+          .sort(compareModules),
+      }));
+    },
+    async copyModule(id, group) {
+      const d0 = db();
+      const source = d0.modules.find((m) => m.id === id);
+      if (source?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Модуль не найден");
+      if (group === source.group) throw new DataError("Выберите другую группу");
+      checkModule(d0, CURRENT_TEACHER_ID, { ...source, group });
+      // Как copy_module(): копия скрыта, прошедший срок — через неделю 23:59
+      const week = almatyIso(
+        almatyDate(addDays(new Date(), 7).toISOString()),
+        "23:59",
+      );
+      const copy: Module = {
+        ...source,
+        id: crypto.randomUUID(),
+        group,
+        position: nextModulePosition(
+          d0,
+          source.teacherId,
+          group,
+          source.subjectId,
+        ),
+        hidden: true,
+        createdAt: now(),
+      };
+      const assignments = d0.assignments
+        .filter((a) => a.moduleId === id)
+        .map((a) => ({
+          from: a.id,
+          to: {
+            ...a,
+            id: crypto.randomUUID(),
+            moduleId: copy.id,
+            group,
+            deadline: Date.parse(a.deadline) > Date.now() ? a.deadline : week,
+          },
+        }));
+      const newId = new Map(assignments.map((a) => [a.from, a.to.id]));
+      const materials = d0.materials
+        .filter(
+          (m) =>
+            (m.moduleId === id && !m.assignmentId) ||
+            (m.assignmentId && newId.has(m.assignmentId)),
+        )
+        .map((m) => ({
+          ...m,
+          id: crypto.randomUUID(),
+          group,
+          moduleId: copy.id,
+          assignmentId: m.assignmentId ? newId.get(m.assignmentId)! : null,
+        }));
+      const videos = d0.moduleVideos
+        .filter((v) => v.moduleId === id)
+        .map((v) => ({ ...v, id: crypto.randomUUID(), moduleId: copy.id }));
+      update((d) => ({
+        ...d,
+        modules: [...d.modules, copy],
+        assignments: [...d.assignments, ...assignments.map((a) => a.to)],
+        materials: [...materials, ...d.materials],
+        moduleVideos: [...d.moduleVideos, ...videos],
+      }));
+      return copy;
+    },
+    async deleteModule(id) {
+      const existing = db().modules.find((m) => m.id === id);
+      if (existing?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Модуль не найден");
+      // Как каскад в базе: файлы, видео, задания и их сдачи
+      const tasks = new Set(
+        db()
+          .assignments.filter((a) => a.moduleId === id)
+          .map((a) => a.id),
+      );
+      update((d) => ({
+        ...d,
+        modules: d.modules.filter((m) => m.id !== id),
+        moduleVideos: d.moduleVideos.filter((v) => v.moduleId !== id),
+        materials: d.materials.filter((m) => m.moduleId !== id),
+        assignments: d.assignments.filter((a) => a.moduleId !== id),
+        submissions: d.submissions.filter((s) => !tasks.has(s.assignmentId)),
+      }));
+    },
+    async addModuleVideo(moduleId, input) {
+      const target = db().modules.find((m) => m.id === moduleId);
+      if (target?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Видео можно добавить только в свой модуль");
+      const video: ModuleVideo = {
+        id: crypto.randomUUID(),
+        moduleId,
+        teacherId: CURRENT_TEACHER_ID,
+        title: input.title.trim(),
+        youtubeId: checkModuleVideo(input),
+        createdAt: now(),
+      };
+      update((d) => ({ ...d, moduleVideos: [...d.moduleVideos, video] }));
+      return video;
+    },
+    async deleteModuleVideo(id) {
+      const video = db().moduleVideos.find((v) => v.id === id);
+      if (video?.teacherId !== CURRENT_TEACHER_ID)
+        throw new DataError("Видео не найдено");
+      update((d) => ({
+        ...d,
+        moduleVideos: d.moduleVideos.filter((v) => v.id !== id),
       }));
     },
     async createAssignment(input) {

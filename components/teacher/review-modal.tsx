@@ -89,6 +89,16 @@ export function ReviewModal({
                 </span>
               </div>
             )}
+            {submission.answer && (
+              <div role="group" aria-label="Ответ студента" className="mt-3">
+                <div className="mb-1 text-xs text-blk-muted">
+                  Ответ студента
+                </div>
+                <p className="max-h-56 overflow-y-auto rounded-lg border border-blk-border bg-[#131316] px-3 py-2 text-sm whitespace-pre-wrap text-[#e4e4e9]">
+                  {submission.answer}
+                </p>
+              </div>
+            )}
             <div className="mt-1 text-xs text-blk-muted">
               Сдано {submission.submittedAt}
               {submission.late && (

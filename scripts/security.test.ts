@@ -897,10 +897,12 @@ describe("Turnstile: CSP и токен", () => {
     }
   };
 
-  it("без ключа — политика прежняя: frame-src 'none', Cloudflare нет", () => {
+  it("без ключа — Cloudflare нет; frame-src — только плеер YouTube без cookies", () => {
     for (const key of [undefined, "", "  "]) {
       const csp = policy(key);
-      assert.deepEqual(csp.get("frame-src"), ["'none'"]);
+      assert.deepEqual(csp.get("frame-src"), [
+        "https://www.youtube-nocookie.com",
+      ]);
       assert.ok(
         ![...csp.values()].flat().some((v) => v.includes("cloudflare")),
       );
@@ -910,7 +912,10 @@ describe("Turnstile: CSP и токен", () => {
   it("с ключом — challenges.cloudflare.com в script-src и frame-src, и только там", () => {
     const csp = policy("1x00000000000000000000BB");
     const cf = "https://challenges.cloudflare.com";
-    assert.deepEqual(csp.get("frame-src"), [cf]);
+    assert.deepEqual(csp.get("frame-src"), [
+      cf,
+      "https://www.youtube-nocookie.com",
+    ]);
     const script = csp.get("script-src")!;
     assert.ok(script.includes(cf) && script.includes("'strict-dynamic'"));
     for (const [name, values] of csp)

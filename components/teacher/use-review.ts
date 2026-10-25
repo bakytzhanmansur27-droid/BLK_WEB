@@ -9,7 +9,7 @@ import type { ReviewResult } from "./review-modal";
 
 /**
  * Сохранить проверку работы (принять с оценкой или вернуть на доработку) и
- * показать тост. true — сохранено. Общий для «Задания & Файлы» и мобилки.
+ * показать тост. true — сохранено. Общий для «Модулей» и мобилки.
  */
 export function useReviewSubmission() {
   const api = useDataApi();

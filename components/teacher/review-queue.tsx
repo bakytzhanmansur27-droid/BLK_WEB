@@ -1,0 +1,208 @@
+"use client";
+
+import { ClipboardCheck, FileText, Inbox } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { fileIcon } from "@/components/ui/file-icon";
+import { useDatabase } from "@/lib/data/provider";
+import {
+  formatSize,
+  submissionViews,
+  type SubmissionStatus,
+  type SubmissionView,
+} from "./assignments-data";
+import { useTeacherId } from "./data";
+import { ReviewModal, type ReviewResult } from "./review-modal";
+import { useReviewSubmission } from "./use-review";
+
+const statusStyles: Record<SubmissionStatus, string> = {
+  "На проверке": "border-amber-400/20 bg-amber-400/10 text-amber-300",
+  Проверено: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
+  "На доработке": "border-[#ff5c8a]/20 bg-[#ff5c8a]/10 text-[#ff8fae]",
+};
+
+const statusFilters: ("all" | SubmissionStatus)[] = [
+  "На проверке",
+  "Проверено",
+  "На доработке",
+  "all",
+];
+
+/**
+ * Общая очередь сданных работ по всем заданиям преподавателя: сначала
+ * ждущие проверки, фильтр по статусу, «Проверить» — окно проверки.
+ */
+export function ReviewQueue() {
+  const db = useDatabase();
+  const teacherId = useTeacherId();
+  const [filter, setFilter] = useState<"all" | SubmissionStatus>("На проверке");
+  const [reviewing, setReviewing] = useState<SubmissionView | null>(null);
+  const closeReview = useCallback(() => setReviewing(null), []);
+  const review = useReviewSubmission();
+
+  const submissions = submissionViews(db, teacherId);
+  const visible = submissions.filter(
+    (s) => filter === "all" || s.status === filter,
+  );
+  const countOf = (f: "all" | SubmissionStatus) =>
+    submissions.filter((s) => f === "all" || s.status === f).length;
+
+  async function handleReview(result: ReviewResult) {
+    if (reviewing && (await review(reviewing, result))) setReviewing(null);
+  }
+
+  return (
+    <>
+      <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
+          <div className="flex items-center gap-3">
+            <Inbox className="size-5 text-blk-accent" />
+            <h2 className="text-lg font-medium">На проверке</h2>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {statusFilters.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+                className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
+                  filter === f
+                    ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
+                    : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                }`}
+              >
+                {f === "all" ? "Все" : f}{" "}
+                <span className="text-blk-muted tabular-nums">
+                  {countOf(f)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[920px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-blk-border text-xs text-blk-muted">
+                <th className="py-3.5 pr-4 pl-6 font-medium">Студент</th>
+                <th className="py-3.5 pr-4 font-medium">Группа</th>
+                <th className="py-3.5 pr-4 font-medium">Файл</th>
+                <th className="py-3.5 pr-4 font-medium">Дата сдачи</th>
+                <th className="py-3.5 pr-4 font-medium">Статус</th>
+                <th className="py-3.5 pr-4 font-medium">Оценка</th>
+                <th className="py-3.5 pr-6 text-right font-medium">Действие</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((s) => {
+                const Icon = s.file ? fileIcon(s.file) : FileText;
+                const pending = s.status === "На проверке";
+                return (
+                  <tr
+                    key={s.id}
+                    className="border-b border-blk-border/70 transition-colors last:border-0 hover:bg-[#17171b]"
+                  >
+                    <td className="py-3 pr-4 pl-6">
+                      <div className="flex items-center gap-3">
+                        <Avatar seed={s.studentId} name={s.student} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">
+                            {s.student}
+                          </div>
+                          <div className="truncate text-xs text-blk-muted">
+                            {s.assignment}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 text-[#e4e4e9]">{s.group}</td>
+                    <td className="py-3 pr-4">
+                      <div className="flex items-center gap-2">
+                        <Icon className="size-4 shrink-0 text-blk-accent" />
+                        <div className="min-w-0">
+                          <div className="max-w-[180px] truncate text-[#e4e4e9]">
+                            {s.file ?? "Текстовый ответ"}
+                          </div>
+                          <div className="text-xs text-blk-muted">
+                            {s.size === null
+                              ? `${s.answer.length} симв.`
+                              : formatSize(s.size)}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4">
+                      <div className="text-[#e4e4e9] tabular-nums">
+                        {s.submittedAt}
+                      </div>
+                      {s.late && (
+                        <div className="text-xs text-amber-300">
+                          с опозданием
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${statusStyles[s.status]}`}
+                      >
+                        <span className="size-1.5 rounded-full bg-current" />
+                        {s.status}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4">
+                      {s.grade !== null ? (
+                        <span className="font-semibold tabular-nums">
+                          {s.grade}
+                          <span className="text-xs font-normal text-blk-muted">
+                            {" "}
+                            / {s.maxScore}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-blk-muted">—</span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-6 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setReviewing(s)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                          pending
+                            ? "bg-blk-accent text-[#1a1014] hover:bg-(--blk-accent-hover)"
+                            : "border border-blk-border text-[#c9c9cf] hover:border-blk-accent/40 hover:text-blk-accent"
+                        }`}
+                      >
+                        <ClipboardCheck className="size-3.5" />
+                        {pending ? "Проверить" : "Изменить"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {visible.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="py-12 text-center text-sm text-blk-muted"
+                  >
+                    Работ с таким статусом нет
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {reviewing && (
+        <ReviewModal
+          key={reviewing.id}
+          submission={reviewing}
+          onClose={closeReview}
+          onSubmit={handleReview}
+        />
+      )}
+    </>
+  );
+}

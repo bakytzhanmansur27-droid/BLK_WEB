@@ -88,7 +88,8 @@ test("преподаватель (десктоп): вход → журнал →
   });
 
   await test.step("проверка работы: оценка и комментарий", async () => {
-    await tabs.getByRole("tab", { name: "Задания & Файлы" }).click();
+    await tabs.getByRole("tab", { name: "Модули" }).click();
+    // Очередь «На проверке» под модулями
     const row = page.getByRole("row").filter({ hasText: E2E.names.second });
     await row.getByRole("button", { name: "Проверить" }).click();
     const dialog = page.getByRole("dialog");
@@ -98,6 +99,8 @@ test("преподаватель (десктоп): вход → журнал →
       .fill("Хорошая структура, добавьте источники.");
     await dialog.getByRole("button", { name: "Принять с оценкой" }).click();
     await expect(dialog).toBeHidden();
+    // Проверенная уходит из «На проверке» — в фильтре «Проверено»
+    await page.getByRole("button", { name: /^Проверено/ }).click();
     await expect(row.getByRole("button", { name: "Изменить" })).toBeVisible();
     await expect(row).toContainText("85");
   });

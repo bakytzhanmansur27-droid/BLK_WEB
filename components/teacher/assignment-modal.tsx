@@ -20,9 +20,10 @@ import {
   ASSIGNMENT_TITLE_MAX,
   formatClock,
   subjectName,
-  teacherSubjectsByGroup,
+  teacherModules,
   type Assignment,
   type AssignmentInput,
+  type Module,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import {
@@ -34,8 +35,7 @@ import {
 import { useTeacherId } from "./data";
 
 type Values = {
-  group: string;
-  subjectId: string;
+  moduleId: string;
   title: string;
   description: string;
   date: string;
@@ -46,14 +46,18 @@ type Values = {
 type Errors = Partial<Record<keyof Values | "form", string>>;
 
 /**
- * Новое задание или правка своего: группа и дисциплина — только те, что
- * преподаватель ведёт; файлы условия — загрузить сразу или выбрать из уже
+ * Новое задание в модуле или правка своего: группа и дисциплина — модуля
+ * (при правке можно перенести в другой свой модуль той же группы ×
+ * дисциплины); файлы условия — загрузить сразу или выбрать из уже
  * загруженных материалов (станут файлами задания).
  */
 export function AssignmentModal({
+  module: target,
   assignment,
   onClose,
 }: {
+  /** Модуль нового задания (у правки — его текущий) */
+  module: Module;
   /** Нет — новое задание */
   assignment?: Assignment;
   onClose: () => void;
@@ -63,16 +67,18 @@ export function AssignmentModal({
   const teacherId = useTeacherId();
   const [pending, submit] = usePendingSubmit();
   const now = useNow();
-  const teaches = teacherSubjectsByGroup(db, teacherId);
-  const submitted = assignment
-    ? db.submissions.filter((s) => s.assignmentId === assignment.id).length
-    : 0;
+  // Куда можно перенести: свои модули той же группы × дисциплины
+  const siblings = teacherModules(
+    db,
+    teacherId,
+    target.group,
+    target.subjectId,
+  );
 
   const [values, setValues] = useState<Values>(() => {
     if (assignment)
       return {
-        group: assignment.group,
-        subjectId: assignment.subjectId,
+        moduleId: assignment.moduleId,
         title: assignment.title,
         description: assignment.description,
         date: almatyDate(assignment.deadline),
@@ -80,10 +86,8 @@ export function AssignmentModal({
         maxScore: String(assignment.maxScore),
       };
     // По умолчанию — через неделю, 23:59
-    const first = teaches[0];
     return {
-      group: first?.group ?? "",
-      subjectId: first?.subjectIds[0] ?? "",
+      moduleId: target.id,
       title: "",
       description: "",
       date: almatyDate(addDays(new Date(), 7).toISOString()),
@@ -104,8 +108,6 @@ export function AssignmentModal({
   );
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const subjects =
-    teaches.find((t) => t.group === values.group)?.subjectIds ?? [];
   // Можно выбрать: файлы этого задания и свои материалы без задания
   // (прикрепляется ссылка на файл — сам материал остаётся где был)
   const attachedFiles = new Set(attachedNow.map((m) => m.storagePath));
@@ -122,16 +124,6 @@ export function AssignmentModal({
   function set<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
-  }
-
-  function changeGroup(group: string) {
-    const ids = teaches.find((t) => t.group === group)?.subjectIds ?? [];
-    setValues((v) => ({
-      ...v,
-      group,
-      subjectId: ids.includes(v.subjectId) ? v.subjectId : (ids[0] ?? ""),
-    }));
-    setErrors({});
   }
 
   function addFiles(e: ChangeEvent<HTMLInputElement>) {
@@ -154,8 +146,6 @@ export function AssignmentModal({
   function validate(now: number): AssignmentInput | null {
     const next: Errors = {};
     const title = values.title.trim();
-    if (!values.group) next.group = "Выберите группу";
-    if (!values.subjectId) next.subjectId = "Выберите дисциплину";
     if (!title) next.title = "Введите название";
     else if (title.length > ASSIGNMENT_TITLE_MAX)
       next.title = `Не длиннее ${ASSIGNMENT_TITLE_MAX} символов`;
@@ -176,8 +166,9 @@ export function AssignmentModal({
     setErrors(next);
     if (Object.keys(next).length) return null;
     return {
-      group: values.group,
-      subjectId: values.subjectId,
+      moduleId: values.moduleId,
+      group: target.group,
+      subjectId: target.subjectId,
       title,
       description: values.description.trim(),
       deadline,
@@ -230,7 +221,7 @@ export function AssignmentModal({
             {
               file,
               category: "Лабораторная",
-              group: input.group,
+              group: target.group,
               assignmentId: id,
             },
             (p) =>
@@ -244,7 +235,7 @@ export function AssignmentModal({
       }
       setProgress(null);
 
-      const what = `${input.group} · ${subjectName(db, input.subjectId)}`;
+      const what = `${target.group} · ${subjectName(db, target.subjectId)}`;
       if (failed.length)
         toast.error("Задание сохранено, но не все файлы прикреплены", {
           description: failed.join(", "),
@@ -253,23 +244,13 @@ export function AssignmentModal({
         toast.success(assignment ? "Задание изменено" : "Задание создано", {
           description: assignment
             ? `${input.title} · ${what}`
-            : `${input.title} · ${what} — студенты группы уже видят его`,
+            : target.hidden
+              ? `${input.title} · ${what} — модуль скрыт, студенты увидят задание, когда вы его откроете`
+              : `${input.title} · ${what} — студенты группы уже видят его`,
         });
       onClose();
     });
   }
-
-  if (!teaches.length)
-    return (
-      <Modal title="Новое задание" onClose={onClose}>
-        <p className="px-6 py-8 text-sm text-blk-muted">
-          У вас пока нет групп: задание можно создать для группы, у которой вы
-          ведёте занятия по расписанию или учебному плану.
-        </p>
-      </Modal>
-    );
-
-  const locked = submitted > 0;
 
   return (
     <Modal
@@ -280,35 +261,28 @@ export function AssignmentModal({
     >
       <form onSubmit={save} noValidate>
         <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
-          <Field label="Группа" error={errors.group}>
-            <select
-              value={values.group}
-              disabled={locked}
-              onChange={(e) => changeGroup(e.target.value)}
-              className={fieldClass}
-            >
-              {teaches.map((t) => (
-                <option key={t.group}>{t.group}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Дисциплина" error={errors.subjectId}>
-            <select
-              value={values.subjectId}
-              disabled={locked}
-              onChange={(e) => set("subjectId", e.target.value)}
-              className={fieldClass}
-            >
-              {subjects.map((id) => (
-                <option key={id} value={id}>
-                  {subjectName(db, id)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {locked && (
-            <p className="-mt-2 text-xs text-amber-300 sm:col-span-2">
-              Сдано работ: {submitted} — группу и дисциплину уже не изменить
+          <p className="text-xs text-blk-muted sm:col-span-2">
+            {target.group} · {subjectName(db, target.subjectId)}
+          </p>
+          {assignment && siblings.length > 1 ? (
+            <div className="sm:col-span-2">
+              <Field label="Модуль">
+                <select
+                  value={values.moduleId}
+                  onChange={(e) => set("moduleId", e.target.value)}
+                  className={fieldClass}
+                >
+                  {siblings.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          ) : (
+            <p className="-mt-2 text-sm sm:col-span-2">
+              Модуль: <span className="font-medium">{target.title}</span>
             </p>
           )}
 

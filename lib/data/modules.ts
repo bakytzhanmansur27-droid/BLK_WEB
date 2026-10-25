@@ -4,7 +4,7 @@
  * Правила — те же, что check modules_* / module_videos_* в базе; порядок и
  * модуль по умолчанию — как modules_guard() и default_module().
  */
-import type { Database, Module, ModuleInput } from "./types";
+import type { Database, Module, ModuleCheckpoint, ModuleInput } from "./types";
 
 export const MODULE_TITLE_MAX = 200;
 export const MODULE_DESCRIPTION_MAX = 2000;
@@ -89,13 +89,17 @@ export function youtubeId(value: string): string | null {
   return id && YOUTUBE_ID.test(id) ? id : null;
 }
 
-/** Превью ролика (без cookies YouTube — с i.ytimg.com). */
+/** Источники видео в CSP (lib/security/csp.ts): плеер и превью. */
+export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
+export const YOUTUBE_THUMB_ORIGIN = "https://i.ytimg.com";
+
+/** Превью ролика (картинка, без cookies YouTube). */
 export const youtubeThumbnail = (id: string) =>
-  `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  `${YOUTUBE_THUMB_ORIGIN}/vi/${id}/hqdefault.jpg`;
 
 /** Плеер без отслеживающих cookies, запускается сразу (iframe — по нажатию). */
 export const youtubeEmbedUrl = (id: string) =>
-  `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+  `${YOUTUBE_EMBED_ORIGIN}/embed/${id}?autoplay=1&rel=0`;
 
 export const compareModules = (a: Module, b: Module) =>
   a.position - b.position ||
@@ -147,4 +151,51 @@ export function nextModulePosition(
       ...teacherModules(db, teacherId, group, subjectId).map((m) => m.position),
     ) + 1
   );
+}
+
+/**
+ * Подсказка к РК в ведомости (контрольная точка модуля, вариант B — решает
+ * преподаватель, «Подставить» только заполняет поле): задания нескрытых
+ * модулей группы × дисциплины с этой точкой. Проверенная работа — балл
+ * (приводится к 100), не сданная после срока — 0; ждущие проверки, на
+ * доработке и с непрошедшим сроком не считаются. Нет ни одной — null.
+ */
+export function checkpointScore(
+  db: Pick<Database, "modules" | "assignments" | "submissions">,
+  studentId: string,
+  group: string,
+  subjectId: string,
+  checkpoint: ModuleCheckpoint,
+  now: Date,
+): { score: number; counted: number; total: number } | null {
+  const modules = new Set(
+    db.modules
+      .filter(
+        (m) =>
+          m.group === group &&
+          m.subjectId === subjectId &&
+          m.checkpoint === checkpoint &&
+          !m.hidden,
+      )
+      .map((m) => m.id),
+  );
+  const tasks = db.assignments.filter((a) => modules.has(a.moduleId));
+  let got = 0;
+  let max = 0;
+  let counted = 0;
+  for (const a of tasks) {
+    const sub = db.submissions.find(
+      (s) => s.assignmentId === a.id && s.studentId === studentId,
+    );
+    if (sub?.status === "Проверено" && sub.grade !== null) {
+      got += sub.grade;
+      max += a.maxScore;
+      counted++;
+    } else if (!sub && Date.parse(a.deadline) <= now.getTime()) {
+      max += a.maxScore;
+      counted++;
+    }
+  }
+  if (!counted || !max) return null;
+  return { score: Math.round((got / max) * 100), counted, total: tasks.length };
 }

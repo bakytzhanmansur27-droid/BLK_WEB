@@ -8,7 +8,7 @@ import {
   Check,
   ChevronRight,
   ClipboardList,
-  FolderOpen,
+  Layers,
   LayoutDashboard,
   MapPin,
   NotebookPen,
@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { AssignmentsSection } from "./assignments-section";
+import { ModulesSection } from "./modules-section";
 import { AttendanceJournal } from "./attendance-journal";
 import { CurrentLesson } from "./current-lesson";
 import { GradebookSection } from "./gradebook-section";
@@ -63,7 +63,7 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "journal", label: "Журнал", icon: NotebookPen },
   { id: "gradebook", label: "Ведомость", icon: BookCheck },
   { id: "tests", label: "Тесты", icon: ClipboardList },
-  { id: "assignments", label: "Задания & Файлы", icon: FolderOpen },
+  { id: "assignments", label: "Модули", icon: Layers },
   { id: "reports", label: "Отчеты", icon: ChartColumn },
 ];
 
@@ -309,7 +309,7 @@ export function TeacherDashboard() {
       <TeacherHeader
         now={now}
         onNotification={(item) => {
-          // Новые сдачи — проверка во вкладке «Задания & Файлы»
+          // Новые сдачи — проверка во вкладке «Модули» (очередь «На проверке»)
           if (item.target === "review") switchTab("assignments");
         }}
       />
@@ -431,7 +431,7 @@ export function TeacherDashboard() {
         aria-labelledby="tab-assignments"
         hidden={tab !== "assignments"}
       >
-        <AssignmentsSection />
+        <ModulesSection />
       </div>
 
       <div

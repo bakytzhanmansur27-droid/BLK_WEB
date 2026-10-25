@@ -342,10 +342,17 @@ export function demoInbox(
         feed.unnotify(me, absentKey, false);
     }
 
-    // Новые задания группы
+    // Новые задания группы; скрытый модуль — без уведомления, открыли —
+    // задания со сроком впереди (как modules_visibility_notify)
     const oldAssignments = new Set(before.assignments.map((a) => a.id));
+    const wasHidden = hiddenModules(before);
+    const hidden = hiddenModules(after);
     for (const a of after.assignments) {
-      if (oldAssignments.has(a.id) || a.group !== student.group) continue;
+      if (a.group !== student.group || hidden.has(a.moduleId)) continue;
+      const opened =
+        wasHidden.has(a.moduleId) &&
+        Date.parse(a.deadline) > opts.now.getTime();
+      if (oldAssignments.has(a.id) && !opened) continue;
       feed.notify({
         owner: me,
         kind: "assignment_new",
@@ -447,6 +454,18 @@ export function demoInbox(
     });
   }
 
+  // Скрытый модуль — «Новое задание» и напоминания по его заданиям убираются
+  const hidden = hiddenModules(after);
+  const hiddenAssignments = new Set(
+    after.assignments.filter((a) => hidden.has(a.moduleId)).map((a) => a.id),
+  );
+  feed.drop(
+    (i) =>
+      (i.kind === "assignment_new" || i.kind === "deadline") &&
+      !!i.ref.assignmentId &&
+      hiddenAssignments.has(i.ref.assignmentId),
+  );
+
   // Удалённые задания и тесты — их уведомления тоже
   const assignmentIds = new Set(after.assignments.map((a) => a.id));
   const testIds = new Set(after.tests.map((t) => t.id));
@@ -460,6 +479,10 @@ export function demoInbox(
   return feed.items.slice(0, INBOX_LIMIT);
 }
 
+/** Скрытые модули снимка. */
+const hiddenModules = (db: Database) =>
+  new Set(db.modules.filter((m) => m.hidden).map((m) => m.id));
+
 /** Как notify_deadlines(): срок — в ближайшие 24 часа, работа не сдана. */
 function demoDeadlines(
   feed: Feed,
@@ -469,9 +492,11 @@ function demoDeadlines(
   now: Date,
 ) {
   const owner = studentOwner(studentId);
+  const hidden = hiddenModules(db);
   for (const a of db.assignments) {
     const left = Date.parse(a.deadline) - now.getTime();
     if (a.group !== group || left <= 0 || left > DAY_MS) continue;
+    if (hidden.has(a.moduleId)) continue;
     const sub = db.submissions.find(
       (s) => s.assignmentId === a.id && s.studentId === studentId,
     );

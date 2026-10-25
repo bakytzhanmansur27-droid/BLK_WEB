@@ -5,6 +5,7 @@
  */
 
 import { TURNSTILE_ORIGIN, turnstileSiteKey } from "../auth/turnstile";
+import { YOUTUBE_EMBED_ORIGIN, YOUTUBE_THUMB_ORIGIN } from "../data/modules";
 
 /** Заголовок запроса с nonce для серверного рендера. */
 export const NONCE_HEADER = "x-nonce";
@@ -79,8 +80,15 @@ export function contentSecurityPolicy({
     // style="…" у React-элементов и стили sonner — атрибуты, nonce к ним не
     // применяется; скриптов через стили не запустить
     "style-src": ["'self'", "'unsafe-inline'"],
-    // Аватары и логотипы — ссылки Storage; превью файлов — blob:/data:
-    "img-src": ["'self'", "data:", "blob:", supabase.http],
+    // Аватары и логотипы — ссылки Storage; превью файлов — blob:/data:;
+    // превью видео модулей — i.ytimg.com
+    "img-src": [
+      "'self'",
+      "data:",
+      "blob:",
+      supabase.http,
+      YOUTUBE_THUMB_ORIGIN,
+    ],
     "font-src": ["'self'"],
     // REST, Storage (загрузка по подписанной ссылке), Realtime; события
     // Sentry — только его адрес из NEXT_PUBLIC_SENTRY_DSN
@@ -95,8 +103,9 @@ export function contentSecurityPolicy({
     "worker-src": ["'self'", "blob:"],
     "media-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
-    // Виджет Turnstile — iframe challenges.cloudflare.com; без ключа — ничего
-    "frame-src": turnstile ? [turnstile] : ["'none'"],
+    // Виджет Turnstile — iframe challenges.cloudflare.com (только с ключом);
+    // видео модулей — плеер YouTube без cookies (iframe — по нажатию)
+    "frame-src": [turnstile, YOUTUBE_EMBED_ORIGIN],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

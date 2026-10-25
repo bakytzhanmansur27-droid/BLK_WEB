@@ -8,6 +8,7 @@ import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import {
   addDays,
   averageScore,
+  checkpointScore,
   editableTerms,
   finalFormulaLabel,
   formatShortDate,
@@ -28,10 +29,18 @@ import {
   termKey,
   type Grade,
   type GradePart,
+  type ModuleCheckpoint,
   type Term,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { useNow } from "@/components/ui/use-now";
 import { useTeacherId } from "./data";
+
+/** Колонка ведомости → контрольная точка модулей (у экзамена — нет). */
+const CHECKPOINT_OF: Partial<Record<GradePart, ModuleCheckpoint>> = {
+  rk1: "РК1",
+  rk2: "РК2",
+};
 
 type Row = Record<GradePart, string>;
 type Draft = Record<string, Row>;
@@ -65,12 +74,14 @@ const graceLastDay = () =>
  * за текущий семестр; первые GRADE_GRACE_DAYS дней нового семестра — ещё и
  * за прошлый (экзамены сессии). Под каждой клеткой — средний балл за
  * занятия, задания и тесты за период этой колонки и «Подставить»: поле
- * заполняется, решение и сохранение — за преподавателем.
+ * заполняется, решение и сохранение — за преподавателем. У РК1 / РК2 —
+ * ещё балл за задания модулей с этой контрольной точкой (checkpointScore).
  */
 export function GradebookSection() {
   const db = useDatabase();
   const api = useDataApi();
   const teacherId = useTeacherId();
+  const now = useNow();
 
   // Дисциплины преподавателя у групп: по расписанию и учебному плану
   const pairs = [
@@ -231,8 +242,9 @@ export function GradebookSection() {
       <p className="px-6 pt-4 text-xs text-blk-muted">
         Под клеткой — средний балл студента за занятия, задания и тесты за
         период колонки (РК1: {periodText(term).rk1}; РК2: {periodText(term).rk2}
-        ; экзамен: {periodText(term).exam}). «Подставить» только заполняет поле
-        — оценку решаете и сохраняете вы. {finalFormulaLabel()}.
+        ; экзамен: {periodText(term).exam}); у РК1 и РК2 — ещё балл за задания
+        модулей с этой контрольной точкой. «Подставить» только заполняет поле —
+        оценку решаете и сохраняете вы. {finalFormulaLabel()}.
         {terms.length > 1 &&
           ` Прошлый семестр открыт для правок по ${formatShortDate(graceLastDay())} включительно — дальше через администратора.`}
       </p>
@@ -274,6 +286,18 @@ export function GradebookSection() {
                   </td>
                   {GRADE_PARTS.map((p) => {
                     const hint = averageScore(items, gradePeriod(p, term));
+                    const checkpoint = CHECKPOINT_OF[p];
+                    const tasks =
+                      checkpoint && now
+                        ? checkpointScore(
+                            db,
+                            s.id,
+                            group,
+                            subjectId,
+                            checkpoint,
+                            now,
+                          )
+                        : null;
                     const value = r[p];
                     const bad = !isValid(value);
                     return (
@@ -297,6 +321,26 @@ export function GradebookSection() {
                               : "border-blk-border"
                           }`}
                         />
+                        {tasks && (
+                          <div
+                            className="mt-1 text-[10px] leading-tight text-[#c9c9cf]"
+                            title={`Задания модулей ${checkpoint}: оценено или срок прошёл — ${tasks.counted} из ${tasks.total}; не сданное после срока — 0`}
+                          >
+                            задания {checkpoint}: {tasks.score}
+                            {String(tasks.score) !== value && (
+                              <button
+                                type="button"
+                                aria-label={`Подставить балл за задания ${checkpoint}: ${s.name}`}
+                                onClick={() =>
+                                  setCell(s.id, p, String(tasks.score))
+                                }
+                                className="block w-full text-blk-accent hover:underline"
+                              >
+                                Подставить
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <div
                           className="mt-1 text-[10px] leading-tight text-blk-muted"
                           title={

@@ -12,6 +12,8 @@ import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/env";
 import {
   assertUniqueEmail,
   checkAssignment,
+  checkModule,
+  checkModuleVideo,
   checkReview,
   sharesFile,
   checkTeacherArchive,
@@ -73,6 +75,9 @@ import {
   mapDeanRequest,
   mapLesson,
   mapMaterial,
+  mapModule,
+  mapModuleVideo,
+  moduleRow,
   mapNotification,
   mapSubmission,
   mapTestResult,
@@ -88,6 +93,8 @@ import {
   type DeanRequestRow,
   type LessonRow,
   type MaterialRow,
+  type ModuleRow,
+  type ModuleVideoRow,
   type NotificationRow,
   type Rows,
   type SubmissionRow,
@@ -1012,8 +1019,10 @@ export function createSupabaseData(
 
   function assignmentRow(input: AssignmentInput) {
     return {
-      group_id: input.group,
-      subject_id: input.subjectId,
+      // Модуль задан — группу и дисциплину возьмёт из него триггер
+      ...(input.moduleId
+        ? { module_id: input.moduleId }
+        : { group_id: input.group, subject_id: input.subjectId }),
       title: input.title.trim(),
       description: input.description.trim() || null,
       deadline: input.deadline,
@@ -2346,7 +2355,14 @@ export function createSupabaseData(
 
     // ---------- Материалы и задания
     async uploadMaterial(
-      { file, category, group, assignmentId = null },
+      {
+        file,
+        category,
+        group,
+        assignmentId = null,
+        moduleId = null,
+        subjectId = null,
+      },
       onProgress,
     ) {
       const teacherId = requireTeacher();
@@ -2366,9 +2382,11 @@ export function createSupabaseData(
             .insert({
               id,
               teacher_id: teacherId,
-              // Группу и дисциплину по заданию подставит триггер в базе
+              // Группу и дисциплину по заданию или модулю подставит триггер
               group_id: group,
               assignment_id: assignmentId,
+              module_id: moduleId,
+              ...(subjectId ? { subject_id: subjectId } : {}),
               category: MATERIAL_CATEGORY_TO_DB[category],
               name: file.name,
               storage_path: path,
@@ -2381,7 +2399,7 @@ export function createSupabaseData(
         removeFile("material", path);
         throw e;
       }
-      await refresh(["materials"]);
+      await refresh(["materials", "modules"]);
       return mapMaterial(row);
     },
 
@@ -2414,6 +2432,7 @@ export function createSupabaseData(
           group_id: material.group,
           subject_id: material.subjectId,
           assignment_id: material.assignmentId,
+          module_id: material.moduleId,
           category: MATERIAL_CATEGORY_TO_DB[material.category],
           name: material.name,
           storage_path: material.storagePath,
@@ -2453,6 +2472,154 @@ export function createSupabaseData(
       await refresh(["materials"]);
     },
 
+    // ---------- Модули курса
+    async createModule(input) {
+      const teacherId = requireTeacher();
+      checkModule(db(), teacherId, input);
+      const row = await run<ModuleRow>(
+        client()
+          .from("modules")
+          .insert({
+            ...moduleRow(input),
+            teacher_id: teacherId,
+            group_id: input.group,
+            subject_id: input.subjectId,
+          })
+          .select(COLUMNS.modules)
+          .single(),
+        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+      );
+      await refresh(["modules"]);
+      return mapModule(row);
+    },
+
+    async updateModule(id, input) {
+      const teacherId = requireTeacher();
+      const existing = db().modules.find((m) => m.id === id);
+      if (!existing) throw new DataError(NOT_FOUND);
+      checkModule(db(), teacherId, input, existing);
+      const updated = await run(
+        client()
+          .from("modules")
+          .update(moduleRow(input))
+          .eq("id", id)
+          .select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["modules"]);
+    },
+
+    async setModuleHidden(id, hidden) {
+      requireTeacher();
+      const updated = await run(
+        client().from("modules").update({ hidden }).eq("id", id).select("id"),
+      );
+      if (!updated?.length) throw new DataError(NOT_FOUND);
+      await refresh(["modules"]);
+    },
+
+    async moveModule(id, delta) {
+      requireTeacher();
+      await run(client().rpc("move_module", { p_module: id, p_delta: delta }));
+      await refresh(["modules"]);
+    },
+
+    async copyModule(id, group) {
+      requireTeacher();
+      const copyId = await run<string>(
+        client().rpc("copy_module", { p_module: id, p_group: group }),
+        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+      );
+      await refresh(["modules", "moduleVideos", "materials", "assignments"]);
+      const copy = db().modules.find((m) => m.id === copyId);
+      if (!copy) throw new DataError(NOT_FOUND);
+      return copy;
+    },
+
+    async deleteModule(id) {
+      requireTeacher();
+      // Файлы сдач — до строк (политика Storage пускает по существующему
+      // заданию), пути — из базы: могли сдать только что
+      const tasks = await run<{ id: string }[]>(
+        client().from("assignments").select("id").eq("module_id", id),
+      );
+      if (tasks.length) {
+        const subs = await run<{ storage_path: string | null }[]>(
+          client()
+            .from("submissions")
+            .select("storage_path")
+            .in(
+              "assignment_id",
+              tasks.map((t) => t.id),
+            ),
+        );
+        const paths = subs.flatMap((s) =>
+          s.storage_path ? [s.storage_path] : [],
+        );
+        if (paths.length) {
+          const { error } = await client()
+            .storage.from(BUCKETS.submission)
+            .remove(paths);
+          if (error) throw toDataError(error);
+        }
+      }
+      // Файлы модуля, на которые не ссылается ничего вне модуля, — после строк
+      const inside = db().materials.filter((m) => m.moduleId === id);
+      const orphaned = [
+        ...new Set(
+          inside
+            .filter(
+              (m) =>
+                !db().materials.some(
+                  (o) => o.moduleId !== id && o.storagePath === m.storagePath,
+                ),
+            )
+            .map((m) => m.storagePath),
+        ),
+      ];
+      const deleted = await run(
+        client().from("modules").delete().eq("id", id).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (orphaned.length)
+        void client().storage.from(BUCKETS.material).remove(orphaned);
+      await refresh([
+        "modules",
+        "moduleVideos",
+        "materials",
+        "assignments",
+        "submissions",
+      ]);
+    },
+
+    async addModuleVideo(moduleId, input) {
+      const teacherId = requireTeacher();
+      const youtube = checkModuleVideo(input);
+      const row = await run<ModuleVideoRow>(
+        client()
+          .from("module_videos")
+          .insert({
+            module_id: moduleId,
+            teacher_id: teacherId,
+            title: input.title.trim(),
+            youtube_id: youtube,
+          })
+          .select(COLUMNS.moduleVideos)
+          .single(),
+      );
+      await refresh(["moduleVideos"]);
+      return mapModuleVideo(row);
+    },
+
+    async deleteModuleVideo(id) {
+      requireTeacher();
+      const deleted = await run(
+        client().from("module_videos").delete().eq("id", id).select("id"),
+      );
+      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      await refresh(["moduleVideos"]);
+    },
+
     async createAssignment(input) {
       const teacherId = requireTeacher();
       checkAssignment(db(), teacherId, input);
@@ -2464,7 +2631,7 @@ export function createSupabaseData(
           .single(),
         { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
       );
-      await refresh(["assignments"]);
+      await refresh(["assignments", "modules"]);
       return mapAssignment(row);
     },
 
@@ -2482,7 +2649,7 @@ export function createSupabaseData(
         { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
       );
       if (!updated?.length) throw new DataError(NOT_FOUND);
-      await refresh(["assignments", "materials"]);
+      await refresh(["assignments", "materials", "modules"]);
     },
 
     async deleteAssignment(id) {

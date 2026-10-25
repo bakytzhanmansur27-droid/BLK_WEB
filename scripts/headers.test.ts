@@ -140,10 +140,13 @@ for (const path of ["/", "/login"]) {
       );
       assert.ok(!header("content-security-policy").includes("unsafe-eval"));
       assert.deepEqual(csp.get("frame-ancestors"), ["'none'"]);
-      // Turnstile: iframe и api.js — только challenges.cloudflare.com
+      // Turnstile: iframe и api.js — только challenges.cloudflare.com;
+      // видео модулей — плеер YouTube без cookies, превью — i.ytimg.com
       assert.deepEqual(csp.get("frame-src"), [
         "https://challenges.cloudflare.com",
+        "https://www.youtube-nocookie.com",
       ]);
+      assert.ok((csp.get("img-src") ?? []).includes("https://i.ytimg.com"));
       assert.ok(script.includes("https://challenges.cloudflare.com"));
       assert.deepEqual(csp.get("object-src"), ["'none'"]);
       assert.deepEqual(csp.get("base-uri"), ["'self'"]);
@@ -220,7 +223,10 @@ for (const path of ["/", "/login"]) {
         assert.match(res().html, /<meta name="robots" content="index, follow"/);
       } else {
         assert.equal(header("x-robots-tag"), "noindex, nofollow");
-        assert.match(res().html, /<meta name="robots" content="noindex, nofollow"/);
+        assert.match(
+          res().html,
+          /<meta name="robots" content="noindex, nofollow"/,
+        );
       }
     });
 
