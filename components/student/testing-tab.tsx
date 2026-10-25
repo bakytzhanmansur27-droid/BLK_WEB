@@ -109,6 +109,8 @@ export function TestingTab({
   const [filter, setFilter] = useState(ALL_SUBJECTS);
   /** Вернулись из разбора — список прокручивается к себе */
   const [returned, setReturned] = useState(false);
+  /** Тест сдан в этой сессии: его результат вместо списка, пока не нажали «К списку тестов» */
+  const [justSubmitted, setJustSubmitted] = useState(false);
   // Уведомление: свой разбор по testId, нет результата — список «Пройденные тесты»
   const [openedAt, setOpenedAt] = useState(0);
   if (open && open.at !== openedAt) {
@@ -128,6 +130,7 @@ export function TestingTab({
     setOpened(null);
     setReturned(false);
   }
+  if (running && !justSubmitted) setJustSubmitted(true);
   if (!running) {
     if (opened)
       return (
@@ -168,13 +171,18 @@ export function TestingTab({
               resuming={session.resuming}
               onStart={session.start}
             />
-            {list("max-w-2xl")}
+            {list("max-w-[900px]")}
           </>
+        ) : justSubmitted ? (
+          <TestResults
+            testId={session.test.id}
+            onList={() => {
+              setJustSubmitted(false);
+              setReturned(true);
+            }}
+          />
         ) : (
-          <>
-            <TestResults testId={session.test.id} />
-            {list("")}
-          </>
+          list("max-w-[900px]")
         )}
       </div>
     );
