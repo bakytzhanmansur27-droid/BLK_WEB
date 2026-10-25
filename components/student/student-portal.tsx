@@ -21,7 +21,7 @@ import { STUDENT_MOBILE_HOME } from "@/lib/supabase/home";
 import { OverviewTab } from "./overview-tab";
 import { ScheduleTab } from "./schedule-tab";
 import { StudentHeader } from "./student-header";
-import { TestingTab } from "./testing-tab";
+import { TestingTab, type TestingOpen } from "./testing-tab";
 import { useAssignments } from "./use-solution-upload";
 import { formatTimer, useTestSession } from "./use-test-session";
 
@@ -58,6 +58,8 @@ export function StudentPortal() {
     assignmentId: string;
     at: number;
   } | null>(null);
+  // Уведомление «тест проверен»: разбор этого теста (null — список)
+  const [review, setReview] = useState<TestingOpen | null>(null);
   const { assignments, submit } = useAssignments();
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -79,6 +81,8 @@ export function StudentPortal() {
           if (next) switchTab(next);
           if (next === "assignments" && item.ref.assignmentId)
             setFocus({ assignmentId: item.ref.assignmentId, at: Date.now() });
+          if (item.target === "test-review")
+            setReview({ testId: item.ref.testId ?? null, at: Date.now() });
         }}
       />
 
@@ -174,7 +178,7 @@ export function StudentPortal() {
         aria-labelledby="tab-testing"
         hidden={tab !== "testing"}
       >
-        <TestingTab session={session} />
+        <TestingTab session={session} open={review} />
       </div>
       {FEATURES.deanery && (
         <div

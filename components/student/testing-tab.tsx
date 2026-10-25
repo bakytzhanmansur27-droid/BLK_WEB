@@ -90,7 +90,16 @@ function NoTest() {
   );
 }
 
-export function TestingTab({ session }: { session: TestSession }) {
+/** Открыть разбор теста (уведомление); testId = null или нет результата — список. */
+export type TestingOpen = { testId: string | null; at: number };
+
+export function TestingTab({
+  session,
+  open,
+}: {
+  session: TestSession;
+  open: TestingOpen | null;
+}) {
   const [confirming, setConfirming] = useState(false);
   const db = useDatabase();
   const studentId = useStudentId();
@@ -100,6 +109,16 @@ export function TestingTab({ session }: { session: TestSession }) {
   const [filter, setFilter] = useState(ALL_SUBJECTS);
   /** Вернулись из разбора — список прокручивается к себе */
   const [returned, setReturned] = useState(false);
+  // Уведомление: свой разбор по testId, нет результата — список «Пройденные тесты»
+  const [openedAt, setOpenedAt] = useState(0);
+  if (open && open.at !== openedAt) {
+    setOpenedAt(open.at);
+    const mine = passed.some((g) =>
+      g.tests.some((t) => t.testId === open.testId),
+    );
+    setOpened(mine ? open.testId : null);
+    setReturned(!mine);
+  }
 
   // Идёт тест — только он: ни списка, ни разборов прошлых тестов
   const running = !!session.test && session.status === "running";
