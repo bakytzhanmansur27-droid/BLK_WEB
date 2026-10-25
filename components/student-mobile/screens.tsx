@@ -9,6 +9,7 @@ import {
   CircleCheck,
   Clock,
   ExternalLink,
+  ListChecks,
   LogOut,
   MapPin,
   Play,
@@ -29,9 +30,12 @@ import {
 } from "@/lib/data";
 import {
   isOverdue,
+  studentTestResults,
   useCurrentStudent,
+  useStudentId,
   type Assignment,
 } from "@/components/student/data";
+import { useDatabase } from "@/lib/data/provider";
 import { IdCard } from "@/components/student/id-card";
 import { Avatar } from "@/components/ui/avatar";
 import { useMyProfile } from "./my-profile";
@@ -374,14 +378,23 @@ export type ProfileSection = "edit" | "settings";
 export function ProfileScreen({
   onOpen,
   onGrades,
+  onTests,
 }: {
   onOpen: (section: ProfileSection) => void;
   /** GPA и посещаемость — подробно в «Оценках» */
   onGrades: () => void;
+  /** «Мои тесты» */
+  onTests: () => void;
 }) {
   const { signOut, pending: signingOut } = useSignOut();
   const { student, groupLine, gpa, credits, attendance } = useCurrentStudent();
   const { profile } = useMyProfile();
+  const db = useDatabase();
+  const studentId = useStudentId();
+  const testCount = studentTestResults(db, studentId).reduce(
+    (n, g) => n + g.tests.length,
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -430,6 +443,18 @@ export function ProfileScreen({
           </button>
         ))}
       </div>
+
+      <button
+        type="button"
+        onClick={onTests}
+        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-[#17171b]"
+      >
+        <ListChecks className="size-4 shrink-0 text-blk-accent" />
+        <span className="flex-1 text-sm">Мои тесты</span>
+        <span className="text-lg font-semibold tabular-nums">{testCount}</span>
+        <span className="text-sm text-blk-muted">сдано</span>
+        <ChevronRight className="size-4 text-blk-muted" />
+      </button>
 
       {gpa === null && (
         <p className="-mt-2 px-1 text-center text-sm text-blk-muted">

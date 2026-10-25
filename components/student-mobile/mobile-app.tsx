@@ -29,8 +29,10 @@ import { Avatar } from "@/components/ui/avatar";
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useNow } from "@/components/ui/use-now";
 import {
+  ALL_SUBJECTS,
   countNewGrades,
   gradeEvents,
+  studentTestResults,
   useCurrentStudent,
   useStudentId,
 } from "@/components/student/data";
@@ -59,6 +61,7 @@ const loadGrades = () => import("./grades-screen");
 const loadSubject = () => import("./subject-screen");
 const loadStudy = () => import("./study-screen");
 const loadReview = () => import("./test-review-screen");
+const loadTests = () => import("./my-tests-screen");
 const loadEdit = () => import("./profile-edit");
 const loadGpa = () => import("./gpa-calculator");
 const loadSettings = () => import("./settings-screen");
@@ -71,6 +74,9 @@ const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
 const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));
 const TestReviewScreen = dynamic(() =>
   loadReview().then((m) => m.TestReviewScreen),
+);
+const MyTestsScreen = dynamic(() =>
+  loadTests().then((m) => m.MyTestsScreen),
 );
 const ProfileEditScreen = dynamic(() =>
   loadEdit().then((m) => m.ProfileEditScreen),
@@ -95,6 +101,7 @@ const PRELOAD = [
   loadScanner,
   loadSubject,
   loadReview,
+  loadTests,
   loadTest,
   loadEdit,
   loadGpa,
@@ -113,6 +120,7 @@ type Screen =
   | "gpa"
   | "subject"
   | "test"
+  | "tests"
   | "notifications"
   | ProfileSection;
 
@@ -145,6 +153,7 @@ const TITLES: Record<Screen, string> = {
   gpa: "Калькулятор GPA",
   subject: "Предмет",
   test: "Разбор теста",
+  tests: "Мои тесты",
   notifications: "Уведомления",
   edit: "Редактировать профиль",
   settings: "Настройки",
@@ -157,6 +166,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   edit: "profile",
   settings: "profile",
   schedule: "home",
+  tests: "home",
   test: "home",
   notifications: "home",
 };
@@ -187,6 +197,11 @@ function MobileShell() {
   const [testOpen, setTestOpen] = useState(false);
   const [markedAt, setMarkedAt] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  // «Мои тесты» и разбор: фильтр дисциплины, открытый тест, откуда пришли («Назад»)
+  const [testsFilter, setTestsFilter] = useState(ALL_SUBJECTS);
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [listFrom, setListFrom] = useState<Screen>("home");
+  const [reviewFrom, setReviewFrom] = useState<Screen>("home");
   // Семестр «Оценок» и экрана предмета; undefined — текущий
   const [gradesTerm, setGradesTerm] = useState<Term | undefined>();
   const paneRef = useRef<HTMLElement>(null);
@@ -206,7 +221,21 @@ function MobileShell() {
     settings.gradesSeenAt,
     now,
   );
-  const parent = PARENT[screen];
+  const passed = studentTestResults(db, studentId);
+  const testRunning = !!session.test && session.status === "running";
+  const parent =
+    screen === "tests"
+      ? listFrom
+      : screen === "test"
+        ? reviewFrom
+        : PARENT[screen];
+  // Вкладка навигации, к которой относятся «Мои тесты» и разбор
+  const navScreen =
+    screen === "tests" || screen === "test"
+      ? screen === "test" && reviewFrom === "tests"
+        ? listFrom
+        : parent!
+      : screen;
   const shown = useShownScreens(screen);
   usePreloadWhenIdle(PRELOAD);
 
@@ -233,9 +262,28 @@ function MobileShell() {
     setMarkedAt(`${result.subject} · ${formatClock(result.markedAt)}`);
   }, []);
 
-  // Тест сдан (кнопкой или по таймеру) — из полноэкранного теста сразу в разбор
+  /** Список «Мои тесты»; «Назад» ведёт туда, откуда его открыли. */
+  function openList(filter = testsFilter) {
+    if (screen === "test") {
+      if (reviewFrom !== "tests") setListFrom(reviewFrom);
+    } else if (screen !== "tests") setListFrom(screen);
+    setTestsFilter(filter);
+    go("tests");
+  }
+
+  /** Разбор теста по id; «Назад» — на экран, с которого его открыли. */
+  function openReview(testId: string) {
+    setReviewId(testId);
+    if (screen === "tests") setReviewFrom("tests");
+    else if (screen !== "test") setReviewFrom(screen);
+    go("test");
+  }
+
+  // Тест сдан (кнопкой или по таймеру) — из полноэкранного теста сразу в разбор, «Назад» — на Главную
   if (testOpen && session.status === "finished") {
     setTestOpen(false);
+    setReviewId(session.test?.id ?? null);
+    setReviewFrom("home");
     setScreen("test");
   }
 
@@ -255,11 +303,12 @@ function MobileShell() {
         go("study");
         break;
       case "test-review":
-        go(
-          session.test?.id === item.ref.testId && session.status === "finished"
-            ? "test"
-            : "home",
-        );
+        // Свой разбор по ref.testId; нет результата — список «Мои тесты»
+        if (
+          passed.some((g) => g.tests.some((t) => t.testId === item.ref.testId))
+        )
+          openReview(item.ref.testId!);
+        else openList();
         break;
       case "attendance":
         go("profile");
@@ -272,7 +321,7 @@ function MobileShell() {
   function openTest() {
     if (!session.test) return;
     if (session.status === "finished") {
-      go("test");
+      openReview(session.test.id);
       return;
     }
     session.start();
@@ -391,6 +440,7 @@ function MobileShell() {
                 term={gradesTerm}
                 onTerm={setGradesTerm}
                 onCalculator={() => go("gpa")}
+                onTests={() => openList()}
                 onSubject={(id) => {
                   setSubjectId(id);
                   go("subject");
@@ -400,7 +450,7 @@ function MobileShell() {
           </div>
           <div hidden={screen !== "subject"}>
             {shown("subject") && subject && (
-              <SubjectScreen result={subject} now={now} />
+              <SubjectScreen result={subject} now={now} onTest={openReview} />
             )}
           </div>
           <div hidden={screen !== "study"}>
@@ -414,7 +464,23 @@ function MobileShell() {
           </div>
           <div hidden={screen !== "test"}>
             {shown("test") && (
-              <TestReviewScreen testId={session.test?.id ?? null} />
+              <TestReviewScreen
+                testId={testRunning ? null : reviewId}
+                groups={passed}
+                filter={testsFilter}
+                onList={openList}
+              />
+            )}
+          </div>
+          <div hidden={screen !== "tests"}>
+            {shown("tests") && (
+              <MyTestsScreen
+                groups={passed}
+                filter={testsFilter}
+                running={testRunning}
+                onFilter={setTestsFilter}
+                onOpen={openReview}
+              />
             )}
           </div>
           <div hidden={screen !== "notifications"}>
@@ -429,7 +495,11 @@ function MobileShell() {
             <ScheduleScreen now={now} />
           </div>
           <div hidden={screen !== "profile"}>
-            <ProfileScreen onOpen={go} onGrades={() => go("grades")} />
+            <ProfileScreen
+              onOpen={go}
+              onGrades={() => go("grades")}
+              onTests={() => openList()}
+            />
           </div>
           <div hidden={screen !== "edit"}>
             {shown("edit") && (
@@ -456,16 +526,16 @@ function MobileShell() {
             <NavButton
               icon={House}
               label="Главная"
-              active={
-                screen === "home" || screen === "schedule" || screen === "test"
-              }
+              active={navScreen === "home" || navScreen === "schedule"}
               onClick={() => go("home")}
             />
             <NavButton
               icon={GraduationCap}
               label="Оценки"
               active={
-                screen === "grades" || screen === "gpa" || screen === "subject"
+                navScreen === "grades" ||
+                navScreen === "gpa" ||
+                navScreen === "subject"
               }
               badge={newGrades}
               onClick={() => go("grades")}
@@ -478,7 +548,7 @@ function MobileShell() {
             <NavButton
               icon={BookOpen}
               label="Учёба"
-              active={screen === "study"}
+              active={navScreen === "study"}
               badge={pending}
               onClick={() => go("study")}
             />
@@ -486,9 +556,9 @@ function MobileShell() {
               icon={UserRound}
               label="Профиль"
               active={
-                screen === "profile" ||
-                screen === "edit" ||
-                screen === "settings"
+                navScreen === "profile" ||
+                navScreen === "edit" ||
+                navScreen === "settings"
               }
               onClick={() => go("profile")}
             />

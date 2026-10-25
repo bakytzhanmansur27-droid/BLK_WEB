@@ -50,9 +50,12 @@ const KIND_ICON: Record<ScoreItem["kind"], LucideIcon> = {
 export function SubjectScreen({
   result,
   now,
+  onTest,
 }: {
   result: SubjectResult;
   now: Date | null;
+  /** Тест в ленте — его разбор */
+  onTest: (testId: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -60,7 +63,7 @@ export function SubjectScreen({
       <SemesterPath result={result} />
       <Insight result={result} />
       <Dynamics items={result.items} term={result.term} />
-      <GradeFeed items={result.items} now={now} />
+      <GradeFeed items={result.items} now={now} onTest={onTest} />
     </div>
   );
 }
@@ -608,7 +611,15 @@ function ScoreChip({ score }: { score: number }) {
   );
 }
 
-function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
+function GradeFeed({
+  items,
+  now,
+  onTest,
+}: {
+  items: ScoreItem[];
+  now: Date | null;
+  onTest: (testId: string) => void;
+}) {
   const [open, setOpen] = useState<ScoreItem | null>(null);
   // items уже «новые сверху» — группы идут подряд
   const groups: { label: string; items: ScoreItem[] }[] = [];
@@ -638,7 +649,11 @@ function GradeFeed({ items, now }: { items: ScoreItem[]; now: Date | null }) {
               <button
                 key={it.id}
                 type="button"
-                onClick={() => setOpen(it)}
+                onClick={() =>
+                  it.kind === "test" && it.testId
+                    ? onTest(it.testId)
+                    : setOpen(it)
+                }
                 className="flex items-center gap-3 rounded-2xl bg-blk-card px-3.5 py-3 text-left active:bg-[#17171b]"
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#17171b] text-blk-accent">

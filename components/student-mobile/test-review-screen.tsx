@@ -1,6 +1,9 @@
 "use client";
 
-import { CircleCheck, CircleX, Clock, Lock } from "lucide-react";
+import { CircleCheck, CircleX, Clock, ListChecks, Lock } from "lucide-react";
+import { secondaryButtonClass } from "@/components/ui/modal";
+import type { PassedTestGroup } from "@/components/student/data";
+import { SubjectFilter } from "./my-tests-screen";
 import {
   correctText,
   isRight,
@@ -14,7 +17,18 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
  * сервер отдаёт только после того, как преподаватель завершил тест (`locked`).
  * Без своего результата — ничего.
  */
-export function TestReviewScreen({ testId }: { testId: string | null }) {
+export function TestReviewScreen({
+  testId,
+  groups,
+  filter,
+  onList,
+}: {
+  testId: string | null;
+  groups: PassedTestGroup[];
+  filter: string;
+  /** «К списку тестов» и выбор дисциплины: список с этим фильтром */
+  onList: (filter: string) => void;
+}) {
   const review = useTestReview(testId);
   if (!review) return null;
   const loading = !review.keys;
@@ -23,6 +37,16 @@ export function TestReviewScreen({ testId }: { testId: string | null }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => onList(filter)}
+          className={`${secondaryButtonClass} w-full`}
+        >
+          <ListChecks className="size-4" />К списку тестов
+        </button>
+        <SubjectFilter groups={groups} value={filter} onChange={onList} />
+      </div>
       <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-5 py-5">
         {caption && <div className="text-sm text-blk-accent">{caption}</div>}
         <div className="mt-1 text-lg leading-snug font-semibold">

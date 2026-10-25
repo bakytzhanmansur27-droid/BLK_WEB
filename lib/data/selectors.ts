@@ -459,6 +459,8 @@ export type ScoreItem = {
   detail?: string;
   /** Комментарий преподавателя (к заданию) */
   comment?: string;
+  /** Тест (kind = test): id теста — разбор открывается по нему */
+  testId?: string;
 };
 
 export const SCORE_KIND_LABEL: Record<ScoreItem["kind"], string> = {
@@ -529,6 +531,7 @@ export function studentScoreItems(
       items.push({
         id: res.id,
         kind: "test",
+        testId: t.id,
         title: t.title,
         score: res.score,
         date: almatyDate(res.submittedAt),
