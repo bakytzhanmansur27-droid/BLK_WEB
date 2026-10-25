@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
-import { isCorrectAnswer, type TestReviewQuestion } from "@/lib/data";
+import { isCorrectAnswer } from "@/lib/data";
 import type { TestOrder } from "@/lib/data/api";
 import { shuffled } from "./test-order";
+import { useTestReview } from "./use-test-review";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useNow } from "@/components/ui/use-now";
 import {
@@ -119,13 +120,8 @@ export function useTestSession(): TestSession {
   const [now, setNow] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [review, setReview] = useState<{
-    testId: string;
-    /** Был ли тест завершён, когда спрашивали: завершат — спросим снова. */
-    finished: boolean;
-    questions: TestReviewQuestion[];
-  } | null>(null);
-  const testFinished = test?.finished ?? false;
+  // Разбор сданного теста (без своего результата — null, запроса нет)
+  const review = useTestReview(testId);
   /** Тест, для которого уже спросили сервер, не начат ли он раньше. */
   const [checked, setChecked] = useState<string | null>(null);
 
@@ -227,64 +223,21 @@ export function useTestSession(): TestSession {
     return () => clearInterval(id);
   }, [status, submitting]);
 
-  // Разбор ответов подгружается после сдачи; ключи сервер отдаёт только
-  // завершённому тесту — когда преподаватель его завершит, спрашиваем снова
-  useEffect(() => {
-    if (
-      status !== "finished" ||
-      !testId ||
-      (review?.testId === testId && review.finished === testFinished)
-    )
-      return;
-    let cancelled = false;
-    api
-      .getTestReview(testId)
-      .then((questions) => {
-        if (!cancelled)
-          setReview({ testId, finished: testFinished, questions });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [status, testId, testFinished, review, api]);
-
-  // Сданный тест показываем по разбору: вопросы завершённого теста
-  // студенту приходят только из test_review (RLS test_questions — активные)
-  const loaded = review?.testId === testId ? review : null;
-  const reviewKeys = loaded
-    ? Object.fromEntries(
-        loaded.questions.flatMap((q) => (q.correct ? [[q.id, q.correct]] : [])),
-      )
-    : null;
   // Идёт тест — в порядке этого студента; сданный — в исходном (разбор)
   const layout =
     status === "running" && test ? shuffled(test, run.order) : null;
+  // Сданный тест показываем по разбору (useTestReview): вопросы завершённого
+  // теста студенту приходят только из test_review (RLS test_questions — активные)
   const shownTest = layout
     ? layout.test
-    : test && loaded?.questions.length
-      ? {
-          ...test,
-          questions: loaded.questions.map(({ id, text, options }) => ({
-            id,
-            text,
-            options,
-          })),
-        }
+    : test && review
+      ? { ...test, questions: review.questions }
       : test;
 
   // Сданный тест: ответы из разбора (или из базы), если в этой вкладке их нет
   const answers =
-    stored && Object.keys(run.answers).length === 0
-      ? loaded
-        ? Object.fromEntries(
-            loaded.questions.flatMap((q) =>
-              q.answer?.length ? [[q.id, q.answer[0]]] : [],
-            ),
-          )
-        : Object.fromEntries(
-            Object.entries(stored.answers).map(([q, a]) => [q, a[0]]),
-          )
+    review && Object.keys(run.answers).length === 0
+      ? review.answers
       : layout
         ? Object.fromEntries(
             Object.entries(run.answers).map(([q, a]) => [
@@ -316,8 +269,8 @@ export function useTestSession(): TestSession {
         }
       : null,
     submitting,
-    review: reviewKeys,
-    reviewLocked: !!reviewKeys && Object.keys(reviewKeys).length === 0,
+    review: review?.keys ?? null,
+    reviewLocked: review?.locked ?? false,
     resuming,
     start: () => {
       if (!test || status !== "idle" || starting) return;
