@@ -9,7 +9,7 @@ import {
   History,
   Lock,
 } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { secondaryButtonClass, selectClass } from "@/components/ui/modal";
 import {
   ALL_SUBJECTS,
@@ -28,16 +28,14 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 /**
  * Разбор сданного теста по id (`useTestReview`): шапка с баллом и вопросы
  * одной колонкой, как в мобильном «Разборе теста». `onList` — «К списку
- * тестов»; `extra` — выбор дисциплины рядом. Без своего результата — ничего.
+ * тестов». Без своего результата — ничего.
  */
 export function TestResults({
   testId,
   onList,
-  extra,
 }: {
   testId: string;
   onList: () => void;
-  extra?: ReactNode;
 }) {
   const r = useTestReview(testId);
   if (!r) return null;
@@ -50,7 +48,6 @@ export function TestResults({
         <button type="button" onClick={onList} className={secondaryButtonClass}>
           <ArrowLeft className="size-4" />К списку тестов
         </button>
-        {extra}
       </div>
       <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-6 py-5">
         {caption && <div className="text-sm text-blk-accent">{caption}</div>}
@@ -302,17 +299,7 @@ export function PassedTestReview({
   return (
     <div ref={ref}>
       {exists ? (
-        <TestResults
-          testId={testId}
-          onList={() => onList(filter)}
-          extra={
-            <SubjectSelect
-              groups={groups}
-              value={filterPassedTests(groups, filter).filter}
-              onChange={onList}
-            />
-          }
-        />
+        <TestResults testId={testId} onList={() => onList(filter)} />
       ) : (
         <p className="mx-auto max-w-[900px] rounded-2xl border border-blk-border bg-blk-card p-6 text-sm text-blk-muted">
           Разбор этого теста недоступен.

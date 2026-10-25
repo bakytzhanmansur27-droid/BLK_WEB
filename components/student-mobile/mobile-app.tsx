@@ -471,7 +471,6 @@ function MobileShell() {
             {shown("test") && (
               <TestReviewScreen
                 testId={testRunning ? null : reviewId}
-                groups={passed}
                 filter={testsFilter}
                 onList={openList}
               />

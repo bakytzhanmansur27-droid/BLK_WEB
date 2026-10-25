@@ -939,7 +939,6 @@ describe("XSS: пользовательский текст — только те
     const review = wrap(
       createElement(TestReviewScreen, {
         testId: test.id,
-        groups,
         filter: "",
         onList: () => {},
       }),

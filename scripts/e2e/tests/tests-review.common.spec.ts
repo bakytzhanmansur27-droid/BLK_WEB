@@ -174,7 +174,7 @@ test("пройденные тесты: создание → сдача → за�
     await reviewShown(page);
 
     await page
-      .getByRole("button", { name: "К списку тестов" })
+      .getByRole("button", { name: phone ? "Все мои тесты" : "К списку тестов" })
       .filter({ visible: true })
       .click();
     await expect(
@@ -184,7 +184,7 @@ test("пройденные тесты: создание → сдача → за�
     ).toBeVisible();
     await expect(
       page
-        .getByRole("button", { name: "К списку тестов" })
+        .getByRole("button", { name: phone ? "Все мои тесты" : "К списку тестов" })
         .filter({ visible: true }),
     ).toHaveCount(0);
   });
