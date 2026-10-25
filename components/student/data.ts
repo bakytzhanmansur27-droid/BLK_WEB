@@ -27,6 +27,7 @@ import {
   type DeanRequest as DeanRequestRecord,
   type Module,
   type ModuleVideo,
+  type TestResult,
   type Term,
 } from "@/lib/data";
 import { useDatabase, useSessionIds } from "@/lib/data/provider";
@@ -416,6 +417,114 @@ export function activeTest(
       .map(({ id, text, options }) => ({ id, text, options })),
     finished: test.status === "Завершен",
   };
+}
+
+/** Название теста, которого нет в снимке: студента перевели, RLS тестов — по текущей группе. */
+export const OTHER_GROUP_TEST = "Тест прежней группы";
+
+/** Сданный тест в списке «Пройденные тесты». */
+export type PassedTest = {
+  testId: string;
+  /** Тест прежней группы — `OTHER_GROUP_TEST` */
+  title: string;
+  /** null — тест прежней группы, без дисциплины */
+  subjectId: string | null;
+  /** Название дисциплины; у прежней группы — "" */
+  subject: string;
+  /** «Бекова А. М.»; у теста прежней группы — "" */
+  teacher: string;
+  /** ISO — для сортировки */
+  submittedAt: string;
+  /** «12 окт.» (Алматы) */
+  date: string;
+  score: number;
+  correct: number;
+  total: number;
+  timedOut: boolean;
+  /** Преподаватель завершил тест — ключи открыты; null — неизвестно (прежняя группа) */
+  finished: boolean | null;
+};
+
+export type PassedTestGroup = {
+  /** null — тесты прежней группы, без дисциплины */
+  subjectId: string | null;
+  /** Название дисциплины; у прежней группы — "" */
+  subject: string;
+  tests: PassedTest[];
+};
+
+/**
+ * Свой сданный тест: результат + тест из снимка. Тест не своей группы (в
+ * Supabase его строки нет в снимке, в демо она есть) — без дисциплины и
+ * названия: одинаково в обеих реализациях. Нет своего результата — null.
+ */
+export function passedTest(
+  db: Database,
+  studentId: string,
+  testId: string,
+): PassedTest | null {
+  const r = db.testResults.find(
+    (x) => x.testId === testId && x.studentId === studentId,
+  );
+  return r ? toPassedTest(db, studentId, r) : null;
+}
+
+function toPassedTest(
+  db: Database,
+  studentId: string,
+  r: TestResult,
+): PassedTest {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  const found = db.tests.find((t) => t.id === r.testId);
+  const test = found && found.group === group ? found : undefined;
+  const teacher = test && db.teachers.find((t) => t.id === test.teacherId);
+  return {
+    testId: r.testId,
+    title: test?.title ?? OTHER_GROUP_TEST,
+    subjectId: test?.subjectId ?? null,
+    subject: test ? subjectName(db, test.subjectId) : "",
+    teacher: teacher ? shortName(teacher.name) : "",
+    submittedAt: r.submittedAt,
+    date: formatShortDate(r.submittedAt),
+    score: r.score,
+    correct: r.correct,
+    total: r.total,
+    timedOut: r.timedOut,
+    finished: test ? test.status === "Завершен" : null,
+  };
+}
+
+/**
+ * Все сданные тесты студента по дисциплинам, свежие сверху (и группы — по
+ * последней сдаче), тесты прежней группы — одной группой в конце. Только
+ * свои результаты — как RLS «student: own results». Разбор любого из них —
+ * `useTestReview(testId)`.
+ */
+export function studentTestResults(
+  db: Database,
+  studentId: string,
+): PassedTestGroup[] {
+  const groups = new Map<string | null, PassedTestGroup>();
+  const results = db.testResults
+    .filter((r) => r.studentId === studentId)
+    .sort(byNewest((r) => r.submittedAt));
+  for (const r of results) {
+    const test = toPassedTest(db, studentId, r);
+    const entry = groups.get(test.subjectId);
+    if (entry) entry.tests.push(test);
+    else
+      groups.set(test.subjectId, {
+        subjectId: test.subjectId,
+        subject: test.subject,
+        tests: [test],
+      });
+  }
+  const list = [...groups.values()];
+  // Map хранит порядок первой (самой свежей) сдачи; прежняя группа — в конце
+  return [
+    ...list.filter((g) => g.subjectId !== null),
+    ...list.filter((g) => g.subjectId === null),
+  ];
 }
 
 // ─── Деканат ───────────────────────────────────────────────────────────────
