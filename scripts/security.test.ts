@@ -785,8 +785,6 @@ describe("XSS: пользовательский текст — только те
       remainingSec: 300,
       result: null,
       submitting: false,
-      review: null,
-      reviewLocked: false,
       resuming: false,
       start: () => {},
       answer: () => {},

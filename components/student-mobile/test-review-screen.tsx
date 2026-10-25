@@ -4,39 +4,40 @@ import { CircleCheck, CircleX, Clock, Lock } from "lucide-react";
 import {
   correctText,
   isRight,
-  type TestSession,
-} from "@/components/student/use-test-session";
+  useTestReview,
+} from "@/components/student/use-test-review";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /**
- * Разбор сданного теста: балл и ответы студента. Правильные ответы сервер
- * отдаёт только после того, как преподаватель завершил тест (`reviewLocked`).
+ * Разбор сданного теста по id: балл и ответы студента. Правильные ответы
+ * сервер отдаёт только после того, как преподаватель завершил тест (`locked`).
+ * Без своего результата — ничего.
  */
-export function TestReviewScreen({ session }: { session: TestSession }) {
-  const { test, result } = session;
-  if (!test || !result) return null;
-  const loading = !session.review && !session.reviewLocked;
+export function TestReviewScreen({ testId }: { testId: string | null }) {
+  const review = useTestReview(testId);
+  if (!review) return null;
+  const loading = !review.keys;
+  // У теста прежней группы дисциплины и преподавателя нет
+  const caption = [review.subject, review.teacher].filter(Boolean).join(" · ");
 
   return (
     <div className="flex flex-col gap-3">
       <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-5 py-5">
-        <div className="text-sm text-blk-accent">
-          {test.subject} · {test.teacher}
-        </div>
+        {caption && <div className="text-sm text-blk-accent">{caption}</div>}
         <div className="mt-1 text-lg leading-snug font-semibold">
-          {test.title}
+          {review.title}
         </div>
         <div className="mt-4 flex items-end justify-between gap-3">
           <div>
             <span className="text-5xl font-bold tabular-nums">
-              {result.score}
+              {review.score}
             </span>
             <span className="text-base text-blk-muted"> / 100</span>
           </div>
           <div className="text-right text-sm text-blk-muted">
-            верно {result.correct} из {result.total}
-            {result.timedOut && (
+            верно {review.correct} из {review.total}
+            {review.timedOut && (
               <div className="mt-0.5 flex items-center justify-end gap-1 text-amber-300">
                 <Clock className="size-3.5" />
                 время вышло
@@ -46,7 +47,7 @@ export function TestReviewScreen({ session }: { session: TestSession }) {
         </div>
       </section>
 
-      {session.reviewLocked && (
+      {review.locked && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-blk-border bg-blk-card px-4 py-3 text-sm text-[#c9c9cf]">
           <Lock className="mt-0.5 size-4 shrink-0 text-blk-accent" />
           Правильные ответы откроются, когда преподаватель завершит тест
@@ -54,10 +55,10 @@ export function TestReviewScreen({ session }: { session: TestSession }) {
       )}
 
       <ul className="flex flex-col gap-2">
-        {test.questions.map((q, i) => {
+        {review.questions.map((q, i) => {
           // null — ключей нет (тест не завершён) или разбор ещё загружается
-          const ok = isRight(session, q);
-          const chosen = session.answers[q.id];
+          const ok = isRight(review, q);
+          const chosen = review.answers[q.id];
           return (
             <li
               key={q.id}
@@ -96,7 +97,7 @@ export function TestReviewScreen({ session }: { session: TestSession }) {
                   </div>
                   {ok === false && (
                     <div className="mt-1 text-emerald-300">
-                      Правильно: {correctText(session, q)}
+                      Правильно: {correctText(review, q)}
                     </div>
                   )}
                 </div>

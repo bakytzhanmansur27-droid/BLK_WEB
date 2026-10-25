@@ -413,7 +413,9 @@ function MobileShell() {
             )}
           </div>
           <div hidden={screen !== "test"}>
-            {shown("test") && <TestReviewScreen session={session} />}
+            {shown("test") && (
+              <TestReviewScreen testId={session.test?.id ?? null} />
+            )}
           </div>
           <div hidden={screen !== "notifications"}>
             <NotificationsScreen

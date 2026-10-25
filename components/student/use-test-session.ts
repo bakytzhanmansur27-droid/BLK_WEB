@@ -1,18 +1,12 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
-import { isCorrectAnswer } from "@/lib/data";
 import type { TestOrder } from "@/lib/data/api";
 import { shuffled } from "./test-order";
 import { useTestReview } from "./use-test-review";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useNow } from "@/components/ui/use-now";
-import {
-  activeTest,
-  useStudentId,
-  type ActiveTest,
-  type TestQuestion,
-} from "./data";
+import { activeTest, useStudentId, type ActiveTest } from "./data";
 
 export type TestResult = {
   correct: number;
@@ -31,10 +25,6 @@ export type TestSession = {
   result: TestResult | null;
   /** Отправка ответов на сервер */
   submitting: boolean;
-  /** Правильные варианты после сдачи: id вопроса → индексы. */
-  review: Record<string, number[]> | null;
-  /** Сдан, но ключей пока нет: разбор откроется, когда преподаватель завершит тест. */
-  reviewLocked: boolean;
   /** Проверяем, не начат ли тест раньше (после перезагрузки) — ещё не ясно, «Начать» или «Продолжить». */
   resuming: boolean;
   start: () => void;
@@ -269,8 +259,6 @@ export function useTestSession(): TestSession {
         }
       : null,
     submitting,
-    review: review?.keys ?? null,
-    reviewLocked: review?.locked ?? false,
     resuming,
     start: () => {
       if (!test || status !== "idle" || starting) return;
@@ -309,19 +297,6 @@ export function useTestSession(): TestSession {
       if (status === "running") void submit(false);
     },
   };
-}
-
-/** Верно ли отвечен вопрос (null — разбор ещё не загружен). */
-export function isRight(session: TestSession, q: TestQuestion) {
-  const key = session.review?.[q.id];
-  if (!key) return null;
-  const chosen = session.answers[q.id];
-  return isCorrectAnswer(chosen === undefined ? [] : [chosen], key);
-}
-
-/** Текст правильного ответа для разбора. */
-export function correctText(session: TestSession, q: TestQuestion) {
-  return (session.review?.[q.id] ?? []).map((i) => q.options[i]).join(", ");
 }
 
 export function formatTimer(sec: number) {

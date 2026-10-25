@@ -17,12 +17,8 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import type { ActiveTest } from "./data";
-import {
-  correctText,
-  formatTimer,
-  isRight,
-  type TestSession,
-} from "./use-test-session";
+import { correctText, isRight, useTestReview } from "./use-test-review";
+import { formatTimer, type TestSession } from "./use-test-session";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -74,9 +70,10 @@ function Intro({
   );
 }
 
-function Results({ session }: { session: TestSession }) {
-  const r = session.result!;
-  const test = session.test!;
+/** Разбор сданного теста по id (`useTestReview`); без своего результата — ничего. */
+function Results({ testId }: { testId: string }) {
+  const r = useTestReview(testId);
+  if (!r) return null;
   return (
     <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
       <section className="self-start rounded-2xl border border-blk-border bg-blk-card p-6 text-center">
@@ -100,16 +97,16 @@ function Results({ session }: { session: TestSession }) {
         <h2 className="border-b border-blk-border px-6 py-4 text-lg font-medium">
           Разбор ответов
         </h2>
-        {session.reviewLocked && (
+        {r.locked && (
           <p className="px-6 pt-4 text-sm text-blk-muted">
             Правильные ответы откроются, когда преподаватель завершит тест
           </p>
         )}
         <ol className="flex flex-col gap-3 p-4">
-          {test.questions.map((q, i) => {
-            const chosen = session.answers[q.id];
+          {r.questions.map((q, i) => {
+            const chosen = r.answers[q.id];
             // null — разбор ещё загружается
-            const ok = isRight(session, q);
+            const ok = isRight(r, q);
             return (
               <li
                 key={q.id}
@@ -146,7 +143,7 @@ function Results({ session }: { session: TestSession }) {
                     <div className="mt-0.5 text-blk-muted">
                       Правильно:{" "}
                       <span className="text-emerald-300">
-                        {correctText(session, q)}
+                        {correctText(r, q)}
                       </span>
                     </div>
                   )}
@@ -189,7 +186,8 @@ export function TestingTab({ session }: { session: TestSession }) {
         onStart={session.start}
       />
     );
-  if (session.status === "finished") return <Results session={session} />;
+  if (session.status === "finished")
+    return <Results testId={session.test.id} />;
   const test = session.test;
 
   const { current, answers, remainingSec } = session;
