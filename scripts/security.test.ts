@@ -835,6 +835,127 @@ describe("XSS: пользовательский текст — только те
     );
   });
 
+  it("сданные тесты: список и разбор в вебе и мобилке (PassedTestReview, MyTestsScreen, TestReviewScreen)", async () => {
+    const { createSeed } = await import("../lib/data/seed");
+    const { createDataApi } = await import("../lib/data/api");
+    const { DataSourceProvider } = await import("../lib/data/provider");
+    const { localStatus } = await import("../lib/data/store");
+    const { CURRENT_STUDENT_ID } = await import("../lib/data/session");
+    const { studentTestResults } = await import("../components/student/data");
+    const { PassedTestReview } =
+      await import("../components/student/passed-tests");
+    const { MyTestsScreen } =
+      await import("../components/student-mobile/my-tests-screen");
+    const { TestReviewScreen } =
+      await import("../components/student-mobile/test-review-screen");
+
+    // Снимок: завершённый тест студента со своим результатом, все тексты — из данных
+    const base = createSeed();
+    const student = base.students.find((x) => x.id === CURRENT_STUDENT_ID)!;
+    const source = base.tests[0];
+    const test = {
+      ...source,
+      id: "xss-test",
+      title: payload,
+      group: student.group,
+      status: "Завершен" as const,
+    };
+    const db = {
+      ...base,
+      subjects: base.subjects.map((x) =>
+        x.id === test.subjectId ? { ...x, name: payload } : x,
+      ),
+      teachers: base.teachers.map((x) =>
+        x.id === test.teacherId ? { ...x, name: payload } : x,
+      ),
+      tests: [...base.tests, test],
+      testQuestions: [
+        ...base.testQuestions,
+        {
+          id: "xss-q",
+          testId: test.id,
+          position: 1,
+          text: payload,
+          options: PAYLOADS,
+        },
+      ],
+      testResults: [
+        ...base.testResults,
+        {
+          id: "xss-r",
+          testId: test.id,
+          studentId: student.id,
+          answers: { "xss-q": [1] },
+          correct: 0,
+          total: 1,
+          score: 0,
+          timedOut: true,
+          submittedAt: "2026-10-01T09:00:00+05:00",
+        },
+      ],
+    };
+    const store = {
+      getSnapshot: () => db,
+      getServerSnapshot: () => db,
+      subscribe: () => () => {},
+    };
+    const wrap = (child: ReturnType<typeof createElement>) =>
+      renderToStaticMarkup(
+        createElement(
+          DataSourceProvider,
+          {
+            create: () => ({
+              store,
+              status: localStatus,
+              api: createDataApi(store as never),
+            }),
+          } as never,
+          child as never,
+        ),
+      );
+    const groups = studentTestResults(db, student.id);
+    assert.ok(
+      groups.some((g) => g.tests.some((t) => t.testId === test.id)),
+      "тест не попал в список",
+    );
+
+    const web = wrap(
+      createElement(PassedTestReview, {
+        testId: test.id,
+        groups,
+        filter: "",
+        onList: () => {},
+      }),
+    );
+    const list = wrap(
+      createElement(MyTestsScreen, {
+        groups,
+        filter: "",
+        running: false,
+        onFilter: () => {},
+        onOpen: () => {},
+      }),
+    );
+    const review = wrap(
+      createElement(TestReviewScreen, {
+        testId: test.id,
+        groups,
+        filter: "",
+        onList: () => {},
+      }),
+    );
+    for (const html of [web, list, review]) assertInert(html);
+    for (const [html, min] of [
+      [web, 4],
+      [list, 2],
+      [review, 4],
+    ] as const)
+      assert.ok(
+        (html.match(/&lt;script&gt;/g) ?? []).length >= min,
+        "не все поля отрендерены",
+      );
+  });
+
   it("печатный отчёт (exportPdf): данные экранированы и в тексте, и в атрибутах", async () => {
     const { exportPdf } = await import("../components/teacher/report-export");
     let written = "";
