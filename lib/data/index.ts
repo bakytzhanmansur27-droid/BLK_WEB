@@ -34,6 +34,8 @@ export {
   type AttendanceEntry,
   type DataApi,
   type MaterialInput,
+  type ModuleVideoInput,
+  type SolutionInput,
   type TestAnswers,
 } from "./api";
 export { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";

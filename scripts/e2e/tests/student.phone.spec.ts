@@ -62,18 +62,9 @@ test("студент (телефон): вход → Главная → оцен�
     await page.goto("/m/student");
   });
 
-  await test.step("Учёба: сдача PDF", async () => {
+  await test.step("Учёба: предмет → модуль → сдача PDF", async () => {
     await nav.getByRole("button", { name: "Учёба" }).click();
-    await page.getByLabel(`Решение: ${E2E.labTitle}`).setInputFiles({
-      name: "отчёт.pdf",
-      mimeType: "application/pdf",
-      buffer: tinyPdf("Lab report"),
-    });
-    // Сдано: бейдж «Учёба» — только эссе; в блоке предмета — файл
-    await expect(nav.getByRole("button", { name: "Учёба" })).toContainText(
-      "1",
-      { timeout: 30_000 },
-    );
+    // Задания сида — в модуле «Материалы курса» (перенос / default_module)
     const subject = page
       .getByRole("button", { name: /Алгоритмы/ })
       .filter({ visible: true })
@@ -81,11 +72,30 @@ test("студент (телефон): вход → Главная → оцен�
     if ((await subject.getAttribute("aria-expanded")) !== "true")
       await subject.click();
     await expect(
+      page
+        .getByRole("region", { name: "Материалы курса" })
+        .filter({ visible: true }),
+    ).toBeVisible();
+    const form = page
+      .getByRole("form", { name: `Сдача: ${E2E.labTitle}` })
+      .filter({ visible: true });
+    await form.getByLabel(`Файл решения: ${E2E.labTitle}`).setInputFiles({
+      name: "отчёт.pdf",
+      mimeType: "application/pdf",
+      buffer: tinyPdf("Lab report"),
+    });
+    await form.getByRole("button", { name: "Сдать" }).click();
+    // Сдано: бейдж «Учёба» — только эссе; в задании — файл
+    await expect(nav.getByRole("button", { name: "Учёба" })).toContainText(
+      "1",
+      { timeout: 30_000 },
+    );
+    await expect(
       page.getByText("отчёт.pdf").filter({ visible: true }),
     ).toBeVisible();
     await expect(
       page
-        .getByRole("button", { name: "Заменить файл" })
+        .getByRole("button", { name: "Изменить сдачу" })
         .filter({ visible: true }),
     ).toBeVisible();
   });

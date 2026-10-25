@@ -37,6 +37,7 @@ import type {
 } from "./types";
 import { assignIds } from "./codes";
 import { compareGroupCodes } from "./groups";
+import { studentVisibleModules } from "./modules";
 
 // ─── Справочники ───────────────────────────────────────────────────────────
 
@@ -430,13 +431,16 @@ export function materialSubject(
  */
 export function studentMaterials(db: Database, studentId: string) {
   const group = db.students.find((s) => s.id === studentId)?.group;
+  // Файлы скрытых модулей (и ТЗ их заданий) студенту не видны
+  const visible = studentVisibleModules(db, studentId);
   return db.materials.filter(
     (m) =>
-      m.group === group ||
-      (m.group === null &&
-        db.lessons.some(
-          (l) => l.teacherId === m.teacherId && l.group === group,
-        )),
+      (m.moduleId === null || visible.has(m.moduleId)) &&
+      (m.group === group ||
+        (m.group === null &&
+          db.lessons.some(
+            (l) => l.teacherId === m.teacherId && l.group === group,
+          ))),
   );
 }
 

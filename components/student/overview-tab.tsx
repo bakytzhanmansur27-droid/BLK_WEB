@@ -282,7 +282,8 @@ export function OverviewTab({
   session: TestSession;
   assignments: Assignment[];
   onOpenTest: () => void;
-  onOpenAssignments: () => void;
+  /** id — открыть задание в «Модулях»; без него — вкладку */
+  onOpenAssignments: (assignmentId?: string) => void;
 }) {
   const { upcoming, overdue } = splitDeadlines(assignments, now);
 
@@ -303,14 +304,17 @@ export function OverviewTab({
         ) : upcoming.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2">
             {upcoming.map((a) => (
-              <li
-                key={a.id}
-                className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3"
-              >
-                <div className="text-sm font-medium">{a.title}</div>
-                <div className="mt-0.5 text-xs text-blk-muted">
-                  {a.subject} · до {a.deadline}
-                </div>
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenAssignments(a.id)}
+                  className="w-full rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3 text-left transition-colors hover:border-blk-accent/40"
+                >
+                  <div className="text-sm font-medium">{a.title}</div>
+                  <div className="mt-0.5 text-xs text-blk-muted">
+                    {a.subject} · до {a.deadline}
+                  </div>
+                </button>
               </li>
             ))}
           </ul>
@@ -327,19 +331,22 @@ export function OverviewTab({
             </div>
             <ul className="mt-2 flex flex-col gap-2">
               {overdue.map((a) => (
-                <li
-                  key={a.id}
-                  className="rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3.5 py-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-sm font-medium">{a.title}</div>
-                    <span className="shrink-0 rounded-full bg-[#ff5c8a]/15 px-2 py-0.5 text-[11px] font-medium text-[#ff8fae]">
-                      Просрочено
-                    </span>
-                  </div>
-                  <div className="mt-0.5 text-xs text-blk-muted">
-                    {a.subject} · срок был {a.deadline}
-                  </div>
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAssignments(a.id)}
+                    className="w-full rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3.5 py-3 text-left"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-sm font-medium">{a.title}</div>
+                      <span className="shrink-0 rounded-full bg-[#ff5c8a]/15 px-2 py-0.5 text-[11px] font-medium text-[#ff8fae]">
+                        Просрочено
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-blk-muted">
+                      {a.subject} · срок был {a.deadline}
+                    </div>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -347,7 +354,7 @@ export function OverviewTab({
         )}
         <button
           type="button"
-          onClick={onOpenAssignments}
+          onClick={() => onOpenAssignments()}
           className="mt-auto flex items-center justify-center gap-1 pt-4 text-xs text-blk-accent/90 transition-colors hover:text-blk-accent"
         >
           Все задания

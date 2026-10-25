@@ -15,6 +15,7 @@ import {
   checkModule,
   checkModuleVideo,
   checkReview,
+  checkSolution,
   sharesFile,
   checkTeacherArchive,
   checkCurriculum,
@@ -2676,20 +2677,34 @@ export function createSupabaseData(
       await refresh(["assignments", "submissions", "materials"]);
     },
 
-    async submitSolution(assignmentId, file, onProgress) {
+    async submitSolution(assignmentId, { file, answer }, onProgress) {
       const studentId = requireStudent();
-      const existing = db().submissions.find(
-        (s) => s.assignmentId === assignmentId && s.studentId === studentId,
-      );
-      if (existing?.status === "Проверено")
-        throw new DataError("Работа уже оценена — пересдача закрыта");
-      const path = submissionPath(
-        assignmentId,
-        studentId,
-        crypto.randomUUID(),
-        file.name,
-      );
-      await uploadFile("submission", path, file, onProgress);
+      const existing = checkSolution(db(), studentId, assignmentId, {
+        file,
+        answer,
+      });
+      // Файл: новый — в Storage; «оставить» — прежний; иначе без файла
+      const path =
+        file instanceof File
+          ? submissionPath(
+              assignmentId,
+              studentId,
+              crypto.randomUUID(),
+              file.name,
+            )
+          : null;
+      if (file instanceof File && path)
+        await uploadFile("submission", path, file, onProgress);
+      const stored =
+        file instanceof File
+          ? { file_name: file.name, storage_path: path, size_bytes: file.size }
+          : file === "keep" && existing?.storagePath
+            ? {
+                file_name: existing.fileName,
+                storage_path: existing.storagePath,
+                size_bytes: existing.size,
+              }
+            : { file_name: null, storage_path: null, size_bytes: null };
       let row: SubmissionRow;
       try {
         // Пересдача перезаписывает прежнюю сдачу и сбрасывает проверку
@@ -2700,9 +2715,8 @@ export function createSupabaseData(
               {
                 assignment_id: assignmentId,
                 student_id: studentId,
-                file_name: file.name,
-                storage_path: path,
-                size_bytes: file.size,
+                ...stored,
+                answer: answer.trim() || null,
                 status: "submitted",
                 grade: null,
                 feedback: null,
@@ -2716,10 +2730,12 @@ export function createSupabaseData(
             .single(),
         );
       } catch (e) {
-        removeFile("submission", path);
+        if (path) removeFile("submission", path);
         throw e;
       }
-      if (existing?.storagePath) removeFile("submission", existing.storagePath);
+      // Прежний файл больше не нужен, если его заменили или убрали
+      if (existing?.storagePath && existing.storagePath !== stored.storage_path)
+        removeFile("submission", existing.storagePath);
       await refresh(["submissions"]);
       return mapSubmission(row);
     },

@@ -629,16 +629,22 @@ describe("XSS: пользовательский текст — только те
       .replace(/&gt;/g, ">")
       .replace(/&amp;/g, "&");
 
+  /** Превью видео модуля — единственная своя картинка: i.ytimg.com и id ролика. */
+  const YOUTUBE_THUMB =
+    /^<img src="https:\/\/i\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/hqdefault\.jpg"/;
+
   /**
    * Разметка безопасна: среди настоящих тегов нет script/iframe/object/embed
-   * и <img> (компоненты их не рисуют), у тегов нет обработчиков on*=, в
-   * href/src/action нет javascript:; полезная нагрузка видна как текст.
+   * и <img> (компоненты их не рисуют, кроме превью YouTube), у тегов нет
+   * обработчиков on*=, в href/src/action нет javascript:; полезная нагрузка
+   * видна как текст.
    */
   function assertInert(html: string) {
     for (const tag of html.match(/<[a-zA-Z][^>]*>/g) ?? []) {
       const name = /^<([a-zA-Z0-9-]+)/.exec(tag)![1].toLowerCase();
       assert.ok(
-        !["script", "iframe", "object", "embed", "img"].includes(name),
+        !["script", "iframe", "object", "embed", "img"].includes(name) ||
+          YOUTUBE_THUMB.test(tag),
         `тег из данных: ${tag}`,
       );
       const bare = tag.replace(/"[^"]*"|'[^']*'/g, '""');
@@ -669,20 +675,24 @@ describe("XSS: пользовательский текст — только те
     );
   });
 
-  it("название, условие и комментарий преподавателя к заданию (AssignmentsTab)", async () => {
-    const { AssignmentsTab } =
-      await import("../components/student/assignments-tab");
+  it("модуль и задание: название, описание, условие, ответ студента, комментарий (CourseModuleView)", async () => {
+    const { CourseModuleView } =
+      await import("../components/student/course-module");
     const a: Assignment = {
       id: "a1",
+      moduleId: "m1",
+      subjectId: "s1",
       subject: payload,
       title: payload,
       deadline: "20 октября",
       deadlineAt: "2026-10-20T18:00:00+05:00",
       status: "Оценено",
       description: payload,
+      answer: payload,
       grade: 90,
       maxScore: 100,
       feedback: payload,
+      returned: false,
       files: [{ id: "f1", name: payload, size: 100, storagePath: "a/b.pdf" }],
     };
     const { LocalDataProvider: DataProvider } =
@@ -691,12 +701,43 @@ describe("XSS: пользовательский текст — только те
       createElement(
         DataProvider,
         null,
-        createElement(AssignmentsTab, { assignments: [a], onSubmit: () => {} }),
+        createElement(CourseModuleView, {
+          item: {
+            module: {
+              id: "m1",
+              teacherId: "T-1",
+              group: "G-1",
+              subjectId: "s1",
+              title: payload,
+              description: payload,
+              checkpoint: null,
+              position: 1,
+              hidden: false,
+              createdAt: "2026-10-01T09:00:00+05:00",
+            },
+            files: [
+              { id: "f2", name: payload, size: 1, storagePath: "c/d.pdf" },
+            ],
+            videos: [
+              {
+                id: "v1",
+                moduleId: "m1",
+                teacherId: "T-1",
+                title: payload,
+                youtubeId: "dQw4w9WgXcQ",
+                createdAt: "2026-10-01T09:00:00+05:00",
+              },
+            ],
+            assignments: [a],
+          },
+          now: null,
+          onSubmit: async () => true,
+        }),
       ),
     );
     assertInert(html);
     assert.ok(
-      (html.match(/&lt;script&gt;/g) ?? []).length >= 4,
+      (html.match(/&lt;script&gt;/g) ?? []).length >= 8,
       "не все поля отрендерены",
     );
   });

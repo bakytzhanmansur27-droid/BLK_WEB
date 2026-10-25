@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
-import { fileExtension } from "@/lib/data";
+import {
+  fileExtension,
+  SUBMISSION_ANSWER_MAX,
+  type SolutionInput,
+} from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import {
   ACCEPTED_SOLUTIONS,
@@ -13,8 +17,9 @@ import {
 } from "./data";
 
 /**
- * Задания студента и сдача решения: проверка файла → загрузка в Storage
- * с прогрессом («Загрузка») → «На проверке». Статусы берутся из базы.
+ * Задания студента и сдача решения (файл и/или текст): проверка файла →
+ * загрузка в Storage с прогрессом («Загрузка») → «На проверке». Статусы
+ * берутся из базы. true — сдано.
  */
 export function useAssignments() {
   const db = useDatabase();
@@ -22,36 +27,47 @@ export function useAssignments() {
   const studentId = useStudentId();
   const [uploads, setUploads] = useState<UploadState>({});
 
-  async function submit(a: Assignment, file: File) {
-    if (uploads[a.id]) return;
-    if (!ACCEPTED_SOLUTIONS.includes(fileExtension(file.name))) {
-      toast.error("Неподдерживаемый формат", {
-        description: `Допустимы: ${ACCEPTED_SOLUTIONS.join(", ")}`,
-      });
-      return;
+  async function submit(a: Assignment, input: SolutionInput) {
+    if (uploads[a.id]) return false;
+    const { file, answer } = input;
+    if (file instanceof File) {
+      if (!ACCEPTED_SOLUTIONS.includes(fileExtension(file.name))) {
+        toast.error("Неподдерживаемый формат", {
+          description: `Допустимы: ${ACCEPTED_SOLUTIONS.join(", ")}`,
+        });
+        return false;
+      }
+      if (file.size > MAX_SOLUTION_MB * 1024 * 1024) {
+        toast.error("Файл слишком большой", {
+          description: `Максимум ${MAX_SOLUTION_MB} МБ`,
+        });
+        return false;
+      }
     }
-    if (file.size > MAX_SOLUTION_MB * 1024 * 1024) {
-      toast.error("Файл слишком большой", {
-        description: `Максимум ${MAX_SOLUTION_MB} МБ`,
-      });
-      return;
+    if ([...answer].length > SUBMISSION_ANSWER_MAX) {
+      toast.error(`Ответ — не длиннее ${SUBMISSION_ANSWER_MAX} символов`);
+      return false;
+    }
+    if (file === null && !answer.trim()) {
+      toast.error("Прикрепите файл или напишите ответ");
+      return false;
     }
 
-    setUploads((prev) => ({
-      ...prev,
-      [a.id]: { file: file.name, progress: 0 },
-    }));
+    const label = file instanceof File ? file.name : "Ответ";
+    setUploads((prev) => ({ ...prev, [a.id]: { file: label, progress: 0 } }));
     try {
-      await api.submitSolution(a.id, file, (progress) =>
+      await api.submitSolution(a.id, input, (progress) =>
         setUploads((prev) =>
           prev[a.id] ? { ...prev, [a.id]: { ...prev[a.id], progress } } : prev,
         ),
       );
       toast.success("Решение отправлено на проверку", {
-        description: `${a.title} · ${file.name}`,
+        description: `${a.title}${file instanceof File ? ` · ${file.name}` : ""}`,
       });
+      return true;
     } catch (e) {
       toastDataError(e, "Решение не отправлено");
+      return false;
     } finally {
       setUploads((prev) => {
         const next = { ...prev };
@@ -67,4 +83,7 @@ export function useAssignments() {
   };
 }
 
-export type SubmitSolution = (a: Assignment, file: File) => void;
+export type SubmitSolution = (
+  a: Assignment,
+  input: SolutionInput,
+) => Promise<boolean>;

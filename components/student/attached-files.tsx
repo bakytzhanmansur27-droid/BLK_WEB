@@ -6,13 +6,18 @@ import { useOpenFile } from "@/components/ui/use-open-file";
 import { formatSize } from "@/lib/data";
 import type { AttachedFile } from "./data";
 
-/** Файлы ТЗ к заданию с кнопкой «Скачать». compact — для мобильной карточки. */
+/**
+ * Файлы с кнопкой «Скачать»: ТЗ к заданию или файлы модуля (kind — подпись
+ * перед размером, null — без неё). compact — для мобильной карточки.
+ */
 export function AttachedFiles({
   files,
   compact = false,
+  kind = "ТЗ",
 }: {
   files: AttachedFile[];
   compact?: boolean;
+  kind?: string | null;
 }) {
   const openFile = useOpenFile();
   if (files.length === 0) return null;
@@ -34,7 +39,8 @@ export function AttachedFiles({
                 {f.name}
               </div>
               <div className="text-xs text-blk-muted">
-                ТЗ · {formatSize(f.size)}
+                {kind ? `${kind} · ` : ""}
+                {formatSize(f.size)}
               </div>
             </div>
             <button

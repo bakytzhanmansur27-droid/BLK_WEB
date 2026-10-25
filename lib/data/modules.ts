@@ -199,3 +199,17 @@ export function checkpointScore(
   if (!counted || !max) return null;
   return { score: Math.round((got / max) * 100), counted, total: tasks.length };
 }
+
+/**
+ * Модули, которые видит студент: своей группы и не скрытые (как
+ * my_visible_modules() в базе; в демо RLS нет — фильтр здесь).
+ */
+export function studentVisibleModules(
+  db: Pick<Database, "modules" | "students">,
+  studentId: string,
+): Set<string> {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  return new Set(
+    db.modules.filter((m) => m.group === group && !m.hidden).map((m) => m.id),
+  );
+}

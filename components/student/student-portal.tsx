@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  BookOpen,
   CalendarDays,
-  FolderOpen,
   GraduationCap,
   Landmark,
+  Layers,
   LayoutDashboard,
   ListChecks,
   type LucideIcon,
@@ -14,10 +13,9 @@ import { useRef, useState } from "react";
 import { useNow } from "@/components/ui/use-now";
 import { FEATURES } from "@/lib/features";
 import type { InboxTarget } from "@/lib/data";
-import { AssignmentsTab } from "./assignments-tab";
 import { DeaneryTab } from "./deanery-tab";
 import { GradesTab } from "./grades-tab";
-import { MaterialsTab } from "./materials-tab";
+import { ModulesTab } from "./modules-tab";
 import { MobileVersionBanner } from "@/components/ui/mobile-banner";
 import { STUDENT_MOBILE_HOME } from "@/lib/supabase/home";
 import { OverviewTab } from "./overview-tab";
@@ -28,20 +26,13 @@ import { useAssignments } from "./use-solution-upload";
 import { formatTimer, useTestSession } from "./use-test-session";
 
 type Tab =
-  | "overview"
-  | "schedule"
-  | "grades"
-  | "assignments"
-  | "materials"
-  | "testing"
-  | "deanery";
+  "overview" | "schedule" | "grades" | "assignments" | "testing" | "deanery";
 
 const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
   { id: "schedule", label: "Расписание", icon: CalendarDays },
   { id: "grades", label: "Оценки & GPA", icon: GraduationCap },
-  { id: "assignments", label: "Задания & ДЗ", icon: FolderOpen },
-  { id: "materials", label: "Материалы", icon: BookOpen },
+  { id: "assignments", label: "Модули", icon: Layers },
   { id: "testing", label: "Тестирование", icon: ListChecks },
   { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
 ];
@@ -62,6 +53,11 @@ export function StudentPortal() {
   const now = useNow();
   const session = useTestSession();
   const [tab, setTab] = useState<Tab>("overview");
+  // Задание, к которому прокрутить «Модули» (дедлайн с «Обзора», уведомление)
+  const [focus, setFocus] = useState<{
+    assignmentId: string;
+    at: number;
+  } | null>(null);
   const { assignments, submit } = useAssignments();
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -81,6 +77,8 @@ export function StudentPortal() {
         onNotification={(item) => {
           const next = NOTIFICATION_TAB[item.target];
           if (next) switchTab(next);
+          if (next === "assignments" && item.ref.assignmentId)
+            setFocus({ assignmentId: item.ref.assignmentId, at: Date.now() });
         }}
       />
 
@@ -140,7 +138,10 @@ export function StudentPortal() {
             session.start();
             switchTab("testing");
           }}
-          onOpenAssignments={() => switchTab("assignments")}
+          onOpenAssignments={(assignmentId) => {
+            switchTab("assignments");
+            if (assignmentId) setFocus({ assignmentId, at: Date.now() });
+          }}
         />
       </div>
       <div
@@ -165,15 +166,7 @@ export function StudentPortal() {
         aria-labelledby="tab-assignments"
         hidden={tab !== "assignments"}
       >
-        <AssignmentsTab assignments={assignments} onSubmit={submit} />
-      </div>
-      <div
-        id="panel-materials"
-        role="tabpanel"
-        aria-labelledby="tab-materials"
-        hidden={tab !== "materials"}
-      >
-        <MaterialsTab />
+        <ModulesTab assignments={assignments} onSubmit={submit} focus={focus} />
       </div>
       <div
         id="panel-testing"

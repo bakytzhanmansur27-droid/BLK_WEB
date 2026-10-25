@@ -1,222 +1,28 @@
 "use client";
 
+import { BookOpen, ChevronRight, FolderOpen, Layers } from "lucide-react";
+import { useState } from "react";
 import {
-  BookOpen,
-  CalendarClock,
-  ChevronRight,
-  CircleCheck,
-  ClipboardList,
-  Download,
-  FileText,
-  FolderOpen,
-  Hourglass,
-  Paperclip,
-  RefreshCw,
-} from "lucide-react";
-import { createElement, useRef, useState } from "react";
-import {
-  ACCEPTED_SOLUTIONS,
   isOverdue,
-  useStudentMaterials,
+  studentCourse,
+  useStudentId,
   type Assignment,
-  type StudentMaterial,
 } from "@/components/student/data";
 import { AttachedFiles } from "@/components/student/attached-files";
+import {
+  assignmentAnchor,
+  CourseModuleView,
+} from "@/components/student/course-module";
 import type { SubmitSolution } from "@/components/student/use-solution-upload";
-import { fileIcon } from "@/components/ui/file-icon";
-import { useOpenFile } from "@/components/ui/use-open-file";
-import { formatSize } from "@/lib/data";
+import { useDatabase } from "@/lib/data/provider";
 import { pendingByUrgency, timeLeft } from "./pending";
 
 export { pendingByUrgency, timeLeft };
 
-type Filter = "all" | "assignments" | "materials";
-
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "Все" },
-  { id: "assignments", label: "Задания" },
-  { id: "materials", label: "Материалы" },
-];
-
-const anchor = (id: string) => `study-${id}`;
-
-function StatusChip({ a }: { a: Assignment }) {
-  if (a.status === "Оценено")
-    return (
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-sm font-medium text-emerald-300">
-        <CircleCheck className="size-3" />
-        Проверено · {a.grade}/{a.maxScore}
-      </span>
-    );
-  if (a.status === "На проверке")
-    return (
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-sm font-medium text-amber-300">
-        <Hourglass className="size-3" />
-        Сдано
-      </span>
-    );
-  return (
-    <span className="shrink-0 rounded-full bg-[#26262c] px-2 py-0.5 text-sm text-[#c9c9cf]">
-      Не сдано
-    </span>
-  );
-}
-
-/** Задание: срок, статус, ТЗ внутри, сдача до дедлайна (логика — useAssignments). */
-function AssignmentItem({
-  a,
-  now,
-  onFile,
-}: {
-  a: Assignment;
-  now: Date | null;
-  onFile: (file: File) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const overdue = isOverdue(a, now);
-  const beforeDeadline =
-    now !== null && Date.parse(a.deadlineAt) > now.getTime();
-  const canSubmit =
-    beforeDeadline && (a.status === "Не сдано" || a.status === "На проверке");
-
-  return (
-    <div
-      id={anchor(a.id)}
-      className="scroll-mt-24 rounded-2xl border border-blk-border bg-blk-card p-3.5"
-    >
-      <div className="flex items-start gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blk-accent/10 text-blk-accent">
-          <ClipboardList className="size-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-sm font-medium">{a.title}</div>
-            <StatusChip a={a} />
-          </div>
-          <div
-            className={`mt-1 flex items-center gap-1 text-sm ${overdue ? "text-[#ff8fae]" : "text-blk-muted"}`}
-          >
-            <CalendarClock className="size-3.5" />
-            до {a.deadline}
-            {now && a.status === "Не сдано" && (
-              <span>· {timeLeft(a.deadlineAt, now)}</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {a.description && (
-        <p className="mt-2 text-sm whitespace-pre-line text-[#c9c9cf]">
-          {a.description}
-        </p>
-      )}
-
-      <AttachedFiles files={a.files} compact />
-
-      {a.status === "Оценено" && a.feedback && (
-        <p className="mt-2 rounded-xl bg-[#17171b] px-3 py-2 text-sm text-[#c9c9cf]">
-          {a.feedback}
-        </p>
-      )}
-
-      {a.status === "На проверке" && a.file && (
-        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-[#c9c9cf]">
-          <FileText className="size-3.5 shrink-0 text-blk-accent" />
-          <span className="truncate">{a.file}</span>
-        </div>
-      )}
-
-      {a.status === "Загрузка" && (
-        <div className="mt-3">
-          <div className="flex justify-between text-sm text-[#c9c9cf]">
-            <span className="truncate">{a.file}</span>
-            <span className="tabular-nums">{Math.round(a.progress ?? 0)}%</span>
-          </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#26262c]">
-            <div
-              className="h-full rounded-full bg-blk-accent transition-[width] duration-150"
-              style={{ width: `${a.progress ?? 0}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {canSubmit && (
-        <>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ACCEPTED_SOLUTIONS.join(",")}
-            aria-label={`Решение: ${a.title}`}
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onFile(file);
-              e.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-blk-accent/40 py-2.5 text-sm text-blk-accent active:bg-blk-accent/5"
-          >
-            {a.status === "На проверке" ? (
-              <>
-                <RefreshCw className="size-4" />
-                Заменить файл
-              </>
-            ) : (
-              <>
-                <Paperclip className="size-4" />
-                Прикрепить решение
-              </>
-            )}
-          </button>
-        </>
-      )}
-
-      {a.status === "Не сдано" && !beforeDeadline && now && (
-        <p className="mt-2 text-sm text-[#ff8fae]">
-          Срок сдачи прошёл — обратитесь к преподавателю
-        </p>
-      )}
-    </div>
-  );
-}
-
-function MaterialItem({ m }: { m: StudentMaterial }) {
-  const openFile = useOpenFile();
-  return (
-    <div className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card p-3">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#1f1f24] text-[#c9c9cf]">
-        {createElement(fileIcon(m.name), { className: "size-4" })}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm">{m.name}</div>
-        <div className="truncate text-sm text-blk-muted">
-          <span className="text-blk-accent/90">{m.category}</span> ·{" "}
-          {formatSize(m.size)} · {m.date}
-        </div>
-      </div>
-      <button
-        type="button"
-        aria-label={`Открыть ${m.name}`}
-        onClick={() => openFile("material", m.storagePath, m.name)}
-        className="shrink-0 rounded-xl border border-blk-border p-2.5 text-[#c9c9cf] active:bg-blk-accent/5 active:text-blk-accent"
-      >
-        <Download className="size-4" />
-      </button>
-    </div>
-  );
-}
-
-type Item =
-  | { kind: "assignment"; at: string; a: Assignment }
-  | { kind: "material"; at: string; m: StudentMaterial };
-
 /**
- * «Учёба»: сверху «Скоро сдавать», ниже предметы — материалы и задания
- * вперемешку, новые сверху. ТЗ (materials.assignment_id) — внутри задания.
+ * «Учёба»: сверху «Скоро сдавать», ниже предметы → модули по порядку →
+ * задания (сдача файлом и/или текстом), файлы и видео; «Общее» — материалы
+ * для всех групп. Скрытые модули и чужие группы не видны.
  */
 export function StudyScreen({
   assignments,
@@ -227,59 +33,27 @@ export function StudyScreen({
   now: Date | null;
   onSubmit: SubmitSolution;
 }) {
-  const materials = useStudentMaterials();
-  const [filter, setFilter] = useState<Filter>("all");
+  const db = useDatabase();
+  const studentId = useStudentId();
+  const course = studentCourse(db, studentId, assignments);
   const [open, setOpen] = useState<Set<string>>(new Set());
-
   const urgent = pendingByUrgency(assignments, now);
-  const items: (Item & { subject: string })[] = [
-    ...assignments.map((a) => ({
-      kind: "assignment" as const,
-      at: a.deadlineAt,
-      a,
-      subject: a.subject,
-    })),
-    // ТЗ к заданию показывается внутри задания, а не отдельным материалом
-    ...materials
-      .filter((m) => !m.assignmentId)
-      .map((m) => ({
-        kind: "material" as const,
-        at: m.createdAt,
-        m,
-        subject: m.subject,
-      })),
-  ].filter(
-    (i) =>
-      filter === "all" ||
-      (filter === "assignments"
-        ? i.kind === "assignment"
-        : i.kind === "material"),
-  );
-  const subjects = [...new Set(items.map((i) => i.subject))].sort((a, b) =>
-    a.localeCompare(b, "ru"),
-  );
-  const counts = {
-    all: assignments.length + materials.filter((m) => !m.assignmentId).length,
-    assignments: assignments.length,
-    materials: materials.filter((m) => !m.assignmentId).length,
-  };
 
-  function toggle(subject: string) {
+  function toggle(subjectId: string) {
     setOpen((prev) => {
       const next = new Set(prev);
-      if (next.has(subject)) next.delete(subject);
-      else next.add(subject);
+      if (next.has(subjectId)) next.delete(subjectId);
+      else next.add(subjectId);
       return next;
     });
   }
 
   /** Из «Скоро сдавать» — раскрыть предмет и прокрутить к заданию. */
   function reveal(a: Assignment) {
-    setFilter((f) => (f === "materials" ? "all" : f));
-    setOpen((prev) => new Set(prev).add(a.subject));
+    setOpen((prev) => new Set(prev).add(a.subjectId));
     requestAnimationFrame(() =>
       document
-        .getElementById(anchor(a.id))
+        .getElementById(assignmentAnchor(a.id))
         ?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   }
@@ -327,42 +101,14 @@ export function StudyScreen({
         </div>
       </section>
 
-      <div
-        data-no-swipe
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${
-              filter === f.id
-                ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                : "border-blk-border text-[#c9c9cf]"
-            }`}
-          >
-            {f.label}
-            <span className="text-blk-muted tabular-nums">{counts[f.id]}</span>
-          </button>
-        ))}
-      </div>
-
-      {subjects.map((subject) => {
-        const list = items
-          .filter((i) => i.subject === subject)
-          .sort((x, y) => y.at.localeCompare(x.at));
-        const pending = list.filter(
-          (i) => i.kind === "assignment" && i.a.status === "Не сдано",
-        ).length;
-        const expanded = open.has(subject);
+      {course.map((s) => {
+        const expanded = open.has(s.subjectId);
         return (
-          <section key={subject} className="rounded-2xl bg-blk-card/40">
+          <section key={s.subjectId} className="rounded-2xl bg-blk-card/40">
             <button
               type="button"
               aria-expanded={expanded}
-              onClick={() => toggle(subject)}
+              onClick={() => toggle(s.subjectId)}
               className="flex w-full items-center gap-2 px-1 py-2 text-left"
             >
               <ChevronRight
@@ -370,45 +116,52 @@ export function StudyScreen({
               />
               <BookOpen className="size-4 shrink-0 text-blk-accent" />
               <span className="flex-1 truncate text-sm font-medium">
-                {subject}
+                {s.subject}
               </span>
-              {pending > 0 && (
+              {s.pending > 0 && (
                 <span className="rounded-full bg-blk-accent/15 px-2 py-0.5 text-sm font-medium text-blk-accent">
-                  не сдано {pending}
+                  не сдано {s.pending}
                 </span>
               )}
-              <span className="text-sm text-blk-muted tabular-nums">
-                {list.length}
+              <span className="flex items-center gap-1 text-sm text-blk-muted tabular-nums">
+                <Layers className="size-3.5" />
+                {s.modules.length}
               </span>
             </button>
-            {/* Задания смонтированы и в свёрнутом блоке: загрузка не теряется */}
-            <div hidden={!expanded} className="flex flex-col gap-2 pb-2">
-              {list.map((i) =>
-                i.kind === "assignment" ? (
-                  <AssignmentItem
-                    key={i.a.id}
-                    a={i.a}
-                    now={now}
-                    onFile={(file) => onSubmit(i.a, file)}
-                  />
-                ) : (
-                  <MaterialItem key={i.m.id} m={i.m} />
-                ),
+            {/* Смонтированы и в свёрнутом блоке: загрузка и черновик ответа не теряются */}
+            <div hidden={!expanded} className="flex flex-col gap-2.5 pb-2">
+              {s.modules.map((item) => (
+                <CourseModuleView
+                  key={item.module.id}
+                  item={item}
+                  now={now}
+                  onSubmit={onSubmit}
+                  compact
+                />
+              ))}
+              {s.common.length > 0 && (
+                <section
+                  aria-label="Общее"
+                  className="rounded-2xl border border-blk-border bg-[#141417] p-3"
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <FolderOpen className="size-4 text-blk-accent" />
+                    <span className="font-medium">Общее</span>
+                    <span className="text-blk-muted">для всех групп</span>
+                  </div>
+                  <AttachedFiles files={s.common} compact kind={null} />
+                </section>
               )}
             </div>
           </section>
         );
       })}
 
-      {subjects.length === 0 && (
+      {course.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-blk-border px-6 py-12 text-center">
-          <FolderOpen className="size-7 text-[#3a3a42]" />
+          <Layers className="size-7 text-[#3a3a42]" />
           <p className="text-sm text-blk-muted">
-            {filter === "materials"
-              ? "Материалов пока нет"
-              : filter === "assignments"
-                ? "Заданий пока нет"
-                : "Заданий и материалов пока нет"}
+            Преподаватели ещё не добавили модули
           </p>
         </div>
       )}

@@ -18,12 +18,15 @@ import {
   shortName,
   studentMaterials,
   studentResults,
+  studentVisibleModules,
   subjectName,
+  compareModules,
   compareTerms,
   sameTerm,
   type Database,
   type DeanRequest as DeanRequestRecord,
-  type MaterialCategory,
+  type Module,
+  type ModuleVideo,
   type Term,
 } from "@/lib/data";
 import { useDatabase, useSessionIds } from "@/lib/data/provider";
@@ -121,6 +124,8 @@ export type AssignmentStatus =
 /** Задание глазами студента: задание группы + его сдача. */
 export type Assignment = {
   id: string;
+  moduleId: string;
+  subjectId: string;
   subject: string;
   title: string;
   deadline: string;
@@ -129,12 +134,17 @@ export type Assignment = {
   status: AssignmentStatus;
   /** Условие от преподавателя; "" — нет */
   description: string;
+  /** Файл сдачи (или загружаемый сейчас) */
   file?: string;
+  /** Текст сдачи; "" — без текста */
+  answer: string;
   progress?: number;
   grade?: number;
   /** Максимальный балл задания */
   maxScore: number;
   feedback?: string;
+  /** Возвращено на доработку (статус снова «Не сдано», комментарий — feedback) */
+  returned: boolean;
   /** Файлы ТЗ, прикреплённые преподавателем */
   files: AttachedFile[];
 };
@@ -151,7 +161,7 @@ export type AttachedFile = {
 export const ACCEPTED_SOLUTIONS = Object.keys(FILE_TYPES.submission);
 export const MAX_SOLUTION_MB = FILE_MAX_MB.submission;
 
-/** Загрузки, идущие прямо сейчас: id задания → файл и прогресс. */
+/** Сдачи, идущие прямо сейчас: id задания → файл (или «Ответ») и прогресс. */
 export type UploadState = Record<string, { file: string; progress: number }>;
 
 /**
@@ -165,8 +175,10 @@ export function studentAssignments(
   uploads: UploadState,
 ): Assignment[] {
   const group = db.students.find((s) => s.id === studentId)?.group;
+  // Задания скрытых модулей не видны (в Supabase их не отдаёт RLS)
+  const visible = studentVisibleModules(db, studentId);
   const list = db.assignments
-    .filter((a) => a.group === group)
+    .filter((a) => a.group === group && visible.has(a.moduleId))
     .map((a) => {
       const s = db.submissions.find(
         (x) => x.assignmentId === a.id && x.studentId === studentId,
@@ -181,6 +193,8 @@ export function studentAssignments(
             : "На проверке";
       return {
         id: a.id,
+        moduleId: a.moduleId,
+        subjectId: a.subjectId,
         subject: subjectName(db, a.subjectId),
         title: a.title,
         deadline: `${formatShortDate(a.deadline)}, ${formatClock(a.deadline)}`,
@@ -188,10 +202,12 @@ export function studentAssignments(
         status,
         description: a.description,
         maxScore: a.maxScore,
-        file: upload?.file ?? s?.fileName,
+        file: upload?.file ?? s?.fileName ?? undefined,
+        answer: s?.answer ?? "",
         progress: upload?.progress,
         grade: s?.grade ?? undefined,
         feedback: s?.feedback || undefined,
+        returned: !upload && s?.status === "На доработке",
         files: db.materials
           .filter((m) => m.assignmentId === a.id)
           .map(({ id, name, size, storagePath }) => ({
@@ -238,44 +254,99 @@ export function splitDeadlines(assignments: Assignment[], now: Date | null) {
   };
 }
 
-// ─── Материалы ─────────────────────────────────────────────────────────────
+// ─── Модули курса ──────────────────────────────────────────────────────────
 
-export type StudentMaterial = AttachedFile & {
-  category: MaterialCategory;
-  subject: string;
-  /** «Сарсенбаев Б. К.» */
-  teacher: string;
-  date: string;
-  /** Задание, к которому это ТЗ */
-  assignment: string | null;
-  assignmentId: string | null;
-  /** ISO — для сортировки «новые сверху» */
-  createdAt: string;
+/** Модуль глазами студента: файлы, видео и задания внутри. */
+export type CourseModule = {
+  module: Module;
+  files: AttachedFile[];
+  videos: ModuleVideo[];
+  assignments: Assignment[];
 };
 
-/** Материалы группы студента, новые сверху. */
-export function useStudentMaterials(): StudentMaterial[] {
-  const db = useDatabase();
-  const studentId = useStudentId();
-  return studentMaterials(db, studentId)
-    .sort(byNewest((m) => m.createdAt))
-    .map((m) => {
-      const teacher = db.teachers.find((t) => t.id === m.teacherId);
+/** Дисциплина студента: модули по порядку и «Общее». */
+export type CourseSubject = {
+  subjectId: string;
+  subject: string;
+  modules: CourseModule[];
+  /** Материалы преподавателя для всех групп */
+  common: AttachedFile[];
+  /** Несданные задания */
+  pending: number;
+};
+
+const attached = ({ id, name, size, storagePath }: AttachedFile) => ({
+  id,
+  name,
+  size,
+  storagePath,
+});
+
+/**
+ * «Модули» / «Учёба»: дисциплины студента → нескрытые модули своей группы
+ * (по преподавателю и порядку) → файлы, видео, задания; «Общее» —
+ * материалы для всех групп. Только дисциплины, где что-то есть.
+ */
+export function studentCourse(
+  db: Database,
+  studentId: string,
+  assignments: Assignment[],
+): CourseSubject[] {
+  const visible = studentVisibleModules(db, studentId);
+  const materials = studentMaterials(db, studentId);
+  const modules = db.modules
+    .filter((m) => visible.has(m.id))
+    .sort(
+      (a, b) => a.teacherId.localeCompare(b.teacherId) || compareModules(a, b),
+    );
+  const common = materials.filter((m) => !m.moduleId && !m.assignmentId);
+  const subjectIds = [
+    ...new Set([
+      ...modules.map((m) => m.subjectId),
+      ...common.map((m) => m.subjectId ?? ""),
+    ]),
+  ];
+  return subjectIds
+    .map((subjectId) => {
+      const own = modules
+        .filter((m) => m.subjectId === subjectId)
+        .map((module) => ({
+          module,
+          files: materials
+            .filter((f) => f.moduleId === module.id && !f.assignmentId)
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+            .map(attached),
+          videos: db.moduleVideos
+            .filter((v) => v.moduleId === module.id)
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+          assignments: assignments
+            .filter((a) => a.moduleId === module.id)
+            .sort(
+              (a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt),
+            ),
+        }));
       return {
-        id: m.id,
-        name: m.name,
-        size: m.size,
-        storagePath: m.storagePath,
-        category: m.category,
-        subject: m.subjectId ? subjectName(db, m.subjectId) : "Общие",
-        teacher: teacher ? shortName(teacher.name) : "",
-        date: formatShortDate(m.createdAt),
-        assignment:
-          db.assignments.find((a) => a.id === m.assignmentId)?.title ?? null,
-        assignmentId: m.assignmentId ?? null,
-        createdAt: m.createdAt,
+        subjectId,
+        subject: subjectId ? subjectName(db, subjectId) : "Общие материалы",
+        modules: own,
+        common: common
+          .filter((m) => (m.subjectId ?? "") === subjectId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          .map(attached),
+        pending: assignments.filter(
+          (a) => a.subjectId === subjectId && a.status === "Не сдано",
+        ).length,
       };
-    });
+    })
+    .filter(
+      (s) =>
+        s.common.length ||
+        s.modules.some(
+          (m) => m.files.length || m.videos.length || m.assignments.length,
+        ) ||
+        s.modules.length,
+    )
+    .sort((a, b) => a.subject.localeCompare(b.subject, "ru"));
 }
 
 // ─── Тест ──────────────────────────────────────────────────────────────────

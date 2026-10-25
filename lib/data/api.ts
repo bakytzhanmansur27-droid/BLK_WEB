@@ -104,6 +104,7 @@ import {
   DEFAULT_MODULE_TITLE,
   defaultModule,
   moduleError,
+  SUBMISSION_ANSWER_MAX,
   teacherModules,
   nextModulePosition,
   videoTitleError,
@@ -169,6 +170,12 @@ export type MaterialInput = {
   /** Дисциплина «Общего»; нет — основная у преподавателя для группы */
   subjectId?: string | null;
 };
+
+/**
+ * Сдача решения: файл и/или текст. file: новый файл, null — без файла,
+ * "keep" — оставить файл прежней сдачи (пересдача только текста).
+ */
+export type SolutionInput = { file: File | null | "keep"; answer: string };
 
 /** Видео YouTube в модуль: ссылка (или id ролика) и название. */
 export type ModuleVideoInput = { title: string; url: string };
@@ -464,10 +471,10 @@ export type DataApi = {
   updateAssignment: (id: string, input: AssignmentInput) => Promise<void>;
   /** Вместе со сдачами и их файлами; материалы остаются без задания. */
   deleteAssignment: (id: string) => Promise<void>;
-  /** Сдать или пересдать решение текущего студента. */
+  /** Сдать или пересдать решение текущего студента (файл и/или текст). */
   submitSolution: (
     assignmentId: string,
-    file: File,
+    input: SolutionInput,
     onProgress?: OnProgress,
   ) => Promise<Submission>;
   reviewSubmission: (id: string, review: ReviewInput) => Promise<void>;
@@ -968,6 +975,37 @@ export function sharesFile(db: Database, material: Material) {
   return db.materials.some(
     (m) => m.id !== material.id && m.storagePath === material.storagePath,
   );
+}
+
+/**
+ * Сдача: задание видно студенту (модуль не скрыт — как module_visible в
+ * базе), оценённую не пересдать, нужен файл или текст (≤
+ * SUBMISSION_ANSWER_MAX — check submissions_answer_length).
+ */
+export function checkSolution(
+  db: Database,
+  studentId: string,
+  assignmentId: string,
+  input: SolutionInput,
+) {
+  const group = db.students.find((s) => s.id === studentId)?.group;
+  const assignment = db.assignments.find((a) => a.id === assignmentId);
+  const owner = db.modules.find((m) => m.id === assignment?.moduleId);
+  if (!assignment || assignment.group !== group || owner?.hidden)
+    throw new DataError("Задание недоступно");
+  const existing = db.submissions.find(
+    (s) => s.assignmentId === assignmentId && s.studentId === studentId,
+  );
+  if (existing?.status === "Проверено")
+    throw new DataError("Работа уже оценена — пересдача закрыта");
+  if ([...input.answer].length > SUBMISSION_ANSWER_MAX)
+    throw new DataError(`Ответ — не длиннее ${SUBMISSION_ANSWER_MAX} символов`);
+  const hasFile =
+    input.file instanceof File ||
+    (input.file === "keep" && !!existing?.storagePath);
+  if (!hasFile && !input.answer.trim())
+    throw new DataError("Прикрепите файл или напишите ответ");
+  return existing;
 }
 
 /** Оценка за сдачу — целое от 0 до максимального балла задания. */
@@ -2844,30 +2882,39 @@ export function createDataApi(store: DataStore): DataApi {
         ),
       }));
     },
-    async submitSolution(assignmentId, file, onProgress) {
-      await simulateUpload(onProgress);
-      const existing = db().submissions.find(
-        (s) =>
-          s.assignmentId === assignmentId && s.studentId === CURRENT_STUDENT_ID,
-      );
-      if (existing?.status === "Проверено")
-        throw new DataError("Работа уже оценена — пересдача закрыта");
+    async submitSolution(assignmentId, { file, answer }, onProgress) {
+      const existing = checkSolution(db(), CURRENT_STUDENT_ID, assignmentId, {
+        file,
+        answer,
+      });
       const id = existing?.id ?? crypto.randomUUID();
-      const storagePath = submissionPath(
-        assignmentId,
-        CURRENT_STUDENT_ID,
-        crypto.randomUUID(),
-        file.name,
-      );
-      localFiles.set(storagePath, URL.createObjectURL(file));
+      let stored: Pick<Submission, "fileName" | "storagePath" | "size"> = {
+        fileName: null,
+        storagePath: null,
+        size: null,
+      };
+      if (file instanceof File) {
+        await simulateUpload(onProgress);
+        const storagePath = submissionPath(
+          assignmentId,
+          CURRENT_STUDENT_ID,
+          crypto.randomUUID(),
+          file.name,
+        );
+        localFiles.set(storagePath, URL.createObjectURL(file));
+        stored = { fileName: file.name, storagePath, size: file.size };
+      } else if (file === "keep" && existing?.storagePath)
+        stored = {
+          fileName: existing.fileName,
+          storagePath: existing.storagePath,
+          size: existing.size,
+        };
       const submission: Submission = {
         id,
         assignmentId,
         studentId: CURRENT_STUDENT_ID,
-        fileName: file.name,
-        storagePath,
-        size: file.size,
-        answer: "",
+        ...stored,
+        answer: answer.trim(),
         status: "На проверке",
         grade: null,
         feedback: "",

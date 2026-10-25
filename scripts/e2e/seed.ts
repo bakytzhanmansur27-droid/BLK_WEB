@@ -188,6 +188,12 @@ const RESET_TABLES = [
 ];
 
 async function resetData(db: SupabaseClient, uids: string[]) {
+  // Файлы материалов прошлых прогонов (модули в E2E): папка учреждения и преподавателя
+  const folder = `${INST}/${E2E.teacher}`;
+  const { data: files } = await db.storage.from("materials").list(folder);
+  const materialPaths = (files ?? []).map((f) => `${folder}/${f.name}`);
+  if (materialPaths.length)
+    await db.storage.from("materials").remove(materialPaths);
   // Файлы сдач прошлых прогонов
   for (const a of Object.values(E2E.assignments)) {
     const { data: dirs } = await db.storage.from("submissions").list(a);
