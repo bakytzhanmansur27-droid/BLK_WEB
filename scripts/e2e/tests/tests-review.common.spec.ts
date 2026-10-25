@@ -32,6 +32,12 @@ test("пройденные тесты: создание → сдача → за�
   const teacherContext = await browser.newContext({
     baseURL: E2E_BASE,
     viewport: { width: 1280, height: 800 },
+    // Кабинет преподавателя — веб, даже когда проект — телефон
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    isMobile: false,
+    hasTouch: false,
+    deviceScaleFactor: 1,
     locale: "ru-RU",
     timezoneId: "Asia/Almaty",
     reducedMotion: "reduce",
@@ -82,7 +88,11 @@ test("пройденные тесты: создание → сдача → за�
       page.getByRole("heading", { name: question }).filter({ visible: true }),
     ).toBeVisible();
     await page.getByRole("radio", { name: /1НФ/ }).click();
-    await page.getByRole("button", { name: "Завершить тест" }).click();
+    await page
+      .getByRole("button", { name: "Завершить тест" })
+      .filter({ visible: true })
+      .first()
+      .click();
     // Результат: 0 из 1, ключи закрыты до завершения теста
     await expect(
       page
