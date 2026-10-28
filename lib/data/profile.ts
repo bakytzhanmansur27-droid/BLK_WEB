@@ -3,6 +3,7 @@
  * В базе — profiles.nickname / profiles.settings / students.avatar_path
  * (supabase/migrations/20261008120000_student_profile.sql).
  */
+import { CONTACTS } from "@/lib/contacts";
 
 export type LanguageSetting = "ru" | "kk";
 /**
@@ -118,7 +119,7 @@ export function nicknameError(nickname: string): string | null {
 export const AVATAR_SIZE = 300;
 
 /** Адрес поддержки — единственное место; «Связаться с поддержкой» и др. */
-export const SUPPORT_EMAIL = "support@blvckapp.com";
+export const SUPPORT_EMAIL: string = CONTACTS.email;
 /**
  * Версия из package.json — подставляет сборка (`env` в next.config.ts),
  * вручную не задаётся. Вне сборки Next (скрипты, тесты) — «dev».

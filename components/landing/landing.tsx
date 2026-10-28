@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, AtSign, Mail, MessageCircle, Send } from "lucide-react";
 import type { ReactNode } from "react";
+import { CONTACTS, EMAIL_HREF } from "@/lib/contacts";
 import { AiDemo } from "./ai-demo";
 import { BlinkDemo } from "./blink-demo";
 import {
@@ -8,6 +9,7 @@ import {
   LANDING_CONTACT,
   LANDING_HREF,
   type LandingLang,
+  type LandingText,
 } from "./content";
 import { Features } from "./features";
 import { landingLatin } from "./fonts";
@@ -126,6 +128,43 @@ function DemoSection({
         </ol>
       </div>
     </section>
+  );
+}
+
+/** Ссылки на контакты (lib/contacts.ts); внешние — в новой вкладке. */
+function ContactLinks({
+  t,
+  className = "",
+}: {
+  t: LandingText["contacts"];
+  className?: string;
+}) {
+  const items = [
+    { Icon: Mail, name: t.email, label: CONTACTS.email, href: EMAIL_HREF },
+    { Icon: MessageCircle, name: t.whatsapp, ...CONTACTS.whatsapp },
+    { Icon: Send, name: t.telegram, ...CONTACTS.telegram },
+    { Icon: AtSign, name: t.instagram, ...CONTACTS.instagram },
+  ];
+  return (
+    <ul aria-label={t.listLabel} className={`${s.contactList} ${className}`}>
+      {items.map(({ Icon, name, label, href }) => (
+        <li key={name}>
+          <a
+            href={href}
+            {...(href.startsWith("mailto:")
+              ? {}
+              : { target: "_blank", rel: "noopener noreferrer" })}
+            className={s.contactLink}
+          >
+            <Icon aria-hidden className="size-[18px] shrink-0 text-[#e2a8b8]" />
+            <span className="min-w-0">
+              <span className={s.contactName}>{name}</span>
+              <span className={s.contactValue}>{label}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -313,25 +352,27 @@ export function Landing({
         </section>
 
         {/* ── Финальный призыв ─────────────────────────────── */}
-        <section className={s.section} aria-labelledby="start-title">
+        <section
+          id="contacts"
+          className={s.section}
+          aria-labelledby="contacts-title"
+        >
           <div className={`${s.startPanel}`} data-reveal>
             <Silk compact />
-            <h2 id="start-title" className={s.h2}>
-              {t.start.title[0]}
+            <p className={s.kicker}>{t.contacts.kicker}</p>
+            <h2 id="contacts-title" className={s.h2}>
+              {t.contacts.title[0]}
               <br />
-              <span className={s.titleMetal}>{t.start.title[1]}</span>
+              <span className={s.titleMetal}>{t.contacts.title[1]}</span>
             </h2>
-            <p className={`${s.lead} mx-auto`}>{t.start.text}</p>
-            <div className={s.heroCtas}>
-              <a
-                href={primary.href}
-                className={`${s.btn} ${s.btnMetal}`}
-                data-magnetic
-              >
-                <span>{LANDING_CONTACT ? primary.label : t.start.primary}</span>
-                <ArrowRight className="size-4" />
-              </a>
-            </div>
+            <p className={`${s.lead} mx-auto`}>{t.contacts.text}</p>
+            <ContactLinks t={t.contacts} className="mt-9" />
+            <a
+              href="/login"
+              className={`${s.btn} ${s.btnGlass} ${s.btnSm} mt-8`}
+            >
+              {t.contacts.login}
+            </a>
           </div>
         </section>
       </main>
