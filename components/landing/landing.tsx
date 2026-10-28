@@ -12,6 +12,7 @@ import {
   type LandingText,
 } from "./content";
 import { Features } from "./features";
+import { FounderPhoto } from "./founder-photo";
 import { landingLatin } from "./fonts";
 import { LandingFx } from "./landing-fx";
 import { QrDemo } from "./qr-demo";
@@ -352,6 +353,26 @@ export function Landing({
         </section>
 
         {/* ── Финальный призыв ─────────────────────────────── */}
+        {/* ── Основатель ───────────────────────────────────── */}
+        <section
+          id="founder"
+          className={s.section}
+          aria-labelledby="founder-title"
+        >
+          <div className={s.founder} data-reveal>
+            <FounderPhoto monogram={t.founder.monogram} name={t.founder.name} />
+            <div className={s.founderBody}>
+              <h2 id="founder-title" className={s.kicker}>
+                {t.founder.title}
+              </h2>
+              <p className={s.founderName}>{t.founder.name}</p>
+              <p className={s.founderRole}>{t.founder.role}</p>
+              <p className={s.founderText}>{t.founder.text}</p>
+              <ContactLinks t={t.contacts} />
+            </div>
+          </div>
+        </section>
+
         <section
           id="contacts"
           className={s.section}
