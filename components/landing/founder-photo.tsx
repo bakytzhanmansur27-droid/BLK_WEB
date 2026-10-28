@@ -34,8 +34,8 @@ export function FounderPhoto({
           ref={ref}
           src="/founder.jpg"
           alt={name}
-          width={320}
-          height={320}
+          width={960}
+          height={1161}
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}

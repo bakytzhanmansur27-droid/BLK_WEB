@@ -368,7 +368,6 @@ export function Landing({
               <p className={s.founderName}>{t.founder.name}</p>
               <p className={s.founderRole}>{t.founder.role}</p>
               <p className={s.founderText}>{t.founder.text}</p>
-              <ContactLinks t={t.contacts} />
             </div>
           </div>
         </section>
