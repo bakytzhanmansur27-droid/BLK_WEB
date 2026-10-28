@@ -1,4 +1,10 @@
-import { Bell, CalendarClock } from "lucide-react";
+import {
+  Bell,
+  CalendarClock,
+  ClipboardCheck,
+  FileText,
+  PlayCircle,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { ACCENTS } from "@/lib/data/institution";
 import type { LandingText } from "./content";
@@ -129,6 +135,32 @@ function NotifyArt({ t }: { t: LandingText["features"]["notify"] }) {
   );
 }
 
+/** Модуль курса: файл, видео, задание */
+function ModulesArt({ items }: { items: string[] }) {
+  const icons = [FileText, PlayCircle, ClipboardCheck];
+  return (
+    <div className={s.notifyArt} aria-hidden>
+      {items.map((item, i) => {
+        const Icon = icons[i];
+        return (
+          <span
+            key={item}
+            className={s.toast}
+            style={{ transitionDelay: `${200 + i * 160}ms` }}
+          >
+            <span className={s.toastIcon}>
+              <Icon className="size-3.5" />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[13px] text-[#e4e4e8]">
+              {item}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function BarsArt({ caption }: { caption: string }) {
   const bars = [82, 88, 79, 91, 86, 94, 90];
   return (
@@ -217,6 +249,17 @@ export function Features({ t }: { t: LandingText["features"] }) {
             <span key={id} style={{ background: a.accent }} />
           ))}
         </span>
+      </Card>
+      <Card area={s.bModules} title={t.modules.title} text={t.modules.text}>
+        <ModulesArt items={t.modules.items} />
+      </Card>
+      <Card
+        area={s.bReports}
+        title={t.reports.title}
+        text={t.reports.text}
+        delay={80}
+      >
+        <BigWord>XLSX</BigWord>
       </Card>
     </div>
   );
