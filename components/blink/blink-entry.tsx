@@ -78,7 +78,7 @@ export function BlinkHeader({
               <span
                 className={`size-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`}
               />
-              {online ? "онлайн" : "офлайн"}
+              {online ? "онлайн" : "не в сети"}
             </span>
           </div>
         </div>
