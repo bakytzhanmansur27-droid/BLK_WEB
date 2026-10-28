@@ -2288,3 +2288,19 @@
     border-color: var(--ok);
   }
 }
+
+/* Почта — длинная: на всю ширину сетки, на узком экране мельче */
+@media (min-width: 640px) {
+  .contactList > li:first-child {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 420px) {
+  .contactLink {
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .contactValue {
+    font-size: 14px;
+  }
+}

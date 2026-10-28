@@ -70,10 +70,10 @@ export function BlinkHeader({
         <BlinkMark />
         <div className="min-w-0 flex-1">
           <h1 className="text-base leading-tight font-semibold">Blink</h1>
-          <div className="flex items-center gap-1.5 truncate text-sm text-blk-muted">
-            {TAGLINE[role]} ·
+          <div className="flex items-center gap-1.5 text-sm text-blk-muted">
+            <span className="min-w-0 truncate">{TAGLINE[role]}</span>·
             <span
-              className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+              className={`flex shrink-0 items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
             >
               <span
                 className={`size-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`}
