@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "../helpers";
+import { login, teacherClient } from "../helpers";
 
 /**
  * Окно фото (обрезка внутри «Профиля»): после закрытия любым способом
@@ -108,18 +108,22 @@ test("преподаватель: фото профиля — после зак�
     .toBeGreaterThan(before);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  // Ошибка загрузки (на staging нет миграции teacher_avatar, а RPC без
-  // неё падает) или успех — окно потом всё равно закрывается без блокировки
+  // Сохранение: фото ставится, окно потом закрывается без блокировки
   await page.getByRole("button", { name: "Сохранить" }).click();
-  await expect(
-    page.getByText(/Фото (обновлено|не сохранено)/).first(),
-  ).toBeVisible({
+  await expect(page.getByText(/Фото обновлено/).first()).toBeVisible({
     timeout: 30_000,
   });
   await page.keyboard.press("Escape");
   if (await page.getByRole("dialog").count())
     await page.keyboard.press("Escape");
   await expectPageScrolls(page);
+
+  // Не оставляем фото на staging
+  const client = await teacherClient();
+  const { data: old } = await client.rpc("set_my_teacher_avatar", {
+    p_path: null,
+  });
+  if (old) await client.storage.from("avatars").remove([old as string]);
 });
 
 test("студент: фото профиля — после закрытия окна колёсико прокручивает страницу", async ({
