@@ -286,7 +286,7 @@ function MobileShell() {
                   ) : (
                     <WifiOff className="size-3" />
                   )}
-                  {online ? "онлайн" : "офлайн"}
+                  {online ? "онлайн" : "не в сети"}
                 </span>
               </div>
             </div>

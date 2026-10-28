@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle, X } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 const fieldBase =
   "rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm text-blk-text outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60";
@@ -86,6 +86,30 @@ const sizeClass = {
   full: "h-full max-w-none",
 };
 
+/**
+ * Открытые модалки, верхняя — последняя. Прокрутку страницы блокирует первая
+ * и возвращает последняя закрытая — в каком бы порядке они ни закрылись
+ * (вложенные окна закрываются разом: React чистит эффекты родителя раньше
+ * дочернего, и «запомнить прежнее значение» оставляло overflow: hidden).
+ * Esc закрывает только верхнюю.
+ */
+const openModals: symbol[] = [];
+let savedOverflow = "";
+
+function lockScroll(id: symbol) {
+  if (openModals.length === 0) {
+    savedOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  openModals.push(id);
+}
+
+function unlockScroll(id: symbol) {
+  const i = openModals.indexOf(id);
+  if (i >= 0) openModals.splice(i, 1);
+  if (openModals.length === 0) document.body.style.overflow = savedOverflow;
+}
+
 export function Modal({
   title,
   onClose,
@@ -102,18 +126,26 @@ export function Modal({
 }) {
   const titleId = useId();
 
+  // onClose — новая функция на каждый рендер: держим в ref, чтобы эффект
+  // (и блокировка прокрутки) не перезапускался
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const id = Symbol("modal");
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && openModals[openModals.length - 1] === id)
+        onCloseRef.current();
     }
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockScroll(id);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      unlockScroll(id);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div

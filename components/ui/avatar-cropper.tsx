@@ -15,6 +15,20 @@ const VIEW = 260;
 export const AVATAR_MAX_FILE_MB = 15;
 
 type Crop = { zoom: number; x: number; y: number };
+type Size = { w: number; h: number } | null;
+
+/** Смещение не даёт открыть пустое место внутри круга */
+function clampCrop(natural: Size, c: Crop): Crop {
+  if (!natural) return c;
+  const s = (VIEW / Math.min(natural.w, natural.h)) * c.zoom;
+  const maxX = Math.max(0, (natural.w * s - VIEW) / 2);
+  const maxY = Math.max(0, (natural.h * s - VIEW) / 2);
+  return {
+    zoom: c.zoom,
+    x: Math.min(maxX, Math.max(-maxX, c.x)),
+    y: Math.min(maxY, Math.max(-maxY, c.y)),
+  };
+}
 
 /**
  * Обрезка в круг: перетаскивание и масштаб, на выходе JPEG AVATAR_SIZE²
@@ -38,22 +52,33 @@ export function AvatarCropper({
 
   useEffect(() => () => URL.revokeObjectURL(src), [src]);
 
+  // Колёсико — зум, только над кругом обрезки и пока окно открыто. Слушатель
+  // не пассивный (нужен preventDefault, иначе страница прокрутится под
+  // окном) и снимается вместе с окном.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const naturalRef = useRef(natural);
+  useEffect(() => {
+    naturalRef.current = natural;
+  });
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) return;
+    function onWheel(e: WheelEvent) {
+      e.preventDefault();
+      setCrop((c) => {
+        const zoom = Math.min(3, Math.max(1, c.zoom - e.deltaY * 0.002));
+        return clampCrop(naturalRef.current, { ...c, zoom });
+      });
+    }
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
   // Масштаб «закрыть круг целиком» × zoom
   const scale = natural
     ? (VIEW / Math.min(natural.w, natural.h)) * crop.zoom
     : 1;
-  /** Смещение не даёт открыть пустое место внутри круга */
-  function clamp(c: Crop): Crop {
-    if (!natural) return c;
-    const s = (VIEW / Math.min(natural.w, natural.h)) * c.zoom;
-    const maxX = Math.max(0, (natural.w * s - VIEW) / 2);
-    const maxY = Math.max(0, (natural.h * s - VIEW) / 2);
-    return {
-      zoom: c.zoom,
-      x: Math.min(maxX, Math.max(-maxX, c.x)),
-      y: Math.min(maxY, Math.max(-maxY, c.y)),
-    };
-  }
+  const clamp = (c: Crop) => clampCrop(natural, c);
 
   async function save() {
     const img = imgRef.current;
@@ -101,6 +126,7 @@ export function AvatarCropper({
       >
         <div className="flex flex-col items-center gap-4 px-6 py-5">
           <div
+            ref={viewRef}
             className="relative touch-none overflow-hidden rounded-full bg-[#17171b] select-none"
             style={{ width: VIEW, height: VIEW }}
             onPointerDown={(e) => {
