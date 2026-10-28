@@ -2,15 +2,15 @@
 
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { NotificationBell } from "@/components/notifications-center/notification-bell";
 import type { InboxItem } from "@/lib/data";
-import { FEATURES } from "@/lib/features";
 import { useCurrentTeacher } from "./data";
+import { useTeacherPhoto } from "./teacher-photo";
+import { TeacherProfileModal } from "./teacher-profile-modal";
 
 function greeting(hour: number) {
   if (hour < 5) return "Доброй ночи";
@@ -29,6 +29,8 @@ export function TeacherHeader({
 }) {
   const { id: teacherId, teacher, firstName } = useCurrentTeacher();
   const [open, setOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const { path: photo } = useTeacherPhoto();
   const { signOut, pending: signingOut } = useSignOut();
   const menuRef = useRef<HTMLDivElement>(null);
   const fullName = teacher?.name ?? firstName;
@@ -83,7 +85,7 @@ export function TeacherHeader({
             onClick={() => setOpen((v) => !v)}
             className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card py-1.5 pr-3 pl-1.5 transition-colors hover:border-[#34343b]"
           >
-            <Avatar seed={teacherId} name={fullName} />
+            <Avatar seed={teacherId} name={fullName} photo={photo} />
             <div className="text-left leading-tight">
               <div className="text-sm font-medium">{firstName}</div>
               <div className="text-xs text-blk-muted">{teacher?.position}</div>
@@ -107,23 +109,18 @@ export function TeacherHeader({
                   </div>
                 )}
               </div>
-              {/* Раздела профиля пока нет — пункт скрыт (FEATURES.teacherProfileMenu) */}
-              {FEATURES.teacherProfileMenu && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    toast("Профиль преподавателя", {
-                      description: "Раздел профиля появится в следующей версии",
-                    });
-                  }}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
-                >
-                  <UserRound className="size-4 text-blk-accent" />
-                  Профиль
-                </button>
-              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  setProfileOpen(true);
+                }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
+              >
+                <UserRound className="size-4 text-blk-accent" />
+                Профиль
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -138,6 +135,9 @@ export function TeacherHeader({
           )}
         </div>
       </div>
+      {profileOpen && (
+        <TeacherProfileModal onClose={() => setProfileOpen(false)} />
+      )}
     </header>
   );
 }

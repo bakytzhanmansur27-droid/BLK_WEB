@@ -1,189 +1,19 @@
 "use client";
 
 import { Camera, LoaderCircle, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCurrentStudent } from "@/components/student/data";
 import { Avatar } from "@/components/ui/avatar";
+import { AvatarCropper, checkAvatarFile } from "@/components/ui/avatar-cropper";
 import {
-  Modal,
-  ModalActions,
   fieldClass,
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
-import { AVATAR_SIZE, NICKNAME_MAX, nicknameError } from "@/lib/data";
+import { NICKNAME_MAX, nicknameError } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { useMyProfile } from "./my-profile";
-
-/** Сторона круга в окне обрезки, px */
-const VIEW = 260;
-const MAX_FILE_MB = 15;
-
-type Crop = { zoom: number; x: number; y: number };
-
-/**
- * Обрезка в круг: перетаскивание и масштаб, на выходе JPEG AVATAR_SIZE²
- * (показывается кругом через rounded-full).
- */
-function AvatarCropper({
-  file,
-  onClose,
-  onDone,
-}: {
-  file: File;
-  onClose: () => void;
-  onDone: (image: Blob) => Promise<void>;
-}) {
-  const [src] = useState(() => URL.createObjectURL(file));
-  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
-  const [crop, setCrop] = useState<Crop>({ zoom: 1, x: 0, y: 0 });
-  const [saving, setSaving] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
-  const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
-
-  useEffect(() => () => URL.revokeObjectURL(src), [src]);
-
-  // Масштаб «закрыть круг целиком» × zoom
-  const scale = natural
-    ? (VIEW / Math.min(natural.w, natural.h)) * crop.zoom
-    : 1;
-  /** Смещение не даёт открыть пустое место внутри круга */
-  function clamp(c: Crop): Crop {
-    if (!natural) return c;
-    const s = (VIEW / Math.min(natural.w, natural.h)) * c.zoom;
-    const maxX = Math.max(0, (natural.w * s - VIEW) / 2);
-    const maxY = Math.max(0, (natural.h * s - VIEW) / 2);
-    return {
-      zoom: c.zoom,
-      x: Math.min(maxX, Math.max(-maxX, c.x)),
-      y: Math.min(maxY, Math.max(-maxY, c.y)),
-    };
-  }
-
-  async function save() {
-    const img = imgRef.current;
-    if (!img || !natural) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = AVATAR_SIZE;
-    canvas.height = AVATAR_SIZE;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const left = VIEW / 2 + crop.x - (natural.w * scale) / 2;
-    const top = VIEW / 2 + crop.y - (natural.h * scale) / 2;
-    ctx.drawImage(
-      img,
-      -left / scale,
-      -top / scale,
-      VIEW / scale,
-      VIEW / scale,
-      0,
-      0,
-      AVATAR_SIZE,
-      AVATAR_SIZE,
-    );
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.85),
-    );
-    if (!blob) {
-      toast.error("Не удалось обработать фото");
-      return;
-    }
-    setSaving(true);
-    try {
-      await onDone(blob);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal title="Фото профиля" onClose={onClose} closeOnBackdrop={false}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (natural && !saving) void save();
-        }}
-      >
-        <div className="flex flex-col items-center gap-4 px-6 py-5">
-          <div
-            className="relative touch-none overflow-hidden rounded-full bg-[#17171b] select-none"
-            style={{ width: VIEW, height: VIEW }}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              drag.current = { x: e.clientX, y: e.clientY, crop };
-            }}
-            onPointerMove={(e) => {
-              const d = drag.current;
-              if (!d) return;
-              setCrop(
-                clamp({
-                  ...d.crop,
-                  x: d.crop.x + e.clientX - d.x,
-                  y: d.crop.y + e.clientY - d.y,
-                }),
-              );
-            }}
-            onPointerUp={() => (drag.current = null)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- локальный blob: для обрезки */}
-            <img
-              ref={imgRef}
-              src={src}
-              alt=""
-              draggable={false}
-              onLoad={(e) =>
-                setNatural({
-                  w: e.currentTarget.naturalWidth,
-                  h: e.currentTarget.naturalHeight,
-                })
-              }
-              onError={() => {
-                toast.error(
-                  "Этот формат фото не поддерживается — выберите JPEG или PNG",
-                );
-                onClose();
-              }}
-              className="pointer-events-none absolute max-w-none"
-              style={
-                natural
-                  ? {
-                      width: natural.w * scale,
-                      height: natural.h * scale,
-                      left: VIEW / 2 + crop.x - (natural.w * scale) / 2,
-                      top: VIEW / 2 + crop.y - (natural.h * scale) / 2,
-                    }
-                  : { opacity: 0 }
-              }
-            />
-          </div>
-          <label className="flex w-full items-center gap-3 text-sm text-blk-muted">
-            Масштаб
-            <input
-              type="range"
-              min={1}
-              max={3}
-              step={0.01}
-              value={crop.zoom}
-              onChange={(e) =>
-                setCrop(clamp({ ...crop, zoom: Number(e.target.value) }))
-              }
-              className="flex-1 accent-blk-accent"
-            />
-          </label>
-          <p className="text-sm text-blk-muted">
-            Перетащите фото, чтобы выбрать, что попадёт в круг
-          </p>
-        </div>
-        <ModalActions
-          submitLabel="Сохранить"
-          onCancel={onClose}
-          pending={saving}
-        />
-      </form>
-    </Modal>
-  );
-}
 
 /** Редактирование профиля: фото и ник. ФИО — официальное, не меняется. */
 export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
@@ -202,16 +32,8 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
     nickname !== null && value.trim() !== (profile?.nickname ?? "");
 
   function pick(f: File | undefined) {
-    if (!f) return;
-    if (!f.type.startsWith("image/")) {
-      toast.error("Выберите фото (JPEG, PNG)");
-      return;
-    }
-    if (f.size > MAX_FILE_MB * 1024 * 1024) {
-      toast.error(`Фото больше ${MAX_FILE_MB} МБ`);
-      return;
-    }
-    setFile(f);
+    const ok = checkAvatarFile(f);
+    if (ok) setFile(ok);
   }
 
   async function uploadCropped(image: Blob) {

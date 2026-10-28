@@ -2700,6 +2700,67 @@ async function main() {
     );
   }
 
+  // 14а. Фото преподавателя (миграция 20261109120000_teacher_avatar)
+  {
+    const fails = async (uid: string, sql: string) => {
+      try {
+        await asUser(uid, sql);
+        return "";
+      } catch (e) {
+        return String((e as Error).message);
+      }
+    };
+    const own = `${teacherUid}/aaaaaaaa-2222-4333-8444-555555555555.jpg`;
+    const inStudentFolder = `${studentUid}/aaaaaaaa-2222-4333-8444-555555555555.jpg`;
+    const uploadOwn = !(await denied(
+      teacherUid,
+      `insert into storage.objects (bucket_id, name, owner) values ('avatars', '${own}', '${teacherUid}')`,
+    ));
+    const uploadStudent = await denied(
+      teacherUid,
+      `insert into storage.objects (bucket_id, name, owner) values ('avatars', '${inStudentFolder}', '${teacherUid}')`,
+    );
+    const badPath = await fails(
+      teacherUid,
+      `select public.set_my_teacher_avatar('${inStudentFolder}')`,
+    );
+    const byStudent = await fails(
+      studentUid,
+      `select public.set_my_teacher_avatar('${studentUid}/aaaaaaaa-2222-4333-8444-555555555555.jpg')`,
+    );
+    await asUser(teacherUid, `select public.set_my_teacher_avatar('${own}')`);
+    const seen = await asUser<{ avatar_path: string | null }>(
+      teacherUid,
+      "select avatar_path from public.teachers where profile_id = auth.uid()",
+    );
+    const others = await one<{ n: number }>(
+      `select count(*)::int as n from public.teachers
+        where avatar_path is not null and profile_id is distinct from '${teacherUid}'`,
+    );
+    const removed = await asUser<{ old: string }>(
+      teacherUid,
+      "select public.set_my_teacher_avatar(null) as old",
+    );
+    check(
+      "фото преподавателя: только в свою папку и свою запись, студент не может, остальные не затронуты, удаление возвращает старый путь",
+      uploadOwn &&
+        uploadStudent &&
+        /Недопустимый путь/.test(badPath) &&
+        /только преподаватель/.test(byStudent) &&
+        seen[0]?.avatar_path === own &&
+        others.n === 0 &&
+        removed[0].old === own,
+      JSON.stringify({
+        uploadOwn,
+        uploadStudent,
+        badPath,
+        byStudent,
+        seen,
+        others,
+      }),
+    );
+  }
+
   // Настройки учреждения: читают все, меняет админ; доли → пересчёт итогов
   // без «новых оценок»; время пар → slot_start/slot_end (QR)
   {

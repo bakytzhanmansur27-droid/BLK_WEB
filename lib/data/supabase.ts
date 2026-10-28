@@ -2050,6 +2050,46 @@ export function createSupabaseData(
       await refresh(["students"]);
     },
 
+    async uploadTeacherAvatar(image) {
+      const user = requireUser();
+      requireTeacher();
+      const path = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await client()
+        .storage.from("avatars")
+        .upload(path, image, { contentType: "image/jpeg" });
+      if (error) throw toDataError(error);
+      const old = await run<string | null>(
+        client().rpc("set_my_teacher_avatar", { p_path: path }),
+      ).catch(async (e) => {
+        await client().storage.from("avatars").remove([path]);
+        throw e;
+      });
+      if (old) void client().storage.from("avatars").remove([old]);
+      return path;
+    },
+
+    async removeTeacherAvatar() {
+      const old = await run<string | null>(
+        client().rpc("set_my_teacher_avatar", { p_path: null }),
+      );
+      if (old) void client().storage.from("avatars").remove([old]);
+    },
+
+    async getMyTeacherAvatar() {
+      const id = currentUser()?.id;
+      if (!id) return null;
+      // Отдельно от снимка кабинета: пока миграции нет, ошибка = «фото нет»
+      const { data, error } = await client()
+        .from("teachers")
+        .select("avatar_path")
+        .eq("profile_id", id)
+        .maybeSingle();
+      if (error) return null;
+      return (
+        (data as { avatar_path: string | null } | null)?.avatar_path ?? null
+      );
+    },
+
     getAvatarUrl,
 
     // ---------- Настройки учреждения (миграция institution_settings)

@@ -23,6 +23,7 @@ import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
 import { useNow } from "@/components/ui/use-now";
 import { useCurrentTeacher, type TodayLesson } from "@/components/teacher/data";
 import { useAttendanceJournal } from "@/components/teacher/use-attendance-journal";
+import { useTeacherPhoto } from "@/components/teacher/teacher-photo";
 import { MyProfileProvider } from "@/components/student-mobile/my-profile";
 import { useKeyboardOpen } from "@/components/student-mobile/use-keyboard-open";
 import { useOnline } from "@/components/student-mobile/use-online";
@@ -153,6 +154,7 @@ function MobileShell() {
   const now = useNow();
   const db = useDatabase();
   const { teacher, lastName, firstName } = useCurrentTeacher();
+  const { path: photo } = useTeacherPhoto();
   const keyboardOpen = useKeyboardOpen();
   const online = useOnline();
   const day = useTeacherDay(now);
@@ -269,7 +271,7 @@ function MobileShell() {
       >
         <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
           <div className="flex items-center gap-3">
-            <Avatar seed={teacher?.id ?? ""} name={name} />
+            <Avatar seed={teacher?.id ?? ""} name={name} photo={photo} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-base font-semibold">
                 {firstName ? `Здравствуйте, ${firstName}` : lastName}

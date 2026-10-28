@@ -28,10 +28,13 @@ function avatarGradient(seed: string) {
 }
 
 /** Ссылка на фото студента (seed — id студента); null — фото нет. */
-function useAvatarUrl(seed: string) {
+function useAvatarUrl(seed: string, photo?: string | null) {
   const db = useDatabase();
   const api = useDataApi();
-  const path = db.students.find((s) => s.id === seed)?.avatarPath ?? null;
+  const path =
+    photo !== undefined
+      ? photo
+      : (db.students.find((s) => s.id === seed)?.avatarPath ?? null);
   const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(
     null,
   );
@@ -61,12 +64,15 @@ export function Avatar({
   seed,
   name,
   size = "sm",
+  photo,
 }: {
   seed: string;
   name: string;
   size?: keyof typeof sizeClass;
+  /** Путь к фото, если он известен вызывающему (своё фото преподавателя); null — инициалы */
+  photo?: string | null;
 }) {
-  const url = useAvatarUrl(seed);
+  const url = useAvatarUrl(seed, photo);
   const [broken, setBroken] = useState<string | null>(null);
 
   if (url && broken !== url)

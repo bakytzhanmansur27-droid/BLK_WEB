@@ -2829,7 +2829,7 @@ declare
     'attendance_token', 'claim_attendance_token', 'close_attendance_session',
     'open_attendance_session', 'mark_attendance_qr', 'mark_attendance_code',
     'mark_inbox_read', 'file_institution', 'import_schedule', 'log_export',
-    'set_my_avatar', 'start_test', 'submit_test', 'test_attempt', 'test_review',
+    'set_my_avatar', 'set_my_teacher_avatar', 'start_test', 'submit_test', 'test_attempt', 'test_review',
     'student_group', 'teaches_group', 'teaches_subject',
     -- только разработчику (require_developer)
     'dev_ai_usage', 'dev_health', 'dev_institutions', 'dev_reply_ticket',
@@ -3137,6 +3137,33 @@ begin
       v = 'null' and v2 = 'null' and r = v_inst::text, concat_ws(' · ', v, v2, r));
     r := pg_temp.run(a1, format('select public.set_my_avatar(%L)', v_suid || '/' || gen_random_uuid() || '.jpg'));
     res := res || pg_temp.res('set_my_avatar: путь в папке чужого аккаунта — отказ', r like 'error:%Недопустимый путь%', r);
+    -- Фото преподавателя (миграция 20261109120000_teacher_avatar)
+    r := pg_temp.run(tea3, format('select public.set_my_teacher_avatar(%L)', v_suid || '/' || gen_random_uuid() || '.jpg'));
+    r2 := pg_temp.run(tea3, format('select public.set_my_teacher_avatar(%L)', v_tuid || '/' || gen_random_uuid() || '.jpg'));
+    res := res || pg_temp.res('set_my_teacher_avatar: путь в папке студента или другого преподавателя — отказ',
+      r like 'error:%Недопустимый путь%' and r2 like 'error:%Недопустимый путь%', r || ' · ' || r2);
+    r := pg_temp.run(a1, format('select public.set_my_teacher_avatar(%L)', u_a1 || '/' || gen_random_uuid() || '.jpg'));
+    r2 := pg_temp.run(tea3, format('select public.set_my_avatar(%L)', u_tea3 || '/' || gen_random_uuid() || '.jpg'));
+    res := res || pg_temp.res('фото профиля: студент не ставит фото преподавателя, преподаватель — фото студента',
+      r like 'error:%только преподаватель%' and r2 like 'error:%только студент%', r || ' · ' || r2);
+    r := pg_temp.run(tea3, format('insert into storage.objects (bucket_id, name) values (''avatars'', %L)',
+      v_suid || '/' || gen_random_uuid() || '.jpg'));
+    r2 := pg_temp.run(tea3, format('insert into storage.objects (bucket_id, name) values (''avatars'', %L)',
+      v_tuid || '/' || gen_random_uuid() || '.jpg'));
+    q := pg_temp.run(tea3, format('insert into storage.objects (bucket_id, name) values (''avatars'', %L)',
+      u_tea3 || '/' || gen_random_uuid() || '.jpg'));
+    res := res || pg_temp.res('Storage avatars: преподаватель не загружает в папку студента или другого преподавателя, в свою — может',
+      r like 'error:%' and r2 like 'error:%' and q = 'ok:1', concat_ws(' · ', r, r2, q));
+    perform pg_temp.login(tea3);
+    v := public.set_my_teacher_avatar(u_tea3 || '/' || gen_random_uuid() || '.jpg');
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) filter (where id = 'SEC-T1' and avatar_path like u_tea3 || '/%'),
+           count(*) filter (where id <> 'SEC-T1' and avatar_path is not null)
+      into n, n2 from public.teachers;
+    res := res || pg_temp.res('set_my_teacher_avatar: свой путь ставится, у остальных преподавателей фото не меняется',
+      v = '' or v is null, 'old=' || coalesce(v, 'null'));
+    res := res || pg_temp.res('set_my_teacher_avatar: изменена только своя запись', n = 1 and n2 = 0, n || ' · ' || n2);
     r := pg_temp.run(adm3, format('select public.import_schedule(%L::jsonb)',
       jsonb_build_object('delete', jsonb_build_array(v_lesson1.id))));
     select count(*) into n from public.lessons where id = v_lesson1.id;

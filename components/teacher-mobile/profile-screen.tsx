@@ -2,6 +2,7 @@
 
 import {
   BookCheck,
+  Camera,
   ChevronRight,
   ClipboardList,
   ExternalLink,
@@ -12,7 +13,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
+import { Modal } from "@/components/ui/modal";
+import {
+  TeacherPhotoEditor,
+  useTeacherPhoto,
+} from "@/components/teacher/teacher-photo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { useCurrentTeacher, useTeacherGroups } from "@/components/teacher/data";
@@ -30,11 +37,33 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
   const { id, teacher } = useCurrentTeacher();
   const groups = useTeacherGroups();
   const name = teacher?.name ?? "Преподаватель";
+  const { path: photo } = useTeacherPhoto();
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
+      {photoOpen && (
+        <Modal title="Фото профиля" onClose={() => setPhotoOpen(false)}>
+          <div className="px-6 py-5">
+            <TeacherPhotoEditor id={id} name={name} />
+            <p className="mt-4 text-center text-sm text-blk-muted">
+              Остальные данные профиля меняет администратор
+            </p>
+          </div>
+        </Modal>
+      )}
       <section className="flex items-center gap-4 rounded-2xl bg-blk-card p-4">
-        <Avatar seed={id} name={name} size="lg" />
+        <button
+          type="button"
+          onClick={() => setPhotoOpen(true)}
+          aria-label="Изменить фото профиля"
+          className="relative shrink-0 rounded-full"
+        >
+          <Avatar seed={id} name={name} size="lg" photo={photo} />
+          <span className="absolute -right-0.5 -bottom-0.5 grid size-7 place-items-center rounded-full border border-blk-border bg-blk-card text-blk-accent">
+            <Camera className="size-3.5" />
+          </span>
+        </button>
         <div className="min-w-0 flex-1">
           <div className="text-base leading-snug font-semibold">{name}</div>
           {teacher && (

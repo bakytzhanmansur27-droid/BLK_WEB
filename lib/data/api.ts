@@ -365,6 +365,14 @@ export type DataApi = {
   /** Фото уже обрезано и сжато (JPEG AVATAR_SIZE²). */
   uploadAvatar: (image: Blob) => Promise<void>;
   removeAvatar: () => Promise<void>;
+  /**
+   * Фото преподавателя (миграция 20261109120000_teacher_avatar): только своё,
+   * та же обрезка и ограничения, что у студента. Возвращает новый путь.
+   */
+  uploadTeacherAvatar: (image: Blob) => Promise<string>;
+  removeTeacherAvatar: () => Promise<void>;
+  /** Путь к своему фото; нет фото (или колонки в базе ещё нет) — null. */
+  getMyTeacherAvatar: () => Promise<string | null>;
   /** Ссылка на фото по avatarPath (временная, с кешем). */
   getAvatarUrl: (path: string) => Promise<string>;
   changePassword: (current: string, next: string) => Promise<void>;
@@ -638,6 +646,9 @@ export function assertUniqueEmail(
   )
     throw new DataError("Такой email уже используется");
 }
+
+/** Демо: фото преподавателя (data: URL). */
+const TEACHER_AVATAR_KEY = "blk:teacher-avatar";
 
 // ─── Проверки справочников (общие для localStorage и Supabase) ─────────────
 
@@ -2215,6 +2226,41 @@ export function createDataApi(store: DataStore): DataApi {
 
     async getAvatarUrl(path) {
       return path;
+    },
+
+    // Демо: фото преподавателя — data: URL в localStorage (blk:teacher-avatar)
+    async uploadTeacherAvatar(image) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () =>
+          reject(new DataError("Не удалось прочитать фото"));
+        reader.readAsDataURL(image);
+      });
+      try {
+        localStorage.setItem(TEACHER_AVATAR_KEY, dataUrl);
+      } catch {
+        throw new DataError(
+          "Не удалось сохранить — хранилище браузера недоступно",
+        );
+      }
+      return dataUrl;
+    },
+
+    async removeTeacherAvatar() {
+      try {
+        localStorage.removeItem(TEACHER_AVATAR_KEY);
+      } catch {
+        // нечего удалять
+      }
+    },
+
+    async getMyTeacherAvatar() {
+      try {
+        return localStorage.getItem(TEACHER_AVATAR_KEY);
+      } catch {
+        return null;
+      }
     },
 
     async updateInstitution(input) {

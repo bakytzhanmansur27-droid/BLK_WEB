@@ -7,8 +7,6 @@ const flags = {
   deanery: false,
   /** QR в Student ID, «Действителен до …» и подсказки про турникет */
   studentIdQr: false,
-  /** «Профиль» в меню преподавателя (раздела пока нет) */
-  teacherProfileMenu: false,
   /** /settings → «Профиль»: ФИО, email и роль (в базу не сохраняются) */
   adminProfileFields: false,
   /** /settings → вкладка «Уведомления» (переключатели ни на что не влияют) */
