@@ -152,6 +152,7 @@ import type {
   TeacherInput,
   Test,
   TestInput,
+  TestKind,
   TestResult,
   TestReviewQuestion,
   SupportTicket,
@@ -500,6 +501,11 @@ export type DataApi = {
    * и ключи). Опубликованный тест так не изменить. В Supabase — save_test_draft().
    */
   saveTestDraft: (id: string | null, input: TestInput) => Promise<Test>;
+  /**
+   * Тип своего теста (и опубликованного): РК1 / РК2 / экзамен / сессия —
+   * подсказка в ведомости. В базе менять тип может только автор.
+   */
+  setTestKind: (id: string, kind: TestKind) => Promise<void>;
   /** Черновик → активный тест (время запуска — сейчас). */
   publishTestDraft: (id: string) => Promise<void>;
   deleteTestDraft: (id: string) => Promise<void>;
@@ -1213,6 +1219,7 @@ export function createDataApi(store: DataStore): DataApi {
       teacherId: CURRENT_TEACHER_ID,
       timeLimit: input.timeLimit,
       status,
+      kind: input.kind,
       startedAt,
     };
     const questions = input.questions.map((q, i) => ({
@@ -3021,6 +3028,16 @@ export function createDataApi(store: DataStore): DataApi {
       if (existing.status !== "Черновик")
         throw new DataError("Тест уже опубликован — изменить его нельзя");
       return writeTest(id, input, "Черновик", existing.startedAt);
+    },
+    async setTestKind(id, kind) {
+      const test = db().tests.find(
+        (t) => t.id === id && t.teacherId === CURRENT_TEACHER_ID,
+      );
+      if (!test) throw new DataError("Тип теста меняет только автор");
+      update((d) => ({
+        ...d,
+        tests: d.tests.map((t) => (t.id === id ? { ...t, kind } : t)),
+      }));
     },
     async publishTestDraft(id) {
       const test = db().tests.find((t) => t.id === id);

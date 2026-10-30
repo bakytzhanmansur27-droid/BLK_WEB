@@ -48,6 +48,7 @@ function fixture() {
     teacherId: teacher.id,
     timeLimit: 20,
     status,
+    kind: "Обычный",
     startedAt: "2026-10-01T04:00:00.000Z",
   });
   const result = (

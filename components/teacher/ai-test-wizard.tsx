@@ -57,7 +57,10 @@ import {
   formatSize,
   subjectName,
   teacherSubjectsByGroup,
+  TEST_KIND_HINT,
+  TEST_KINDS,
   type Test,
+  type TestKind,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useTeacherId } from "./data";
@@ -320,6 +323,7 @@ export function AiTestWizard({
   const [notice, setNotice] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [timeLimit, setTimeLimit] = useState("15");
+  const [kind, setKind] = useState<TestKind>("Обычный");
   const [checked, setChecked] = useState(false);
   const [pending, submit] = usePendingSubmit();
   const generateRun = useRef(0);
@@ -564,6 +568,7 @@ export function AiTestWizard({
           subjectId: pair.subjectId,
           group: pair.group,
           timeLimit: time,
+          kind,
           questions: questions.map((q) => ({
             text: q.text.trim(),
             options: q.options.map((o) => o.trim()),
@@ -882,13 +887,25 @@ export function AiTestWizard({
 
       {step === "preview" && (
         <>
-          <div className="grid gap-4 px-6 pt-5 sm:grid-cols-[1fr_8rem]">
+          <div className="grid gap-4 px-6 pt-5 sm:grid-cols-[1fr_9rem_8rem]">
             <Field label="Название теста" error={titleError}>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className={fieldClass}
               />
+            </Field>
+            <Field label="Тип теста">
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value as TestKind)}
+                title={TEST_KIND_HINT}
+                className={fieldClass}
+              >
+                {TEST_KINDS.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
             </Field>
             <Field label="Лимит, мин" error={timeError}>
               <input
@@ -901,6 +918,11 @@ export function AiTestWizard({
               />
             </Field>
           </div>
+          {kind !== "Обычный" && (
+            <p className="mx-6 mt-1.5 text-xs text-blk-muted">
+              {TEST_KIND_HINT}
+            </p>
+          )}
 
           {notice && (
             <p className="mx-6 mt-4 rounded-xl border border-amber-300/25 bg-amber-300/5 px-3.5 py-2.5 text-xs text-amber-200/90">

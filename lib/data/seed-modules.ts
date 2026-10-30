@@ -432,6 +432,8 @@ type QuestionBank = [text: string, options: string[], correct: number][];
 
 const testRows: {
   title: string;
+  /** По умолчанию — «Обычный» */
+  kind?: Test["kind"];
   subjectId: string;
   group: string;
   teacherId: string;
@@ -536,6 +538,7 @@ const testRows: {
   },
   {
     title: "Рубежный контроль №1: сортировки",
+    kind: "РК1",
     subjectId: "algo",
     group: "CS-2401",
     teacherId: "T-001",
@@ -660,6 +663,7 @@ export function buildDemoTests(activeRoster: (group: string) => string[]) {
       teacherId: row.teacherId,
       timeLimit: row.timeLimit,
       status: row.status,
+      kind: row.kind ?? "Обычный",
       startedAt: row.startedAt,
     });
     row.questions.forEach(([text, options, correct], position) => {

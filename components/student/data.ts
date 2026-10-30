@@ -27,6 +27,7 @@ import {
   type DeanRequest as DeanRequestRecord,
   type Module,
   type ModuleVideo,
+  type TestKind,
   type TestResult,
   type Term,
 } from "@/lib/data";
@@ -358,6 +359,7 @@ export type TestQuestion = { id: string; text: string; options: string[] };
 export type ActiveTest = {
   id: string;
   title: string;
+  kind: TestKind;
   subject: string;
   /** «Бекова А. М.» */
   teacher: string;
@@ -408,6 +410,7 @@ export function activeTest(
   return {
     id: test.id,
     title: test.title,
+    kind: test.kind,
     subject: subjectName(db, test.subjectId),
     teacher: teacher ? shortName(teacher.name) : "",
     minutes: test.timeLimit,
@@ -427,6 +430,8 @@ export type PassedTest = {
   testId: string;
   /** Тест прежней группы — `OTHER_GROUP_TEST` */
   title: string;
+  /** У теста прежней группы — «Обычный» */
+  kind: TestKind;
   /** null — тест прежней группы, без дисциплины */
   subjectId: string | null;
   /** Название дисциплины; у прежней группы — "" */
@@ -481,6 +486,7 @@ function toPassedTest(
   return {
     testId: r.testId,
     title: test?.title ?? OTHER_GROUP_TEST,
+    kind: test?.kind ?? "Обычный",
     subjectId: test?.subjectId ?? null,
     subject: test ? subjectName(db, test.subjectId) : "",
     teacher: teacher ? shortName(teacher.name) : "",

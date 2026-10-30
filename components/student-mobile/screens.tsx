@@ -1,5 +1,6 @@
 "use client";
 
+import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import {
   ArrowRight,
   CalendarClock,
@@ -213,8 +214,11 @@ export function HomeScreen({
                   : "Активный тест"}{" "}
               · {session.test.subject}
             </div>
-            <div className="truncate text-sm font-semibold">
-              {session.test.title}
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-semibold">
+                {session.test.title}
+              </span>
+              <TestKindBadge kind={session.test.kind} className="text-sm" />
             </div>
             {session.status === "finished" && (
               <div className="truncate text-sm text-blk-muted">

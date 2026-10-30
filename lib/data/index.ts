@@ -26,6 +26,7 @@ export * from "./specialties";
 export * from "./modules";
 export * from "./study-plan";
 export * from "./transcript";
+export * from "./test-kinds";
 export {
   ASSIGNMENT_DESCRIPTION_MAX,
   ASSIGNMENT_TITLE_MAX,

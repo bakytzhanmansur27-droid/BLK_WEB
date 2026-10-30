@@ -8,6 +8,7 @@ import {
   byNewest,
   DataError,
   type TestInput,
+  type TestKind,
   type TestStatus,
 } from "@/lib/data";
 
@@ -26,6 +27,7 @@ export type TestSummary = {
   submitted: number;
   total: number;
   status: TestStatus;
+  kind: TestKind;
   date: string;
 };
 
@@ -42,6 +44,7 @@ export type TestDraft = {
   subject: string;
   group: string;
   timeLimit: string;
+  kind: TestKind;
   questions: QuestionDraft[];
 };
 
@@ -105,6 +108,7 @@ export function draftFromTest(db: Database, testId: string): TestDraft | null {
     subject: subjectName(db, test.subjectId),
     group: test.group,
     timeLimit: String(test.timeLimit),
+    kind: test.kind,
     questions: db.testQuestions
       .filter((q) => q.testId === testId)
       .sort((a, b) => a.position - b.position)
@@ -134,6 +138,7 @@ export function testInputOf(db: Database, draft: TestDraft): TestInput {
     subjectId,
     group: draft.group,
     timeLimit: Number(draft.timeLimit),
+    kind: draft.kind,
     questions: draft.questions.map((q) => ({
       text: q.text.trim(),
       options: q.options.map((o) => o.text.trim()),
@@ -173,6 +178,7 @@ export function testSummaries(
           : null,
         submitted: results.length,
         total: groupRoster(db, t.group).length,
+        kind: t.kind,
         status: t.status,
         date: testDate(t.startedAt, now),
       };

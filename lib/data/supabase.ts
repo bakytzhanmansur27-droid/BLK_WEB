@@ -90,6 +90,7 @@ import {
   specialtyToDb,
   CONTROL_FORM_TO_DB,
   FUNDING_TO_DB,
+  TEST_KIND_TO_DB,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
   type AssignmentRow,
@@ -109,6 +110,7 @@ import type {
   CurriculumInput,
   Database,
   Funding,
+  TestKind,
   GroupInput,
   Lesson,
   LessonInput,
@@ -338,6 +340,7 @@ const TABLES: Record<
   },
   tests: {
     table: "tests",
+    newColumns: ["kind"],
     order: [
       ["created_at", false],
       ["id", true],
@@ -1119,6 +1122,18 @@ export function createSupabaseData(
         "23505": "Студент с таким ИИН уже есть",
       });
     else await run(table.delete().eq("student_id", id));
+  }
+
+  /** Тип теста — колонка tests.kind (RLS «teacher: own», триггер — только автор). */
+  async function writeTestKind(id: string, kind: TestKind) {
+    const updated = await run(
+      client()
+        .from("tests")
+        .update({ kind: TEST_KIND_TO_DB[kind] })
+        .eq("id", id)
+        .select("id"),
+    );
+    if (!updated?.length) throw new DataError("Тип теста меняет только автор");
   }
 
   /** Основа обучения — в student_funding: не указана — строку удалить. */
@@ -2942,6 +2957,10 @@ export function createSupabaseData(
         }),
         { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
       );
+      // Тип — отдельной записью: publish_test его не принимает, а «Обычный»
+      // (по умолчанию в базе) не пишем вовсе — так тест публикуется и до
+      // миграции 20261110120200_test_kind
+      if (input.kind !== "Обычный") await writeTestKind(id, input.kind);
       await refresh(["tests", "testQuestions", "testKeys"]);
       const test = db().tests.find((t) => t.id === id);
       if (!test) throw new DataError(NOT_FOUND);
@@ -2960,10 +2979,19 @@ export function createSupabaseData(
         }),
         { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
       );
+      const before = id
+        ? (db().tests.find((t) => t.id === id)?.kind ?? "Обычный")
+        : "Обычный";
+      if (input.kind !== before) await writeTestKind(testId, input.kind);
       await refresh(["tests", "testQuestions", "testKeys"]);
       const test = db().tests.find((t) => t.id === testId);
       if (!test) throw new DataError(NOT_FOUND);
       return test;
+    },
+
+    async setTestKind(id, kind) {
+      await writeTestKind(id, kind);
+      await refresh(["tests"]);
     },
 
     async publishTestDraft(id) {

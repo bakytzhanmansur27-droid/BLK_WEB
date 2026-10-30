@@ -16,7 +16,13 @@ import {
 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import type { Test } from "@/lib/data";
+import {
+  TEST_KIND_HINT,
+  TEST_KINDS,
+  type Test,
+  type TestKind,
+} from "@/lib/data";
+import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import {
   primaryButtonClass,
@@ -66,12 +72,13 @@ function DraftCard({
 }) {
   return (
     <li className="flex flex-col rounded-xl border border-dashed border-[#3a3a42] bg-[#17171b] p-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-blk-border bg-[#1f1f24] px-2 py-0.5 text-[11px] font-medium text-[#c9c9cf]">
           <FilePen className="size-3" />
           Черновик
         </span>
-        <span className="text-[11px] text-blk-muted">{test.date}</span>
+        <TestKindBadge kind={test.kind} />
+        <span className="ml-auto text-[11px] text-blk-muted">{test.date}</span>
       </div>
 
       <h3 className="mt-3 line-clamp-2 text-sm leading-snug font-medium">
@@ -136,10 +143,13 @@ function TestCard({
   test,
   onFinish,
   onExport,
+  onKind,
 }: {
   test: TestSummary;
   onFinish: () => void;
   onExport: () => void;
+  /** Сменить тип (РК1 / РК2 / экзамен / сессия — подсказка в ведомости) */
+  onKind: (kind: TestKind) => void;
 }) {
   const active = test.status === "Активен";
   const color = test.avgScore === null ? null : scoreColor(test.avgScore);
@@ -150,7 +160,7 @@ function TestCard({
         active ? "border-blk-accent/30" : "border-blk-border"
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
             active
@@ -165,7 +175,8 @@ function TestCard({
           )}
           {test.status}
         </span>
-        <span className="text-[11px] text-blk-muted">{test.date}</span>
+        <TestKindBadge kind={test.kind} />
+        <span className="ml-auto text-[11px] text-blk-muted">{test.date}</span>
       </div>
 
       <h3 className="mt-3 line-clamp-2 text-sm leading-snug font-medium">
@@ -189,6 +200,23 @@ function TestCard({
           {test.timeLimit} мин
         </span>
       </div>
+
+      <label
+        className="mt-3 flex items-center gap-2 text-xs text-blk-muted"
+        title={TEST_KIND_HINT}
+      >
+        Тип
+        <select
+          aria-label={`Тип теста «${test.title}»`}
+          value={test.kind}
+          onChange={(e) => onKind(e.target.value as TestKind)}
+          className="rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs text-[#e4e4e9] outline-none focus:border-blk-accent/60"
+        >
+          {TEST_KINDS.map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
 
       <div className="mt-auto pt-4">
         <div className="flex items-end justify-between">
@@ -356,6 +384,21 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
     });
   }
 
+  async function changeKind(test: TestSummary, kind: TestKind) {
+    try {
+      await api.setTestKind(test.id, kind);
+    } catch (e) {
+      toastDataError(e, "Тип теста не изменён");
+      return;
+    }
+    toast.success(`Тип теста: ${kind}`, {
+      description:
+        kind === "Обычный"
+          ? test.title
+          : `${test.title} — результат появится в ведомости подсказкой`,
+    });
+  }
+
   function exportResults(test: TestSummary) {
     const report = testReport(db, test.id);
     if (!report) return;
@@ -428,6 +471,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
                 test={t}
                 onFinish={() => finishTest(t)}
                 onExport={() => exportResults(t)}
+                onKind={(kind) => changeKind(t, kind)}
               />
             ),
           )}

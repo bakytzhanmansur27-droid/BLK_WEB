@@ -431,6 +431,7 @@ describe("свой порядок теста (shuffled)", () => {
   const test: ActiveTest = {
     id: "t",
     title: "Тест",
+    kind: "Обычный",
     subject: "Физика",
     teacher: "Бекова А. М.",
     minutes: 10,
@@ -818,6 +819,7 @@ describe("XSS: пользовательский текст — только те
       total: 5,
       timedOut: false,
       finished: false,
+      kind: "РК1" as const,
     };
     const html = renderToStaticMarkup(
       createElement(PassedTests, {

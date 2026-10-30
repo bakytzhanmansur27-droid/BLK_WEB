@@ -1,5 +1,6 @@
 "use client";
 
+import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import {
   ArrowRight,
   CalendarClock,
@@ -65,6 +66,11 @@ function TestBanner({
           <h2 className="mt-4 text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">
             {test.title}
           </h2>
+          {test.kind !== "Обычный" && (
+            <div className="mt-2">
+              <TestKindBadge kind={test.kind} className="text-xs" />
+            </div>
+          )}
           <p className="mt-2 text-sm text-[#c9c9cf]">
             {test.questions.length} вопросов · {test.teacher}
           </p>

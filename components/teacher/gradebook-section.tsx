@@ -9,6 +9,7 @@ import {
   addDays,
   averageScore,
   checkpointScore,
+  testKindScore,
   editableTerms,
   finalFormulaLabel,
   formatShortDate,
@@ -75,7 +76,9 @@ const graceLastDay = () =>
  * за прошлый (экзамены сессии). Под каждой клеткой — средний балл за
  * занятия, задания и тесты за период этой колонки и «Подставить»: поле
  * заполняется, решение и сохранение — за преподавателем. У РК1 / РК2 —
- * ещё балл за задания модулей с этой контрольной точкой (checkpointScore).
+ * ещё балл за задания модулей с этой контрольной точкой (checkpointScore);
+ * у каждой колонки — результат тестов с типом этой колонки (testKindScore:
+ * РК1, РК2, экзамен и сессия → «Экзамен»).
  */
 export function GradebookSection() {
   const db = useDatabase();
@@ -243,8 +246,9 @@ export function GradebookSection() {
         Под клеткой — средний балл студента за занятия, задания и тесты за
         период колонки (РК1: {periodText(term).rk1}; РК2: {periodText(term).rk2}
         ; экзамен: {periodText(term).exam}); у РК1 и РК2 — ещё балл за задания
-        модулей с этой контрольной точкой. «Подставить» только заполняет поле —
-        оценку решаете и сохраняете вы. {finalFormulaLabel()}.
+        модулей с этой контрольной точкой; у каждой колонки — результат тестов с
+        типом РК1, РК2, «Экзамен» или «Сессия». «Подставить» только заполняет
+        поле — оценку решаете и сохраняете вы. {finalFormulaLabel()}.
         {terms.length > 1 &&
           ` Прошлый семестр открыт для правок по ${formatShortDate(graceLastDay())} включительно — дальше через администратора.`}
       </p>
@@ -298,6 +302,14 @@ export function GradebookSection() {
                             now,
                           )
                         : null;
+                    const quiz = testKindScore(
+                      db,
+                      s.id,
+                      group,
+                      subjectId,
+                      p,
+                      term,
+                    );
                     const value = r[p];
                     const bad = !isValid(value);
                     return (
@@ -321,6 +333,32 @@ export function GradebookSection() {
                               : "border-blk-border"
                           }`}
                         />
+                        {quiz && (
+                          <div
+                            className="mt-1 text-[10px] leading-tight text-[#c9c9cf]"
+                            title={`Результат теста с типом ${GRADE_PART_LABEL[p]}: ${quiz.tests
+                              .map((t) => `«${t.title}» — ${t.score}`)
+                              .join(
+                                ", ",
+                              )}${quiz.tests.length > 1 ? " (среднее)" : ""}`}
+                          >
+                            {quiz.tests.length > 1
+                              ? `тесты (${quiz.tests.length}): ${quiz.score}`
+                              : `тест: ${quiz.score}`}
+                            {String(quiz.score) !== value && (
+                              <button
+                                type="button"
+                                aria-label={`Подставить результат теста ${GRADE_PART_LABEL[p]}: ${s.name}`}
+                                onClick={() =>
+                                  setCell(s.id, p, String(quiz.score))
+                                }
+                                className="block w-full text-blk-accent hover:underline"
+                              >
+                                Подставить
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {tasks && (
                           <div
                             className="mt-1 text-[10px] leading-tight text-[#c9c9cf]"

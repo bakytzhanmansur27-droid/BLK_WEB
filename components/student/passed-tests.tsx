@@ -1,5 +1,6 @@
 "use client";
 
+import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import {
   ArrowLeft,
   ChevronRight,
@@ -50,7 +51,12 @@ export function TestResults({
         </button>
       </div>
       <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-6 py-5">
-        {caption && <div className="text-sm text-blk-accent">{caption}</div>}
+        <div className="flex flex-wrap items-center gap-2">
+          {caption && (
+            <span className="text-sm text-blk-accent">{caption}</span>
+          )}
+          <TestKindBadge kind={r.kind} />
+        </div>
         <h2 className="mt-1 text-xl leading-snug font-semibold">{r.title}</h2>
         <div className="mt-4 flex items-end justify-between gap-3">
           <div>
@@ -178,6 +184,7 @@ function PassedTestRow({
             {test.title}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-blk-muted">
+            <TestKindBadge kind={test.kind} />
             <span>{test.date}</span>
             <span>
               верно {test.correct} из {test.total}

@@ -431,6 +431,19 @@ export type ReviewInput =
 /** «Черновик» видит только автор; студенту — с публикации. */
 export type TestStatus = "Черновик" | "Активен" | "Завершен";
 
+/**
+ * Тип теста: результат РК1 / РК2 / экзамена / сессии — подсказка с
+ * «Подставить» в соответствующей колонке ведомости (сессия — в «Экзамен»).
+ */
+export const TEST_KINDS = [
+  "Обычный",
+  "РК1",
+  "РК2",
+  "Экзамен",
+  "Сессия",
+] as const;
+export type TestKind = (typeof TEST_KINDS)[number];
+
 export type Test = {
   id: string;
   title: string;
@@ -439,6 +452,8 @@ export type Test = {
   teacherId: string;
   timeLimit: number;
   status: TestStatus;
+  /** Тип; меняет только автор */
+  kind: TestKind;
   /** Когда запущена сессия (ISO); у черновика — когда создан */
   startedAt: string;
 };
@@ -486,6 +501,7 @@ export type TestInput = {
   subjectId: string;
   group: string;
   timeLimit: number;
+  kind: TestKind;
   questions: { text: string; options: string[]; correct: number[] }[];
 };
 

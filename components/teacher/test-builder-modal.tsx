@@ -19,7 +19,12 @@ import {
   secondaryButtonClass,
   usePendingSubmit,
 } from "@/components/ui/modal";
-import { teacherSubjectsByGroup } from "@/lib/data";
+import {
+  TEST_KIND_HINT,
+  TEST_KINDS,
+  teacherSubjectsByGroup,
+  type TestKind,
+} from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { useTeacherGroups, useTeacherId } from "./data";
 import {
@@ -70,6 +75,7 @@ export function TestBuilderModal({
         subject: subjects[0]?.name ?? "",
         group: defaultGroup,
         timeLimit: "20",
+        kind: "Обычный",
         questions: [newQuestion()],
       },
   );
@@ -211,6 +217,22 @@ export function TestBuilderModal({
                 className={fieldClass}
               />
             </Field>
+          </div>
+          <div className="col-span-2">
+            <Field label="Тип теста">
+              <select
+                value={draft.kind}
+                onChange={(e) =>
+                  commit({ ...draft, kind: e.target.value as TestKind })
+                }
+                className={fieldClass}
+              >
+                {TEST_KINDS.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </Field>
+            <p className="mt-1.5 text-xs text-blk-muted">{TEST_KIND_HINT}</p>
           </div>
         </div>
 

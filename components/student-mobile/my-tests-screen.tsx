@@ -1,5 +1,6 @@
 "use client";
 
+import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import { ChevronRight, Clock, ListChecks, Lock } from "lucide-react";
 import { selectClass } from "@/components/ui/modal";
 import {
@@ -93,6 +94,7 @@ export function MyTestsScreen({
                       {t.title}
                     </span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-blk-muted">
+                      <TestKindBadge kind={t.kind} className="text-sm" />
                       <span>{t.date}</span>
                       <span>
                         верно {t.correct} из {t.total}

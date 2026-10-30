@@ -15,6 +15,11 @@ import {
   parseFunding,
   studentImportPlan,
   studentStudyPlan,
+  TEST_KIND_PART,
+  testInTerm,
+  testKindScore,
+  type Test,
+  type TestResult,
   type CurriculumItem,
   type Student,
   type ImportContext,
@@ -300,5 +305,107 @@ describe("транскрипт PDF: данные — только текстом
       "30.10.2026",
     ])
       assert.ok(html.includes(s), s);
+  });
+});
+
+describe("тип теста → подсказка в ведомости", () => {
+  const test = (
+    id: string,
+    kind: Test["kind"],
+    startedAt = "2026-10-01T04:00:00.000Z",
+    extra: Partial<Test> = {},
+  ): Test => ({
+    id,
+    title: `Тест ${id}`,
+    subjectId: "algo",
+    group: "CS-2401",
+    teacherId: "T-001",
+    timeLimit: 20,
+    status: "Завершен",
+    kind,
+    startedAt,
+    ...extra,
+  });
+  const result = (testId: string, score: number, studentId = "ST-1") =>
+    ({
+      id: `${testId}:${studentId}`,
+      testId,
+      studentId,
+      answers: {},
+      correct: 0,
+      total: 1,
+      score,
+      timedOut: false,
+      submittedAt: "2026-10-01T05:00:00.000Z",
+    }) satisfies TestResult;
+  const term = { year: 2026, semester: 1 };
+
+  it("сессия и экзамен — колонка «Экзамен», РК1 / РК2 — свои, обычный — нигде", () => {
+    assert.equal(TEST_KIND_PART["Сессия"], "exam");
+    assert.equal(TEST_KIND_PART["Экзамен"], "exam");
+    assert.equal(TEST_KIND_PART["РК1"], "rk1");
+    assert.equal(TEST_KIND_PART["РК2"], "rk2");
+    assert.equal(TEST_KIND_PART["Обычный"], null);
+  });
+
+  it("результат теста РК1 студента — в колонке РК1; нескольких — среднее", () => {
+    const db = {
+      tests: [test("a", "РК1"), test("b", "РК1"), test("c", "Обычный")],
+      testResults: [result("a", 80), result("b", 91), result("c", 10)],
+    };
+    const hint = testKindScore(db, "ST-1", "CS-2401", "algo", "rk1", term)!;
+    assert.equal(hint.score, 86);
+    assert.deepEqual(
+      hint.tests.map((t) => t.score),
+      [80, 91],
+    );
+    assert.equal(
+      testKindScore(db, "ST-1", "CS-2401", "algo", "rk2", term),
+      null,
+    );
+  });
+
+  it("экзамен и сессия вместе — в «Экзамен»", () => {
+    const db = {
+      tests: [test("e", "Экзамен"), test("s", "Сессия")],
+      testResults: [result("e", 70), result("s", 90)],
+    };
+    assert.equal(
+      testKindScore(db, "ST-1", "CS-2401", "algo", "exam", term)?.score,
+      80,
+    );
+  });
+
+  it("не считаются: чужой студент, другая группа / дисциплина, черновик, другой семестр", () => {
+    const db = {
+      tests: [
+        test("g", "РК1", undefined, { group: "SE-2402" }),
+        test("d", "РК1", undefined, { subjectId: "db" }),
+        test("x", "РК1", undefined, { status: "Черновик" }),
+        test("old", "РК1", "2025-10-01T04:00:00.000Z"),
+        test("mine", "РК1"),
+      ],
+      testResults: [
+        result("g", 100),
+        result("d", 100),
+        result("x", 100),
+        result("old", 100),
+        result("mine", 100, "ST-2"),
+      ],
+    };
+    assert.equal(
+      testKindScore(db, "ST-1", "CS-2401", "algo", "rk1", term),
+      null,
+    );
+  });
+
+  it("семестр без дат в настройках — по месяцам учебного года", () => {
+    const past = { year: 2024, semester: 2 };
+    assert.equal(testInTerm("2025-03-10T04:00:00.000Z", past), true);
+    assert.equal(testInTerm("2024-11-10T04:00:00.000Z", past), false);
+    assert.equal(
+      testInTerm("2024-11-10T04:00:00.000Z", { year: 2024, semester: 1 }),
+      true,
+    );
   });
 });

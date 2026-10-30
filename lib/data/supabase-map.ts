@@ -25,6 +25,7 @@ import type {
   ActivityEntry,
   Assignment,
   ControlForm,
+  TestKind,
   AttendanceMethod,
   AttendanceRecord,
   AttendanceStatus,
@@ -97,6 +98,15 @@ export const CONTROL_FORM_TO_DB = {
   "Курсовая работа": "coursework",
 } as const satisfies Record<ControlForm, string>;
 export const CONTROL_FORM_FROM_DB = invert(CONTROL_FORM_TO_DB);
+
+export const TEST_KIND_TO_DB = {
+  Обычный: "regular",
+  РК1: "rk1",
+  РК2: "rk2",
+  Экзамен: "exam",
+  Сессия: "session",
+} as const satisfies Record<TestKind, string>;
+export const TEST_KIND_FROM_DB = invert(TEST_KIND_TO_DB);
 
 export const TEACHER_STATUS_TO_DB = {
   Активен: "active",
@@ -383,6 +393,8 @@ export type TestRow = {
   teacher_id: string;
   time_limit_min: number;
   status: "draft" | "active" | "finished";
+  /** Нет в ответе старой cabinet_snapshot (миграция не применена) */
+  kind?: keyof typeof TEST_KIND_FROM_DB;
   started_at: string | null;
   created_at: string;
 };
@@ -597,7 +609,7 @@ export const COLUMNS = {
   submissions:
     "id, assignment_id, student_id, file_name, storage_path, size_bytes, answer, status, grade, feedback, submitted_at, reviewed_at",
   tests:
-    "id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at, created_at",
+    "id, title, subject_id, group_id, teacher_id, time_limit_min, status, kind, started_at, created_at",
   testQuestions: "id, test_id, position, text, options",
   testKeys: "question_id, correct_options",
   testResults:
@@ -872,6 +884,7 @@ export function mapTests(rows: TestRow[]): Test[] {
     teacherId: r.teacher_id,
     timeLimit: r.time_limit_min,
     status: TEST_STATUS_FROM_DB[r.status],
+    kind: (r.kind && TEST_KIND_FROM_DB[r.kind]) ?? "Обычный",
     startedAt: r.started_at ?? r.created_at,
   }));
 }

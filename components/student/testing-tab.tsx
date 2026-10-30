@@ -1,5 +1,6 @@
 "use client";
 
+import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import {
   ChevronLeft,
   ChevronRight,
@@ -39,8 +40,9 @@ function Intro({
       <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blk-accent/10 text-blk-accent">
         <ListChecks className="size-7" />
       </div>
-      <div className="mt-4 text-xs text-blk-muted">
+      <div className="mt-4 flex items-center gap-2 text-xs text-blk-muted">
         {test.subject} · {test.teacher}
+        <TestKindBadge kind={test.kind} />
       </div>
       <h2 className="mt-1 text-2xl font-semibold tracking-tight">
         {test.title}

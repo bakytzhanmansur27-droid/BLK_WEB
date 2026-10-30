@@ -93,6 +93,10 @@ insert into public.tests (id, title, subject_id, group_id, teacher_id, time_limi
   ('50000000-0000-4000-8000-000000000004'::uuid, 'Рубежный контроль №1: сортировки', 'algo', 'CS-2401', 'T-001', 40, 'active'::public.test_status, '2026-09-30T09:10:00+05:00'::timestamptz, '2026-09-30T09:10:00+05:00'::timestamptz, null),
   ('50000000-0000-4000-8000-000000000005'::uuid, 'Рубежный контроль: античная философия', 'philosophy', 'CS-2401', 'T-007', 20, 'active'::public.test_status, '2026-09-30T08:30:00+05:00'::timestamptz, '2026-09-30T08:30:00+05:00'::timestamptz, null);
 
+-- >>> кабинет студента 20261110
+update public.tests set kind = 'rk1' where id = '50000000-0000-4000-8000-000000000004'::uuid;
+-- <<< кабинет студента 20261110
+
 insert into public.test_questions (id, test_id, position, text, options) values
   ('60000000-0000-4000-8000-000000000001'::uuid, '50000000-0000-4000-8000-000000000001'::uuid, 1, 'Сколько байт занимает int32?', '["2","4","8","16"]'::jsonb),
   ('60000000-0000-4000-8000-000000000002'::uuid, '50000000-0000-4000-8000-000000000001'::uuid, 2, 'Что выведет 7 // 2 в Python?', '["3.5","3","4","Ошибка"]'::jsonb),

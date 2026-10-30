@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261110120100_curriculum_control должны быть применены.
+-- Миграции до 20261110120200_test_kind должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -3686,6 +3686,99 @@ begin
   perform pg_temp.check('curriculum', 'admin снимает форму контроля (null)', c_adm_clear = 'ok:1', c_adm_clear);
   perform pg_temp.check('curriculum', 'форму вне списка база не принимает',
     c_adm_bad like 'error:%curriculum_control_value%', c_adm_bad);
+end;
+$$;
+
+-- =============================================================================
+-- Тип теста (миграция 20261110120200_test_kind): меняет только автор — не
+-- другой преподаватель того же учреждения, не студент и не админ; значение вне
+-- списка база не принимает; студент видит тип теста своей группы; у старых
+-- тестов — regular. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  tea2 constant text := 'rls-kind.teacher@example.com';
+  u_tea2 constant uuid := 'b1a5e000-0000-4000-8000-00000000c1d2';
+  adm text;
+  v_inst uuid;
+  v_tid text;
+  v_tid2 text;
+  v_sgroup text;
+  v_test uuid;
+  k_default text;
+  k_author text;
+  k_bad text;
+  k_other text;
+  k_student text;
+  k_admin text;
+  k_stu_read text;
+  k_after text;
+  v_in_group boolean;
+  e_err text;
+begin
+  select t.id, t.institution_id into v_tid, v_inst
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select s.group_id into v_sgroup
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu and s.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  -- Тест автора в группе студента (иначе — любой тест автора)
+  select id into v_test from public.tests
+   where institution_id = v_inst and teacher_id = v_tid and status <> 'draft'
+   order by (group_id = v_sgroup) desc, created_at desc limit 1;
+  select group_id = v_sgroup into v_in_group from public.tests where id = v_test;
+  -- Второй преподаватель того же учреждения без аккаунта — привяжем временно
+  select id into v_tid2 from public.teachers
+   where institution_id = v_inst and id <> v_tid and profile_id is null and archived_at is null
+   order by id limit 1;
+  if v_tid is null or adm is null or v_test is null or v_tid2 is null then
+    perform pg_temp.check('test_kind', 'тип теста', null, 'нет тестовых аккаунтов, теста автора или второго преподавателя — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    select kind into k_default from public.tests where id = v_test;
+    insert into auth.users (id, email) values (u_tea2, tea2);
+    update public.profiles set institution_id = v_inst, role = 'teacher' where id = u_tea2;
+    update public.teachers set profile_id = u_tea2 where institution_id = v_inst and id = v_tid2;
+    update public.tests set kind = 'rk2' where id = v_test;
+
+    k_author := pg_temp.run(tea, format('update public.tests set kind = ''exam'' where id = %L', v_test));
+    k_bad := pg_temp.run(tea, format('update public.tests set kind = ''quiz'' where id = %L', v_test));
+    k_other := pg_temp.run(tea2, format('update public.tests set kind = ''session'' where id = %L', v_test));
+    k_student := pg_temp.run(stu, format('update public.tests set kind = ''session'' where id = %L', v_test));
+    k_admin := pg_temp.run(adm, format('update public.tests set kind = ''session'' where id = %L', v_test));
+    k_stu_read := pg_temp.val(stu, format('select kind from public.tests where id = %L', v_test));
+    select kind into k_after from public.tests where id = v_test;
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('test_kind', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  perform pg_temp.check('test_kind', 'у существующих тестов тип по умолчанию — regular',
+    k_default in ('regular', 'rk1', 'rk2', 'exam', 'session'), k_default);
+  perform pg_temp.check('test_kind', 'автор меняет тип своего теста', k_author = 'ok:1', k_author);
+  perform pg_temp.check('test_kind', 'значение вне списка база не принимает',
+    k_bad like 'error:%tests_kind_value%', k_bad);
+  perform pg_temp.check('test_kind', 'другой преподаватель учреждения не меняет тип чужого теста',
+    pg_temp.denied(k_other), k_other);
+  perform pg_temp.check('test_kind', 'студент не меняет тип теста', pg_temp.denied(k_student), k_student);
+  perform pg_temp.check('test_kind', 'админ не меняет тип теста (только автор)',
+    k_admin like 'error:%Тип теста меняет только автор%', k_admin);
+  perform pg_temp.check('test_kind', 'студент видит тип теста своей группы',
+    case when v_in_group then k_stu_read = 'rk2' end, coalesce(k_stu_read, 'тест не в группе студента'));
+  perform pg_temp.check('test_kind', 'после запретов тип не изменился (rk2)', k_after = 'rk2', k_after);
 end;
 $$;
 

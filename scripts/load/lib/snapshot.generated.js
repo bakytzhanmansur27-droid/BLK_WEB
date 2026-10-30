@@ -221,7 +221,7 @@ export const SNAPSHOT = [
   {
     "key": "tests",
     "table": "tests",
-    "select": "id,title,subject_id,group_id,teacher_id,time_limit_min,status,started_at,created_at",
+    "select": "id,title,subject_id,group_id,teacher_id,time_limit_min,status,kind,started_at,created_at",
     "order": "created_at.desc,id.asc",
     "limit": null,
     "own": null,

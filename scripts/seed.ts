@@ -29,6 +29,7 @@ import {
   DOCUMENT_TYPE_TO_DB,
   CONTROL_FORM_TO_DB,
   FUNDING_TO_DB,
+  TEST_KIND_TO_DB,
   LESSON_TYPE_TO_DB as LESSON_TYPE,
   MATERIAL_CATEGORY_TO_DB,
   MODULE_CHECKPOINT_TO_DB,
@@ -70,6 +71,17 @@ function lessonUuid(id: string) {
 
 // ─── SQL-литералы ──────────────────────────────────────────────────────────
 type Value = string | number | boolean | null | undefined | { raw: string };
+/** Тип теста (не «Обычный») — колонка новой миграции, блок student. */
+function testKindSql(db: Database) {
+  return db.tests
+    .filter((t) => t.kind !== "Обычный")
+    .map(
+      (t) =>
+        `update public.tests set kind = ${lit(TEST_KIND_TO_DB[t.kind])} where id = ${lit(t.id)}::uuid;`,
+    )
+    .join("\n");
+}
+
 /** Форма контроля плана — одним update (колонка новой миграции, блок student). */
 function curriculumControlSql(db: Database) {
   const rows = db.curriculum.flatMap((c) =>
@@ -769,6 +781,8 @@ function moduleSections(db: Database) {
             },
       ]),
     ),
+    // Тип теста (миграция 20261110120200_test_kind)
+    newSchemaBlock(testKindSql(db), "student"),
     insert(
       "test_questions",
       ["id", "test_id", "position", "text", "options"],
