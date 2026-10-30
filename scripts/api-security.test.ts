@@ -7,7 +7,7 @@
  *   npm test
  */
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import * as h from "./support/route-harness";
@@ -225,6 +225,8 @@ const ROUTES: RouteCase[] = [
     // Попытка подставить чужого студента, номер и хэш — сервер их не берёт
     body: { student_id: "ST-OTHER", number: "2000/000001", pdf_sha256: "0" },
   },
+  // Публичная проверка справки: без сессии, но не с чужого сайта
+  { path: "verify", method: "GET", allowed: null, denied: null },
 ];
 
 const route = (path: string, method = "POST") =>
@@ -759,7 +761,7 @@ describe("справки: предпросмотр шаблона", () => {
       },
     });
     assert.equal(r.status, 400, JSON.stringify(r.json));
-    assert.match(String(r.json.error), /неизвестные поля: {ИИН}/);
+    assert.ok(String(r.json.error).includes("неизвестные поля: {ИИН}"));
   });
 });
 
@@ -850,6 +852,105 @@ describe("справки: выдача студенту", () => {
     assert.equal(r.status, 403, JSON.stringify(r.json));
     assert.ok(!h.calls.some((c) => c.name === "certificates.insert"));
     untouched();
+  });
+});
+
+describe("справки: проверка подлинности (GET /api/verify, /verify/<код>)", () => {
+  const CODE = "7K3QXW9M2PZR4TB8HC6D";
+  const verify = async (code: string, ip = "203.0.113.7") => {
+    const { GET } = h.route<{ GET: Handler }>("verify");
+    return h.respond(
+      await GET(
+        h.request("GET", `/api/verify?code=${encodeURIComponent(code)}`, {
+          headers: { "x-forwarded-for": ip },
+        }),
+      ),
+    );
+  };
+
+  it("найдена: только учреждение, номер, дата, ФИО с маской, статус — даже если база отдаст больше", async () => {
+    h.rpc("verify_certificate", () => ({
+      data: {
+        status: "valid",
+        institution: "Колледж",
+        number: "2026/000007",
+        issued_at: "2026-10-30",
+        name: "Бақытжан М. Е.",
+        student_id: "ST-1",
+        full_name: "Мансур Бақытжан Ерланович",
+      },
+      error: null,
+    }));
+    const r = await verify(CODE.toLowerCase().replace(/(.{4})/g, "$1-"));
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json, {
+      status: "valid",
+      institution: "Колледж",
+      number: "2026/000007",
+      issuedAt: "2026-10-30",
+      name: "Бақытжан М. Е.",
+    });
+    const call = h.calls.find((c) => c.name === "verify_certificate")!;
+    assert.equal(call.client, "admin");
+    const args = call.args as { p_code: string; p_key: string };
+    assert.equal(args.p_code, CODE);
+    // Ключ лимита — HMAC, сырого IP в базе нет
+    assert.match(args.p_key, /^[0-9a-f]{64}$/);
+    assert.ok(!args.p_key.includes("203.0.113.7"));
+  });
+
+  it("аннулирована — статус revoked", async () => {
+    h.rpc("verify_certificate", () => ({
+      data: {
+        status: "revoked",
+        institution: "Колледж",
+        number: "2026/000007",
+        issued_at: "2026-10-30",
+        name: "Бақытжан М. Е.",
+      },
+      error: null,
+    }));
+    const r = await verify(CODE);
+    assert.equal(r.status, 200);
+    assert.equal(r.json.status, "revoked");
+  });
+
+  it("неизвестный код — 404 «Справка не найдена»; не код вовсе — без запроса к базе", async () => {
+    h.rpc("verify_certificate", () => ({
+      data: { status: "not_found" },
+      error: null,
+    }));
+    const r = await verify(CODE);
+    assert.equal(r.status, 404);
+    assert.equal(r.json.error, "Справка не найдена");
+    h.calls.length = 0;
+    const junk = await verify("../../etc/passwd' or 1=1");
+    assert.equal(junk.status, 404);
+    assert.equal(h.calls.length, 0);
+  });
+
+  it("лимит частоты — 429 с Retry-After, без данных справки", async () => {
+    h.rpc("verify_certificate", () => ({
+      data: { status: "rate_limited", wait: 42 },
+      error: null,
+    }));
+    const r = await verify(CODE);
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.get("retry-after"), "42");
+    assert.equal(r.json.number, undefined);
+  });
+
+  it("страница /verify/<код> — та же проверка (verifyCertificate) и noindex", () => {
+    const page = readFileSync(
+      join(__dirname, "..", "app", "verify", "[code]", "page.tsx"),
+      "utf8",
+    );
+    assert.ok(page.includes("verifyCertificate(code, clientIp("));
+    const meta = readFileSync(
+      join(__dirname, "..", "app", "verify", "metadata.ts"),
+      "utf8",
+    );
+    assert.ok(meta.includes("robots: { index: false, follow: false }"));
   });
 });
 

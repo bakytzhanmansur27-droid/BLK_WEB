@@ -1,0 +1,271 @@
+/*
+ * Проверка подлинности справки (/verify): в стиле лендинга — матовый чёрный,
+ * розово-серебристый металл, строго и без анимаций.
+ */
+
+.root {
+  --bg: #060607;
+  --card: #0e0e10;
+  --border: #222226;
+  --text: #f3f3f5;
+  --muted: #9a9aa3;
+  --rose: #e2a8b8;
+  --ok: #6ee7b7;
+  --bad: #ff8fae;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(
+      ellipse 80% 50% at 50% -10%,
+      rgb(226 168 184 / 0.08),
+      transparent 70%
+    ),
+    var(--bg);
+  color: var(--text);
+  font-family:
+    var(--font-landing-latin), var(--font-landing-cyrillic), system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 16px 0;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.metal {
+  background: linear-gradient(180deg, #ffffff 0%, #c9c9cf 55%, #8a8a93 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.metalRose {
+  background-image: linear-gradient(
+    180deg,
+    #f6dbe3 0%,
+    var(--rose) 55%,
+    #b07c8c 100%
+  );
+}
+
+.dot {
+  display: inline-block;
+  width: 0.2em;
+  height: 0.2em;
+  margin: 0 0.07em;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+.kicker {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 16px 40px;
+}
+
+.h1 {
+  margin: 0;
+  font-size: clamp(28px, 6vw, 40px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.lead {
+  margin: 12px 0 0;
+  max-width: 560px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.card {
+  margin-top: 32px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.statusIcon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+}
+
+.valid .statusIcon {
+  color: var(--ok);
+  background: rgb(110 231 183 / 0.1);
+}
+
+.revoked .statusIcon {
+  color: var(--bad);
+  background: rgb(255 92 138 / 0.1);
+}
+
+.missing .statusIcon,
+.limited .statusIcon {
+  color: var(--muted);
+  background: rgb(255 255 255 / 0.05);
+}
+
+.statusTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.valid .statusTitle {
+  color: var(--ok);
+}
+
+.revoked .statusTitle {
+  color: var(--bad);
+}
+
+.statusText {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+  padding: 22px 24px 24px;
+}
+
+.fields dt {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fields dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.label {
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.input {
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0b0b0d;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.input:focus {
+  border-color: rgb(226 168 184 / 0.6);
+}
+
+.button {
+  height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--rose);
+  color: #1a1014;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #ebbcc9;
+}
+
+.note {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.footer {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .status,
+  .fields {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}

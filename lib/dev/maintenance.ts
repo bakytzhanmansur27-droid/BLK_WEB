@@ -13,14 +13,24 @@ export const CHANGE_PASSWORD_PATH = "/auth/change-password";
 /** Вход кодом 2FA и её настройка (сессия aal1 — база закрыта, кроме app_status). */
 export const MFA_PATH = "/auth/mfa";
 
-/** Открыто вошедшим и в режиме обслуживания: заглушки, вход, 2FA, приглашения, отправитель push. */
+/** Проверка подлинности справки — публичная, работает и при техработах (секретным ключом). */
+export const isVerifyPath = (pathname: string) =>
+  pathname === "/verify" ||
+  pathname.startsWith("/verify/") ||
+  pathname === "/api/verify";
+
+/**
+ * Открыто вошедшим и в режиме обслуживания: заглушки, вход, 2FA, приглашения,
+ * отправитель push, проверка справки.
+ */
 export function maintenanceOpen(pathname: string) {
   return (
     pathname === MAINTENANCE_PATH ||
     pathname === SUSPENDED_PATH ||
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/api/auth/") ||
-    pathname === "/api/push/dispatch"
+    pathname === "/api/push/dispatch" ||
+    isVerifyPath(pathname)
   );
 }
 
