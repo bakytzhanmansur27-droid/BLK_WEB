@@ -154,9 +154,13 @@ test("студент (телефон): вход → Главная → оцен�
 
     await input.fill("Как подготовиться к этим задачам?");
     await page.getByRole("button", { name: "Отправить" }).click();
-    await expect(page.getByText(MOCK_BLINK_ANSWER)).toBeVisible({
-      timeout: 30_000,
-    });
+    const answer = page.getByText(MOCK_BLINK_ANSWER, { exact: true });
+    await expect(answer).toBeVisible({ timeout: 30_000 });
+    // Модель (мок) поставила эмодзи — сервер их вырезал: тон Blink без эмодзи
+    expect(await answer.textContent()).not.toMatch(
+      /\p{Extended_Pictographic}/u,
+    );
+    await page.screenshot({ path: test.info().outputPath("blink-answer.png") });
 
     const calls = await geminiCalls();
     expect(calls.length).toBeGreaterThan(0);

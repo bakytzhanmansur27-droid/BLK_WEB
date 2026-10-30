@@ -26,6 +26,11 @@ export const MOCK_GEMINI_BASE = `http://127.0.0.1:${MOCK_GEMINI_PORT}`;
 /** Ответ мок-модели Gemini (scripts/e2e/server.ts) — его ищут сценарии. */
 export const MOCK_BLINK_ANSWER =
   "Начни с лабораторной: повтори сортировку слиянием и разбери пример на бумаге.";
+/**
+ * Что «отвечает» мок-модель: тот же текст, но с эмодзи — как бывает у
+ * настоящей. Сервер их вырезает (stripEmoji), на экране — MOCK_BLINK_ANSWER.
+ */
+export const MOCK_GEMINI_TEXT = `📚 ${MOCK_BLINK_ANSWER} 🔥`;
 
 /**
  * Cloudflare Turnstile в E2E: тестовый невидимый ключ сайта (всегда проходит)

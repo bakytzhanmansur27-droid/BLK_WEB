@@ -19,7 +19,7 @@ import { connectHosts, nextBuild, nextStart } from "../support/next-server";
 import {
   E2E_PORT,
   E2E_TURNSTILE_SITE_KEY,
-  MOCK_BLINK_ANSWER,
+  MOCK_GEMINI_TEXT,
   MOCK_GEMINI_BASE,
   MOCK_GEMINI_PORT,
   e2eTarget,
@@ -59,7 +59,7 @@ function startGeminiMock() {
       JSON.stringify({
         candidates: [
           {
-            content: { parts: [{ text: MOCK_BLINK_ANSWER }] },
+            content: { parts: [{ text: MOCK_GEMINI_TEXT }] },
             finishReason: "STOP",
           },
         ],
