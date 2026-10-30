@@ -54,6 +54,7 @@ const exportRow = (s: Student) => [
   s.group,
   s.course,
   s.status,
+  s.funding ?? "",
   s.archivedAt ? formatShortDate(s.archivedAt) : "",
 ];
 
@@ -286,8 +287,8 @@ export function StudentsView() {
   }
 
   async function handleSubmit(values: StudentInput) {
-    const { name, email, group, course, status, iin } = values;
-    const input = { name, email, group, course, status, iin };
+    const { name, email, group, course, status, iin, funding } = values;
+    const input = { name, email, group, course, status, iin, funding };
     try {
       if (modal?.mode === "edit") {
         await api.updateStudent(modal.student.id, input);

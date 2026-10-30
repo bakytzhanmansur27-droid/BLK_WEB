@@ -20,6 +20,7 @@ import Link from "next/link";
 import {
   DAYS,
   findNextLesson,
+  fundingText,
   formatRoom,
   lessonStatus,
   nearestDay,
@@ -477,6 +478,12 @@ export function ProfileScreen({
       <div className="flex flex-col gap-2">
         <div className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
           <div className="text-[#e4e4e9]">{groupLine}</div>
+          <div className="mt-0.5">
+            Основа обучения:{" "}
+            <span className={student.funding ? "text-[#e4e4e9]" : ""}>
+              {fundingText(student.funding)}
+            </span>
+          </div>
           <div className="mt-0.5 truncate">{student.email}</div>
         </div>
         <Link

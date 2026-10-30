@@ -20,6 +20,7 @@ import type {
   CurriculumItem,
   Database,
   Department,
+  Funding,
   Grade,
   Group,
   Specialty,
@@ -306,7 +307,7 @@ const teachers: Teacher[] = teachersRows.map((r) => ({
   archivedAt: null,
 }));
 
-const studentsRows: Omit<Student, "archivedAt" | "iin">[] = [
+const studentsRows: Omit<Student, "archivedAt" | "iin" | "funding">[] = [
   {
     id: "ST-24001",
     name: "Алия Нурланова",
@@ -492,9 +493,16 @@ const studentsRows: Omit<Student, "archivedAt" | "iin">[] = [
     status: "Активен",
   },
 ];
-const students: Student[] = studentsRows.map((r) => ({
+// Основа обучения в демо: у части — грант, у части — платное, у части не указана
+const DEMO_FUNDING: Record<string, Funding> = {
+  "ST-24002": "Грант",
+};
+const students: Student[] = studentsRows.map((r, i) => ({
   ...r,
   iin: null,
+  funding:
+    DEMO_FUNDING[r.id] ??
+    (i % 3 === 0 ? "Грант" : i % 3 === 1 ? "Платное" : null),
   archivedAt: null,
 }));
 

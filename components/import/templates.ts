@@ -3,6 +3,7 @@ import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
   COURSES,
   DAYS,
+  FUNDINGS,
   groupSpecialty,
   IMPORT_COLUMNS,
   LESSON_TYPES,
@@ -57,6 +58,7 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
           db.groups.map((g) => groupSpecialty(db, g.id)?.name ?? ""),
         ],
         ["Статус", [...STUDENT_STATUSES]],
+        ["Основа обучения", [...FUNDINGS]],
         [
           "Подсказка",
           [
@@ -65,6 +67,7 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
             "Курс новой группы — из колонки «Курс» (у всех её студентов один)",
             "ID — оставьте пустым, выдаст система",
             "ИИН — 12 цифр, необязательно",
+            "Основа обучения — Грант или Платное, необязательно",
             "Курс существующей группы можно не заполнять",
             "Статус по умолчанию — Активен",
           ],

@@ -12,6 +12,7 @@ import {
   type ValidatedRow,
 } from "@/lib/data/import";
 import {
+  FUNDING_TO_DB,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
 } from "@/lib/data/supabase-map";
@@ -79,6 +80,8 @@ async function writeStudents(
       group_id: r.input!.group,
       status: STUDENT_STATUS_TO_DB[r.input!.status],
       iin: r.input!.iin,
+      // Старая import_students (миграция не применена) поле не прочтёт
+      funding: r.input!.funding && FUNDING_TO_DB[r.input!.funding],
     })),
   });
   if (error) throw error;

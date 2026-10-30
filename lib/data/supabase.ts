@@ -88,6 +88,7 @@ import {
   ROOM_TYPE_TO_DB,
   scheduleImportArgs,
   specialtyToDb,
+  FUNDING_TO_DB,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
   type AssignmentRow,
@@ -106,6 +107,7 @@ import type {
   AttendanceStatus,
   CurriculumInput,
   Database,
+  Funding,
   GroupInput,
   Lesson,
   LessonInput,
@@ -153,6 +155,11 @@ const TABLES: Record<
     adminOnly?: boolean;
     studentScope?: "group" | "group+attended";
     teacherScope?: "lessons" | "grades" | "groups";
+    /**
+     * Таблица новой миграции: если её ещё нет в базе (код выкатили раньше
+     * SQL), снимок получает пустой список, а не ошибку загрузки кабинета.
+     */
+    optional?: true;
   }
 > = {
   // Одна строка — сортировать нечего
@@ -217,6 +224,13 @@ const TABLES: Record<
     table: "teacher_private",
     adminOnly: true,
     order: [["teacher_id", true]],
+  },
+  // Основа обучения — админу все, студенту своя (RLS); преподавателю — пусто
+  studentFunding: {
+    table: "student_funding",
+    own: "student_id",
+    optional: true,
+    order: [["student_id", true]],
   },
   teacherSubjects: {
     table: "teacher_subjects",
@@ -394,6 +408,7 @@ function emptyRows(): Rows {
     specialties: [],
     studentPrivate: [],
     teacherPrivate: [],
+    studentFunding: [],
     teacherSubjects: [],
     lessons: [],
     grades: [],
@@ -451,6 +466,9 @@ export function toDataError(
       window.dispatchEvent(new Event(MAINTENANCE_EVENT));
     return new DataError("Подтвердите вход кодом двухфакторной аутентификации");
   }
+  // Таблицы или колонки нет: код выкатили раньше миграции базы
+  if (["PGRST205", "PGRST204", "42P01", "42703"].includes(code))
+    return new SchemaPendingError();
   if (code === "23505") return new DataError("Такая запись уже существует");
   if (code === "23503")
     return new DataError("Запись связана с другими данными");
@@ -471,6 +489,19 @@ export function toDataError(
       ? `Ошибка базы данных: ${message}`
       : "Неизвестная ошибка базы данных",
   );
+}
+
+/**
+ * В базе ещё нет таблицы или колонки новой миграции (PostgREST PGRST205 /
+ * PGRST204, Postgres 42P01): код выкатили раньше SQL. Чтение необязательных
+ * таблиц (TABLES.optional) даёт пусто, запись — этот текст.
+ */
+export class SchemaPendingError extends DataError {
+  constructor() {
+    super(
+      "Функция появится после обновления базы данных — обратитесь к администратору платформы",
+    );
+  }
 }
 
 type Result<T> = { data: T | null; error: PgError | null };
@@ -588,9 +619,21 @@ export function createSupabaseData(
     null;
 
   async function fetchTable<K extends TableKey>(key: K): Promise<Rows[K]> {
-    const { table, order, limit, own, adminOnly } = TABLES[key];
+    const { adminOnly, optional } = TABLES[key];
     // RLS отдаст пусто — не нагружаем базу перебором таблицы
     if (adminOnly && scope?.role !== "admin") return [] as unknown as Rows[K];
+    const rows = fetchAll(key);
+    // Новой таблицы ещё нет в базе — пусто, кабинет загружается как раньше
+    return optional
+      ? rows.catch((e) => {
+          if (e instanceof SchemaPendingError) return [] as unknown as Rows[K];
+          throw e;
+        })
+      : rows;
+  }
+
+  async function fetchAll<K extends TableKey>(key: K): Promise<Rows[K]> {
+    const { table, order, limit, own } = TABLES[key];
     const studentId = scope?.role === "student" ? scope.studentId : null;
     const filter =
       own && studentId ? (q: Filter) => q.eq(own, studentId) : undefined;
@@ -1066,6 +1109,20 @@ export function createSupabaseData(
     else await run(table.delete().eq("student_id", id));
   }
 
+  /** Основа обучения — в student_funding: не указана — строку удалить. */
+  async function saveFunding(id: string, funding: Funding | null | undefined) {
+    if (funding === undefined) return;
+    const table = client().from("student_funding");
+    if (funding)
+      await run(
+        table.upsert(
+          { student_id: id, funding: FUNDING_TO_DB[funding] },
+          { onConflict: "institution_id,student_id" },
+        ),
+      );
+    else await run(table.delete().eq("student_id", id));
+  }
+
   /** Телефон — в teacher_private (только админ): пустой — строку удалить. */
   async function savePhone(id: string, phone: string | undefined) {
     if (phone === undefined) return;
@@ -1186,12 +1243,13 @@ export function createSupabaseData(
       );
       try {
         await saveIin(id, input.iin || undefined);
+        await saveFunding(id, input.funding || undefined);
       } catch (e) {
-        // ИИН не принят — студента без него не оставляем
+        // ИИН или основа обучения не приняты — студента без них не оставляем
         await client().from("students").delete().eq("id", id);
         throw e;
       }
-      await refresh(["students", "studentPrivate"]);
+      await refresh(["students", "studentPrivate", "studentFunding"]);
       return (
         db().students.find((s) => s.id === id) ?? {
           ...input,
@@ -1207,9 +1265,21 @@ export function createSupabaseData(
       // Форма присылает все поля — ИИН пишем, только если он поменялся
       const before = db().students.find((s) => s.id === id)?.iin ?? null;
       const iin = (patch.iin ?? null) !== before ? patch.iin : undefined;
-      if (!Object.keys(row).length && iin === undefined) return;
+      const fundingBefore =
+        db().students.find((s) => s.id === id)?.funding ?? null;
+      const funding =
+        patch.funding !== undefined && patch.funding !== fundingBefore
+          ? patch.funding
+          : undefined;
+      if (
+        !Object.keys(row).length &&
+        iin === undefined &&
+        funding === undefined
+      )
+        return;
       // Сначала ИИН: база проверит формат и уникальность до остальных правок
       await saveIin(id, iin);
+      await saveFunding(id, funding);
       if (Object.keys(row).length) {
         const updated = await run(
           client().from("students").update(row).eq("id", id).select("id"),
@@ -1220,32 +1290,40 @@ export function createSupabaseData(
       // Перевод в другую группу снимает старосту (триггер в базе)
       await refresh(
         patch.group
-          ? ["students", "studentPrivate", "groups"]
-          : ["students", "studentPrivate"],
+          ? ["students", "studentPrivate", "studentFunding", "groups"]
+          : ["students", "studentPrivate", "studentFunding"],
       );
     },
 
     async deleteStudents(ids) {
       const removed = db().students.filter((s) => ids.includes(s.id));
       // Оценки и посещаемость удалятся каскадом — сохраняем их для отмены
-      const [students, personal, grades, attendance] = await Promise.all([
-        run(client().from("students").select("*").in("id", ids)),
-        run<{ student_id: string }[]>(
-          client().from("student_private").select("*").in("student_id", ids),
-        ),
-        selectAll<{ student_id: string }>(
-          "grades",
-          RAW_GRADE_COLUMNS,
-          [["id", true]],
-          (q) => q.in("student_id", ids),
-        ),
-        selectAll<{ student_id: string }>(
-          "attendance",
-          "*",
-          TABLES.attendance.order,
-          (q) => q.in("student_id", ids),
-        ),
-      ]);
+      const [students, personal, funding, grades, attendance] =
+        await Promise.all([
+          run(client().from("students").select("*").in("id", ids)),
+          run<{ student_id: string }[]>(
+            client().from("student_private").select("*").in("student_id", ids),
+          ),
+          // Таблицы ещё нет (миграция не применена) — сохранять нечего
+          run<{ student_id: string }[]>(
+            client().from("student_funding").select("*").in("student_id", ids),
+          ).catch((e) => {
+            if (e instanceof SchemaPendingError) return [];
+            throw e;
+          }),
+          selectAll<{ student_id: string }>(
+            "grades",
+            RAW_GRADE_COLUMNS,
+            [["id", true]],
+            (q) => q.in("student_id", ids),
+          ),
+          selectAll<{ student_id: string }>(
+            "attendance",
+            "*",
+            TABLES.attendance.order,
+            (q) => q.in("student_id", ids),
+          ),
+        ]);
       const deleted = await run(
         client().from("students").delete().in("id", ids).select("id"),
       );
@@ -1254,6 +1332,9 @@ export function createSupabaseData(
         trash.set(`student:${row.id}`, {
           students: [row],
           student_private: (personal ?? []).filter(
+            (p) => p.student_id === row.id,
+          ),
+          student_funding: (funding ?? []).filter(
             (p) => p.student_id === row.id,
           ),
           grades: grades.filter((g) => g.student_id === row.id),
@@ -1266,6 +1347,7 @@ export function createSupabaseData(
       await refresh([
         "students",
         "studentPrivate",
+        "studentFunding",
         "grades",
         "attendance",
         "groups",
@@ -1286,9 +1368,13 @@ export function createSupabaseData(
         ),
       );
       for (const [i, s] of students.entries())
-        if (saved[i])
+        if (saved[i]) {
           await insertAll("student_private", saved[i].student_private);
-        else await saveIin(s.id, s.iin || undefined);
+          await insertAll("student_funding", saved[i].student_funding);
+        } else {
+          await saveIin(s.id, s.iin || undefined);
+          await saveFunding(s.id, s.funding || undefined);
+        }
       await insertAll(
         "grades",
         saved.flatMap((t) => t?.grades ?? []),
@@ -1309,6 +1395,7 @@ export function createSupabaseData(
       await refresh([
         "students",
         "studentPrivate",
+        "studentFunding",
         "grades",
         "attendance",
         "groups",

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Демо-данные BLK_WEB. СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts
--- (DATA_VERSION 12) — не править вручную, а перегенерировать:
+-- (DATA_VERSION 13) — не править вручную, а перегенерировать:
 --   npm run db:seed-sql
 --
 -- Рассчитан на пустую базу после миграций (supabase db reset выполняет его сам).
@@ -142,6 +142,26 @@ insert into public.students (id, full_name, email, group_id, status) values
   ('ST-24021', 'Асель Мукашева', 'a.mukasheva@blk.edu', 'SE-2402', 'active'::public.student_status),
   ('ST-24022', 'Бекзат Нуржанов', 'b.nurzhanov@blk.edu', 'SE-2402', 'active'::public.student_status),
   ('ST-24023', 'Камила Садыкова', 'k.sadykova@blk.edu', 'SE-2402', 'active'::public.student_status);
+
+-- >>> кабинет студента 20261110
+insert into public.student_funding (student_id, funding) values
+  ('ST-24001', 'grant'),
+  ('ST-24002', 'grant'),
+  ('ST-24004', 'grant'),
+  ('ST-23005', 'paid'),
+  ('ST-22007', 'grant'),
+  ('ST-24008', 'paid'),
+  ('ST-24010', 'grant'),
+  ('ST-22011', 'paid'),
+  ('ST-24013', 'grant'),
+  ('ST-24014', 'paid'),
+  ('ST-24016', 'grant'),
+  ('ST-24017', 'paid'),
+  ('ST-24019', 'grant'),
+  ('ST-24020', 'paid'),
+  ('ST-24022', 'grant'),
+  ('ST-24023', 'paid');
+-- <<< кабинет студента 20261110
 
 update public.groups set curator_id = 'T-001', headman_id = 'ST-24001' where id = 'CS-2401';
 update public.groups set curator_id = 'T-003', headman_id = 'ST-24008' where id = 'CS-2402';

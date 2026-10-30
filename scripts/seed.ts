@@ -27,6 +27,7 @@ import {
 import { createSeed, DATA_VERSION, SEED_TERM } from "../lib/data/seed";
 import {
   DOCUMENT_TYPE_TO_DB,
+  FUNDING_TO_DB,
   LESSON_TYPE_TO_DB as LESSON_TYPE,
   MATERIAL_CATEGORY_TO_DB,
   MODULE_CHECKPOINT_TO_DB,
@@ -396,6 +397,17 @@ function generate(db: Database) {
       "student_private",
       ["student_id", "iin"],
       db.students.flatMap((s) => (s.iin ? [[s.id, s.iin]] : [])),
+    ),
+    // Основа обучения (миграция 20261110120000_student_funding)
+    newSchemaBlock(
+      insert(
+        "student_funding",
+        ["student_id", "funding"],
+        db.students.flatMap((s) =>
+          s.funding ? [[s.id, FUNDING_TO_DB[s.funding]]] : [],
+        ),
+      ),
+      "student",
     ),
     groupLinksSql(db),
     insert(

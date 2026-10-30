@@ -11,9 +11,11 @@ import {
 import { ResendInvite } from "@/components/ui/invite-button";
 import {
   COURSES,
+  FUNDINGS,
   iinError,
   normalizeIin,
   STUDENT_STATUSES,
+  type Funding,
   type StudentInput,
   type StudentStatus,
 } from "@/lib/data";
@@ -54,6 +56,7 @@ export function StudentModal({
       course: groups[0]?.course ?? 1,
       status: "Активен",
       iin: null,
+      funding: null,
     },
   );
   const [errors, setErrors] = useState<Errors>({});
@@ -163,21 +166,33 @@ export function StudentModal({
               ))}
             </select>
           </Field>
-          <div className="col-span-2">
-            <Field label="Статус">
-              <select
-                value={values.status}
-                onChange={(e) =>
-                  update("status", e.target.value as StudentStatus)
-                }
-                className={fieldClass}
-              >
-                {STUDENT_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </Field>
-          </div>
+          <Field label="Статус">
+            <select
+              value={values.status}
+              onChange={(e) =>
+                update("status", e.target.value as StudentStatus)
+              }
+              className={fieldClass}
+            >
+              {STUDENT_STATUSES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Основа обучения">
+            <select
+              value={values.funding ?? ""}
+              onChange={(e) =>
+                update("funding", (e.target.value || null) as Funding | null)
+              }
+              className={fieldClass}
+            >
+              <option value="">Не указана</option>
+              {FUNDINGS.map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </select>
+          </Field>
         </div>
 
         {editId ? (

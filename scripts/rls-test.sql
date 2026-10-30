@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261108120000_modules должны быть применены.
+-- Миграции до 20261110120000_student_funding должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -1607,6 +1607,7 @@ begin
     insert into public.attendance_code_attempts (institution_id, student_id) values (i2, v_sid);
     insert into public.student_private (institution_id, student_id, iin) values (i2, v_sid, '990101300009');
     insert into public.teacher_private (institution_id, teacher_id, phone) values (i2, v_tid, '+7 700 000 00 02');
+    insert into public.student_funding (institution_id, student_id, funding) values (i2, v_sid, 'grant');
     insert into public.login_events (institution_id, profile_id, device) values (i2, u_stu2, 'rls-test');
 
     -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
@@ -3491,6 +3492,132 @@ begin
   for x in select * from jsonb_array_elements(res) loop
     perform pg_temp.check('security', x ->> 0, (x ->> 1)::boolean, x ->> 2);
   end loop;
+end;
+$$;
+
+-- =============================================================================
+-- Основа обучения (миграция 20261110120000_student_funding): студент видит
+-- только свою и не меняет её; преподаватель не видит ничью (и студентов своих
+-- групп); админ видит и меняет; импорт студентов пишет основу; журнал — строка
+-- с record_id = student_id. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  v_inst uuid;
+  v_sid text;
+  v_sgroup text;
+  v_tid text;
+  v_other text;  -- студент группы преподавателя (не тестовый)
+  f_stu_own text;
+  f_stu_other text;
+  f_stu_update text;
+  f_stu_insert text;
+  f_stu_delete text;
+  f_tea_all text;
+  f_tea_other text;
+  f_tea_write text;
+  f_adm_all text;
+  f_adm_write text;
+  f_adm_bad text;
+  f_anon text;
+  f_audit int;
+  f_import jsonb;
+  f_imported text;
+  e_err text;
+begin
+  select s.id, s.group_id, s.institution_id into v_sid, v_sgroup, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id into v_tid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_sid is null or v_tid is null or adm is null then
+    perform pg_temp.check('funding', 'основа обучения', null, 'нет тестовых аккаунтов — см. setup');
+    return;
+  end if;
+  select s.id into v_other from public.students s
+   where s.institution_id = v_inst and s.id <> v_sid and s.archived_at is null
+     and s.group_id in (select l.group_id from public.lessons l
+                         where l.institution_id = v_inst and l.teacher_id = v_tid)
+   order by (s.group_id = v_sgroup) desc, s.id limit 1;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    perform set_config('blk.institution', v_inst::text, true);
+    delete from public.student_funding where institution_id = v_inst and student_id in (v_sid, v_other);
+    insert into public.student_funding (institution_id, student_id, funding)
+    values (v_inst, v_sid, 'grant'), (v_inst, v_other, 'paid');
+
+    f_stu_own := pg_temp.val(stu, 'select string_agg(student_id || '':'' || funding, '','') from public.student_funding');
+    f_stu_other := pg_temp.val(stu, format(
+      'select count(*) from public.student_funding where student_id = %L', v_other));
+    f_stu_update := pg_temp.run(stu, format(
+      'update public.student_funding set funding = ''paid'' where student_id = %L', v_sid));
+    f_stu_insert := pg_temp.run(stu, format(
+      'insert into public.student_funding (student_id, funding) values (%L, ''grant'')
+       on conflict (institution_id, student_id) do update set funding = excluded.funding', v_other));
+    f_stu_delete := pg_temp.run(stu, format(
+      'delete from public.student_funding where student_id = %L', v_sid));
+    f_tea_all := pg_temp.val(tea, 'select count(*) from public.student_funding');
+    f_tea_other := pg_temp.val(tea, format(
+      'select count(*) from public.student_funding where student_id = %L', v_other));
+    f_tea_write := pg_temp.run(tea, format(
+      'update public.student_funding set funding = ''grant'' where student_id = %L', v_other));
+    f_adm_all := pg_temp.val(adm, format(
+      'select count(*) from public.student_funding where student_id in (%L, %L)', v_sid, v_other));
+    f_adm_write := pg_temp.run(adm, format(
+      'update public.student_funding set funding = ''paid'' where student_id = %L', v_sid));
+    f_adm_bad := pg_temp.run(adm, format(
+      'update public.student_funding set funding = ''free'' where student_id = %L', v_sid));
+    f_anon := pg_temp.run(null, 'select * from public.student_funding');
+
+    -- Изменение админа — в журнал (record_id = student_id); импорт с основой
+    perform pg_temp.login(adm);
+    update public.student_funding set funding = 'paid' where student_id = v_sid;
+    f_import := public.import_students('[]'::jsonb, jsonb_build_array(jsonb_build_object(
+      'row', 2, 'id', 'RLS-FUND-1', 'full_name', 'Тест Основа', 'email', 'rls-fund-1@example.com',
+      'group_id', v_sgroup, 'status', 'active', 'funding', 'paid')));
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*) into f_audit from public.audit_log
+     where table_name = 'student_funding' and record_id = v_sid and action = 'UPDATE'
+       and new_data ->> 'funding' = 'paid';
+    select funding into f_imported from public.student_funding
+     where institution_id = v_inst and student_id = 'RLS-FUND-1';
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('funding', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  perform pg_temp.check('funding', 'студент видит только свою основу обучения',
+    f_stu_own = v_sid || ':grant', f_stu_own);
+  perform pg_temp.check('funding', 'студент не видит основу другого студента',
+    f_stu_other = '0', coalesce(v_other, 'другого студента нет') || ' · ' || f_stu_other);
+  perform pg_temp.check('funding', 'студент не меняет свою основу', pg_temp.denied(f_stu_update), f_stu_update);
+  perform pg_temp.check('funding', 'студент не записывает основу (ни себе, ни другому)', pg_temp.denied(f_stu_insert), f_stu_insert);
+  perform pg_temp.check('funding', 'студент не удаляет свою основу', pg_temp.denied(f_stu_delete), f_stu_delete);
+  perform pg_temp.check('funding', 'преподаватель не видит основу обучения (ничью)', f_tea_all = '0', f_tea_all);
+  perform pg_temp.check('funding', 'преподаватель не видит основу студента своей группы', f_tea_other = '0', f_tea_other);
+  perform pg_temp.check('funding', 'преподаватель не меняет основу', pg_temp.denied(f_tea_write), f_tea_write);
+  perform pg_temp.check('funding', 'admin видит основу студентов', f_adm_all = '2', f_adm_all);
+  perform pg_temp.check('funding', 'admin меняет основу', f_adm_write = 'ok:1', f_adm_write);
+  perform pg_temp.check('funding', 'значение вне grant / paid база не принимает',
+    f_adm_bad like 'error:%student_funding_value%', f_adm_bad);
+  perform pg_temp.check('funding', 'anon: нет доступа', f_anon like 'error:%permission denied%', f_anon);
+  perform pg_temp.check('funding', 'изменение основы — в журнале (record_id = student_id)', f_audit = 1, f_audit::text);
+  perform pg_temp.check('funding', 'импорт студентов записывает основу обучения',
+    f_imported = 'paid', coalesce(f_imported, 'нет') || ' · ' || coalesce(f_import::text, ''));
 end;
 $$;
 

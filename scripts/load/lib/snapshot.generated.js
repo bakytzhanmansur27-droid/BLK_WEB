@@ -102,6 +102,15 @@ export const SNAPSHOT = [
     "adminOnly": true
   },
   {
+    "key": "studentFunding",
+    "table": "student_funding",
+    "select": "student_id,funding",
+    "order": "student_id.asc",
+    "limit": null,
+    "own": "student_id",
+    "adminOnly": false
+  },
+  {
     "key": "teacherSubjects",
     "table": "teacher_subjects",
     "select": "teacher_id,subject_id",

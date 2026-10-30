@@ -33,6 +33,7 @@ import type {
   DeliveryStatus,
   Department,
   DocumentType,
+  Funding,
   Specialty,
   SpecialtyInput,
   SpecialtyLevel,
@@ -81,6 +82,12 @@ export const STUDENT_STATUS_TO_DB = {
   Отчислен: "expelled",
 } as const satisfies Record<StudentStatus, string>;
 export const STUDENT_STATUS_FROM_DB = invert(STUDENT_STATUS_TO_DB);
+
+export const FUNDING_TO_DB = {
+  Грант: "grant",
+  Платное: "paid",
+} as const satisfies Record<Funding, string>;
+export const FUNDING_FROM_DB = invert(FUNDING_TO_DB);
 
 export const TEACHER_STATUS_TO_DB = {
   Активен: "active",
@@ -203,6 +210,11 @@ export type StudentRow = {
 /** Личные данные — только админу (RLS); остальным таблицы пустые. */
 export type StudentPrivateRow = { student_id: string; iin: string };
 export type TeacherPrivateRow = { teacher_id: string; phone: string };
+/** Основа обучения — админу все, студенту своя строка (RLS); нет строки — не указана. */
+export type StudentFundingRow = {
+  student_id: string;
+  funding: keyof typeof FUNDING_FROM_DB;
+};
 export type TeacherRow = {
   id: string;
   full_name: string;
@@ -516,6 +528,7 @@ export type Rows = {
   specialties: SpecialtyRow[];
   studentPrivate: StudentPrivateRow[];
   teacherPrivate: TeacherPrivateRow[];
+  studentFunding: StudentFundingRow[];
   teacherSubjects: TeacherSubjectRow[];
   lessons: LessonRow[];
   grades: GradeRow[];
@@ -550,6 +563,7 @@ export const COLUMNS = {
   specialties: "id, code, name, department_id, level, duration_months",
   studentPrivate: "student_id, iin",
   teacherPrivate: "teacher_id, phone",
+  studentFunding: "student_id, funding",
   teacherSubjects: "teacher_id, subject_id",
   lessons: "id, day, slot, group_id, subject_id, teacher_id, room_id, type",
   grades:
@@ -628,7 +642,9 @@ export function mapStudent(
   r: StudentRow,
   groups: Group[],
   personal: StudentPrivateRow[],
+  funding: StudentFundingRow[] = [],
 ): Student {
+  const f = funding.find((p) => p.student_id === r.id)?.funding;
   return {
     id: r.id,
     name: r.full_name,
@@ -637,6 +653,7 @@ export function mapStudent(
     course: groups.find((g) => g.id === r.group_id)?.course ?? 1,
     status: STUDENT_STATUS_FROM_DB[r.status],
     iin: personal.find((p) => p.student_id === r.id)?.iin ?? null,
+    funding: (f && FUNDING_FROM_DB[f]) ?? null,
     archivedAt: r.archived_at,
     // Нет фото — поля нет (как в демо-данных)
     ...(r.avatar_path ? { avatarPath: r.avatar_path } : {}),
@@ -1061,6 +1078,13 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       return r.action === "UPDATE"
         ? `ИИН студента ${str(row.student_id)} изменён`
         : null;
+    case "student_funding": {
+      const value =
+        FUNDING_FROM_DB[str(row.funding) as keyof typeof FUNDING_FROM_DB];
+      return r.action === "DELETE"
+        ? `Основа обучения студента ${str(row.student_id)}: не указана`
+        : `Основа обучения студента ${str(row.student_id)}: ${value ?? str(row.funding)}`;
+    }
     case "teacher_private":
       return r.action === "UPDATE"
         ? `Телефон преподавателя ${str(row.teacher_id)} изменён`
@@ -1103,7 +1127,7 @@ export function mapDatabase(rows: Rows): Database {
     subjects,
     curriculum: rows.curriculum.map(mapCurriculum),
     students: rows.students.map((r) =>
-      mapStudent(r, groups, rows.studentPrivate),
+      mapStudent(r, groups, rows.studentPrivate, rows.studentFunding),
     ),
     teachers: rows.teachers.map((r) =>
       mapTeacher(r, rows.teacherSubjects, rows.teacherPrivate),

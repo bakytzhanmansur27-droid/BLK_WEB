@@ -46,6 +46,15 @@ export type Subject = {
   credits: number;
 };
 
+/**
+ * Основа обучения: государственный грант или платное. Нет — не указана.
+ * Видят админ и сам студент (student_funding), преподаватель — нет.
+ */
+export const FUNDINGS = ["Грант", "Платное"] as const;
+export type Funding = (typeof FUNDINGS)[number];
+/** Подпись в профиле студента и в транскрипте. */
+export const fundingText = (f: Funding | null) => f ?? "не указана";
+
 export type Student = {
   id: string;
   name: string;
@@ -55,6 +64,8 @@ export type Student = {
   status: StudentStatus;
   /** ИИН — 12 цифр; необязателен */
   iin: string | null;
+  /** Основа обучения; null — не указана (преподавателю всегда null) */
+  funding: Funding | null;
   /** В архиве (ISO): скрыт из списков, оценки и посещаемость сохранены */
   archivedAt: string | null;
   /** Фото: путь в бакете avatars (в демо — data: URL); нет — инициалы */

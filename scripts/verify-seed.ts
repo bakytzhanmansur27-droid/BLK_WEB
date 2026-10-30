@@ -86,6 +86,7 @@ const FIRST_INSTITUTION = "00000000-0000-4000-8000-000000000001";
 const TABLE_OF: Partial<Record<keyof Rows, string>> = {
   teacherSubjects: "teacher_subjects",
   studentPrivate: "student_private",
+  studentFunding: "student_funding",
   teacherPrivate: "teacher_private",
   testQuestions: "test_questions",
   testKeys: "test_question_keys",
@@ -3393,6 +3394,7 @@ async function main() {
       "notifications",
       "dean_requests",
       "student_private",
+      "student_funding",
       "teacher_private",
     ])
       await copy(table);

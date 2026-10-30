@@ -1945,6 +1945,7 @@ export function createDataApi(store: DataStore): DataApi {
                       name: s.name,
                       email: s.email,
                       iin: s.iin,
+                      funding: s.funding,
                       group: s.group,
                       course: groups.find((g) => g.id === s.group)?.course ?? 1,
                       status: s.status,

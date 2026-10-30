@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { NotificationBell } from "@/components/notifications-center/notification-bell";
-import { maxGpa, semesterLabel, type InboxItem } from "@/lib/data";
+import { fundingText, maxGpa, semesterLabel, type InboxItem } from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { Modal } from "@/components/ui/modal";
 import { FEATURES } from "@/lib/features";
@@ -63,6 +63,12 @@ export function StudentHeader({
           </h1>
           {/* «SE-2402 · 1 курс · Программная инженерия» — без пустых «·» */}
           <p className="mt-1 truncate text-sm text-[#c9c9cf]">{groupLine}</p>
+          <p className="mt-0.5 truncate text-xs text-blk-muted">
+            Основа обучения:{" "}
+            <span className={student.funding ? "text-[#c9c9cf]" : ""}>
+              {fundingText(student.funding)}
+            </span>
+          </p>
         </div>
         <NotificationBell role="student" onOpen={onNotification} />
         <button

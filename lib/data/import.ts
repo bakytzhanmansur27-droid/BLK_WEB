@@ -7,10 +7,12 @@ import {
   COURSES,
   POSITIONS,
   SPECIALTY_LEVELS,
+  FUNDINGS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
   type Specialty,
   type SpecialtyInput,
+  type Funding,
   type StudentStatus,
   type TeacherStatus,
 } from "./types";
@@ -42,6 +44,7 @@ export const IMPORT_COLUMNS = {
     "Группа",
     "Курс",
     "Статус",
+    "Основа обучения",
     "В архиве с",
   ],
   teachers: [
@@ -96,7 +99,16 @@ const KIND_GENITIVE: Record<TableKind, string> = {
 
 /** Какие колонки показывать в предпросмотре (служебные — нет). */
 export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
-  students: ["ID", "ФИО", "Email", "ИИН", "Группа", "Курс", "Статус"],
+  students: [
+    "ID",
+    "ФИО",
+    "Email",
+    "ИИН",
+    "Группа",
+    "Курс",
+    "Статус",
+    "Основа обучения",
+  ],
   teachers: [
     "ID",
     "ФИО",
@@ -135,6 +147,11 @@ const ALIASES: Record<string, string> = {
   группа: "Группа",
   курс: "Курс",
   статус: "Статус",
+  основа: "Основа обучения",
+  финансирование: "Основа обучения",
+  "форма оплаты": "Основа обучения",
+  "грант / платное": "Основа обучения",
+  "оқу негізі": "Основа обучения",
   телефон: "Телефон",
   кафедра: "Кафедра",
   должность: "Должность",
@@ -227,6 +244,24 @@ export function normalizeIin(raw: string) {
 }
 
 /** Ошибка в ИИН или null: 12 цифр, дата рождения, контрольная цифра. */
+/**
+ * «Основа обучения» из файла: «Грант» / «Платное» (без учёта регистра; также
+ * «бюджет», «платно», «коммерция», каз. «ақылы»), пусто — null, иначе undefined.
+ */
+export function parseFunding(raw: string): Funding | null | undefined {
+  const v = raw.trim().toLowerCase().replace(/ё/g, "е");
+  if (!v) return null;
+  if (["грант", "бюджет", "госзаказ", "мемлекеттік грант"].includes(v))
+    return "Грант";
+  if (
+    ["платное", "платно", "платная", "коммерция", "договор", "ақылы"].includes(
+      v,
+    )
+  )
+    return "Платное";
+  return undefined;
+}
+
 export function iinError(iin: string): string | null {
   if (/^\d+(\.\d+)?e\+?\d+$/i.test(iin))
     return "Excel сократил ИИН до вида 1.2E+11 — задайте столбцу формат «Текст» и введите заново";
@@ -271,6 +306,8 @@ export type StudentImport = {
   iin: string | null;
   group: string;
   status: StudentStatus;
+  /** Пусто — не указана */
+  funding: Funding | null;
 };
 
 export type TeacherImport = {
@@ -490,6 +527,8 @@ function validateRows(
     const iinRaw = normalizeIin(v["ИИН"] ?? "");
     const id = normalizeCode(v["ID"] ?? "");
     const statusRaw = (v["Статус"] ?? "").trim();
+    const fundingRaw = (v["Основа обучения"] ?? "").trim();
+    const funding = parseFunding(fundingRaw);
 
     if (!name) errors.push("Не заполнено ФИО");
     else if (name.split(" ").length < 2)
@@ -526,6 +565,11 @@ function validateRows(
         `Статус «${statusRaw}» — допустимо: ${STUDENT_STATUSES.join(", ")}`,
       );
 
+    if (funding === undefined)
+      errors.push(
+        `Основа обучения «${fundingRaw}» — допустимо: ${FUNDINGS.join(", ")} или пусто`,
+      );
+
     if (id) errors.push(...idErrors(id, ctx.students, raw.row, idSeen));
 
     return {
@@ -540,6 +584,7 @@ function validateRows(
             iin: iinRaw || null,
             group: group!,
             status,
+            funding: funding ?? null,
           },
     };
   });
