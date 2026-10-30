@@ -70,7 +70,10 @@ const mapCertificate = (r: CertificateRow): CertificateRecord => ({
 
 /** Ошибка базы → DataError: тексты триггеров справок — как есть (по-русски). */
 function dataError(e: unknown) {
-  const message = (e as { message?: string } | null)?.message ?? "";
+  const { message = "", code = "" } =
+    (e as { message?: string; code?: string } | null) ?? {};
+  // Нет функции (certificates_configured): код выкатили раньше миграции
+  if (code === "PGRST202" || code === "42883") return new SchemaPendingError();
   return /[а-яё]/i.test(message) && !/row-level security/i.test(message)
     ? new DataError(message)
     : toDataError(e);
