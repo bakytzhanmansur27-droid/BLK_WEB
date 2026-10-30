@@ -68,7 +68,7 @@ export function exportExcel(report: ReportTable) {
 }
 
 /** Данные людей и названия — только как текст (в том числе в атрибутах). */
-function escapeHtml(value: ReportCell) {
+export function escapeHtml(value: ReportCell) {
   return String(value ?? "—")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -111,7 +111,14 @@ export function exportPdf(
 <tfoot>${report.footer.map((r) => `<tr>${report.head.map((_, i) => `<td>${r[i] === null || r[i] === undefined ? "" : escapeHtml(r[i])}</td>`).join("")}</tr>`).join("")}</tfoot></table>
 <div class="foot"><span>Преподаватель: ${escapeHtml(teacherName)}</span><span>Сформировано: ${escapeHtml(generated)}</span></div>
 </body></html>`;
+  printHtml(html);
+}
 
+/**
+ * Документ в скрытом iframe → системный диалог печати («Сохранить как PDF»;
+ * имя файла — <title>). Картинки (логотип) дожидаемся, но не дольше 3 с.
+ */
+export function printHtml(html: string) {
   const iframe = document.createElement("iframe");
   iframe.style.cssText =
     "position:fixed;width:0;height:0;border:0;visibility:hidden";
@@ -128,6 +135,20 @@ export function exportPdf(
   win.onafterprint = () => iframe.remove();
   // Страховка, если onafterprint не сработает (часть браузеров)
   setTimeout(() => iframe.isConnected && iframe.remove(), 60_000);
-  win.focus();
-  win.print();
+  let printed = false;
+  const print = () => {
+    if (printed) return;
+    printed = true;
+    win.focus();
+    win.print();
+  };
+  const loading = [...doc.images].filter((img) => !img.complete);
+  if (!loading.length) return print();
+  let left = loading.length;
+  setTimeout(print, 3000);
+  for (const img of loading)
+    for (const event of ["load", "error"])
+      img.addEventListener(event, () => --left === 0 && print(), {
+        once: true,
+      });
 }

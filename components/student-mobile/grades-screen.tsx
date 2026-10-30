@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CircleAlert,
   ListChecks,
+  ScrollText,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useCurrentStudent } from "@/components/student/data";
@@ -30,6 +31,7 @@ export function GradesScreen({
   onCalculator,
   onSubject,
   onTests,
+  onTranscript,
 }: {
   active: boolean;
   newCount: number;
@@ -40,6 +42,8 @@ export function GradesScreen({
   onSubject: (subjectId: string) => void;
   /** «Все тесты» — список сданных тестов */
   onTests: () => void;
+  /** «Транскрипт» — итоги за все семестры */
+  onTranscript: () => void;
 }) {
   const {
     results,
@@ -176,6 +180,16 @@ export function GradesScreen({
       >
         <ListChecks className="size-4 text-blk-accent" />
         <span className="flex-1">Все тесты</span>
+        <ChevronRight className="size-4 text-blk-muted" />
+      </button>
+      <button
+        type="button"
+        onClick={onTranscript}
+        className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
+      >
+        <ScrollText className="size-4 text-blk-accent" />
+        <span className="flex-1">Транскрипт</span>
+        <span className="text-blk-muted">все семестры · PDF</span>
         <ChevronRight className="size-4 text-blk-muted" />
       </button>
     </div>

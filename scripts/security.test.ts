@@ -964,6 +964,7 @@ describe("XSS: пользовательский текст — только те
         open() {},
         write: (s: string) => void (written += s),
         close() {},
+        images: [],
       },
       contentWindow: { print() {}, focus() {}, onafterprint: null as unknown },
       remove() {},

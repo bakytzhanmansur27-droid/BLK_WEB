@@ -61,6 +61,7 @@ const loadGrades = () => import("./grades-screen");
 const loadSubject = () => import("./subject-screen");
 const loadStudy = () => import("./study-screen");
 const loadPlan = () => import("./study-plan-screen");
+const loadTranscript = () => import("./transcript-screen");
 const loadReview = () => import("./test-review-screen");
 const loadTests = () => import("./my-tests-screen");
 const loadEdit = () => import("./profile-edit");
@@ -75,6 +76,9 @@ const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
 const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));
 const StudyPlanScreen = dynamic(() =>
   loadPlan().then((m) => m.StudyPlanScreen),
+);
+const TranscriptScreen = dynamic(() =>
+  loadTranscript().then((m) => m.TranscriptScreen),
 );
 const TestReviewScreen = dynamic(() =>
   loadReview().then((m) => m.TestReviewScreen),
@@ -109,11 +113,12 @@ const PRELOAD = [
   loadGpa,
   loadSettings,
   loadPlan,
+  loadTranscript,
 ];
 
 // Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
-// «Калькулятор GPA» и экран предмета — из «Оценок», ИУП — из «Учёбы»,
+// «Калькулятор GPA», экран предмета и транскрипт — из «Оценок», ИУП — из «Учёбы»,
 // edit / settings — из «Профиля».
 type Screen =
   | "home"
@@ -127,6 +132,7 @@ type Screen =
   | "tests"
   | "notifications"
   | "plan"
+  | "transcript"
   | ProfileSection;
 
 /** Экраны, которые открываются ссылкой /m/student#…. */
@@ -161,6 +167,7 @@ const TITLES: Record<Screen, string> = {
   tests: "Мои тесты",
   notifications: "Уведомления",
   plan: "Учебный план",
+  transcript: "Транскрипт",
   edit: "Редактировать профиль",
   settings: "Настройки",
 };
@@ -176,6 +183,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   test: "home",
   notifications: "home",
   plan: "study",
+  transcript: "grades",
 };
 
 export function MobileStudentApp() {
@@ -453,6 +461,7 @@ function MobileShell() {
                 onTerm={setGradesTerm}
                 onCalculator={() => go("gpa")}
                 onTests={() => openList()}
+                onTranscript={() => go("transcript")}
                 onSubject={(id) => {
                   setSubjectId(id);
                   go("subject");
@@ -474,6 +483,9 @@ function MobileShell() {
                 onPlan={() => go("plan")}
               />
             )}
+          </div>
+          <div hidden={screen !== "transcript"}>
+            {shown("transcript") && <TranscriptScreen />}
           </div>
           <div hidden={screen !== "plan"}>
             {shown("plan") && <StudyPlanScreen />}
@@ -550,7 +562,8 @@ function MobileShell() {
               active={
                 navScreen === "grades" ||
                 navScreen === "gpa" ||
-                navScreen === "subject"
+                navScreen === "subject" ||
+                navScreen === "transcript"
               }
               badge={newGrades}
               onClick={() => go("grades")}

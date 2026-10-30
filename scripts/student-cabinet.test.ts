@@ -7,6 +7,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   academicYearLabel,
+  computeGpa,
+  letter,
+  studentTranscript,
+  type Grade,
   fundingText,
   parseFunding,
   studentImportPlan,
@@ -16,6 +20,7 @@ import {
   type ImportContext,
   type RawRow,
 } from "../lib/data";
+import { transcriptHtml } from "../components/student/transcript-pdf";
 
 const ctx: ImportContext = {
   groups: [{ id: "CS-2401", course: 2 }],
@@ -176,5 +181,124 @@ describe("ИУП: учебный план группы на текущий уч�
       [5, 0],
     );
     assert.equal(studentStudyPlan(db, "нет"), null);
+  });
+});
+
+describe("транскрипт: все семестры, GPA за семестр и общий", () => {
+  const subjects = [
+    { id: "algo", name: "Алгоритмы", credits: 5 },
+    { id: "db", name: "Базы данных", credits: 4 },
+    { id: "pe", name: "Физическая культура", credits: 2 },
+  ];
+  const g = (
+    year: number,
+    semester: number,
+    subjectId: string,
+    rk1: number | null,
+    rk2: number | null,
+    exam: number | null,
+    studentId = "ST-1",
+  ): Grade => ({ studentId, subjectId, year, semester, rk1, rk2, exam });
+  const grades = [
+    g(2026, 1, "db", 95, 95, 95),
+    g(2026, 1, "algo", 80, 80, 80),
+    g(2026, 1, "pe", 90, 90, null), // без итога — не в GPA и кредитах
+    g(2025, 2, "algo", 60, 60, 60),
+    g(2026, 1, "db", 10, 10, 10, "ST-2"), // чужой
+  ];
+
+  it("семестры от раннего к позднему, дисциплины по алфавиту", () => {
+    const t = studentTranscript({ grades, subjects }, "ST-1");
+    assert.deepEqual(
+      t.terms.map((x) => [
+        x.term.year,
+        x.term.semester,
+        x.rows.map((r) => r.subject),
+      ]),
+      [
+        [2025, 2, ["Алгоритмы"]],
+        [2026, 1, ["Алгоритмы", "Базы данных", "Физическая культура"]],
+      ],
+    );
+  });
+
+  it("итог, буква и баллы — по шкале; без итога — null", () => {
+    const t = studentTranscript({ grades, subjects }, "ST-1");
+    const last = t.terms[1].rows;
+    const db = last.find((r) => r.subjectId === "db")!;
+    assert.equal(db.final, 95);
+    assert.equal(db.letter, letter(95).letter);
+    assert.equal(db.points, letter(95).points);
+    const pe = last.find((r) => r.subjectId === "pe")!;
+    assert.deepEqual([pe.final, pe.letter, pe.points], [null, null, null]);
+  });
+
+  it("GPA за семестр и общий — взвешенные по кредитам, только итоги", () => {
+    const t = studentTranscript({ grades, subjects }, "ST-1");
+    const fall = computeGpa([
+      { credits: 4, final: 95 },
+      { credits: 5, final: 80 },
+    ]);
+    assert.equal(t.terms[1].gpa, fall);
+    assert.equal(t.terms[1].credits, 9);
+    assert.equal(t.terms[0].gpa, computeGpa([{ credits: 5, final: 60 }]));
+    assert.equal(
+      t.gpa,
+      computeGpa([
+        { credits: 4, final: 95 },
+        { credits: 5, final: 80 },
+        { credits: 5, final: 60 },
+      ]),
+    );
+    assert.equal(t.credits, 14);
+    assert.equal(t.completed, 3);
+  });
+
+  it("оценок нет — пустой транскрипт, GPA null", () => {
+    const t = studentTranscript({ grades: [], subjects }, "ST-1");
+    assert.deepEqual(t, { terms: [], gpa: null, credits: 0, completed: 0 });
+  });
+});
+
+describe("транскрипт PDF: данные — только текстом", () => {
+  it("ФИО и названия экранируются, есть основа, специальность и итог", () => {
+    const html = transcriptHtml(
+      studentTranscript(
+        {
+          grades: [
+            {
+              studentId: "ST-1",
+              subjectId: "x",
+              year: 2026,
+              semester: 1,
+              rk1: 90,
+              rk2: 90,
+              exam: 90,
+            },
+          ],
+          subjects: [{ id: "x", name: "<b>Химия</b>", credits: 3 }],
+        },
+        "ST-1",
+      ),
+      {
+        id: "ST-1",
+        name: '<img src=x onerror="alert(1)">',
+        group: "CS-2401",
+        course: 1,
+        specialty: { code: "6B06101", name: "Информационные системы" },
+        funding: "Грант",
+      },
+      new Date("2026-10-30T10:00:00Z"),
+    );
+    assert.ok(!html.includes("<img src=x"));
+    assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+    assert.ok(html.includes("&lt;b&gt;Химия&lt;/b&gt;"));
+    for (const s of [
+      "6B06101 Информационные системы",
+      "Грант",
+      "CS-2401 · 1 курс",
+      "30.10.2026",
+    ])
+      assert.ok(html.includes(s), s);
   });
 });

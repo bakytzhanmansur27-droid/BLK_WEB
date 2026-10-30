@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardList,
   GraduationCap,
+  ScrollText,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -23,6 +24,7 @@ import { OverviewTab } from "./overview-tab";
 import { ScheduleTab } from "./schedule-tab";
 import { StudentHeader } from "./student-header";
 import { StudyPlanTab } from "./study-plan-tab";
+import { TranscriptTab } from "./transcript-tab";
 import { TestingTab, type TestingOpen } from "./testing-tab";
 import { useAssignments } from "./use-solution-upload";
 import { formatTimer, useTestSession } from "./use-test-session";
@@ -32,6 +34,7 @@ type Tab =
   | "schedule"
   | "plan"
   | "grades"
+  | "transcript"
   | "assignments"
   | "testing"
   | "deanery";
@@ -41,6 +44,7 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "schedule", label: "Расписание", icon: CalendarDays },
   { id: "plan", label: "ИУП", icon: ClipboardList },
   { id: "grades", label: "Оценки & GPA", icon: GraduationCap },
+  { id: "transcript", label: "Транскрипт", icon: ScrollText },
   { id: "assignments", label: "Модули", icon: Layers },
   { id: "testing", label: "Тестирование", icon: ListChecks },
   { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
@@ -180,6 +184,14 @@ export function StudentPortal() {
         hidden={tab !== "grades"}
       >
         <GradesTab />
+      </div>
+      <div
+        id="panel-transcript"
+        role="tabpanel"
+        aria-labelledby="tab-transcript"
+        hidden={tab !== "transcript"}
+      >
+        <TranscriptTab />
       </div>
       <div
         id="panel-assignments"
