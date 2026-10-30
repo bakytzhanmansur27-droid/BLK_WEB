@@ -133,17 +133,28 @@ export type Lesson = {
 };
 export type LessonInput = Omit<Lesson, "id">;
 
+/** Форма итогового контроля дисциплины в учебном плане (необязательна). */
+export const CONTROL_FORMS = [
+  "Экзамен",
+  "Дифференцированный зачёт",
+  "Зачёт",
+  "Курсовая работа",
+] as const;
+export type ControlForm = (typeof CONTROL_FORMS)[number];
+
 /** Дисциплина в учебном плане группы на семестр. */
 export type CurriculumItem = {
   id: string;
   group: string;
-  /** 1–12 */
+  /** Семестр обучения 1–12 (курс c — семестры 2c−1 и 2c) */
   semester: number;
   subjectId: string;
   /** Ведущий преподаватель */
   teacherId: string | null;
   hours: number;
   credits: number;
+  /** Форма контроля; null — не указана (в ИУП колонка не показывается) */
+  control: ControlForm | null;
 };
 export type CurriculumInput = Omit<CurriculumItem, "id">;
 

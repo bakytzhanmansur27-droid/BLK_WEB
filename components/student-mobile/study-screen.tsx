@@ -1,6 +1,12 @@
 "use client";
 
-import { BookOpen, ChevronRight, FolderOpen, Layers } from "lucide-react";
+import {
+  BookOpen,
+  ChevronRight,
+  ClipboardList,
+  FolderOpen,
+  Layers,
+} from "lucide-react";
 import { useState } from "react";
 import {
   isOverdue,
@@ -22,16 +28,20 @@ export { pendingByUrgency, timeLeft };
 /**
  * «Учёба»: сверху «Скоро сдавать», ниже предметы → модули по порядку →
  * задания (сдача файлом и/или текстом), файлы и видео; «Общее» — материалы
- * для всех групп. Скрытые модули и чужие группы не видны.
+ * для всех групп. Скрытые модули и чужие группы не видны. Внизу — вход
+ * в ИУП (учебный план на год).
  */
 export function StudyScreen({
   assignments,
   now,
   onSubmit,
+  onPlan,
 }: {
   assignments: Assignment[];
   now: Date | null;
   onSubmit: SubmitSolution;
+  /** Экран «Учебный план» (ИУП) */
+  onPlan: () => void;
 }) {
   const db = useDatabase();
   const studentId = useStudentId();
@@ -156,6 +166,23 @@ export function StudyScreen({
           </section>
         );
       })}
+
+      <button
+        type="button"
+        onClick={onPlan}
+        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-[#17171b]"
+      >
+        <ClipboardList className="size-4 shrink-0 text-blk-accent" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">
+            Индивидуальный учебный план
+          </span>
+          <span className="block text-sm text-blk-muted">
+            Дисциплины и кредиты на учебный год
+          </span>
+        </span>
+        <ChevronRight className="size-4 text-blk-muted" />
+      </button>
 
       {course.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-blk-border px-6 py-12 text-center">

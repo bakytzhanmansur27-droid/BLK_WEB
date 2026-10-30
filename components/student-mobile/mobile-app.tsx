@@ -60,6 +60,7 @@ import { useSwipeNav } from "./use-swipe-nav";
 const loadGrades = () => import("./grades-screen");
 const loadSubject = () => import("./subject-screen");
 const loadStudy = () => import("./study-screen");
+const loadPlan = () => import("./study-plan-screen");
 const loadReview = () => import("./test-review-screen");
 const loadTests = () => import("./my-tests-screen");
 const loadEdit = () => import("./profile-edit");
@@ -72,12 +73,13 @@ const loadBlink = () => import("./blink");
 const GradesScreen = dynamic(() => loadGrades().then((m) => m.GradesScreen));
 const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
 const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));
+const StudyPlanScreen = dynamic(() =>
+  loadPlan().then((m) => m.StudyPlanScreen),
+);
 const TestReviewScreen = dynamic(() =>
   loadReview().then((m) => m.TestReviewScreen),
 );
-const MyTestsScreen = dynamic(() =>
-  loadTests().then((m) => m.MyTestsScreen),
-);
+const MyTestsScreen = dynamic(() => loadTests().then((m) => m.MyTestsScreen));
 const ProfileEditScreen = dynamic(() =>
   loadEdit().then((m) => m.ProfileEditScreen),
 );
@@ -106,11 +108,13 @@ const PRELOAD = [
   loadEdit,
   loadGpa,
   loadSettings,
+  loadPlan,
 ];
 
 // Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
-// «Калькулятор GPA» и экран предмета — из «Оценок», edit / settings — из «Профиля».
+// «Калькулятор GPA» и экран предмета — из «Оценок», ИУП — из «Учёбы»,
+// edit / settings — из «Профиля».
 type Screen =
   | "home"
   | "grades"
@@ -122,6 +126,7 @@ type Screen =
   | "test"
   | "tests"
   | "notifications"
+  | "plan"
   | ProfileSection;
 
 /** Экраны, которые открываются ссылкой /m/student#…. */
@@ -155,6 +160,7 @@ const TITLES: Record<Screen, string> = {
   test: "Разбор теста",
   tests: "Мои тесты",
   notifications: "Уведомления",
+  plan: "Учебный план",
   edit: "Редактировать профиль",
   settings: "Настройки",
 };
@@ -169,6 +175,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   tests: "home",
   test: "home",
   notifications: "home",
+  plan: "study",
 };
 
 export function MobileStudentApp() {
@@ -464,8 +471,12 @@ function MobileShell() {
                 assignments={assignments}
                 now={now}
                 onSubmit={submit}
+                onPlan={() => go("plan")}
               />
             )}
+          </div>
+          <div hidden={screen !== "plan"}>
+            {shown("plan") && <StudyPlanScreen />}
           </div>
           <div hidden={screen !== "test"}>
             {shown("test") && (
@@ -552,7 +563,7 @@ function MobileShell() {
             <NavButton
               icon={BookOpen}
               label="Учёба"
-              active={navScreen === "study"}
+              active={navScreen === "study" || navScreen === "plan"}
               badge={pending}
               onClick={() => go("study")}
             />

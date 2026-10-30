@@ -19,6 +19,7 @@ import type {
   AttendanceRecord,
   CurriculumItem,
   Database,
+  ControlForm,
   Department,
   Funding,
   Grade,
@@ -772,24 +773,52 @@ const activity: ActivityEntry[] = [
  * Учебный план 1-го семестра: группа × дисциплина из расписания, ведущий —
  * преподаватель первой пары в неделе; часы — по кредитам дисциплины.
  */
+/** Форма контроля в демо-плане: язык и физкультура — зачёты, остальное — экзамен. */
+const DEMO_CONTROL: Record<string, ControlForm> = {
+  english: "Дифференцированный зачёт",
+  pe: "Зачёт",
+};
+/** Весенний семестр первокурсников (ИУП в демо — оба семестра года). */
+const DEMO_SPRING = ["calc", "networks", "os", "se", "philosophy", "pe"];
+
+/**
+ * Учебный план демо: дисциплины расписания — в осенний семестр курса группы
+ * (2·курс − 1), у первого курса — ещё весенний (до 4 дисциплин, которых нет
+ * осенью, без ведущего).
+ */
 function buildCurriculum(): CurriculumItem[] {
   const seen = new Map<string, CurriculumItem>();
+  const item = (
+    group: string,
+    semester: number,
+    subjectId: string,
+    teacherId: string | null,
+  ): CurriculumItem => {
+    const credits = subjects.find((s) => s.id === subjectId)?.credits ?? 1;
+    return {
+      id: demoUuid(8, seen.size + 1),
+      group,
+      semester,
+      subjectId,
+      teacherId,
+      hours: credits * HOURS_PER_CREDIT,
+      credits,
+      control: DEMO_CONTROL[subjectId] ?? "Экзамен",
+    };
+  };
   for (const l of [...lessons].sort(
     (a, b) => a.day - b.day || a.slot - b.slot,
   )) {
     const key = `${l.group}:${l.subjectId}`;
     if (seen.has(key)) continue;
-    const credits = subjects.find((s) => s.id === l.subjectId)?.credits ?? 1;
-    seen.set(key, {
-      id: demoUuid(8, seen.size + 1),
-      group: l.group,
-      semester: 1,
-      subjectId: l.subjectId,
-      teacherId: l.teacherId,
-      hours: credits * HOURS_PER_CREDIT,
-      credits,
-    });
+    const course = groups.find((g) => g.id === l.group)?.course ?? 1;
+    seen.set(key, item(l.group, 2 * course - 1, l.subjectId, l.teacherId));
   }
+  for (const g of groups.filter((x) => x.course === 1))
+    for (const subjectId of DEMO_SPRING.filter(
+      (s) => !seen.has(`${g.id}:${s}`),
+    ).slice(0, 4))
+      seen.set(`${g.id}:${subjectId}:2`, item(g.id, 2, subjectId, null));
   return [...seen.values()];
 }
 

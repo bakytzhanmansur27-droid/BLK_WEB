@@ -24,6 +24,7 @@ import type { ScheduleImportPayload } from "./schedule-import";
 import type {
   ActivityEntry,
   Assignment,
+  ControlForm,
   AttendanceMethod,
   AttendanceRecord,
   AttendanceStatus,
@@ -88,6 +89,14 @@ export const FUNDING_TO_DB = {
   Платное: "paid",
 } as const satisfies Record<Funding, string>;
 export const FUNDING_FROM_DB = invert(FUNDING_TO_DB);
+
+export const CONTROL_FORM_TO_DB = {
+  Экзамен: "exam",
+  "Дифференцированный зачёт": "diff_credit",
+  Зачёт: "credit",
+  "Курсовая работа": "coursework",
+} as const satisfies Record<ControlForm, string>;
+export const CONTROL_FORM_FROM_DB = invert(CONTROL_FORM_TO_DB);
 
 export const TEACHER_STATUS_TO_DB = {
   Активен: "active",
@@ -196,6 +205,8 @@ export type CurriculumRow = {
   teacher_id: string | null;
   hours: number;
   credits: number;
+  /** Нет в ответе старой cabinet_snapshot (миграция не применена) */
+  control?: keyof typeof CONTROL_FORM_FROM_DB | null;
 };
 export type SubjectRow = { id: string; name: string; credits: number };
 export type StudentRow = {
@@ -556,7 +567,8 @@ export const COLUMNS = {
   groups: "id, course, specialty_id, curator_id, headman_id",
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
-  curriculum: "id, group_id, semester, subject_id, teacher_id, hours, credits",
+  curriculum:
+    "id, group_id, semester, subject_id, teacher_id, hours, credits, control",
   students: "id, full_name, email, group_id, status, archived_at, avatar_path",
   teachers: "id, full_name, email, department, position, status, archived_at",
   departments: "id, name",
@@ -618,6 +630,7 @@ export const mapCurriculum = (r: CurriculumRow): CurriculumItem => ({
   teacherId: r.teacher_id,
   hours: r.hours,
   credits: r.credits,
+  control: (r.control && CONTROL_FORM_FROM_DB[r.control]) ?? null,
 });
 export const mapSubject = (r: SubjectRow): Subject => ({ ...r });
 export const mapSpecialty = (r: SpecialtyRow): Specialty => ({

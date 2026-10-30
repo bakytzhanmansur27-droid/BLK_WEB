@@ -775,6 +775,7 @@ export function curriculumCopyPlan(
           teacherId: null,
           hours: c.hours,
           credits: c.credits,
+          control: c.control,
         });
     }
   }

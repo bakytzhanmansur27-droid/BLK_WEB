@@ -2,6 +2,7 @@
 
 import {
   CalendarDays,
+  ClipboardList,
   GraduationCap,
   Landmark,
   Layers,
@@ -21,16 +22,24 @@ import { STUDENT_MOBILE_HOME } from "@/lib/supabase/home";
 import { OverviewTab } from "./overview-tab";
 import { ScheduleTab } from "./schedule-tab";
 import { StudentHeader } from "./student-header";
+import { StudyPlanTab } from "./study-plan-tab";
 import { TestingTab, type TestingOpen } from "./testing-tab";
 import { useAssignments } from "./use-solution-upload";
 import { formatTimer, useTestSession } from "./use-test-session";
 
 type Tab =
-  "overview" | "schedule" | "grades" | "assignments" | "testing" | "deanery";
+  | "overview"
+  | "schedule"
+  | "plan"
+  | "grades"
+  | "assignments"
+  | "testing"
+  | "deanery";
 
 const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Обзор", icon: LayoutDashboard },
   { id: "schedule", label: "Расписание", icon: CalendarDays },
+  { id: "plan", label: "ИУП", icon: ClipboardList },
   { id: "grades", label: "Оценки & GPA", icon: GraduationCap },
   { id: "assignments", label: "Модули", icon: Layers },
   { id: "testing", label: "Тестирование", icon: ListChecks },
@@ -155,6 +164,14 @@ export function StudentPortal() {
         hidden={tab !== "schedule"}
       >
         <ScheduleTab now={now} />
+      </div>
+      <div
+        id="panel-plan"
+        role="tabpanel"
+        aria-labelledby="tab-plan"
+        hidden={tab !== "plan"}
+      >
+        <StudyPlanTab />
       </div>
       <div
         id="panel-grades"

@@ -27,6 +27,7 @@ import {
 import { createSeed, DATA_VERSION, SEED_TERM } from "../lib/data/seed";
 import {
   DOCUMENT_TYPE_TO_DB,
+  CONTROL_FORM_TO_DB,
   FUNDING_TO_DB,
   LESSON_TYPE_TO_DB as LESSON_TYPE,
   MATERIAL_CATEGORY_TO_DB,
@@ -69,6 +70,21 @@ function lessonUuid(id: string) {
 
 // ─── SQL-литералы ──────────────────────────────────────────────────────────
 type Value = string | number | boolean | null | undefined | { raw: string };
+/** Форма контроля плана — одним update (колонка новой миграции, блок student). */
+function curriculumControlSql(db: Database) {
+  const rows = db.curriculum.flatMap((c) =>
+    c.control
+      ? [`    (${lit(c.id)}::uuid, ${lit(CONTROL_FORM_TO_DB[c.control])})`]
+      : [],
+  );
+  if (!rows.length) return "";
+  return `update public.curriculum c set control = v.control
+  from (values
+${rows.join(",\n")}
+  ) v (id, control)
+ where c.id = v.id;`;
+}
+
 function lit(v: Value): string {
   if (v === null || v === undefined) return "null";
   if (typeof v === "object") return v.raw;
@@ -431,6 +447,8 @@ function generate(db: Database) {
         c.credits,
       ]),
     ),
+    // Форма контроля (миграция 20261110120100_curriculum_control)
+    newSchemaBlock(curriculumControlSql(db), "student"),
     insert(
       "lessons",
       [

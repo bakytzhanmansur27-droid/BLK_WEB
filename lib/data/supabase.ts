@@ -88,6 +88,7 @@ import {
   ROOM_TYPE_TO_DB,
   scheduleImportArgs,
   specialtyToDb,
+  CONTROL_FORM_TO_DB,
   FUNDING_TO_DB,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
@@ -160,6 +161,8 @@ const TABLES: Record<
      * SQL), снимок получает пустой список, а не ошибку загрузки кабинета.
      */
     optional?: true;
+    /** Колонки новой миграции: их ещё нет — читаем без них (поле — null). */
+    newColumns?: string[];
   }
 > = {
   // Одна строка — сортировать нечего
@@ -175,6 +178,7 @@ const TABLES: Record<
   subjects: { table: "subjects", order: [["id", true]] },
   curriculum: {
     table: "curriculum",
+    newColumns: ["control"],
     studentScope: "group",
     teacherScope: "groups",
     order: [
@@ -619,32 +623,40 @@ export function createSupabaseData(
     null;
 
   async function fetchTable<K extends TableKey>(key: K): Promise<Rows[K]> {
-    const { adminOnly, optional } = TABLES[key];
+    const { adminOnly, optional, newColumns } = TABLES[key];
     // RLS отдаст пусто — не нагружаем базу перебором таблицы
     if (adminOnly && scope?.role !== "admin") return [] as unknown as Rows[K];
-    const rows = fetchAll(key);
-    // Новой таблицы ещё нет в базе — пусто, кабинет загружается как раньше
-    return optional
-      ? rows.catch((e) => {
-          if (e instanceof SchemaPendingError) return [] as unknown as Rows[K];
-          throw e;
-        })
-      : rows;
+    // Новой таблицы или колонки ещё нет в базе (код раньше миграции):
+    // таблица — пусто, колонка — читаем без неё; кабинет загружается как раньше
+    return fetchAll(key).catch((e) => {
+      if (!(e instanceof SchemaPendingError)) throw e;
+      if (optional) return [] as unknown as Rows[K];
+      if (!newColumns) throw e;
+      const columns = COLUMNS[key]
+        .split(",")
+        .map((c) => c.trim())
+        .filter((c) => !newColumns.includes(c))
+        .join(", ");
+      return fetchAll(key, columns);
+    });
   }
 
-  async function fetchAll<K extends TableKey>(key: K): Promise<Rows[K]> {
+  async function fetchAll<K extends TableKey>(
+    key: K,
+    columns: string = COLUMNS[key],
+  ): Promise<Rows[K]> {
     const { table, order, limit, own } = TABLES[key];
     const studentId = scope?.role === "student" ? scope.studentId : null;
     const filter =
       own && studentId ? (q: Filter) => q.eq(own, studentId) : undefined;
     if (limit) {
-      let q = getClient().from(table).select(COLUMNS[key]) as unknown as Filter;
+      let q = getClient().from(table).select(columns) as unknown as Filter;
       if (filter) q = filter(q);
       for (const [column, ascending] of order)
         q = q.order(column, { ascending });
       return run(q.limit(limit)) as Promise<Rows[K]>;
     }
-    return selectAll(table, COLUMNS[key], order, filter) as Promise<Rows[K]>;
+    return selectAll(table, columns, order, filter) as Promise<Rows[K]>;
   }
 
   /**
@@ -1151,7 +1163,11 @@ export function createSupabaseData(
     return row;
   }
 
-  function curriculumRow(patch: Partial<CurriculumInput>) {
+  /** current — запись до правки: снять форму контроля (null), если была. */
+  function curriculumRow(
+    patch: Partial<CurriculumInput>,
+    current?: CurriculumInput,
+  ) {
     const row: Record<string, unknown> = {};
     if (patch.group !== undefined) row.group_id = patch.group;
     if (patch.semester !== undefined) row.semester = patch.semester;
@@ -1159,6 +1175,10 @@ export function createSupabaseData(
     if (patch.teacherId !== undefined) row.teacher_id = patch.teacherId;
     if (patch.hours !== undefined) row.hours = patch.hours;
     if (patch.credits !== undefined) row.credits = patch.credits;
+    // Без формы контроля колонку не пишем: план добавляется и до миграции
+    // 20261110120100; снять форму (null) — только если она была (колонка есть)
+    if (patch.control) row.control = CONTROL_FORM_TO_DB[patch.control];
+    else if (patch.control === null && current?.control) row.control = null;
     return row;
   }
 
@@ -1944,7 +1964,7 @@ export function createSupabaseData(
       const current = db().curriculum.find((c) => c.id === id);
       if (!current) throw new DataError("Запись учебного плана не найдена");
       checkCurriculum(db(), { ...current, ...patch }, id);
-      const row = curriculumRow(patch);
+      const row = curriculumRow(patch, current);
       if (!Object.keys(row).length) return;
       const updated = await run(
         client().from("curriculum").update(row).eq("id", id).select("id"),
@@ -1981,7 +2001,7 @@ export function createSupabaseData(
       const rows = await run(
         client()
           .from("curriculum")
-          .insert(inputs.map(curriculumRow))
+          .insert(inputs.map((input) => curriculumRow(input)))
           .select("id"),
         {
           "23505":

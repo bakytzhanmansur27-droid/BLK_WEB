@@ -118,6 +118,7 @@ export function CurriculumView() {
         teacherId: null,
         credits: subject?.credits ?? 5,
         hours: (subject?.credits ?? 5) * HOURS_PER_CREDIT,
+        control: null,
       },
     });
   }
@@ -280,6 +281,7 @@ export function CurriculumView() {
                 <th className="py-3.5 pr-4 font-medium">Семестр</th>
                 <th className="py-3.5 pr-4 font-medium">Часы</th>
                 <th className="py-3.5 pr-4 font-medium">Кредиты</th>
+                <th className="py-3.5 pr-4 font-medium">Контроль</th>
                 <th className="py-3.5 pr-4 font-medium">
                   Ведущий преподаватель
                 </th>
@@ -302,6 +304,9 @@ export function CurriculumView() {
                   </td>
                   <td className="py-3 pr-4 text-[#e4e4e9] tabular-nums">
                     {c.credits}
+                  </td>
+                  <td className="py-3 pr-4 text-[#e4e4e9]">
+                    {c.control ?? <span className="text-blk-muted">—</span>}
                   </td>
                   <td className="py-3 pr-4">
                     {c.teacher ? (
@@ -340,7 +345,7 @@ export function CurriculumView() {
               {pageRows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
                     {hasFilters
@@ -381,6 +386,7 @@ export function CurriculumView() {
                   teacherId: modal.item.teacherId,
                   hours: modal.item.hours,
                   credits: modal.item.credits,
+                  control: modal.item.control,
                 }
               : modal.initial
           }

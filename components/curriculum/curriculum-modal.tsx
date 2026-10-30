@@ -9,9 +9,11 @@ import {
   usePendingSubmit,
 } from "@/components/ui/modal";
 import {
+  CONTROL_FORMS,
   HOURS_PER_CREDIT,
   SEMESTERS,
   shortName,
+  type ControlForm,
   type CurriculumInput,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
@@ -186,6 +188,25 @@ export function CurriculumModal({
               className={fieldClass}
             />
           </Field>
+          <div className="col-span-2">
+            <Field label="Форма контроля (необязательно)">
+              <select
+                value={values.control ?? ""}
+                onChange={(e) =>
+                  update(
+                    "control",
+                    (e.target.value || null) as ControlForm | null,
+                  )
+                }
+                className={fieldClass}
+              >
+                <option value="">Не указана</option>
+                {CONTROL_FORMS.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
           <div className="col-span-2">
             <Field label="Ведущий преподаватель">
               <select

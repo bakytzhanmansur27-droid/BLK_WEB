@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261110120000_student_funding должны быть применены.
+-- Миграции до 20261110120100_curriculum_control должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -3618,6 +3618,74 @@ begin
   perform pg_temp.check('funding', 'изменение основы — в журнале (record_id = student_id)', f_audit = 1, f_audit::text);
   perform pg_temp.check('funding', 'импорт студентов записывает основу обучения',
     f_imported = 'paid', coalesce(f_imported, 'нет') || ' · ' || coalesce(f_import::text, ''));
+end;
+$$;
+
+-- =============================================================================
+-- Форма контроля в учебном плане (миграция 20261110120100_curriculum_control):
+-- студент читает план своей группы с формой (ИУП), но не меняет её;
+-- преподаватель — тоже; админ задаёт и снимает; значение вне списка база не
+-- принимает. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  v_inst uuid;
+  v_sgroup text;
+  v_item uuid;
+  v_other uuid;  -- строка плана другой группы (форма ставится и ей)
+  c_stu_read text;
+  c_stu_write text;
+  c_tea_write text;
+  c_adm_write text;
+  c_adm_clear text;
+  c_adm_bad text;
+  e_err text;
+begin
+  select s.group_id, s.institution_id into v_sgroup, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select id into v_item from public.curriculum
+   where institution_id = v_inst and group_id = v_sgroup order by semester, subject_id limit 1;
+  select id into v_other from public.curriculum
+   where institution_id = v_inst and group_id <> v_sgroup order by group_id, semester limit 1;
+  if v_sgroup is null or adm is null or v_item is null then
+    perform pg_temp.check('curriculum', 'форма контроля', null, 'нет тестовых аккаунтов или плана группы — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    update public.curriculum set control = 'diff_credit' where id in (v_item, v_other);
+
+    c_stu_read := pg_temp.val(stu, format('select control from public.curriculum where id = %L', v_item));
+    c_stu_write := pg_temp.run(stu, format('update public.curriculum set control = ''exam'' where id = %L', v_item));
+    c_tea_write := pg_temp.run(tea, format('update public.curriculum set control = ''exam'' where id = %L', v_item));
+    c_adm_write := pg_temp.run(adm, format('update public.curriculum set control = ''coursework'' where id = %L', v_item));
+    c_adm_clear := pg_temp.run(adm, format('update public.curriculum set control = null where id = %L', v_item));
+    c_adm_bad := pg_temp.run(adm, format('update public.curriculum set control = ''oral'' where id = %L', v_item));
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then e_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('curriculum', 'сценарии выполнились без ошибок', e_err is null, e_err);
+  perform pg_temp.check('curriculum', 'студент видит форму контроля в плане своей группы', c_stu_read = 'diff_credit', c_stu_read);
+  perform pg_temp.check('curriculum', 'студент не меняет форму контроля', pg_temp.denied(c_stu_write), c_stu_write);
+  perform pg_temp.check('curriculum', 'преподаватель не меняет форму контроля', pg_temp.denied(c_tea_write), c_tea_write);
+  perform pg_temp.check('curriculum', 'admin задаёт форму контроля', c_adm_write = 'ok:1', c_adm_write);
+  perform pg_temp.check('curriculum', 'admin снимает форму контроля (null)', c_adm_clear = 'ok:1', c_adm_clear);
+  perform pg_temp.check('curriculum', 'форму вне списка база не принимает',
+    c_adm_bad like 'error:%curriculum_control_value%', c_adm_bad);
 end;
 $$;
 

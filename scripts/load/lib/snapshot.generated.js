@@ -41,7 +41,7 @@ export const SNAPSHOT = [
   {
     "key": "curriculum",
     "table": "curriculum",
-    "select": "id,group_id,semester,subject_id,teacher_id,hours,credits",
+    "select": "id,group_id,semester,subject_id,teacher_id,hours,credits,control",
     "order": "group_id.asc,semester.asc,subject_id.asc",
     "limit": null,
     "own": null,
