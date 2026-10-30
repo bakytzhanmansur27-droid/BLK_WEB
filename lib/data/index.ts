@@ -14,6 +14,7 @@ export * from "./selectors";
 export * from "./files";
 export * from "./import";
 export * from "./schedule-import";
+export * from "./curriculum-import";
 export * from "./attendance";
 export * from "./profile";
 export * from "./inbox";

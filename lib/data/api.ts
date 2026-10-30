@@ -73,6 +73,11 @@ import type {
   ScheduleImportReport,
 } from "./schedule-import";
 import {
+  curriculumReport,
+  planCurriculum,
+  type CurriculumImportReport,
+} from "./curriculum-import";
+import {
   importActivityText,
   lessonConflictDetails,
   scheduleActivityText,
@@ -340,6 +345,13 @@ export type DataApi = {
   ) => Promise<CurriculumItem[]>;
   /** Убрать строки плана (отмена копирования) */
   deleteCurriculumItems: (ids: string[]) => Promise<void>;
+  /**
+   * Импорт из Excel/CSV (planCurriculum): новые дисциплины, затем строки
+   * плана — новые добавляются, существующие (группа × семестр × дисциплина)
+   * обновляются. Строка с ошибкой (в файле или в базе) пропускается,
+   * остальные записываются — она попадает в skipped отчёта.
+   */
+  importCurriculum: (rows: RawRow[]) => Promise<CurriculumImportReport>;
 
   // Расписание. Конфликты (преподаватель, аудитория, группа, вместимость)
   // бросают LessonConflictError, пока не передано confirmConflicts.
@@ -1847,6 +1859,42 @@ export function createDataApi(store: DataStore): DataApi {
         ...d,
         curriculum: d.curriculum.filter((c) => !set.has(c.id)),
       }));
+    },
+    async importCurriculum(rows) {
+      const plan = planCurriculum(db(), rows);
+      const report = curriculumReport(plan);
+      const updates = new Map(plan.update.map((u) => [u.id, u.input]));
+      const added = plan.insert.map((input) => ({
+        ...input,
+        id: crypto.randomUUID(),
+      }));
+      update((d) =>
+        logActivity(
+          {
+            ...d,
+            subjects: [
+              ...d.subjects,
+              ...plan.newSubjects.map(({ id, name, credits }) => ({
+                id,
+                name,
+                credits,
+              })),
+            ],
+            curriculum: [
+              ...d.curriculum.map((c) =>
+                updates.has(c.id) ? { ...c, ...updates.get(c.id)! } : c,
+              ),
+              ...added,
+            ],
+          },
+          `Импорт учебного плана: добавлено ${report.inserted}, обновлено ${report.updated}${
+            report.subjects.length
+              ? `, новых дисциплин ${report.subjects.length}`
+              : ""
+          }${report.skipped.length ? `, пропущено ${report.skipped.length}` : ""}`,
+        ),
+      );
+      return report;
     },
 
     async updateTeachers(ids, patch) {

@@ -56,6 +56,8 @@ export const E2E = {
   submission: "e2e05b00-0000-4000-8000-000000000001",
   specialty: "e2e05bec-0000-4000-8000-000000000001",
   specialtyName: "Программная инженерия",
+  /** Дисциплина, которую создаёт импорт учебного плана (сид её удаляет) */
+  importSubject: "Теория вероятностей E2E",
 } as const;
 
 /** 12 пар: 06:00–07:20, 07:30–08:50, … 22:30–23:50 */
@@ -210,6 +212,15 @@ async function resetData(db: SupabaseClient, uids: string[]) {
       `очистка ${table}`,
       db.from(table).delete().eq("institution_id", INST),
     );
+  // Дисциплины, созданные импортом учебного плана прошлых прогонов
+  await must(
+    "очистка subjects",
+    db
+      .from("subjects")
+      .delete()
+      .eq("institution_id", INST)
+      .not("id", "in", `(${Object.values(E2E.subjects).join(",")})`),
+  );
   if (uids.length)
     await must(
       "очистка inbox",

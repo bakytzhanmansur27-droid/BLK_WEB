@@ -180,7 +180,10 @@ function parseSlot(pairRaw: string, startRaw: string): number | string {
 }
 
 /** Преподаватель по ID, email, ФИО или «Фамилия И. О.»; строка — ошибка. */
-function findTeacher(db: Database, raw: string): string | { id: string } {
+export function findTeacher(
+  db: Pick<Database, "teachers">,
+  raw: string,
+): string | { id: string } {
   const v = norm(raw);
   if (!v) return "Не указан преподаватель";
   const key = v.toLowerCase();
@@ -203,7 +206,7 @@ function findTeacher(db: Database, raw: string): string | { id: string } {
 }
 
 /** Свободный код новой дисциплины: S-001, S-002… (без учёта регистра). */
-function nextSubjectIds(taken: string[], count: number) {
+export function nextSubjectIds(taken: string[], count: number) {
   const busy = new Set(taken.map((t) => t.toLowerCase()));
   const out: string[] = [];
   for (let n = 1; out.length < count; n++) {

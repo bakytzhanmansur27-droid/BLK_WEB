@@ -1,20 +1,35 @@
 "use client";
 
-import { CopyPlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import {
+  CopyPlus,
+  Download,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import {
   compareGroupCodes,
   DataError,
   HOURS_PER_CREDIT,
+  parseTable,
   peopleLabel,
   SEMESTERS,
   shortName,
   subjectName,
   type CurriculumInput,
   type CurriculumItem,
+  type RawRow,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
+import { CurriculumImportModal } from "@/components/import/curriculum-import-modal";
+import { downloadCurriculumTemplate } from "@/components/import/templates";
 import { Avatar } from "@/components/ui/avatar";
 import {
   primaryButtonClass,
@@ -44,6 +59,38 @@ export function CurriculumView() {
 
   const closeModal = useCallback(() => setModal(null), []);
   const closeCopy = useCallback(() => setCopying(false), []);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    rows: RawRow[];
+  } | null>(null);
+
+  /** Файл плана → строки по колонкам шаблона → предпросмотр. */
+  async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Сбрасываем, чтобы повторный выбор того же файла снова вызвал onChange
+    e.target.value = "";
+    if (!file || reading) return;
+    setReading(true);
+    try {
+      const parsed = parseTable(await readSpreadsheet(file), "curriculum");
+      if (!parsed.ok)
+        toast.error("Файл не подходит для импорта", {
+          description: parsed.error,
+        });
+      else setPendingImport({ fileName: file.name, rows: parsed.rows });
+    } catch (err) {
+      toast.error("Не удалось прочитать файл", {
+        description:
+          err instanceof SpreadsheetError
+            ? err.message
+            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+      });
+    } finally {
+      setReading(false);
+    }
+  }
 
   async function copyPlan(inputs: CurriculumInput[], source: string) {
     let created: CurriculumItem[];
@@ -176,6 +223,35 @@ export function CurriculumView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadCurriculumTemplate(db)}
+            className={secondaryButtonClass}
+            title="Шаблон Excel для импорта учебного плана"
+          >
+            <Download className="size-4 text-blk-accent" />
+            Скачать шаблон
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={reading}
+            className={`${secondaryButtonClass} disabled:opacity-60`}
+          >
+            {reading ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Upload className="size-4 text-blk-accent" />
+            )}
+            Импорт из Excel
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.csv"
+            onChange={handleImportFile}
+            className="hidden"
+          />
           <button
             type="button"
             onClick={() => setCopying(true)}
@@ -393,6 +469,14 @@ export function CurriculumView() {
           editId={modal.mode === "edit" ? modal.item.id : undefined}
           onClose={closeModal}
           onSubmit={handleSubmit}
+        />
+      )}
+
+      {pendingImport && (
+        <CurriculumImportModal
+          fileName={pendingImport.fileName}
+          rows={pendingImport.rows}
+          onClose={() => setPendingImport(null)}
         />
       )}
 

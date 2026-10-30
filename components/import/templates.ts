@@ -1,8 +1,13 @@
 import { filePart } from "@/components/teacher/report-export";
 import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
+  CONTROL_FORMS,
   COURSES,
+  CREDITS_MAX,
+  CREDITS_MIN,
   DAYS,
+  HOURS_PER_CREDIT,
+  SEMESTERS,
   FUNDINGS,
   groupSpecialty,
   IMPORT_COLUMNS,
@@ -13,6 +18,7 @@ import {
   SPECIALTY_LEVELS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
+  type CurriculumImportReport,
   type Database,
   type GroupImportReport,
   type ImportKind,
@@ -172,6 +178,58 @@ export function downloadSpecialtiesTemplate(db: Database) {
         ],
       ],
     ]),
+  ]);
+}
+
+/**
+ * Шаблон импорта учебного плана: Группа, Семестр, Дисциплина, Кредиты,
+ * Часы, Форма контроля, Преподаватель + «Справочник» — группы, дисциплины,
+ * формы контроля и работающие преподаватели.
+ */
+export function downloadCurriculumTemplate(db: Database) {
+  const working = db.teachers.filter((t) => !t.archivedAt);
+  downloadWorkbook("template-curriculum", [
+    {
+      name: "Учебный план",
+      header: [...IMPORT_COLUMNS.curriculum],
+      rows: [],
+      // Группа — как текст: «2-23» Excel не превратит в дату
+      textColumns: [0],
+    },
+    lookupSheet([
+      ["Группа", db.groups.map((g) => g.id)],
+      ["Курс группы", db.groups.map((g) => String(g.course))],
+      ["Дисциплина", db.subjects.map((s) => s.name)],
+      ["Форма контроля", [...CONTROL_FORMS]],
+      ["Преподаватель", working.map((t) => t.name)],
+      ["Email преподавателя", working.map((t) => t.email)],
+      [
+        "Подсказка",
+        [
+          "Одна строка — дисциплина в плане группы на семестр",
+          "Обязательно: Группа, Семестр, Дисциплина, Кредиты",
+          `Семестр — номер семестра обучения от ${Math.min(...SEMESTERS)} до ${Math.max(...SEMESTERS)} (курс 1 — семестры 1 и 2)`,
+          `Кредиты — от ${CREDITS_MIN} до ${CREDITS_MAX}`,
+          `Часы — пусто: кредиты × ${HOURS_PER_CREDIT}`,
+          "Дисциплины, которой нет в справочнике, — будет создана",
+          "Дисциплина уже есть в плане группы на семестр — обновится",
+          "Форма контроля и преподаватель пусто — у существующей не меняются",
+          "Преподаватель — ФИО, email или ID (ведущий даёт доступ к журналу группы)",
+          "Группа должна существовать (Группы → Импорт из Excel)",
+        ],
+      ],
+    ]),
+  ]);
+}
+
+/** Ошибки импорта учебного плана в .xlsx. */
+export function downloadCurriculumErrors(report: CurriculumImportReport) {
+  downloadWorkbook("import-errors-curriculum", [
+    {
+      name: "Пропущено",
+      header: ["Строка файла", "Дисциплина", "Причины"],
+      rows: report.skipped.map((s) => [s.row, s.title, s.reasons.join("; ")]),
+    },
   ]);
 }
 

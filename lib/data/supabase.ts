@@ -64,6 +64,12 @@ import {
   type InviteResult,
 } from "./import";
 import type { ScheduleImportReport } from "./schedule-import";
+import {
+  curriculumReport,
+  curriculumRowTitle,
+  planCurriculum,
+  type CurriculumImportRow,
+} from "./curriculum-import";
 import type { DataStatus, SessionUser, StatusSource } from "./store";
 import {
   COLUMNS,
@@ -2034,6 +2040,87 @@ export function createSupabaseData(
       if (!ids.length) return;
       await run(client().from("curriculum").delete().in("id", ids));
       await refresh(["curriculum"]);
+    },
+
+    async importCurriculum(rows) {
+      // Проверка по свежему снимку; база повторит её (check и unique плана)
+      const plan = planCurriculum(db(), rows);
+      const report = curriculumReport(plan);
+      const TAKEN = {
+        "23505":
+          "Дисциплина уже есть в плане группы на этот семестр — обновите страницу",
+      };
+      // Строку, которую не приняла база, — в пропущенные, остальные пишем
+      const failed = (r: CurriculumImportRow, e: unknown) => {
+        if (!(e instanceof DataError)) throw e;
+        report.skipped.push({
+          row: r.row,
+          title: curriculumRowTitle(r),
+          reasons: [e.message],
+        });
+      };
+      if (plan.newSubjects.length)
+        await run(
+          client()
+            .from("subjects")
+            .insert(
+              plan.newSubjects.map(({ id, name, credits }) => ({
+                id,
+                name,
+                credits,
+              })),
+            ),
+          {
+            "23505":
+              "Справочник дисциплин изменился — обновите страницу и повторите",
+          },
+        );
+
+      const inserts = plan.rows.filter((r) => r.action === "insert");
+      if (inserts.length)
+        try {
+          // Обычно — один insert; не принят — по строке
+          await run(
+            client()
+              .from("curriculum")
+              .insert(inserts.map((r) => curriculumRow(r.input!))),
+            TAKEN,
+          );
+        } catch (e) {
+          if (!(e instanceof DataError)) throw e;
+          for (const r of inserts)
+            await run(
+              client().from("curriculum").insert(curriculumRow(r.input!)),
+              TAKEN,
+            ).catch((err) => {
+              failed(r, err);
+              report.inserted -= 1;
+            });
+        }
+
+      await Promise.all(
+        plan.rows
+          .filter((r) => r.action === "update")
+          .map(async (r) => {
+            const current = db().curriculum.find((c) => c.id === r.itemId);
+            try {
+              const updated = await run(
+                client()
+                  .from("curriculum")
+                  .update(curriculumRow(r.input!, current))
+                  .eq("id", r.itemId!)
+                  .select("id"),
+              );
+              if (!updated?.length) throw new DataError(NOT_FOUND);
+            } catch (err) {
+              failed(r, err);
+              report.updated -= 1;
+            }
+          }),
+      );
+      report.skipped.sort((a, b) => a.row - b.row);
+      await refresh(["subjects", "curriculum"]);
+      return report;
     },
 
     // ---------- Расписание

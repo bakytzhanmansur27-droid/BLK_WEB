@@ -32,7 +32,8 @@ import {
 /** Импорт людей (с приглашениями). */
 export type ImportKind = "students" | "teachers";
 /** Что загружается из файла: люди, группы или расписание. */
-export type TableKind = ImportKind | "groups" | "schedule" | "specialties";
+export type TableKind =
+  ImportKind | "groups" | "schedule" | "specialties" | "curriculum";
 
 /** Колонки шаблона = колонки экспорта (лишние при импорте игнорируются). */
 export const IMPORT_COLUMNS = {
@@ -72,6 +73,17 @@ export const IMPORT_COLUMNS = {
     "Аудитория",
     "Тип занятия",
   ],
+  // Одна строка — дисциплина в плане группы на семестр; часы пусто —
+  // кредиты × HOURS_PER_CREDIT
+  curriculum: [
+    "Группа",
+    "Семестр",
+    "Дисциплина",
+    "Кредиты",
+    "Часы",
+    "Форма контроля",
+    "Преподаватель",
+  ],
 } as const satisfies Record<TableKind, readonly string[]>;
 
 /** Без этих колонок файл не принимается. */
@@ -87,6 +99,7 @@ export const REQUIRED_COLUMNS: Record<TableKind, string[]> = {
     "Преподаватель",
     "Аудитория",
   ],
+  curriculum: ["Группа", "Семестр", "Дисциплина", "Кредиты"],
 };
 
 const KIND_GENITIVE: Record<TableKind, string> = {
@@ -95,6 +108,7 @@ const KIND_GENITIVE: Record<TableKind, string> = {
   groups: "групп",
   specialties: "специальностей",
   schedule: "расписания",
+  curriculum: "учебного плана",
 };
 
 /** Какие колонки показывать в предпросмотре (служебные — нет). */
@@ -130,6 +144,15 @@ export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
     "Преподаватель",
     "Аудитория",
     "Тип занятия",
+  ],
+  curriculum: [
+    "Группа",
+    "Семестр",
+    "Дисциплина",
+    "Кредиты",
+    "Часы",
+    "Форма контроля",
+    "Преподаватель",
   ],
 };
 
@@ -177,6 +200,16 @@ const ALIASES: Record<string, string> = {
   "ауд.": "Аудитория",
   тип: "Тип занятия",
   "вид занятия": "Тип занятия",
+  "семестр обучения": "Семестр",
+  кредитов: "Кредиты",
+  "кредиты ects": "Кредиты",
+  часов: "Часы",
+  "академических часов": "Часы",
+  контроль: "Форма контроля",
+  "вид контроля": "Форма контроля",
+  "форма итогового контроля": "Форма контроля",
+  "ведущий преподаватель": "Преподаватель",
+  ведущий: "Преподаватель",
 };
 
 function canonicalColumn(header: string, kind: TableKind) {
