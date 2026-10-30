@@ -120,11 +120,13 @@ test("справки: шаблон → справка студента → пр�
       .from("certificate_templates")
       .delete()
       .eq("institution_id", E2E_INSTITUTION);
-    await db
+    // Только форма обучения: специальность у группы уже своя (сид)
+    const { error } = await db
       .from("groups")
-      .update({ study_form: "full_time", specialty_id: E2E.specialty })
+      .update({ study_form: "full_time" })
       .eq("institution_id", E2E_INSTITUTION)
       .eq("id", E2E.group);
+    expect(error).toBeNull();
   });
 
   await test.step("админ: шаблон, подписант, печать и подпись, PDF-образец", async () => {
@@ -153,6 +155,10 @@ test("справки: шаблон → справка студента → пр�
     });
     await expect(page.getByRole("img", { name: "Печать" })).toBeVisible();
     await expect(page.getByRole("img", { name: "Подпись" })).toBeVisible();
+    // По умолчанию — первый по алфавиту; нужен студент сценария
+    await page
+      .getByLabel("Студент для предпросмотра")
+      .selectOption(E2E.students.me);
     const preview = page.getByLabel("Предпросмотр справки");
     await expect(preview).toContainText(E2E.names.me.split(" ")[1]);
     await expect(preview).toContainText("форма обучения — очная");
