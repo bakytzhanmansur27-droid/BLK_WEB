@@ -95,6 +95,11 @@ export function rpc(name: string, handler: RpcHandler) {
 export function table(name: string, rows: Record<string, unknown>[]) {
   tables.set(name, rows);
 }
+/** Ответ на insert(...).select(): строка, которую «вернула база», или ошибка */
+const inserts = new Map<string, (payload: unknown) => Result>();
+export function onInsert(name: string, fn: (payload: unknown) => Result) {
+  inserts.set(name, fn);
+}
 export function onSignIn(fn: typeof signIn) {
   signIn = fn;
 }
@@ -124,6 +129,7 @@ export function reset() {
   rpcs.clear();
   tables.clear();
   files.clear();
+  inserts.clear();
   calls.length = 0;
   fetches.length = 0;
   logs.length = 0;
@@ -236,6 +242,10 @@ function query(client: Call["client"], name: string) {
             );
           return true;
         });
+      }
+      if (op === "insert" && inserts.has(name)) {
+        const r = inserts.get(name)!(call.payload);
+        return Promise.resolve(r).then(resolve, reject);
       }
       const data = op === "select" ? (single ? (rows[0] ?? null) : rows) : null;
       return Promise.resolve(ok(data)).then(resolve, reject);

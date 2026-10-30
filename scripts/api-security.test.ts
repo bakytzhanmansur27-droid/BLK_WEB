@@ -216,6 +216,15 @@ const ROUTES: RouteCase[] = [
     needsSession: true,
     body: { template: PREVIEW_TEMPLATE, fields: PREVIEW_FIELDS },
   },
+  {
+    path: "certificates",
+    method: "POST",
+    allowed: STUDENT,
+    denied: TEACHER,
+    needsSession: true,
+    // Попытка подставить чужого студента, номер и хэш — сервер их не берёт
+    body: { student_id: "ST-OTHER", number: "2000/000001", pdf_sha256: "0" },
+  },
 ];
 
 const route = (path: string, method = "POST") =>
@@ -751,6 +760,96 @@ describe("справки: предпросмотр шаблона", () => {
     });
     assert.equal(r.status, 400, JSON.stringify(r.json));
     assert.match(String(r.json.error), /неизвестные поля: {ИИН}/);
+  });
+});
+
+describe("справки: выдача студенту", () => {
+  const issue = () => route("certificates");
+  const CERT_ID = "33333333-3333-4333-8333-333333333333";
+  const issuedRow = {
+    id: CERT_ID,
+    institution_id: INST,
+    number: "2026/000007",
+    code: "7K3QXW9M2PZR4TB8HC6D",
+    issued_at: "2026-10-30T09:00:00Z",
+    status: "valid",
+    student_id: "ST-1",
+    student_name: "Мансур Бақытжан Ерланович",
+    group_id: "ИС 2-23",
+    fields: { ...PREVIEW_FIELDS, number: "2026/000007" },
+    template: "Справка выдана {ФИО}.",
+    signer_name: "Иванов И. И.",
+    signer_position: "Директор",
+    stamp_path: null,
+    signature_path: null,
+    storage_path: null,
+    revoked_at: null,
+    revoke_reason: null,
+  };
+  const asStudent = () =>
+    h.rpc("current_student_id", (_a, client) => ({
+      data: client === "session" ? "ST-1" : null,
+      error: null,
+    }));
+
+  it("вставка — под сессией и только со своим student_id; PDF, путь и sha256 — секретным ключом", async () => {
+    asStudent();
+    const payloads: unknown[] = [];
+    h.onInsert("certificates", (payload) => {
+      payloads.push(payload);
+      return { data: issuedRow, error: null };
+    });
+    const r = await call(issue(), STUDENT);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(payloads, [{ student_id: "ST-1" }]);
+    const insert = h.calls.find((c) => c.name === "certificates.insert")!;
+    assert.equal(insert.client, "session");
+    const path = `${INST}/${CERT_ID}.pdf`;
+    const upload = h.calls.find((c) => c.name === "certificates.upload")!;
+    assert.equal(upload.client, "admin");
+    assert.equal(upload.args, path);
+    const update = h.calls.find((c) => c.name === "certificates.update")!;
+    assert.equal(update.client, "admin");
+    const { storage_path, pdf_sha256, size_bytes } = update.payload as Record<
+      string,
+      unknown
+    >;
+    assert.equal(storage_path, path);
+    assert.match(String(pdf_sha256), /^[0-9a-f]{64}$/);
+    assert.ok(Number(size_bytes) > 1000);
+    assert.equal(
+      (r.json.certificate as { number: string }).number,
+      "2026/000007",
+    );
+    assert.ok(
+      !JSON.stringify(r.json).includes(issuedRow.code),
+      "код проверки в ответе",
+    );
+  });
+
+  it("база отказала (лимит 10 в день / не настроены) — 409 с её текстом, секретный ключ не используется", async () => {
+    asStudent();
+    for (const message of [
+      "Не больше 10 справок в день — попробуйте завтра",
+      "Справки пока не настроены учебной частью",
+    ]) {
+      h.calls.length = 0;
+      h.onInsert("certificates", () => ({
+        data: null,
+        error: { code: "P0001", message },
+      }));
+      const r = await call(issue(), STUDENT);
+      assert.equal(r.status, 409, JSON.stringify(r.json));
+      assert.equal(r.json.error, message);
+      untouched();
+    }
+  });
+
+  it("кабинет не привязан — 403 до вставки", async () => {
+    const r = await call(issue(), STUDENT);
+    assert.equal(r.status, 403, JSON.stringify(r.json));
+    assert.ok(!h.calls.some((c) => c.name === "certificates.insert"));
+    untouched();
   });
 });
 

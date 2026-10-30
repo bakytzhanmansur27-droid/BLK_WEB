@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Clock,
   ExternalLink,
+  FileBadge,
   ListChecks,
   LogOut,
   MapPin,
@@ -378,7 +379,7 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
 
 // ─── Профиль ────────────────────────────────────────────────────────────────
 
-export type ProfileSection = "edit" | "settings";
+export type ProfileSection = "edit" | "settings" | "certificates";
 
 export function ProfileScreen({
   onOpen,
@@ -468,6 +469,15 @@ export function ProfileScreen({
       )}
 
       <div className="divide-y divide-blk-border rounded-2xl bg-blk-card">
+        <button
+          type="button"
+          onClick={() => onOpen("certificates")}
+          className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
+        >
+          <FileBadge className="size-4 text-blk-accent" />
+          <span className="flex-1">Справки</span>
+          <ChevronRight className="size-4 text-blk-muted" />
+        </button>
         <button
           type="button"
           onClick={() => onOpen("settings")}

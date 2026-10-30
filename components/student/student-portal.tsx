@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   ClipboardList,
+  FileBadge,
   GraduationCap,
   ScrollText,
   Landmark,
@@ -16,6 +17,7 @@ import { useHashTab } from "@/components/ui/use-hash-tab";
 import { useNow } from "@/components/ui/use-now";
 import { FEATURES } from "@/lib/features";
 import type { InboxTarget } from "@/lib/data";
+import { CertificatesPanel } from "./certificates-panel";
 import { DeaneryTab } from "./deanery-tab";
 import { GradesTab } from "./grades-tab";
 import { ModulesTab } from "./modules-tab";
@@ -38,6 +40,7 @@ type Tab =
   | "transcript"
   | "assignments"
   | "testing"
+  | "certificates"
   | "deanery";
 
 const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
@@ -48,6 +51,7 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "transcript", label: "Транскрипт", icon: ScrollText },
   { id: "assignments", label: "Модули", icon: Layers },
   { id: "testing", label: "Тестирование", icon: ListChecks },
+  { id: "certificates", label: "Справки", icon: FileBadge },
   { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
 ];
 
@@ -80,6 +84,9 @@ export function StudentPortal() {
   const [review, setReview] = useState<TestingOpen | null>(null);
   const { assignments, submit } = useAssignments();
   const tabsRef = useRef<HTMLDivElement>(null);
+  // «Справки» спрашивают сервер — монтируем при первом открытии, дальше держим
+  const [certificatesShown, setCertificatesShown] = useState(false);
+  if (tab === "certificates" && !certificatesShown) setCertificatesShown(true);
 
   function switchTab(next: Tab) {
     setTab(next);
@@ -213,6 +220,14 @@ export function StudentPortal() {
         hidden={tab !== "testing"}
       >
         <TestingTab session={session} open={review} />
+      </div>
+      <div
+        id="panel-certificates"
+        role="tabpanel"
+        aria-labelledby="tab-certificates"
+        hidden={tab !== "certificates"}
+      >
+        {certificatesShown && <CertificatesPanel />}
       </div>
       {FEATURES.deanery && (
         <div

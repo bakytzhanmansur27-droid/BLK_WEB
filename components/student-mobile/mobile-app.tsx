@@ -67,6 +67,8 @@ const loadTests = () => import("./my-tests-screen");
 const loadEdit = () => import("./profile-edit");
 const loadGpa = () => import("./gpa-calculator");
 const loadSettings = () => import("./settings-screen");
+const loadCertificates = () =>
+  import("@/components/student/certificates-panel");
 const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
 // Blink — свой экран (#blink): код — когда карточка на Главной видна (BlinkEntry)
@@ -91,6 +93,9 @@ const GpaCalculator = dynamic(() => loadGpa().then((m) => m.GpaCalculator));
 const SettingsScreen = dynamic(() =>
   loadSettings().then((m) => m.SettingsScreen),
 );
+const CertificatesPanel = dynamic(() =>
+  loadCertificates().then((m) => m.CertificatesPanel),
+);
 const QrScanner = dynamic(() => loadScanner().then((m) => m.QrScanner), {
   ssr: false,
 });
@@ -114,12 +119,13 @@ const PRELOAD = [
   loadSettings,
   loadPlan,
   loadTranscript,
+  loadCertificates,
 ];
 
 // Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
 // Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
 // «Калькулятор GPA», экран предмета и транскрипт — из «Оценок», ИУП — из «Учёбы»,
-// edit / settings — из «Профиля».
+// edit / settings / справки — из «Профиля».
 type Screen =
   | "home"
   | "grades"
@@ -170,6 +176,7 @@ const TITLES: Record<Screen, string> = {
   transcript: "Транскрипт",
   edit: "Редактировать профиль",
   settings: "Настройки",
+  certificates: "Справки",
 };
 
 /** Вложенные экраны: куда ведёт «Назад» */
@@ -178,6 +185,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   subject: "grades",
   edit: "profile",
   settings: "profile",
+  certificates: "profile",
   schedule: "home",
   tests: "home",
   test: "home",
@@ -538,6 +546,9 @@ function MobileShell() {
           </div>
           <div hidden={screen !== "settings"}>
             {shown("settings") && <SettingsScreen />}
+          </div>
+          <div hidden={screen !== "certificates"}>
+            {shown("certificates") && <CertificatesPanel compact />}
           </div>
         </main>
 
