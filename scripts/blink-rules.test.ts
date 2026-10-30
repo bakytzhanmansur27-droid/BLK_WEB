@@ -16,6 +16,7 @@ import {
   MAX_ANSWER_CHARS,
   checkOutput,
   cutToSentence,
+  stripEmoji,
 } from "../lib/ai/blink-rules";
 import { answer, aiHistory, shownCards, type BlinkContext } from "../lib/blink";
 import { localAnswer } from "../lib/blink/local";
@@ -549,4 +550,70 @@ describe("язык ответа", () => {
   ] as const)
     it(`${text} → ${lang}`, () =>
       assert.equal(detectLanguage(text, "kk"), lang));
+});
+
+describe("A9. Тон — без эмодзи и восторгов", () => {
+  it("правила: без эмодзи, без восклицательных похвал, деловой тон", () => {
+    assert.match(BLINK_SYSTEM, /Без эмодзи/);
+    assert.match(BLINK_SYSTEM, /Без восклицательных похвал/);
+    assert.match(BLINK_SYSTEM, /спокойный, дружелюбный и деловой/);
+    assert.doesNotMatch(BLINK_SYSTEM, /один эмодзи/);
+  });
+
+  for (const [raw, clean] of [
+    [
+      "Отличный настрой! 📚 Начни с повторения лекций.",
+      "Отличный настрой! Начни с повторения лекций.",
+    ],
+    ["📚 Начни с плана.", "Начни с плана."],
+    [
+      "Рекурсия — это вызов функции из самой себя 🙂.",
+      "Рекурсия — это вызов функции из самой себя.",
+    ],
+    [
+      "Шаги:\n— 1️⃣ прочитай конспект\n— 👍🏽 реши задачи",
+      "Шаги:\n— 1 прочитай конспект\n— реши задачи",
+    ],
+    ["Семья 👨‍👩‍👧 и флаг 🇰🇿 — не нужны.", "Семья и флаг — не нужны."],
+    ["Готово ✅", "Готово"],
+    [
+      "x^2 + 2x = 0 — без эмодзи, текст не меняется.",
+      "x^2 + 2x = 0 — без эмодзи, текст не меняется.",
+    ],
+  ] as const)
+    it(`stripEmoji: ${raw.slice(0, 30)}…`, () =>
+      assert.equal(stripEmoji(raw), clean));
+
+  it("ответ модели приходит клиенту без эмодзи", async () => {
+    h.onGemini(() =>
+      h.geminiReply("📚 Повтори определения 🔥 и реши 3 задачи ✍️."),
+    );
+    const r = await ask(STUDENT, { question: "Как подготовиться к РК?" });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.text, "Повтори определения и реши 3 задачи.");
+  });
+
+  it("ответ из одних эмодзи — пустым не уходит", async () => {
+    h.onGemini(() => h.geminiReply("👍"));
+    const r = await ask(STUDENT, { question: "Понял?" });
+    assert.notEqual(r.status, 200);
+  });
+
+  it("история в модель — без эмодзи в прошлых ответах", async () => {
+    h.onGemini(() => h.geminiReply("Ок."));
+    await ask(STUDENT, {
+      question: "А пример?",
+      history: [
+        { role: "user", text: "Что такое стек?" },
+        { role: "assistant", text: "Стек — структура LIFO 📚🚀" },
+      ],
+    });
+    const raw = h.geminiCalls()[0].body;
+    assert.ok(raw.includes("Стек — структура LIFO"));
+    assert.ok(
+      !/\p{Extended_Pictographic}/u.test(
+        JSON.parse(raw).contents[1].parts[0].text,
+      ),
+    );
+  });
 });
