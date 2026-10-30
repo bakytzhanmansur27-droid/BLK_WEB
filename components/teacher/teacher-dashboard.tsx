@@ -15,7 +15,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
+import { useHashTab } from "@/components/ui/use-hash-tab";
 import { ModulesSection } from "./modules-section";
 import { AttendanceJournal } from "./attendance-journal";
 import { CurrentLesson } from "./current-lesson";
@@ -67,20 +68,7 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "reports", label: "Отчеты", icon: ChartColumn },
 ];
 
-function subscribeHash(onChange: () => void) {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
-}
-
-/** Вкладка из адреса: /teacher#gradebook — ссылки из мобилки (/m/teacher). */
-function useHashTab(): Tab | null {
-  const hash = useSyncExternalStore(
-    subscribeHash,
-    () => window.location.hash.slice(1),
-    () => "",
-  );
-  return tabs.some((t) => t.id === hash) ? (hash as Tab) : null;
-}
+const TAB_IDS = tabs.map((t) => t.id);
 
 const statusBadge: Record<LessonStatus, { label: string; className: string }> =
   {
@@ -266,10 +254,10 @@ export function TeacherDashboard() {
   const dayLessons = journalDay?.lessons ?? [];
   const next = findNextLesson(lessons, base);
   const todayCount = day?.isToday ? day.lessons.length : 0;
-  // Выбранная вручную вкладка главнее вкладки из адреса
-  const [picked, setTab] = useState<Tab | null>(null);
-  const hashTab = useHashTab();
-  const tab = picked ?? hashTab ?? "overview";
+  // Вкладка — в адресе (/teacher#gradebook: ссылки из мобилки, перезагрузка);
+  // null — адрес ещё не прочитан: панель — «Обзор», подсветки нет
+  const [hashTab, setTab] = useHashTab(TAB_IDS, "overview");
+  const tab = hashTab ?? "overview";
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -322,7 +310,7 @@ export function TeacherDashboard() {
         className="flex scroll-mt-4 gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
       >
         {tabs.map(({ id, label, icon: Icon }) => {
-          const active = tab === id;
+          const active = hashTab === id;
           return (
             <button
               key={id}

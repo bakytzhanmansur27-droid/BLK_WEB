@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useHashTab } from "@/components/ui/use-hash-tab";
 import { useNow } from "@/components/ui/use-now";
 import { FEATURES } from "@/lib/features";
 import type { InboxTarget } from "@/lib/data";
@@ -52,6 +53,7 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
 
 // Деканат скрыт до пилота (FEATURES.deanery)
 const tabs = allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery);
+const TAB_IDS = tabs.map((t) => t.id);
 
 /** Куда ведёт уведомление (target → вкладка). */
 const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
@@ -65,7 +67,10 @@ const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
 export function StudentPortal() {
   const now = useNow();
   const session = useTestSession();
-  const [tab, setTab] = useState<Tab>("overview");
+  // Вкладка — в адресе (/student#transcript: прямая ссылка, перезагрузка);
+  // null — адрес ещё не прочитан: панель — «Обзор», подсветки нет
+  const [hashTab, setTab] = useHashTab(TAB_IDS, "overview");
+  const tab = hashTab ?? "overview";
   // Задание, к которому прокрутить «Модули» (дедлайн с «Обзора», уведомление)
   const [focus, setFocus] = useState<{
     assignmentId: string;
@@ -106,7 +111,7 @@ export function StudentPortal() {
         className="flex scroll-mt-4 gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
       >
         {tabs.map(({ id, label, icon: Icon }) => {
-          const active = tab === id;
+          const active = hashTab === id;
           return (
             <button
               key={id}
