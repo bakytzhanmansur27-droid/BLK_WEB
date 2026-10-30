@@ -50,6 +50,27 @@ const pending = (s: Session): Session => ({
 
 const importRow = (values: Record<string, string>) => ({ row: 2, values });
 
+/** Справка: данные для предпросмотра (как previewFields) и черновик шаблона */
+const PREVIEW_FIELDS = {
+  full_name: "Мансур Бақытжан Ерланович",
+  course: 2,
+  group: "ИС 2-23",
+  specialty: "06130100 Программное обеспечение",
+  study_form: "full_time",
+  funding: "grant",
+  academic_year: 2026,
+  institution: "Колледж",
+  number: "2026/000000",
+  date: "30.10.2026",
+};
+const PREVIEW_TEMPLATE = {
+  body: "Справка выдана {ФИО}, {курс} курс.",
+  signerName: "Иванов И. И.",
+  signerPosition: "Директор",
+  stampPath: `${INST}/stamp.png`,
+  signaturePath: null,
+};
+
 /**
  * Каждый маршрут: кто может, кто нет и тело допустимого запроса.
  * denied: null — роль не важна (любой вошедший, или вход без сессии).
@@ -187,7 +208,18 @@ const ROUTES: RouteCase[] = [
     denied: DEV,
     needsSession: true,
   },
+  {
+    path: "admin/certificates/preview",
+    method: "POST",
+    allowed: ADMIN,
+    denied: STUDENT,
+    needsSession: true,
+    body: { template: PREVIEW_TEMPLATE, fields: PREVIEW_FIELDS },
+  },
 ];
+
+const route = (path: string, method = "POST") =>
+  ROUTES.find((r) => r.path === path && r.method === method)!;
 
 const handler = (path: string, method: string) =>
   (h.route(path) as Record<string, Handler>)[method];
@@ -677,6 +709,48 @@ describe("вход: ответ не раскрывает email, лимит по�
         !text.includes("secret.person@blk.edu"),
       text,
     );
+  });
+});
+
+describe("справки: предпросмотр шаблона", () => {
+  const preview = () => route("admin/certificates/preview");
+
+  it("админ получает PDF-образец; секретный ключ не нужен, печать — из своей папки", async () => {
+    const r = await call(preview(), ADMIN);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.headers.get("content-type"), "application/pdf");
+    untouched();
+    assert.ok(
+      h.calls.some(
+        (c) =>
+          c.client === "session" &&
+          c.name === "certificate-assets.download" &&
+          c.args === `${INST}/stamp.png`,
+      ),
+    );
+  });
+
+  it("печать из папки другого учреждения — 403, Storage не читается", async () => {
+    const r = await call(preview(), ADMIN, {
+      body: {
+        template: { ...PREVIEW_TEMPLATE, stampPath: `${OTHER_INST}/stamp.png` },
+        fields: PREVIEW_FIELDS,
+      },
+    });
+    assert.equal(r.status, 403, JSON.stringify(r.json));
+    assert.ok(!h.calls.some((c) => c.kind === "storage"));
+    untouched();
+  });
+
+  it("неизвестное поле в шаблоне ({ИИН}) — 400", async () => {
+    const r = await call(preview(), ADMIN, {
+      body: {
+        template: { ...PREVIEW_TEMPLATE, body: "ИИН {ИИН}" },
+        fields: PREVIEW_FIELDS,
+      },
+    });
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.match(String(r.json.error), /неизвестные поля: {ИИН}/);
   });
 });
 

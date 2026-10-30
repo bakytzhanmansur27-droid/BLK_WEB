@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
   // Версия в «Настройки → О приложении»
   env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   poweredByHeader: false,
+  // Шрифт PDF справок читается с диска (lib/certificates/server.ts)
+  outputFileTracingIncludes: {
+    "/api/certificates": ["./lib/certificates/fonts/**"],
+    "/api/admin/certificates/preview": ["./lib/certificates/fonts/**"],
+  },
   async redirects() {
     // Черновой адрес лендинга — теперь он на «/»
     return [{ source: "/welcome", destination: "/", permanent: true }];

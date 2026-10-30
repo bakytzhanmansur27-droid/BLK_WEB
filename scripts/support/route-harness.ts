@@ -46,7 +46,7 @@ export type Session = {
 
 export type Call = {
   client: "session" | "admin" | "anon";
-  kind: "rpc" | "from" | "auth";
+  kind: "rpc" | "from" | "auth" | "storage";
   name: string;
   args?: unknown;
   filters?: [string, string, unknown][];
@@ -62,6 +62,12 @@ type RpcHandler = (
 let session: Session | null = null;
 const rpcs = new Map<string, RpcHandler>();
 const tables = new Map<string, Record<string, unknown>[]>();
+/** Файлы Storage стенда: «бакет/путь» → байты */
+const files = new Map<string, Uint8Array>();
+export function storageFile(bucket: string, path: string, bytes: Uint8Array) {
+  files.set(`${bucket}/${path}`, bytes);
+}
+export const storageFiles = () => [...files.keys()];
 export const calls: Call[] = [];
 export const fetches: { url: string; body: string }[] = [];
 let signIn: (email: string, password: string) => Result = () => ({
@@ -117,6 +123,7 @@ export function reset() {
   session = null;
   rpcs.clear();
   tables.clear();
+  files.clear();
   calls.length = 0;
   fetches.length = 0;
   logs.length = 0;
@@ -265,8 +272,45 @@ function fakeClient(client: Call["client"]) {
       ),
     },
   };
+  const storage = {
+    from: (bucket: string) => {
+      const record = (name: string, args: unknown) =>
+        calls.push({
+          client,
+          kind: "storage",
+          name: `${bucket}.${name}`,
+          args,
+        });
+      return {
+        download: async (path: string) => {
+          record("download", path);
+          const bytes = files.get(`${bucket}/${path}`);
+          return bytes
+            ? ok(new Blob([bytes as unknown as BlobPart]))
+            : { data: null, error: { message: "Object not found" } };
+        },
+        upload: async (path: string, body: unknown) => {
+          record("upload", path);
+          if (body instanceof Uint8Array) files.set(`${bucket}/${path}`, body);
+          return ok({ path });
+        },
+        remove: async (paths: string[]) => {
+          record("remove", paths);
+          for (const p of paths) files.delete(`${bucket}/${p}`);
+          return ok([]);
+        },
+        createSignedUrl: async (path: string) => {
+          record("createSignedUrl", path);
+          return ok({
+            signedUrl: `http://supabase.test/sign/${bucket}/${path}`,
+          });
+        },
+      };
+    },
+  };
   return {
     from: (name: string) => query(client, name),
+    storage,
     rpc: (name: string, args: Record<string, unknown> = {}) => {
       calls.push({ client, kind: "rpc", name, args });
       const handler = rpcs.get(name);
