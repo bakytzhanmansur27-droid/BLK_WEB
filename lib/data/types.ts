@@ -10,12 +10,25 @@ export type TeacherStatus = (typeof TEACHER_STATUSES)[number];
 
 export const COURSES = [1, 2, 3, 4];
 
+/** Форма обучения группы (groups.study_form) — в справке студента. */
+export const STUDY_FORMS = [
+  "Очная",
+  "Заочная",
+  "Вечерняя",
+  "Дистанционная",
+] as const;
+export type StudyForm = (typeof STUDY_FORMS)[number];
+export const studyFormText = (f: StudyForm | null) =>
+  f ? f.toLowerCase() : "не указана";
+
 export type Group = {
   /** Код группы — он же первичный ключ: «CS-2401». */
   id: string;
   course: number;
   /** Специальность (справочник specialties); null — не указана */
   specialtyId: string | null;
+  /** Форма обучения (STUDY_FORMS); null — не указана */
+  studyForm: StudyForm | null;
   /** Куратор — преподаватель */
   curatorId: string | null;
   /** Староста — студент этой группы */

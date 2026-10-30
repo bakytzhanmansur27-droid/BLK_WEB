@@ -1958,6 +1958,7 @@ export function createDataApi(store: DataStore): DataApi {
           id: g.id,
           course: g.course!,
           specialtyId: null,
+          studyForm: null,
           curatorId: null,
           headmanId: null,
         }),

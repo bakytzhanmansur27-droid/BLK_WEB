@@ -8,11 +8,13 @@ import {
   POSITIONS,
   SPECIALTY_LEVELS,
   FUNDINGS,
+  STUDY_FORMS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
   type Specialty,
   type SpecialtyInput,
   type Funding,
+  type StudyForm,
   type StudentStatus,
   type TeacherStatus,
 } from "./types";
@@ -60,7 +62,7 @@ export const IMPORT_COLUMNS = {
     "Статус",
     "В архиве с",
   ],
-  groups: ["Группа", "Курс", "Специальность", "Куратор"],
+  groups: ["Группа", "Курс", "Специальность", "Форма обучения", "Куратор"],
   specialties: ["Код", "Специальность", "Уровень", "Срок обучения", "Кафедра"],
   // Одна строка — одна пара; «Пара №» или «Начало» (время из звонков)
   schedule: [
@@ -133,7 +135,7 @@ export const PREVIEW_COLUMNS: Record<TableKind, string[]> = {
     "Дисциплины",
     "Статус",
   ],
-  groups: ["Группа", "Курс", "Специальность", "Куратор"],
+  groups: ["Группа", "Курс", "Специальность", "Форма обучения", "Куратор"],
   specialties: ["Код", "Специальность", "Уровень", "Срок обучения", "Кафедра"],
   schedule: [
     "Группа",
@@ -293,6 +295,29 @@ export function parseFunding(raw: string): Funding | null | undefined {
   )
     return "Платное";
   return undefined;
+}
+
+/**
+ * «Форма обучения» из файла: «Очная» / «Заочная» / «Вечерняя» /
+ * «Дистанционная» (без учёта регистра; также «очно», «заочно», каз. «күндізгі»,
+ * «сырттай»), пусто — null, иначе undefined.
+ */
+export function parseStudyForm(raw: string): StudyForm | null | undefined {
+  const v = raw.trim().toLowerCase().replace(/ё/g, "е");
+  if (!v) return null;
+  const aliases: Record<string, StudyForm> = {
+    очно: "Очная",
+    күндізгі: "Очная",
+    заочно: "Заочная",
+    сырттай: "Заочная",
+    вечерняя: "Вечерняя",
+    кешкі: "Вечерняя",
+    дистанционно: "Дистанционная",
+    қашықтықтан: "Дистанционная",
+  };
+  return (
+    STUDY_FORMS.find((f) => f.toLowerCase() === v) ?? aliases[v] ?? undefined
+  );
 }
 
 export function iinError(iin: string): string | null {
@@ -728,13 +753,15 @@ export type GroupImport = {
   id: string;
   course: number;
   specialtyId: string | null;
+  studyForm: StudyForm | null;
   curatorId: string | null;
 };
 
 /**
  * Строки файла групп: код (свободен в учреждении и не повторяется в файле),
  * курс из COURSES, специальность — код или название из справочника
- * (необязательно), куратор — ID или email работающего преподавателя.
+ * (необязательно), форма обучения (STUDY_FORMS, необязательно), куратор —
+ * ID или email работающего преподавателя.
  */
 export function validateGroups(
   ctx: ImportContext,
@@ -749,6 +776,8 @@ export function validateGroups(
     const course = parseCourse(courseRaw);
     const specialtyRaw = normalizeName(v["Специальность"] ?? "");
     const curatorRaw = (v["Куратор"] ?? "").trim();
+    const studyFormRaw = (v["Форма обучения"] ?? "").trim();
+    const studyForm = parseStudyForm(studyFormRaw);
 
     if (!id) errors.push("Не указана группа");
     else {
@@ -782,6 +811,10 @@ export function validateGroups(
       : undefined;
     if (specialtyRaw && !specialty)
       errors.push(`Специальности «${specialtyRaw}» нет в справочнике`);
+    if (studyForm === undefined)
+      errors.push(
+        `Форма обучения «${studyFormRaw}» — допустимо: ${STUDY_FORMS.join(", ")} или пусто`,
+      );
 
     return {
       ...raw,
@@ -792,6 +825,7 @@ export function validateGroups(
             id,
             course: course!,
             specialtyId: specialty?.id ?? null,
+            studyForm: studyForm ?? null,
             curatorId,
           },
     };

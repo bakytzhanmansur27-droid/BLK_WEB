@@ -36,6 +36,7 @@ import type {
   Department,
   DocumentType,
   Funding,
+  StudyForm,
   Specialty,
   SpecialtyInput,
   SpecialtyLevel,
@@ -90,6 +91,14 @@ export const FUNDING_TO_DB = {
   Платное: "paid",
 } as const satisfies Record<Funding, string>;
 export const FUNDING_FROM_DB = invert(FUNDING_TO_DB);
+
+export const STUDY_FORM_TO_DB = {
+  Очная: "full_time",
+  Заочная: "part_time",
+  Вечерняя: "evening",
+  Дистанционная: "distance",
+} as const satisfies Record<StudyForm, string>;
+export const STUDY_FORM_FROM_DB = invert(STUDY_FORM_TO_DB);
 
 export const CONTROL_FORM_TO_DB = {
   Экзамен: "exam",
@@ -197,6 +206,8 @@ export type GroupRow = {
   course: number;
   /** Прежняя groups.program клиент не читает (удалится после пилота) */
   specialty_id: string | null;
+  /** Миграция 20261111120000: до неё колонки нет (newColumns) */
+  study_form?: keyof typeof STUDY_FORM_FROM_DB | null;
   curator_id: string | null;
   headman_id: string | null;
 };
@@ -576,7 +587,7 @@ export type Rows = {
 export const COLUMNS = {
   institution:
     "name, short_name, logo_path, accent, kind, bell, slots, grade_scale, weight_rk1, weight_rk2, weight_exam, final_formula, semester1_start, semester1_end, semester2_start, semester2_end, rk1_week, rk2_week, quality_score, attendance_min, updated_at",
-  groups: "id, course, specialty_id, curator_id, headman_id",
+  groups: "id, course, specialty_id, study_form, curator_id, headman_id",
   rooms: "id, name, capacity, building, type",
   subjects: "id, name, credits",
   curriculum:
@@ -624,6 +635,7 @@ export const mapGroup = (r: GroupRow): Group => ({
   id: r.id,
   course: r.course,
   specialtyId: r.specialty_id,
+  studyForm: (r.study_form && STUDY_FORM_FROM_DB[r.study_form]) ?? null,
   curatorId: r.curator_id,
   headmanId: r.headman_id,
 });

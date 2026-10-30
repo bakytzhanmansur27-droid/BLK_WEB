@@ -3496,6 +3496,9 @@ async function main() {
       detail: string | null;
     }[];
     const notPassed = rows.filter((r) => r.result !== "PASS");
+    if (process.env.RLS_AREA)
+      for (const r of rows.filter((x) => x.area === process.env.RLS_AREA))
+        console.log(r.result, r.check_name, "—", r.detail);
     check(
       "rls-test.sql: все проверки ролей проходят",
       rows.length > 0 && !notPassed.some((r) => r.result === "FAIL"),
@@ -3746,7 +3749,13 @@ async function main() {
     const MODULES = readdirSync(join(SUPABASE_DIR, "migrations")).filter((f) =>
       /^20261108120000_modules/.test(f),
     );
-    const copy = await supabaseLikePglite({ skip: MODULES });
+    // Справки переопределяют storage_used() модулей — этой копии не нужны
+    const AFTER_MODULES = readdirSync(join(SUPABASE_DIR, "migrations")).filter(
+      (f) => /^20261111120100_certificates/.test(f),
+    );
+    const copy = await supabaseLikePglite({
+      skip: [...MODULES, ...AFTER_MODULES],
+    });
     await copy.exec(withoutNewSchema(seedSql, ["modules"]));
     await copy.exec(
       `select set_config('blk.institution', '${FIRST_INSTITUTION}', false)`,

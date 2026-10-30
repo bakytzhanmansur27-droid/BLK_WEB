@@ -96,6 +96,7 @@ import {
   specialtyToDb,
   CONTROL_FORM_TO_DB,
   FUNDING_TO_DB,
+  STUDY_FORM_TO_DB,
   TEST_KIND_TO_DB,
   STUDENT_STATUS_TO_DB,
   TEACHER_STATUS_TO_DB,
@@ -177,6 +178,7 @@ const TABLES: Record<
   institution: { table: "institution_settings", order: [] },
   groups: {
     table: "groups",
+    newColumns: ["study_form"],
     order: [
       ["created_at", true],
       ["id", true],
@@ -1165,11 +1167,17 @@ export function createSupabaseData(
     else await run(table.delete().eq("teacher_id", id));
   }
 
-  function groupRow(patch: Partial<GroupInput>) {
+  /** current — группа до правки: снять форму обучения (null), если была. */
+  function groupRow(patch: Partial<GroupInput>, current?: GroupInput) {
     const row: Record<string, unknown> = {};
     if (patch.id !== undefined) row.id = patch.id;
     if (patch.course !== undefined) row.course = patch.course;
     if (patch.specialtyId !== undefined) row.specialty_id = patch.specialtyId;
+    // Без формы обучения колонку не пишем: группа создаётся и до миграции
+    // 20261111120000; снять форму (null) — только если она была
+    if (patch.studyForm) row.study_form = STUDY_FORM_TO_DB[patch.studyForm];
+    else if (patch.studyForm === null && current?.studyForm)
+      row.study_form = null;
     if (patch.curatorId !== undefined) row.curator_id = patch.curatorId;
     if (patch.headmanId !== undefined) row.headman_id = patch.headmanId;
     return row;
@@ -1711,10 +1719,13 @@ export function createSupabaseData(
       const nextId = normalizeGroupCode(patch.id ?? id);
       checkGroup(db(), { ...current, ...patch, id: nextId }, id);
       // Код — только если поменялся: переименование каскадом меняет ссылки
-      const row = groupRow({
-        ...patch,
-        id: nextId === id ? undefined : nextId,
-      });
+      const row = groupRow(
+        {
+          ...patch,
+          id: nextId === id ? undefined : nextId,
+        },
+        current,
+      );
       if (!Object.keys(row).length) return;
       const updated = await run(
         client().from("groups").update(row).eq("id", id).select("id"),

@@ -124,6 +124,7 @@ describe("ИУП: учебный план группы на текущий уч�
         id: "SE-2303",
         course: 2,
         specialtyId: null,
+        studyForm: null,
         curatorId: null,
         headmanId: null,
       },

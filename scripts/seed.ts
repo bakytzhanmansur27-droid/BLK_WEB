@@ -28,6 +28,7 @@ import { createSeed, DATA_VERSION, SEED_TERM } from "../lib/data/seed";
 import {
   DOCUMENT_TYPE_TO_DB,
   CONTROL_FORM_TO_DB,
+  STUDY_FORM_TO_DB,
   FUNDING_TO_DB,
   TEST_KIND_TO_DB,
   LESSON_TYPE_TO_DB as LESSON_TYPE,
@@ -95,6 +96,17 @@ function curriculumControlSql(db: Database) {
 ${rows.join(",\n")}
   ) v (id, control)
  where c.id = v.id;`;
+}
+
+/** Форма обучения групп (миграция 20261111120000_group_study_form). */
+function groupStudyFormSql(db: Database) {
+  return db.groups
+    .filter((g) => g.studyForm)
+    .map(
+      (g) =>
+        `update public.groups set study_form = ${lit(STUDY_FORM_TO_DB[g.studyForm!])} where id = ${lit(g.id)};`,
+    )
+    .join("\n");
 }
 
 function lit(v: Value): string {
@@ -461,6 +473,8 @@ function generate(db: Database) {
     ),
     // Форма контроля (миграция 20261110120100_curriculum_control)
     newSchemaBlock(curriculumControlSql(db), "student"),
+    // Форма обучения групп (миграция 20261111120000_group_study_form)
+    newSchemaBlock(groupStudyFormSql(db), "certificates"),
     insert(
       "lessons",
       [

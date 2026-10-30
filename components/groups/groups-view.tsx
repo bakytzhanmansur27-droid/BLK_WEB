@@ -422,6 +422,7 @@ export function GroupsView() {
                   id: modal.group.id,
                   course: modal.group.course,
                   specialtyId: modal.group.specialtyId,
+                  studyForm: modal.group.studyForm,
                   curatorId: modal.group.curatorId,
                   headmanId: modal.group.headmanId,
                 }

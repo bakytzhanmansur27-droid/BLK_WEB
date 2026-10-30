@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { validateGroups, type GroupImportReport } from "@/lib/data/import";
+import { STUDY_FORM_TO_DB } from "@/lib/data/supabase-map";
 import { createAdminClient, requireAdmin } from "@/lib/supabase/admin";
 import { errorInfo, logError } from "@/lib/supabase/errors";
 import {
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
           id: r.input!.id,
           course: r.input!.course,
           specialty_id: r.input!.specialtyId,
+          study_form: r.input!.studyForm && STUDY_FORM_TO_DB[r.input!.studyForm],
           curator_id: r.input!.curatorId,
         })),
       });

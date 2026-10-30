@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261110120200_test_kind должны быть применены.
+-- Миграции до 20261111120100_certificates должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -1463,6 +1463,8 @@ declare
   e_ins_attendance text;
   e_foreign_dept text;
   e_foreign_spec text;
+  e_cert_revoke text;
+  e_cert_verify text;
   e_foreign_group_spec text;
   d2 uuid;
   sp2 uuid;
@@ -1609,6 +1611,8 @@ begin
     insert into public.teacher_private (institution_id, teacher_id, phone) values (i2, v_tid, '+7 700 000 00 02');
     insert into public.student_funding (institution_id, student_id, funding) values (i2, v_sid, 'grant');
     insert into public.login_events (institution_id, profile_id, device) values (i2, u_stu2, 'rls-test');
+    insert into public.certificate_templates (institution_id, body) values (i2, 'rls-test справка {ФИО}');
+    insert into public.certificates (institution_id, student_id) values (i2, v_sid);
 
     -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
     insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
@@ -1658,6 +1662,12 @@ begin
       'update public.teachers set department = ''rls-test'' where institution_id = %L and id = %L', v_inst, v_tid));
     e_foreign_group_spec := pg_temp.run(adm, format(
       'update public.groups set specialty_id = %L where institution_id = %L and id = %L', sp2, v_inst, v_sgroup));
+    -- Справка второго учреждения: админ первого не аннулирует, проверка по
+    -- коду называет учреждение справки
+    e_cert_revoke := pg_temp.run(adm, format(
+      'update public.certificates set status = ''revoked'', revoke_reason = ''rls-test'' where institution_id = %L', i2));
+    select public.verify_certificate(code, 'rls-test-tenants') ->> 'institution' into e_cert_verify
+      from public.certificates where institution_id = i2 limit 1;
     e_foreign_spec := pg_temp.run(adm, format(
       'insert into public.specialties (name, department_id, level) values (''rls-test чужая кафедра'', %L, ''college'')', d2));
 
@@ -1816,6 +1826,8 @@ begin
   perform pg_temp.check('tenants', 'преподаватель с тем же кодом T-001 не отмечает чужую пару', e_ins_attendance like 'error:%', e_ins_attendance);
   perform pg_temp.check('tenants', 'кафедру другого учреждения преподавателю не назначить', e_foreign_dept like 'error:%', e_foreign_dept);
   perform pg_temp.check('tenants', 'кафедру другого учреждения специальности не назначить', e_foreign_spec like 'error:%', e_foreign_spec);
+  perform pg_temp.check('tenants', 'справку другого учреждения админ не аннулирует', pg_temp.denied(e_cert_revoke), e_cert_revoke);
+  perform pg_temp.check('tenants', 'проверка справки по коду — учреждение справки', e_cert_verify = 'rls-test 2', e_cert_verify);
   perform pg_temp.check('tenants', 'специальность другого учреждения группе не назначить', e_foreign_group_spec like 'error:%', e_foreign_group_spec);
   perform pg_temp.check('tenants', 'одинаковые коды группы, студента и преподавателя — разные записи', e_same_codes = '2/2/2', e_same_codes);
   perform pg_temp.check('tenants', 'студент с тем же кодом видит только свою оценку (итог — по долям своего учреждения)',
@@ -2821,7 +2833,7 @@ declare
     'is_admin', 'is_developer', 'mfa_ok', 'announcement_stats',
     'close_expired_attendance_sessions', 'notify_deadlines',
     'create_support_ticket', 'update_my_profile', 'take_ai_quota',
-    'save_push_subscription',
+    'save_push_subscription', 'certificates_configured',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -3779,6 +3791,282 @@ begin
   perform pg_temp.check('test_kind', 'студент видит тип теста своей группы',
     case when v_in_group then k_stu_read = 'rk2' end, coalesce(k_stu_read, 'тест не в группе студента'));
   perform pg_temp.check('test_kind', 'после запретов тип не изменился (rk2)', k_after = 'rk2', k_after);
+end;
+$$;
+
+-- =============================================================================
+-- Справки (миграции 20261111120000_group_study_form, 20261111120100_certificates):
+-- студент видит только свои и создаёт только себе (номер, код и данные ставит
+-- база); преподаватель не видит ничего; не больше 10 в день; без шаблона —
+-- «не настроены»; в данных справки нет ИИН; аннулирует только админ — только
+-- статус и с причиной, в журнал; проверка по коду — только секретным ключом и
+-- только учреждение, номер, дата, ФИО с маской и статус; лимит частоты;
+-- Storage: печать — только админ своего учреждения, PDF — только владелец
+-- справки и админ. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  v_inst uuid;
+  v_sid text;
+  v_other text;
+  v_iin text;
+  v_today int;
+  v_cert public.certificates;
+  v_other_cert public.certificates;
+  v_verify jsonb;
+  v_unknown jsonb;
+  v_limit20 jsonb;
+  v_limit21 jsonb;
+  v_after_revoke text;
+  c_err text;
+  c_not_configured text;
+  c_stu_own text;
+  c_stu_other text;
+  c_stu_for_other text;
+  c_stu_issue text;
+  c_stu_number text;
+  c_stu_forge text;
+  c_fields text;
+  c_hash_change text;
+  c_limit_ok text;
+  c_limit_over text;
+  c_tea_read text;
+  c_tea_tpl text;
+  c_tea_issue text;
+  c_tea_revoke text;
+  c_stu_tpl text;
+  c_stu_configured text;
+  c_tpl_unknown text;
+  c_tpl_foreign_stamp text;
+  c_adm_issue text;
+  c_adm_edit text;
+  c_stu_revoke text;
+  c_adm_noreason text;
+  c_stu_delete text;
+  c_adm_delete text;
+  c_verify_anon text;
+  c_verify_stu text;
+  c_pdf_own text;
+  c_pdf_other text;
+  c_pdf_upload text;
+  c_asset_adm text;
+  c_asset_foreign text;
+  c_asset_stu text;
+  c_adm_revoke text;
+  c_revoked_by boolean;
+  c_audit int;
+  c_adm_again text;
+begin
+  select s.id, s.institution_id into v_sid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  select id into v_other from public.students
+   where institution_id = v_inst and id <> v_sid and status = 'active' and archived_at is null
+   order by id limit 1;
+  if v_sid is null or adm is null or v_other is null then
+    perform pg_temp.check('certificates', 'справки', null, 'нет тестовых аккаунтов или второго студента — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    update public.students set status = 'active', archived_at = null
+     where institution_id = v_inst and id = v_sid;
+    -- ИИН студента — проверить, что в справку он не попадает
+    insert into public.student_private (institution_id, student_id, iin)
+    values (v_inst, v_sid, '990101300009')
+    on conflict (institution_id, student_id) do nothing;
+    select iin into v_iin from public.student_private where institution_id = v_inst and student_id = v_sid;
+
+    -- Без шаблона — «не настроены»
+    delete from public.certificate_templates where institution_id = v_inst;
+    c_not_configured := pg_temp.run(stu, format(
+      'insert into public.certificates (student_id) values (%L)', v_sid));
+    insert into public.certificate_templates (institution_id, body, signer_name, signer_position)
+    values (v_inst, 'Настоящая справка выдана {ФИО} ({группа}, {курс} курс, {форма обучения}, {основа обучения}).',
+            'Иванов И. И.', 'Директор');
+
+    -- Справка студента и справка другого студента (как от сервера) с файлами
+    insert into public.certificates (institution_id, student_id) values (v_inst, v_sid) returning * into v_cert;
+    insert into public.certificates (institution_id, student_id) values (v_inst, v_other) returning * into v_other_cert;
+    update public.certificates
+       set storage_path = v_inst || '/' || id || '.pdf', size_bytes = 1000, pdf_sha256 = repeat('a', 64)
+     where id in (v_cert.id, v_other_cert.id);
+    insert into storage.objects (bucket_id, name) values
+      ('certificates', v_inst || '/' || v_cert.id || '.pdf'),
+      ('certificates', v_inst || '/' || v_other_cert.id || '.pdf');
+    begin
+      update public.certificates set pdf_sha256 = repeat('b', 64) where id = v_cert.id;
+      c_hash_change := 'изменён';
+    exception when others then
+      c_hash_change := 'error: ' || sqlerrm;
+    end;
+    c_fields := v_cert.fields::text;
+
+    -- Студент: свои — да, чужие — нет, за другого — нет
+    c_stu_own := pg_temp.val(stu, format('select count(*) from public.certificates where id = %L', v_cert.id));
+    c_stu_other := pg_temp.val(stu, format('select count(*) from public.certificates where student_id <> %L', v_sid));
+    c_stu_for_other := pg_temp.run(stu, format(
+      'insert into public.certificates (student_id) values (%L)', v_other));
+    c_stu_issue := pg_temp.run(stu, format(
+      'insert into public.certificates (student_id) values (%L)', v_sid));
+    c_stu_number := pg_temp.val(stu, format(
+      'with c as (insert into public.certificates (student_id) values (%L) returning number, code, status, pdf_sha256)
+       select number || ''|'' || code || ''|'' || status || ''|'' || coalesce(pdf_sha256, ''-'') from c', v_sid));
+    -- Номер, код, ФИО и хэш студент не подставит
+    c_stu_forge := pg_temp.val(stu, format(
+      'with c as (insert into public.certificates (student_id, number, year, seq, code, status, pdf_sha256, student_name, fields, template)
+                  values (%L, ''2000/000001'', 2000, 1, ''AAAAAAAAAAAAAAAAAAAA'', ''valid'', %L, ''Другое Имя'', ''{}'', ''x'')
+                  returning number, code, student_name, pdf_sha256)
+       select (number <> ''2000/000001'' and code <> ''AAAAAAAAAAAAAAAAAAAA''
+               and student_name <> ''Другое Имя'' and pdf_sha256 is null)::text from c', v_sid, repeat('c', 64)));
+
+    -- Лимит 10 в день — с уже выданными сегодня
+    select count(*) into v_today from public.certificates
+     where institution_id = v_inst and student_id = v_sid
+       and issued_at >= ((now() at time zone 'Asia/Almaty')::date::timestamp at time zone 'Asia/Almaty');
+    c_limit_ok := pg_temp.run(stu, format(
+      'insert into public.certificates (student_id) select %L from generate_series(1, %s)', v_sid, greatest(10 - v_today, 0)));
+    c_limit_over := pg_temp.run(stu, format(
+      'insert into public.certificates (student_id) select %L from generate_series(1, %s)', v_sid, greatest(10 - v_today, 0) + 1));
+
+    -- Преподаватель — ничего
+    c_tea_read := pg_temp.val(tea, 'select count(*) from public.certificates');
+    c_tea_tpl := pg_temp.val(tea, 'select count(*) from public.certificate_templates');
+    c_tea_issue := pg_temp.run(tea, format('insert into public.certificates (student_id) values (%L)', v_sid));
+    c_tea_revoke := pg_temp.run(tea, format(
+      'update public.certificates set status = ''revoked'', revoke_reason = ''rls-test'' where id = %L', v_cert.id));
+
+    -- Шаблон студенту не виден, но «настроены» — да; неизвестное поле и чужая печать — нет
+    c_stu_tpl := pg_temp.val(stu, 'select count(*) from public.certificate_templates');
+    c_stu_configured := pg_temp.val(stu, 'select public.certificates_configured()');
+    c_tpl_unknown := pg_temp.run(adm, 'update public.certificate_templates set body = ''Справка {ФИО}, ИИН {ИИН}''');
+    c_tpl_foreign_stamp := pg_temp.run(adm, format(
+      'update public.certificate_templates set stamp_path = %L', gen_random_uuid() || '/stamp.png'));
+
+    -- Админ: не выдаёт, не правит; студент и без причины — не аннулируют; удалить — никто
+    c_adm_issue := pg_temp.run(adm, format('insert into public.certificates (student_id) values (%L)', v_sid));
+    c_adm_edit := pg_temp.run(adm, format(
+      'update public.certificates set student_name = ''Другое Имя'' where id = %L', v_cert.id));
+    c_stu_revoke := pg_temp.run(stu, format(
+      'update public.certificates set status = ''revoked'', revoke_reason = ''rls-test'' where id = %L', v_cert.id));
+    c_adm_noreason := pg_temp.run(adm, format(
+      'update public.certificates set status = ''revoked'' where id = %L', v_cert.id));
+    c_stu_delete := pg_temp.run(stu, format('delete from public.certificates where id = %L', v_cert.id));
+    c_adm_delete := pg_temp.run(adm, format('delete from public.certificates where id = %L', v_cert.id));
+
+    -- Проверка подлинности: только секретным ключом, только разрешённые поля, лимит
+    c_verify_anon := pg_temp.run(null, format('select public.verify_certificate(%L, ''k'')', v_cert.code));
+    c_verify_stu := pg_temp.run(stu, format('select public.verify_certificate(%L, ''k'')', v_cert.code));
+    v_verify := public.verify_certificate(lower(v_cert.code), 'rls-test-key');
+    v_unknown := public.verify_certificate('ZZZZZZZZZZZZZZZZZZZZ', 'rls-test-key');
+    for i in 1..20 loop
+      v_limit20 := public.verify_certificate(v_cert.code, 'rls-test-limit');
+    end loop;
+    v_limit21 := public.verify_certificate(v_cert.code, 'rls-test-limit');
+
+    -- Storage
+    c_pdf_own := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''certificates'' and name = %L', v_inst || '/' || v_cert.id || '.pdf'));
+    c_pdf_other := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''certificates'' and name = %L', v_inst || '/' || v_other_cert.id || '.pdf'));
+    c_pdf_upload := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name) values (''certificates'', %L)', v_inst || '/forged.pdf'));
+    c_asset_adm := pg_temp.run(adm, format(
+      'insert into storage.objects (bucket_id, name) values (''certificate-assets'', %L)', v_inst || '/stamp.png'));
+    c_asset_foreign := pg_temp.run(adm, format(
+      'insert into storage.objects (bucket_id, name) values (''certificate-assets'', %L)', gen_random_uuid() || '/stamp.png'));
+    c_asset_stu := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name) values (''certificate-assets'', %L)', v_inst || '/stamp2.png'));
+
+    -- Аннулирование: run — с откатом, затем по-настоящему (журнал, повтор, проверка)
+    c_adm_revoke := pg_temp.run(adm, format(
+      'update public.certificates set status = ''revoked'', revoke_reason = ''Выдана по ошибке'' where id = %L', v_cert.id));
+    perform pg_temp.login(adm);
+    update public.certificates set status = 'revoked', revoke_reason = 'Выдана по ошибке' where id = v_cert.id;
+    reset role;
+    perform pg_temp.clear_claims();
+    select revoked_by is not null and revoked_at is not null into c_revoked_by
+      from public.certificates where id = v_cert.id;
+    select count(*) into c_audit from public.audit_log
+     where table_name = 'certificates' and record_id = v_cert.id::text and action = 'UPDATE'
+       and new_data ->> 'status' = 'revoked';
+    c_adm_again := pg_temp.run(adm, format(
+      'update public.certificates set status = ''revoked'', revoke_reason = ''ещё раз'' where id = %L', v_cert.id));
+    v_after_revoke := public.verify_certificate(v_cert.code, 'rls-test-key2') ->> 'status';
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then c_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('certificates', 'сценарии выполнились без ошибок', c_err is null, c_err);
+  perform pg_temp.check('certificates', 'без шаблона — «Справки пока не настроены учебной частью»',
+    c_not_configured like 'error:%не настроены%', c_not_configured);
+  perform pg_temp.check('certificates', 'студент видит свою справку', c_stu_own = '1', c_stu_own);
+  perform pg_temp.check('certificates', 'студент не видит чужие справки', c_stu_other = '0', c_stu_other);
+  perform pg_temp.check('certificates', 'студент не создаёт справку за другого', pg_temp.denied(c_stu_for_other), c_stu_for_other);
+  perform pg_temp.check('certificates', 'студент создаёт справку себе', c_stu_issue = 'ok:1', c_stu_issue);
+  perform pg_temp.check('certificates', 'номер — ГГГГ/NNNNNN, код — 20 символов, действительна, хэша пока нет',
+    c_stu_number ~ '^[0-9]{4}/[0-9]{6}\|[2-9A-HJ-NP-Z]{20}\|valid\|-$', c_stu_number);
+  perform pg_temp.check('certificates', 'номер, код, ФИО и хэш студент не подставит', c_stu_forge = 'true', c_stu_forge);
+  perform pg_temp.check('certificates', 'в данных справки нет ИИН',
+    c_fields is not null and strpos(c_fields, coalesce(v_iin, '990101300009')) = 0
+      and c_fields not like '%iin%', c_fields);
+  perform pg_temp.check('certificates', 'хэш PDF выданной справки не меняется', c_hash_change like 'error:%не меняются%', c_hash_change);
+  perform pg_temp.check('certificates', 'лимит: до 10 справок в день — можно', c_limit_ok ~ '^ok:[0-9]+$', c_limit_ok);
+  perform pg_temp.check('certificates', 'лимит: 11-я за день — нет', c_limit_over like 'error:%Не больше 10 справок в день%', c_limit_over);
+  perform pg_temp.check('certificates', 'преподаватель не видит справок', c_tea_read = '0', c_tea_read);
+  perform pg_temp.check('certificates', 'преподаватель не видит шаблон', c_tea_tpl = '0', c_tea_tpl);
+  perform pg_temp.check('certificates', 'преподаватель не выдаёт справку', pg_temp.denied(c_tea_issue), c_tea_issue);
+  perform pg_temp.check('certificates', 'преподаватель не аннулирует', pg_temp.denied(c_tea_revoke), c_tea_revoke);
+  perform pg_temp.check('certificates', 'студент не видит шаблон, но знает, что справки настроены',
+    c_stu_tpl = '0' and c_stu_configured = 'true', c_stu_tpl || ' · ' || c_stu_configured);
+  perform pg_temp.check('certificates', 'шаблон: неизвестное поле ({ИИН}) — нет', c_tpl_unknown like 'error:%неизвестные поля%{ИИН}%', c_tpl_unknown);
+  perform pg_temp.check('certificates', 'шаблон: печать из чужой папки — нет', c_tpl_foreign_stamp like 'error:%', c_tpl_foreign_stamp);
+  perform pg_temp.check('certificates', 'админ не выдаёт справку за студента', pg_temp.denied(c_adm_issue), c_adm_issue);
+  perform pg_temp.check('certificates', 'админ не меняет справку (только аннулирует)', c_adm_edit like 'error:%только аннулировать%', c_adm_edit);
+  perform pg_temp.check('certificates', 'студент не аннулирует', pg_temp.denied(c_stu_revoke), c_stu_revoke);
+  perform pg_temp.check('certificates', 'аннулирование без причины — нет', c_adm_noreason like 'error:%причину%', c_adm_noreason);
+  perform pg_temp.check('certificates', 'справку не удалить (студент, админ)',
+    pg_temp.denied(c_stu_delete) and pg_temp.denied(c_adm_delete), c_stu_delete || ' · ' || c_adm_delete);
+  perform pg_temp.check('certificates', 'админ своего учреждения аннулирует', c_adm_revoke = 'ok:1', c_adm_revoke);
+  perform pg_temp.check('certificates', 'аннулирование: кто и когда — записаны', c_revoked_by, coalesce(c_revoked_by::text, 'null'));
+  perform pg_temp.check('certificates', 'аннулирование — в журнале', c_audit = 1, c_audit::text);
+  perform pg_temp.check('certificates', 'повторно не аннулировать', c_adm_again like 'error:%уже аннулирована%', c_adm_again);
+  perform pg_temp.check('certificates', 'после аннулирования проверка — revoked', v_after_revoke = 'revoked', v_after_revoke);
+  perform pg_temp.check('certificates', 'verify_certificate: anon и вошедшему — нет (только секретный ключ)',
+    c_verify_anon like 'error:%' and c_verify_stu like 'error:%', c_verify_anon || ' · ' || c_verify_stu);
+  perform pg_temp.check('certificates', 'verify_certificate: только учреждение, номер, дата, ФИО с маской, статус',
+    (select array_agg(k order by k) from jsonb_object_keys(v_verify) k)
+      = array['institution', 'issued_at', 'name', 'number', 'status']
+    and v_verify ->> 'status' = 'valid'
+    and v_verify ->> 'number' = v_cert.number
+    and v_verify ->> 'name' = public.mask_name(v_cert.student_name)
+    and v_verify ->> 'name' <> v_cert.student_name, v_verify::text);
+  perform pg_temp.check('certificates', 'mask_name: «Мансур Бақытжан Ерланович» → «Бақытжан М. Е.»',
+    public.mask_name('Мансур Бақытжан Ерланович') = 'Бақытжан М. Е.', public.mask_name('Мансур Бақытжан Ерланович'));
+  perform pg_temp.check('certificates', 'verify_certificate: неизвестный код — not_found без данных',
+    v_unknown = '{"status": "not_found"}'::jsonb, v_unknown::text);
+  perform pg_temp.check('certificates', 'verify_certificate: 20 за минуту — можно, 21-й — rate_limited',
+    v_limit20 ->> 'status' = 'valid' and v_limit21 ->> 'status' = 'rate_limited'
+      and (select array_agg(k order by k) from jsonb_object_keys(v_limit21) k) = array['status', 'wait'],
+    coalesce(v_limit20::text, 'null') || ' · ' || coalesce(v_limit21::text, 'null'));
+  perform pg_temp.check('certificates', 'Storage: студент читает PDF своей справки', c_pdf_own = '1', c_pdf_own);
+  perform pg_temp.check('certificates', 'Storage: PDF чужой справки студенту не виден', c_pdf_other = '0', c_pdf_other);
+  perform pg_temp.check('certificates', 'Storage: PDF справок пишет только сервер', pg_temp.denied(c_pdf_upload), c_pdf_upload);
+  perform pg_temp.check('certificates', 'Storage: печать — админ в папку своего учреждения', c_asset_adm = 'ok:1', c_asset_adm);
+  perform pg_temp.check('certificates', 'Storage: печать в чужую папку — нет', pg_temp.denied(c_asset_foreign), c_asset_foreign);
+  perform pg_temp.check('certificates', 'Storage: студент печать не загружает', pg_temp.denied(c_asset_stu), c_asset_stu);
 end;
 $$;
 

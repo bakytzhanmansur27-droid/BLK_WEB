@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Демо-данные BLK_WEB. СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts
--- (DATA_VERSION 13) — не править вручную, а перегенерировать:
+-- (DATA_VERSION 14) — не править вручную, а перегенерировать:
 --   npm run db:seed-sql
 --
 -- Рассчитан на пустую базу после миграций (supabase db reset выполняет его сам).
@@ -235,6 +235,14 @@ update public.curriculum c set control = v.control
   ) v (id, control)
  where c.id = v.id;
 -- <<< кабинет студента 20261110
+
+-- >>> справки 20261111
+update public.groups set study_form = 'full_time' where id = 'CS-2401';
+update public.groups set study_form = 'full_time' where id = 'CS-2402';
+update public.groups set study_form = 'full_time' where id = 'SE-2402';
+update public.groups set study_form = 'full_time' where id = 'SE-2303';
+update public.groups set study_form = 'full_time' where id = 'IT-2205';
+-- <<< справки 20261111
 
 insert into public.lessons (id, day, slot, group_id, subject_id, teacher_id, room_id, type) values
   ('10000000-0000-4000-8000-000000000001'::uuid, 0, 0, 'CS-2401', 'algo', 'T-001', '402', 'lecture'::public.lesson_type),

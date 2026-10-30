@@ -15,6 +15,7 @@ import {
   normalizeGroupCode,
   shortName,
   specialtyLabel,
+  STUDY_FORMS,
   type GroupInput,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
@@ -44,6 +45,7 @@ export function GroupModal({
       id: "",
       course: 1,
       specialtyId: null,
+      studyForm: null,
       curatorId: null,
       headmanId: null,
     },
@@ -136,6 +138,27 @@ export function GroupModal({
                 {db.specialties.map((s) => (
                   <option key={s.id} value={s.id}>
                     {specialtyLabel(s)} · {s.level.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="col-span-2">
+            <Field label="Форма обучения">
+              <select
+                value={values.studyForm ?? ""}
+                onChange={(e) =>
+                  update(
+                    "studyForm",
+                    (e.target.value || null) as GroupInput["studyForm"],
+                  )
+                }
+                className={fieldClass}
+              >
+                <option value="">Не указана</option>
+                {STUDY_FORMS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
                   </option>
                 ))}
               </select>

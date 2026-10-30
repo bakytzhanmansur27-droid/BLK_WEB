@@ -66,6 +66,8 @@ const groups: Group[] = (
   id,
   course,
   specialtyId,
+  // Форма обучения (миграция 20261111120000_group_study_form)
+  studyForm: "Очная" as const,
   curatorId,
   headmanId,
 }));
