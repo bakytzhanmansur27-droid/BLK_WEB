@@ -27,6 +27,8 @@
 --     ключом (страница /verify/<код> и GET /api/verify): учреждение, номер,
 --     дата выдачи, ФИО с маской (mask_name: «Бақытжан М. Е.»), статус.
 --     Лимит частоты по ключу (HMAC IP): 20 в минуту, 200 в час.
+--   * Журнал справок админки (/certificates): выгрузка в Excel пишется в
+--     audit_log — log_export('certificates', ids).
 --   * Преподавателю не видно ничего.
 --   * Квота хранилища: PDF справок считаются в storage_used(), но выдачу не
 --     блокируют.
@@ -578,3 +580,26 @@ as $$
                     where institution_id = p_inst and storage_path is not null), 0)
 $$;
 revoke execute on function public.storage_used(uuid) from public, anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 5. Выгрузка журнала справок в Excel — в audit_log (EXPORT certificates)
+-- -----------------------------------------------------------------------------
+create or replace function public.log_export(p_table text, p_ids text[], p_format text default 'xlsx')
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Только администратор может выгружать списки';
+  end if;
+  if p_table not in ('students', 'teachers', 'analytics', 'certificates') then
+    raise exception 'Неизвестный список: %', p_table;
+  end if;
+  insert into public.audit_log (actor_id, action, table_name, record_id, new_data, institution_id)
+  values (
+    auth.uid(), 'EXPORT', p_table, null,
+    jsonb_build_object('ids', to_jsonb(p_ids), 'count', cardinality(p_ids), 'format', p_format),
+    public.current_institution()
+  );
+end;
+$$;

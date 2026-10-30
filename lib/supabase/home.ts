@@ -79,6 +79,7 @@ const ADMIN_SECTIONS = [
   "/curriculum",
   "/schedule",
   "/notifications",
+  "/certificates",
   "/institution",
   "/settings",
 ];
@@ -144,16 +145,15 @@ const PROBE_ORIGIN = "https://blk.invalid";
  * Путь этого сайта: начинается с одного «/», без управляющих символов,
  * пробелов и «\», и после разбора URL остаётся на том же origin. Иначе null.
  */
-export function sameOriginPath(
-  path: string | null | undefined,
-): string | null {
+export function sameOriginPath(path: string | null | undefined): string | null {
   if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
   if (UNSAFE_PATH_CHARS.test(path)) return null;
   try {
     // То же после раскодирования: «/%09/evil.com», «/%5cevil.com», «/%2f/evil.com»
     // увели бы с сайта код, который раскодирует путь ещё раз (пробел — можно)
     const decoded = decodeURIComponent(path);
-    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("//")) return null;
+    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("//"))
+      return null;
     if (new URL(path, PROBE_ORIGIN).origin !== PROBE_ORIGIN) return null;
   } catch {
     return null;

@@ -3859,6 +3859,8 @@ declare
   c_revoked_by boolean;
   c_audit int;
   c_adm_again text;
+  c_export_adm text;
+  c_export_tea text;
 begin
   select s.id, s.institution_id into v_sid, v_inst
     from public.students s join auth.users u on u.id = s.profile_id
@@ -3962,6 +3964,12 @@ begin
       'update public.certificates set status = ''revoked'' where id = %L', v_cert.id));
     c_stu_delete := pg_temp.run(stu, format('delete from public.certificates where id = %L', v_cert.id));
     c_adm_delete := pg_temp.run(adm, format('delete from public.certificates where id = %L', v_cert.id));
+
+    -- Выгрузка журнала справок — в audit_log, только админу
+    c_export_adm := pg_temp.run(adm, format(
+      'select public.log_export(''certificates'', array[%L])', v_cert.id));
+    c_export_tea := pg_temp.run(tea, format(
+      'select public.log_export(''certificates'', array[%L])', v_cert.id));
 
     -- Проверка подлинности: только секретным ключом, только разрешённые поля, лимит
     c_verify_anon := pg_temp.run(null, format('select public.verify_certificate(%L, ''k'')', v_cert.code));
@@ -4067,6 +4075,8 @@ begin
   perform pg_temp.check('certificates', 'Storage: печать — админ в папку своего учреждения', c_asset_adm = 'ok:1', c_asset_adm);
   perform pg_temp.check('certificates', 'Storage: печать в чужую папку — нет', pg_temp.denied(c_asset_foreign), c_asset_foreign);
   perform pg_temp.check('certificates', 'Storage: студент печать не загружает', pg_temp.denied(c_asset_stu), c_asset_stu);
+  perform pg_temp.check('certificates', 'выгрузка журнала справок: админ — да, преподаватель — нет',
+    c_export_adm = 'ok:1' and c_export_tea like 'error:%', c_export_adm || ' · ' || c_export_tea);
 end;
 $$;
 

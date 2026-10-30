@@ -983,6 +983,8 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
     const count = Number(row.count) || 0;
     if (r.table_name === "analytics")
       return `Выгрузка аналитики в Excel: в группе риска ${peopleLabel("students", count)}`;
+    if (r.table_name === "certificates")
+      return `Выгрузка справок в Excel: ${count}`;
     return r.table_name === "students" || r.table_name === "teachers"
       ? `Выгрузка в Excel: ${peopleLabel(r.table_name, count)}`
       : null;
@@ -1049,6 +1051,13 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       return `Кафедра «${str(row.name)}» ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
     case "rooms":
       return `Аудитория ${str(row.name)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
+    // Справки (миграция 20261111120100_certificates): журнал пишет только аннулирование
+    case "certificates":
+      return row.status === "revoked"
+        ? `Справка № ${str(row.number)} (${str(row.student_name)}) аннулирована: ${str(row.revoke_reason)}`
+        : null;
+    case "certificate_templates":
+      return `Шаблон справки ${{ INSERT: "настроен", UPDATE: "изменён", DELETE: "удалён" }[r.action]}`;
     case "curriculum": {
       const subject =
         subjects.find((s) => s.id === row.subject_id)?.name ??

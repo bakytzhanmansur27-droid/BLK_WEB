@@ -122,6 +122,12 @@ delete from public.dean_requests where id = 1052;
 -- delete from public.support_tickets;
 -- delete from public.ai_usage;
 
+-- Справки (20261111120100_certificates), выданные при проверке, — реестр
+-- начнётся с нуля (номер 2026/000001). Файлы PDF — бакет certificates
+-- (Storage, вручную). Шаблон и печать учреждения не трогаются.
+-- delete from public.certificates;
+-- delete from public.certificate_verify_attempts;
+
 commit;
 
 -- =============================================================================

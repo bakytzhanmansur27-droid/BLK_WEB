@@ -23,6 +23,7 @@ import {
   type CertificateFields,
 } from "../lib/certificates/template";
 import { createSeed } from "../lib/data/seed";
+import { activityText, type AuditRow } from "../lib/data/supabase-map";
 
 const FONTS = join(__dirname, "..", "lib", "certificates", "fonts");
 const regular = new Uint8Array(readFileSync(join(FONTS, "PTSans-Regular.ttf")));
@@ -112,6 +113,53 @@ describe("шаблон справки", () => {
     assert.ok(CERTIFICATE_CODE_RE.test("7K3QXW9M2PZR4TB8HC6D"));
     assert.ok(!CERTIFICATE_CODE_RE.test("0O1IL3QXW9M2PZR4TB8H"));
     assert.equal(certificateFileName("2026/000123"), "Справка_2026-000123.pdf");
+  });
+});
+
+describe("журнал действий", () => {
+  const row = (r: Partial<AuditRow>): AuditRow =>
+    ({
+      id: 1,
+      action: "UPDATE",
+      table_name: "certificates",
+      record_id: "x",
+      old_data: null,
+      new_data: null,
+      created_at: "2026-10-30T10:00:00Z",
+      ...r,
+    }) as AuditRow;
+
+  it("аннулирование справки, шаблон, выгрузка в Excel", () => {
+    assert.equal(
+      activityText(
+        row({
+          old_data: { status: "valid" },
+          new_data: {
+            status: "revoked",
+            number: "2026/000007",
+            student_name: "Мансур Бақытжан",
+            revoke_reason: "Выдана по ошибке",
+          },
+        }),
+        [],
+      ),
+      "Справка № 2026/000007 (Мансур Бақытжан) аннулирована: Выдана по ошибке",
+    );
+    assert.equal(
+      activityText(
+        row({
+          action: "INSERT",
+          table_name: "certificate_templates",
+          new_data: {},
+        }),
+        [],
+      ),
+      "Шаблон справки настроен",
+    );
+    assert.equal(
+      activityText(row({ action: "EXPORT", new_data: { count: 12 } }), []),
+      "Выгрузка справок в Excel: 12",
+    );
   });
 });
 
