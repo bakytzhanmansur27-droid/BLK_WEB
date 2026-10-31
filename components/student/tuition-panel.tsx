@@ -544,7 +544,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                 className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-blk-border/70 last:border-0 ${compact ? "px-4 py-3" : "px-6 py-3.5"}`}
               >
                 <ReceiptText className="size-5 shrink-0 text-blk-muted" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-0">
                   <div className="font-medium tabular-nums">
                     {moneyText(p.amount)}
                     {p.status === "confirmed" &&
@@ -555,10 +555,6 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                           · засчитано {moneyText(p.confirmedAmount)}
                         </span>
                       )}
-                  </div>
-                  <div className="truncate text-sm text-blk-muted">
-                    оплачен {dayText(p.paidOn)}
-                    {!compact && ` · ${p.fileName}`}
                   </div>
                 </div>
                 <PaymentStatusBadge status={p.status} />
@@ -575,6 +571,15 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                     <Download className="size-4" />
                   )}
                 </button>
+                {/* Дата — своей строкой: сумма, статус и кнопка её не выдавливают */}
+                <div className="-mt-2 flex w-full min-w-0 gap-1 pl-8 text-sm text-blk-muted">
+                  <span className="shrink-0 tabular-nums">
+                    оплачен {dayText(p.paidOn)}
+                  </span>
+                  {!compact && (
+                    <span className="min-w-0 truncate">· {p.fileName}</span>
+                  )}
+                </div>
                 {(p.status === "rejected" || p.status === "annulled") && (
                   <p className="w-full rounded-xl bg-[#ff5c8a]/[0.06] px-3 py-2 text-sm text-[#ff8fae]">
                     {p.status === "rejected" ? "Отклонён" : "Аннулирован"}:{" "}
