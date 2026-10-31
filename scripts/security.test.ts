@@ -29,7 +29,7 @@ import {
   type EmailLinkType,
 } from "../lib/auth/email-link";
 import { bodyCaptchaToken, isCaptchaFailure } from "../lib/auth/turnstile";
-import { lockScreenText } from "../lib/push/shared";
+import { lockScreenText, pushUrl } from "../lib/push/shared";
 import { contentSecurityPolicy } from "../lib/security/csp";
 import { logError, redact } from "../lib/supabase/errors";
 import { safeNext, sameOriginPath } from "../lib/supabase/home";
@@ -303,6 +303,23 @@ describe("логи сервера без личных данных (redact / log
     );
     assert.match(text, /\[test\]/);
     assert.match(text, /23505/);
+  });
+});
+
+describe("push: куда ведёт клик (pushUrl)", () => {
+  it("админу о чеках на проверке — «Оплата», остальное — кабинет с #n=", () => {
+    assert.equal(
+      pushUrl("admin", "Mozilla/5.0", "id-1", "payment_review"),
+      "/payments",
+    );
+    assert.equal(
+      pushUrl("student", "Mozilla/5.0 (iPhone)", "id-2", "payment"),
+      "/m/student#n=id-2",
+    );
+    assert.match(
+      pushUrl("admin", "Mozilla/5.0", "id-3", "support"),
+      /#n=id-3$/,
+    );
   });
 });
 

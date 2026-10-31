@@ -181,7 +181,7 @@ export async function dispatchPush(
           id: item.id,
           title: text.title,
           body: text.body,
-          url: pushUrl(item.role, sub.user_agent, item.id),
+          url: pushUrl(item.role, sub.user_agent, item.id, item.kind),
           tag: item.key ?? item.id,
           urgent: item.level === "urgent",
         });

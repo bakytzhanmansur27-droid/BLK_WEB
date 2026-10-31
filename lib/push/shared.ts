@@ -75,11 +75,20 @@ export type PushPayload = {
   urgent: boolean;
 };
 
+/** Чеки на проверке — сразу в «Оплату» админки (у админа нет ленты). */
+export const ADMIN_PAYMENTS_URL = "/payments";
+
 /**
  * Кабинет для клика по push: по роли и устройству подписки (телефон —
- * мобильная версия, как после входа).
+ * мобильная версия, как после входа). Админу о чеках — раздел «Оплата».
  */
-export function pushUrl(role: string, userAgent: string, id: string) {
+export function pushUrl(
+  role: string,
+  userAgent: string,
+  id: string,
+  kind?: string,
+) {
+  if (role === "admin" && kind === "payment_review") return ADMIN_PAYMENTS_URL;
   const r: Role =
     role === "teacher" || role === "admin" || role === "student"
       ? role

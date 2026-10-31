@@ -22,6 +22,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
+import { usePendingReceipts } from "@/components/payments/use-pending-receipts";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { ADMIN_HOME } from "@/lib/supabase/home";
 
@@ -55,6 +56,7 @@ function isActive(pathname: string, href: string) {
 export function Sidebar() {
   const pathname = usePathname();
   const { signOut, pending } = useSignOut();
+  const receipts = usePendingReceipts(pathname);
 
   return (
     // На телефоне — узкая колонка из иконок (подписи — title и sr-only)
@@ -76,6 +78,14 @@ export function Sidebar() {
                 strokeWidth={2}
               />
               <span className="max-md:sr-only">{label}</span>
+              {href === "/payments" && receipts > 0 && (
+                <span
+                  title={`Чеков на проверке: ${receipts}`}
+                  className="ml-auto rounded-full bg-blk-accent/15 px-1.5 text-[11px] font-medium text-blk-accent tabular-nums max-md:absolute max-md:top-1 max-md:right-1 max-md:ml-0 max-md:size-2 max-md:p-0 max-md:text-[0px] max-md:bg-blk-accent"
+                >
+                  {receipts}
+                </span>
+              )}
             </>
           );
 
