@@ -15,6 +15,7 @@ import {
   LogOut,
   Settings,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ const navItems: { label: string; icon: LucideIcon; href?: string }[] = [
   { label: "Расписание", icon: CalendarDays, href: "/schedule" },
   { label: "Оповещения", icon: Bell, href: "/notifications" },
   { label: "Справки", icon: FileBadge, href: "/certificates" },
+  { label: "Оплата", icon: Wallet, href: "/payments" },
   { label: "Учреждение", icon: Building2, href: "/institution" },
   { label: "Настройки", icon: Settings, href: "/settings" },
 ];

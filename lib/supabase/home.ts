@@ -80,6 +80,7 @@ const ADMIN_SECTIONS = [
   "/schedule",
   "/notifications",
   "/certificates",
+  "/payments",
   "/institution",
   "/settings",
 ];

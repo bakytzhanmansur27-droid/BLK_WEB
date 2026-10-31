@@ -1,6 +1,7 @@
 import { filePart } from "@/components/teacher/report-export";
 import { downloadWorkbook } from "@/components/ui/bulk-bar";
 import {
+  academicYearLabel,
   CONTROL_FORMS,
   COURSES,
   CREDITS_MAX,
@@ -18,6 +19,7 @@ import {
   SPECIALTY_LEVELS,
   STUDENT_STATUSES,
   TEACHER_STATUSES,
+  TUITION_IMPORT_COLUMNS,
   type CurriculumImportReport,
   type Database,
   type GroupImportReport,
@@ -39,7 +41,7 @@ const textColumns = (kind: ImportKind) =>
   );
 
 /** Справочник рядом: столбцы разной длины на одном листе. */
-function lookupSheet(columns: [string, string[]][]) {
+export function lookupSheet(columns: [string, string[]][]) {
   const height = Math.max(...columns.map(([, values]) => values.length));
   const rows: Cell[][] = Array.from({ length: height }, (_, r) =>
     columns.map(([, values]) => values[r] ?? ""),
@@ -350,4 +352,47 @@ export function downloadSchedule(db: Database, groups?: string[]) {
       scheduleLookup(db),
     ],
   );
+}
+
+/**
+ * Шаблон плана оплаты: строка на студента на платной основе (ID и учебный
+ * год уже заполнены), «Сумма», «Скидка», пары «Дата N» / «Сумма N».
+ */
+export function downloadTuitionTemplate(db: Database, year: number) {
+  const paid = db.students
+    .filter((s) => s.funding === "Платное" && !s.archivedAt)
+    .sort(
+      (a, b) =>
+        a.group.localeCompare(b.group) || a.name.localeCompare(b.name, "ru"),
+    );
+  const dateColumns = TUITION_IMPORT_COLUMNS.flatMap((c, i) =>
+    c.startsWith("Дата") ? [i] : [],
+  );
+  downloadWorkbook("template-tuition", [
+    {
+      name: "Оплата",
+      header: [...TUITION_IMPORT_COLUMNS],
+      rows: paid.map((s) => [s.id, academicYearLabel(year)]),
+      // ID и даты — как текст: Excel не превратит «01.09.2026» в число
+      textColumns: [0, 1, ...dateColumns],
+    },
+    lookupSheet([
+      ["Студент (ID)", paid.map((s) => s.id)],
+      ["ФИО", paid.map((s) => s.name)],
+      ["Группа", paid.map((s) => s.group)],
+      [
+        "Подсказка",
+        [
+          "Одна строка — план студента на учебный год",
+          "Обязательно: Студент (ID), Учебный год, Сумма",
+          "Учебный год — 2026 или 2026–2027 (год начала 1-го семестра)",
+          "Сумма — всего к оплате за год, в тенге; Скидка — необязательно",
+          "Дата N / Сумма N — платежи графика, дата ДД.ММ.ГГГГ",
+          "Сумма платежей = Сумма − Скидка (или без графика)",
+          "План на этот год уже есть — заменится целиком",
+          "Только студенты на платной основе; строки с ошибками пропускаются",
+        ],
+      ],
+    ]),
+  ]);
 }
