@@ -225,6 +225,22 @@ const ROUTES: RouteCase[] = [
     // Попытка подставить чужого студента, номер и хэш — сервер их не берёт
     body: { student_id: "ST-OTHER", number: "2000/000001", pdf_sha256: "0" },
   },
+  {
+    path: "payments",
+    method: "POST",
+    allowed: STUDENT,
+    denied: TEACHER,
+    needsSession: true,
+    // Чужая папка и чужой студент в теле — сервер берёт учреждение, uid и код из сессии
+    body: {
+      planId: "44444444-4444-4444-8444-444444444444",
+      amount: 150000,
+      paidOn: "2026-10-01",
+      path: `${OTHER_INST}/u-other/55555555-5555-4555-8555-555555555555.pdf`,
+      fileName: "чек.pdf",
+      student_id: "ST-OTHER",
+    },
+  },
   // Публичная проверка справки: без сессии, но не с чужого сайта
   { path: "verify", method: "GET", allowed: null, denied: null },
 ];
@@ -851,6 +867,139 @@ describe("справки: выдача студенту", () => {
     const r = await call(issue(), STUDENT);
     assert.equal(r.status, 403, JSON.stringify(r.json));
     assert.ok(!h.calls.some((c) => c.name === "certificates.insert"));
+    untouched();
+  });
+});
+
+describe("оплата: чек студента (POST /api/payments)", () => {
+  const PLAN = "44444444-4444-4444-8444-444444444444";
+  const FILE = "55555555-5555-4555-8555-555555555555";
+  const own = (ext = "pdf") => `${INST}/${STUDENT.uid}/${FILE}.${ext}`;
+  const PDF = new TextEncoder().encode("%PDF-1.7\n%чек\n");
+  const submit = (path: string) =>
+    call(route("payments"), STUDENT, {
+      body: {
+        planId: PLAN,
+        amount: 150000,
+        paidOn: "2026-10-01",
+        path,
+        fileName: "чек.pdf",
+      },
+    });
+  const asStudent = () =>
+    h.rpc("current_student_id", (_a, client) => ({
+      data: client === "session" ? "ST-1" : null,
+      error: null,
+    }));
+
+  it("файл из чужой папки — 403 до скачивания и вставки", async () => {
+    asStudent();
+    const r = await call(route("payments"), STUDENT);
+    assert.equal(r.status, 403, JSON.stringify(r.json));
+    untouched();
+  });
+
+  it("тип — по содержимому: HTML с расширением .pdf — 400, файл удаляется, строки нет", async () => {
+    asStudent();
+    h.storageFile(
+      "payment-receipts",
+      own(),
+      new TextEncoder().encode("<html><script>alert(1)</script>"),
+    );
+    const r = await submit(own());
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.match(String(r.json.error), /PDF, JPEG или PNG/);
+    assert.ok(
+      !h.storageFiles().includes(`payment-receipts/${own()}`),
+      "файл не удалён",
+    );
+    assert.ok(!h.calls.some((c) => c.name === "payments.insert"));
+  });
+
+  it("PNG под расширением .pdf — 400 (расширение пути — по настоящему типу)", async () => {
+    asStudent();
+    h.storageFile(
+      "payment-receipts",
+      own(),
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]),
+    );
+    const r = await submit(own());
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+  });
+
+  it("больше 5 МБ — 400, файл удаляется", async () => {
+    asStudent();
+    const big = new Uint8Array(5 * 1024 * 1024 + 1);
+    big.set(PDF);
+    h.storageFile("payment-receipts", own(), big);
+    const r = await submit(own());
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.match(String(r.json.error), /5 МБ/);
+    assert.ok(!h.storageFiles().includes(`payment-receipts/${own()}`));
+  });
+
+  it("верный PDF: вставка секретным ключом, студент и учреждение — из сессии, тип и размер — по файлу", async () => {
+    asStudent();
+    h.storageFile("payment-receipts", own(), PDF);
+    const payloads: unknown[] = [];
+    h.onInsert("payments", (payload) => {
+      payloads.push(payload);
+      return { data: { id: "p-1", status: "pending" }, error: null };
+    });
+    const r = await submit(own());
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const insert = h.calls.find((c) => c.name === "payments.insert")!;
+    assert.equal(insert.client, "admin");
+    assert.deepEqual(payloads, [
+      {
+        institution_id: INST,
+        student_id: "ST-1",
+        plan_id: PLAN,
+        amount: 150000,
+        paid_on: "2026-10-01",
+        storage_path: own(),
+        file_name: "чек.pdf",
+        size_bytes: PDF.length,
+        mime_type: "application/pdf",
+        submitted_by: STUDENT.uid,
+      },
+    ]);
+  });
+
+  it("база отказала (лимит) — 409 с её текстом, файл удаляется", async () => {
+    asStudent();
+    h.storageFile("payment-receipts", own(), PDF);
+    const message =
+      "Не больше 5 чеков на проверке — дождитесь решения учебной части";
+    h.onInsert("payments", () => ({
+      data: null,
+      error: { code: "P0001", message },
+    }));
+    const r = await submit(own());
+    assert.equal(r.status, 409, JSON.stringify(r.json));
+    assert.equal(r.json.error, message);
+    assert.ok(!h.storageFiles().includes(`payment-receipts/${own()}`));
+  });
+
+  it("дата в будущем — 400 до обращения к файлу", async () => {
+    asStudent();
+    const r = await call(route("payments"), STUDENT, {
+      body: {
+        planId: PLAN,
+        amount: 150000,
+        paidOn: "2999-01-01",
+        path: own(),
+        fileName: "чек.pdf",
+      },
+    });
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    untouched();
+  });
+
+  it("кабинет не привязан — 403 до скачивания", async () => {
+    h.storageFile("payment-receipts", own(), PDF);
+    const r = await submit(own());
+    assert.equal(r.status, 403, JSON.stringify(r.json));
     untouched();
   });
 });

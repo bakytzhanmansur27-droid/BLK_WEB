@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261111120100_certificates должны быть применены.
+-- Миграции до 20261112120000_tuition_payments должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -1434,6 +1434,7 @@ declare
   u_stu2 uuid := gen_random_uuid();
   u_dup uuid := gen_random_uuid();
   l2 uuid;
+  pl2 uuid;
   a2 uuid;
   a3 uuid;
   t1 uuid;
@@ -1609,10 +1610,18 @@ begin
     insert into public.attendance_code_attempts (institution_id, student_id) values (i2, v_sid);
     insert into public.student_private (institution_id, student_id, iin) values (i2, v_sid, '990101300009');
     insert into public.teacher_private (institution_id, teacher_id, phone) values (i2, v_tid, '+7 700 000 00 02');
-    insert into public.student_funding (institution_id, student_id, funding) values (i2, v_sid, 'grant');
+    insert into public.student_funding (institution_id, student_id, funding) values (i2, v_sid, 'paid');
     insert into public.login_events (institution_id, profile_id, device) values (i2, u_stu2, 'rls-test');
     insert into public.certificate_templates (institution_id, body) values (i2, 'rls-test справка {ФИО}');
     insert into public.certificates (institution_id, student_id) values (i2, v_sid);
+    -- Оплата: план, платёж графика и чек (как от сервера) студента второго
+    insert into public.tuition_plans (institution_id, student_id, academic_year, total)
+    values (i2, v_sid, 2026, 100000) returning id into pl2;
+    insert into public.payment_schedule (institution_id, plan_id, due_date, amount)
+    values (i2, pl2, date '2026-09-01', 100000);
+    insert into storage.objects (bucket_id, name) values ('payment-receipts', i2 || '/' || u_stu2 || '/r.pdf');
+    insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+    values (i2, v_sid, pl2, 100000, date '2026-09-01', i2 || '/' || u_stu2 || '/r.pdf', 'r.pdf', 1000, 'application/pdf');
 
     -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
     insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
@@ -2833,7 +2842,7 @@ declare
     'is_admin', 'is_developer', 'mfa_ok', 'announcement_stats',
     'close_expired_attendance_sessions', 'notify_deadlines',
     'create_support_ticket', 'update_my_profile', 'take_ai_quota',
-    'save_push_subscription', 'certificates_configured',
+    'save_push_subscription', 'certificates_configured', 'payment_receipt_upload_ok',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -4077,6 +4086,395 @@ begin
   perform pg_temp.check('certificates', 'Storage: студент печать не загружает', pg_temp.denied(c_asset_stu), c_asset_stu);
   perform pg_temp.check('certificates', 'выгрузка журнала справок: админ — да, преподаватель — нет',
     c_export_adm = 'ok:1' and c_export_tea like 'error:%', c_export_adm || ' · ' || c_export_tea);
+end;
+$$;
+
+-- =============================================================================
+-- Оплата обучения (миграция 20261112120000_tuition_payments): студент видит
+-- только свой план, график и чеки; преподавателю — ничего; чек вставляет
+-- только сервер (клиенту insert закрыт), статус студент не подменит; админ
+-- подтверждает (сумму можно исправить), отклоняет и аннулирует — только с
+-- причиной, подтверждённый не меняется; удалить чек нельзя; лимиты (5 на
+-- проверке, 10 в сутки), платная основа, свой план, свой файл, дата; тип и
+-- размер файла; Storage: свой чек — да, чужой — нет, загрузка — только в свою
+-- папку; уведомления и напоминания; «Применить к группе» и импорт — только
+-- админ. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  oth constant text := 'pay.other@rls.test';
+  u_oth constant uuid := 'c0000000-0000-4000-8000-0000000000e1';
+  adm text;
+  v_inst uuid;
+  v_sid text;
+  v_suid uuid;
+  v_group text;
+  v_other text;
+  v_grant text;
+  v_plan uuid;
+  v_other_plan uuid;
+  v_pay public.payments;
+  v_pay2 public.payments;
+  v_other_pay public.payments;
+  v_today date := (now() at time zone 'Asia/Almaty')::date;
+  v_n int;
+  p_err text;
+  p_stu_plan text;
+  p_stu_sched text;
+  p_stu_other_plan text;
+  p_stu_pay text;
+  p_stu_other_pay text;
+  p_tea text;
+  p_stu_insert text;
+  p_stu_status text;
+  p_stu_plan_write text;
+  p_stu_plan_rpc text;
+  p_tea_apply text;
+  p_adm_delete text;
+  p_confirm text;
+  p_confirmed_amount text;
+  p_reviewed boolean;
+  p_audit int;
+  p_change_confirmed text;
+  p_reject_noreason text;
+  p_reject text;
+  p_annul_noreason text;
+  p_annul text;
+  p_annulled_again text;
+  p_grant_insert text;
+  p_foreign_plan text;
+  p_foreign_file text;
+  p_future text;
+  p_big text;
+  p_html text;
+  p_pending_ok text;
+  p_pending_over text;
+  p_daily_over text;
+  p_bucket text;
+  p_obj_own text;
+  p_obj_other text;
+  p_obj_tea text;
+  p_obj_adm text;
+  p_up_own text;
+  p_up_other text;
+  p_up_inst text;
+  p_up_tea text;
+  p_up_ok_grant text;
+  p_up_ok_paid text;
+  p_inbox_adm int;
+  p_inbox_stu text;
+  p_reminders text;
+  p_apply text;
+  p_import text;
+  p_schedule_bad text;
+  p_export text;
+begin
+  select s.id, s.profile_id, s.group_id, s.institution_id into v_sid, v_suid, v_group, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  -- Второй студент (свой чек и папка) — из другой группы, третий (грант) — тоже:
+  -- «Применить к группе» должен застать в группе одного студента на платной основе
+  select id into v_other from public.students
+   where institution_id = v_inst and id <> v_sid and group_id <> v_group
+     and status = 'active' and archived_at is null and profile_id is null
+   order by id limit 1;
+  select id into v_grant from public.students
+   where institution_id = v_inst and id not in (v_sid, coalesce(v_other, '')) and group_id <> v_group
+     and status = 'active' and archived_at is null and profile_id is null
+   order by id limit 1;
+  if v_sid is null or adm is null or v_other is null or v_grant is null then
+    perform pg_temp.check('payments', 'оплата', null, 'нет тестовых аккаунтов или студентов без аккаунта — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    update public.students set status = 'active', archived_at = null
+     where institution_id = v_inst and id = v_sid;
+    insert into auth.users (id, email) values (u_oth, oth);
+    update public.profiles set institution_id = v_inst, role = 'student' where id = u_oth;
+    update public.students set profile_id = u_oth where institution_id = v_inst and id = v_other;
+    -- В группе студента остальные — не на платной основе
+    delete from public.student_funding
+     where institution_id = v_inst and student_id in (select id from public.students
+                                                       where institution_id = v_inst and group_id = v_group);
+    insert into public.student_funding (institution_id, student_id, funding)
+    values (v_inst, v_sid, 'paid'), (v_inst, v_other, 'paid'), (v_inst, v_grant, 'grant')
+    on conflict (institution_id, student_id) do update set funding = excluded.funding;
+    delete from public.payments where institution_id = v_inst;
+    delete from public.tuition_plans where institution_id = v_inst;
+
+    -- Планы — RPC админа; график: просрочен (−5 дней) и скоро (+2 дня)
+    perform pg_temp.login(adm);
+    v_plan := public.save_tuition_plan(v_sid, 2026, 300000, 0, 'rls-test',
+      jsonb_build_array(jsonb_build_object('due', v_today - 5, 'amount', 150000),
+                        jsonb_build_object('due', v_today + 2, 'amount', 150000)));
+    v_other_plan := public.save_tuition_plan(v_other, 2026, 300000, 0, '', '[]');
+    perform public.save_tuition_plan(v_grant, 2026, 300000, 0, '', '[]');
+    reset role;
+    perform pg_temp.clear_claims();
+
+    -- Файлы и чеки — как от сервера (секретный ключ)
+    insert into storage.objects (bucket_id, name, owner) values
+      ('payment-receipts', v_inst || '/' || v_suid || '/a.pdf', v_suid),
+      ('payment-receipts', v_inst || '/' || v_suid || '/b.pdf', v_suid),
+      ('payment-receipts', v_inst || '/' || u_oth || '/c.pdf', u_oth);
+    insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+    values (v_inst, v_sid, v_plan, 150000, v_today - 1, v_inst || '/' || v_suid || '/a.pdf', 'чек.pdf', 1000, 'application/pdf')
+    returning * into v_pay;
+    insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+    values (v_inst, v_sid, v_plan, 50000, v_today - 1, v_inst || '/' || v_suid || '/b.pdf', 'чек2.pdf', 1000, 'application/pdf')
+    returning * into v_pay2;
+    insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+    values (v_inst, v_other, v_other_plan, 100000, v_today, v_inst || '/' || u_oth || '/c.pdf', 'c.pdf', 1000, 'application/pdf')
+    returning * into v_other_pay;
+    select count(*) into p_inbox_adm from public.inbox i join auth.users u on u.id = i.profile_id
+     where lower(u.email) = adm and i.kind = 'payment_review' and i.read_at is null;
+
+    -- Видимость
+    p_stu_plan := pg_temp.val(stu, 'select count(*) from public.tuition_plans');
+    p_stu_sched := pg_temp.val(stu, 'select count(*) from public.payment_schedule');
+    p_stu_other_plan := pg_temp.val(stu, format('select count(*) from public.tuition_plans where id = %L', v_other_plan));
+    p_stu_pay := pg_temp.val(stu, format('select count(*) from public.payments where student_id = %L', v_sid));
+    p_stu_other_pay := pg_temp.val(stu, format('select count(*) from public.payments where id = %L', v_other_pay.id));
+    p_tea := pg_temp.val(tea, 'select (select count(*) from public.tuition_plans) || ''/'' || (select count(*) from public.payment_schedule) || ''/'' || (select count(*) from public.payments)');
+
+    -- Студент: не вставляет чек, не меняет статус и план
+    p_stu_insert := pg_temp.run(stu, format(
+      'insert into public.payments (student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+       values (%L, %L, 1, current_date, %L, ''x.pdf'', 1, ''application/pdf'')', v_sid, v_plan, v_inst || '/' || v_suid || '/x.pdf'));
+    p_stu_status := pg_temp.run(stu, format(
+      'update public.payments set status = ''confirmed'', confirmed_amount = 300000 where id = %L', v_pay.id));
+    p_stu_plan_write := pg_temp.run(stu, format('update public.tuition_plans set total = 1 where id = %L', v_plan));
+    p_stu_plan_rpc := pg_temp.run(stu, format(
+      'select public.save_tuition_plan(%L, 2026, 1, 0, '''', ''[]'')', v_sid));
+    p_tea_apply := pg_temp.run(tea, format(
+      'select public.apply_tuition_plan(%L, 2026, 100, 0, '''', ''[]'', true)', v_group));
+    p_adm_delete := pg_temp.run(adm, format('delete from public.payments where id = %L', v_pay.id));
+
+    -- Сервер: проверки триггера
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_grant, v_other_plan, 1, v_today, v_inst || '/' || u_oth || '/c.pdf', 'x', 1, 'application/pdf');
+      p_grant_insert := 'принят';
+    exception when others then p_grant_insert := 'error: ' || sqlerrm; end;
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_other_plan, 1, v_today, v_inst || '/' || v_suid || '/a2.pdf', 'x', 1, 'application/pdf');
+      p_foreign_plan := 'принят';
+    exception when others then p_foreign_plan := 'error: ' || sqlerrm; end;
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || u_oth || '/c.pdf', 'x', 1, 'application/pdf');
+      p_foreign_file := 'принят';
+    exception when others then p_foreign_file := 'error: ' || sqlerrm; end;
+    insert into storage.objects (bucket_id, name) values ('payment-receipts', v_inst || '/' || v_suid || '/f.pdf');
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_plan, 1, v_today + 1, v_inst || '/' || v_suid || '/f.pdf', 'x', 1, 'application/pdf');
+      p_future := 'принят';
+    exception when others then p_future := 'error: ' || sqlerrm; end;
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || v_suid || '/f.pdf', 'x', 5242881, 'application/pdf');
+      p_big := 'принят';
+    exception when others then p_big := 'error: ' || sqlerrm; end;
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || v_suid || '/f.pdf', 'x', 1, 'text/html');
+      p_html := 'принят';
+    exception when others then p_html := 'error: ' || sqlerrm; end;
+    select allowed_mime_types::text || ' ' || file_size_limit || ' ' || public into p_bucket
+      from storage.buckets where id = 'payment-receipts';
+
+    -- Storage: чтение и загрузка
+    p_obj_own := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''payment-receipts'' and name = %L', v_pay.storage_path));
+    p_obj_other := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''payment-receipts'' and name = %L', v_other_pay.storage_path));
+    p_obj_tea := pg_temp.val(tea, 'select count(*) from storage.objects where bucket_id = ''payment-receipts''');
+    p_obj_adm := pg_temp.val(adm, format(
+      'select count(*) from storage.objects where bucket_id = ''payment-receipts'' and name in (%L, %L)',
+      v_pay.storage_path, v_other_pay.storage_path));
+    p_up_own := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''payment-receipts'', %L, auth.uid())',
+      v_inst || '/' || v_suid || '/' || gen_random_uuid() || '.pdf'));
+    p_up_other := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''payment-receipts'', %L, auth.uid())',
+      v_inst || '/' || u_oth || '/' || gen_random_uuid() || '.pdf'));
+    p_up_inst := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''payment-receipts'', %L, auth.uid())',
+      gen_random_uuid() || '/' || v_suid || '/' || gen_random_uuid() || '.pdf'));
+    p_up_tea := pg_temp.run(tea, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''payment-receipts'', %L, auth.uid())',
+      v_inst || '/' || v_suid || '/' || gen_random_uuid() || '.pdf'));
+    p_up_ok_paid := pg_temp.val(stu, 'select public.payment_receipt_upload_ok()');
+    update public.student_funding set funding = 'grant' where institution_id = v_inst and student_id = v_sid;
+    p_up_ok_grant := pg_temp.val(stu, 'select public.payment_receipt_upload_ok()');
+    update public.student_funding set funding = 'paid' where institution_id = v_inst and student_id = v_sid;
+
+    -- Админ: подтвердить с исправленной суммой; подтверждённый не меняется
+    p_confirm := pg_temp.run(adm, format(
+      'update public.payments set status = ''confirmed'', confirmed_amount = 140000 where id = %L', v_pay.id));
+    perform pg_temp.login(adm);
+    update public.payments set status = 'confirmed', confirmed_amount = 140000 where id = v_pay.id;
+    reset role;
+    perform pg_temp.clear_claims();
+    select confirmed_amount::text || '/' || amount::text, reviewed_by is not null and reviewed_at is not null
+      into p_confirmed_amount, p_reviewed from public.payments where id = v_pay.id;
+    select count(*) into p_audit from public.audit_log
+     where table_name = 'payments' and record_id = v_pay.id::text and action = 'UPDATE'
+       and new_data ->> 'status' = 'confirmed';
+    p_inbox_stu := pg_temp.val(stu, format(
+      'select title || '' | '' || body from public.inbox where kind = ''payment'' and ref ->> ''paymentId'' = %L', v_pay.id));
+    p_change_confirmed := pg_temp.run(adm, format(
+      'update public.payments set confirmed_amount = 1 where id = %L', v_pay.id));
+    p_reject_noreason := pg_temp.run(adm, format(
+      'update public.payments set status = ''rejected'' where id = %L', v_pay2.id));
+    p_reject := pg_temp.run(adm, format(
+      'update public.payments set status = ''rejected'', reject_reason = ''Не видна сумма'' where id = %L', v_pay2.id));
+    p_annul_noreason := pg_temp.run(adm, format(
+      'update public.payments set status = ''annulled'' where id = %L', v_pay.id));
+    p_annul := pg_temp.run(adm, format(
+      'update public.payments set status = ''annulled'', annul_reason = ''Чек оказался чужим'' where id = %L', v_pay.id));
+    perform pg_temp.login(adm);
+    update public.payments set status = 'annulled', annul_reason = 'Чек оказался чужим' where id = v_pay.id;
+    reset role;
+    perform pg_temp.clear_claims();
+    p_annulled_again := pg_temp.run(adm, format(
+      'update public.payments set status = ''confirmed'' where id = %L', v_pay.id));
+
+    -- Напоминания: просрочен (−5 дней) и скоро (+2 дня) — по разу
+    perform public.notify_payment_reminders();
+    perform public.notify_payment_reminders();
+    p_reminders := pg_temp.val(stu,
+      'select string_agg(title, '','' order by title) from public.inbox where kind = ''payment_due''');
+
+    -- Лимит: 5 на проверке
+    select count(*) into v_n from public.payments
+     where institution_id = v_inst and student_id = v_sid and status = 'pending';
+    begin
+      for i in 1..(5 - v_n) loop
+        insert into storage.objects (bucket_id, name) values ('payment-receipts', v_inst || '/' || v_suid || '/p' || i || '.pdf');
+        insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+        values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || v_suid || '/p' || i || '.pdf', 'x', 1, 'application/pdf');
+      end loop;
+      p_pending_ok := 'ok';
+    exception when others then p_pending_ok := 'error: ' || sqlerrm; end;
+    insert into storage.objects (bucket_id, name) values ('payment-receipts', v_inst || '/' || v_suid || '/p6.pdf');
+    begin
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || v_suid || '/p6.pdf', 'x', 1, 'application/pdf');
+      p_pending_over := 'принят';
+    exception when others then p_pending_over := 'error: ' || sqlerrm; end;
+    -- Лимит: 10 за сутки — отклоняем ожидающие и добираем до 10
+    update public.payments set status = 'rejected', reject_reason = 'rls-test'
+     where institution_id = v_inst and student_id = v_sid and status = 'pending';
+    begin
+      select count(*) into v_n from public.payments
+       where institution_id = v_inst and student_id = v_sid and created_at > now() - interval '1 day';
+      for i in 1..(10 - v_n) loop
+        insert into storage.objects (bucket_id, name) values ('payment-receipts', v_inst || '/' || v_suid || '/d' || i || '.pdf');
+        insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+        values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || v_suid || '/d' || i || '.pdf', 'x', 1, 'application/pdf');
+        update public.payments set status = 'rejected', reject_reason = 'rls-test'
+         where institution_id = v_inst and student_id = v_sid and status = 'pending';
+      end loop;
+      insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+      values (v_inst, v_sid, v_plan, 1, v_today, v_inst || '/' || v_suid || '/p6.pdf', 'x', 1, 'application/pdf');
+      p_daily_over := 'принят';
+    exception when others then p_daily_over := 'error: ' || sqlerrm; end;
+
+    -- «Применить к группе» и импорт — админ; план: сумма графика = сумма − скидка
+    p_apply := pg_temp.val(adm, format(
+      'select public.apply_tuition_plan(%L, 2027, 200000, 0, ''rls-test'', %L::jsonb, false)::text',
+      v_group, '[{"due": "2027-09-01", "amount": 200000}]'));
+    p_import := pg_temp.val(adm, format(
+      'select (r -> ''added'')::text || ''|'' || jsonb_array_length(r -> ''failed'')
+         from (select public.import_tuition_plans(%L::jsonb) r) x',
+      jsonb_build_array(
+        jsonb_build_object('row', 2, 'student_id', v_sid, 'academic_year', 2028, 'total', 100000,
+                           'schedule', '[{"due": "2028-09-01", "amount": 100000}]'::jsonb),
+        jsonb_build_object('row', 3, 'student_id', v_sid, 'academic_year', 2029, 'total', 100000,
+                           'schedule', '[{"due": "2029-09-01", "amount": 90000}]'::jsonb))));
+    p_schedule_bad := pg_temp.run(adm, format(
+      'select public.save_tuition_plan(%L, 2026, 300000, 10000, '''', %L::jsonb)',
+      v_sid, '[{"due": "2026-09-01", "amount": 150000}]'));
+    p_export := pg_temp.run(adm, format('select public.log_export(''payments'', array[%L])', v_sid));
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then p_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('payments', 'сценарии выполнились без ошибок', p_err is null, p_err);
+  perform pg_temp.check('payments', 'студент видит свой план и график', p_stu_plan = '1' and p_stu_sched = '2',
+    p_stu_plan || ' / ' || p_stu_sched);
+  perform pg_temp.check('payments', 'чужой план студенту не виден', p_stu_other_plan = '0', p_stu_other_plan);
+  perform pg_temp.check('payments', 'студент видит свои чеки', p_stu_pay = '2', p_stu_pay);
+  perform pg_temp.check('payments', 'чек другого студента не виден', p_stu_other_pay = '0', p_stu_other_pay);
+  perform pg_temp.check('payments', 'преподаватель не видит планов, графиков и чеков', p_tea = '0/0/0', p_tea);
+  perform pg_temp.check('payments', 'студент не вставляет чек напрямую (только сервер)', p_stu_insert like 'error:%', p_stu_insert);
+  perform pg_temp.check('payments', 'студент не подменит статус чека', pg_temp.denied(p_stu_status), p_stu_status);
+  perform pg_temp.check('payments', 'студент не меняет план (напрямую и RPC)',
+    pg_temp.denied(p_stu_plan_write) and p_stu_plan_rpc like 'error:%', p_stu_plan_write || ' · ' || p_stu_plan_rpc);
+  perform pg_temp.check('payments', 'преподаватель не применяет план к группе', p_tea_apply like 'error:%', p_tea_apply);
+  perform pg_temp.check('payments', 'чек не удалить (админ)', pg_temp.denied(p_adm_delete), p_adm_delete);
+  perform pg_temp.check('payments', 'сервер: студенту на гранте — «не на платной основе»',
+    p_grant_insert like 'error:%не на платной основе%', p_grant_insert);
+  perform pg_temp.check('payments', 'сервер: чужой план — «План оплаты не найден»',
+    p_foreign_plan like 'error:%План оплаты не найден%', p_foreign_plan);
+  perform pg_temp.check('payments', 'сервер: файл из чужой папки — «Файл чека не найден»',
+    p_foreign_file like 'error:%Файл чека не найден%', p_foreign_file);
+  perform pg_temp.check('payments', 'дата оплаты в будущем — нет', p_future like 'error:%в будущем%', p_future);
+  perform pg_temp.check('payments', 'файл больше 5 МБ — нет', p_big like 'error:%payments_size%', p_big);
+  perform pg_temp.check('payments', 'тип файла не PDF/JPEG/PNG — нет', p_html like 'error:%payments_mime%', p_html);
+  perform pg_temp.check('payments', 'бакет: приватный, 5 МБ, только PDF/JPEG/PNG',
+    p_bucket = '{application/pdf,image/jpeg,image/png} 5242880 false', p_bucket);
+  perform pg_temp.check('payments', 'Storage: студент читает свой чек', p_obj_own = '1', p_obj_own);
+  perform pg_temp.check('payments', 'Storage: чужой чек студенту не виден', p_obj_other = '0', p_obj_other);
+  perform pg_temp.check('payments', 'Storage: преподаватель чеков не видит', p_obj_tea = '0', p_obj_tea);
+  perform pg_temp.check('payments', 'Storage: админ своего учреждения видит чеки', p_obj_adm = '2', p_obj_adm);
+  perform pg_temp.check('payments', 'Storage: студент загружает в свою папку', p_up_own = 'ok:1', p_up_own);
+  perform pg_temp.check('payments', 'Storage: в папку другого студента — нет', pg_temp.denied(p_up_other), p_up_other);
+  perform pg_temp.check('payments', 'Storage: в папку другого учреждения — нет', pg_temp.denied(p_up_inst), p_up_inst);
+  perform pg_temp.check('payments', 'Storage: преподаватель чеки не загружает', pg_temp.denied(p_up_tea), p_up_tea);
+  perform pg_temp.check('payments', 'загрузка: платная основа — да, грант — нет',
+    p_up_ok_paid = 'true' and p_up_ok_grant = 'false', p_up_ok_paid || ' / ' || p_up_ok_grant);
+  perform pg_temp.check('payments', 'админ подтверждает', p_confirm = 'ok:1', p_confirm);
+  perform pg_temp.check('payments', 'исправленная сумма хранится рядом с заявленной',
+    p_confirmed_amount = '140000.00/150000.00', p_confirmed_amount);
+  perform pg_temp.check('payments', 'кто и когда проверил — записано', p_reviewed, coalesce(p_reviewed::text, 'null'));
+  perform pg_temp.check('payments', 'подтверждение — в журнале', p_audit = 1, p_audit::text);
+  perform pg_temp.check('payments', 'админам — «Чеки на проверке» (одно на админа)', p_inbox_adm = 1, p_inbox_adm::text);
+  perform pg_temp.check('payments', 'студенту — «Оплата подтверждена» с исправленной суммой',
+    p_inbox_stu like 'Оплата подтверждена | %150 000 ₸%на сумму 140 000 ₸%', p_inbox_stu);
+  perform pg_temp.check('payments', 'подтверждённый чек нельзя тихо изменить',
+    p_change_confirmed like 'error:%только аннулировать%', p_change_confirmed);
+  perform pg_temp.check('payments', 'отклонение без причины — нет', p_reject_noreason like 'error:%причину отклонения%', p_reject_noreason);
+  perform pg_temp.check('payments', 'отклонение с причиной', p_reject = 'ok:1', p_reject);
+  perform pg_temp.check('payments', 'аннулирование без причины — нет', p_annul_noreason like 'error:%причину аннулирования%', p_annul_noreason);
+  perform pg_temp.check('payments', 'аннулирование с причиной', p_annul = 'ok:1', p_annul);
+  perform pg_temp.check('payments', 'аннулированный не вернуть', p_annulled_again like 'error:%уже проверен%', p_annulled_again);
+  perform pg_temp.check('payments', 'напоминания: просрочен и скоро — по одному', p_reminders = 'Платёж просрочен,Скоро платёж', p_reminders);
+  perform pg_temp.check('payments', 'лимит: 5 чеков на проверке — можно', p_pending_ok = 'ok', p_pending_ok);
+  perform pg_temp.check('payments', 'лимит: 6-й на проверке — нет', p_pending_over like 'error:%Не больше 5 чеков на проверке%', p_pending_over);
+  perform pg_temp.check('payments', 'лимит: 11-й за сутки — нет', p_daily_over like 'error:%Не больше 10 чеков в сутки%', p_daily_over);
+  perform pg_temp.check('payments', '«Применить к группе»: только студентам на платной основе',
+    p_apply like '%"applied": 1%' and p_apply like '%"students": 1%', p_apply);
+  perform pg_temp.check('payments', 'импорт: верная строка принята, ошибочная пропущена', p_import = '[2]|1', p_import);
+  perform pg_temp.check('payments', 'план: сумма графика ≠ сумме со скидкой — текст базы',
+    p_schedule_bad like 'error:%Сумма платежей графика (150 000 ₸)%(290 000 ₸)%', p_schedule_bad);
+  perform pg_temp.check('payments', 'выгрузка должников — в журнал', p_export = 'ok:1', p_export);
 end;
 $$;
 

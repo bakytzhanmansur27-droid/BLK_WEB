@@ -29,11 +29,14 @@ export const INBOX_LINK_PREFIX = "#n=";
 
 /** Уведомления с баллом — на экране блокировки без цифр (pushHideContent). */
 const SCORE_KINDS = new Set(["grade", "lesson_score", "submission_reviewed"]);
+/** Оплата обучения: суммы и причины — только в приложении. */
+const PAYMENT_KINDS = new Set(["payment", "payment_due", "payment_review"]);
 
 /**
  * Текст push: при pushHideContent (по умолчанию) оценка — «Новая оценка по
  * <дисциплина>» без балла и подробностей; «Работа на доработке» — без
- * комментария. Остальное — как в ленте.
+ * комментария; оплата («Оплата подтверждена», «Скоро платёж») — без суммы и
+ * причины. Остальное — как в ленте.
  */
 export function lockScreenText(item: {
   kind: string;
@@ -42,6 +45,8 @@ export function lockScreenText(item: {
   subject: string | null;
   hideContent: boolean;
 }): { title: string; body: string } {
+  if (item.hideContent && PAYMENT_KINDS.has(item.kind))
+    return { title: item.title, body: "" };
   if (!item.hideContent || !SCORE_KINDS.has(item.kind))
     return { title: item.title, body: item.body };
   if (item.kind === "submission_reviewed" && /доработк/i.test(item.title))

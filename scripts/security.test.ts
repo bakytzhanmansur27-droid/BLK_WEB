@@ -347,6 +347,25 @@ describe("push на экране блокировки (lockScreenText)", () => {
     assert.deepEqual(t, { title: "Работа на доработке: Философия", body: "" });
   });
 
+  for (const [kind, title, body] of [
+    [
+      "payment",
+      "Оплата подтверждена",
+      "Чек на 150 000 ₸ от 01.10.2026 подтверждён.",
+    ],
+    ["payment", "Чек отклонён", "Чек на 150 000 ₸ отклонён: не видна сумма"],
+    ["payment_due", "Скоро платёж", "Платёж 150 000 ₸ до 10.11.2026."],
+    [
+      "payment_review",
+      "Чеки на проверке: 3",
+      "Новый чек: Мансур Б. — 150 000 ₸",
+    ],
+  ])
+    it(`${kind}: без суммы и причины`, () => {
+      const t = lockScreenText(item(kind, title, body));
+      assert.deepEqual(t, { title, body: "" });
+    });
+
   it("без дисциплины — «Новая оценка»", () => {
     assert.deepEqual(
       lockScreenText({ ...item("grade", "РК1 — 87", "x"), subject: null }),

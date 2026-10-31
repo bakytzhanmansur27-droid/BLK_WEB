@@ -256,6 +256,9 @@ export const INBOX_KINDS = [
   "submission_new",
   "announcement",
   "support",
+  "payment",
+  "payment_due",
+  "payment_review",
 ] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
 
@@ -268,7 +271,9 @@ export type InboxTarget =
   | "attendance"
   | "review"
   | "announcement"
-  | "support";
+  | "support"
+  | "payment"
+  | "payment-review";
 
 /** Уведомление в личной ленте. Создаёт только база (триггеры, RPC). */
 export type InboxItem = {
@@ -287,6 +292,10 @@ export type InboxItem = {
     level?: NotificationType;
     /** Обращение в поддержку (ответ разработчика) */
     ticketId?: string;
+    /** Чек (оплата обучения) */
+    paymentId?: string;
+    /** Платёж графика (напоминание) */
+    scheduleId?: string;
   };
   /** Ключ повтора (once / merge), null — без него */
   key: string | null;

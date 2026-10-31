@@ -3,6 +3,7 @@
 import {
   AlarmClock,
   Award,
+  CalendarClock,
   ChevronRight,
   FileCheck2,
   FileInput,
@@ -12,10 +13,12 @@ import {
   Info,
   LifeBuoy,
   ListChecks,
+  ReceiptText,
   SearchCheck,
   Siren,
   TriangleAlert,
   UserX,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -38,6 +41,9 @@ const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
   deadline: AlarmClock,
   submission_new: FileInput,
   support: LifeBuoy,
+  payment: Wallet,
+  payment_due: CalendarClock,
+  payment_review: ReceiptText,
 };
 
 const ACCENT_TILE = "bg-blk-accent/10 text-blk-accent";
@@ -55,7 +61,9 @@ function look(item: InboxItem): { icon: LucideIcon; tile: string } {
   return {
     icon: KIND_ICON[item.kind],
     tile:
-      item.kind === "absent" || item.kind === "deadline"
+      item.kind === "absent" ||
+      item.kind === "deadline" ||
+      item.kind === "payment_due"
         ? WARN_TILE
         : ACCENT_TILE,
   };

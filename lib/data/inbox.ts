@@ -37,6 +37,10 @@ export const NOTIFY_SETTING_OF: Record<InboxKind, NotifyKind | null> = {
   submission_new: "submissions",
   announcement: null,
   support: null,
+  // Оплата обучения: решения по чекам и напоминания — не выключаются
+  payment: null,
+  payment_due: null,
+  payment_review: null,
 };
 
 /**
