@@ -15,6 +15,21 @@ import { accounts, adminDb, login } from "../helpers";
  */
 
 const OTHER_EMAIL = "e2e.payer2@example.com";
+/** Реквизиты учреждения E2E (миграция 20261113120000_payment_details) */
+const DETAILS = [
+  "Получатель: Колледж E2E",
+  "Kaspi: +7 700 000 00 00",
+  "Назначение: оплата обучения, ФИО, группа",
+].join(String.fromCharCode(10));
+
+/** Колонки реквизитов ещё нет (миграция 20261113120000 не применена). */
+const detailsPending = async () => {
+  const { error } = await adminDb()
+    .from("institution_settings")
+    .select("payment_details")
+    .limit(1);
+  return ["42703", "PGRST204"].includes(error?.code ?? "");
+};
 
 const pending = async () => {
   const { error } = await adminDb().from("payments").select("id").limit(1);
@@ -36,6 +51,10 @@ async function cleanStart() {
   const db = adminDb();
   await db.from("payments").delete().eq("institution_id", E2E_INSTITUTION);
   await db.from("tuition_plans").delete().eq("institution_id", E2E_INSTITUTION);
+  await db
+    .from("institution_settings")
+    .update({ payment_details: "" })
+    .eq("institution_id", E2E_INSTITUTION);
   // Файлы чеков прошлых прогонов: {учреждение}/{uid}/<файл>
   const { data: dirs } = await db.storage
     .from("payment-receipts")
@@ -93,8 +112,45 @@ test("оплата: план → два чека → подтвердить и �
   const db = adminDb();
   await cleanStart();
 
-  await test.step("админ: план студента — 300 000 ₸ двумя платежами", async () => {
+  const noDetails = await detailsPending();
+  await test.step("админ: реквизиты для оплаты в «Учреждение» → «Оплата»", async () => {
     await login(page, "admin");
+    await page.goto("/institution#payment");
+    if (noDetails) {
+      // Код раньше SQL: понятное сообщение вместо ошибки
+      await expect(
+        page.getByText(/Функция появится после обновления базы данных/),
+      ).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(
+          "payments-admin-details-before-migration.png",
+        ),
+      });
+      return;
+    }
+    const field = page.getByLabel("Реквизиты для оплаты");
+    await expect(field).toHaveValue("");
+    await field.fill(DETAILS);
+    await page.getByRole("button", { name: "Сохранить реквизиты" }).click();
+    await expect(toast(page, /Реквизиты сохранены/)).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("payments-admin-details.png"),
+      fullPage: true,
+    });
+    const { data: audit } = await db
+      .from("audit_log")
+      .select("new_data")
+      .eq("institution_id", E2E_INSTITUTION)
+      .eq("table_name", "institution_settings")
+      .order("id", { ascending: false })
+      .limit(1)
+      .single();
+    expect(
+      (audit?.new_data as { payment_details?: string })?.payment_details,
+    ).toBe(DETAILS);
+  });
+
+  await test.step("админ: план студента — 300 000 ₸ двумя платежами", async () => {
     await page.goto("/payments#plans");
     await page
       .getByRole("button", { name: `Задать план: ${E2E.names.me}` })
@@ -140,6 +196,18 @@ test("оплата: план → два чека → подтвердить и �
     await student.goto("/student#payment");
     await expect(student.getByText("Оплата обучения")).toBeVisible();
     await expect(student.getByText("300 000 ₸").first()).toBeVisible();
+    const howTo = student.getByRole("region", { name: "Как оплатить" });
+    if (noDetails) {
+      await expect(howTo).toHaveCount(0);
+      await expect(
+        student.getByText(/Оплата — по реквизитам учебной части/),
+      ).toBeVisible();
+    } else {
+      await expect(howTo).toContainText("Kaspi: +7 700 000 00 00");
+      await expect(
+        howTo.getByRole("button", { name: "Скопировать" }),
+      ).toBeVisible();
+    }
     await upload("150 000", "first");
     await upload("42 000", "second");
     const receipts = student.getByRole("region", { name: "Мои чеки" });

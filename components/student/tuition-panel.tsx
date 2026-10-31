@@ -3,8 +3,10 @@
 import {
   CalendarClock,
   CircleAlert,
+  Copy,
   Download,
   FileText,
+  Landmark,
   LoaderCircle,
   ReceiptText,
   ShieldCheck,
@@ -217,6 +219,45 @@ function ReceiptModal({
   );
 }
 
+/** «Как оплатить»: реквизиты учреждения и «Скопировать». */
+function HowToPay({ text, compact }: { text: string; compact: boolean }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Реквизиты скопированы");
+    } catch {
+      toast.error("Не удалось скопировать — выделите текст вручную");
+    }
+  }
+  return (
+    <section
+      aria-label="Как оплатить"
+      className={`rounded-2xl border border-blk-border bg-blk-card ${compact ? "px-4 py-4" : "px-6 py-5"}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-medium">
+          <Landmark className="size-5 text-blk-accent" />
+          Как оплатить
+        </h3>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className={`${secondaryButtonClass} ${compact ? "w-full justify-center" : ""}`}
+        >
+          <Copy className="size-4 text-blk-accent" />
+          Скопировать
+        </button>
+      </div>
+      <p className="mt-3 rounded-xl border border-blk-border bg-[#17171b] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[#e4e4e9]">
+        {text}
+      </p>
+      <p className="mt-2 text-sm text-blk-muted">
+        После оплаты загрузите чек — учебная часть подтвердит платёж.
+      </p>
+    </section>
+  );
+}
+
 /**
  * «Оплата» студента на платной основе: всего / оплачено / остаток,
  * прогресс, следующий платёж, график со статусами, «Загрузить чек»,
@@ -231,6 +272,20 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
   const [year, setYear] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
+  // Реквизиты учреждения; ошибка (колонки ещё нет) — прежняя надпись
+  const [details, setDetails] = useState("");
+
+  useEffect(() => {
+    if (!paid) return;
+    let alive = true;
+    paymentsApi
+      .paymentDetails()
+      .then((v) => alive && setDetails(v))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [paid]);
 
   useEffect(() => {
     if (!paid) return;
@@ -428,6 +483,8 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
         </div>
       </section>
 
+      {details && <HowToPay text={details} compact={compact} />}
+
       {plan.schedule.length > 0 && (
         <section
           aria-label="График платежей"
@@ -532,8 +589,9 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
 
       <p className="flex items-start gap-2 px-1 text-sm text-blk-muted">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-        Оплата — по реквизитам учебной части. Здесь только учёт: в оплату идут
-        чеки, которые подтвердила учебная часть.
+        {details
+          ? "Здесь только учёт: в оплату идут чеки, которые подтвердила учебная часть."
+          : "Оплата — по реквизитам учебной части. Здесь только учёт: в оплату идут чеки, которые подтвердила учебная часть."}
       </p>
 
       {uploading && (

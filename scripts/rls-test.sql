@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261112120000_tuition_payments должны быть применены.
+-- Миграции до 20261113120000_payment_details должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -4475,6 +4475,106 @@ begin
   perform pg_temp.check('payments', 'план: сумма графика ≠ сумме со скидкой — текст базы',
     p_schedule_bad like 'error:%Сумма платежей графика (150 000 ₸)%(290 000 ₸)%', p_schedule_bad);
   perform pg_temp.check('payments', 'выгрузка должников — в журнал', p_export = 'ok:1', p_export);
+end;
+$$;
+
+-- =============================================================================
+-- Реквизиты для оплаты (миграция 20261113120000_payment_details):
+-- institution_settings.payment_details — студент читает реквизиты своего
+-- учреждения, чужого — нет; меняет только админ своего учреждения
+-- (студент, преподаватель, админ другого учреждения — нет); не длиннее 1000;
+-- изменение — в audit_log. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm2 constant text := 'details.adm2@rls.test';
+  u_adm2 constant uuid := 'c0000000-0000-4000-8000-0000000000f1';
+  i2 uuid := gen_random_uuid();
+  adm text;
+  v_inst uuid;
+  d_err text;
+  d_stu_read text;
+  d_stu_other text;
+  d_stu_upd text;
+  d_tea_upd text;
+  d_adm2_upd text;
+  d_adm2_read text;
+  d_adm_upd text;
+  d_long text;
+  d_after text;
+  d_other_after text;
+  d_audit int;
+begin
+  select s.institution_id into v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_inst is null or adm is null then
+    perform pg_temp.check('payment_details', 'реквизиты', null, 'нет тестовых аккаунтов — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    update public.institution_settings set payment_details = 'Kaspi: 7 700 000 00 00, получатель — колледж'
+     where institution_id = v_inst;
+    -- Второе учреждение со своими реквизитами и своим админом
+    insert into public.institutions (id, name) values (i2, 'rls-test: реквизиты');
+    insert into public.institution_settings (institution_id, name, payment_details)
+    values (i2, 'rls-test 2', 'Счёт второго учреждения');
+    insert into auth.users (id, email) values (u_adm2, adm2);
+    update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
+
+    d_stu_read := pg_temp.val(stu, 'select payment_details from public.institution_settings');
+    d_stu_other := pg_temp.val(stu, format(
+      'select count(*) from public.institution_settings where institution_id = %L', i2));
+    d_stu_upd := pg_temp.run(stu, 'update public.institution_settings set payment_details = ''подмена''');
+    d_tea_upd := pg_temp.run(tea, 'update public.institution_settings set payment_details = ''подмена''');
+    d_adm2_upd := pg_temp.run(adm2, format(
+      'update public.institution_settings set payment_details = ''подмена'' where institution_id = %L', v_inst));
+    d_adm2_read := pg_temp.val(adm2, format(
+      'select count(*) from public.institution_settings where institution_id = %L', v_inst));
+    d_long := pg_temp.run(adm, format(
+      'update public.institution_settings set payment_details = %L', repeat('x', 1001)));
+    d_adm_upd := pg_temp.run(adm, 'update public.institution_settings set payment_details = ''Новые реквизиты''');
+    perform pg_temp.login(adm);
+    update public.institution_settings set payment_details = 'Новые реквизиты';
+    reset role;
+    perform pg_temp.clear_claims();
+    select payment_details into d_after from public.institution_settings where institution_id = v_inst;
+    select payment_details into d_other_after from public.institution_settings where institution_id = i2;
+    select count(*) into d_audit from public.audit_log
+     where table_name = 'institution_settings' and institution_id = v_inst
+       and new_data ->> 'payment_details' = 'Новые реквизиты'
+       and old_data ->> 'payment_details' is distinct from 'Новые реквизиты';
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then d_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('payment_details', 'сценарии выполнились без ошибок', d_err is null, d_err);
+  perform pg_temp.check('payment_details', 'студент читает реквизиты своего учреждения',
+    d_stu_read = 'Kaspi: 7 700 000 00 00, получатель — колледж', d_stu_read);
+  perform pg_temp.check('payment_details', 'реквизиты другого учреждения студенту не видны', d_stu_other = '0', d_stu_other);
+  perform pg_temp.check('payment_details', 'студент не меняет реквизиты', pg_temp.denied(d_stu_upd), d_stu_upd);
+  perform pg_temp.check('payment_details', 'преподаватель не меняет реквизиты', pg_temp.denied(d_tea_upd), d_tea_upd);
+  perform pg_temp.check('payment_details', 'админ другого учреждения не меняет и не видит чужие реквизиты',
+    pg_temp.denied(d_adm2_upd) and d_adm2_read = '0', d_adm2_upd || ' · ' || d_adm2_read);
+  perform pg_temp.check('payment_details', 'длиннее 1000 символов — нет',
+    d_long like 'error:%payment_details_length%', d_long);
+  perform pg_temp.check('payment_details', 'админ своего учреждения меняет', d_adm_upd = 'ok:1', d_adm_upd);
+  perform pg_temp.check('payment_details', 'после правки: свои — новые, у другого учреждения — прежние',
+    d_after = 'Новые реквизиты' and d_other_after = 'Счёт второго учреждения',
+    coalesce(d_after, 'null') || ' · ' || coalesce(d_other_after, 'null'));
+  perform pg_temp.check('payment_details', 'изменение реквизитов — в журнале', d_audit = 1, d_audit::text);
 end;
 $$;
 

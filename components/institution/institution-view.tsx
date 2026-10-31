@@ -5,6 +5,7 @@ import {
   Check,
   FileBadge,
   Settings2,
+  Wallet,
   Clock,
   ImagePlus,
   LoaderCircle,
@@ -24,6 +25,7 @@ import { toast } from "sonner";
 import { applyAccent } from "@/components/institution-sync";
 import { InstitutionLogo } from "@/components/ui/institution-badge";
 import { useHashTab } from "@/components/ui/use-hash-tab";
+import { PaymentDetailsSection } from "./payment-details-section";
 import { CertificateTemplateSection } from "./certificate-template-section";
 import {
   Field,
@@ -119,10 +121,11 @@ function Section({
   );
 }
 
-/** Вкладки экрана: #certificates — шаблон справки. */
+/** Вкладки экрана: #certificates — шаблон справки, #payment — реквизиты для оплаты. */
 const TABS = [
   { id: "main", label: "Основное", icon: Settings2 },
   { id: "certificates", label: "Справки", icon: FileBadge },
+  { id: "payment", label: "Оплата", icon: Wallet },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 const TAB_IDS = TABS.map((t) => t.id);
@@ -184,6 +187,8 @@ export function InstitutionView() {
   // «Справки» загружают шаблон при первом открытии и дальше остаются смонтированными
   const [certificatesShown, setCertificatesShown] = useState(false);
   if (tab === "certificates" && !certificatesShown) setCertificatesShown(true);
+  const [paymentShown, setPaymentShown] = useState(false);
+  if (tab === "payment" && !paymentShown) setPaymentShown(true);
 
   // Предпросмотр акцента сразу; уход со страницы без сохранения — вернуть свой
   const savedAccent = db.institution.accent;
@@ -339,9 +344,9 @@ export function InstitutionView() {
             Настройки учреждения
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Название, оформление, звонки, шкала оценок, учебный год и справки
-            студентов — для всех кабинетов. Каждое изменение пишется в журнал
-            действий.
+            Название, оформление, звонки, шкала оценок, учебный год, справки и
+            реквизиты для оплаты — для всех кабинетов. Каждое изменение пишется
+            в журнал действий.
           </p>
         </div>
       </header>
@@ -386,10 +391,20 @@ export function InstitutionView() {
       </div>
 
       <div
+        id="panel-payment"
+        role="tabpanel"
+        aria-labelledby="tab-payment"
+        hidden={tab !== "payment"}
+        className="mt-6 max-w-4xl"
+      >
+        {paymentShown && <PaymentDetailsSection />}
+      </div>
+
+      <div
         id="panel-main"
         role="tabpanel"
         aria-labelledby="tab-main"
-        hidden={tab === "certificates"}
+        hidden={tab === "certificates" || tab === "payment"}
       >
         <div className="mt-6 grid max-w-4xl gap-6">
           {/* Основное */}

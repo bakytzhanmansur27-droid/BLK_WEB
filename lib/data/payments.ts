@@ -27,6 +27,8 @@ export const REASON_MIN = 3;
 export const REASON_MAX = 500;
 /** За сколько дней до платежа напоминать (notify_payment_reminders()). */
 export const DUE_SOON_DAYS = 3;
+/** Реквизиты для оплаты учреждения — не длиннее (check в базе). */
+export const PAYMENT_DETAILS_MAX = 1000;
 
 // ─── Типы ───────────────────────────────────────────────────────────────────
 

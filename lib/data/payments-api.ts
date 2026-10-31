@@ -19,6 +19,7 @@ import {
   isOwnReceiptPath,
   monthlyDates,
   PAYMENT_DAILY_MAX,
+  PAYMENT_DETAILS_MAX,
   PAYMENT_PENDING_MAX,
   RECEIPT_MAX_BYTES,
   RECEIPT_SIZE_ERROR,
@@ -342,6 +343,40 @@ const supabaseApi = {
     return rows.map(mapPayment);
   },
 
+  /**
+   * Реквизиты для оплаты своего учреждения (institution_settings, миграция
+   * 20261113120000_payment_details); пусто — не заданы. Колонки ещё нет —
+   * SchemaPendingError.
+   */
+  async paymentDetails(): Promise<string> {
+    const row = await run<{ payment_details: string | null } | null>(
+      client()
+        .from("institution_settings")
+        .select("payment_details")
+        .maybeSingle(),
+    );
+    return row?.payment_details ?? "";
+  },
+
+  /** Сохранить реквизиты (только админ своего учреждения; в журнал — триггер). */
+  async savePaymentDetails(text: string) {
+    const value = text.trim();
+    if (value.length > PAYMENT_DETAILS_MAX)
+      throw new DataError(
+        `Реквизиты — не длиннее ${PAYMENT_DETAILS_MAX} символов`,
+      );
+    const institution = await run<string>(client().rpc("current_institution"));
+    const rows = await run<{ institution_id: string }[]>(
+      client()
+        .from("institution_settings")
+        .update({ payment_details: value })
+        .eq("institution_id", institution)
+        .select("institution_id"),
+    );
+    if (!rows.length)
+      throw new DataError("Изменять реквизиты может только администратор");
+  },
+
   async pendingCount(): Promise<number> {
     const { count, error } = await client()
       .from("payments")
@@ -514,6 +549,8 @@ type DemoStore = {
   v: number;
   plans: TuitionPlan[];
   payments: PaymentRecord[];
+  /** Реквизиты для оплаты (демо) */
+  details?: string;
 };
 
 /** Файлы чеков демо — только в памяти вкладки (localStorage мал для 5 МБ). */
@@ -744,6 +781,21 @@ const demoApi: typeof supabaseApi = {
     return s.payments
       .filter((p) => !studentId || p.studentId === studentId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  async paymentDetails() {
+    return (await demoLoad()).details ?? "";
+  },
+
+  async savePaymentDetails(text) {
+    const value = text.trim();
+    if (value.length > PAYMENT_DETAILS_MAX)
+      throw new DataError(
+        `Реквизиты — не длиннее ${PAYMENT_DETAILS_MAX} символов`,
+      );
+    const s = await demoLoad();
+    s.details = value;
+    demoSave(s);
   },
 
   async pendingCount() {

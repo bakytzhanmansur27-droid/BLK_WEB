@@ -1110,6 +1110,7 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
         ["расписание звонков", ["slots", "bell"]],
         ["шкала оценок", ["grade_scale"]],
         ["пороги аналитики", ["quality_score", "attendance_min"]],
+        ["реквизиты для оплаты", ["payment_details"]],
         [
           "формула итога",
           ["weight_rk1", "weight_rk2", "weight_exam", "final_formula"],
