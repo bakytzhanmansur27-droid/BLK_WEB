@@ -496,9 +496,10 @@ const studentsRows: Omit<Student, "archivedAt" | "iin" | "funding">[] = [
     status: "Активен",
   },
 ];
-// Основа обучения в демо: у части — грант, у части — платное, у части не указана
+// Основа обучения в демо: у части — грант, у части — платное, у части не указана;
+// демо-студент — на платной основе (видна «Оплата»)
 const DEMO_FUNDING: Record<string, Funding> = {
-  "ST-24002": "Грант",
+  "ST-24002": "Платное",
 };
 const students: Student[] = studentsRows.map((r, i) => ({
   ...r,

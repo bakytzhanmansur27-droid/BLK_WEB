@@ -39,7 +39,6 @@ import {
   type TuitionPlan,
   type TuitionPlanInput,
 } from "./payments";
-import { createSeed } from "./seed";
 import { SchemaPendingError, toDataError } from "./supabase";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -520,8 +519,9 @@ type DemoStore = {
 /** Файлы чеков демо — только в памяти вкладки (localStorage мал для 5 МБ). */
 const demoFiles = new Map<string, string>();
 
-function demoSeed(): DemoStore {
-  const db = createSeed();
+async function demoSeed(): Promise<DemoStore> {
+  // Демо-данные — только в демо-режиме (в бандл кабинета с Supabase не нужны)
+  const db = (await import("./seed")).createSeed();
   const year = academicYear();
   const today = almatyToday();
   const plans: TuitionPlan[] = [];
@@ -593,7 +593,7 @@ function demoSeed(): DemoStore {
   return { v: DEMO_VERSION, plans, payments };
 }
 
-function demoLoad(): DemoStore {
+async function demoLoad(): Promise<DemoStore> {
   try {
     const raw = localStorage.getItem(DEMO_KEY);
     if (raw) {
@@ -601,7 +601,7 @@ function demoLoad(): DemoStore {
       if (s.v === DEMO_VERSION) return s;
     }
   } catch {}
-  const s = demoSeed();
+  const s = await demoSeed();
   demoSave(s);
   return s;
 }
@@ -615,8 +615,8 @@ function demoSave(s: DemoStore) {
 const demoStudentId = async () =>
   (await import("./session")).CURRENT_STUDENT_ID;
 
-function demoUpdate(id: string, fn: (p: PaymentRecord) => PaymentRecord) {
-  const s = demoLoad();
+async function demoUpdate(id: string, fn: (p: PaymentRecord) => PaymentRecord) {
+  const s = await demoLoad();
   const p = s.payments.find((x) => x.id === id);
   if (!p) throw new DataError("Чек не найден");
   const next = fn(p);
@@ -654,7 +654,7 @@ function demoSavePlan(
 
 const demoApi: typeof supabaseApi = {
   async myTuition() {
-    const s = demoLoad();
+    const s = await demoLoad();
     const id = await demoStudentId();
     return {
       plans: s.plans
@@ -671,7 +671,7 @@ const demoApi: typeof supabaseApi = {
     const first = errors.amount ?? errors.paidOn;
     if (first) throw new DataError(first);
     const type = await checkReceiptFile(input.file);
-    const s = demoLoad();
+    const s = await demoLoad();
     const studentId = await demoStudentId();
     if (
       !s.plans.some((p) => p.id === input.planId && p.studentId === studentId)
@@ -727,32 +727,33 @@ const demoApi: typeof supabaseApi = {
   },
 
   async listPlans(year) {
-    const s = demoLoad();
+    const s = await demoLoad();
     return year ? s.plans.filter((p) => p.academicYear === year) : s.plans;
   },
 
   async listPayments(studentId) {
-    const s = demoLoad();
+    const s = await demoLoad();
     return s.payments
       .filter((p) => !studentId || p.studentId === studentId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
   async pendingCount() {
-    return demoLoad().payments.filter((p) => p.status === "pending").length;
+    return (await demoLoad()).payments.filter((p) => p.status === "pending")
+      .length;
   },
 
   async savePlan(studentId, year, input) {
     const invalid = tuitionPlanErrors(input);
     if (invalid) throw new DataError(invalid);
-    const s = demoLoad();
+    const s = await demoLoad();
     const plan = demoSavePlan(s, studentId, year, input);
     demoSave(s);
     return plan.id;
   },
 
   async deletePlan(id) {
-    const s = demoLoad();
+    const s = await demoLoad();
     if (s.payments.some((p) => p.planId === id))
       throw new DataError(
         "По плану уже есть чеки — удалить его нельзя, измените сумму или график",
@@ -765,7 +766,7 @@ const demoApi: typeof supabaseApi = {
     const invalid = tuitionPlanErrors(input);
     if (invalid) throw new DataError(invalid);
     const db = await demoDatabase();
-    const s = demoLoad();
+    const s = await demoLoad();
     const result: ApplyResult = {
       applied: 0,
       replaced: 0,
@@ -796,7 +797,7 @@ const demoApi: typeof supabaseApi = {
   },
 
   async importPlans(rows) {
-    const s = demoLoad();
+    const s = await demoLoad();
     const result: ImportResult = { added: 0, updated: 0, failed: [] };
     for (const r of rows.filter((x) => !x.errors.length)) {
       const has = s.plans.some(
@@ -815,7 +816,7 @@ const demoApi: typeof supabaseApi = {
   },
 
   async confirm(id, amount) {
-    demoUpdate(id, (p) => {
+    await demoUpdate(id, (p) => {
       if (p.status !== "pending")
         throw new DataError("Чек уже проверен — изменить нельзя");
       return {
@@ -830,7 +831,7 @@ const demoApi: typeof supabaseApi = {
   async reject(id, reason) {
     const invalid = reasonError(reason, "отклонения");
     if (invalid) throw new DataError(invalid);
-    demoUpdate(id, (p) => {
+    await demoUpdate(id, (p) => {
       if (p.status !== "pending")
         throw new DataError("Чек уже проверен — изменить нельзя");
       return {
@@ -845,7 +846,7 @@ const demoApi: typeof supabaseApi = {
   async annul(id, reason) {
     const invalid = reasonError(reason, "аннулирования");
     if (invalid) throw new DataError(invalid);
-    demoUpdate(id, (p) => {
+    await demoUpdate(id, (p) => {
       if (p.status !== "confirmed")
         throw new DataError("Аннулировать можно только подтверждённый платёж");
       return {

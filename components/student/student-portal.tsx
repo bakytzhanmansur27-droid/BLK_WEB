@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutDashboard,
   ListChecks,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -29,7 +30,9 @@ import { StudentHeader } from "./student-header";
 import { StudyPlanTab } from "./study-plan-tab";
 import { TranscriptTab } from "./transcript-tab";
 import { TestingTab, type TestingOpen } from "./testing-tab";
+import { TuitionPanel } from "./tuition-panel";
 import { useAssignments } from "./use-solution-upload";
+import { useCurrentStudent } from "./data";
 import { formatTimer, useTestSession } from "./use-test-session";
 
 type Tab =
@@ -41,6 +44,7 @@ type Tab =
   | "assignments"
   | "testing"
   | "certificates"
+  | "payment"
   | "deanery";
 
 const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
@@ -52,12 +56,14 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "assignments", label: "Модули", icon: Layers },
   { id: "testing", label: "Тестирование", icon: ListChecks },
   { id: "certificates", label: "Справки", icon: FileBadge },
+  { id: "payment", label: "Оплата", icon: Wallet },
   { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
 ];
 
-// Деканат скрыт до пилота (FEATURES.deanery)
-const tabs = allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery);
-const TAB_IDS = tabs.map((t) => t.id);
+// Деканат скрыт до пилота (FEATURES.deanery); «Оплата» — только на платной основе
+const baseTabs = allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery);
+const PAID_TAB_IDS = baseTabs.map((t) => t.id);
+const TAB_IDS = PAID_TAB_IDS.filter((id) => id !== "payment");
 
 /** Куда ведёт уведомление (target → вкладка). */
 const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
@@ -66,6 +72,7 @@ const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
   test: "testing",
   "test-review": "testing",
   attendance: "overview",
+  payment: "payment",
 };
 
 export function StudentPortal() {
@@ -73,7 +80,13 @@ export function StudentPortal() {
   const session = useTestSession();
   // Вкладка — в адресе (/student#transcript: прямая ссылка, перезагрузка);
   // null — адрес ещё не прочитан: панель — «Обзор», подсветки нет
-  const [hashTab, setTab] = useHashTab(TAB_IDS, "overview");
+  const { student } = useCurrentStudent();
+  const paid = student.funding === "Платное";
+  const tabs = paid ? baseTabs : baseTabs.filter((t) => t.id !== "payment");
+  const [hashTab, setTab] = useHashTab(
+    paid ? PAID_TAB_IDS : TAB_IDS,
+    "overview",
+  );
   const tab = hashTab ?? "overview";
   // Задание, к которому прокрутить «Модули» (дедлайн с «Обзора», уведомление)
   const [focus, setFocus] = useState<{
@@ -87,6 +100,9 @@ export function StudentPortal() {
   // «Справки» спрашивают сервер — монтируем при первом открытии, дальше держим
   const [certificatesShown, setCertificatesShown] = useState(false);
   if (tab === "certificates" && !certificatesShown) setCertificatesShown(true);
+  // «Оплата» — тоже по запросу (paymentsApi), не из снимка кабинета
+  const [paymentShown, setPaymentShown] = useState(false);
+  if (tab === "payment" && !paymentShown) setPaymentShown(true);
 
   function switchTab(next: Tab) {
     setTab(next);
@@ -229,6 +245,16 @@ export function StudentPortal() {
       >
         {certificatesShown && <CertificatesPanel />}
       </div>
+      {paid && (
+        <div
+          id="panel-payment"
+          role="tabpanel"
+          aria-labelledby="tab-payment"
+          hidden={tab !== "payment"}
+        >
+          {paymentShown && <TuitionPanel />}
+        </div>
+      )}
       {FEATURES.deanery && (
         <div
           id="panel-deanery"

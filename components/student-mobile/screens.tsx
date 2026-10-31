@@ -11,6 +11,7 @@ import {
   Clock,
   ExternalLink,
   FileBadge,
+  Wallet,
   ListChecks,
   LogOut,
   MapPin,
@@ -379,7 +380,7 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
 
 // ─── Профиль ────────────────────────────────────────────────────────────────
 
-export type ProfileSection = "edit" | "settings" | "certificates";
+export type ProfileSection = "edit" | "settings" | "certificates" | "payment";
 
 export function ProfileScreen({
   onOpen,
@@ -478,6 +479,17 @@ export function ProfileScreen({
           <span className="flex-1">Справки</span>
           <ChevronRight className="size-4 text-blk-muted" />
         </button>
+        {student.funding === "Платное" && (
+          <button
+            type="button"
+            onClick={() => onOpen("payment")}
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
+          >
+            <Wallet className="size-4 text-blk-accent" />
+            <span className="flex-1">Оплата обучения</span>
+            <ChevronRight className="size-4 text-blk-muted" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onOpen("settings")}

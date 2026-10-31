@@ -69,6 +69,7 @@ const loadGpa = () => import("./gpa-calculator");
 const loadSettings = () => import("./settings-screen");
 const loadCertificates = () =>
   import("@/components/student/certificates-panel");
+const loadTuition = () => import("@/components/student/tuition-panel");
 const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
 // Blink — свой экран (#blink): код — когда карточка на Главной видна (BlinkEntry)
@@ -96,6 +97,7 @@ const SettingsScreen = dynamic(() =>
 const CertificatesPanel = dynamic(() =>
   loadCertificates().then((m) => m.CertificatesPanel),
 );
+const TuitionPanel = dynamic(() => loadTuition().then((m) => m.TuitionPanel));
 const QrScanner = dynamic(() => loadScanner().then((m) => m.QrScanner), {
   ssr: false,
 });
@@ -120,6 +122,7 @@ const PRELOAD = [
   loadPlan,
   loadTranscript,
   loadCertificates,
+  loadTuition,
 ];
 
 // Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
@@ -177,6 +180,7 @@ const TITLES: Record<Screen, string> = {
   edit: "Редактировать профиль",
   settings: "Настройки",
   certificates: "Справки",
+  payment: "Оплата",
 };
 
 /** Вложенные экраны: куда ведёт «Назад» */
@@ -186,6 +190,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   edit: "profile",
   settings: "profile",
   certificates: "profile",
+  payment: "profile",
   schedule: "home",
   tests: "home",
   test: "home",
@@ -335,6 +340,9 @@ function MobileShell() {
         break;
       case "attendance":
         go("profile");
+        break;
+      case "payment":
+        go("payment");
         break;
       default:
         go("home");
@@ -550,6 +558,9 @@ function MobileShell() {
           <div hidden={screen !== "certificates"}>
             {shown("certificates") && <CertificatesPanel compact />}
           </div>
+          <div hidden={screen !== "payment"}>
+            {shown("payment") && <TuitionPanel compact />}
+          </div>
         </main>
 
         {/* Bottom navigation */}
@@ -597,7 +608,9 @@ function MobileShell() {
               active={
                 navScreen === "profile" ||
                 navScreen === "edit" ||
-                navScreen === "settings"
+                navScreen === "settings" ||
+                navScreen === "certificates" ||
+                navScreen === "payment"
               }
               onClick={() => go("profile")}
             />

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Демо-данные BLK_WEB. СГЕНЕРИРОВАНО scripts/seed.ts из lib/data/seed.ts
--- (DATA_VERSION 14) — не править вручную, а перегенерировать:
+-- (DATA_VERSION 15) — не править вручную, а перегенерировать:
 --   npm run db:seed-sql
 --
 -- Рассчитан на пустую базу после миграций (supabase db reset выполняет его сам).
@@ -146,7 +146,7 @@ insert into public.students (id, full_name, email, group_id, status) values
 -- >>> кабинет студента 20261110
 insert into public.student_funding (student_id, funding) values
   ('ST-24001', 'grant'),
-  ('ST-24002', 'grant'),
+  ('ST-24002', 'paid'),
   ('ST-24004', 'grant'),
   ('ST-23005', 'paid'),
   ('ST-22007', 'grant'),
