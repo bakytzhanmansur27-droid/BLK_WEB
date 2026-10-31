@@ -8,6 +8,7 @@ import {
   selectClass,
 } from "@/components/ui/modal";
 import {
+  moneyInputText,
   moneyText,
   monthlyDates,
   parseMoney,
@@ -28,7 +29,7 @@ export const toDraft = (items: ScheduleItem[]): DraftItem[] =>
   items.map((i) => ({
     key: key(),
     dueDate: i.dueDate,
-    amount: String(i.amount).replace(".", ","),
+    amount: moneyInputText(i.amount),
   }));
 
 /** Черновик → график; пустые строки пропускаются, сумма — parseMoney. */
@@ -92,7 +93,7 @@ export function ScheduleEditor({
       splitEvenly(due, count).map((amount, i) => ({
         key: key(),
         dueDate: dates[i],
-        amount: String(amount).replace(".", ","),
+        amount: moneyInputText(amount),
       })),
     );
   }

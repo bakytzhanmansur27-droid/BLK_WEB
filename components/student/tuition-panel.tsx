@@ -37,6 +37,7 @@ import {
   currentPlan,
   dayText,
   dueInText,
+  moneyInputText,
   moneyText,
   parseMoney,
   PAYMENT_PENDING_MAX,
@@ -75,7 +76,7 @@ function ReceiptModal({
   const today = almatyToday();
   const fileRef = useRef<HTMLInputElement>(null);
   const [amount, setAmount] = useState(
-    suggested ? String(suggested).replace(".", ",") : "",
+    suggested ? moneyInputText(suggested) : "",
   );
   const [paidOn, setPaidOn] = useState(today);
   const [file, setFile] = useState<File | null>(null);
@@ -499,7 +500,8 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                       )}
                   </div>
                   <div className="truncate text-sm text-blk-muted">
-                    оплачен {dayText(p.paidOn)} · {p.fileName}
+                    оплачен {dayText(p.paidOn)}
+                    {!compact && ` · ${p.fileName}`}
                   </div>
                 </div>
                 <PaymentStatusBadge status={p.status} />

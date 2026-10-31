@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/modal";
 import {
   dayText,
+  moneyInputText,
   moneyText,
   parseMoney,
   REASON_MAX,
@@ -125,9 +126,7 @@ export function ConfirmModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [amount, setAmount] = useState(
-    String(payment.amount).replace(".", ","),
-  );
+  const [amount, setAmount] = useState(moneyInputText(payment.amount));
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const value = parseMoney(amount);

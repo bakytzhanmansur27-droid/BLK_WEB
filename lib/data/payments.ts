@@ -93,6 +93,10 @@ export function moneyText(value: number) {
   return `${value < 0 ? "−" : ""}${whole}${cents ? `,${String(cents).padStart(2, "0")}` : ""} ₸`;
 }
 
+/** Сумма для поля ввода: «150 000», «150 000,50» (без знака ₸). */
+export const moneyInputText = (value: number) =>
+  moneyText(value).replace(/ ₸$/, "");
+
 /**
  * «150 000», «150000,50», «150 000.5 ₸», «150 000 тг» → 150000.5; пусто —
  * null, не число или больше двух знаков после запятой — NaN.

@@ -601,10 +601,16 @@ async function demoLoad(): Promise<DemoStore> {
       if (s.v === DEMO_VERSION) return s;
     }
   } catch {}
-  const s = await demoSeed();
-  demoSave(s);
-  return s;
+  // Один засев на вкладку: параллельные запросы (сайдбар, список, чеки)
+  // иначе создали бы разные демо-базы с разными id планов
+  seeding ??= demoSeed().then((s) => {
+    demoSave(s);
+    return s;
+  });
+  return structuredClone(await seeding);
 }
+
+let seeding: Promise<DemoStore> | null = null;
 
 function demoSave(s: DemoStore) {
   try {

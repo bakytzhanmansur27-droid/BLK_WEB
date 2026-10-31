@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/modal";
 import {
   academicYearLabel,
+  moneyInputText,
   moneyText,
   parseMoney,
   PLAN_COMMENT_MAX,
@@ -75,11 +76,9 @@ export function PlanModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [total, setTotal] = useState(
-    plan ? String(plan.total).replace(".", ",") : "",
-  );
+  const [total, setTotal] = useState(plan ? moneyInputText(plan.total) : "");
   const [discount, setDiscount] = useState(
-    plan?.discount ? String(plan.discount).replace(".", ",") : "",
+    plan?.discount ? moneyInputText(plan.discount) : "",
   );
   const [comment, setComment] = useState(plan?.comment ?? "");
   const [items, setItems] = useState<DraftItem[]>(() =>
