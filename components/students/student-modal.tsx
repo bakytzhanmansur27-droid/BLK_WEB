@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   Field,
@@ -29,6 +30,8 @@ type Props = {
   takenIins: string[];
   /** Редактирование: id записи — для «Отправить приглашение повторно» */
   editId?: string;
+  /** Редактирование: карточка оплаты студента (план, чеки) */
+  onOpenPayments?: () => void;
   onClose: () => void;
   onSubmit: (values: StudentInput) => Promise<void> | void;
 };
@@ -44,6 +47,7 @@ export function StudentModal({
   takenEmails,
   takenIins,
   editId,
+  onOpenPayments,
   onClose,
   onSubmit,
 }: Props) {
@@ -195,6 +199,22 @@ export function StudentModal({
           </Field>
         </div>
 
+        {editId && onOpenPayments && (
+          <button
+            type="button"
+            onClick={onOpenPayments}
+            className="mx-6 mb-4 flex w-[calc(100%-3rem)] items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-left text-sm transition-colors hover:border-blk-accent/40"
+          >
+            <Wallet className="size-4 shrink-0 text-blk-accent" />
+            <span className="flex-1">
+              Оплата обучения
+              <span className="block text-xs text-blk-muted">
+                План, график и чеки студента
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-blk-muted" />
+          </button>
+        )}
         {editId ? (
           <ResendInvite kind="students" id={editId} email={values.email} />
         ) : (

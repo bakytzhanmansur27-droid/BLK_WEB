@@ -34,6 +34,7 @@ import { useInvite } from "@/components/ui/invite-button";
 import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
+import { StudentPaymentsModal } from "@/components/payments/student-payments-modal";
 import { StudentModal } from "./student-modal";
 
 const PAGE_SIZE = 10;
@@ -85,6 +86,8 @@ export function StudentsView() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [picked, setModal] = useState<ModalState | null>(null);
+  // Карточка оплаты студента — поверх карточки студента
+  const [paymentsOf, setPaymentsOf] = useState<string | null>(null);
   const hashId = useHashStudentId();
   // Закрытую карточку из ссылки не открываем снова
   const [dismissedHash, setDismissedHash] = useState("");
@@ -621,8 +624,19 @@ export function StudentsView() {
           takenEmails={takenEmails}
           takenIins={takenIins}
           editId={modal.mode === "edit" ? modal.student.id : undefined}
+          onOpenPayments={
+            modal.mode === "edit"
+              ? () => setPaymentsOf(modal.student.id)
+              : undefined
+          }
           onClose={closeModal}
           onSubmit={handleSubmit}
+        />
+      )}
+      {paymentsOf && (
+        <StudentPaymentsModal
+          studentId={paymentsOf}
+          onClose={() => setPaymentsOf(null)}
         />
       )}
     </main>

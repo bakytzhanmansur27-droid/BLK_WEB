@@ -294,7 +294,7 @@ export type DataApi = {
   /** Записать в журнал выгрузку списка (сам файл собирается в браузере) */
   /** analytics — выгрузка «Аналитики»: ids — студенты из групп риска */
   logExport: (
-    list: "students" | "teachers" | "analytics" | "certificates",
+    list: "students" | "teachers" | "analytics" | "certificates" | "payments",
     ids: string[],
   ) => Promise<void>;
 
@@ -2188,7 +2188,9 @@ export function createDataApi(store: DataStore): DataApi {
             ? `Выгрузка аналитики в Excel: в группе риска ${peopleLabel("students", ids.length)}`
             : list === "certificates"
               ? `Выгрузка справок в Excel: ${ids.length}`
-              : `Выгрузка в Excel: ${peopleLabel(list, ids.length)}`,
+              : list === "payments"
+                ? `Выгрузка должников в Excel: ${peopleLabel("students", ids.length)}`
+                : `Выгрузка в Excel: ${peopleLabel(list, ids.length)}`,
         ),
       );
     },

@@ -324,10 +324,10 @@ const supabaseApi = {
   },
 
   // ---------- Админ
-  /** Планы учреждения (с графиком); year — только этот учебный год. */
-  async listPlans(year?: number): Promise<TuitionPlan[]> {
+  /** Планы учреждения (с графиком): все или одного студента. */
+  async listPlans(studentId?: string): Promise<TuitionPlan[]> {
     let q = client().from("tuition_plans").select(PLAN_COLUMNS);
-    if (year) q = q.eq("academic_year", year);
+    if (studentId) q = q.eq("student_id", studentId);
     const rows = await run<PlanRow[]>(q.limit(10000));
     return rows.map(mapPlan);
   },
@@ -726,9 +726,11 @@ const demoApi: typeof supabaseApi = {
     return url;
   },
 
-  async listPlans(year) {
+  async listPlans(studentId) {
     const s = await demoLoad();
-    return year ? s.plans.filter((p) => p.academicYear === year) : s.plans;
+    return studentId
+      ? s.plans.filter((p) => p.studentId === studentId)
+      : s.plans;
   },
 
   async listPayments(studentId) {

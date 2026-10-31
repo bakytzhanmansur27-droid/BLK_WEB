@@ -14,6 +14,7 @@ import {
 import { compareGroupCodes } from "./groups";
 import { compareSpecialties } from "./specialties";
 import { compareModules } from "./modules";
+import { dayText, moneyText } from "./payments";
 import { DATA_VERSION } from "./version";
 import {
   importActivityText,
@@ -942,6 +943,31 @@ export const mapDeanRequest = (r: DeanRequestRow): DeanRequest => ({
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 /** Человекочитаемый текст записи аудита; null — не показывать в ленте. */
+/** Строка журнала по чеку оплаты: загружен, подтверждён, отклонён, аннулирован. */
+export function paymentActivityText(
+  action: string,
+  row: Record<string, unknown>,
+): string | null {
+  const money = (x: unknown) => moneyText(Number(x) || 0);
+  const what = `${str(row.student_id)}: ${money(row.amount)} от ${dayText(str(row.paid_on))}`;
+  if (action === "INSERT") return `Чек на проверке — ${what}`;
+  if (action !== "UPDATE") return null;
+  switch (row.status) {
+    case "confirmed":
+      return `Чек подтверждён — ${what}${
+        Number(row.confirmed_amount) !== Number(row.amount)
+          ? `, засчитано ${money(row.confirmed_amount)}`
+          : ""
+      }`;
+    case "rejected":
+      return `Чек отклонён — ${what}: ${str(row.reject_reason)}`;
+    case "annulled":
+      return `Платёж аннулирован — ${what}: ${str(row.annul_reason)}`;
+    default:
+      return null;
+  }
+}
+
 export function activityText(r: AuditRow, subjects: Subject[]): string | null {
   const row = r.new_data ?? r.old_data ?? {};
   if (r.action === "INVITE") {
@@ -985,6 +1011,8 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       return `Выгрузка аналитики в Excel: в группе риска ${peopleLabel("students", count)}`;
     if (r.table_name === "certificates")
       return `Выгрузка справок в Excel: ${count}`;
+    if (r.table_name === "payments")
+      return `Выгрузка должников в Excel: ${peopleLabel("students", count)}`;
     return r.table_name === "students" || r.table_name === "teachers"
       ? `Выгрузка в Excel: ${peopleLabel(r.table_name, count)}`
       : null;
@@ -1056,6 +1084,14 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       return row.status === "revoked"
         ? `Справка № ${str(row.number)} (${str(row.student_name)}) аннулирована: ${str(row.revoke_reason)}`
         : null;
+    // Оплата (миграция 20261112120000_tuition_payments): чеки и планы; график —
+    // вместе с планом, отдельных строк в ленте нет
+    case "payments":
+      return paymentActivityText(r.action, row);
+    case "tuition_plans":
+      return `План оплаты ${str(row.student_id)} на ${str(row.academic_year)}–${Number(row.academic_year) + 1} ${{ INSERT: "задан", UPDATE: "изменён", DELETE: "удалён" }[r.action]}`;
+    case "payment_schedule":
+      return null;
     case "certificate_templates":
       return `Шаблон справки ${{ INSERT: "настроен", UPDATE: "изменён", DELETE: "удалён" }[r.action]}`;
     case "curriculum": {

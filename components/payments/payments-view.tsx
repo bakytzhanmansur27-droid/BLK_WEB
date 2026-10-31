@@ -1,6 +1,14 @@
 "use client";
 
-import { ClipboardList, LoaderCircle, type LucideIcon } from "lucide-react";
+import {
+  ClipboardList,
+  History,
+  LoaderCircle,
+  ReceiptText,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { useState } from "react";
 import { useHashTab } from "@/components/ui/use-hash-tab";
 import { selectClass } from "@/components/ui/modal";
 import {
@@ -10,27 +18,45 @@ import {
   moneyText,
   tuitionSummary,
 } from "@/lib/data";
-import { useState } from "react";
+import { DebtorsPanel } from "./debtors-panel";
+import { JournalPanel } from "./journal-panel";
 import { PlansPanel } from "./plans-panel";
+import { ReviewPanel } from "./review-panel";
+import { StudentPaymentsModal } from "./student-payments-modal";
 import { usePaymentsAdmin } from "./use-payments-admin";
 
-type Tab = "plans";
+type Tab = "review" | "debtors" | "plans" | "journal";
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
+  { id: "review", label: "На проверке", icon: ReceiptText },
+  { id: "debtors", label: "Должники", icon: TriangleAlert },
   { id: "plans", label: "Планы", icon: ClipboardList },
+  { id: "journal", label: "Журнал", icon: History },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
 
 /**
  * «Оплата» админки: учёт оплаты обучения по чекам (реального приёма платежей
- * нет). Вкладка — в адресе (/payments#plans), учебный год — выбор в шапке.
+ * нет). Вкладки — в адресе (/payments#debtors): очередь чеков, должники,
+ * планы, журнал; учебный год — выбор в шапке. Клик по студенту — его карточка
+ * оплаты (план, график, все чеки с историей).
  */
 export function PaymentsView() {
-  const [hashTab, setTab] = useHashTab(TAB_IDS, "plans");
-  const tab = hashTab ?? "plans";
+  const [hashTab, setTab] = useHashTab(TAB_IDS, "review");
+  const tab = hashTab ?? "review";
   const current = academicYear();
   const [year, setYear] = useState(current);
   const { data, message, reload } = usePaymentsAdmin();
+  const [studentId, setStudentId] = useState<string | null>(null);
+  // Журнал перечитывается после любой записи
+  const [version, setVersion] = useState(0);
+  const [journalShown, setJournalShown] = useState(false);
+  if (tab === "journal" && !journalShown) setJournalShown(true);
+
+  const changed = () => {
+    void reload();
+    setVersion((v) => v + 1);
+  };
 
   const years = [
     ...new Set([
@@ -53,6 +79,8 @@ export function PaymentsView() {
     },
     { due: 0, paid: 0 },
   );
+  const pending =
+    data?.payments.filter((p) => p.status === "pending").length ?? 0;
 
   return (
     <main className="flex min-w-0 flex-1 flex-col px-4 py-7 sm:px-8">
@@ -105,6 +133,11 @@ export function PaymentsView() {
             >
               <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />
               {label}
+              {id === "review" && pending > 0 && (
+                <span className="rounded-full bg-blk-accent/15 px-1.5 text-[11px] font-medium text-blk-accent tabular-nums">
+                  {pending}
+                </span>
+              )}
             </button>
           );
         })}
@@ -121,20 +154,63 @@ export function PaymentsView() {
             Загружаем оплату…
           </p>
         ) : (
-          <div
-            id="panel-plans"
-            role="tabpanel"
-            aria-labelledby="tab-plans"
-            hidden={tab !== "plans"}
-          >
-            <PlansPanel
-              year={year}
-              data={data}
-              onChanged={() => void reload()}
-            />
-          </div>
+          <>
+            <div
+              id="panel-review"
+              role="tabpanel"
+              aria-labelledby="tab-review"
+              hidden={tab !== "review"}
+            >
+              <ReviewPanel
+                data={data}
+                onChanged={changed}
+                onOpenStudent={setStudentId}
+              />
+            </div>
+            <div
+              id="panel-debtors"
+              role="tabpanel"
+              aria-labelledby="tab-debtors"
+              hidden={tab !== "debtors"}
+            >
+              <DebtorsPanel
+                year={year}
+                data={data}
+                onOpenStudent={setStudentId}
+              />
+            </div>
+            <div
+              id="panel-plans"
+              role="tabpanel"
+              aria-labelledby="tab-plans"
+              hidden={tab !== "plans"}
+            >
+              <PlansPanel
+                year={year}
+                data={data}
+                onChanged={changed}
+                onOpenStudent={setStudentId}
+              />
+            </div>
+            <div
+              id="panel-journal"
+              role="tabpanel"
+              aria-labelledby="tab-journal"
+              hidden={tab !== "journal"}
+            >
+              {journalShown && <JournalPanel version={version} />}
+            </div>
+          </>
         )}
       </div>
+
+      {studentId && (
+        <StudentPaymentsModal
+          studentId={studentId}
+          onClose={() => setStudentId(null)}
+          onChanged={changed}
+        />
+      )}
     </main>
   );
 }
