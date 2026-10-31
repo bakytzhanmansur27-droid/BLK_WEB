@@ -194,7 +194,9 @@ test("оплата: план → два чека → подтвердить и �
   await test.step("студент: вкладка «Оплата», два чека на проверке", async () => {
     await login(student, "student");
     await student.goto("/student#payment");
-    await expect(student.getByText("Оплата обучения")).toBeVisible();
+    await expect(
+      student.getByRole("heading", { name: "Оплата обучения" }),
+    ).toBeVisible();
     await expect(student.getByText("300 000 ₸").first()).toBeVisible();
     const howTo = student.getByRole("region", { name: "Как оплатить" });
     if (noDetails) {
