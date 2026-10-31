@@ -85,6 +85,7 @@ export function ReviewPanel({
             return (
               <li
                 key={p.id}
+                data-payment-id={p.id}
                 className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-blk-border bg-blk-card px-5 py-4"
               >
                 <div className="min-w-0 flex-1 basis-[220px]">

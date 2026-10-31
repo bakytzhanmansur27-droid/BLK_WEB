@@ -141,14 +141,29 @@ test("оплата: план → два чека → подтвердить и �
     await expect(student.getByText("Оплата обучения")).toBeVisible();
     await expect(student.getByText("300 000 ₸").first()).toBeVisible();
     await upload("150 000", "first");
-    await upload("50 000", "second");
+    await upload("42 000", "second");
     const receipts = student.getByRole("region", { name: "Мои чеки" });
     await expect(receipts.getByText("На проверке")).toHaveCount(2);
   });
 
+  // Чеки этого прогона — по ID из базы (не по сумме: текст карточки склеивается,
+  // «…15:01» + «50 000 ₸» содержит «150 000 ₸»)
+  const { data: uploaded } = await db
+    .from("payments")
+    .select("id, amount")
+    .eq("institution_id", E2E_INSTITUTION)
+    .eq("student_id", E2E.students.me)
+    .eq("status", "pending");
+  expect(uploaded?.length).toBe(2);
+  const idOf = (amount: number) =>
+    String(uploaded!.find((r) => Number(r.amount) === amount)!.id);
+  const firstId = idOf(150000);
+  const secondId = idOf(42000);
+  const card = (id: string) => page.locator(`li[data-payment-id="${id}"]`);
+
   await test.step("админ: подтвердить первый, отклонить второй с причиной", async () => {
     await page.goto("/payments");
-    const first = page.getByRole("listitem").filter({ hasText: "150 000 ₸" });
+    const first = card(firstId);
     await first.getByRole("button", { name: "Подтвердить" }).click();
     let dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Засчитать в оплату")).toHaveValue(
@@ -160,7 +175,8 @@ test("оплата: план → два чека → подтвердить и �
     await dialog.getByRole("button", { name: "Подтвердить" }).click();
     await expect(toast(page, "Оплата подтверждена: 150 000 ₸")).toBeVisible();
 
-    const second = page.getByRole("listitem").filter({ hasText: "50 000 ₸" });
+    await expect(first).toHaveCount(0);
+    const second = card(secondId);
     await second.getByRole("button", { name: "Отклонить" }).click();
     dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Отклонить" }).click();
@@ -192,7 +208,8 @@ test("оплата: план → два чека → подтвердить и �
       .select("id")
       .eq("institution_id", E2E_INSTITUTION)
       .eq("table_name", "payments")
-      .eq("action", "UPDATE");
+      .eq("action", "UPDATE")
+      .in("record_id", [firstId, secondId]);
     expect(audit?.length).toBe(2);
   });
 

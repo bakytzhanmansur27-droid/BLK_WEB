@@ -55,7 +55,7 @@ export function ReceiptPreview({ payment }: { payment: PaymentRecord }) {
   }, [image, payment]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-blk-border bg-[#17171b]">
+    <div className="self-start overflow-hidden rounded-xl border border-blk-border bg-[#17171b]">
       {image && !failed && (
         <div className="flex max-h-[42vh] min-h-32 items-center justify-center overflow-auto bg-[#0f0f12]">
           {url ? (
