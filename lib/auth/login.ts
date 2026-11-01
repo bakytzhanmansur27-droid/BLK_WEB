@@ -8,7 +8,16 @@ export type LoginErrorCode =
   | "unavailable"
   | "invalid";
 
-/** Успех — токены сессии (aal1): браузер ставит их через auth.setSession(). */
+/**
+ * Успех — токены сессии (aal1): браузер ставит их через auth.setSession().
+ * role — роль аккаунта из profiles (под его же сессией; null — база не
+ * ответила, например аккаунту сначала нужна 2FA): по ней браузер сразу,
+ * параллельно с остальным, просит снимок кабинета.
+ */
 export type LoginResponse =
-  | { access_token: string; refresh_token: string }
+  | {
+      access_token: string;
+      refresh_token: string;
+      role?: "admin" | "teacher" | "student" | "developer" | null;
+    }
   | { error: string; code: LoginErrorCode; retryAfter?: number };

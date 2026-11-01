@@ -13,27 +13,77 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import {
+  usePreloadWhenIdle,
+  useShownScreens,
+} from "@/components/ui/lazy-screens";
+import { TabSkeleton } from "@/components/ui/tab-skeleton";
 import { useHashTab } from "@/components/ui/use-hash-tab";
 import { useNow } from "@/components/ui/use-now";
 import { FEATURES } from "@/lib/features";
 import type { InboxTarget } from "@/lib/data";
-import { CertificatesPanel } from "./certificates-panel";
-import { DeaneryTab } from "./deanery-tab";
-import { GradesTab } from "./grades-tab";
-import { ModulesTab } from "./modules-tab";
 import { MobileVersionBanner } from "@/components/ui/mobile-banner";
 import { STUDENT_MOBILE_HOME } from "@/lib/supabase/home";
 import { OverviewTab } from "./overview-tab";
-import { ScheduleTab } from "./schedule-tab";
 import { StudentHeader } from "./student-header";
-import { StudyPlanTab } from "./study-plan-tab";
-import { TranscriptTab } from "./transcript-tab";
-import { TestingTab, type TestingOpen } from "./testing-tab";
-import { TuitionPanel } from "./tuition-panel";
+import type { TestingOpen } from "./testing-tab";
 import { useAssignments } from "./use-solution-upload";
 import { useCurrentStudent } from "./data";
 import { formatTimer, useTestSession } from "./use-test-session";
+
+// Вкладки, кроме «Обзора», — код по требованию и монтирование при первом
+// открытии (useShownScreens); дальше остаются смонтированными под hidden
+const loading = () => <TabSkeleton />;
+/** Код вкладок — заранее, когда браузер свободен после первого экрана */
+const PRELOAD = [
+  () => import("./schedule-tab"),
+  () => import("./study-plan-tab"),
+  () => import("./grades-tab"),
+  () => import("./transcript-tab"),
+  () => import("./modules-tab"),
+  () => import("./testing-tab"),
+  () => import("./certificates-panel"),
+  () => import("./tuition-panel"),
+  () => import("./deanery-tab"),
+];
+const ScheduleTab = dynamic(
+  () => import("./schedule-tab").then((m) => m.ScheduleTab),
+  { loading },
+);
+const StudyPlanTab = dynamic(
+  () => import("./study-plan-tab").then((m) => m.StudyPlanTab),
+  { loading },
+);
+const GradesTab = dynamic(
+  () => import("./grades-tab").then((m) => m.GradesTab),
+  { loading },
+);
+const TranscriptTab = dynamic(
+  () => import("./transcript-tab").then((m) => m.TranscriptTab),
+  { loading },
+);
+const ModulesTab = dynamic(
+  () => import("./modules-tab").then((m) => m.ModulesTab),
+  { loading },
+);
+const TestingTab = dynamic(
+  () => import("./testing-tab").then((m) => m.TestingTab),
+  { loading },
+);
+const CertificatesPanel = dynamic(
+  () => import("./certificates-panel").then((m) => m.CertificatesPanel),
+  { loading },
+);
+const TuitionPanel = dynamic(
+  () => import("./tuition-panel").then((m) => m.TuitionPanel),
+  { loading },
+);
+const DeaneryTab = dynamic(
+  () => import("./deanery-tab").then((m) => m.DeaneryTab),
+  { loading },
+);
 
 type Tab =
   | "overview"
@@ -97,12 +147,10 @@ export function StudentPortal() {
   const [review, setReview] = useState<TestingOpen | null>(null);
   const { assignments, submit } = useAssignments();
   const tabsRef = useRef<HTMLDivElement>(null);
-  // «Справки» спрашивают сервер — монтируем при первом открытии, дальше держим
-  const [certificatesShown, setCertificatesShown] = useState(false);
-  if (tab === "certificates" && !certificatesShown) setCertificatesShown(true);
-  // «Оплата» — тоже по запросу (paymentsApi), не из снимка кабинета
-  const [paymentShown, setPaymentShown] = useState(false);
-  if (tab === "payment" && !paymentShown) setPaymentShown(true);
+  // Вкладка монтируется при первом открытии и дальше держится («Справки» и
+  // «Оплата» к тому же спрашивают сервер — не из снимка кабинета)
+  const shown = useShownScreens<Tab>(tab);
+  usePreloadWhenIdle(PRELOAD);
 
   function switchTab(next: Tab) {
     setTab(next);
@@ -195,7 +243,7 @@ export function StudentPortal() {
         aria-labelledby="tab-schedule"
         hidden={tab !== "schedule"}
       >
-        <ScheduleTab now={now} />
+        {shown("schedule") && <ScheduleTab now={now} />}
       </div>
       <div
         id="panel-plan"
@@ -203,7 +251,7 @@ export function StudentPortal() {
         aria-labelledby="tab-plan"
         hidden={tab !== "plan"}
       >
-        <StudyPlanTab />
+        {shown("plan") && <StudyPlanTab />}
       </div>
       <div
         id="panel-grades"
@@ -211,7 +259,7 @@ export function StudentPortal() {
         aria-labelledby="tab-grades"
         hidden={tab !== "grades"}
       >
-        <GradesTab />
+        {shown("grades") && <GradesTab />}
       </div>
       <div
         id="panel-transcript"
@@ -219,7 +267,7 @@ export function StudentPortal() {
         aria-labelledby="tab-transcript"
         hidden={tab !== "transcript"}
       >
-        <TranscriptTab />
+        {shown("transcript") && <TranscriptTab />}
       </div>
       <div
         id="panel-assignments"
@@ -227,7 +275,13 @@ export function StudentPortal() {
         aria-labelledby="tab-assignments"
         hidden={tab !== "assignments"}
       >
-        <ModulesTab assignments={assignments} onSubmit={submit} focus={focus} />
+        {shown("assignments") && (
+          <ModulesTab
+            assignments={assignments}
+            onSubmit={submit}
+            focus={focus}
+          />
+        )}
       </div>
       <div
         id="panel-testing"
@@ -235,7 +289,7 @@ export function StudentPortal() {
         aria-labelledby="tab-testing"
         hidden={tab !== "testing"}
       >
-        <TestingTab session={session} open={review} />
+        {shown("testing") && <TestingTab session={session} open={review} />}
       </div>
       <div
         id="panel-certificates"
@@ -243,7 +297,7 @@ export function StudentPortal() {
         aria-labelledby="tab-certificates"
         hidden={tab !== "certificates"}
       >
-        {certificatesShown && <CertificatesPanel />}
+        {shown("certificates") && <CertificatesPanel />}
       </div>
       {paid && (
         <div
@@ -252,7 +306,7 @@ export function StudentPortal() {
           aria-labelledby="tab-payment"
           hidden={tab !== "payment"}
         >
-          {paymentShown && <TuitionPanel />}
+          {shown("payment") && <TuitionPanel />}
         </div>
       )}
       {FEATURES.deanery && (
@@ -262,7 +316,7 @@ export function StudentPortal() {
           aria-labelledby="tab-deanery"
           hidden={tab !== "deanery"}
         >
-          <DeaneryTab />
+          {shown("deanery") && <DeaneryTab />}
         </div>
       )}
     </main>

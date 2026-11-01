@@ -43,10 +43,26 @@ export async function fetchAppStatus(): Promise<AppStatus | null> {
   const supabase = createClient();
   // getSession() читает сохранённую сессию, без запроса к серверу
   const { data: session } = await supabase.auth.getSession();
-  if (!session.session) return null;
-  const { data, error } = await supabase.rpc("app_status");
-  return error ? null : ((data as AppStatus | null) ?? null);
+  const token = session.session?.access_token;
+  if (!token) return null;
+  // Вход, событие SIGNED_IN и открытие страницы спрашивали одно и то же
+  // подряд — один запрос на ту же сессию за SHARE_MS
+  if (shared?.token === token && performance.now() - shared.at < SHARE_MS)
+    return shared.status;
+  const status = Promise.resolve(supabase.rpc("app_status")).then(
+    ({ data, error }) => (error ? null : ((data as AppStatus | null) ?? null)),
+  );
+  shared = { token, at: performance.now(), status };
+  return status;
 }
+
+/** Общий ответ app_status() одной сессии (токен меняет вход и 2FA). */
+const SHARE_MS = 1500;
+let shared: {
+  token: string;
+  at: number;
+  status: Promise<AppStatus | null>;
+} | null = null;
 
 function readSession(key: string) {
   try {

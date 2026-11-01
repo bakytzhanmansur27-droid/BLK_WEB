@@ -32,7 +32,16 @@ export type SessionUser = {
 /** Состояние загрузки данных — для скелетонов и экранов ошибок. */
 export type DataStatus =
   | { state: "loading" }
-  | { state: "ready"; user: SessionUser | null }
+  | {
+      state: "ready";
+      user: SessionUser | null;
+      /**
+       * Загружено только ядро для первого экрана (админка: без оценок,
+       * посещаемости, сдач, тестов и материалов — они догружаются следом).
+       * Экраны, которым нужно всё, ждут (RoleGate), записи — тоже.
+       */
+      partial?: true;
+    }
   | { state: "signed-out" }
   | { state: "error"; message: string };
 

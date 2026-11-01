@@ -42,6 +42,7 @@ import {
 } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
+import { AfterFullLoad } from "@/components/ui/after-full-load";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
 
 // Экраны, которых нет на «Сегодня», — по требованию (components/ui/lazy-screens.ts)
@@ -453,7 +454,10 @@ function MobileShell() {
       </div>
       {blinkShown && (
         <div hidden={!blinkOpen}>
-          <TeacherBlink actions={blinkActions} active={blinkOpen} />
+          {/* Контекст Blink — и тесты, и файлы модулей: после полной загрузки */}
+          <AfterFullLoad fallback={<BlinkSkeleton role="teacher" />}>
+            <TeacherBlink actions={blinkActions} active={blinkOpen} />
+          </AfterFullLoad>
         </div>
       )}
     </>

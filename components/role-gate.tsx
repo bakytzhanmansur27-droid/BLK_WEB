@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import {
   primaryButtonClass,
@@ -35,6 +36,13 @@ const ROLE_LABEL: Record<SessionUser["role"], string> = {
   student: "студент",
   developer: "разработчик платформы",
 };
+
+/**
+ * Админка: страницы, которым хватает ядра снимка (status.partial — пока
+ * догружаются оценки, посещаемость, сдачи, тесты и материалы): обзор
+ * /admin — первый экран после входа. Остальные ждут полной загрузки.
+ */
+const PARTIAL_OK = new Set(["/admin"]);
 
 /** У пользователя есть роль и привязанная запись для этого раздела. */
 function allowed(user: SessionUser | null, role: Role) {
@@ -74,6 +82,7 @@ export function RoleGate({
 }) {
   const api = useDataApi();
   const status = useDataStatus();
+  const pathname = usePathname();
   const local = api.source === "local";
   const leaving =
     !local &&
@@ -128,6 +137,18 @@ export function RoleGate({
       return <LoadingSkeleton />;
     case "ready": {
       const user = status.user;
+      if (
+        allowed(user, role) &&
+        role === "admin" &&
+        status.partial &&
+        !PARTIAL_OK.has(pathname)
+      )
+        return (
+          <>
+            {shell}
+            <LoadingSkeleton />
+          </>
+        );
       if (allowed(user, role))
         return (
           <>

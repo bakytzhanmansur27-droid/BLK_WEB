@@ -15,12 +15,16 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import {
+  usePreloadWhenIdle,
+  useShownScreens,
+} from "@/components/ui/lazy-screens";
+import { AfterFullLoad } from "@/components/ui/after-full-load";
+import { TabSkeleton } from "@/components/ui/tab-skeleton";
 import { useHashTab } from "@/components/ui/use-hash-tab";
-import { ModulesSection } from "./modules-section";
-import { AttendanceJournal } from "./attendance-journal";
 import { CurrentLesson } from "./current-lesson";
-import { GradebookSection } from "./gradebook-section";
 import {
   teacherGroups,
   teacherWorkDay,
@@ -41,10 +45,7 @@ import {
   type LessonStatus,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
-import { ReportsSection } from "./reports-section";
-import { ScheduleSection } from "./schedule-section";
 import { TeacherHeader } from "./teacher-header";
-import { TestsSection } from "./tests-section";
 import { useNow } from "@/components/ui/use-now";
 import { MobileVersionBanner } from "@/components/ui/mobile-banner";
 import { TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
@@ -69,6 +70,42 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
 ];
 
 const TAB_IDS = tabs.map((t) => t.id);
+
+// Вкладки, кроме «Обзора», — код по требованию (next/dynamic)
+const loading = () => <TabSkeleton />;
+/** Код вкладок — заранее, когда браузер свободен после первого экрана */
+const PRELOAD = [
+  () => import("./schedule-section"),
+  () => import("./attendance-journal"),
+  () => import("./gradebook-section"),
+  () => import("./tests-section"),
+  () => import("./modules-section"),
+  () => import("./reports-section"),
+];
+const ScheduleSection = dynamic(
+  () => import("./schedule-section").then((m) => m.ScheduleSection),
+  { loading },
+);
+const AttendanceJournal = dynamic(
+  () => import("./attendance-journal").then((m) => m.AttendanceJournal),
+  { loading },
+);
+const GradebookSection = dynamic(
+  () => import("./gradebook-section").then((m) => m.GradebookSection),
+  { loading },
+);
+const TestsSection = dynamic(
+  () => import("./tests-section").then((m) => m.TestsSection),
+  { loading },
+);
+const ModulesSection = dynamic(
+  () => import("./modules-section").then((m) => m.ModulesSection),
+  { loading },
+);
+const ReportsSection = dynamic(
+  () => import("./reports-section").then((m) => m.ReportsSection),
+  { loading },
+);
 
 const statusBadge: Record<LessonStatus, { label: string; className: string }> =
   {
@@ -258,6 +295,9 @@ export function TeacherDashboard() {
   // null — адрес ещё не прочитан: панель — «Обзор», подсветки нет
   const [hashTab, setTab] = useHashTab(TAB_IDS, "overview");
   const tab = hashTab ?? "overview";
+  // Вкладка монтируется при первом открытии и дальше держится под hidden
+  const shown = useShownScreens<Tab>(tab);
+  usePreloadWhenIdle(PRELOAD);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -371,7 +411,7 @@ export function TeacherDashboard() {
         aria-labelledby="tab-schedule"
         hidden={tab !== "schedule"}
       >
-        <ScheduleSection now={now} />
+        {shown("schedule") && <ScheduleSection now={now} />}
       </div>
 
       <div
@@ -380,13 +420,15 @@ export function TeacherDashboard() {
         aria-labelledby="tab-journal"
         hidden={tab !== "journal"}
       >
-        <AttendanceJournal
-          day={journalDay}
-          lessonId={journalLessonId}
-          onLessonChange={setSelectedLessonId}
-          qrOpen={qrOpen}
-          onQrOpenChange={setQrOpen}
-        />
+        {shown("journal") && (
+          <AttendanceJournal
+            day={journalDay}
+            lessonId={journalLessonId}
+            onLessonChange={setSelectedLessonId}
+            qrOpen={qrOpen}
+            onQrOpenChange={setQrOpen}
+          />
+        )}
       </div>
 
       <div
@@ -395,7 +437,11 @@ export function TeacherDashboard() {
         aria-labelledby="tab-gradebook"
         hidden={tab !== "gradebook"}
       >
-        <GradebookSection />
+        {shown("gradebook") && (
+          <AfterFullLoad>
+            <GradebookSection />
+          </AfterFullLoad>
+        )}
       </div>
 
       <div
@@ -404,13 +450,17 @@ export function TeacherDashboard() {
         aria-labelledby="tab-tests"
         hidden={tab !== "tests"}
       >
-        <TestsSection
-          defaultGroup={
-            dayLessons.find((l) => l.id === journalLessonId)?.group ??
-            groups[0]?.id ??
-            ""
-          }
-        />
+        {shown("tests") && (
+          <AfterFullLoad>
+            <TestsSection
+              defaultGroup={
+                dayLessons.find((l) => l.id === journalLessonId)?.group ??
+                groups[0]?.id ??
+                ""
+              }
+            />
+          </AfterFullLoad>
+        )}
       </div>
 
       <div
@@ -419,7 +469,11 @@ export function TeacherDashboard() {
         aria-labelledby="tab-assignments"
         hidden={tab !== "assignments"}
       >
-        <ModulesSection />
+        {shown("assignments") && (
+          <AfterFullLoad>
+            <ModulesSection />
+          </AfterFullLoad>
+        )}
       </div>
 
       <div
@@ -428,7 +482,11 @@ export function TeacherDashboard() {
         aria-labelledby="tab-reports"
         hidden={tab !== "reports"}
       >
-        <ReportsSection />
+        {shown("reports") && (
+          <AfterFullLoad>
+            <ReportsSection />
+          </AfterFullLoad>
+        )}
       </div>
     </main>
   );

@@ -552,8 +552,14 @@ export type DataApi = {
   // Деканат
   createDeanRequest: (input: DeanRequestInput) => Promise<DeanRequest>;
 
-  /** Перечитать данные (после входа). В localStorage — ничего не делает. */
-  reload: () => Promise<void>;
+  /**
+   * Перечитать данные (после входа). role — роль из ответа входа: снимок
+   * этой роли просится сразу, параллельно с профилем. В localStorage —
+   * ничего не делает.
+   */
+  reload: (options?: {
+    role?: "admin" | "teacher" | "student" | "developer" | null;
+  }) => Promise<void>;
 
   /** Только для localStorage; в Supabase бросает DataError. */
   resetDemoData: () => Promise<void>;

@@ -34,12 +34,17 @@ import {
   type Database,
 } from "@/lib/data";
 import { fetchAppStatus } from "@/components/app-status";
-import { useDataApi, useDatabase } from "@/lib/data/provider";
+import {
+  useDataApi,
+  useDataStatusSource,
+  useDatabase,
+} from "@/lib/data/provider";
 import type { LoginResponse } from "@/lib/auth/login";
 import { requestPasswordReset } from "@/lib/auth/reset";
 import {
   CAPTCHA_ERROR,
   captchaToken,
+  prefetchCaptchaToken,
   preloadTurnstile,
 } from "@/lib/auth/turnstile";
 import {
@@ -140,8 +145,12 @@ function demoRole(db: Database, identifier: string): Role {
   return "admin";
 }
 
-/** Сколько показываем приветствие перед переходом в панель. */
-const SPLASH_MS = 2500;
+/**
+ * Сколько показываем приветствие перед переходом в панель. Данные к этому
+ * моменту уже загружены, а страница кабинета — у роутера (prefetch); было
+ * 2,5 с — больше, чем весь остальной вход.
+ */
+const SPLASH_MS = 800;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_RE = /^[a-z0-9._-]{3,}$/i;
@@ -229,6 +238,36 @@ function PasswordToggle({
   );
 }
 
+/** Роль и привязанные записи аккаунта — если загрузка данных не удалась. */
+async function accountOf(
+  supabase: ReturnType<typeof createClient>,
+  uid: string,
+): Promise<{
+  role: Role | "developer";
+  teacherId: string | null;
+  studentId: string | null;
+}> {
+  const [{ data: profile }, { data: teacher }, { data: student }] =
+    await Promise.all([
+      supabase.from("profiles").select("role").eq("id", uid).maybeSingle(),
+      supabase
+        .from("teachers")
+        .select("id")
+        .eq("profile_id", uid)
+        .maybeSingle(),
+      supabase
+        .from("students")
+        .select("id")
+        .eq("profile_id", uid)
+        .maybeSingle(),
+    ]);
+  return {
+    role: (profile?.role ?? "student") as Role,
+    teacherId: teacher?.id ?? null,
+    studentId: student?.id ?? null,
+  };
+}
+
 /** Вход с телефона — студента ведём в мобильную версию. */
 function isPhone() {
   return isPhoneUserAgent(navigator.userAgent);
@@ -249,6 +288,7 @@ export function AuthCard() {
   const [resetting, setResetting] = useState(false);
   const db = useDatabase();
   const api = useDataApi();
+  const dataStatus = useDataStatusSource();
   /** Приветствие; null — экран не показан. Роль — фактическая, из профиля. */
   const [splash, setSplash] = useState<{ role: Role; message: string } | null>(
     null,
@@ -286,6 +326,8 @@ export function AuthCard() {
   const IdentifierIcon = identifierIcon(values.identifier.trim());
 
   function update(key: keyof FormValues, value: string) {
+    // Токен CAPTCHA — впрок, пока вводят данные (вход его не ждёт)
+    if (remote) prefetchCaptchaToken("login");
     setValues((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   }
@@ -370,6 +412,15 @@ export function AuthCard() {
       return;
     }
 
+    // Сразу и параллельно: данные кабинета и состояние платформы. Раньше шли
+    // подряд — app_status, профиль, затем снимок (и ещё раз — по SIGNED_IN).
+    // reload() — до первого await: загрузка по событию SIGNED_IN увидит
+    // идущую и не задвоится. Студенту и преподавателю снимок просится сразу.
+    // Админу и разработчику 2FA обязательна: их сессия без кода базе закрыта
+    const role = result.role ?? null;
+    const reload = () => api.reload({ role }).catch(() => undefined);
+    const early = role === "admin" || role === "developer" ? null : reload();
+
     // Технические работы: войти может только разработчик, остальным — заглушка
     // (сессия остаётся — после работ кабинет откроется сам)
     const status = await fetchAppStatus().catch(() => null);
@@ -401,26 +452,23 @@ export function AuthCard() {
       return;
     }
 
-    const uid = data.user.id;
-    const [{ data: profile }, { data: teacher }, { data: student }] =
-      await Promise.all([
-        supabase.from("profiles").select("role").eq("id", uid).maybeSingle(),
-        supabase
-          .from("teachers")
-          .select("id")
-          .eq("profile_id", uid)
-          .maybeSingle(),
-        supabase
-          .from("students")
-          .select("id")
-          .eq("profile_id", uid)
-          .maybeSingle(),
-      ]);
+    // Кабинет готовим, пока идёт загрузка: страница уже будет у роутера
+    if (role === "student" || role === "teacher" || role === "admin")
+      router.prefetch(returnTo() ?? roleHome(role, isPhone()));
+
+    await (early ?? reload());
+    // Кто вошёл — из загрузки данных (профиль и привязки — тем же кругом);
+    // загрузка не удалась — отдельными запросами, как раньше
+    const loaded = dataStatus.getStatus();
+    const account =
+      loaded.state === "ready" && loaded.user?.id === data.user.id
+        ? loaded.user
+        : await accountOf(supabase, data.user.id);
     // Кабинет — по роли аккаунта в базе (в форме роль не выбирается)
-    const actual = (profile?.role ?? "student") as Role;
+    const actual = account.role as Role;
     const ids: SessionIds = {
-      teacherId: teacher?.id ?? null,
-      studentId: student?.id ?? null,
+      teacherId: account.teacherId,
+      studentId: account.studentId,
     };
     if (actual === "teacher" && !ids.teacherId)
       return fail(
@@ -433,11 +481,7 @@ export function AuthCard() {
         "Email должен совпадать с указанным в карточке студента",
       );
 
-    try {
-      await api.reload();
-    } catch {
-      // Кабинет сам покажет ошибку загрузки с кнопкой «Повторить»
-    }
+    // Загрузка не удалась — кабинет сам покажет ошибку с кнопкой «Повторить»
     showWelcome(actual, api.getSnapshot(), ids);
   }
 
@@ -512,6 +556,7 @@ export function AuthCard() {
         {/* Одна форма для всех: кабинет выбирается по роли аккаунта после входа */}
         <form
           onSubmit={handleSubmit}
+          onFocus={() => remote && prefetchCaptchaToken("login")}
           noValidate
           className="mt-6 flex flex-col gap-4"
         >

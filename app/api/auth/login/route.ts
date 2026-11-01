@@ -169,12 +169,23 @@ export async function POST(request: Request) {
     return fail(400, INVALID, "invalid_credentials");
   }
 
-  await record(true);
-  // Журнал входов админа учреждения: время и устройство (без IP)
+  // Удача (сброс счётчика) и журнал входов админа учреждения (время и
+  // устройство, без IP) — после ответа: вход их не ждёт
   const userAgent = request.headers.get("user-agent");
-  after(() => recordLogin(admin, data.user.id, userAgent));
+  after(async () => {
+    await record(true);
+    await recordLogin(admin, data.user.id, userAgent);
+  });
+  // Роль — под сессией самого пользователя (RLS: свой профиль); аккаунту
+  // с обязательной 2FA база пока не отвечает — тогда null
+  const { data: profile } = await auth
+    .from("profiles")
+    .select("role")
+    .eq("id", data.user.id)
+    .maybeSingle<{ role: "admin" | "teacher" | "student" | "developer" }>();
   return NextResponse.json<LoginResponse>({
     access_token: data.session.access_token,
     refresh_token: data.session.refresh_token,
+    role: profile?.role ?? null,
   });
 }

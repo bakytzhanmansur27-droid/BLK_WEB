@@ -79,6 +79,14 @@ export function useDataStatus(): DataStatus & { retry: () => void } {
 }
 
 /**
+ * Источник состояния загрузки без подписки — прочитать его внутри
+ * асинхронного обработчика (вход: кто вошёл, после api.reload()).
+ */
+export function useDataStatusSource(): StatusSource {
+  return useDataContext().status;
+}
+
+/**
  * Чей кабинет открыт: в Supabase — записи, привязанные к вошедшему
  * пользователю; в localStorage — демо-пользователи из session.ts.
  */

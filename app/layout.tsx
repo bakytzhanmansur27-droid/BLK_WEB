@@ -11,7 +11,13 @@ import { SupabaseDataProvider } from "@/lib/data/supabase-provider";
 import { SENTRY_DSN } from "@/lib/sentry/options";
 import { SentryUser } from "@/components/sentry-user";
 import { NONCE_HEADER } from "@/lib/security/csp";
-import { isSupabaseConfigured, SITE_URL } from "@/lib/supabase/env";
+import {
+  isSupabaseConfigured,
+  SITE_URL,
+  SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_URL,
+} from "@/lib/supabase/env";
+import { snapshotPrefetchScript } from "@/lib/data/snapshot-prefetch";
 import { LANG_HEADER } from "@/lib/supabase/home";
 import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
 import "./globals.css";
@@ -87,6 +93,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: introBootScript() }}
         />
+        {/* Кабинет: снимок данных — сразу, параллельно с загрузкой JS */}
+        {isSupabaseConfigured && SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && (
+          <script
+            nonce={nonce}
+            dangerouslySetInnerHTML={{
+              __html: snapshotPrefetchScript(
+                SUPABASE_URL,
+                SUPABASE_PUBLISHABLE_KEY,
+              ),
+            }}
+          />
+        )}
       </head>
       <body className="min-h-full flex flex-col">
         <DataProvider>

@@ -4,7 +4,8 @@
  * при смене (/api/auth/password), «Забыли пароль?» (resetPasswordForEmail).
  * Токен проверяет сам Supabase (Authentication → Attack Protection), мы его
  * только передаём как captchaToken; он одноразовый и живёт 5 мин — поэтому
- * берётся заново перед каждым запросом, а не при открытии страницы.
+ * каждый запрос получает свой: новый или взятый впрок, пока пользователь
+ * вводил данные (prefetchCaptchaToken), не старше 4 мин.
  *
  * Без NEXT_PUBLIC_TURNSTILE_SITE_KEY — captchaToken() отдаёт undefined и
  * всё работает как раньше (Supabase без CAPTCHA токен не спрашивает).
@@ -81,12 +82,56 @@ export function preloadTurnstile() {
 }
 
 /**
- * Свежий токен Turnstile или undefined без ключа сайта. Виджет создаётся на
+ * Токен впрок: Turnstile отвечает 1–2 с, и «Войти» ждало его до запроса
+ * входа. Форма просит токен, как только в неё начали вводить; captchaToken()
+ * отдаёт его один раз (токен одноразовый), если он моложе PREFETCH_TTL_MS
+ * (Turnstile — 5 мин), иначе получает новый, как раньше.
+ */
+const PREFETCH_TTL_MS = 4 * 60_000;
+let prefetched: {
+  action: TurnstileAction;
+  at: number;
+  token: Promise<string | undefined>;
+} | null = null;
+
+export function prefetchCaptchaToken(action: TurnstileAction) {
+  if (!turnstileSiteKey()) return;
+  if (
+    prefetched?.action === action &&
+    Date.now() - prefetched.at < PREFETCH_TTL_MS
+  )
+    return;
+  const token = renderToken(action);
+  // Сбой впрок — не ошибка: captchaToken() попробует заново
+  token.catch(() => {
+    if (prefetched?.token === token) prefetched = null;
+  });
+  prefetched = { action, at: Date.now(), token };
+}
+
+/**
+ * Свежий токен Turnstile или undefined без ключа сайта (взятый впрок —
+ * prefetchCaptchaToken — один раз, пока не устарел). Сбой — CaptchaError.
+ */
+export async function captchaToken(
+  action: TurnstileAction,
+): Promise<string | undefined> {
+  const ready = prefetched;
+  prefetched = null;
+  if (ready?.action === action && Date.now() - ready.at < PREFETCH_TTL_MS) {
+    const token = await ready.token.catch(() => undefined);
+    if (token) return token;
+  }
+  return renderToken(action);
+}
+
+/**
+ * Новый токен Turnstile или undefined без ключа сайта. Виджет создаётся на
  * время запроса в фиксированном контейнере у body (не внутри карточек с
  * backdrop-blur и модалок): в невидимом режиме его не видно, в «Managed»
  * галочка появляется, только если Cloudflare попросит. Сбой — CaptchaError.
  */
-export async function captchaToken(
+async function renderToken(
   action: TurnstileAction,
 ): Promise<string | undefined> {
   const sitekey = turnstileSiteKey();

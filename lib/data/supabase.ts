@@ -9,6 +9,13 @@
 import { PUSH_DISPATCH_PATH, VAPID_PUBLIC_KEY } from "@/lib/push/shared";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/env";
+import { sectionRole } from "@/lib/supabase/home";
+import {
+  ADMIN_DEFERRED,
+  TEACHER_DEFERRED,
+  takePrefetchedSnapshot,
+  type SnapshotKey,
+} from "./snapshot-prefetch";
 import {
   assertUniqueEmail,
   checkAssignment,
@@ -398,10 +405,28 @@ const REALTIME: Record<string, TableKey[]> = {
 
 /** Сколько ждём «Отменить», прежде чем удалить файл материала из Storage. */
 const UNDO_MS = 10_000;
+/** Строк на страницу запроса таблицы (= max-rows PostgREST в Supabase). */
+const PAGE_SIZE = 1000;
+/** Сколько страниц одной таблицы загружаются одновременно. */
+const PAGE_PARALLEL = 4;
 /** Пинок рассылки push после записи — не чаще (как на сервере). */
 const PUSH_KICK_MS = 3_000;
 
 const ALL_TABLES = Object.keys(TABLES) as TableKey[];
+
+// Ключи снимка — те же, что у раннего запроса в <head> (snapshot-prefetch.ts)
+const KEYS_MATCH: Exclude<TableKey, SnapshotKey> extends never
+  ? Exclude<SnapshotKey, TableKey> extends never
+    ? true
+    : never
+  : never = true;
+void KEYS_MATCH;
+
+/** Что догружается после первого экрана — по роли (студенту — всё сразу). */
+const DEFERRED: Partial<Record<SessionUser["role"], TableKey[]>> = {
+  admin: ADMIN_DEFERRED,
+  teacher: TEACHER_DEFERRED,
+};
 
 /** Снимок кабинета и Realtime — для нагрузочного теста (scripts/load/gen-snapshot.ts). */
 export { TABLES as SNAPSHOT_TABLES, REALTIME as REALTIME_TABLES };
@@ -598,34 +623,63 @@ export function createSupabaseData(
     return status.state === "ready" ? status.user : null;
   }
 
-  /** Все строки таблицы (постранично: у PostgREST лимит строк на ответ). */
+  /**
+   * Все строки таблицы (постранично: у PostgREST лимит строк на ответ).
+   * Первая страница — с числом строк, остальные — параллельно по
+   * PAGE_PARALLEL: у админа большой учреждения посещаемость — десятки
+   * страниц, и подряд они шли секундами.
+   */
   async function selectAll<T>(
     table: string,
     columns: string,
     order: Order,
     filter?: (q: Filter) => Filter,
   ): Promise<T[]> {
-    const out: T[] = [];
-    let total = Infinity;
-    while (out.length < total) {
+    const page = (from: number, count: boolean) => {
       let q = getClient()
         .from(table)
         .select(
           columns,
-          out.length === 0 ? { count: "exact" } : undefined,
+          count ? { count: "exact" } : undefined,
         ) as unknown as Filter;
       if (filter) q = filter(q);
       for (const [column, ascending] of order)
         q = q.order(column, { ascending });
-      const { data, error, count } = await q.range(
-        out.length,
-        out.length + 999,
-      );
-      if (error) throw toDataError(error);
-      if (count !== null) total = count;
-      if (!data?.length) break;
-      out.push(...(data as T[]));
+      return q.range(from, from + PAGE_SIZE - 1);
+    };
+    const first = await page(0, true);
+    if (first.error) throw toDataError(first.error);
+    const out = [...((first.data ?? []) as T[])];
+    const total = first.count ?? out.length;
+    // Сервер отдал меньше страницы (свой max-rows) — дальше подряд, как раньше
+    if (out.length < Math.min(PAGE_SIZE, total)) {
+      while (out.length < total) {
+        const { data, error } = await page(out.length, false);
+        if (error) throw toDataError(error);
+        if (!data?.length) break;
+        out.push(...(data as T[]));
+      }
+      return out;
     }
+    const starts: number[] = [];
+    for (let from = PAGE_SIZE; from < total; from += PAGE_SIZE)
+      starts.push(from);
+    const pages: T[][] = new Array(starts.length);
+    let next = 0;
+    await Promise.all(
+      Array.from(
+        { length: Math.min(PAGE_PARALLEL, starts.length) },
+        async () => {
+          while (next < starts.length) {
+            const i = next++;
+            const { data, error } = await page(starts[i], false);
+            if (error) throw toDataError(error);
+            pages[i] = (data ?? []) as T[];
+          }
+        },
+      ),
+    );
+    for (const p of pages) out.push(...p);
     return out;
   }
 
@@ -682,13 +736,22 @@ export function createSupabaseData(
     keys: TableKey[],
   ): Promise<Partial<Rows> | null> {
     if (!snapshotRpc) return null;
+    const map = (data: unknown) =>
+      Object.fromEntries(
+        keys.map((k) => [k, ((data ?? {}) as Partial<Rows>)[k] ?? []]),
+      ) as Partial<Rows>;
+    // Ранний запрос из <head> (snapshot-prefetch.ts): тот же RPC и токен,
+    // отправлен ещё до загрузки JS — забираем, если он для этого аккаунта
+    const { data: session } = await getClient().auth.getSession();
+    const early = session.session
+      ? takePrefetchedSnapshot(keys, session.session.user.id)
+      : null;
+    const prefetched = early ? await early : null;
+    if (prefetched) return map(prefetched);
     const { data, error } = await getClient().rpc("cabinet_snapshot", {
       p_keys: keys,
     });
-    if (!error)
-      return Object.fromEntries(
-        keys.map((k) => [k, ((data ?? {}) as Partial<Rows>)[k] ?? []]),
-      ) as Partial<Rows>;
+    if (!error) return map(data);
     if (error.code === "PGRST202" || error.code === "42883") {
       snapshotRpc = false;
       return null;
@@ -842,11 +905,11 @@ export function createSupabaseData(
   /** Аккаунт загрузки, которая идёт сейчас (дубли SIGNED_IN не перезапускают её). */
   let loadingAccount: Promise<{ id: string } | null> | null = null;
 
-  /** Открыт кабинет студента / преподавателя — снимок можно просить сразу. */
-  function cabinetPath() {
+  /** Экраны без данных кабинета (start() не загружает снимок сам). */
+  function noDataPath() {
     return (
       typeof window !== "undefined" &&
-      /^\/(?:m\/)?(?:student|teacher)(?:\/|$)/.test(window.location.pathname)
+      /^\/auth\/(?:mfa|change-password)(?:\/|$)/.test(window.location.pathname)
     );
   }
 
@@ -856,7 +919,7 @@ export function createSupabaseData(
    * если адрес — кабинет студента или преподавателя — сам снимок (он
    * строится в базе по auth.uid(), роль знать заранее не нужно).
    */
-  async function load() {
+  async function load(options?: { role?: SessionUser["role"] | null }) {
     const seq = ++loadSeq;
     if (status.state !== "loading") {
       status = LOADING;
@@ -883,23 +946,81 @@ export function createSupabaseData(
           ({ data }) => (typeof data === "number" ? data : 0),
           () => 0,
         );
-      const early = cabinetPath()
-        ? fetchSnapshot(ALL_TABLES).catch(() => null)
-        : null;
+      // Снимок — сразу, параллельно с профилем, если роль уже известна:
+      // по адресу раздела (proxy пустил сюда только эту роль) или из ответа
+      // входа. Не совпала с профилем — ниже перечитаем под фактической ролью
+      const hint = options?.role ?? pathRole();
+      const early = hint ? earlyRows(hint) : null;
       const user = await loadUser(account);
       if (seq !== loadSeq) return;
       scope = { role: user.role, studentId: user.studentId };
-      const cabinet = user.role === "student" || user.role === "teacher";
-      const all =
-        (cabinet && early ? await early : null) ??
-        (await fetchRows(ALL_TABLES));
+      const deferred = DEFERRED[user.role] ?? [];
+      const core = ALL_TABLES.filter((k) => !deferred.includes(k));
+      const own = early?.role === user.role ? early : null;
+      const all = (own ? await own.core : null) ?? (await fetchRows(core));
       // Закрылись сессии — в снимке могли не успеть появиться absent
-      if ((await closing) > 0)
+      // (админу посещаемость догружается позже — после closing)
+      if (core.includes("attendance") && (await closing) > 0)
         Object.assign(all, await fetchRows(["attendance"]));
       if (seq !== loadSeq) return;
       setRows(all);
-      status = { state: "ready", user };
+      status = deferred.length
+        ? { state: "ready", user, partial: true }
+        : { state: "ready", user };
+      fullLoad = deferred.length
+        ? loadDeferred(seq, user, deferred, closing, own?.rest ?? null)
+        : Promise.resolve();
       void subscribeRealtime(user.id);
+    } catch (e) {
+      if (seq !== loadSeq) return;
+      status = { state: "error", message: toDataError(e).message };
+      fullLoad = Promise.resolve();
+    }
+    emit();
+  }
+
+  /**
+   * Ранние запросы снимка под ожидаемую роль: студент — весь снимок одним
+   * RPC; преподаватель — ядро и остальное двумя RPC параллельно (ядро
+   * легче и приходит раньше); админ — ядро по таблицам. null — RPC нет.
+   */
+  function earlyRows(role: SessionUser["role"]): {
+    role: SessionUser["role"];
+    core: Promise<Partial<Rows> | null>;
+    rest: Promise<Partial<Rows> | null> | null;
+  } | null {
+    const deferred = DEFERRED[role] ?? [];
+    const core = ALL_TABLES.filter((k) => !deferred.includes(k));
+    if (role === "admin") {
+      scope = { role: "admin", studentId: null };
+      return { role, core: fetchRows(core).catch(() => null), rest: null };
+    }
+    if (role !== "student" && role !== "teacher") return null;
+    return {
+      role,
+      core: fetchSnapshot(core).catch(() => null),
+      rest: deferred.length ? fetchSnapshot(deferred).catch(() => null) : null,
+    };
+  }
+
+  /**
+   * Таблицы, не нужные первому экрану, — следом за ним (у преподавателя
+   * уже запрошены параллельно с ядром). Ошибка — как ошибка загрузки
+   * (экран с «Повторить»), а не молча пустые данные.
+   */
+  async function loadDeferred(
+    seq: number,
+    user: SessionUser,
+    keys: TableKey[],
+    closing: PromiseLike<number>,
+    early: Promise<Partial<Rows> | null> | null,
+  ) {
+    try {
+      await closing;
+      const rest = (early ? await early : null) ?? (await fetchRows(keys));
+      if (seq !== loadSeq) return;
+      setRows(rest);
+      status = { state: "ready", user };
     } catch (e) {
       if (seq !== loadSeq) return;
       status = { state: "error", message: toDataError(e).message };
@@ -907,15 +1028,33 @@ export function createSupabaseData(
     emit();
   }
 
+  /**
+   * Записи ждут полной загрузки: проверки в браузере (checkLesson,
+   * «Отменить» удаления и др.) смотрят и на догружаемые таблицы.
+   */
+  let fullLoad: Promise<void> = Promise.resolve();
+
+  /** Роль раздела по адресу (кабинеты и админка), иначе null. */
+  function pathRole(): SessionUser["role"] | null {
+    return typeof window === "undefined"
+      ? null
+      : sectionRole(window.location.pathname);
+  }
+
   function start() {
     if (started) return;
     started = true;
-    void load();
+    // 2FA и смена временного пароля: база такой сессии закрыта (PT401), а
+    // данные этим экранам не нужны — дальше они перезагружают страницу
+    if (!noDataPath()) void load();
     getClient().auth.onAuthStateChange((event, session) => {
       if (event !== "SIGNED_OUT" && event !== "SIGNED_IN") return;
       // Внутри колбэка нельзя ждать запросов Supabase — откладываем
       setTimeout(async () => {
         if (event === "SIGNED_IN") {
+          // Форма входа загружает данные сама (api.reload), когда это нужно:
+          // админу сначала 2FA — без кода база ответит только 401
+          if (window.location.pathname === "/login" || noDataPath()) return;
           // SIGNED_IN приходит и при инициализации той же сессии, пока идёт
           // первая загрузка, — второй load() удвоил бы все запросы
           const known =
@@ -3215,8 +3354,29 @@ export function createSupabaseData(
       },
       retry: () => void load(),
     },
-    api,
+    api: afterFullLoad(api, () => fullLoad),
   };
+}
+
+/**
+ * Записи — после полной загрузки (админка догружает часть таблиц после
+ * первого экрана): чтение (get*) и перечитывание — сразу. Обычно к первому
+ * действию пользователя всё уже загружено, и ожидание нулевое.
+ */
+function afterFullLoad(api: DataApi, full: () => Promise<void>): DataApi {
+  const immediate = (key: string) =>
+    key.startsWith("get") || key === "reload" || key === "refreshInbox";
+  return Object.fromEntries(
+    Object.entries(api).map(([key, value]) => [
+      key,
+      typeof value === "function" && !immediate(key)
+        ? (...args: unknown[]) =>
+            full().then(() =>
+              (value as (...a: unknown[]) => unknown).apply(api, args),
+            )
+        : value,
+    ]),
+  ) as DataApi;
 }
 
 type Page = {
