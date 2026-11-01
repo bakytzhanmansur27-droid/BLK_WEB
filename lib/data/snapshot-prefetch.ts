@@ -8,7 +8,8 @@
  * cabinet_snapshot, что потом отправил бы lib/data/supabase.ts, — с тем же
  * токеном и под тем же RLS. Слой данных забирает ответ один раз
  * (takePrefetchedSnapshot), если он для того же аккаунта и того же набора
- * таблиц; иначе — обычный запрос. Токен истекает в ближайшие 2 мин — скрипт
+ * таблиц; иначе — обычный запрос. Так же — профиль и привязки аккаунта
+ * (takePrefetchedAccount — те же три запроса, что loadUser). Токен истекает в ближайшие 2 мин — скрипт
  * ничего не делает (клиент Supabase сначала обновит сессию).
  *
  * Здесь же — какие таблицы снимка догружаются после первого экрана (по
@@ -97,10 +98,35 @@ export function snapshotRequests(role: "student" | "teacher"): SnapshotKey[][] {
 /** Один набор таблиц — один ключ (порядок не важен). */
 const requestId = (keys: readonly string[]) => [...keys].sort().join(",");
 
+/** Профиль и привязанные записи — как их читает loadUser в supabase.ts. */
+export type PrefetchedAccount = {
+  profile: {
+    role: "admin" | "teacher" | "student" | "developer";
+    full_name: string;
+    email: string | null;
+    institution_id: string | null;
+  } | null;
+  teacher: { id: string } | null;
+  student: { id: string } | null;
+};
+
 type Prefetched = {
   user: string;
   requests: Record<string, Promise<unknown | null>>;
+  account?: Promise<PrefetchedAccount | null>;
 };
+
+/** Ранний ответ «профиль и привязки» этого аккаунта — один раз (null — нет). */
+export function takePrefetchedAccount(
+  userId: string,
+): Promise<PrefetchedAccount | null> | null {
+  if (typeof window === "undefined") return null;
+  const pre = (window as { __blkSnapshot?: Prefetched }).__blkSnapshot;
+  if (!pre || pre.user !== userId || !pre.account) return null;
+  const account = pre.account;
+  delete pre.account;
+  return account;
+}
 
 /**
  * Ответ раннего запроса для этих таблиц и этого аккаунта — один раз.
@@ -141,8 +167,11 @@ if(!raw)return;raw=decodeURIComponent(raw);
 if(raw.indexOf("base64-")===0){var b=raw.slice(7).replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";var bin=atob(b),u=new Uint8Array(bin.length);for(var q=0;q<bin.length;q++)u[q]=bin.charCodeAt(q);raw=new TextDecoder().decode(u);}
 var s=JSON.parse(raw),t=s&&s.access_token,id=s&&s.user&&s.user.id;
 if(!t||!id||!s.expires_at||s.expires_at*1000<Date.now()+120000)return;
-var req={},sets=${JSON.stringify(sets)}[r];
-for(var x=0;x<sets.length;x++)req[sets[x].slice().sort().join(",")]=fetch(${JSON.stringify(`${url}/rest/v1/rpc/cabinet_snapshot`)},{method:"POST",headers:{apikey:${JSON.stringify(key)},Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({p_keys:sets[x]})}).then(function(res){return res.ok?res.json():null},function(){return null});
-window.__blkSnapshot={user:id,requests:req};
+var rest=${JSON.stringify(`${url}/rest/v1/`)},key=${JSON.stringify(key)},auth="Bearer "+t,u=encodeURIComponent(id),req={},sets=${JSON.stringify(sets)}[r];
+var json=function(res){return res.ok?res.json():null},none=function(){return null};
+for(var x=0;x<sets.length;x++)req[sets[x].slice().sort().join(",")]=fetch(rest+"rpc/cabinet_snapshot",{method:"POST",headers:{apikey:key,Authorization:auth,"Content-Type":"application/json"},body:JSON.stringify({p_keys:sets[x]})}).then(json,none);
+var get=function(q){return fetch(rest+q,{headers:{apikey:key,Authorization:auth}}).then(json,none)};
+var acc=Promise.all([get("profiles?select=role,full_name,email,institution_id&id=eq."+u),get("teachers?select=id&profile_id=eq."+u),get("students?select=id&profile_id=eq."+u)]).then(function(a){return a[0]&&a[1]&&a[2]?{profile:a[0][0]||null,teacher:a[1][0]||null,student:a[2][0]||null}:null},none);
+window.__blkSnapshot={user:id,requests:req,account:acc};
 }catch(e){}})();`;
 }

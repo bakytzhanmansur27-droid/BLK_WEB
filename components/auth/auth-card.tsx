@@ -419,7 +419,9 @@ export function AuthCard() {
     // Админу и разработчику 2FA обязательна: их сессия без кода базе закрыта
     const role = result.role ?? null;
     const reload = () => api.reload({ role }).catch(() => undefined);
-    const early = role === "admin" || role === "developer" ? null : reload();
+    // Роли нет (база не ответила — обычно аккаунту нужна 2FA) — сначала
+    // app_status, загрузка — после проверок
+    const early = role === "student" || role === "teacher" ? reload() : null;
 
     // Технические работы: войти может только разработчик, остальным — заглушка
     // (сессия остаётся — после работ кабинет откроется сам)

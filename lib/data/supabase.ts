@@ -13,6 +13,7 @@ import { sectionRole } from "@/lib/supabase/home";
 import {
   ADMIN_DEFERRED,
   TEACHER_DEFERRED,
+  takePrefetchedAccount,
   takePrefetchedSnapshot,
   type SnapshotKey,
 } from "./snapshot-prefetch";
@@ -792,7 +793,25 @@ export function createSupabaseData(
   }): Promise<SessionUser> {
     const client = getClient();
     const id = account.id;
-    const [profile, teacher, student] = await Promise.all([
+    // Ранний запрос из <head> (snapshot-prefetch.ts) — те же три запроса
+    const early = takePrefetchedAccount(id);
+    const prefetched = early ? await early : null;
+    const [profile, teacher, student] = prefetched
+      ? [prefetched.profile, prefetched.teacher, prefetched.student]
+      : await fetchAccount(client, id);
+    return {
+      id,
+      email: profile?.email ?? account.email,
+      name: profile?.full_name ?? "",
+      role: profile?.role ?? "student",
+      institutionId: profile?.institution_id ?? null,
+      teacherId: teacher?.id ?? null,
+      studentId: student?.id ?? null,
+    };
+  }
+
+  function fetchAccount(client: SupabaseClient, id: string) {
+    return Promise.all([
       run<{
         role: SessionUser["role"];
         full_name: string;
@@ -812,15 +831,6 @@ export function createSupabaseData(
         client.from("students").select("id").eq("profile_id", id).maybeSingle(),
       ),
     ]);
-    return {
-      id,
-      email: profile?.email ?? account.email,
-      name: profile?.full_name ?? "",
-      role: profile?.role ?? "student",
-      institutionId: profile?.institution_id ?? null,
-      teacherId: teacher?.id ?? null,
-      studentId: student?.id ?? null,
-    };
   }
 
   // ---------- Realtime: изменения других пользователей (оценки, отметки…)
@@ -958,12 +968,23 @@ export function createSupabaseData(
       const core = ALL_TABLES.filter((k) => !deferred.includes(k));
       const own = early?.role === user.role ? early : null;
       const all = (own ? await own.core : null) ?? (await fetchRows(core));
-      // Закрылись сессии — в снимке могли не успеть появиться absent
-      // (админу посещаемость догружается позже — после closing)
-      if (core.includes("attendance") && (await closing) > 0)
-        Object.assign(all, await fetchRows(["attendance"]));
       if (seq !== loadSeq) return;
       setRows(all);
+      // Закрылись сессии — в снимке могли не успеть появиться absent: экран
+      // их не ждёт, посещаемость перечитывается следом (админу она
+      // догружается после closing — loadDeferred)
+      if (core.includes("attendance"))
+        void closing.then(async (closed) => {
+          if (closed <= 0 || seq !== loadSeq) return;
+          try {
+            const fresh = await fetchRows(["attendance"]);
+            if (seq !== loadSeq) return;
+            setRows(fresh);
+            emit();
+          } catch {
+            // Сеть моргнула — посещаемость перечитает Realtime или запись
+          }
+        });
       status = deferred.length
         ? { state: "ready", user, partial: true }
         : { state: "ready", user };

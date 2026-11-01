@@ -44,11 +44,11 @@ function run(path: string, cookie: string) {
     JSON,
     fetch: (
       url: string,
-      init: { body: string; headers: Record<string, string> },
+      init: { body?: string; headers: Record<string, string> },
     ) => {
       calls.push({
         url,
-        body: JSON.parse(init.body),
+        body: init.body ? JSON.parse(init.body) : { p_keys: [] },
         auth: init.headers.Authorization,
       });
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
@@ -67,10 +67,19 @@ describe("ранний запрос снимка кабинета", () => {
       "/m/student",
       `other=1; ${COOKIE}=base64-${b64url(session(3600))}`,
     );
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 4);
     assert.equal(calls[0].url, `${URL_}/rest/v1/rpc/cabinet_snapshot`);
-    assert.equal(calls[0].auth, "Bearer jwt.token.value");
+    assert.ok(calls.every((c) => c.auth === "Bearer jwt.token.value"));
     assert.deepEqual(calls[0].body.p_keys, snapshotRequests("student")[0]);
+    // Профиль и привязки — те же запросы, что loadUser
+    assert.deepEqual(
+      calls.slice(1).map((c) => c.url.replace(`${URL_}/rest/v1/`, "")),
+      [
+        "profiles?select=role,full_name,email,institution_id&id=eq.user-1",
+        "teachers?select=id&profile_id=eq.user-1",
+        "students?select=id&profile_id=eq.user-1",
+      ],
+    );
     assert.equal((window.__blkSnapshot as { user: string }).user, "user-1");
   });
 
@@ -82,7 +91,9 @@ describe("ранний запрос снимка кабинета", () => {
       `${COOKIE}.1=${value.slice(half)}; ${COOKIE}.0=${value.slice(0, half)}`,
     );
     assert.deepEqual(
-      calls.map((c) => c.body.p_keys),
+      calls
+        .filter((c) => c.url.endsWith("cabinet_snapshot"))
+        .map((c) => c.body.p_keys),
       snapshotRequests("teacher"),
     );
   });
