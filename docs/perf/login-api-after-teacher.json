@@ -1,0 +1,72 @@
+{
+ "label": "after-teacher",
+ "role": "teacher",
+ "date": "2026-11-01T11:50:01.978Z",
+ "cold": {
+  "wall": 1128,
+  "status": 200,
+  "steps": {
+   "parse": 0,
+   "throttle": 574,
+   "auth": 410,
+   "role": 533,
+   "total": 1108,
+   "boot": 34369,
+   "req": 9
+  }
+ },
+ "warm": [
+  {
+   "wall": 820,
+   "status": 200,
+   "steps": {
+    "parse": 1,
+    "throttle": 338,
+    "auth": 375,
+    "role": 468,
+    "total": 808,
+    "boot": 36399,
+    "req": 10
+   }
+  },
+  {
+   "wall": 1362,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 926,
+    "auth": 368,
+    "role": 423,
+    "total": 1351,
+    "boot": 38965,
+    "req": 11
+   }
+  },
+  {
+   "wall": 812,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 356,
+    "auth": 382,
+    "role": 443,
+    "total": 800,
+    "boot": 40982,
+    "req": 12
+   }
+  },
+  {
+   "wall": 870,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 333,
+    "role": 319,
+    "auth": 524,
+    "total": 858,
+    "boot": 43056,
+    "req": 13
+   }
+  }
+ ]
+}

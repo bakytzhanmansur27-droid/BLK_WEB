@@ -15,15 +15,23 @@ export async function recordLogin(
   admin: AdminClient,
   profileId: string,
   userAgent: string | null,
+  /**
+   * Учреждение аккаунта, если вход его уже прочитал (null — вне учреждения,
+   * undefined — не знаем: читаем профиль здесь).
+   */
+  knownInstitutionId?: string | null,
 ) {
   try {
-    const { data: profile, error } = await admin
-      .from("profiles")
-      .select("institution_id")
-      .eq("id", profileId)
-      .maybeSingle();
-    if (error) throw error;
-    const institutionId = profile?.institution_id as string | null | undefined;
+    let institutionId = knownInstitutionId;
+    if (institutionId === undefined) {
+      const { data: profile, error } = await admin
+        .from("profiles")
+        .select("institution_id")
+        .eq("id", profileId)
+        .maybeSingle();
+      if (error) throw error;
+      institutionId = profile?.institution_id as string | null | undefined;
+    }
     if (!institutionId) return;
     const { error: insertError } = await admin.from("login_events").insert({
       institution_id: institutionId,

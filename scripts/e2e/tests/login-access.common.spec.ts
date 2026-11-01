@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_EMAIL } from "../config";
 import { login } from "../helpers";
 
 /**
@@ -55,10 +56,39 @@ test("форма входа: без выбора роли и упоминани�
   expect(statusCalls).toEqual([]);
 });
 
+test("неверный пароль: «Неверный email или пароль», остаёмся на входе, роль и токены в ответе не приходят; верный пароль после этого входит", async ({
+  page,
+}) => {
+  const answers: { status: number; body: string }[] = [];
+  page.on("response", async (r) => {
+    if (r.url().endsWith("/api/auth/login"))
+      answers.push({ status: r.status(), body: await r.text() });
+  });
+  await page.goto("/login");
+  await page.getByLabel("Логин или email").fill(E2E_EMAIL.student);
+  await page.getByLabel("Пароль", { exact: true }).fill("неверный-пароль-0000");
+  await page.getByRole("button", { name: "Войти в систему" }).click();
+  await expect(page.getByText("Неверный email или пароль")).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+  expect(answers).toHaveLength(1);
+  expect(answers[0].status).toBe(400);
+  // Ответ на неверный пароль — без токенов и роли
+  expect(answers[0].body).not.toMatch(/access_token|refresh_token|role/);
+  // Счётчик неудач не мешает следующему верному входу
+  await login(page, "student");
+  await expect(page).toHaveURL(studentHome(page));
+});
+
 test("вошедший студент в чужом разделе — в свой кабинет", async ({ page }) => {
   await login(page, "student");
   await expect(page).toHaveURL(studentHome(page));
-  for (const path of ["/admin", "/students", "/teacher", "/m/teacher", "/dev"]) {
+  for (const path of [
+    "/admin",
+    "/students",
+    "/teacher",
+    "/m/teacher",
+    "/dev",
+  ]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(studentHome(page));
   }

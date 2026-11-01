@@ -115,18 +115,6 @@ async function login(request: Request, timer: StepTimer) {
     p_pair: throttleKey(secret, `pair:${ip}|${email}`),
   };
 
-  const { data: wait, error: checkError } = await timer.step("throttle", () =>
-    admin.rpc("login_throttle_check", keys),
-  );
-  if (checkError) logError("auth/login: throttle", checkError);
-  else if (typeof wait === "number" && wait > 0)
-    return fail(
-      429,
-      `Слишком много попыток входа — попробуйте через ${minutes(wait)} мин`,
-      "rate_limited",
-      wait,
-    );
-
   const record = (success: boolean) =>
     admin
       .rpc("login_throttle_record", { ...keys, p_success: success })
@@ -143,13 +131,48 @@ async function login(request: Request, timer: StepTimer) {
     },
   });
   const captchaToken = bodyCaptchaToken(body.captchaToken);
-  const { data, error } = await timer.step("auth", () =>
+
+  // Лимит — первым: пока он исчерпан, пароль в Auth не проверяется вовсе
+  // (ни ответом, ни временем нельзя выяснить, верен ли он).
+  const { data: wait, error: checkError } = await timer.step("throttle", () =>
+    admin.rpc("login_throttle_check", keys),
+  );
+  if (checkError) logError("auth/login: throttle", checkError);
+  else if (typeof wait === "number" && wait > 0)
+    return fail(
+      429,
+      `Слишком много попыток входа — попробуйте через ${minutes(wait)} мин`,
+      "rate_limited",
+      wait,
+    );
+
+  // Дальше два независимых шага — одновременно (раньше шли подряд, каждый —
+  // круг до базы):
+  //  1. вход в Supabase Auth (пароль, CAPTCHA);
+  //  2. роль и учреждение по email — секретным ключом, без check_request и
+  //     RLS (под сессией пользователя это три подзапроса на каждый вызов).
+  //     Ответ используется только после верного пароля и только если id
+  //     профиля совпал с id вошедшего.
+  const signIn = timer.step("auth", () =>
     auth.auth.signInWithPassword({
       email,
       password: body.password as string,
       ...(captchaToken ? { options: { captchaToken } } : {}),
     }),
   );
+  const profileByEmail = timer.step("role", () =>
+    Promise.resolve(
+      admin
+        .from("profiles")
+        .select("id, role, institution_id")
+        .eq("email", email)
+        .limit(2),
+    ).then(({ data: rows }) => rows ?? []),
+  );
+  // Не дождавшийся результата запрос не должен падать необработанным
+  profileByEmail.catch(() => undefined);
+
+  const { data, error } = await signIn;
 
   if (error || !data.session) {
     // CAPTCHA проверяется до пароля — неудачей входа не считается
@@ -182,26 +205,34 @@ async function login(request: Request, timer: StepTimer) {
         "unavailable",
       );
     }
-    await timer.step("record", () => record(false));
+    // Отметка неудачи — после ответа: счётчик обновится за миллисекунды, а
+    // ответ не ждёт круга до базы
+    after(async () => {
+      await record(false);
+    });
     return fail(400, INVALID, "invalid_credentials");
   }
+
+  const profiles = await profileByEmail;
+  // Ровно один профиль с этим email и тот же id, что у вошедшего; иначе роль
+  // неизвестна (null) — браузер возьмёт её из профиля сам
+  const profile =
+    profiles.length === 1 && profiles[0].id === data.user.id
+      ? (profiles[0] as {
+          role: "admin" | "teacher" | "student" | "developer";
+          institution_id: string | null;
+        })
+      : null;
 
   // Удача (сброс счётчика) и журнал входов админа учреждения (время и
   // устройство, без IP) — после ответа: вход их не ждёт
   const userAgent = request.headers.get("user-agent");
   after(async () => {
-    await record(true);
-    await recordLogin(admin, data.user.id, userAgent);
+    await Promise.all([
+      record(true),
+      recordLogin(admin, data.user.id, userAgent, profile?.institution_id),
+    ]);
   });
-  // Роль — под сессией самого пользователя (RLS: свой профиль); аккаунту
-  // с обязательной 2FA база пока не отвечает — тогда null
-  const { data: profile } = await timer.step("profile", () =>
-    auth
-      .from("profiles")
-      .select("role")
-      .eq("id", data.user.id)
-      .maybeSingle<{ role: "admin" | "teacher" | "student" | "developer" }>(),
-  );
   return NextResponse.json<LoginResponse>({
     access_token: data.session.access_token,
     refresh_token: data.session.refresh_token,
