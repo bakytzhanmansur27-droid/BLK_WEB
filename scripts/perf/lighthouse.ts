@@ -48,6 +48,9 @@ const ALL_PAGES: { key: string; path: string; flags: string[] }[] = [
   { key: "/", path: "/", flags: [] },
   { key: "/kk", path: "/kk", flags: [] },
   { key: "/login", path: "/login", flags: [] },
+  { key: "/student", path: "/student", flags: [] },
+  { key: "/teacher", path: "/teacher", flags: [] },
+  { key: "/admin", path: "/admin", flags: [] },
   { key: "/m/student", path: "/m/student", flags: [] },
   {
     key: "/m/student · без заставки",
@@ -77,9 +80,11 @@ const only = opt("pages", "")
   .split(",")
   .map((p) => p.trim())
   .filter(Boolean);
-const PAGES = only.length
-  ? ALL_PAGES.filter((p) => only.includes(p.key))
-  : ALL_PAGES;
+/** Веб-кабинеты и админка — только на staging, под сессиями E2E */
+const STAGING_ONLY = new Set(["/student", "/teacher", "/admin"]);
+const PAGES = (
+  only.length ? ALL_PAGES.filter((p) => only.includes(p.key)) : ALL_PAGES
+).filter((p) => target === "staging" || !STAGING_ONLY.has(p.key));
 
 /** Демо: ключи Supabase и Sentry пустые — главнее .env.local */
 const DEMO_ENV: Record<string, string> = {
@@ -208,6 +213,9 @@ async function stagingTarget(): Promise<{
     cookies: {
       "/m/student": s.student.cookie,
       "/m/teacher": s.teacher.cookie,
+      "/student": s.student.cookie,
+      "/teacher": s.teacher.cookie,
+      ...(s.admin ? { "/admin": s.admin.cookie } : {}),
     },
     expectHost: new URL(target.supabaseUrl).host,
   };

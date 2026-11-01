@@ -1,0 +1,312 @@
+{
+ "student": {
+  "ms": [
+   952,
+   453,
+   545
+  ],
+  "kb": 71,
+  "tables": [
+   {
+    "table": "inbox",
+    "rows": 51,
+    "kb": 18.3
+   },
+   {
+    "table": "attendance",
+    "rows": 61,
+    "kb": 12
+   },
+   {
+    "table": "testQuestions",
+    "rows": 50,
+    "kb": 9
+   },
+   {
+    "table": "teachers",
+    "rows": 40,
+    "kb": 7.2
+   },
+   {
+    "table": "groups",
+    "rows": 25,
+    "kb": 3.3
+   },
+   {
+    "table": "rooms",
+    "rows": 30,
+    "kb": 2.9
+   },
+   {
+    "table": "lessons",
+    "rows": 16,
+    "kb": 2.6
+   },
+   {
+    "table": "testResults",
+    "rows": 4,
+    "kb": 2.6
+   },
+   {
+    "table": "assignments",
+    "rows": 8,
+    "kb": 2.4
+   },
+   {
+    "table": "modules",
+    "rows": 8,
+    "kb": 1.9
+   },
+   {
+    "table": "teacherSubjects",
+    "rows": 40,
+    "kb": 1.9
+   },
+   {
+    "table": "tests",
+    "rows": 5,
+    "kb": 1.4
+   },
+   {
+    "table": "grades",
+    "rows": 8,
+    "kb": 1.3
+   },
+   {
+    "table": "curriculum",
+    "rows": 8,
+    "kb": 1.3
+   },
+   {
+    "table": "institution",
+    "rows": 1,
+    "kb": 1.1
+   },
+   {
+    "table": "subjects",
+    "rows": 12,
+    "kb": 0.6
+   },
+   {
+    "table": "submissions",
+    "rows": 1,
+    "kb": 0.4
+   },
+   {
+    "table": "students",
+    "rows": 1,
+    "kb": 0.2
+   },
+   {
+    "table": "specialties",
+    "rows": 1,
+    "kb": 0.1
+   },
+   {
+    "table": "audit",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "testKeys",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "materials",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "departments",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "deanRequests",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "moduleVideos",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "notifications",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "studentFunding",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "studentPrivate",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "teacherPrivate",
+    "rows": 0,
+    "kb": 0
+   }
+  ]
+ },
+ "teacher": {
+  "ms": [
+   1066,
+   857,
+   944
+  ],
+  "kb": 383,
+  "tables": [
+   {
+    "table": "attendance",
+    "rows": 888,
+    "kb": 175.6
+   },
+   {
+    "table": "testResults",
+    "rows": 96,
+    "kb": 62.8
+   },
+   {
+    "table": "grades",
+    "rows": 216,
+    "kb": 34.2
+   },
+   {
+    "table": "students",
+    "rows": 216,
+    "kb": 33.2
+   },
+   {
+    "table": "lessons",
+    "rows": 144,
+    "kb": 23.6
+   },
+   {
+    "table": "curriculum",
+    "rows": 65,
+    "kb": 10.4
+   },
+   {
+    "table": "submissions",
+    "rows": 24,
+    "kb": 9.7
+   },
+   {
+    "table": "testQuestions",
+    "rows": 50,
+    "kb": 9
+   },
+   {
+    "table": "teachers",
+    "rows": 40,
+    "kb": 7.2
+   },
+   {
+    "table": "testKeys",
+    "rows": 50,
+    "kb": 3.8
+   },
+   {
+    "table": "groups",
+    "rows": 25,
+    "kb": 3.3
+   },
+   {
+    "table": "rooms",
+    "rows": 30,
+    "kb": 2.9
+   },
+   {
+    "table": "teacherSubjects",
+    "rows": 40,
+    "kb": 1.9
+   },
+   {
+    "table": "tests",
+    "rows": 5,
+    "kb": 1.4
+   },
+   {
+    "table": "institution",
+    "rows": 1,
+    "kb": 1.1
+   },
+   {
+    "table": "subjects",
+    "rows": 12,
+    "kb": 0.6
+   },
+   {
+    "table": "assignments",
+    "rows": 2,
+    "kb": 0.6
+   },
+   {
+    "table": "modules",
+    "rows": 2,
+    "kb": 0.5
+   },
+   {
+    "table": "inbox",
+    "rows": 1,
+    "kb": 0.4
+   },
+   {
+    "table": "specialties",
+    "rows": 1,
+    "kb": 0.1
+   },
+   {
+    "table": "audit",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "materials",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "departments",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "deanRequests",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "moduleVideos",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "notifications",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "studentFunding",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "studentPrivate",
+    "rows": 0,
+    "kb": 0
+   },
+   {
+    "table": "teacherPrivate",
+    "rows": 0,
+    "kb": 0
+   }
+  ]
+ }
+}

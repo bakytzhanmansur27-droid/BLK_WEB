@@ -1,0 +1,1482 @@
+{
+ "label": "before",
+ "date": "2026-11-01T09:39:38.171Z",
+ "runs": 3,
+ "pages": {
+  "/": [
+   {
+    "lcp": 1624,
+    "cls": 0,
+    "inp": 32,
+    "supabase": []
+   },
+   {
+    "lcp": 1200,
+    "cls": 0,
+    "inp": 32,
+    "supabase": []
+   },
+   {
+    "lcp": 1220,
+    "cls": 0,
+    "inp": 32,
+    "supabase": []
+   }
+  ],
+  "/login": [
+   {
+    "lcp": 800,
+    "cls": 0,
+    "inp": 24,
+    "supabase": []
+   },
+   {
+    "lcp": 796,
+    "cls": 0,
+    "inp": 24,
+    "supabase": []
+   },
+   {
+    "lcp": 796,
+    "cls": 0,
+    "inp": 24,
+    "supabase": []
+   }
+  ],
+  "/student": [
+   {
+    "lcp": 1208,
+    "cls": 0.001,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 575,
+      "ms": 291,
+      "bytes": 811
+     },
+     {
+      "name": "GET profiles",
+      "start": 576,
+      "ms": 303,
+      "bytes": 1059
+     },
+     {
+      "name": "GET students",
+      "start": 576,
+      "ms": 344,
+      "bytes": 893
+     },
+     {
+      "name": "GET teachers",
+      "start": 576,
+      "ms": 424,
+      "bytes": 873
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 576,
+      "ms": 439,
+      "bytes": 3481
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 580,
+      "ms": 327,
+      "bytes": 961
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 585,
+      "ms": 345,
+      "bytes": 965
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 1162,
+      "ms": 303,
+      "bytes": 812
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 1162,
+      "ms": 387,
+      "bytes": 815
+     }
+    ]
+   },
+   {
+    "lcp": 1204,
+    "cls": 0.001,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 548,
+      "ms": 358,
+      "bytes": 813
+     },
+     {
+      "name": "GET profiles",
+      "start": 548,
+      "ms": 410,
+      "bytes": 1059
+     },
+     {
+      "name": "GET teachers",
+      "start": 548,
+      "ms": 417,
+      "bytes": 877
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 548,
+      "ms": 465,
+      "bytes": 3479
+     },
+     {
+      "name": "GET students",
+      "start": 549,
+      "ms": 311,
+      "bytes": 893
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 555,
+      "ms": 428,
+      "bytes": 963
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 560,
+      "ms": 438,
+      "bytes": 962
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 1159,
+      "ms": 423,
+      "bytes": 813
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 1159,
+      "ms": 439,
+      "bytes": 815
+     }
+    ]
+   },
+   {
+    "lcp": 1192,
+    "cls": 0.001,
+    "inp": 80,
+    "supabase": [
+     {
+      "name": "GET profiles",
+      "start": 556,
+      "ms": 282,
+      "bytes": 1058
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 556,
+      "ms": 352,
+      "bytes": 812
+     },
+     {
+      "name": "GET teachers",
+      "start": 556,
+      "ms": 359,
+      "bytes": 875
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 556,
+      "ms": 407,
+      "bytes": 3476
+     },
+     {
+      "name": "GET students",
+      "start": 557,
+      "ms": 438,
+      "bytes": 893
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 560,
+      "ms": 341,
+      "bytes": 960
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 569,
+      "ms": 363,
+      "bytes": 961
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 1145,
+      "ms": 344,
+      "bytes": 813
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 1145,
+      "ms": 465,
+      "bytes": 816
+     }
+    ]
+   }
+  ],
+  "/m/student": [
+   {
+    "lcp": 2636,
+    "cls": 0,
+    "inp": 72,
+    "supabase": [
+     {
+      "name": "GET profiles",
+      "start": 0,
+      "ms": 332,
+      "bytes": 943
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 0,
+      "ms": 351,
+      "bytes": 818
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 0,
+      "ms": 469,
+      "bytes": 812
+     },
+     {
+      "name": "GET profiles",
+      "start": 1375,
+      "ms": 277,
+      "bytes": 1060
+     },
+     {
+      "name": "GET teachers",
+      "start": 1375,
+      "ms": 309,
+      "bytes": 877
+     },
+     {
+      "name": "GET students",
+      "start": 1375,
+      "ms": 388,
+      "bytes": 891
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 1375,
+      "ms": 1036,
+      "bytes": 3477
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 1375,
+      "ms": 1091,
+      "bytes": 813
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 1379,
+      "ms": 321,
+      "bytes": 963
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 1386,
+      "ms": 328,
+      "bytes": 961
+     },
+     {
+      "name": "GET profiles",
+      "start": 2604,
+      "ms": 283,
+      "bytes": 942
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 2604,
+      "ms": 376,
+      "bytes": 811
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 2604,
+      "ms": 390,
+      "bytes": 814
+     },
+     {
+      "name": "POST rpc/update_my_profile",
+      "start": 3649,
+      "ms": 469,
+      "bytes": 1011
+     }
+    ]
+   },
+   {
+    "lcp": 2796,
+    "cls": 0,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "GET profiles",
+      "start": 0,
+      "ms": 324,
+      "bytes": 1118
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 0,
+      "ms": 355,
+      "bytes": 816
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 0,
+      "ms": 382,
+      "bytes": 813
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 766,
+      "ms": 382,
+      "bytes": 814
+     },
+     {
+      "name": "GET profiles",
+      "start": 767,
+      "ms": 302,
+      "bytes": 1059
+     },
+     {
+      "name": "GET students",
+      "start": 767,
+      "ms": 359,
+      "bytes": 894
+     },
+     {
+      "name": "GET teachers",
+      "start": 767,
+      "ms": 382,
+      "bytes": 877
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 767,
+      "ms": 1876,
+      "bytes": 3477
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 771,
+      "ms": 345,
+      "bytes": 964
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 777,
+      "ms": 434,
+      "bytes": 961
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 2762,
+      "ms": 356,
+      "bytes": 812
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 2762,
+      "ms": 384,
+      "bytes": 817
+     },
+     {
+      "name": "GET profiles",
+      "start": 2763,
+      "ms": 319,
+      "bytes": 1117
+     }
+    ]
+   },
+   {
+    "lcp": 1424,
+    "cls": 0,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "GET teachers",
+      "start": 782,
+      "ms": 291,
+      "bytes": 877
+     },
+     {
+      "name": "GET profiles",
+      "start": 782,
+      "ms": 298,
+      "bytes": 1060
+     },
+     {
+      "name": "GET students",
+      "start": 782,
+      "ms": 331,
+      "bytes": 895
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 782,
+      "ms": 443,
+      "bytes": 812
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 782,
+      "ms": 494,
+      "bytes": 3481
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 788,
+      "ms": 420,
+      "bytes": 962
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 792,
+      "ms": 320,
+      "bytes": 961
+     },
+     {
+      "name": "POST rpc/test_attempt",
+      "start": 1393,
+      "ms": 327,
+      "bytes": 815
+     },
+     {
+      "name": "GET profiles",
+      "start": 1393,
+      "ms": 348,
+      "bytes": 1118
+     },
+     {
+      "name": "POST rpc/notify_deadlines",
+      "start": 1393,
+      "ms": 376,
+      "bytes": 813
+     }
+    ]
+   }
+  ],
+  "/teacher": [
+   {
+    "lcp": 1208,
+    "cls": 0,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 557,
+      "ms": 317,
+      "bytes": 813
+     },
+     {
+      "name": "GET profiles",
+      "start": 558,
+      "ms": 317,
+      "bytes": 1067
+     },
+     {
+      "name": "GET students",
+      "start": 558,
+      "ms": 392,
+      "bytes": 875
+     },
+     {
+      "name": "GET teachers",
+      "start": 558,
+      "ms": 396,
+      "bytes": 890
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 558,
+      "ms": 427,
+      "bytes": 3624
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 560,
+      "ms": 641,
+      "bytes": 961
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 566,
+      "ms": 379,
+      "bytes": 962
+     },
+     {
+      "name": "GET teachers",
+      "start": 1168,
+      "ms": 296,
+      "bytes": 903
+     }
+    ]
+   },
+   {
+    "lcp": 1272,
+    "cls": 0,
+    "inp": 72,
+    "supabase": [
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 563,
+      "ms": 300,
+      "bytes": 811
+     },
+     {
+      "name": "GET profiles",
+      "start": 563,
+      "ms": 300,
+      "bytes": 1070
+     },
+     {
+      "name": "GET teachers",
+      "start": 563,
+      "ms": 314,
+      "bytes": 893
+     },
+     {
+      "name": "GET students",
+      "start": 563,
+      "ms": 314,
+      "bytes": 875
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 563,
+      "ms": 485,
+      "bytes": 3623
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 566,
+      "ms": 342,
+      "bytes": 960
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 571,
+      "ms": 320,
+      "bytes": 962
+     },
+     {
+      "name": "GET teachers",
+      "start": 1235,
+      "ms": 305,
+      "bytes": 904
+     }
+    ]
+   },
+   {
+    "lcp": 1636,
+    "cls": 0,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 588,
+      "ms": 293,
+      "bytes": 811
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 588,
+      "ms": 829,
+      "bytes": 3626
+     },
+     {
+      "name": "GET teachers",
+      "start": 589,
+      "ms": 303,
+      "bytes": 893
+     },
+     {
+      "name": "GET profiles",
+      "start": 589,
+      "ms": 373,
+      "bytes": 1068
+     },
+     {
+      "name": "GET students",
+      "start": 589,
+      "ms": 389,
+      "bytes": 875
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 591,
+      "ms": 422,
+      "bytes": 960
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 594,
+      "ms": 353,
+      "bytes": 960
+     },
+     {
+      "name": "GET teachers",
+      "start": 1597,
+      "ms": 367,
+      "bytes": 905
+     }
+    ]
+   }
+  ],
+  "/m/teacher": [
+   {
+    "lcp": 1240,
+    "cls": 0,
+    "inp": 80,
+    "supabase": [
+     {
+      "name": "GET students",
+      "start": 696,
+      "ms": 281,
+      "bytes": 878
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 696,
+      "ms": 295,
+      "bytes": 813
+     },
+     {
+      "name": "GET profiles",
+      "start": 696,
+      "ms": 385,
+      "bytes": 1068
+     },
+     {
+      "name": "GET teachers",
+      "start": 696,
+      "ms": 386,
+      "bytes": 892
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 696,
+      "ms": 390,
+      "bytes": 3623
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 699,
+      "ms": 342,
+      "bytes": 963
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 707,
+      "ms": 533,
+      "bytes": 961
+     },
+     {
+      "name": "GET profiles",
+      "start": 1199,
+      "ms": 375,
+      "bytes": 944
+     },
+     {
+      "name": "GET teachers",
+      "start": 1199,
+      "ms": 382,
+      "bytes": 906
+     }
+    ]
+   },
+   {
+    "lcp": 1304,
+    "cls": 0,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "GET students",
+      "start": 711,
+      "ms": 302,
+      "bytes": 877
+     },
+     {
+      "name": "GET profiles",
+      "start": 711,
+      "ms": 420,
+      "bytes": 1069
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 711,
+      "ms": 432,
+      "bytes": 810
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 711,
+      "ms": 452,
+      "bytes": 3620
+     },
+     {
+      "name": "GET teachers",
+      "start": 711,
+      "ms": 484,
+      "bytes": 892
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 718,
+      "ms": 331,
+      "bytes": 962
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 722,
+      "ms": 444,
+      "bytes": 961
+     },
+     {
+      "name": "GET profiles",
+      "start": 1270,
+      "ms": 318,
+      "bytes": 945
+     },
+     {
+      "name": "GET teachers",
+      "start": 1270,
+      "ms": 378,
+      "bytes": 904
+     }
+    ]
+   },
+   {
+    "lcp": 1500,
+    "cls": 0,
+    "inp": 64,
+    "supabase": [
+     {
+      "name": "GET students",
+      "start": 591,
+      "ms": 303,
+      "bytes": 875
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 591,
+      "ms": 344,
+      "bytes": 809
+     },
+     {
+      "name": "GET profiles",
+      "start": 591,
+      "ms": 384,
+      "bytes": 1067
+     },
+     {
+      "name": "GET teachers",
+      "start": 591,
+      "ms": 391,
+      "bytes": 890
+     },
+     {
+      "name": "POST rpc/cabinet_snapshot",
+      "start": 591,
+      "ms": 794,
+      "bytes": 3624
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 596,
+      "ms": 353,
+      "bytes": 961
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 599,
+      "ms": 475,
+      "bytes": 959
+     },
+     {
+      "name": "GET teachers",
+      "start": 1464,
+      "ms": 326,
+      "bytes": 904
+     },
+     {
+      "name": "GET profiles",
+      "start": 1464,
+      "ms": 375,
+      "bytes": 943
+     }
+    ]
+   }
+  ],
+  "/admin": [
+   {
+    "lcp": 2252,
+    "cls": 0.005,
+    "inp": 0,
+    "supabase": [
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 428,
+      "ms": 295,
+      "bytes": 812
+     },
+     {
+      "name": "GET profiles",
+      "start": 428,
+      "ms": 313,
+      "bytes": 1022
+     },
+     {
+      "name": "GET teachers",
+      "start": 428,
+      "ms": 392,
+      "bytes": 876
+     },
+     {
+      "name": "GET students",
+      "start": 428,
+      "ms": 454,
+      "bytes": 877
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 443,
+      "ms": 406,
+      "bytes": 963
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 455,
+      "ms": 314,
+      "bytes": 964
+     },
+     {
+      "name": "GET institution_settings",
+      "start": 918,
+      "ms": 322,
+      "bytes": 1644
+     },
+     {
+      "name": "GET rooms",
+      "start": 918,
+      "ms": 337,
+      "bytes": 1062
+     },
+     {
+      "name": "GET subjects",
+      "start": 918,
+      "ms": 415,
+      "bytes": 1030
+     },
+     {
+      "name": "GET curriculum",
+      "start": 918,
+      "ms": 425,
+      "bytes": 1141
+     },
+     {
+      "name": "GET students",
+      "start": 918,
+      "ms": 685,
+      "bytes": 1198
+     },
+     {
+      "name": "GET groups",
+      "start": 918,
+      "ms": 1095,
+      "bytes": 1102
+     },
+     {
+      "name": "GET departments",
+      "start": 919,
+      "ms": 389,
+      "bytes": 1037
+     },
+     {
+      "name": "GET lessons",
+      "start": 919,
+      "ms": 401,
+      "bytes": 1167
+     },
+     {
+      "name": "GET student_private",
+      "start": 919,
+      "ms": 423,
+      "bytes": 905
+     },
+     {
+      "name": "GET student_funding",
+      "start": 919,
+      "ms": 434,
+      "bytes": 966
+     },
+     {
+      "name": "GET teacher_private",
+      "start": 919,
+      "ms": 441,
+      "bytes": 907
+     },
+     {
+      "name": "GET notifications",
+      "start": 919,
+      "ms": 480,
+      "bytes": 949
+     },
+     {
+      "name": "GET inbox",
+      "start": 919,
+      "ms": 598,
+      "bytes": 926
+     },
+     {
+      "name": "GET materials",
+      "start": 919,
+      "ms": 615,
+      "bytes": 989
+     },
+     {
+      "name": "GET tests",
+      "start": 919,
+      "ms": 616,
+      "bytes": 1228
+     },
+     {
+      "name": "GET specialties",
+      "start": 919,
+      "ms": 622,
+      "bytes": 1136
+     },
+     {
+      "name": "GET module_videos",
+      "start": 919,
+      "ms": 656,
+      "bytes": 945
+     },
+     {
+      "name": "GET dean_requests",
+      "start": 919,
+      "ms": 673,
+      "bytes": 954
+     },
+     {
+      "name": "GET teachers",
+      "start": 919,
+      "ms": 674,
+      "bytes": 1195
+     },
+     {
+      "name": "GET test_results",
+      "start": 919,
+      "ms": 715,
+      "bytes": 969
+     },
+     {
+      "name": "GET grades",
+      "start": 919,
+      "ms": 715,
+      "bytes": 1170
+     },
+     {
+      "name": "GET test_question_keys",
+      "start": 919,
+      "ms": 802,
+      "bytes": 1036
+     },
+     {
+      "name": "GET modules",
+      "start": 919,
+      "ms": 962,
+      "bytes": 1230
+     },
+     {
+      "name": "GET audit_log",
+      "start": 919,
+      "ms": 997,
+      "bytes": 4814
+     },
+     {
+      "name": "GET teacher_subjects",
+      "start": 919,
+      "ms": 1060,
+      "bytes": 981
+     },
+     {
+      "name": "GET assignments",
+      "start": 919,
+      "ms": 1080,
+      "bytes": 1354
+     },
+     {
+      "name": "GET attendance",
+      "start": 919,
+      "ms": 1088,
+      "bytes": 1274
+     },
+     {
+      "name": "GET submissions",
+      "start": 919,
+      "ms": 1101,
+      "bytes": 1248
+     },
+     {
+      "name": "GET test_questions",
+      "start": 919,
+      "ms": 1143,
+      "bytes": 1350
+     }
+    ]
+   },
+   {
+    "lcp": 1800,
+    "cls": 0.005,
+    "inp": 0,
+    "supabase": [
+     {
+      "name": "GET students",
+      "start": 478,
+      "ms": 288,
+      "bytes": 876
+     },
+     {
+      "name": "GET profiles",
+      "start": 478,
+      "ms": 369,
+      "bytes": 1024
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 478,
+      "ms": 382,
+      "bytes": 814
+     },
+     {
+      "name": "GET teachers",
+      "start": 478,
+      "ms": 405,
+      "bytes": 879
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 489,
+      "ms": 380,
+      "bytes": 964
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 494,
+      "ms": 481,
+      "bytes": 964
+     },
+     {
+      "name": "GET groups",
+      "start": 945,
+      "ms": 291,
+      "bytes": 1103
+     },
+     {
+      "name": "GET rooms",
+      "start": 945,
+      "ms": 314,
+      "bytes": 1059
+     },
+     {
+      "name": "GET institution_settings",
+      "start": 945,
+      "ms": 319,
+      "bytes": 1643
+     },
+     {
+      "name": "GET curriculum",
+      "start": 945,
+      "ms": 361,
+      "bytes": 1138
+     },
+     {
+      "name": "GET subjects",
+      "start": 945,
+      "ms": 382,
+      "bytes": 1027
+     },
+     {
+      "name": "GET students",
+      "start": 946,
+      "ms": 313,
+      "bytes": 1199
+     },
+     {
+      "name": "GET teachers",
+      "start": 946,
+      "ms": 328,
+      "bytes": 1195
+     },
+     {
+      "name": "GET teacher_private",
+      "start": 946,
+      "ms": 341,
+      "bytes": 906
+     },
+     {
+      "name": "GET student_private",
+      "start": 946,
+      "ms": 346,
+      "bytes": 907
+     },
+     {
+      "name": "GET departments",
+      "start": 946,
+      "ms": 354,
+      "bytes": 1037
+     },
+     {
+      "name": "GET teacher_subjects",
+      "start": 946,
+      "ms": 449,
+      "bytes": 982
+     },
+     {
+      "name": "GET student_funding",
+      "start": 946,
+      "ms": 457,
+      "bytes": 965
+     },
+     {
+      "name": "GET specialties",
+      "start": 946,
+      "ms": 478,
+      "bytes": 1135
+     },
+     {
+      "name": "GET grades",
+      "start": 947,
+      "ms": 362,
+      "bytes": 1171
+     },
+     {
+      "name": "GET lessons",
+      "start": 947,
+      "ms": 485,
+      "bytes": 1168
+     },
+     {
+      "name": "GET attendance",
+      "start": 947,
+      "ms": 513,
+      "bytes": 1271
+     },
+     {
+      "name": "GET inbox",
+      "start": 947,
+      "ms": 548,
+      "bytes": 927
+     },
+     {
+      "name": "GET notifications",
+      "start": 947,
+      "ms": 604,
+      "bytes": 951
+     },
+     {
+      "name": "GET module_videos",
+      "start": 948,
+      "ms": 490,
+      "bytes": 944
+     },
+     {
+      "name": "GET test_results",
+      "start": 948,
+      "ms": 498,
+      "bytes": 968
+     },
+     {
+      "name": "GET modules",
+      "start": 948,
+      "ms": 505,
+      "bytes": 1235
+     },
+     {
+      "name": "GET materials",
+      "start": 948,
+      "ms": 518,
+      "bytes": 990
+     },
+     {
+      "name": "GET assignments",
+      "start": 948,
+      "ms": 538,
+      "bytes": 1357
+     },
+     {
+      "name": "GET dean_requests",
+      "start": 948,
+      "ms": 539,
+      "bytes": 955
+     },
+     {
+      "name": "GET test_question_keys",
+      "start": 948,
+      "ms": 556,
+      "bytes": 1037
+     },
+     {
+      "name": "GET tests",
+      "start": 948,
+      "ms": 569,
+      "bytes": 1228
+     },
+     {
+      "name": "GET test_questions",
+      "start": 948,
+      "ms": 586,
+      "bytes": 1352
+     },
+     {
+      "name": "GET submissions",
+      "start": 948,
+      "ms": 587,
+      "bytes": 1252
+     },
+     {
+      "name": "GET audit_log",
+      "start": 948,
+      "ms": 616,
+      "bytes": 4814
+     }
+    ]
+   },
+   {
+    "lcp": 1776,
+    "cls": 0.005,
+    "inp": 0,
+    "supabase": [
+     {
+      "name": "GET teachers",
+      "start": 420,
+      "ms": 380,
+      "bytes": 875
+     },
+     {
+      "name": "GET profiles",
+      "start": 420,
+      "ms": 397,
+      "bytes": 1024
+     },
+     {
+      "name": "POST rpc/close_expired_attendance_sessions",
+      "start": 420,
+      "ms": 427,
+      "bytes": 811
+     },
+     {
+      "name": "GET students",
+      "start": 420,
+      "ms": 451,
+      "bytes": 872
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 434,
+      "ms": 403,
+      "bytes": 963
+     },
+     {
+      "name": "POST rpc/app_status",
+      "start": 446,
+      "ms": 469,
+      "bytes": 964
+     },
+     {
+      "name": "GET subjects",
+      "start": 911,
+      "ms": 328,
+      "bytes": 1029
+     },
+     {
+      "name": "GET groups",
+      "start": 911,
+      "ms": 348,
+      "bytes": 1102
+     },
+     {
+      "name": "GET rooms",
+      "start": 911,
+      "ms": 385,
+      "bytes": 1056
+     },
+     {
+      "name": "GET curriculum",
+      "start": 911,
+      "ms": 542,
+      "bytes": 1138
+     },
+     {
+      "name": "GET institution_settings",
+      "start": 911,
+      "ms": 645,
+      "bytes": 1643
+     },
+     {
+      "name": "GET teacher_private",
+      "start": 912,
+      "ms": 352,
+      "bytes": 909
+     },
+     {
+      "name": "GET students",
+      "start": 912,
+      "ms": 369,
+      "bytes": 1196
+     },
+     {
+      "name": "GET student_private",
+      "start": 912,
+      "ms": 370,
+      "bytes": 909
+     },
+     {
+      "name": "GET notifications",
+      "start": 912,
+      "ms": 384,
+      "bytes": 953
+     },
+     {
+      "name": "GET teachers",
+      "start": 912,
+      "ms": 399,
+      "bytes": 1196
+     },
+     {
+      "name": "GET lessons",
+      "start": 912,
+      "ms": 399,
+      "bytes": 1167
+     },
+     {
+      "name": "GET module_videos",
+      "start": 912,
+      "ms": 429,
+      "bytes": 943
+     },
+     {
+      "name": "GET teacher_subjects",
+      "start": 912,
+      "ms": 433,
+      "bytes": 984
+     },
+     {
+      "name": "GET departments",
+      "start": 912,
+      "ms": 450,
+      "bytes": 1039
+     },
+     {
+      "name": "GET test_questions",
+      "start": 912,
+      "ms": 463,
+      "bytes": 1353
+     },
+     {
+      "name": "GET attendance",
+      "start": 912,
+      "ms": 477,
+      "bytes": 1273
+     },
+     {
+      "name": "GET specialties",
+      "start": 912,
+      "ms": 489,
+      "bytes": 1135
+     },
+     {
+      "name": "GET inbox",
+      "start": 912,
+      "ms": 493,
+      "bytes": 924
+     },
+     {
+      "name": "GET materials",
+      "start": 912,
+      "ms": 498,
+      "bytes": 986
+     },
+     {
+      "name": "GET test_results",
+      "start": 912,
+      "ms": 550,
+      "bytes": 967
+     },
+     {
+      "name": "GET tests",
+      "start": 912,
+      "ms": 569,
+      "bytes": 1227
+     },
+     {
+      "name": "GET grades",
+      "start": 912,
+      "ms": 586,
+      "bytes": 1170
+     },
+     {
+      "name": "GET student_funding",
+      "start": 912,
+      "ms": 586,
+      "bytes": 963
+     },
+     {
+      "name": "GET modules",
+      "start": 912,
+      "ms": 602,
+      "bytes": 1233
+     },
+     {
+      "name": "GET assignments",
+      "start": 912,
+      "ms": 630,
+      "bytes": 1352
+     },
+     {
+      "name": "GET submissions",
+      "start": 912,
+      "ms": 630,
+      "bytes": 1250
+     },
+     {
+      "name": "GET test_question_keys",
+      "start": 912,
+      "ms": 661,
+      "bytes": 1036
+     },
+     {
+      "name": "GET audit_log",
+      "start": 912,
+      "ms": 682,
+      "bytes": 4814
+     },
+     {
+      "name": "GET dean_requests",
+      "start": 913,
+      "ms": 539,
+      "bytes": 953
+     }
+    ]
+   }
+  ]
+ }
+}

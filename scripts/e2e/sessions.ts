@@ -1,6 +1,7 @@
 /**
- * Куки сессий E2E-студента и E2E-преподавателя (вход через форму, как в
- * сценариях) → scripts/e2e/.state/sessions.json — для Lighthouse по staging
+ * Куки сессий E2E-студента, E2E-преподавателя и E2E-админа (вход через
+ * форму, как в сценариях; админ — с 2FA) → scripts/e2e/.state/sessions.json
+ * — для Lighthouse по staging
  * (npm run perf:lighthouse -- --target staging). Нужен запущенный сервер E2E:
  *
  *   npx tsx scripts/e2e/server.ts   (в другом окне)
@@ -20,7 +21,7 @@ const PHONE_UA =
 async function main() {
   const browser = await chromium.launch();
   const out: Record<string, { cookie: string }> = {};
-  for (const role of ["student", "teacher"] as const) {
+  for (const role of ["student", "teacher", "admin"] as const) {
     const context = await browser.newContext({
       baseURL: E2E_BASE,
       userAgent: PHONE_UA,
