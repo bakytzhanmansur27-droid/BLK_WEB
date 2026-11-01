@@ -1,0 +1,3193 @@
+{
+ "student · веб": {
+  "good": [
+   {
+    "total": 2988,
+    "parts": [
+     2988
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 34,
+      "ms": 1306,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1341,
+      "ms": 358,
+      "bytes": 1019,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1707,
+      "ms": 327,
+      "bytes": 814,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1708,
+      "ms": 325,
+      "bytes": 960,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1708,
+      "ms": 328,
+      "bytes": 1059,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1708,
+      "ms": 335,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1708,
+      "ms": 338,
+      "bytes": 895,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1708,
+      "ms": 394,
+      "bytes": 4936,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 2034,
+      "ms": 591,
+      "bytes": 183,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 2625,
+      "ms": 7,
+      "bytes": 1930,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 2910,
+      "ms": 9,
+      "bytes": 2527,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 2981,
+      "ms": 313,
+      "bytes": 809,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 2981,
+      "ms": 397,
+      "bytes": 1050,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4936,
+    "supabase": 9
+   },
+   {
+    "total": 2955,
+    "parts": [
+     2955
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 16,
+      "ms": 1313,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1329,
+      "ms": 364,
+      "bytes": 999,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1700,
+      "ms": 301,
+      "bytes": 811,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1700,
+      "ms": 304,
+      "bytes": 1058,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1700,
+      "ms": 324,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1700,
+      "ms": 326,
+      "bytes": 893,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1700,
+      "ms": 328,
+      "bytes": 874,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1700,
+      "ms": 362,
+      "bytes": 4939,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 2034,
+      "ms": 8,
+      "bytes": 1931,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 2874,
+      "ms": 11,
+      "bytes": 2526,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 2946,
+      "ms": 306,
+      "bytes": 808,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 2946,
+      "ms": 388,
+      "bytes": 1047,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4939,
+    "supabase": 9
+   },
+   {
+    "total": 3949,
+    "parts": [
+     3949
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 25,
+      "ms": 1719,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1746,
+      "ms": 717,
+      "bytes": 1022,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 2468,
+      "ms": 415,
+      "bytes": 813,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2469,
+      "ms": 338,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2469,
+      "ms": 338,
+      "bytes": 1060,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2469,
+      "ms": 404,
+      "bytes": 4937,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 2469,
+      "ms": 405,
+      "bytes": 890,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2469,
+      "ms": 592,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 2809,
+      "ms": 962,
+      "bytes": 183,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 3771,
+      "ms": 7,
+      "bytes": 1930,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 3875,
+      "ms": 10,
+      "bytes": 2528,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 3944,
+      "ms": 302,
+      "bytes": 1047,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 3945,
+      "ms": 326,
+      "bytes": 813,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4937,
+    "supabase": 9
+   }
+  ],
+  "slow": [
+   {
+    "total": 3926,
+    "parts": [
+     3926
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 148,
+      "ms": 1142,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1298,
+      "ms": 349,
+      "bytes": 1022,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1680,
+      "ms": 397,
+      "bytes": 810,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1681,
+      "ms": 313,
+      "bytes": 893,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1681,
+      "ms": 329,
+      "bytes": 1056,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1681,
+      "ms": 347,
+      "bytes": 879,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1681,
+      "ms": 429,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1681,
+      "ms": 513,
+      "bytes": 4937,
+      "status": 200
+     },
+     {
+      "name": "GET /student (RSC)",
+      "start": 3046,
+      "ms": 193,
+      "bytes": 2528,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 3897,
+      "ms": 349,
+      "bytes": 1052,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 3897,
+      "ms": 395,
+      "bytes": 809,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4937,
+    "supabase": 9
+   }
+  ]
+ },
+ "student · телефон": {
+  "good": [
+   {
+    "total": 2841,
+    "parts": [
+     2841
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 29,
+      "ms": 1072,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1102,
+      "ms": 365,
+      "bytes": 1000,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1473,
+      "ms": 307,
+      "bytes": 964,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1473,
+      "ms": 312,
+      "bytes": 876,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1473,
+      "ms": 313,
+      "bytes": 1058,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1473,
+      "ms": 391,
+      "bytes": 812,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1473,
+      "ms": 402,
+      "bytes": 894,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1473,
+      "ms": 469,
+      "bytes": 4939,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 1782,
+      "ms": 580,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 2361,
+      "ms": 7,
+      "bytes": 1948,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 2838,
+      "ms": 306,
+      "bytes": 808,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 2838,
+      "ms": 320,
+      "bytes": 1049,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2838,
+      "ms": 327,
+      "bytes": 941,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4939,
+    "supabase": 10
+   },
+   {
+    "total": 3009,
+    "parts": [
+     3009
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 31,
+      "ms": 1143,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1175,
+      "ms": 358,
+      "bytes": 1021,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1539,
+      "ms": 498,
+      "bytes": 812,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1539,
+      "ms": 498,
+      "bytes": 895,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1539,
+      "ms": 560,
+      "bytes": 965,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1539,
+      "ms": 561,
+      "bytes": 1060,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1539,
+      "ms": 561,
+      "bytes": 880,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1539,
+      "ms": 577,
+      "bytes": 4941,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 2102,
+      "ms": 7,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 2924,
+      "ms": 10,
+      "bytes": 2657,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 3006,
+      "ms": 302,
+      "bytes": 941,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 3006,
+      "ms": 319,
+      "bytes": 1053,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 3006,
+      "ms": 327,
+      "bytes": 811,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4941,
+    "supabase": 10
+   },
+   {
+    "total": 3152,
+    "parts": [
+     3152
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 28,
+      "ms": 1440,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1469,
+      "ms": 341,
+      "bytes": 1021,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1816,
+      "ms": 320,
+      "bytes": 878,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1816,
+      "ms": 323,
+      "bytes": 1060,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1816,
+      "ms": 346,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1816,
+      "ms": 388,
+      "bytes": 812,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1816,
+      "ms": 392,
+      "bytes": 892,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1816,
+      "ms": 438,
+      "bytes": 4938,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 2163,
+      "ms": 570,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 2733,
+      "ms": 9,
+      "bytes": 1948,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 3069,
+      "ms": 9,
+      "bytes": 2658,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 3150,
+      "ms": 306,
+      "bytes": 1048,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 3150,
+      "ms": 313,
+      "bytes": 941,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 3150,
+      "ms": 314,
+      "bytes": 811,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4938,
+    "supabase": 10
+   }
+  ],
+  "slow": [
+   {
+    "total": 4580,
+    "parts": [
+     4580
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 116,
+      "ms": 1743,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1866,
+      "ms": 370,
+      "bytes": 1001,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2269,
+      "ms": 318,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2269,
+      "ms": 334,
+      "bytes": 1058,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 2269,
+      "ms": 335,
+      "bytes": 892,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2269,
+      "ms": 341,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 2269,
+      "ms": 355,
+      "bytes": 812,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2269,
+      "ms": 512,
+      "bytes": 4938,
+      "status": 200
+     },
+     {
+      "name": "GET /m/student (RSC)",
+      "start": 3633,
+      "ms": 197,
+      "bytes": 2657,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/test_review",
+      "start": 4567,
+      "ms": 331,
+      "bytes": 1047,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/notify_deadlines",
+      "start": 4567,
+      "ms": 371,
+      "bytes": 813,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 4567,
+      "ms": 400,
+      "bytes": 943,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4938,
+    "supabase": 10
+   }
+  ]
+ },
+ "teacher · веб": {
+  "good": [
+   {
+    "total": 2968,
+    "parts": [
+     2968
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 21,
+      "ms": 1117,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1139,
+      "ms": 367,
+      "bytes": 999,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1513,
+      "ms": 306,
+      "bytes": 811,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1514,
+      "ms": 312,
+      "bytes": 876,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1514,
+      "ms": 316,
+      "bytes": 891,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1514,
+      "ms": 319,
+      "bytes": 959,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1514,
+      "ms": 323,
+      "bytes": 1067,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1514,
+      "ms": 449,
+      "bytes": 1979,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1514,
+      "ms": 574,
+      "bytes": 4143,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 1836,
+      "ms": 664,
+      "bytes": 183,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 2901,
+      "ms": 9,
+      "bytes": 2550,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2966,
+      "ms": 324,
+      "bytes": 904,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4143,
+    "supabase": 9
+   },
+   {
+    "total": 2832,
+    "parts": [
+     2832
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 31,
+      "ms": 1166,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1198,
+      "ms": 361,
+      "bytes": 1000,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1565,
+      "ms": 385,
+      "bytes": 809,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1566,
+      "ms": 326,
+      "bytes": 1071,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1566,
+      "ms": 336,
+      "bytes": 965,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1566,
+      "ms": 336,
+      "bytes": 878,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1566,
+      "ms": 340,
+      "bytes": 1981,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1566,
+      "ms": 360,
+      "bytes": 4143,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1566,
+      "ms": 390,
+      "bytes": 893,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 1903,
+      "ms": 10,
+      "bytes": 183,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 2770,
+      "ms": 9,
+      "bytes": 2548,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2828,
+      "ms": 304,
+      "bytes": 905,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4143,
+    "supabase": 9
+   },
+   {
+    "total": 3642,
+    "parts": [
+     3642
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 29,
+      "ms": 1982,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 2012,
+      "ms": 362,
+      "bytes": 1021,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 2380,
+      "ms": 331,
+      "bytes": 813,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2381,
+      "ms": 322,
+      "bytes": 959,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2381,
+      "ms": 326,
+      "bytes": 894,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2381,
+      "ms": 327,
+      "bytes": 1069,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2381,
+      "ms": 333,
+      "bytes": 1979,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 2381,
+      "ms": 336,
+      "bytes": 875,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2381,
+      "ms": 391,
+      "bytes": 4142,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 2705,
+      "ms": 656,
+      "bytes": 183,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 3584,
+      "ms": 10,
+      "bytes": 2549,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 3638,
+      "ms": 307,
+      "bytes": 904,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4142,
+    "supabase": 9
+   }
+  ],
+  "slow": [
+   {
+    "total": 4028,
+    "parts": [
+     4028
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 157,
+      "ms": 1393,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1557,
+      "ms": 367,
+      "bytes": 996,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1959,
+      "ms": 315,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1959,
+      "ms": 332,
+      "bytes": 1070,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1959,
+      "ms": 333,
+      "bytes": 810,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1959,
+      "ms": 334,
+      "bytes": 876,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1959,
+      "ms": 343,
+      "bytes": 889,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1959,
+      "ms": 409,
+      "bytes": 4142,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1959,
+      "ms": 610,
+      "bytes": 1980,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 2284,
+      "ms": 185,
+      "bytes": 183,
+      "status": 200
+     },
+     {
+      "name": "GET /teacher (RSC)",
+      "start": 3216,
+      "ms": 189,
+      "bytes": 2547,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 4017,
+      "ms": 334,
+      "bytes": 905,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4142,
+    "supabase": 9
+   }
+  ]
+ },
+ "teacher · телефон": {
+  "good": [
+   {
+    "total": 3779,
+    "parts": [
+     3779
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 30,
+      "ms": 1747,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1777,
+      "ms": 430,
+      "bytes": 999,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2215,
+      "ms": 308,
+      "bytes": 963,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 2215,
+      "ms": 313,
+      "bytes": 875,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2215,
+      "ms": 317,
+      "bytes": 892,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2215,
+      "ms": 318,
+      "bytes": 1066,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 2215,
+      "ms": 329,
+      "bytes": 810,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2215,
+      "ms": 413,
+      "bytes": 1982,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2215,
+      "ms": 680,
+      "bytes": 4144,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 2525,
+      "ms": 933,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 3457,
+      "ms": 7,
+      "bytes": 1981,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 3710,
+      "ms": 8,
+      "bytes": 2685,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 3768,
+      "ms": 296,
+      "bytes": 904,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 3768,
+      "ms": 298,
+      "bytes": 944,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4144,
+    "supabase": 10
+   },
+   {
+    "total": 3732,
+    "parts": [
+     3732
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 15,
+      "ms": 1374,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1390,
+      "ms": 1004,
+      "bytes": 1022,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 2400,
+      "ms": 305,
+      "bytes": 875,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2400,
+      "ms": 305,
+      "bytes": 1069,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2400,
+      "ms": 307,
+      "bytes": 891,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2400,
+      "ms": 313,
+      "bytes": 960,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2400,
+      "ms": 396,
+      "bytes": 1983,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 2400,
+      "ms": 398,
+      "bytes": 810,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2400,
+      "ms": 454,
+      "bytes": 4144,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 2715,
+      "ms": 8,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 2722,
+      "ms": 7,
+      "bytes": 1982,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 3668,
+      "ms": 10,
+      "bytes": 2685,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 3725,
+      "ms": 311,
+      "bytes": 904,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 3726,
+      "ms": 320,
+      "bytes": 946,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4144,
+    "supabase": 10
+   },
+   {
+    "total": 4133,
+    "parts": [
+     4133
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 24,
+      "ms": 1793,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1818,
+      "ms": 669,
+      "bytes": 1021,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2494,
+      "ms": 330,
+      "bytes": 964,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 2494,
+      "ms": 332,
+      "bytes": 811,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 2494,
+      "ms": 337,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 2494,
+      "ms": 354,
+      "bytes": 893,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2494,
+      "ms": 398,
+      "bytes": 1979,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 2494,
+      "ms": 400,
+      "bytes": 1067,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 2494,
+      "ms": 458,
+      "bytes": 4142,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 2825,
+      "ms": 1040,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 3865,
+      "ms": 6,
+      "bytes": 1980,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 4129,
+      "ms": 309,
+      "bytes": 904,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 4129,
+      "ms": 315,
+      "bytes": 946,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4142,
+    "supabase": 10
+   }
+  ],
+  "slow": [
+   {
+    "total": 4135,
+    "parts": [
+     4135
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 157,
+      "ms": 1372,
+      "bytes": 882,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1535,
+      "ms": 344,
+      "bytes": 1001,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 1915,
+      "ms": 342,
+      "bytes": 812,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 1916,
+      "ms": 328,
+      "bytes": 875,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 1916,
+      "ms": 329,
+      "bytes": 1068,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 1916,
+      "ms": 331,
+      "bytes": 894,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1916,
+      "ms": 351,
+      "bytes": 963,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1916,
+      "ms": 498,
+      "bytes": 1979,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/cabinet_snapshot",
+      "start": 1916,
+      "ms": 561,
+      "bytes": 4146,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 2276,
+      "ms": 174,
+      "bytes": 186,
+      "status": 200
+     },
+     {
+      "name": "GET /m/teacher (RSC)",
+      "start": 3327,
+      "ms": 196,
+      "bytes": 2687,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 4124,
+      "ms": 320,
+      "bytes": 902,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 4124,
+      "ms": 405,
+      "bytes": 943,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 4146,
+    "supabase": 10
+   }
+  ]
+ },
+ "admin · веб": {
+  "good": [
+   {
+    "total": 9104,
+    "parts": [
+     5007,
+     4097
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 18,
+      "ms": 1411,
+      "bytes": 874,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1431,
+      "ms": 949,
+      "bytes": 1112,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2384,
+      "ms": 749,
+      "bytes": 959,
+      "status": 200
+     },
+     {
+      "name": "GET /auth/mfa",
+      "start": 3134,
+      "ms": 442,
+      "bytes": 9748,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 3675,
+      "ms": 640,
+      "bytes": 1211,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 3677,
+      "ms": 296,
+      "bytes": 959,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 4316,
+      "ms": 278,
+      "bytes": 1214,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/challenge",
+      "start": 5051,
+      "ms": 466,
+      "bytes": 786,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/verify",
+      "start": 5519,
+      "ms": 448,
+      "bytes": 1887,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 5969,
+      "ms": 315,
+      "bytes": 966,
+      "status": 200
+     },
+     {
+      "name": "GET auth:.well-known/jwks.json",
+      "start": 6284,
+      "ms": 417,
+      "bytes": 865,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 6703,
+      "ms": 399,
+      "bytes": 888,
+      "status": 200
+     },
+     {
+      "name": "GET /admin",
+      "start": 7104,
+      "ms": 632,
+      "bytes": 11473,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 7790,
+      "ms": 393,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "GET rest:subjects",
+      "start": 7790,
+      "ms": 410,
+      "bytes": 1071,
+      "status": 200
+     },
+     {
+      "name": "GET rest:departments",
+      "start": 7790,
+      "ms": 424,
+      "bytes": 1037,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 7790,
+      "ms": 427,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 7790,
+      "ms": 720,
+      "bytes": 815,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_funding",
+      "start": 7790,
+      "ms": 728,
+      "bytes": 963,
+      "status": 200
+     },
+     {
+      "name": "GET rest:specialties",
+      "start": 7790,
+      "ms": 747,
+      "bytes": 1137,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 7790,
+      "ms": 747,
+      "bytes": 1022,
+      "status": 200
+     },
+     {
+      "name": "GET rest:inbox",
+      "start": 7790,
+      "ms": 768,
+      "bytes": 927,
+      "status": 200
+     },
+     {
+      "name": "GET rest:audit_log",
+      "start": 7790,
+      "ms": 772,
+      "bytes": 4998,
+      "status": 200
+     },
+     {
+      "name": "GET rest:institution_settings",
+      "start": 7790,
+      "ms": 810,
+      "bytes": 1642,
+      "status": 200
+     },
+     {
+      "name": "GET rest:rooms",
+      "start": 7790,
+      "ms": 923,
+      "bytes": 1061,
+      "status": 200
+     },
+     {
+      "name": "GET rest:lessons",
+      "start": 7790,
+      "ms": 924,
+      "bytes": 1206,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_private",
+      "start": 7790,
+      "ms": 926,
+      "bytes": 909,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 7790,
+      "ms": 929,
+      "bytes": 1199,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 7790,
+      "ms": 950,
+      "bytes": 1193,
+      "status": 200
+     },
+     {
+      "name": "GET rest:notifications",
+      "start": 7790,
+      "ms": 952,
+      "bytes": 951,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_subjects",
+      "start": 7790,
+      "ms": 954,
+      "bytes": 981,
+      "status": 200
+     },
+     {
+      "name": "GET rest:groups",
+      "start": 7790,
+      "ms": 959,
+      "bytes": 1101,
+      "status": 200
+     },
+     {
+      "name": "GET rest:curriculum",
+      "start": 7790,
+      "ms": 972,
+      "bytes": 1197,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_private",
+      "start": 7790,
+      "ms": 1271,
+      "bytes": 911,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 7791,
+      "ms": 275,
+      "bytes": 964,
+      "status": 200
+     },
+     {
+      "name": "GET /students (RSC)",
+      "start": 7795,
+      "ms": 962,
+      "bytes": 193,
+      "status": 200
+     },
+     {
+      "name": "GET /institution (RSC)",
+      "start": 8843,
+      "ms": 6,
+      "bytes": 1961,
+      "status": 200
+     },
+     {
+      "name": "GET rest:grades",
+      "start": 9085,
+      "ms": 464,
+      "bytes": 1186,
+      "status": 200
+     },
+     {
+      "name": "GET rest:assignments",
+      "start": 9086,
+      "ms": 403,
+      "bytes": 1449,
+      "status": 200
+     },
+     {
+      "name": "GET rest:tests",
+      "start": 9086,
+      "ms": 416,
+      "bytes": 1427,
+      "status": 200
+     },
+     {
+      "name": "GET rest:module_videos",
+      "start": 9086,
+      "ms": 438,
+      "bytes": 944,
+      "status": 200
+     },
+     {
+      "name": "GET rest:modules",
+      "start": 9086,
+      "ms": 454,
+      "bytes": 1312,
+      "status": 200
+     },
+     {
+      "name": "GET rest:submissions",
+      "start": 9086,
+      "ms": 762,
+      "bytes": 1503,
+      "status": 200
+     },
+     {
+      "name": "GET rest:materials",
+      "start": 9086,
+      "ms": 808,
+      "bytes": 1293,
+      "status": 200
+     },
+     {
+      "name": "GET rest:attendance",
+      "start": 9086,
+      "ms": 1404,
+      "bytes": 1318,
+      "status": 200
+     },
+     {
+      "name": "GET rest:dean_requests",
+      "start": 9087,
+      "ms": 391,
+      "bytes": 954,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_questions",
+      "start": 9087,
+      "ms": 416,
+      "bytes": 1601,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_results",
+      "start": 9087,
+      "ms": 754,
+      "bytes": 1305,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_question_keys",
+      "start": 9087,
+      "ms": 852,
+      "bytes": 1125,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 0,
+    "supabase": 44
+   },
+   {
+    "total": 5798,
+    "parts": [
+     3175,
+     2622
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 26,
+      "ms": 1483,
+      "bytes": 874,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1510,
+      "ms": 333,
+      "bytes": 1112,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 1847,
+      "ms": 436,
+      "bytes": 962,
+      "status": 200
+     },
+     {
+      "name": "GET /auth/mfa",
+      "start": 2284,
+      "ms": 20,
+      "bytes": 9742,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 2367,
+      "ms": 380,
+      "bytes": 1212,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2370,
+      "ms": 307,
+      "bytes": 959,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 2748,
+      "ms": 356,
+      "bytes": 1210,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/challenge",
+      "start": 3492,
+      "ms": 377,
+      "bytes": 785,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/verify",
+      "start": 3870,
+      "ms": 352,
+      "bytes": 1889,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 4224,
+      "ms": 311,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "GET auth:.well-known/jwks.json",
+      "start": 4537,
+      "ms": 55,
+      "bytes": 892,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 4593,
+      "ms": 313,
+      "bytes": 889,
+      "status": 200
+     },
+     {
+      "name": "GET /admin",
+      "start": 4907,
+      "ms": 25,
+      "bytes": 11474,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 4977,
+      "ms": 296,
+      "bytes": 1192,
+      "status": 200
+     },
+     {
+      "name": "GET rest:rooms",
+      "start": 4977,
+      "ms": 301,
+      "bytes": 1061,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 4977,
+      "ms": 323,
+      "bytes": 1195,
+      "status": 200
+     },
+     {
+      "name": "GET rest:specialties",
+      "start": 4977,
+      "ms": 327,
+      "bytes": 1136,
+      "status": 200
+     },
+     {
+      "name": "GET rest:departments",
+      "start": 4977,
+      "ms": 335,
+      "bytes": 1038,
+      "status": 200
+     },
+     {
+      "name": "GET rest:institution_settings",
+      "start": 4977,
+      "ms": 391,
+      "bytes": 1639,
+      "status": 200
+     },
+     {
+      "name": "GET rest:subjects",
+      "start": 4977,
+      "ms": 805,
+      "bytes": 1068,
+      "status": 200
+     },
+     {
+      "name": "GET rest:groups",
+      "start": 4977,
+      "ms": 805,
+      "bytes": 1101,
+      "status": 200
+     },
+     {
+      "name": "GET rest:curriculum",
+      "start": 4977,
+      "ms": 820,
+      "bytes": 1195,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 4977,
+      "ms": 1071,
+      "bytes": 809,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 4978,
+      "ms": 330,
+      "bytes": 875,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_private",
+      "start": 4978,
+      "ms": 331,
+      "bytes": 907,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_subjects",
+      "start": 4978,
+      "ms": 335,
+      "bytes": 984,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_funding",
+      "start": 4978,
+      "ms": 386,
+      "bytes": 965,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_private",
+      "start": 4978,
+      "ms": 392,
+      "bytes": 907,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 4978,
+      "ms": 775,
+      "bytes": 1022,
+      "status": 200
+     },
+     {
+      "name": "GET rest:lessons",
+      "start": 4978,
+      "ms": 802,
+      "bytes": 1204,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 4978,
+      "ms": 802,
+      "bytes": 877,
+      "status": 200
+     },
+     {
+      "name": "GET rest:inbox",
+      "start": 4978,
+      "ms": 804,
+      "bytes": 925,
+      "status": 200
+     },
+     {
+      "name": "GET rest:notifications",
+      "start": 4978,
+      "ms": 1067,
+      "bytes": 950,
+      "status": 200
+     },
+     {
+      "name": "GET rest:audit_log",
+      "start": 4978,
+      "ms": 1070,
+      "bytes": 4994,
+      "status": 200
+     },
+     {
+      "name": "GET /analytics (RSC)",
+      "start": 4979,
+      "ms": 1108,
+      "bytes": 197,
+      "status": 200
+     },
+     {
+      "name": "GET /students (RSC)",
+      "start": 4979,
+      "ms": 1109,
+      "bytes": 193,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 4980,
+      "ms": 278,
+      "bytes": 961,
+      "status": 200
+     },
+     {
+      "name": "GET /teachers (RSC)",
+      "start": 4980,
+      "ms": 1108,
+      "bytes": 193,
+      "status": 200
+     },
+     {
+      "name": "GET /specialties (RSC)",
+      "start": 4980,
+      "ms": 1109,
+      "bytes": 198,
+      "status": 200
+     },
+     {
+      "name": "GET rest:dean_requests",
+      "start": 6073,
+      "ms": 308,
+      "bytes": 954,
+      "status": 200
+     },
+     {
+      "name": "GET rest:materials",
+      "start": 6073,
+      "ms": 353,
+      "bytes": 1293,
+      "status": 200
+     },
+     {
+      "name": "GET rest:assignments",
+      "start": 6073,
+      "ms": 353,
+      "bytes": 1445,
+      "status": 200
+     },
+     {
+      "name": "GET rest:modules",
+      "start": 6073,
+      "ms": 364,
+      "bytes": 1314,
+      "status": 200
+     },
+     {
+      "name": "GET rest:attendance",
+      "start": 6073,
+      "ms": 374,
+      "bytes": 1314,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_question_keys",
+      "start": 6073,
+      "ms": 415,
+      "bytes": 1125,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_questions",
+      "start": 6073,
+      "ms": 433,
+      "bytes": 1602,
+      "status": 200
+     },
+     {
+      "name": "GET rest:module_videos",
+      "start": 6073,
+      "ms": 456,
+      "bytes": 945,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_results",
+      "start": 6073,
+      "ms": 457,
+      "bytes": 1306,
+      "status": 200
+     },
+     {
+      "name": "GET rest:grades",
+      "start": 6073,
+      "ms": 473,
+      "bytes": 1184,
+      "status": 200
+     },
+     {
+      "name": "GET rest:submissions",
+      "start": 6073,
+      "ms": 486,
+      "bytes": 1506,
+      "status": 200
+     },
+     {
+      "name": "GET rest:tests",
+      "start": 6073,
+      "ms": 509,
+      "bytes": 1425,
+      "status": 200
+     },
+     {
+      "name": "GET /certificates (RSC)",
+      "start": 7146,
+      "ms": 7,
+      "bytes": 199,
+      "status": 200
+     },
+     {
+      "name": "GET /admin (RSC)",
+      "start": 7153,
+      "ms": 8,
+      "bytes": 1850,
+      "status": 200
+     },
+     {
+      "name": "GET /rooms (RSC)",
+      "start": 7182,
+      "ms": 17,
+      "bytes": 1911,
+      "status": 200
+     },
+     {
+      "name": "GET /curriculum (RSC)",
+      "start": 7183,
+      "ms": 16,
+      "bytes": 1918,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 0,
+    "supabase": 44
+   },
+   {
+    "total": 8862,
+    "parts": [
+     4252,
+     4610
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 19,
+      "ms": 1692,
+      "bytes": 874,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1712,
+      "ms": 354,
+      "bytes": 1111,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2070,
+      "ms": 474,
+      "bytes": 962,
+      "status": 200
+     },
+     {
+      "name": "GET /auth/mfa",
+      "start": 2546,
+      "ms": 316,
+      "bytes": 9747,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 2925,
+      "ms": 680,
+      "bytes": 1209,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2928,
+      "ms": 326,
+      "bytes": 960,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 3607,
+      "ms": 388,
+      "bytes": 1210,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/challenge",
+      "start": 20752,
+      "ms": 810,
+      "bytes": 784,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/verify",
+      "start": 21563,
+      "ms": 501,
+      "bytes": 1886,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 22067,
+      "ms": 355,
+      "bytes": 962,
+      "status": 200
+     },
+     {
+      "name": "GET auth:.well-known/jwks.json",
+      "start": 22423,
+      "ms": 278,
+      "bytes": 892,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 22701,
+      "ms": 422,
+      "bytes": 886,
+      "status": 200
+     },
+     {
+      "name": "GET /admin",
+      "start": 23125,
+      "ms": 1202,
+      "bytes": 11474,
+      "status": 200
+     },
+     {
+      "name": "GET rest:curriculum",
+      "start": 24372,
+      "ms": 460,
+      "bytes": 1193,
+      "status": 200
+     },
+     {
+      "name": "GET rest:groups",
+      "start": 24372,
+      "ms": 751,
+      "bytes": 1101,
+      "status": 200
+     },
+     {
+      "name": "GET rest:rooms",
+      "start": 24372,
+      "ms": 795,
+      "bytes": 1060,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 24372,
+      "ms": 801,
+      "bytes": 813,
+      "status": 200
+     },
+     {
+      "name": "GET rest:subjects",
+      "start": 24372,
+      "ms": 841,
+      "bytes": 1071,
+      "status": 200
+     },
+     {
+      "name": "GET rest:institution_settings",
+      "start": 24372,
+      "ms": 862,
+      "bytes": 1643,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 24374,
+      "ms": 299,
+      "bytes": 963,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 24374,
+      "ms": 465,
+      "bytes": 1198,
+      "status": 200
+     },
+     {
+      "name": "GET rest:inbox",
+      "start": 24374,
+      "ms": 482,
+      "bytes": 926,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_funding",
+      "start": 24374,
+      "ms": 508,
+      "bytes": 962,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_private",
+      "start": 24374,
+      "ms": 750,
+      "bytes": 907,
+      "status": 200
+     },
+     {
+      "name": "GET rest:departments",
+      "start": 24374,
+      "ms": 763,
+      "bytes": 1036,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 24374,
+      "ms": 791,
+      "bytes": 1194,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_subjects",
+      "start": 24374,
+      "ms": 840,
+      "bytes": 979,
+      "status": 200
+     },
+     {
+      "name": "GET rest:lessons",
+      "start": 24374,
+      "ms": 840,
+      "bytes": 1207,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 24374,
+      "ms": 840,
+      "bytes": 876,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 24374,
+      "ms": 846,
+      "bytes": 1024,
+      "status": 200
+     },
+     {
+      "name": "GET rest:notifications",
+      "start": 24374,
+      "ms": 861,
+      "bytes": 951,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_private",
+      "start": 24374,
+      "ms": 862,
+      "bytes": 908,
+      "status": 200
+     },
+     {
+      "name": "GET rest:specialties",
+      "start": 24374,
+      "ms": 863,
+      "bytes": 1135,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 24374,
+      "ms": 868,
+      "bytes": 876,
+      "status": 200
+     },
+     {
+      "name": "GET rest:audit_log",
+      "start": 24374,
+      "ms": 911,
+      "bytes": 4998,
+      "status": 200
+     },
+     {
+      "name": "GET /schedule (RSC)",
+      "start": 25260,
+      "ms": 9,
+      "bytes": 193,
+      "status": 200
+     },
+     {
+      "name": "GET /admin (RSC)",
+      "start": 25279,
+      "ms": 47,
+      "bytes": 1850,
+      "status": 200
+     },
+     {
+      "name": "GET /analytics (RSC)",
+      "start": 25280,
+      "ms": 46,
+      "bytes": 1917,
+      "status": 200
+     },
+     {
+      "name": "GET /students (RSC)",
+      "start": 25280,
+      "ms": 46,
+      "bytes": 1915,
+      "status": 200
+     },
+     {
+      "name": "GET /teachers (RSC)",
+      "start": 25280,
+      "ms": 46,
+      "bytes": 1929,
+      "status": 200
+     },
+     {
+      "name": "GET rest:grades",
+      "start": 25310,
+      "ms": 520,
+      "bytes": 1187,
+      "status": 200
+     },
+     {
+      "name": "GET rest:attendance",
+      "start": 25310,
+      "ms": 841,
+      "bytes": 1320,
+      "status": 200
+     },
+     {
+      "name": "GET rest:submissions",
+      "start": 25311,
+      "ms": 439,
+      "bytes": 1507,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_question_keys",
+      "start": 25311,
+      "ms": 457,
+      "bytes": 1125,
+      "status": 200
+     },
+     {
+      "name": "GET rest:dean_requests",
+      "start": 25311,
+      "ms": 474,
+      "bytes": 953,
+      "status": 200
+     },
+     {
+      "name": "GET rest:tests",
+      "start": 25311,
+      "ms": 479,
+      "bytes": 1427,
+      "status": 200
+     },
+     {
+      "name": "GET rest:assignments",
+      "start": 25311,
+      "ms": 490,
+      "bytes": 1448,
+      "status": 200
+     },
+     {
+      "name": "GET rest:materials",
+      "start": 25311,
+      "ms": 502,
+      "bytes": 1295,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_results",
+      "start": 25311,
+      "ms": 516,
+      "bytes": 1303,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_questions",
+      "start": 25311,
+      "ms": 543,
+      "bytes": 1602,
+      "status": 200
+     },
+     {
+      "name": "GET rest:module_videos",
+      "start": 25311,
+      "ms": 761,
+      "bytes": 943,
+      "status": 200
+     },
+     {
+      "name": "GET rest:modules",
+      "start": 25311,
+      "ms": 792,
+      "bytes": 1313,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 0,
+    "supabase": 44
+   }
+  ],
+  "slow": [
+   {
+    "total": 8250,
+    "parts": [
+     4023,
+     4227
+    ],
+    "requests": [
+     {
+      "name": "POST /api/auth/login",
+      "start": 156,
+      "ms": 1298,
+      "bytes": 874,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 1460,
+      "ms": 544,
+      "bytes": 1110,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 2024,
+      "ms": 429,
+      "bytes": 963,
+      "status": 200
+     },
+     {
+      "name": "GET /auth/mfa",
+      "start": 2456,
+      "ms": 653,
+      "bytes": 9753,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 3212,
+      "ms": 291,
+      "bytes": 1209,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 3219,
+      "ms": 295,
+      "bytes": 962,
+      "status": 200
+     },
+     {
+      "name": "GET auth:user",
+      "start": 3510,
+      "ms": 338,
+      "bytes": 1210,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/challenge",
+      "start": 18709,
+      "ms": 460,
+      "bytes": 781,
+      "status": 200
+     },
+     {
+      "name": "POST auth:factors/9ef91b40-210e-4f60-898a-56ca5fe2a6a8/verify",
+      "start": 19173,
+      "ms": 377,
+      "bytes": 1891,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 19559,
+      "ms": 575,
+      "bytes": 967,
+      "status": 200
+     },
+     {
+      "name": "GET auth:.well-known/jwks.json",
+      "start": 20139,
+      "ms": 195,
+      "bytes": 892,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 20341,
+      "ms": 343,
+      "bytes": 886,
+      "status": 200
+     },
+     {
+      "name": "GET /admin",
+      "start": 20687,
+      "ms": 1039,
+      "bytes": 11473,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 22079,
+      "ms": 380,
+      "bytes": 1195,
+      "status": 200
+     },
+     {
+      "name": "GET rest:subjects",
+      "start": 22079,
+      "ms": 394,
+      "bytes": 1072,
+      "status": 200
+     },
+     {
+      "name": "GET rest:curriculum",
+      "start": 22079,
+      "ms": 400,
+      "bytes": 1194,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/close_expired_attendance_sessions",
+      "start": 22079,
+      "ms": 421,
+      "bytes": 813,
+      "status": 200
+     },
+     {
+      "name": "GET rest:groups",
+      "start": 22079,
+      "ms": 504,
+      "bytes": 1104,
+      "status": 200
+     },
+     {
+      "name": "GET rest:rooms",
+      "start": 22079,
+      "ms": 539,
+      "bytes": 1056,
+      "status": 200
+     },
+     {
+      "name": "GET rest:institution_settings",
+      "start": 22079,
+      "ms": 567,
+      "bytes": 1642,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 22079,
+      "ms": 603,
+      "bytes": 1198,
+      "status": 200
+     },
+     {
+      "name": "GET rest:inbox",
+      "start": 22080,
+      "ms": 348,
+      "bytes": 924,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_subjects",
+      "start": 22080,
+      "ms": 407,
+      "bytes": 982,
+      "status": 200
+     },
+     {
+      "name": "GET rest:specialties",
+      "start": 22080,
+      "ms": 414,
+      "bytes": 1136,
+      "status": 200
+     },
+     {
+      "name": "GET rest:profiles",
+      "start": 22080,
+      "ms": 442,
+      "bytes": 1025,
+      "status": 200
+     },
+     {
+      "name": "GET rest:lessons",
+      "start": 22080,
+      "ms": 448,
+      "bytes": 1205,
+      "status": 200
+     },
+     {
+      "name": "GET rest:departments",
+      "start": 22080,
+      "ms": 463,
+      "bytes": 1036,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_private",
+      "start": 22080,
+      "ms": 518,
+      "bytes": 906,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teachers",
+      "start": 22080,
+      "ms": 525,
+      "bytes": 874,
+      "status": 200
+     },
+     {
+      "name": "GET rest:students",
+      "start": 22080,
+      "ms": 532,
+      "bytes": 879,
+      "status": 200
+     },
+     {
+      "name": "GET rest:student_funding",
+      "start": 22080,
+      "ms": 559,
+      "bytes": 962,
+      "status": 200
+     },
+     {
+      "name": "GET rest:notifications",
+      "start": 22080,
+      "ms": 573,
+      "bytes": 949,
+      "status": 200
+     },
+     {
+      "name": "GET rest:teacher_private",
+      "start": 22080,
+      "ms": 581,
+      "bytes": 912,
+      "status": 200
+     },
+     {
+      "name": "GET rest:audit_log",
+      "start": 22080,
+      "ms": 606,
+      "bytes": 5000,
+      "status": 200
+     },
+     {
+      "name": "GET /analytics (RSC)",
+      "start": 22095,
+      "ms": 812,
+      "bytes": 197,
+      "status": 200
+     },
+     {
+      "name": "GET /students (RSC)",
+      "start": 22095,
+      "ms": 813,
+      "bytes": 193,
+      "status": 200
+     },
+     {
+      "name": "GET /teachers (RSC)",
+      "start": 22095,
+      "ms": 813,
+      "bytes": 193,
+      "status": 200
+     },
+     {
+      "name": "GET /specialties (RSC)",
+      "start": 22095,
+      "ms": 813,
+      "bytes": 198,
+      "status": 200
+     },
+     {
+      "name": "POST rest:rpc/app_status",
+      "start": 22100,
+      "ms": 533,
+      "bytes": 964,
+      "status": 200
+     },
+     {
+      "name": "GET rest:module_videos",
+      "start": 22819,
+      "ms": 328,
+      "bytes": 943,
+      "status": 200
+     },
+     {
+      "name": "GET rest:assignments",
+      "start": 22819,
+      "ms": 342,
+      "bytes": 1448,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_results",
+      "start": 22819,
+      "ms": 347,
+      "bytes": 1305,
+      "status": 200
+     },
+     {
+      "name": "GET rest:grades",
+      "start": 22819,
+      "ms": 354,
+      "bytes": 1184,
+      "status": 200
+     },
+     {
+      "name": "GET rest:tests",
+      "start": 22819,
+      "ms": 363,
+      "bytes": 1428,
+      "status": 200
+     },
+     {
+      "name": "GET rest:materials",
+      "start": 22819,
+      "ms": 369,
+      "bytes": 1296,
+      "status": 200
+     },
+     {
+      "name": "GET rest:attendance",
+      "start": 22819,
+      "ms": 378,
+      "bytes": 1319,
+      "status": 200
+     },
+     {
+      "name": "GET rest:submissions",
+      "start": 22819,
+      "ms": 404,
+      "bytes": 1506,
+      "status": 200
+     },
+     {
+      "name": "GET rest:dean_requests",
+      "start": 22819,
+      "ms": 410,
+      "bytes": 955,
+      "status": 200
+     },
+     {
+      "name": "GET rest:modules",
+      "start": 22819,
+      "ms": 427,
+      "bytes": 1313,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_questions",
+      "start": 22819,
+      "ms": 432,
+      "bytes": 1602,
+      "status": 200
+     },
+     {
+      "name": "GET rest:test_question_keys",
+      "start": 22819,
+      "ms": 455,
+      "bytes": 1128,
+      "status": 200
+     },
+     {
+      "name": "GET /teachers (RSC)",
+      "start": 23665,
+      "ms": 205,
+      "bytes": 1930,
+      "status": 200
+     }
+    ],
+    "realtimeJoins": [
+     "realtime:db:<uid>",
+     "realtime:inbox:<uid>"
+    ],
+    "snapshotBytes": 0,
+    "supabase": 44
+   }
+  ]
+ }
+}

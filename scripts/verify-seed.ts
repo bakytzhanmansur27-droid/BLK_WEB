@@ -3749,9 +3749,11 @@ async function main() {
     const MODULES = readdirSync(join(SUPABASE_DIR, "migrations")).filter((f) =>
       /^20261108120000_modules/.test(f),
     );
-    // Справки переопределяют storage_used() модулей — этой копии не нужны
+    // Справки переопределяют storage_used() модулей, индексы скорости — по
+    // таблицам модулей: этой копии не нужны
     const AFTER_MODULES = readdirSync(join(SUPABASE_DIR, "migrations")).filter(
-      (f) => /^20261111120100_certificates/.test(f),
+      (f) =>
+        /^20261111120100_certificates|^20261114120000_perf_indexes/.test(f),
     );
     const copy = await supabaseLikePglite({
       skip: [...MODULES, ...AFTER_MODULES],

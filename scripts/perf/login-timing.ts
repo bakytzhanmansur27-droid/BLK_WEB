@@ -12,6 +12,9 @@
  * --slow N — ещё N прогонов с медленным 4G (150 мс, 1,6 Мбит/с) и CPU ×4
  * (CDP, как пресет Lighthouse mobileSlow4G), включается после загрузки /login.
  * Админ: вход и 2FA — два отрезка, ожидание свежего кода TOTP не считается.
+ * --think N — пауза между вводом и нажатием, мс (по умолчанию 2500: человек
+ * вводит email и пароль дольше; за это время форма берёт токен CAPTCHA
+ * впрок). До этой правки токен впрок не брался — пауза на «до» не влияет.
  * Итог — docs/perf/login-<label>.json и таблица в консоли.
  */
 import {
@@ -36,6 +39,7 @@ const opt = (name: string, fallback: string) => {
 const label = opt("label", "current").replace(/[^\w.-]/g, "_");
 const runs = Math.max(1, Number(opt("runs", "3")) || 3);
 const slowRuns = Math.max(0, Number(opt("slow", "1")) || 0);
+const think = Math.max(0, Number(opt("think", "2500")) || 0);
 const only = opt("only", "")
   .split(",")
   .map((s) => s.trim())
@@ -127,6 +131,7 @@ async function measure(
   }
   await page.getByLabel("Логин или email").fill(E2E_EMAIL[s.role]);
   await page.getByLabel("Пароль", { exact: true }).fill(accounts().password);
+  await page.waitForTimeout(think);
 
   const requests: Req[] = [];
   const started = new Map<Request, number>();
