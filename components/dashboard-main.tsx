@@ -16,6 +16,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -27,8 +28,6 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { ImportModal } from "@/components/import/import-modal";
-import { downloadTemplate } from "@/components/import/templates";
 import { useNow } from "@/components/ui/use-now";
 import {
   DAYS,
@@ -45,7 +44,6 @@ import {
   type ImportKind,
   type RawRow,
 } from "@/lib/data";
-import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
 import { useDataApi, useDataStatus, useDatabase } from "@/lib/data/provider";
 import type { SessionUser } from "@/lib/data/store";
 
@@ -53,6 +51,12 @@ import type { SessionUser } from "@/lib/data/store";
  * Карточки статистики — считаются по базе. Подпись говорит, что именно
  * считается; строка ниже — из чего складывается число.
  */
+// Импорт из Excel — по действию: модалка, чтение .xlsx и шаблон не входят
+// в JS первого экрана админки
+const ImportModal = dynamic(() =>
+  import("@/components/import/import-modal").then((m) => m.ImportModal),
+);
+
 function computeStats(db: Database): {
   label: string;
   value: number;
@@ -182,8 +186,13 @@ export function DashboardMain() {
     if (upload) return;
     const name = file.name;
     setUpload(name);
+    // Модуль чтения .xlsx — по действию; сбой его загрузки — как сбой чтения
+    let SpreadsheetError:
+      (typeof import("@/lib/xlsx"))["SpreadsheetError"] | null = null;
     try {
-      const parsed = parseTable(await readSpreadsheet(file), kind);
+      const xlsx = await import("@/lib/xlsx");
+      SpreadsheetError = xlsx.SpreadsheetError;
+      const parsed = parseTable(await xlsx.readSpreadsheet(file), kind);
       if (!parsed.ok)
         toast.error("Файл не подходит для импорта", {
           description: parsed.error,
@@ -192,7 +201,7 @@ export function DashboardMain() {
     } catch (e) {
       toast.error("Не удалось прочитать файл", {
         description:
-          e instanceof SpreadsheetError
+          SpreadsheetError && e instanceof SpreadsheetError
             ? e.message
             : `«${name}» повреждён или это не таблица .xlsx/.csv`,
       });
@@ -419,7 +428,11 @@ export function DashboardMain() {
         </div>
         <button
           type="button"
-          onClick={() => downloadTemplate(kind, db)}
+          onClick={() =>
+            void import("@/components/import/templates").then((m) =>
+              m.downloadTemplate(kind, db),
+            )
+          }
           className="flex items-center gap-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2 text-sm text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text"
         >
           <Download className="size-4 text-blk-accent" />
