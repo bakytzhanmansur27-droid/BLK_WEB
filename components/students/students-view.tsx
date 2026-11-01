@@ -9,7 +9,12 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 import {
   DataError,
@@ -113,7 +118,8 @@ export function StudentsView() {
 
   const students = allStudents.filter((s) => !s.archivedAt);
   const archivedCount = allStudents.length - students.length;
-  const normalizedQuery = query.trim().toLowerCase();
+  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
+  const normalizedQuery = useDeferredValue(query).trim().toLowerCase();
   const filtered = allStudents.filter(
     (s) =>
       Boolean(s.archivedAt) === archived &&

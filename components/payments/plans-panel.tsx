@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, FileUp, Pencil, Plus, Search, Users, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { downloadTuitionTemplate } from "@/components/import/templates";
 import { secondaryButtonClass, selectClass } from "@/components/ui/modal";
@@ -102,7 +102,8 @@ export function PlansPanel({
   const groups = [...new Set(rows.map((r) => r.student.group))].sort(
     compareGroupCodes,
   );
-  const q = query.trim().toLowerCase();
+  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
+  const q = useDeferredValue(query).trim().toLowerCase();
   const filtered = rows.filter(
     (r) =>
       (group === "all" || r.student.group === group) &&

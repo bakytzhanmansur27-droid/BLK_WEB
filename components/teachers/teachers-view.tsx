@@ -10,7 +10,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -75,7 +75,8 @@ export function TeachersView() {
 
   const closeModal = useCallback(() => setModal(null), []);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
+  const normalizedQuery = useDeferredValue(query).trim().toLowerCase();
   const filtered = allTeachers.filter(
     (t) =>
       Boolean(t.archivedAt) === archived &&

@@ -11,7 +11,13 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useCallback, useRef, useState, type ChangeEvent } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { toast } from "sonner";
 import {
   compareGroupCodes,
@@ -72,7 +78,8 @@ export function GroupsView() {
   const groups = db.groups
     .map((g) => groupView(db, g))
     .sort((a, b) => a.course - b.course || compareGroupCodes(a.id, b.id));
-  const normalizedQuery = query.trim().toLowerCase();
+  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
+  const normalizedQuery = useDeferredValue(query).trim().toLowerCase();
   const filtered = groups.filter(
     (g) =>
       (course === "all" || g.course === Number(course)) &&

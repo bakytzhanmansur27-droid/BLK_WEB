@@ -1,7 +1,7 @@
 "use client";
 
 import { FileSpreadsheet, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { downloadXlsx } from "@/components/ui/bulk-bar";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { secondaryButtonClass, selectClass } from "@/components/ui/modal";
@@ -58,7 +58,8 @@ export function DebtorsPanel({
     .filter(Boolean)
     .sort(compareGroupCodes);
   const min = Number(minLeft.replace(/[^\d]/g, "")) || 0;
-  const q = query.trim().toLowerCase();
+  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
+  const q = useDeferredValue(query).trim().toLowerCase();
   const filtered = rows.filter(
     (r) =>
       (group === "all" || r.group === group) &&

@@ -9,7 +9,13 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { toast } from "sonner";
 import { downloadXlsx } from "@/components/ui/bulk-bar";
 import { toastDataError } from "@/components/ui/data-error-toast";
@@ -189,7 +195,8 @@ export function CertificatesView() {
     [rows],
   );
 
-  const q = query.trim().toLowerCase();
+  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
+  const q = useDeferredValue(query).trim().toLowerCase();
   const filtered = rows.filter(
     (c) =>
       (status === "all" || c.status === status) &&
