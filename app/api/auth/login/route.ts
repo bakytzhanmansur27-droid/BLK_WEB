@@ -15,6 +15,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured, requireSupabaseEnv } from "@/lib/supabase/env";
 import { logError } from "@/lib/supabase/errors";
 import { sameSite } from "@/lib/supabase/route-auth";
+import {
+  PERF_HEADER,
+  stepTimer,
+  type StepTimer,
+} from "@/lib/perf/server-timing";
 
 export const dynamic = "force-dynamic";
 
@@ -63,12 +68,23 @@ const minutes = (sec: number) => Math.max(1, Math.ceil(sec / 60));
  * в Attack Protection; иначе он игнорируется.
  */
 export async function POST(request: Request) {
+  const timer = stepTimer();
+  const response = await login(request, timer);
+  // Только по запросу панели #perf (форма входа с #perf в адресе)
+  if (request.headers.get(PERF_HEADER) === "1")
+    response.headers.set("Server-Timing", timer.header());
+  return response;
+}
+
+async function login(request: Request, timer: StepTimer) {
   if (!sameSite(request))
     return fail(403, "Запрос с чужого сайта отклонён", "invalid");
   if (!isSupabaseConfigured)
     return fail(503, "Вход недоступен: Supabase не настроен", "unavailable");
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = (await timer.step("parse", () =>
+    request.json().catch(() => null),
+  )) as {
     email?: unknown;
     password?: unknown;
     captchaToken?: unknown;
@@ -99,9 +115,8 @@ export async function POST(request: Request) {
     p_pair: throttleKey(secret, `pair:${ip}|${email}`),
   };
 
-  const { data: wait, error: checkError } = await admin.rpc(
-    "login_throttle_check",
-    keys,
+  const { data: wait, error: checkError } = await timer.step("throttle", () =>
+    admin.rpc("login_throttle_check", keys),
   );
   if (checkError) logError("auth/login: throttle", checkError);
   else if (typeof wait === "number" && wait > 0)
@@ -128,11 +143,13 @@ export async function POST(request: Request) {
     },
   });
   const captchaToken = bodyCaptchaToken(body.captchaToken);
-  const { data, error } = await auth.auth.signInWithPassword({
-    email,
-    password: body.password,
-    ...(captchaToken ? { options: { captchaToken } } : {}),
-  });
+  const { data, error } = await timer.step("auth", () =>
+    auth.auth.signInWithPassword({
+      email,
+      password: body.password as string,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    }),
+  );
 
   if (error || !data.session) {
     // CAPTCHA проверяется до пароля — неудачей входа не считается
@@ -165,7 +182,7 @@ export async function POST(request: Request) {
         "unavailable",
       );
     }
-    await record(false);
+    await timer.step("record", () => record(false));
     return fail(400, INVALID, "invalid_credentials");
   }
 
@@ -178,11 +195,13 @@ export async function POST(request: Request) {
   });
   // Роль — под сессией самого пользователя (RLS: свой профиль); аккаунту
   // с обязательной 2FA база пока не отвечает — тогда null
-  const { data: profile } = await auth
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .maybeSingle<{ role: "admin" | "teacher" | "student" | "developer" }>();
+  const { data: profile } = await timer.step("profile", () =>
+    auth
+      .from("profiles")
+      .select("role")
+      .eq("id", data.user.id)
+      .maybeSingle<{ role: "admin" | "teacher" | "student" | "developer" }>(),
+  );
   return NextResponse.json<LoginResponse>({
     access_token: data.session.access_token,
     refresh_token: data.session.refresh_token,

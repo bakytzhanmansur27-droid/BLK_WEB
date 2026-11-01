@@ -1,0 +1,111 @@
+{
+ "label": "before",
+ "role": "student",
+ "date": "2026-11-01T11:46:49.697Z",
+ "cold": {
+  "wall": 4072,
+  "status": 200,
+  "steps": {
+   "parse": 1,
+   "throttle": 1742,
+   "auth": 1505,
+   "profile": 775,
+   "total": 4027,
+   "boot": 4029,
+   "req": 1
+  }
+ },
+ "warm": [
+  {
+   "wall": 1938,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 348,
+    "auth": 1224,
+    "profile": 342,
+    "total": 1915,
+    "boot": 7187,
+    "req": 2
+   }
+  },
+  {
+   "wall": 1433,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 667,
+    "auth": 401,
+    "profile": 341,
+    "total": 1411,
+    "boot": 9831,
+    "req": 3
+   }
+  },
+  {
+   "wall": 2178,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 728,
+    "auth": 751,
+    "profile": 674,
+    "total": 2155,
+    "boot": 13221,
+    "req": 4
+   }
+  },
+  {
+   "wall": 1149,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 332,
+    "auth": 405,
+    "profile": 388,
+    "total": 1127,
+    "boot": 15576,
+    "req": 5
+   }
+  },
+  {
+   "wall": 1089,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 344,
+    "auth": 388,
+    "profile": 334,
+    "total": 1066,
+    "boot": 17866,
+    "req": 6
+   }
+  },
+  {
+   "wall": 1105,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 344,
+    "auth": 414,
+    "profile": 324,
+    "total": 1083,
+    "boot": 20174,
+    "req": 7
+   }
+  },
+  {
+   "wall": 1091,
+   "status": 200,
+   "steps": {
+    "parse": 0,
+    "throttle": 342,
+    "auth": 400,
+    "profile": 327,
+    "total": 1070,
+    "boot": 22471,
+    "req": 8
+   }
+  }
+ ]
+}

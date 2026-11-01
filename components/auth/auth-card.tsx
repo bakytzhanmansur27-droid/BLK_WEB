@@ -53,6 +53,12 @@ import {
   MFA_PATH,
   SUSPENDED_PATH,
 } from "@/lib/dev/maintenance";
+import {
+  perfHeaders,
+  perfMark,
+  perfServer,
+  perfStart,
+} from "@/lib/perf/login-perf";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
@@ -343,6 +349,7 @@ export function AuthCard() {
 
   function showWelcome(as: Role, snapshot: Database, ids: SessionIds) {
     setSplash({ role: as, message: ROLE_META[as].welcome(snapshot, ids) });
+    perfMark("splash");
     timersRef.current.push(
       setTimeout(
         () => router.push(returnTo() ?? roleHome(as, isPhone())),
@@ -357,6 +364,7 @@ export function AuthCard() {
    */
   async function signInRemote(email: string) {
     signInStartedRef.current = true;
+    perfStart();
     setSubmitting(true);
     const supabase = createClient();
     const fail = async (title: string, description: string) => {
@@ -371,6 +379,7 @@ export function AuthCard() {
     let captcha: string | undefined;
     try {
       captcha = await captchaToken("login");
+      perfMark("captcha");
     } catch {
       setSubmitting(false);
       toast.error("Не удалось войти", { description: CAPTCHA_ERROR });
@@ -382,7 +391,7 @@ export function AuthCard() {
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...perfHeaders() },
         body: JSON.stringify({
           email,
           password: values.password,
@@ -390,6 +399,8 @@ export function AuthCard() {
         }),
       });
       result = (await res.json().catch(() => null)) as LoginResponse | null;
+      perfServer(res.headers.get("server-timing"));
+      perfMark("clickToResponse");
     } catch {
       result = null;
     }
@@ -406,6 +417,7 @@ export function AuthCard() {
       return;
     }
     const { data, error } = await supabase.auth.setSession(result);
+    perfMark("setSession");
     if (error || !data.user) {
       setSubmitting(false);
       toast.error("Не удалось войти", { description: "Попробуйте ещё раз" });
@@ -426,6 +438,7 @@ export function AuthCard() {
     // Технические работы: войти может только разработчик, остальным — заглушка
     // (сессия остаётся — после работ кабинет откроется сам)
     const status = await fetchAppStatus().catch(() => null);
+    perfMark("status");
     if (status?.maintenance && !status.developer) {
       window.location.replace(MAINTENANCE_PATH);
       return;
@@ -484,6 +497,7 @@ export function AuthCard() {
       );
 
     // Загрузка не удалась — кабинет сам покажет ошибку с кнопкой «Повторить»
+    perfMark("loaded");
     showWelcome(actual, api.getSnapshot(), ids);
   }
 

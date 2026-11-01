@@ -10,6 +10,7 @@ import { LocalDataProvider } from "@/lib/data/local-provider";
 import { SupabaseDataProvider } from "@/lib/data/supabase-provider";
 import { SENTRY_DSN } from "@/lib/sentry/options";
 import { SentryUser } from "@/components/sentry-user";
+import { PerfLoader } from "@/components/perf-loader";
 import { NONCE_HEADER } from "@/lib/security/csp";
 import {
   isSupabaseConfigured,
@@ -112,6 +113,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <InstitutionSync />
           {/* Sentry: id и роль вошедшего (только при DSN) */}
           {SENTRY_DSN && <SentryUser />}
+          {/* Панель замеров входа — только при #perf в адресе входа */}
+          <PerfLoader />
           {/* Режим обслуживания, предупреждение о работах, флаг разработчика */}
           <AppStatusProvider enabled={isSupabaseConfigured}>
             {children}
