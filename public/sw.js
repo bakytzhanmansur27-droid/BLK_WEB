@@ -1,16 +1,68 @@
 /**
- * Service worker Blvck.App: только push-уведомления (без кеша и офлайна).
- * Регистрирует lib/push/client.ts; полезная нагрузка — PushPayload
- * (lib/push/shared.ts), её шлёт lib/push/server.ts.
+ * Service worker Blvck.App: push-уведомления и кеш неизменяемой статики
+ * (/_next/static — имена файлов с хэшем, сервер отдаёт их с immutable).
+ * Страницы, данные и API не кешируются и не перехватываются (офлайна нет).
+ * Регистрируют lib/push/client.ts (push) и мобилка /m (static-cache.tsx);
+ * полезная нагрузка push — PushPayload (lib/push/shared.ts), её шлёт
+ * lib/push/server.ts.
  */
 
 const ICON = "/icons/icon-192.png";
 const BADGE = "/icons/badge-96.png";
 
+/** Новая версия кеша — сменить суффикс: старые удалятся при activate. */
+const STATIC_CACHE = "blk-static-v1";
+/** Сколько файлов держать (старые — вон; одна сборка — ~150 чанков). */
+const STATIC_MAX = 400;
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
-  event.waitUntil(self.clients.claim()),
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith("blk-static-") && key !== STATIC_CACHE)
+          await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  ),
 );
+
+/**
+ * Статика сборки: сначала из кеша, иначе из сети (и в кеш — только ответ
+ * своего сайта с Cache-Control: immutable, т. е. не dev-сервер). Остальные
+ * запросы worker не трогает — их обрабатывает браузер, как без него.
+ */
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith("/_next/static/")) return;
+  event.respondWith(cacheFirst(request));
+});
+
+async function cacheFirst(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (
+    response.ok &&
+    response.type === "basic" &&
+    /immutable/.test(response.headers.get("cache-control") || "")
+  )
+    cache
+      .put(request, response.clone())
+      .then(() => trim(cache))
+      .catch(() => {});
+  return response;
+}
+
+async function trim(cache) {
+  const keys = await cache.keys();
+  for (const key of keys.slice(0, Math.max(0, keys.length - STATIC_MAX)))
+    await cache.delete(key);
+}
 
 self.addEventListener("push", (event) => {
   let data = {};

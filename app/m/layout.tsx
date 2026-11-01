@@ -1,5 +1,6 @@
 import type { Viewport } from "next";
 import type { ReactNode } from "react";
+import { StaticCache } from "@/components/student-mobile/static-cache";
 import { ZoomLock } from "@/components/student-mobile/zoom-lock";
 
 /**
@@ -18,6 +19,7 @@ export default function MobileLayout({ children }: { children: ReactNode }) {
     // data-blk-mobile: по нему globals.css ставит touch-action и шрифт ≥ 14px
     <div data-blk-mobile className="contents">
       <ZoomLock />
+      <StaticCache />
       {children}
     </div>
   );
