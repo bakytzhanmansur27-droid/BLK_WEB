@@ -38,7 +38,7 @@ export function ApplyGroupModal({
 }: {
   year: number;
   group: string | null;
-  plans: TuitionPlan[];
+  plans: Pick<TuitionPlan, "studentId" | "academicYear">[];
   onClose: () => void;
   onSaved: () => void;
 }) {

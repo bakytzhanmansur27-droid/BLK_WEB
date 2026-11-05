@@ -37,7 +37,7 @@ export function TuitionImportModal({
 }: {
   fileName: string;
   rows: TuitionRawRow[];
-  plans: TuitionPlan[];
+  plans: Pick<TuitionPlan, "studentId" | "academicYear">[];
   onClose: () => void;
   onDone: () => void;
 }) {

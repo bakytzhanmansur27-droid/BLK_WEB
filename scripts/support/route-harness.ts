@@ -172,12 +172,24 @@ function defaultRpc(name: string, client: Call["client"]): Result {
   }
 }
 
+/** .range() как у PostgREST: страница, count, за концом списка — PGRST103. */
+function paged(rows: unknown[], from: number, to: number) {
+  if (from > 0 && from >= rows.length)
+    return {
+      data: null,
+      count: null,
+      error: { code: "PGRST103", message: "Requested range not satisfiable" },
+    };
+  return { data: rows.slice(from, to + 1), count: rows.length, error: null };
+}
+
 /** Запрос к таблице: цепочка PostgREST, фильтры eq/neq/in/ilike по строкам table(). */
 function query(client: Call["client"], name: string) {
   const call: Call = { client, kind: "from", name, filters: [] };
   calls.push(call);
   let op = "select";
   let single = false;
+  let range: [number, number] | null = null;
   const builder: Record<string, unknown> = {};
   const chain =
     (fn?: (...a: unknown[]) => void) =>
@@ -185,14 +197,7 @@ function query(client: Call["client"], name: string) {
       fn?.(...a);
       return builder;
     };
-  for (const m of [
-    "select",
-    "order",
-    "limit",
-    "range",
-    "returns",
-    "throwOnError",
-  ])
+  for (const m of ["select", "order", "limit", "returns", "throwOnError"])
     builder[m] = chain();
   for (const m of ["insert", "update", "upsert", "delete"])
     builder[m] = chain((payload) => {
@@ -204,6 +209,17 @@ function query(client: Call["client"], name: string) {
     builder[f] = chain((column, value) =>
       call.filters!.push([f, String(column), value]),
     );
+  builder.or = chain((value, opts) =>
+    call.filters!.push([
+      "or",
+      (opts as { referencedTable?: string } | undefined)?.referencedTable ?? "",
+      value,
+    ]),
+  );
+  builder.range = chain((from, to) => {
+    range = [from as number, to as number];
+    call.filters!.push(["range", "", range]);
+  });
   builder.maybeSingle = chain(() => (single = true));
   builder.single = chain(() => (single = true));
   builder.then = (
@@ -247,6 +263,8 @@ function query(client: Call["client"], name: string) {
         const r = inserts.get(name)!(call.payload);
         return Promise.resolve(r).then(resolve, reject);
       }
+      if (op === "select" && range)
+        return Promise.resolve(paged(rows, ...range)).then(resolve, reject);
       const data = op === "select" ? (single ? (rows[0] ?? null) : rows) : null;
       return Promise.resolve(ok(data)).then(resolve, reject);
     } catch (e) {
@@ -322,7 +340,8 @@ function fakeClient(client: Call["client"]) {
     from: (name: string) => query(client, name),
     storage,
     rpc: (name: string, args: Record<string, unknown> = {}) => {
-      calls.push({ client, kind: "rpc", name, args });
+      const call: Call = { client, kind: "rpc", name, args, filters: [] };
+      calls.push(call);
       const handler = rpcs.get(name);
       const result =
         client === "session" && session?.mfaPending && name !== "app_status"
@@ -330,7 +349,22 @@ function fakeClient(client: Call["client"]) {
           : handler
             ? handler(args, client)
             : defaultRpc(name, client);
-      return Promise.resolve(result);
+      // Цепочка после rpc: .order() записывается, .range() — страница
+      const chained = Object.assign(Promise.resolve(result), {
+        order: (column: string) => {
+          call.filters!.push(["order", column, null]);
+          return chained;
+        },
+        range: (from: number, to: number) => {
+          call.filters!.push(["range", "", [from, to]]);
+          return Promise.resolve(
+            result.error || !Array.isArray(result.data)
+              ? result
+              : paged(result.data, from, to),
+          );
+        },
+      });
+      return chained;
     },
     auth: {
       getClaims: async () => {

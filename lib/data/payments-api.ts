@@ -13,6 +13,13 @@
  */
 import { DataError } from "./api";
 import { academicYear, almatyDate } from "./calendar";
+import { compareGroupCodes } from "./groups";
+import {
+  pageOf,
+  PAGE_SIZE_DEFAULT,
+  readAllPages,
+  type Page,
+} from "./pagination";
 import {
   almatyToday,
   countedAmount,
@@ -32,6 +39,7 @@ import {
   reasonError,
   splitEvenly,
   tuitionPlanErrors,
+  tuitionSummary,
   type PaymentRecord,
   type PaymentStatus,
   type ReceiptType,
@@ -40,6 +48,19 @@ import {
   type TuitionPlan,
   type TuitionPlanInput,
 } from "./payments";
+import {
+  listUrl,
+  mapPayment,
+  mapPlan,
+  matchesStudent,
+  PAYMENT_COLUMNS,
+  PLAN_COLUMNS,
+  type PaymentRow,
+  type PlanListFilter,
+  type PlanListRow,
+  type PlanRow,
+  type TuitionTotals,
+} from "./payments-list";
 import { SchemaPendingError, toDataError } from "./supabase";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -80,82 +101,6 @@ export type PaymentJournalEntry = {
 
 // ─── Supabase ───────────────────────────────────────────────────────────────
 
-type PlanRow = {
-  id: string;
-  student_id: string;
-  academic_year: number;
-  total: number | string;
-  discount: number | string;
-  comment: string;
-  updated_at: string | null;
-  payment_schedule?: {
-    id: string;
-    due_date: string;
-    amount: number | string;
-  }[];
-};
-
-type PaymentRow = {
-  id: string;
-  student_id: string;
-  plan_id: string;
-  amount: number | string;
-  paid_on: string;
-  file_name: string;
-  size_bytes: number;
-  mime_type: ReceiptType;
-  storage_path: string;
-  status: PaymentStatus;
-  confirmed_amount: number | string | null;
-  reject_reason: string | null;
-  reviewed_at: string | null;
-  reviewed_by: string | null;
-  annul_reason: string | null;
-  annulled_at: string | null;
-  created_at: string;
-};
-
-const PLAN_COLUMNS =
-  "id, student_id, academic_year, total, discount, comment, updated_at, payment_schedule (id, due_date, amount)";
-const PAYMENT_COLUMNS =
-  "id, student_id, plan_id, amount, paid_on, file_name, size_bytes, mime_type, storage_path, status, confirmed_amount, reject_reason, reviewed_at, reviewed_by, annul_reason, annulled_at, created_at";
-
-// numeric приходит из PostgREST числом или строкой
-const num = (x: number | string) => Number(x);
-
-export const mapPlan = (r: PlanRow): TuitionPlan => ({
-  id: r.id,
-  studentId: r.student_id,
-  academicYear: r.academic_year,
-  total: num(r.total),
-  discount: num(r.discount),
-  comment: r.comment ?? "",
-  updatedAt: r.updated_at,
-  schedule: (r.payment_schedule ?? [])
-    .map((s) => ({ id: s.id, dueDate: s.due_date, amount: num(s.amount) }))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
-});
-
-export const mapPayment = (r: PaymentRow): PaymentRecord => ({
-  id: r.id,
-  studentId: r.student_id,
-  planId: r.plan_id,
-  amount: num(r.amount),
-  paidOn: r.paid_on,
-  fileName: r.file_name,
-  sizeBytes: r.size_bytes,
-  mimeType: r.mime_type,
-  storagePath: r.storage_path,
-  status: r.status,
-  confirmedAmount: r.confirmed_amount === null ? null : num(r.confirmed_amount),
-  rejectReason: r.reject_reason,
-  reviewedAt: r.reviewed_at,
-  reviewedBy: r.reviewed_by,
-  annulReason: r.annul_reason,
-  annulledAt: r.annulled_at,
-  createdAt: r.created_at,
-});
-
 /** Ошибка базы → DataError: тексты триггеров оплаты — как есть (по-русски). */
 function dataError(e: unknown) {
   const { message = "", code = "" } =
@@ -175,6 +120,21 @@ async function run<T>(
 }
 
 const client = () => createClient();
+
+/** Страница списка с маршрута /api/admin/payments/*. */
+async function getPage<T>(url: string): Promise<Page<T>> {
+  let res: Response;
+  try {
+    res = await fetch(url, { cache: "no-store" });
+  } catch {
+    throw new DataError("Нет соединения с сервером");
+  }
+  const body = (await res.json().catch(() => null)) as
+    (Page<T> & { error?: string }) | null;
+  if (!res.ok || !body)
+    throw new DataError(body?.error ?? `Сервер ответил ${res.status}`);
+  return body;
+}
 
 const scheduleJson = (items: ScheduleItem[]) =>
   items.map((s) => ({ due: s.dueDate, amount: s.amount }));
@@ -325,6 +285,55 @@ const supabaseApi = {
   },
 
   // ---------- Админ
+  /** Страница вкладки «Планы»: фильтры и порядок — на сервере. */
+  planPage(filter: PlanListFilter, page: number) {
+    return getPage<PlanListRow>(
+      listUrl("/api/admin/payments/plans", {
+        ...filter,
+        page,
+        pageSize: PAGE_SIZE_DEFAULT,
+      }),
+    );
+  },
+
+  /** Итоги учебного года и годы с планами — считает база. */
+  async yearTotals(year: number): Promise<TuitionTotals> {
+    const r = await run<{
+      plans: number;
+      due: number;
+      paid: number;
+      without_plan: number;
+      years: number[];
+    } | null>(client().rpc("tuition_year_totals", { p_year: year }));
+    return {
+      plans: r?.plans ?? 0,
+      due: Number(r?.due ?? 0),
+      paid: Number(r?.paid ?? 0),
+      withoutPlan: r?.without_plan ?? 0,
+      years: r?.years ?? [],
+    };
+  },
+
+  /** Все пары «студент × год» — импорт и «Применить к группе». */
+  async planKeys(): Promise<{ studentId: string; academicYear: number }[]> {
+    const rows = await readAllPages<{
+      student_id: string;
+      academic_year: number;
+    }>((from, to) =>
+      client()
+        .from("tuition_plans")
+        .select("student_id, academic_year")
+        .order("id")
+        .range(from, to),
+    ).catch((e: unknown) => {
+      throw dataError(e);
+    });
+    return rows.map((r) => ({
+      studentId: r.student_id,
+      academicYear: r.academic_year,
+    }));
+  },
+
   /** Планы учреждения (с графиком): все или одного студента. */
   async listPlans(studentId?: string): Promise<TuitionPlan[]> {
     let q = client().from("tuition_plans").select(PLAN_COLUMNS);
@@ -767,6 +776,86 @@ const demoApi: typeof supabaseApi = {
         "В демо-режиме файл чека хранится только до перезагрузки страницы",
       );
     return url;
+  },
+
+  async planPage(filter, page) {
+    const [db, s] = await Promise.all([demoDatabase(), demoLoad()]);
+    const plans = new Map(
+      s.plans
+        .filter((p) => p.academicYear === filter.year)
+        .map((p) => [p.studentId, p]),
+    );
+    const today = almatyToday();
+    const rows = db.students
+      .filter(
+        (x) =>
+          ((x.funding === "Платное" && !x.archivedAt) || plans.has(x.id)) &&
+          (!filter.group || x.group === filter.group) &&
+          matchesStudent(filter.query, x.name, x.id),
+      )
+      .map((x): PlanListRow => {
+        const plan = plans.get(x.id) ?? null;
+        return {
+          student: {
+            id: x.id,
+            name: x.name,
+            group: x.group,
+            funding: x.funding,
+          },
+          plan,
+          summary: plan
+            ? tuitionSummary(
+                plan,
+                s.payments.filter((p) => p.planId === plan.id),
+                today,
+              )
+            : null,
+        };
+      })
+      .filter(
+        (r) =>
+          filter.show === "all" ||
+          (filter.show === "noplan" && !r.plan) ||
+          (filter.show === "debt" && !!r.summary && r.summary.remaining > 0),
+      )
+      .sort(
+        (a, b) =>
+          compareGroupCodes(a.student.group, b.student.group) ||
+          a.student.name.localeCompare(b.student.name, "ru"),
+      );
+    return pageOf(rows, { page, pageSize: PAGE_SIZE_DEFAULT });
+  },
+
+  async yearTotals(year) {
+    const [db, s] = await Promise.all([demoDatabase(), demoLoad()]);
+    const today = almatyToday();
+    const plans = s.plans.filter((p) => p.academicYear === year);
+    const summaries = plans.map((p) =>
+      tuitionSummary(
+        p,
+        s.payments.filter((x) => x.planId === p.id),
+        today,
+      ),
+    );
+    return {
+      plans: plans.length,
+      due: summaries.reduce((sum, x) => sum + x.due, 0),
+      paid: summaries.reduce((sum, x) => sum + x.paid, 0),
+      withoutPlan: db.students.filter(
+        (x) =>
+          x.funding === "Платное" &&
+          !x.archivedAt &&
+          !plans.some((p) => p.studentId === x.id),
+      ).length,
+      years: [...new Set(s.plans.map((p) => p.academicYear))],
+    };
+  },
+
+  async planKeys() {
+    return (await demoLoad()).plans.map((p) => ({
+      studentId: p.studentId,
+      academicYear: p.academicYear,
+    }));
   },
 
   async listPlans(studentId) {

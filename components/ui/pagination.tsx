@@ -1,15 +1,17 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { pageNumbers } from "@/lib/data/pagination";
 
 const arrowClass =
   "rounded-lg p-2 text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] disabled:pointer-events-none disabled:opacity-40";
 
-/** Футер таблицы: «1–10 из N» + номера страниц. */
+/** Футер таблицы: «1–10 из N» + номера страниц; loading — идёт запрос страницы. */
 export function Pagination({
   page,
   totalPages,
   rangeStart,
   rangeEnd,
   total,
+  loading = false,
   onPageChange,
 }: {
   page: number;
@@ -17,12 +19,19 @@ export function Pagination({
   rangeStart: number;
   rangeEnd: number;
   total: number;
+  loading?: boolean;
   onPageChange: (page: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-blk-border px-5 py-3.5 text-sm">
-      <span className="text-blk-muted">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-blk-border px-5 py-3.5 text-sm">
+      <span className="flex items-center gap-2 text-blk-muted tabular-nums">
         {total === 0 ? "0 из 0" : `${rangeStart}–${rangeEnd} из ${total}`}
+        {loading && (
+          <LoaderCircle
+            aria-label="Загрузка"
+            className="size-3.5 animate-spin"
+          />
+        )}
       </span>
       <div className="flex items-center gap-1">
         <button
@@ -34,21 +43,27 @@ export function Pagination({
         >
           <ChevronLeft className="size-4" />
         </button>
-        {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onPageChange(n)}
-            aria-current={n === page ? "page" : undefined}
-            className={`min-w-8 rounded-lg px-2 py-1.5 transition-colors ${
-              n === page
-                ? "bg-blk-accent/15 text-blk-accent"
-                : "text-[#c9c9cf] hover:bg-[#1c1c21]"
-            }`}
-          >
-            {n}
-          </button>
-        ))}
+        {pageNumbers(page, totalPages).map((n, i) =>
+          n === null ? (
+            <span key={`gap-${i}`} className="px-1 text-blk-muted">
+              …
+            </span>
+          ) : (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onPageChange(n)}
+              aria-current={n === page ? "page" : undefined}
+              className={`min-w-8 rounded-lg px-2 py-1.5 tabular-nums transition-colors ${
+                n === page
+                  ? "bg-blk-accent/15 text-blk-accent"
+                  : "text-[#c9c9cf] hover:bg-[#1c1c21]"
+              }`}
+            >
+              {n}
+            </button>
+          ),
+        )}
         <button
           type="button"
           aria-label="Следующая страница"

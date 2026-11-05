@@ -8,7 +8,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useHashTab } from "@/components/ui/use-hash-tab";
 import { selectClass } from "@/components/ui/modal";
 import {
@@ -18,6 +18,8 @@ import {
   moneyText,
   tuitionSummary,
 } from "@/lib/data";
+import { paymentsApi } from "@/lib/data/payments-api";
+import type { TuitionTotals } from "@/lib/data/payments-list";
 import { DebtorsPanel } from "./debtors-panel";
 import { JournalPanel } from "./journal-panel";
 import { PlansPanel } from "./plans-panel";
@@ -52,6 +54,19 @@ export function PaymentsView() {
   const [version, setVersion] = useState(0);
   const [journalShown, setJournalShown] = useState(false);
   if (tab === "journal" && !journalShown) setJournalShown(true);
+  const [plansShown, setPlansShown] = useState(false);
+  if (tab === "plans" && !plansShown) setPlansShown(true);
+  const [yearTotals, setYearTotals] = useState<TuitionTotals | null>(null);
+  useEffect(() => {
+    let alive = true;
+    paymentsApi
+      .yearTotals(year)
+      .then((t) => alive && setYearTotals(t))
+      .catch(() => alive && setYearTotals(null));
+    return () => {
+      alive = false;
+    };
+  }, [year, version]);
 
   const changed = () => {
     void reload();
@@ -185,12 +200,15 @@ export function PaymentsView() {
               aria-labelledby="tab-plans"
               hidden={tab !== "plans"}
             >
-              <PlansPanel
-                year={year}
-                data={data}
-                onChanged={changed}
-                onOpenStudent={setStudentId}
-              />
+              {plansShown && (
+                <PlansPanel
+                  year={year}
+                  version={version}
+                  withoutPlan={yearTotals?.withoutPlan ?? 0}
+                  onChanged={changed}
+                  onOpenStudent={setStudentId}
+                />
+              )}
             </div>
             <div
               id="panel-journal"

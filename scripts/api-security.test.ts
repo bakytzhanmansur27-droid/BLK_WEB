@@ -243,6 +243,13 @@ const ROUTES: RouteCase[] = [
   },
   // Публичная проверка справки: без сессии, но не с чужого сайта
   { path: "verify", method: "GET", allowed: null, denied: null },
+  {
+    path: "admin/payments/plans",
+    method: "GET",
+    allowed: ADMIN,
+    denied: TEACHER,
+    needsSession: true,
+  },
 ];
 
 const route = (path: string, method = "POST") =>

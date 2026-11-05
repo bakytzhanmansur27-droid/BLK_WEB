@@ -1,46 +1,60 @@
 "use client";
 
-import { Download, FileUp, Pencil, Plus, Search, Users, X } from "lucide-react";
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import {
+  Download,
+  FileUp,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { downloadTuitionTemplate } from "@/components/import/templates";
+import { toastDataError } from "@/components/ui/data-error-toast";
 import { secondaryButtonClass, selectClass } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
+import { useDebounced } from "@/components/ui/use-debounced";
+import { useServerPage } from "@/components/ui/use-server-page";
 import {
-  almatyToday,
   compareGroupCodes,
   dayText,
   moneyText,
   parseTuitionTable,
-  tuitionSummary,
-  type Student,
+  type TuitionPlan,
   type TuitionRawRow,
 } from "@/lib/data";
+import { pageSpan } from "@/lib/data/pagination";
+import { paymentsApi } from "@/lib/data/payments-api";
+import type { PlanListRow, PlanShow } from "@/lib/data/payments-list";
 import { useDatabase } from "@/lib/data/provider";
 import { readSpreadsheet, SpreadsheetError } from "@/lib/xlsx";
 import { ApplyGroupModal } from "./apply-group-modal";
 import { PlanModal } from "./plan-modal";
 import { TuitionImportModal } from "./tuition-import-modal";
-import type { PaymentsAdminData } from "./use-payments-admin";
 import { PaymentProgress } from "./ui";
 
-const PAGE_SIZE = 15;
-
-type Show = "all" | "noplan" | "debt";
+type PlanKeys = Pick<TuitionPlan, "studentId" | "academicYear">[];
 
 /**
  * «Планы»: студенты на платной основе (и все, у кого есть план на год) —
  * сумма, оплачено, остаток, ближайший платёж; «Задать» / «Изменить»,
- * «Применить к группе», шаблон и импорт из Excel.
+ * «Применить к группе», шаблон и импорт из Excel. Список, поиск и фильтры — на
+ * сервере (страницами); version — перечитать после записи.
  */
 export function PlansPanel({
   year,
-  data,
+  version,
+  withoutPlan,
   onChanged,
   onOpenStudent,
 }: {
   year: number;
-  data: PaymentsAdminData;
+  version: number;
+  /** Студентов на платной основе без плана на год (итоги базы) */
+  withoutPlan: number;
   onChanged: () => void;
   /** Карточка оплаты студента (история чеков) */
   onOpenStudent?: (studentId: string) => void;
@@ -49,85 +63,49 @@ export function PlansPanel({
   const fileRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
-  const [show, setShow] = useState<Show>("all");
-  const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Student | null>(null);
-  const [applying, setApplying] = useState(false);
+  const [show, setShow] = useState<PlanShow>("all");
+  const [editing, setEditing] = useState<PlanListRow | null>(null);
+  const [applying, setApplying] = useState<PlanKeys | null>(null);
   const [importing, setImporting] = useState<{
     fileName: string;
     rows: TuitionRawRow[];
+    plans: PlanKeys;
   } | null>(null);
-  const today = almatyToday();
+  const [keysPending, setKeysPending] = useState(false);
 
-  const plansByStudent = useMemo(
-    () =>
-      new Map(
-        data.plans
-          .filter((p) => p.academicYear === year)
-          .map((p) => [p.studentId, p]),
+  const q = useDebounced(query).trim();
+  const load = useCallback(
+    (page: number) =>
+      paymentsApi.planPage(
+        { year, query: q, group: group === "all" ? null : group, show },
+        page,
       ),
-    [data.plans, year],
+    [year, q, group, show],
   );
-
-  const rows = useMemo(
-    () =>
-      db.students
-        .filter(
-          (s) =>
-            (s.funding === "Платное" && !s.archivedAt) ||
-            plansByStudent.has(s.id),
-        )
-        .map((s) => {
-          const plan = plansByStudent.get(s.id) ?? null;
-          return {
-            student: s,
-            plan,
-            summary: plan
-              ? tuitionSummary(
-                  plan,
-                  data.payments.filter((p) => p.planId === plan.id),
-                  today,
-                )
-              : null,
-          };
-        })
-        .sort(
-          (a, b) =>
-            compareGroupCodes(a.student.group, b.student.group) ||
-            a.student.name.localeCompare(b.student.name, "ru"),
-        ),
-    [db.students, plansByStudent, data.payments, today],
-  );
-
-  const groups = [...new Set(rows.map((r) => r.student.group))].sort(
-    compareGroupCodes,
-  );
-  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
-  const q = useDeferredValue(query).trim().toLowerCase();
-  const filtered = rows.filter(
-    (r) =>
-      (group === "all" || r.student.group === group) &&
-      (show === "all" ||
-        (show === "noplan" && !r.plan) ||
-        (show === "debt" && !!r.summary && r.summary.remaining > 0)) &&
-      (!q ||
-        r.student.name.toLowerCase().includes(q) ||
-        r.student.id.toLowerCase().includes(q)),
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const pageRows = filtered.slice(start, start + PAGE_SIZE);
-  const withoutPlan = rows.filter(
-    (r) => !r.plan && r.student.funding === "Платное",
-  ).length;
+  const { data, error, loading, setPage } = useServerPage(load, version);
+  const groups = db.groups.map((g) => g.id).sort(compareGroupCodes);
+  const pageRows = data?.rows ?? [];
   const hasFilters = q !== "" || group !== "all" || show !== "all";
+
+  /** Кто уже с планом: все пары «студент × год» — перед окном, не со списком. */
+  async function withPlanKeys(open: (plans: PlanKeys) => void) {
+    setKeysPending(true);
+    try {
+      open(await paymentsApi.planKeys());
+    } catch (e) {
+      toastDataError(e);
+    } finally {
+      setKeysPending(false);
+    }
+  }
 
   async function onFile(file: File) {
     try {
       const parsed = parseTuitionTable(await readSpreadsheet(file));
       if (!parsed.ok) return toast.error(parsed.error);
-      setImporting({ fileName: file.name, rows: parsed.rows });
+      await withPlanKeys((plans) =>
+        setImporting({ fileName: file.name, rows: parsed.rows, plans }),
+      );
     } catch (e) {
       toast.error(
         e instanceof SpreadsheetError ? e.message : "Не удалось прочитать файл",
@@ -142,10 +120,7 @@ export function PlansPanel({
           <Search className="size-4 text-blk-muted" />
           <input
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder="ФИО или ID студента"
             aria-label="Поиск студента"
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
@@ -153,10 +128,7 @@ export function PlansPanel({
         </label>
         <select
           value={group}
-          onChange={(e) => {
-            setGroup(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setGroup(e.target.value)}
           aria-label="Группа"
           className={`${selectClass} min-w-[130px]`}
         >
@@ -167,10 +139,7 @@ export function PlansPanel({
         </select>
         <select
           value={show}
-          onChange={(e) => {
-            setShow(e.target.value as Show);
-            setPage(1);
-          }}
+          onChange={(e) => setShow(e.target.value as PlanShow)}
           aria-label="Показать"
           className={`${selectClass} min-w-[150px]`}
         >
@@ -185,7 +154,6 @@ export function PlansPanel({
               setQuery("");
               setGroup("all");
               setShow("all");
-              setPage(1);
             }}
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
@@ -196,8 +164,9 @@ export function PlansPanel({
         <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           <button
             type="button"
-            onClick={() => setApplying(true)}
-            className={secondaryButtonClass}
+            onClick={() => void withPlanKeys(setApplying)}
+            disabled={keysPending}
+            className={`${secondaryButtonClass} disabled:opacity-50`}
           >
             <Users className="size-4 text-blk-accent" />
             Применить к группе
@@ -213,7 +182,8 @@ export function PlansPanel({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className={secondaryButtonClass}
+            disabled={keysPending}
+            className={`${secondaryButtonClass} disabled:opacity-50`}
           >
             <FileUp className="size-4 text-blk-accent" />
             Импорт из Excel
@@ -241,7 +211,10 @@ export function PlansPanel({
       )}
 
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-        <div className="overflow-x-auto">
+        <div
+          className={`overflow-x-auto transition-opacity ${loading && data ? "opacity-60" : ""}`}
+          aria-busy={loading}
+        >
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
@@ -255,131 +228,144 @@ export function PlansPanel({
               </tr>
             </thead>
             <tbody>
-              {pageRows.map(({ student: s, plan, summary }) => (
-                <tr
-                  key={s.id}
-                  className="border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-[#17171b]"
-                >
-                  <td className="py-3 pr-4 pl-5">
-                    {onOpenStudent ? (
+              {pageRows.map((row) => {
+                const { student: s, plan, summary } = row;
+                return (
+                  <tr
+                    key={s.id}
+                    className="border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-[#17171b]"
+                  >
+                    <td className="py-3 pr-4 pl-5">
+                      {onOpenStudent ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenStudent(s.id)}
+                          className="text-left font-medium hover:text-blk-accent"
+                        >
+                          {s.name}
+                        </button>
+                      ) : (
+                        <div className="font-medium">{s.name}</div>
+                      )}
+                      <div className="text-xs text-blk-muted">
+                        {s.id}
+                        {s.funding !== "Платное" &&
+                          ` · ${s.funding ?? "основа не указана"}`}
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 text-[#e4e4e9]">{s.group}</td>
+                    {summary && plan ? (
+                      <>
+                        <td className="py-3 pr-4 tabular-nums">
+                          {moneyText(summary.due)}
+                          {summary.discount > 0 && (
+                            <div className="text-xs text-blk-muted">
+                              скидка {moneyText(summary.discount)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-emerald-300 tabular-nums">
+                          {moneyText(summary.paid)}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div
+                            className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : summary.remaining ? "" : "text-emerald-300"}`}
+                          >
+                            {moneyText(summary.remaining)}
+                          </div>
+                          <PaymentProgress
+                            value={summary.progress}
+                            className="mt-1.5 w-28"
+                          />
+                        </td>
+                        <td className="py-3 pr-4 tabular-nums">
+                          {summary.next ? (
+                            <span
+                              className={
+                                summary.next.status === "overdue"
+                                  ? "text-[#ff8fae]"
+                                  : ""
+                              }
+                            >
+                              {dayText(summary.next.dueDate)} ·{" "}
+                              {moneyText(summary.next.left)}
+                            </span>
+                          ) : (
+                            <span className="text-blk-muted">
+                              {plan.schedule.length
+                                ? "всё оплачено"
+                                : "без графика"}
+                            </span>
+                          )}
+                        </td>
+                      </>
+                    ) : (
+                      <td colSpan={4} className="py-3 pr-4 text-blk-muted">
+                        План на этот год не задан
+                      </td>
+                    )}
+                    <td className="py-3 pr-5 text-right">
                       <button
                         type="button"
-                        onClick={() => onOpenStudent(s.id)}
-                        className="text-left font-medium hover:text-blk-accent"
+                        onClick={() => setEditing(row)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                          plan
+                            ? "text-blk-muted hover:bg-[#1f1f24] hover:text-blk-accent"
+                            : "text-blk-accent hover:bg-blk-accent/10"
+                        }`}
+                        aria-label={`${plan ? "Изменить" : "Задать"} план: ${s.name}`}
                       >
-                        {s.name}
-                      </button>
-                    ) : (
-                      <div className="font-medium">{s.name}</div>
-                    )}
-                    <div className="text-xs text-blk-muted">
-                      {s.id}
-                      {s.funding !== "Платное" &&
-                        ` · ${s.funding ?? "основа не указана"}`}
-                    </div>
-                  </td>
-                  <td className="py-3 pr-4 text-[#e4e4e9]">{s.group}</td>
-                  {summary && plan ? (
-                    <>
-                      <td className="py-3 pr-4 tabular-nums">
-                        {moneyText(summary.due)}
-                        {summary.discount > 0 && (
-                          <div className="text-xs text-blk-muted">
-                            скидка {moneyText(summary.discount)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 pr-4 text-emerald-300 tabular-nums">
-                        {moneyText(summary.paid)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <div
-                          className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : summary.remaining ? "" : "text-emerald-300"}`}
-                        >
-                          {moneyText(summary.remaining)}
-                        </div>
-                        <PaymentProgress
-                          value={summary.progress}
-                          className="mt-1.5 w-28"
-                        />
-                      </td>
-                      <td className="py-3 pr-4 tabular-nums">
-                        {summary.next ? (
-                          <span
-                            className={
-                              summary.next.status === "overdue"
-                                ? "text-[#ff8fae]"
-                                : ""
-                            }
-                          >
-                            {dayText(summary.next.dueDate)} ·{" "}
-                            {moneyText(summary.next.left)}
-                          </span>
+                        {plan ? (
+                          <Pencil className="size-4" />
                         ) : (
-                          <span className="text-blk-muted">
-                            {plan.schedule.length
-                              ? "всё оплачено"
-                              : "без графика"}
-                          </span>
+                          <Plus className="size-4" />
                         )}
-                      </td>
-                    </>
-                  ) : (
-                    <td colSpan={4} className="py-3 pr-4 text-blk-muted">
-                      План на этот год не задан
+                        {plan ? "Изменить" : "Задать"}
+                      </button>
                     </td>
-                  )}
-                  <td className="py-3 pr-5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(s)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors ${
-                        plan
-                          ? "text-blk-muted hover:bg-[#1f1f24] hover:text-blk-accent"
-                          : "text-blk-accent hover:bg-blk-accent/10"
-                      }`}
-                      aria-label={`${plan ? "Изменить" : "Задать"} план: ${s.name}`}
-                    >
-                      {plan ? (
-                        <Pencil className="size-4" />
-                      ) : (
-                        <Plus className="size-4" />
-                      )}
-                      {plan ? "Изменить" : "Задать"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                  </tr>
+                );
+              })}
               {pageRows.length === 0 && (
                 <tr>
                   <td
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {rows.length
-                      ? "Никого не найдено"
-                      : "Студентов на платной основе нет — основа обучения задаётся в карточке студента"}
+                    {error ? (
+                      error
+                    ) : !data ? (
+                      <span className="inline-flex items-center gap-2">
+                        <LoaderCircle className="size-4 animate-spin" />
+                        Загружаем планы…
+                      </span>
+                    ) : hasFilters ? (
+                      "Никого не найдено"
+                    ) : (
+                      "Студентов на платной основе нет — основа обучения задаётся в карточке студента"
+                    )}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-        <Pagination
-          page={currentPage}
-          totalPages={totalPages}
-          rangeStart={start + 1}
-          rangeEnd={start + pageRows.length}
-          total={filtered.length}
-          onPageChange={setPage}
-        />
+        {data && (
+          <Pagination
+            {...pageSpan(data)}
+            page={data.page}
+            total={data.total}
+            loading={loading}
+            onPageChange={setPage}
+          />
+        )}
       </section>
 
       {editing && (
         <PlanModal
-          student={editing}
+          student={editing.student}
           year={year}
-          plan={plansByStudent.get(editing.id) ?? null}
+          plan={editing.plan}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -391,10 +377,10 @@ export function PlansPanel({
         <ApplyGroupModal
           year={year}
           group={group === "all" ? null : group}
-          plans={data.plans}
-          onClose={() => setApplying(false)}
+          plans={applying}
+          onClose={() => setApplying(null)}
           onSaved={() => {
-            setApplying(false);
+            setApplying(null);
             onChanged();
           }}
         />
@@ -403,7 +389,7 @@ export function PlansPanel({
         <TuitionImportModal
           fileName={importing.fileName}
           rows={importing.rows}
-          plans={data.plans}
+          plans={importing.plans}
           onClose={() => setImporting(null)}
           onDone={onChanged}
         />
