@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { login, teacherClient } from "../helpers";
 
 /**
- * Окно фото (обрезка внутри «Профиля»): после закрытия любым способом
+ * Окно фото (обрезка внутри окна фото в мобильном профиле; в вебе окна одно
+ * в другом больше нет — вкладка «Настройки»): после закрытия любым способом
  * страница снова прокручивается колёсиком. Раньше вложенные окна, закрытые
  * разом, оставляли body { overflow: hidden }.
  */
@@ -30,7 +31,10 @@ async function expectPageScrolls(page: Page) {
 }
 
 async function openCropper(page: Page) {
-  await page.getByLabel("Фото профиля").first().setInputFiles(IMAGE);
+  await page
+    .locator(`input[type="file"][aria-label="Фото профиля"]`)
+    .first()
+    .setInputFiles(IMAGE);
   await expect(page.getByLabel("Масштаб")).toBeVisible();
 }
 
@@ -75,11 +79,12 @@ test("преподаватель: фото профиля — после зак�
   page,
 }) => {
   await login(page, "teacher");
+  await page.goto("/m/teacher");
+  await page.getByRole("navigation").getByRole("button", { name: "Профиль" }).click();
   await makeTall(page);
 
   const openProfile = async () => {
-    await page.locator("header button[aria-haspopup=menu]").click();
-    await page.getByRole("menuitem", { name: "Профиль" }).click();
+    await page.getByRole("button", { name: "Изменить фото профиля" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   };
 

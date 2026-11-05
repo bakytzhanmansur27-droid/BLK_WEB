@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DataError } from "@/lib/data";
 import { FEATURES } from "@/lib/features";
@@ -35,7 +35,7 @@ import { ReportProblemButton } from "@/components/support/report-problem";
 import { LanguageRow } from "@/components/ui/language-switch";
 import { tr, lazyMap, lazyList } from "@/lib/i18n";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
-import { useHashTab } from "@/components/ui/use-hash-tab";
+import { useActiveTabInView, useHashTab } from "@/components/ui/use-hash-tab";
 import { LoginJournal } from "./login-journal";
 import { SettingsCard as Card } from "./settings-card";
 import { valueLabel } from "@/lib/i18n/values";
@@ -293,6 +293,8 @@ export function SettingsView() {
   // Раздел — в адресе (/settings#security: прямая ссылка, перезагрузка)
   const [hashTab, setTab] = useHashTab<Section>(TAB_IDS, "profile");
   const tab = hashTab ?? "profile";
+  const tabsRef = useRef<HTMLElement>(null);
+  useActiveTabInView(tabsRef, hashTab);
   const [saved, setSaved] = useState<Settings>(initialSettings);
   const [draft, setDraft] = useState<Settings>(initialSettings);
   const [passwords, setPasswords] = useState<Passwords>(emptyPasswords);
@@ -443,6 +445,7 @@ export function SettingsView() {
       <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* Tabs */}
         <nav
+          ref={tabsRef}
           role="tablist"
           aria-label={tr("admin.institution_view.razdely_nastroek")}
           aria-orientation="vertical"
