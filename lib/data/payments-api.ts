@@ -123,6 +123,12 @@ async function run<T>(
 
 const client = () => createClient();
 
+/** Все строки запроса пакетами: для должников и выгрузок. */
+const readAll = <T>(read: Parameters<typeof readAllPages<T>>[0]) =>
+  readAllPages<T>(read).catch((e: unknown) => {
+    throw dataError(e);
+  });
+
 /** Страница списка с маршрута /api/admin/payments/*. */
 async function getPage<T>(url: string): Promise<Page<T>> {
   let res: Response;
@@ -329,7 +335,7 @@ const supabaseApi = {
 
   /** Все пары «студент × год» — импорт и «Применить к группе». */
   async planKeys(): Promise<{ studentId: string; academicYear: number }[]> {
-    const rows = await readAllPages<{
+    const rows = await readAll<{
       student_id: string;
       academic_year: number;
     }>((from, to) =>
@@ -338,9 +344,7 @@ const supabaseApi = {
         .select("student_id, academic_year")
         .order("id")
         .range(from, to),
-    ).catch((e: unknown) => {
-      throw dataError(e);
-    });
+    );
     return rows.map((r) => ({
       studentId: r.student_id,
       academicYear: r.academic_year,
@@ -349,19 +353,24 @@ const supabaseApi = {
 
   /** Планы учреждения (с графиком): все или одного студента. */
   async listPlans(studentId?: string): Promise<TuitionPlan[]> {
-    let q = client().from("tuition_plans").select(PLAN_COLUMNS);
-    if (studentId) q = q.eq("student_id", studentId);
-    const rows = await run<PlanRow[]>(q.limit(10000));
+    const rows = await readAll<PlanRow>((from, to) => {
+      let q = client().from("tuition_plans").select(PLAN_COLUMNS);
+      if (studentId) q = q.eq("student_id", studentId);
+      return q.order("id").range(from, to);
+    });
     return rows.map(mapPlan);
   },
 
   /** Чеки учреждения (или одного студента), новые сверху. */
   async listPayments(studentId?: string): Promise<PaymentRecord[]> {
-    let q = client().from("payments").select(PAYMENT_COLUMNS);
-    if (studentId) q = q.eq("student_id", studentId);
-    const rows = await run<PaymentRow[]>(
-      q.order("created_at", { ascending: false }).limit(10000),
-    );
+    const rows = await readAll<PaymentRow>((from, to) => {
+      let q = client().from("payments").select(PAYMENT_COLUMNS);
+      if (studentId) q = q.eq("student_id", studentId);
+      return q
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to);
+    });
     return rows.map(mapPayment);
   },
 

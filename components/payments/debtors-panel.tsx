@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSpreadsheet, Search, X } from "lucide-react";
+import { FileSpreadsheet, LoaderCircle, Search, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { downloadXlsx } from "@/components/ui/bulk-bar";
 import { toastDataError } from "@/components/ui/data-error-toast";
@@ -15,7 +15,7 @@ import {
   moneyText,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
-import type { PaymentsAdminData } from "./use-payments-admin";
+import { usePaymentsAdmin } from "./use-payments-admin";
 import { MoneyInput, PaymentProgress } from "./ui";
 
 const PAGE_SIZE = 15;
@@ -27,15 +27,16 @@ const PAGE_SIZE = 15;
  */
 export function DebtorsPanel({
   year,
-  data,
+  version,
   onOpenStudent,
 }: {
   year: number;
-  data: PaymentsAdminData;
+  version: number;
   onOpenStudent: (studentId: string) => void;
 }) {
   const db = useDatabase();
   const api = useDataApi();
+  const { data, message } = usePaymentsAdmin(version);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
   const [overdueOnly, setOverdueOnly] = useState(false);
@@ -46,8 +47,8 @@ export function DebtorsPanel({
   const rows = useMemo(
     () =>
       debtorRows(
-        data.plans,
-        data.payments,
+        data?.plans ?? [],
+        data?.payments ?? [],
         db.students.map((s) => ({ id: s.id, name: s.name, group: s.group })),
         year,
         today,
@@ -285,7 +286,18 @@ export function DebtorsPanel({
                     colSpan={5}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {rows.length ? "Никого не найдено" : "Должников нет"}
+                    {message ? (
+                      message
+                    ) : !data ? (
+                      <span className="inline-flex items-center gap-2">
+                        <LoaderCircle className="size-4 animate-spin" />
+                        Считаем остатки…
+                      </span>
+                    ) : rows.length ? (
+                      "Никого не найдено"
+                    ) : (
+                      "Должников нет"
+                    )}
                   </td>
                 </tr>
               )}

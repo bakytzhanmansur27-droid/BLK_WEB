@@ -3,29 +3,20 @@
 import {
   ClipboardList,
   History,
-  LoaderCircle,
   ReceiptText,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useHashTab } from "@/components/ui/use-hash-tab";
 import { selectClass } from "@/components/ui/modal";
-import {
-  academicYear,
-  academicYearLabel,
-  almatyToday,
-  moneyText,
-  tuitionSummary,
-} from "@/lib/data";
-import { paymentsApi } from "@/lib/data/payments-api";
-import type { TuitionTotals } from "@/lib/data/payments-list";
+import { academicYear, academicYearLabel, moneyText } from "@/lib/data";
 import { DebtorsPanel } from "./debtors-panel";
 import { JournalPanel } from "./journal-panel";
 import { PlansPanel } from "./plans-panel";
 import { ReviewPanel } from "./review-panel";
 import { StudentPaymentsModal } from "./student-payments-modal";
-import { usePaymentsAdmin } from "./use-payments-admin";
+import { usePaymentsTotals } from "./use-payments-admin";
 
 type Tab = "review" | "debtors" | "plans" | "journal";
 
@@ -48,54 +39,22 @@ export function PaymentsView() {
   const tab = hashTab ?? "review";
   const current = academicYear();
   const [year, setYear] = useState(current);
-  const { data, message, reload } = usePaymentsAdmin();
   const [studentId, setStudentId] = useState<string | null>(null);
-  // Журнал перечитывается после любой записи
+  // Списки, итоги и журнал перечитываются после любой записи
   const [version, setVersion] = useState(0);
   const [journalShown, setJournalShown] = useState(false);
   if (tab === "journal" && !journalShown) setJournalShown(true);
   const [plansShown, setPlansShown] = useState(false);
   if (tab === "plans" && !plansShown) setPlansShown(true);
-  const [yearTotals, setYearTotals] = useState<TuitionTotals | null>(null);
-  useEffect(() => {
-    let alive = true;
-    paymentsApi
-      .yearTotals(year)
-      .then((t) => alive && setYearTotals(t))
-      .catch(() => alive && setYearTotals(null));
-    return () => {
-      alive = false;
-    };
-  }, [year, version]);
+  const [debtorsShown, setDebtorsShown] = useState(false);
+  if (tab === "debtors" && !debtorsShown) setDebtorsShown(true);
+  const { totals, pending } = usePaymentsTotals(year, version);
 
-  const changed = () => {
-    void reload();
-    setVersion((v) => v + 1);
-  };
+  const changed = () => setVersion((v) => v + 1);
 
   const years = [
-    ...new Set([
-      current - 1,
-      current,
-      current + 1,
-      ...(data?.plans.map((p) => p.academicYear) ?? []),
-    ]),
+    ...new Set([current - 1, current, current + 1, ...(totals?.years ?? [])]),
   ].sort((a, b) => b - a);
-  const today = almatyToday();
-  const yearPlans = data?.plans.filter((p) => p.academicYear === year) ?? [];
-  const totals = yearPlans.reduce(
-    (acc, plan) => {
-      const s = tuitionSummary(
-        plan,
-        data!.payments.filter((p) => p.planId === plan.id),
-        today,
-      );
-      return { due: acc.due + s.due, paid: acc.paid + s.paid };
-    },
-    { due: 0, paid: 0 },
-  );
-  const pending =
-    data?.payments.filter((p) => p.status === "pending").length ?? 0;
 
   return (
     <main className="flex min-w-0 flex-1 flex-col px-4 py-7 sm:px-8">
@@ -105,8 +64,8 @@ export function PaymentsView() {
             Оплата
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            {data
-              ? `Планов: ${yearPlans.length} · к оплате ${moneyText(totals.due)} · оплачено ${moneyText(totals.paid)}`
+            {totals
+              ? `Планов: ${totals.plans} · к оплате ${moneyText(totals.due)} · оплачено ${moneyText(totals.paid)}`
               : "Учёт оплаты обучения по чекам студентов"}
           </p>
         </div>
@@ -159,67 +118,56 @@ export function PaymentsView() {
       </div>
 
       <div className="mt-4">
-        {message ? (
-          <p className="rounded-2xl border border-blk-border bg-blk-card px-5 py-14 text-center text-sm text-blk-muted">
-            {message}
-          </p>
-        ) : !data ? (
-          <p className="flex items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card px-5 py-14 text-sm text-blk-muted">
-            <LoaderCircle className="size-4 animate-spin" />
-            Загружаем оплату…
-          </p>
-        ) : (
-          <>
-            <div
-              id="panel-review"
-              role="tabpanel"
-              aria-labelledby="tab-review"
-              hidden={tab !== "review"}
-            >
-              <ReviewPanel
-                version={version}
-                onChanged={changed}
-                onOpenStudent={setStudentId}
-              />
-            </div>
-            <div
-              id="panel-debtors"
-              role="tabpanel"
-              aria-labelledby="tab-debtors"
-              hidden={tab !== "debtors"}
-            >
-              <DebtorsPanel
-                year={year}
-                data={data}
-                onOpenStudent={setStudentId}
-              />
-            </div>
-            <div
-              id="panel-plans"
-              role="tabpanel"
-              aria-labelledby="tab-plans"
-              hidden={tab !== "plans"}
-            >
-              {plansShown && (
-                <PlansPanel
-                  year={year}
-                  version={version}
-                  withoutPlan={yearTotals?.withoutPlan ?? 0}
-                  onChanged={changed}
-                  onOpenStudent={setStudentId}
-                />
-              )}
-            </div>
-            <div
-              id="panel-journal"
-              role="tabpanel"
-              aria-labelledby="tab-journal"
-              hidden={tab !== "journal"}
-            >
-              {journalShown && <JournalPanel version={version} />}
-            </div>
-          </>
-        )}
+        <div
+          id="panel-review"
+          role="tabpanel"
+          aria-labelledby="tab-review"
+          hidden={tab !== "review"}
+        >
+          <ReviewPanel
+            version={version}
+            onChanged={changed}
+            onOpenStudent={setStudentId}
+          />
+        </div>
+        <div
+          id="panel-debtors"
+          role="tabpanel"
+          aria-labelledby="tab-debtors"
+          hidden={tab !== "debtors"}
+        >
+          {debtorsShown && (
+            <DebtorsPanel
+              year={year}
+              version={version}
+              onOpenStudent={setStudentId}
+            />
+          )}
+        </div>
+        <div
+          id="panel-plans"
+          role="tabpanel"
+          aria-labelledby="tab-plans"
+          hidden={tab !== "plans"}
+        >
+          {plansShown && (
+            <PlansPanel
+              year={year}
+              version={version}
+              withoutPlan={totals?.withoutPlan ?? 0}
+              onChanged={changed}
+              onOpenStudent={setStudentId}
+            />
+          )}
+        </div>
+        <div
+          id="panel-journal"
+          role="tabpanel"
+          aria-labelledby="tab-journal"
+          hidden={tab !== "journal"}
+        >
+          {journalShown && <JournalPanel version={version} />}
+        </div>
       </div>
 
       {studentId && (

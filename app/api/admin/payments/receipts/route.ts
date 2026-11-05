@@ -7,7 +7,11 @@ import {
   type PaymentRow,
   type ReceiptListRow,
 } from "@/lib/data/payments-list";
-import { plansWithSummary } from "@/lib/data/payments-server";
+import {
+  isSchemaPendingError,
+  plansWithSummary,
+  SCHEMA_PENDING,
+} from "@/lib/data/payments-server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 
@@ -63,6 +67,7 @@ export async function GET(request: Request) {
     }));
     return NextResponse.json({ ...page, rows });
   } catch (e) {
+    if (isSchemaPendingError(e)) return fail(503, SCHEMA_PENDING);
     logError("payments: receipts page", e);
     return fail(500, "Не удалось загрузить чеки");
   }
