@@ -579,3 +579,18 @@ html:has([data-glass]) {
   color: var(--g-danger);
   font-weight: 500;
 }
+
+/* ─── Экраны: выделенные блоки и акцентные заливки ──────────────────────── */
+
+[data-glass] .bg-blk-accent.text-\[\#1a1014\] {
+  background-image: var(--g-fill-primary);
+}
+
+[data-glass] .from-\[\#241a1e\],
+[data-glass] .from-\[\#1c1c21\],
+[data-glass] .from-\[\#1d1418\] {
+  background-image: var(--g-fill-neon);
+  box-shadow:
+    var(--g-edge),
+    var(--g-shadow-sm);
+}

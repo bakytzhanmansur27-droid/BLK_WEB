@@ -9,6 +9,7 @@ import {
   ScrollText,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { NeonRim } from "@/components/glass/glass";
 import { useCurrentStudent } from "@/components/student/data";
 import {
   GPA_PENDING,
@@ -92,11 +93,7 @@ export function GradesScreen({
                 role="radio"
                 aria-checked={on}
                 onClick={() => onTerm(t)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${
-                  on
-                    ? "bg-blk-accent font-medium text-[#1a1014]"
-                    : "bg-blk-card text-[#c9c9cf]"
-                }`}
+                className={`g-chip g-pressable shrink-0 ${on ? "g-chip-on" : ""}`}
               >
                 {semesterLabel(t)}
               </button>
@@ -104,7 +101,8 @@ export function GradesScreen({
           })}
         </div>
       )}
-      <section className="flex items-center gap-4 rounded-2xl border border-blk-accent/30 bg-blk-accent/10 p-4">
+      <section className="g-neon flex items-center gap-4 rounded-[var(--g-radius-card)] p-4">
+        <NeonRim />
         <div className="text-center">
           <div className="text-4xl leading-none font-bold tabular-nums text-blk-accent">
             {gpa === null ? "—" : gpa.toFixed(2)}
@@ -136,6 +134,7 @@ export function GradesScreen({
         </div>
         <button
           type="button"
+          data-open="gpa"
           onClick={onCalculator}
           className="flex shrink-0 flex-col items-center gap-1 rounded-xl bg-[#0f0f12]/70 px-3 py-2 text-sm text-blk-accent"
         >
@@ -177,7 +176,7 @@ export function GradesScreen({
       <button
         type="button"
         onClick={onTests}
-        className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-(--blk-surface)"
+        className="g-pressable flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-(--blk-surface)"
       >
         <ListChecks className="size-4 text-blk-accent" />
         <span className="flex-1">{tr("student.grades_screen.vse_testy")}</span>
@@ -185,6 +184,7 @@ export function GradesScreen({
       </button>
       <button
         type="button"
+        data-open="transcript"
         onClick={onTranscript}
         className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-(--blk-surface)"
       >

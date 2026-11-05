@@ -80,7 +80,7 @@ function SubjectHero({ result }: { result: SubjectResult }) {
   const R = 40;
   const C = 2 * Math.PI * R;
   return (
-    <section className="relative isolate transform-gpu overflow-hidden rounded-2xl border border-blk-accent/25 bg-linear-to-br from-[#1d1418] to-blk-card p-4">
+    <section className="relative isolate transform-gpu overflow-hidden rounded-[var(--g-radius-card)] border border-blk-accent/25 bg-linear-to-br from-[#1d1418] to-blk-card p-4">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_11%,transparent),transparent_60%)]"
