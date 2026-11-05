@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutDashboard,
   ListChecks,
+  Settings,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -20,7 +21,7 @@ import {
   useShownScreens,
 } from "@/components/ui/lazy-screens";
 import { TabSkeleton } from "@/components/ui/tab-skeleton";
-import { useHashTab } from "@/components/ui/use-hash-tab";
+import { useActiveTabInView, useHashTab } from "@/components/ui/use-hash-tab";
 import { useNow } from "@/components/ui/use-now";
 import { FEATURES } from "@/lib/features";
 import type { InboxTarget } from "@/lib/data";
@@ -48,6 +49,7 @@ const PRELOAD = [
   () => import("./testing-tab"),
   () => import("./certificates-panel"),
   () => import("./tuition-panel"),
+  () => import("./settings-tab"),
   () => import("./deanery-tab"),
 ];
 const ScheduleTab = dynamic(
@@ -82,6 +84,10 @@ const TuitionPanel = dynamic(
   () => import("./tuition-panel").then((m) => m.TuitionPanel),
   { loading },
 );
+const SettingsTab = dynamic(
+  () => import("./settings-tab").then((m) => m.SettingsTab),
+  { loading },
+);
 const DeaneryTab = dynamic(
   () => import("./deanery-tab").then((m) => m.DeaneryTab),
   { loading },
@@ -97,6 +103,7 @@ type Tab =
   | "testing"
   | "certificates"
   | "payment"
+  | "settings"
   | "deanery";
 
 const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
@@ -109,6 +116,7 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => (
   { id: "testing", label: tr("student.student_portal.testirovanie"), icon: ListChecks },
   { id: "certificates", label: valueLabel("Справки"), icon: FileBadge },
   { id: "payment", label: valueLabel("Оплата"), icon: Wallet },
+  { id: "settings", label: tr("student.screens.nastroyki"), icon: Settings },
   { id: "deanery", label: tr("student.student_portal.cifrovoy_dekanat"), icon: Landmark },
 ]));
 
@@ -155,6 +163,7 @@ export function StudentPortal() {
   // «Оплата» к тому же спрашивают сервер — не из снимка кабинета)
   const shown = useShownScreens<Tab>(tab);
   usePreloadWhenIdle(PRELOAD);
+  useActiveTabInView(tabsRef, hashTab);
 
   function switchTab(next: Tab) {
     setTab(next);
@@ -313,6 +322,14 @@ export function StudentPortal() {
           {shown("payment") && <TuitionPanel />}
         </div>
       )}
+      <div
+        id="panel-settings"
+        role="tabpanel"
+        aria-labelledby="tab-settings"
+        hidden={tab !== "settings"}
+      >
+        {shown("settings") && <SettingsTab />}
+      </div>
       {FEATURES.deanery && (
         <div
           id="panel-deanery"

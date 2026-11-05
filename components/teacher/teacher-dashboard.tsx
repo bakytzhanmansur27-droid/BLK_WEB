@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   MapPin,
   NotebookPen,
+  Settings,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -23,7 +24,7 @@ import {
 } from "@/components/ui/lazy-screens";
 import { AfterFullLoad } from "@/components/ui/after-full-load";
 import { TabSkeleton } from "@/components/ui/tab-skeleton";
-import { useHashTab } from "@/components/ui/use-hash-tab";
+import { useActiveTabInView, useHashTab } from "@/components/ui/use-hash-tab";
 import { CurrentLesson } from "./current-lesson";
 import {
   teacherGroups,
@@ -59,7 +60,8 @@ type Tab =
   | "gradebook"
   | "tests"
   | "assignments"
-  | "reports";
+  | "reports"
+  | "settings";
 
 const tabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
   { id: "overview", label: tr("teacher.teacher_dashboard.obzor"), icon: LayoutDashboard },
@@ -69,6 +71,7 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
   { id: "tests", label: tr("teacher.profile_screen.testy"), icon: ClipboardList },
   { id: "assignments", label: tr("teacher.modules_section.moduli"), icon: Layers },
   { id: "reports", label: tr("teacher.teacher_dashboard.otchety"), icon: ChartColumn },
+  { id: "settings", label: tr("teacher.profile_screen.nastroyki"), icon: Settings },
 ]));
 
 const TAB_IDS = tabs.map((t) => t.id);
@@ -83,6 +86,7 @@ const PRELOAD = [
   () => import("./tests-section"),
   () => import("./modules-section"),
   () => import("./reports-section"),
+  () => import("./settings-section"),
 ];
 const ScheduleSection = dynamic(
   () => import("./schedule-section").then((m) => m.ScheduleSection),
@@ -106,6 +110,11 @@ const ModulesSection = dynamic(
 );
 const ReportsSection = dynamic(
   () => import("./reports-section").then((m) => m.ReportsSection),
+  { loading },
+);
+
+const SettingsSection = dynamic(
+  () => import("./settings-section").then((m) => m.SettingsSection),
   { loading },
 );
 
@@ -302,6 +311,7 @@ export function TeacherDashboard() {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
+  useActiveTabInView(tabsRef, hashTab);
 
   // Пока пользователь не выбрал пару сам — журнал следует за текущей/следующей
   const focusId =
@@ -488,6 +498,15 @@ export function TeacherDashboard() {
             <ReportsSection />
           </AfterFullLoad>
         )}
+      </div>
+
+      <div
+        id="panel-settings"
+        role="tabpanel"
+        aria-labelledby="tab-settings"
+        hidden={tab !== "settings"}
+      >
+        {shown("settings") && <SettingsSection />}
       </div>
     </main>
   );

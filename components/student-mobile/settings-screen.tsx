@@ -7,30 +7,18 @@ import {
   Info,
   KeyRound,
   Languages,
-  LifeBuoy,
   LoaderCircle,
   LogOut,
-  Mail,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import { fieldClass, primaryButtonClass } from "@/components/ui/modal";
+import { HelpRows } from "@/components/settings/help-rows";
+import { PasswordForm } from "@/components/settings/password-form";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { NotifySwitches } from "@/components/notifications-center/notify-switches";
-import { ReportProblemButton } from "@/components/support/report-problem";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
-import {
-  APP_VERSION,
-  STUDENT_NOTIFY_KINDS,
-  SUPPORT_EMAIL,
-  type NotifyKind,
-} from "@/lib/data";
-import { useDataApi } from "@/lib/data/provider";
+import { STUDENT_NOTIFY_KINDS, type NotifyKind } from "@/lib/data";
 import { useMyProfile } from "./my-profile";
-import { valueLabel } from "@/lib/i18n/values";
-
-const PASSWORD_MIN = 8;
 
 function Group({
   icon: Icon,
@@ -51,75 +39,6 @@ function Group({
         {children}
       </div>
     </section>
-  );
-}
-
-/** Смена пароля: текущий + новый дважды. */
-function PasswordForm({ onDone }: { onDone: () => void }) {
-  const api = useDataApi();
-  const [form, setForm] = useState({ current: "", next: "", confirm: "" });
-  const [saving, setSaving] = useState(false);
-  const error =
-    form.next && form.next.length < PASSWORD_MIN
-      ? tr("common.student_settings_screen.minimum_simvolov", { PASSWORD_MIN })
-      : form.confirm && form.confirm !== form.next
-        ? tr("common.student_settings_screen.paroli_ne_sovpadayut")
-        : null;
-  const ready = form.current && form.next && form.confirm && !error;
-
-  async function submit() {
-    setSaving(true);
-    try {
-      await api.changePassword(form.current, form.next);
-      toast.success(tr("common.student_settings_screen.parol_izmenen"));
-      onDone();
-    } catch (e) {
-      toast.error(tr("common.student_settings_screen.parol_ne_izmenen"), { description: (e as Error).message });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <form
-      className="flex flex-col gap-2 px-4 pb-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready) void submit();
-      }}
-    >
-      {(
-        [
-          ["current", valueLabel("Текущий пароль"), "current-password"],
-          ["next", valueLabel("Новый пароль"), "new-password"],
-          ["confirm", valueLabel("Новый пароль ещё раз"), "new-password"],
-        ] as const
-      ).map(([key, label, auto]) => (
-        <input
-          key={key}
-          type="password"
-          autoComplete={auto}
-          placeholder={label}
-          aria-label={label}
-          value={form[key]}
-          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-          className={fieldClass}
-        />
-      ))}
-      {error && (
-        <p data-selectable className="text-sm text-[#ff8fae]">
-          {valueLabel(error)}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={!ready || saving}
-        className={`${primaryButtonClass} justify-center disabled:opacity-50`}
-      >
-        {saving && <LoaderCircle className="size-4 animate-spin" />}
-        {tr("common.student_settings_screen.smenit_parol")}
-      </button>
-    </form>
   );
 }
 
@@ -189,21 +108,7 @@ export function SettingsScreen({
       </Group>
 
       <Group icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>
-        <div className="flex items-center justify-between px-4 py-3 text-sm">
-          <span className="text-blk-muted">{tr("common.student_settings_screen.versiya")}</span>
-          <span className="tabular-nums">{APP_VERSION}</span>
-        </div>
-        <ReportProblemButton className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm" />
-        <a
-          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(tr("common.student_settings_screen.blvck_app_vopros"))}`}
-          className="flex items-center justify-between px-4 py-3 text-sm"
-        >
-          <span className="flex items-center gap-2">
-            <LifeBuoy className="size-4 text-blk-accent" />
-            {tr("common.student_settings_screen.svyazatsya_s_podderzhkoy")}
-          </span>
-          <Mail className="size-4 text-blk-muted" />
-        </a>
+        <HelpRows />
       </Group>
     </div>
   );

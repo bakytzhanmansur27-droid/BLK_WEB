@@ -1,0 +1,75 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { TwoFactorRow } from "@/components/auth/two-factor-settings";
+import { NotifySwitches } from "@/components/notifications-center/notify-switches";
+import { MyProfileProvider } from "@/components/student-mobile/my-profile";
+import { LanguageList } from "@/components/ui/language-switch";
+import type { NotifyKind } from "@/lib/data";
+import { tr } from "@/lib/i18n";
+import { HelpRows } from "./help-rows";
+import { PasswordForm } from "./password-form";
+import { SettingsCard } from "./settings-card";
+
+/**
+ * Вкладка «Настройки» веб-кабинета: профиль роли (profile) и общие разделы —
+ * те же компоненты, что в настройках мобилки.
+ */
+export function CabinetSettings({
+  notifyKinds,
+  profile,
+}: {
+  notifyKinds: NotifyKind[];
+  profile: ReactNode;
+}) {
+  const [passwordOpen, setPasswordOpen] = useState(false);
+
+  return (
+    <MyProfileProvider>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          <SettingsCard title={tr("common.cabinet_settings.profil")}>
+            {profile}
+          </SettingsCard>
+          <SettingsCard title={tr("common.cabinet_settings.bezopasnost")} flush>
+            <div className="divide-y divide-blk-border">
+              <TwoFactorRow />
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={passwordOpen}
+                  onClick={() => setPasswordOpen((v) => !v)}
+                  className="w-full px-4 py-3 text-left text-sm"
+                >
+                  {tr("common.student_settings_screen.smenit_parol")}
+                </button>
+                {passwordOpen && (
+                  <PasswordForm onDone={() => setPasswordOpen(false)} />
+                )}
+              </div>
+            </div>
+          </SettingsCard>
+          <SettingsCard title={tr("common.language.title")} flush>
+            <LanguageList />
+          </SettingsCard>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <SettingsCard
+            title={tr("common.notification_bell.uvedomleniya")}
+            description={tr("common.notification_bell.chto_prisylat")}
+            flush
+          >
+            <div className="divide-y divide-blk-border">
+              <NotifySwitches kinds={notifyKinds} />
+            </div>
+          </SettingsCard>
+          <SettingsCard title={tr("common.cabinet_settings.pomosch")} flush>
+            <div className="divide-y divide-blk-border">
+              <HelpRows />
+            </div>
+          </SettingsCard>
+        </div>
+      </div>
+    </MyProfileProvider>
+  );
+}

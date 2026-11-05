@@ -6,6 +6,7 @@ import {
   BellRing,
   Eye,
   EyeOff,
+  FileBadge,
   GraduationCap,
   LoaderCircle,
   Mail,
@@ -15,10 +16,11 @@ import {
   ShieldCheck,
   UserRound,
   Volume2,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { DataError } from "@/lib/data";
 import { FEATURES } from "@/lib/features";
@@ -33,7 +35,9 @@ import { ReportProblemButton } from "@/components/support/report-problem";
 import { LanguageRow } from "@/components/ui/language-switch";
 import { tr, lazyMap, lazyList } from "@/lib/i18n";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
+import { useHashTab } from "@/components/ui/use-hash-tab";
 import { LoginJournal } from "./login-journal";
+import { SettingsCard as Card } from "./settings-card";
 import { valueLabel } from "@/lib/i18n/values";
 
 type Settings = {
@@ -75,6 +79,15 @@ const tabs = lazyList(() =>
     (t) => t.id !== "notifications" || FEATURES.adminNotifySettings,
   ),
 );
+
+const TAB_IDS = tabs.map((t) => t.id);
+
+/** Разделы настроек учреждения: сами настройки — только в /institution. */
+const INSTITUTION_LINKS: { href: string; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { href: "/institution", label: tr("admin.settings_view.otkryt_nastroyki_uchrezhdeniya"), icon: Building2 },
+  { href: "/institution#certificates", label: tr("admin.settings_view.shablon_spravki"), icon: FileBadge },
+  { href: "/institution#payment", label: tr("admin.settings_view.rekvizity_dlya_oplaty"), icon: Wallet },
+]));
 
 const emptyPasswords: Passwords = { current: "", next: "", confirm: "" };
 
@@ -138,28 +151,6 @@ function Switch({
         }`}
       />
     </button>
-  );
-}
-
-function Card({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-2xl border border-blk-border bg-blk-card">
-      <div className="border-b border-blk-border px-6 py-4">
-        <h2 className="text-base font-medium">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-sm text-blk-muted">{description}</p>
-        )}
-      </div>
-      <div className="px-6 py-5">{children}</div>
-    </section>
   );
 }
 
@@ -299,7 +290,9 @@ function DemoDataCard() {
 }
 
 export function SettingsView() {
-  const [tab, setTab] = useState<Section>("profile");
+  // Раздел — в адресе (/settings#security: прямая ссылка, перезагрузка)
+  const [hashTab, setTab] = useHashTab<Section>(TAB_IDS, "profile");
+  const tab = hashTab ?? "profile";
   const [saved, setSaved] = useState<Settings>(initialSettings);
   const [draft, setDraft] = useState<Settings>(initialSettings);
   const [passwords, setPasswords] = useState<Passwords>(emptyPasswords);
@@ -621,13 +614,14 @@ export function SettingsView() {
                 title={tr("common.verify_view.uchrezhdenie")}
                 description={tr("admin.settings_view.nazvanie_logotip_akcentnyy_cvet_zvonki")}
               >
-                <Link
-                  href="/institution"
-                  className={`${secondaryButtonClass} w-fit`}
-                >
-                  <Building2 className="size-4 text-blk-accent" />
-                  {tr("admin.settings_view.otkryt_nastroyki_uchrezhdeniya")}
-                </Link>
+                <div className="flex flex-wrap gap-3">
+                  {INSTITUTION_LINKS.map(({ href, label, icon: Icon }) => (
+                    <Link key={href} href={href} className={secondaryButtonClass}>
+                      <Icon className="size-4 text-blk-accent" />
+                      {label}
+                    </Link>
+                  ))}
+                </div>
               </Card>
               <DemoDataCard />
             </>

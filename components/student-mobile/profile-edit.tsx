@@ -1,64 +1,26 @@
 "use client";
 
-import { Camera, LoaderCircle, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useCurrentStudent } from "@/components/student/data";
-import { Avatar } from "@/components/ui/avatar";
-import { AvatarCropper, checkAvatarFile } from "@/components/ui/avatar-cropper";
-import {
-  fieldClass,
-  primaryButtonClass,
-  secondaryButtonClass,
-} from "@/components/ui/modal";
+import { fieldClass, primaryButtonClass } from "@/components/ui/modal";
 import { NICKNAME_MAX, nicknameError } from "@/lib/data";
-import { useDataApi } from "@/lib/data/provider";
 import { useMyProfile } from "./my-profile";
+import { StudentPhotoEditor } from "@/components/student/student-photo";
 import { tr } from "@/lib/i18n";
-import { valueLabel } from "@/lib/i18n/values";
 
 /** Редактирование профиля: фото и ник. ФИО — официальное, не меняется. */
 export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
-  const api = useDataApi();
   const { student } = useCurrentStudent();
   const { profile, update } = useMyProfile();
   const [nickname, setNickname] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const value = nickname ?? profile?.nickname ?? "";
   const error = nicknameError(value);
   const changed =
     nickname !== null && value.trim() !== (profile?.nickname ?? "");
-
-  function pick(f: File | undefined) {
-    const ok = checkAvatarFile(f);
-    if (ok) setFile(ok);
-  }
-
-  async function uploadCropped(image: Blob) {
-    try {
-      await api.uploadAvatar(image);
-      setFile(null);
-      toast.success(tr("student.profile_edit.foto_obnovleno"));
-    } catch (e) {
-      toast.error(tr("student.profile_edit.foto_ne_sohraneno"), { description: (e as Error).message });
-    }
-  }
-
-  async function removePhoto() {
-    setRemoving(true);
-    try {
-      await api.removeAvatar();
-      toast.success(tr("student.profile_edit.foto_udaleno_snova_pokazyvayutsya_inicia"));
-    } catch (e) {
-      toast.error(tr("student.profile_edit.foto_ne_udaleno"), { description: (e as Error).message });
-    } finally {
-      setRemoving(false);
-    }
-  }
 
   async function saveNickname() {
     if (error) return;
@@ -77,43 +39,8 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col items-center gap-3 rounded-2xl bg-blk-card p-5">
-        <Avatar seed={student.id} name={student.name} size="lg" />
-        <div className="flex flex-wrap justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className={secondaryButtonClass}
-          >
-            <Camera className="size-4" />
-            {valueLabel(student.avatarPath ? tr("student.profile_edit.smenit_foto") : tr("student.profile_edit.zagruzit_foto"))}
-          </button>
-          {student.avatarPath && (
-            <button
-              type="button"
-              onClick={() => void removePhoto()}
-              disabled={removing}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-[#ff8fae] disabled:opacity-50"
-            >
-              <Trash2 className="size-4" />
-              {tr("student.profile_edit.udalit")}
-            </button>
-          )}
-        </div>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          aria-label={tr("common.avatar_cropper.foto_profilya")}
-          hidden
-          onChange={(e) => {
-            pick(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        <p className="text-center text-sm text-blk-muted">
-          {tr("student.profile_edit.foto_vidyat_prepodavateli_v_zhurnale")}
-        </p>
+      <section className="rounded-2xl bg-blk-card p-5">
+        <StudentPhotoEditor />
       </section>
 
       <section className="rounded-2xl bg-blk-card p-4">
@@ -150,14 +77,6 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
           {tr("student.profile_edit.sohranit_nik")}
         </button>
       </section>
-
-      {file && (
-        <AvatarCropper
-          file={file}
-          onClose={() => setFile(null)}
-          onDone={uploadCropped}
-        />
-      )}
     </div>
   );
 }

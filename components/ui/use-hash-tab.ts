@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 
 /** Своё событие: replaceState не шлёт hashchange, а подписчикам нужно знать. */
 const TAB_EVENT = "blk:hash-tab";
@@ -50,4 +55,26 @@ export function useHashTab<T extends string>(
     [fallback],
   );
   return [tab, setTab];
+}
+
+/**
+ * Строка вкладок шире узкого экрана: активная (например, «Настройки» в конце
+ * из колокольчика или по #settings) прокручивается в видимую часть.
+ */
+export function useActiveTabInView(
+  tablist: RefObject<HTMLElement | null>,
+  tab: string | null,
+) {
+  useEffect(() => {
+    const list = tablist.current;
+    const active = list?.querySelector('[role="tab"][aria-selected="true"]');
+    if (!list || !active) return;
+    const box = list.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.left >= box.left && item.right <= box.right) return;
+    list.scrollTo({
+      left:
+        list.scrollLeft + item.left - box.left - (box.width - item.width) / 2,
+    });
+  }, [tablist, tab]);
 }
