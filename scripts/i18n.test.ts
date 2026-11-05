@@ -15,6 +15,7 @@ import {
   locale,
   pluralForm,
   readLocale,
+  textHash,
   tr,
 } from "../lib/i18n";
 import { matchValue, valueKey, valueLabel } from "../lib/i18n/values";
@@ -65,6 +66,23 @@ describe("запасной русский", () => {
     assert.equal(kk["common.language.title"], "Тіл");
     assert.equal(serverMessage("en", "common.language.title"), "Language");
     assert.equal(serverMessage("kk", "common.net_takogo_klyucha"), undefined);
+  });
+
+  it("вход: в первом словаре только нужное экрану, с запасным русским", () => {
+    const login = bundleMessages("kk", "login");
+    const base = bundleMessages("kk", "base");
+    assert.ok(Object.keys(login).length < Object.keys(base).length / 2);
+    assert.equal(login["common.language.title"], "Тіл");
+    assert.ok(Object.keys(login).every((k) => k in bundleMessages("ru", "login")));
+  });
+
+  it("короткие ключи словаря не совпадают", () => {
+    const keys = Object.keys(bundleMessages("ru", "admin"));
+    keys.push(...Object.keys(bundleMessages("ru", "student")));
+    keys.push(...Object.keys(bundleMessages("ru", "teacher")));
+    keys.push(...Object.keys(bundleMessages("ru", "base")));
+    const unique = new Set(keys);
+    assert.equal(new Set([...unique].map(textHash)).size, unique.size);
   });
 
   it("письма и чужие роли в набор студента не попадают", () => {

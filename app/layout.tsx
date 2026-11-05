@@ -73,6 +73,10 @@ export const metadata: Metadata = {
   other: { "apple-mobile-web-app-capable": "yes" },
 };
 
+/** Блокирующий словарь страницы: только нужное первому экрану. */
+const firstBundle = (pathname: string) =>
+  pathname === "/login" ? "login" : (sectionRole(pathname) ?? "base");
+
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // nonce CSP этого запроса (proxy.ts): без него boot-скрипты не выполнятся
   const requestHeaders = await headers();
@@ -97,8 +101,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           // eslint-disable-next-line @next/next/no-sync-scripts -- раньше кода приложения
           <script
             nonce={nonce}
-            src={dictionaryUrl(lang, sectionRole(pathname) ?? "base")}
+            src={dictionaryUrl(lang, firstBundle(pathname))}
           />
+        )}
+        {/* Вход: сообщения ошибок и остальное — без блокировки первого экрана */}
+        {pathname === "/login" && (
+          <script nonce={nonce} src={dictionaryUrl(lang, "base")} async />
         )}
         {/* Фон с первого кадра — как у системной заставки, без белой вспышки */}
         <style

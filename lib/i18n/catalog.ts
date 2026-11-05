@@ -34,7 +34,9 @@ import {
   DEFAULT_LOCALE,
   type Locale,
   LOCALES,
+  LOGIN_KEYS,
   type Section,
+  textHash,
 } from "./config";
 
 type Dictionary = Record<string, string>;
@@ -100,7 +102,11 @@ export function bundleMessages(locale: Locale, bundle: Bundle): Dictionary {
       DICTIONARIES[locale][section],
     );
     for (const [key, text] of Object.entries(merged))
-      messages[`${section}.${key}`] = text;
+      if (
+        bundle !== "login" ||
+        LOGIN_KEYS.some((p) => `${section}.${key}`.startsWith(p))
+      )
+        messages[`${section}.${key}`] = text;
   }
   return messages;
 }
@@ -147,7 +153,12 @@ export function dictionaryScript(file: string): string | null {
           locale,
           bundles: [bundle],
           urls,
-          messages: bundleMessages(locale, bundle),
+          messages: Object.fromEntries(
+            Object.entries(bundleMessages(locale, bundle)).map(([k, v]) => [
+              textHash(k),
+              v,
+            ]),
+          ),
         });
         return `(function(d){var s=self.__blkI18n;if(s){Object.assign(s.messages,d.messages);s.bundles.push(d.bundles[0])}else self.__blkI18n=d})(${data});`;
       }

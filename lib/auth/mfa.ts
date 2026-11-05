@@ -66,7 +66,7 @@ export async function verifyTotp(
 ): Promise<string | null> {
   const clean = code.replace(/\s+/g, "");
   if (!new RegExp(`^\\d{${TOTP_DIGITS}}$`).test(clean))
-    return tr("auth.mfa.kod_cifr_iz_prilozheniya_autentifikatora", { TOTP_DIGITS });
+    return tr("common.auth_mfa.kod_cifr_iz_prilozheniya_autentifikatora", { TOTP_DIGITS });
   const { error } = await createClient().auth.mfa.challengeAndVerify({
     factorId,
     code: clean,
@@ -86,18 +86,18 @@ function mfaErrorText(
   switch (error?.code) {
     case "mfa_verification_failed":
     case "mfa_verification_rejected":
-      return tr("auth.mfa.nevernyy_kod_proverte_chto_vremya");
+      return tr("common.auth_mfa.nevernyy_kod_proverte_chto_vremya");
     case "mfa_challenge_expired":
-      return tr("auth.mfa.kod_ustarel_vvedite_novyy");
+      return tr("common.auth_mfa.kod_ustarel_vvedite_novyy");
     case "over_request_rate_limit":
     case "too_many_requests":
-      return tr("auth.mfa.slishkom_mnogo_popytok_podozhdite_minutu");
+      return tr("common.auth_mfa.slishkom_mnogo_popytok_podozhdite_minutu");
     case "insufficient_aal":
-      return tr("auth.mfa.snachala_podtverdite_vhod_kodom");
+      return tr("common.auth_mfa.snachala_podtverdite_vhod_kodom");
     case "mfa_totp_enroll_not_enabled":
     case "mfa_totp_verify_not_enabled":
-      return tr("auth.mfa.dvuhfaktornaya_autentifikaciya_vyklyuche");
+      return tr("common.auth_mfa.dvuhfaktornaya_autentifikaciya_vyklyuche");
   }
-  if (error?.status === 429) return tr("auth.mfa.slishkom_mnogo_popytok_podozhdite_minutu");
-  return tr("auth.mfa.ne_poluchilos_poprobuyte_esche_raz");
+  if (error?.status === 429) return tr("common.auth_mfa.slishkom_mnogo_popytok_podozhdite_minutu");
+  return tr("common.auth_mfa.ne_poluchilos_poprobuyte_esche_raz");
 }

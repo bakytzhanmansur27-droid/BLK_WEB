@@ -89,6 +89,21 @@ test("кука прошлого пользователя не меняет яз�
   expect(await accountLocale("student")).toBe("ru");
 });
 
+test("вход не ждёт полный словарь: первый экран — из малого набора", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/login");
+  await context.addCookies([
+    { name: "blk_locale", value: "kk", url: new URL(page.url()).origin },
+  ]);
+  await page.route(/\/i18n\/kk-base\./, (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Жүйеге кіру" })).toBeVisible();
+  await expect(page.getByLabel("Логин немесе email")).toBeVisible();
+  await expect(page.getByText("Құпиясөзді ұмыттыңыз ба?")).toBeVisible();
+});
+
 test("ошибка входа — на языке экрана", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Қазақша" }).click();

@@ -46,7 +46,7 @@ export function TotpCodeForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <Field label={tr("auth.totp.kod_iz_prilozheniya")} error={error ?? undefined}>
+      <Field label={tr("common.auth_totp.kod_iz_prilozheniya")} error={error ?? undefined}>
         <input
           autoFocus
           inputMode="numeric"
@@ -106,7 +106,7 @@ export function TotpEnroll({
     return (
       <div className="flex items-center justify-center gap-2 py-6 text-sm text-blk-muted">
         <LoaderCircle className="size-4 animate-spin text-blk-accent" />
-        {tr("auth.totp.gotovim_qr_kod")}
+        {tr("common.auth_totp.gotovim_qr_kod")}
       </div>
     );
 
@@ -114,17 +114,17 @@ export function TotpEnroll({
     <div className="flex flex-col gap-5">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-blk-muted">
         <li>
-          {tr("auth.totp.otkroyte_prilozhenie_autentifikator_goog")}
+          {tr("common.auth_totp.otkroyte_prilozhenie_autentifikator_goog")}
         </li>
-        <li>{tr("auth.totp.otskaniruyte_qr_kod_ili_vvedite")}</li>
-        <li>{tr("auth.totp.vvedite_6_znachnyy_kod_iz")}</li>
+        <li>{tr("common.auth_totp.otskaniruyte_qr_kod_ili_vvedite")}</li>
+        <li>{tr("common.auth_totp.vvedite_6_znachnyy_kod_iz")}</li>
       </ol>
       <div className="flex flex-col items-center gap-3">
         {/* QR приходит от Supabase Auth как data:image/svg+xml — только картинкой */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={enrollment.qr}
-          alt={tr("auth.totp.qr_kod_dlya_prilozheniya_autentifikatora")}
+          alt={tr("common.auth_totp.qr_kod_dlya_prilozheniya_autentifikatora")}
           className="size-44 rounded-xl bg-white p-2"
         />
         <button
@@ -132,10 +132,10 @@ export function TotpEnroll({
           onClick={() => {
             void navigator.clipboard
               ?.writeText(enrollment.secret)
-              .then(() => toast.success(tr("auth.totp.klyuch_skopirovan")));
+              .then(() => toast.success(tr("common.auth_totp.klyuch_skopirovan")));
           }}
           className="flex max-w-full items-center gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2 font-mono text-xs break-all text-blk-text hover:bg-[#1f1f24]"
-          title={tr("auth.totp.skopirovat_klyuch")}
+          title={tr("common.auth_totp.skopirovat_klyuch")}
         >
           <Copy className="size-3.5 shrink-0 text-blk-muted" />
           {enrollment.secret}
@@ -143,7 +143,7 @@ export function TotpEnroll({
       </div>
       <TotpCodeForm
         factorId={enrollment.factorId}
-        submitLabel={tr("auth.totp.podklyuchit")}
+        submitLabel={tr("common.auth_totp.podklyuchit")}
         onVerified={onEnrolled}
       />
     </div>

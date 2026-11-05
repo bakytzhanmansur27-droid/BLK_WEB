@@ -51,12 +51,34 @@ export const SECTIONS = [
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 
-/** Что уходит в браузер: только нужное роли. Письма — только на сервере. */
-const BASE: Section[] = ["common", "auth", "errors"];
+/**
+ * Что уходит в браузер: только нужное роли. Письма — только на сервере.
+ * login — наименьший набор для первого экрана входа: остальное (base)
+ * догружается асинхронно и нужно только для редких сообщений.
+ */
+const SHARED: Section[] = ["common", "errors"];
 export const BUNDLES = {
-  base: BASE,
-  student: [...BASE, "student", "export"],
-  teacher: [...BASE, "teacher", "export"],
-  admin: [...BASE, "admin", "export"],
+  login: ["auth", "common"],
+  base: ["auth", ...SHARED],
+  student: [...SHARED, "student", "export"],
+  teacher: [...SHARED, "teacher", "export"],
+  admin: [...SHARED, "admin", "export"],
 } as const satisfies Record<string, readonly Section[]>;
 export type Bundle = keyof typeof BUNDLES;
+
+/** Ключи набора login: всё, что экран входа показывает при первом рендере. */
+export const LOGIN_KEYS = [
+  "auth.",
+  "common.language.",
+  "common.route.",
+] as const;
+
+/** FNV-1a: короткий ключ словаря в браузере и ключ значений (values.ts). */
+export function textHash(text: string) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}

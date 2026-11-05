@@ -12,6 +12,7 @@ import {
   DEFAULT_LOCALE,
   INTL_LOCALE,
   type Locale,
+  textHash,
 } from "./config";
 
 export * from "./config";
@@ -26,6 +27,7 @@ export type ClientDictionary = {
   locale: Locale;
   bundles: Bundle[];
   urls: Partial<Record<Bundle, string>>;
+  /** Ключ — textHash(полный ключ): имена ключей занимали половину словаря */
   messages: Record<string, string>;
 };
 
@@ -53,7 +55,8 @@ export function locale(): Locale {
 export const intlLocale = () => INTL_LOCALE[locale()];
 
 function lookup(key: string): string | undefined {
-  if (typeof window !== "undefined") return window.__blkI18n?.messages[key];
+  if (typeof window !== "undefined")
+    return window.__blkI18n?.messages[textHash(key)];
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { serverMessage } = require("./catalog") as typeof import("./catalog");
   return serverMessage(locale(), key);

@@ -124,7 +124,7 @@ for (const file of ROOTS.flatMap(sources)) {
 
 // Браузер получает только разделы своего набора: ключ чужого раздела там — пустая
 // строка. Компонент, общий для ролей, должен брать ключи из common / errors.
-const ENTRIES: Record<Bundle, string[]> = {
+const ENTRIES: Record<Exclude<Bundle, "login">, string[]> = {
   base: [
     "app/layout.tsx",
     "app/error.tsx",
@@ -198,7 +198,7 @@ function scan(file: string) {
 }
 
 const scanned = new Map<string, ReturnType<typeof scan>>();
-function bundleKeys(bundle: Bundle) {
+function bundleKeys(bundle: Exclude<Bundle, "login">) {
   const seen = new Set<string>();
   const stack = ENTRIES[bundle].flatMap(sources);
   const found = new Map<string, string>();
@@ -218,7 +218,7 @@ function bundleKeys(bundle: Bundle) {
   return found;
 }
 
-for (const bundle of Object.keys(ENTRIES) as Bundle[]) {
+for (const bundle of Object.keys(ENTRIES) as Exclude<Bundle, "login">[]) {
   const allowed = BUNDLES[bundle] as readonly string[];
   for (const [key, file] of bundleKeys(bundle))
     if (!allowed.includes(key.split(".")[0]))

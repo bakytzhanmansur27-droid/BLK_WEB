@@ -6,17 +6,10 @@
  * ключ подсказывает npm run check:i18n. Неизвестное значение (название
  * дисциплины, текст пользователя) возвращается как есть.
  */
-import { DEFAULT_LOCALE, locale, translation } from "@/lib/i18n";
+import { DEFAULT_LOCALE, locale, textHash, translation } from "@/lib/i18n";
 
-/** FNV-1a: ключ словаря по русскому тексту. */
-export function valueKey(text: string) {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return `common.value.${(hash >>> 0).toString(36)}`;
-}
+/** Ключ словаря по русскому тексту. */
+export const valueKey = (text: string) => `common.value.${textHash(text)}`;
 
 export function valueLabel(value: string): string;
 export function valueLabel(value: null): null;

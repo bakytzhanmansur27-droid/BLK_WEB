@@ -29,6 +29,6 @@ export async function changePasswordRequest(
     return body?.error ?? tr("common.route.parol_ne_izmenen_poprobuyte_esche");
   } catch (e) {
     if (e instanceof CaptchaError) return e.message;
-    return tr("auth.change_password.net_soedineniya_s_serverom");
+    return tr("common.auth_change_password.net_soedineniya_s_serverom");
   }
 }

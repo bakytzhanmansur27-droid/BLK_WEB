@@ -147,7 +147,7 @@ export function MfaScreen() {
             className={`${secondaryButtonClass} justify-center`}
           >
             <LogOut className="size-4" />
-            {tr("auth.idle_timeout.vyyti")}
+            {tr("common.maintenance_screen.vyyti")}
           </button>
         </div>
       )}

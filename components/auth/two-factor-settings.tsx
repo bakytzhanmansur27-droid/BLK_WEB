@@ -50,22 +50,22 @@ export function TwoFactorRow({
         onClick={() =>
           isSupabaseConfigured
             ? setOpen(true)
-            : toast(tr("auth.two_factor_settings.dvuhfaktornaya_zaschita_rabotaet_s_supab"), {
-                description: tr("auth.two_factor_settings.v_demo_rezhime_vhod_bez"),
+            : toast(tr("common.auth_two_factor_settings.dvuhfaktornaya_zaschita_rabotaet_s_supab"), {
+                description: tr("common.auth_two_factor_settings.v_demo_rezhime_vhod_bez"),
               })
         }
         className={className}
       >
         <span className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-blk-accent" />
-          {tr("auth.two_factor_settings.dvuhfaktornaya_zaschita")}
+          {tr("common.notification_bell.dvuhfaktornaya_zaschita")}
         </span>
         <span
           className={
             factor ? "text-sm text-emerald-300" : "text-sm text-blk-muted"
           }
         >
-          {valueLabel(factor === undefined ? "…" : factor ? tr("auth.two_factor_settings.vklyuchena") : tr("auth.two_factor_settings.vyklyuchena"))}
+          {valueLabel(factor === undefined ? "…" : factor ? tr("common.auth_two_factor_settings.vklyuchena") : tr("common.auth_two_factor_settings.vyklyuchena"))}
         </span>
       </button>
       {open && (
@@ -105,7 +105,7 @@ export function TwoFactorDialog({
   }, []);
   if (factor === undefined)
     return (
-      <Modal title={tr("auth.two_factor_settings.dvuhfaktornaya_zaschita")} onClose={onClose}>
+      <Modal title={tr("common.notification_bell.dvuhfaktornaya_zaschita")} onClose={onClose}>
         <div className="flex justify-center py-6">
           <LoaderCircle className="size-5 animate-spin text-blk-accent" />
         </div>
@@ -139,25 +139,25 @@ function TwoFactorModal({
     setPending(true);
     try {
       await disableTotp(factor.id);
-      toast.success(tr("auth.two_factor_settings.dvuhfaktornaya_zaschita_vyklyuchena"));
+      toast.success(tr("common.auth_two_factor_settings.dvuhfaktornaya_zaschita_vyklyuchena"));
       onChanged();
       onClose();
     } catch (e) {
-      toast.error(tr("auth.two_factor_settings.ne_vyklyucheno"), { description: (e as Error).message });
+      toast.error(tr("common.auth_two_factor_settings.ne_vyklyucheno"), { description: (e as Error).message });
       setPending(false);
     }
   }
 
   return (
-    <Modal title={tr("auth.two_factor_settings.dvuhfaktornaya_zaschita")} onClose={onClose}>
+    <Modal title={tr("common.notification_bell.dvuhfaktornaya_zaschita")} onClose={onClose}>
       {factor ? (
         <div className="flex flex-col gap-4 text-sm">
           <p className="text-blk-muted">
-            {tr("auth.two_factor_settings.vklyuchena_s_pri_vhode_posle", { formatShortDate: formatShortDate(factor.createdAt) })}
+            {tr("common.auth_two_factor_settings.vklyuchena_s_pri_vhode_posle", { formatShortDate: formatShortDate(factor.createdAt) })}
           </p>
           {required ? (
             <p className="text-blk-muted">
-              {tr("auth.two_factor_settings.dlya_etoy_uchetnoy_zapisi_zaschita")}
+              {tr("common.auth_two_factor_settings.dlya_etoy_uchetnoy_zapisi_zaschita")}
             </p>
           ) : (
             <button
@@ -171,14 +171,14 @@ function TwoFactorModal({
               ) : (
                 <ShieldOff className="size-4" />
               )}
-              {tr("auth.two_factor_settings.vyklyuchit")}
+              {tr("common.auth_two_factor_settings.vyklyuchit")}
             </button>
           )}
         </div>
       ) : (
         <TotpEnroll
           onEnrolled={() => {
-            toast.success(tr("auth.two_factor_settings.dvuhfaktornaya_zaschita_vklyuchena"));
+            toast.success(tr("common.auth_two_factor_settings.dvuhfaktornaya_zaschita_vklyuchena"));
             onChanged();
             onClose();
           }}

@@ -102,7 +102,7 @@ export function IdleTimeout() {
   const seconds = Math.max(0, Math.ceil(leftMs / 1000));
   return (
     <Modal
-      title={tr("auth.idle_timeout.sessiya_skoro_zavershitsya")}
+      title={tr("common.auth_idle_timeout.sessiya_skoro_zavershitsya")}
       onClose={() => {
         lastRef.current = 0;
         markActive();
@@ -113,9 +113,9 @@ export function IdleTimeout() {
       <div className="flex flex-col gap-4 text-sm">
         <p className="flex items-center gap-2 text-blk-muted">
           <Clock className="size-4 text-amber-300" />
-          {tr("auth.idle_timeout.vy_ne_rabotali_29_minut")}{" "}
+          {tr("common.auth_idle_timeout.vy_ne_rabotali_29_minut")}{" "}
           <span className="font-medium text-blk-text tabular-nums">
-            {tr("auth.idle_timeout.s", { seconds })}
+            {tr("common.auth_idle_timeout.s", { seconds })}
           </span>
         </p>
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
@@ -128,7 +128,7 @@ export function IdleTimeout() {
             }}
             className={`${primaryButtonClass} justify-center`}
           >
-            {tr("auth.idle_timeout.prodolzhit_rabotu")}
+            {tr("common.auth_idle_timeout.prodolzhit_rabotu")}
           </button>
           <button
             type="button"
@@ -139,7 +139,7 @@ export function IdleTimeout() {
             className={`${secondaryButtonClass} justify-center`}
           >
             <LogOut className="size-4" />
-            {tr("auth.idle_timeout.vyyti")}
+            {tr("common.maintenance_screen.vyyti")}
           </button>
         </div>
       </div>
