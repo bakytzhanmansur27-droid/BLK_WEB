@@ -1,4 +1,4 @@
-import { expect, type Page, type Request } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   E2E_EMAIL,
@@ -89,6 +89,23 @@ export async function login(page: Page, role: E2ERole) {
   await page.waitForURL((url) => !/\/login|\/auth\//.test(url.pathname), {
     timeout: 45_000,
   });
+}
+
+export const userSelect = (el: Locator) =>
+  el.evaluate((node) => getComputedStyle(node).userSelect);
+
+/** Выделение после двойного клика в середину элемента. */
+export async function selectByDoubleClick(page: Page, el: Locator) {
+  // По центру: снизу экран закрывает навигация
+  await el.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const box = await el.boundingBox();
+  if (!box) throw new Error("Элемент не на экране");
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await page.mouse.dblclick(
+    box.x + Math.min(box.width / 2, 40),
+    box.y + box.height / 2,
+  );
+  return page.evaluate(() => window.getSelection()?.toString() ?? "");
 }
 
 /** Сессия преподавателя без браузера — открыть QR и взять токен. */

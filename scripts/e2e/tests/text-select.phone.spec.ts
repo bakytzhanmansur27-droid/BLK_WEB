@@ -1,33 +1,19 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { E2E_BASE, E2E_EMAIL, type E2ERole } from "../config";
-import { login, setAccountLocale } from "../helpers";
+import {
+  login,
+  selectByDoubleClick,
+  setAccountLocale,
+  userSelect,
+} from "../helpers";
 
 /**
- * Интерфейс не выделяется (globals.css), поля и [data-selectable] — да.
+ * На сенсорном экране интерфейс не выделяется (globals.css), поля и
+ * [data-selectable] — да; с мышью — text-select.desktop.spec.ts.
  * Выделение — двойным кликом: синтетический long-press в Chromium с эмуляцией
  * телефона не выделяет текст даже без наших стилей, сам жест и меню iOS
  * проверяются руками на устройстве. Свайп — настоящий, через CDP.
  */
-const userSelect = (el: Locator) =>
-  el.evaluate((node) => getComputedStyle(node).userSelect);
-
-const selected = (page: Page) =>
-  page.evaluate(() => window.getSelection()?.toString() ?? "");
-
-/** Выделение после двойного клика в середину элемента. */
-async function selectByDoubleClick(page: Page, el: Locator) {
-  // По центру: снизу экран закрывает навигация
-  await el.evaluate((node) => node.scrollIntoView({ block: "center" }));
-  const box = await el.boundingBox();
-  if (!box) throw new Error("Элемент не на экране");
-  await page.evaluate(() => window.getSelection()?.removeAllRanges());
-  await page.mouse.dblclick(
-    box.x + Math.min(box.width / 2, 40),
-    box.y + box.height / 2,
-  );
-  return selected(page);
-}
-
 async function swipeLeft(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const point = (x: number) => [{ x, y: 420 }];
@@ -54,6 +40,9 @@ test("студент: выделяется только нужное, текст
   page,
 }) => {
   await login(page, "student");
+  expect(
+    await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
+  ).toBe(true);
   await navButton(page, "Профиль").click();
 
   const email = page
