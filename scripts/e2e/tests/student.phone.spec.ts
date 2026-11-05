@@ -51,13 +51,23 @@ test("студент (телефон): вход → Главная → оцен�
 
   await test.step("QR-отметка в окне пары", async () => {
     const qr = accounts().qrLesson;
-    test.skip(!qr, "Сейчас нет пары в окне QR (ночь или воскресенье)");
-    const token = await attendanceToken(qr!.id);
-    await page.goto(`/m/attend?t=${encodeURIComponent(token)}`);
-    await expect(page.getByRole("heading", { name: "Отмечено" })).toBeVisible();
-    await expect(
-      page.getByText("Алгоритмы").filter({ visible: true }).first(),
-    ).toBeVisible();
+    // Вне окна пары пропускается только этот шаг, сценарий идёт дальше
+    if (qr) {
+      const token = await attendanceToken(qr.id);
+      await page.goto(`/m/attend?t=${encodeURIComponent(token)}`);
+      await expect(
+        page.getByRole("heading", { name: "Отмечено" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Алгоритмы").filter({ visible: true }).first(),
+      ).toBeVisible();
+    } else {
+      test.info().annotations.push({
+        type: "skip-step",
+        description: "QR: сейчас нет пары в окне (ночь или воскресенье)",
+      });
+      console.log("Шаг QR пропущен: сейчас нет пары в окне");
+    }
     await page.goto("/m/student");
   });
 
