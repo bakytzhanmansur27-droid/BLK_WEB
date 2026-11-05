@@ -32,7 +32,7 @@ test("вход и Главная на казахском, смена языка 
     .fill(accounts().password);
   await page.getByRole("button", { name: "Жүйеге кіру" }).click();
   await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
-  await expect(page.getByRole("button", { name: "Басты бет" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Бағалар/ })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "kk");
   // Выбор на экране входа дошёл до профиля
   await expect.poll(() => accountLocale("student")).toBe("kk");
@@ -40,7 +40,7 @@ test("вход и Главная на казахском, смена языка 
   // Перезагрузка: язык не теряется, адрес тот же
   const address = page.url();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Басты бет" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Бағалар/ })).toBeVisible();
   expect(page.url()).toBe(address);
 
   await page.getByRole("button", { name: "Профиль" }).click();
@@ -67,7 +67,7 @@ test("без куки язык приходит из профиля", async ({ p
   await page.getByRole("button", { name: "Войти в систему" }).click();
   await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
   await expect(page.locator("html")).toHaveAttribute("lang", "kk");
-  await expect(page.getByRole("button", { name: "Басты бет" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Бағалар/ })).toBeVisible();
   expect(await cookie(context)).toBe("kk");
 });
 
