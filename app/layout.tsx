@@ -7,6 +7,7 @@ import { I18nScope } from "@/components/i18n-scope";
 import { Toaster } from "@/components/toaster";
 import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { accentBootScript } from "@/lib/data/institution";
+import { glassBootScript } from "@/lib/glass";
 import { LocalDataProvider } from "@/lib/data/local-provider";
 import { SupabaseDataProvider } from "@/lib/data/supabase-provider";
 import { SENTRY_DSN } from "@/lib/sentry/options";
@@ -113,6 +114,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: accentBootScript() }}
+        />
+        {/* Стекло кабинетов студента: облегчённый режим с первого кадра */}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: glassBootScript() }}
         />
         {/* Заставка мобилки: решение до первой отрисовки (MobileIntro) */}
         <script

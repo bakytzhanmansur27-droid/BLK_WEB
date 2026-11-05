@@ -30,7 +30,7 @@ export function AttachedFiles({
         return (
           <li
             key={f.id}
-            className={`flex items-center gap-3 border border-blk-border bg-[#17171b] ${
+            className={`flex items-center gap-3 border border-blk-border bg-(--blk-surface) ${
               compact ? "rounded-xl px-3 py-2.5" : "rounded-xl px-4 py-3"
             }`}
           >

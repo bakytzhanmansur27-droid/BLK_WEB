@@ -114,7 +114,7 @@ export function InboxList({
             onOpen(item);
           }}
           aria-expanded={inPlace ? open : undefined}
-          className={`flex w-full gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[#17171b] ${
+          className={`flex w-full gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-(--blk-surface) ${
             item.readAt ? "" : "bg-blk-accent/[0.04]"
           }`}
         >

@@ -164,7 +164,7 @@ export function TranscriptTab() {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t border-blk-border bg-[#17171b]">
+                <tr className="border-t border-blk-border bg-(--blk-surface)">
                   <td className="py-3 pr-4 pl-6 text-blk-muted">
                     {tr("student.study_plan_screen.itogo_za_semestr")}
                   </td>

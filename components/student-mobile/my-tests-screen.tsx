@@ -89,7 +89,7 @@ export function MyTestsScreen({
                 <button
                   type="button"
                   onClick={() => onOpen(t.testId)}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-[#17171b]"
+                  className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-(--blk-surface)"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 block text-sm break-words text-[#e4e4e9]">

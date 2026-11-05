@@ -36,7 +36,7 @@ export function TranscriptScreen() {
       <button
         type="button"
         onClick={download}
-        className="flex items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card px-4 py-3 text-sm font-medium active:bg-[#17171b]"
+        className="flex items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card px-4 py-3 text-sm font-medium active:bg-(--blk-surface)"
       >
         <FileDown className="size-4 text-blk-accent" />
         {tr("common.value.10x5vlh")}
@@ -85,7 +85,7 @@ export function TranscriptScreen() {
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-between border-t border-blk-border bg-[#17171b] px-4 py-3 text-sm">
+          <div className="flex items-center justify-between border-t border-blk-border bg-(--blk-surface) px-4 py-3 text-sm">
             <span className="text-blk-muted">{tr("student.transcript_screen.kreditov_za_semestr")}</span>
             <span className="font-semibold tabular-nums">{term.credits}</span>
           </div>

@@ -128,7 +128,7 @@ export function NotificationBell({
                   setOpen(false);
                   setComposing(true);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#17171b] hover:text-blk-accent"
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-(--blk-surface) hover:text-blk-accent"
               >
                 <Megaphone className="size-4" />
                 {tr("common.announcement_modal.obyavlenie_gruppe")}

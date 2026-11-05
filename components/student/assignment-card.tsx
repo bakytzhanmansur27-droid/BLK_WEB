@@ -57,7 +57,7 @@ function StatusChip({ a }: { a: Assignment }) {
       </span>
     );
   return (
-    <span className={`${base} border-blk-border bg-[#1f1f24] text-[#c9c9cf]`}>
+    <span className={`${base} border-blk-border bg-(--blk-surface-2) text-[#c9c9cf]`}>
       {tr("common.value.h929yb")}
     </span>
   );
@@ -130,7 +130,7 @@ export function AssignmentCard({
       <AttachedFiles files={a.files} compact={compact} />
 
       {a.feedback && (a.status === "Оценено" || a.returned) && (
-        <div className="mt-3 flex gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+        <div className="mt-3 flex gap-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
           <MessageSquare className="mt-0.5 size-4 shrink-0 text-blk-accent" />
           <span className="whitespace-pre-line text-[#c9c9cf]">
             {a.feedback}
@@ -147,7 +147,7 @@ export function AssignmentCard({
             </div>
           )}
           {a.answer && (
-            <p className="max-h-40 overflow-y-auto rounded-xl bg-[#17171b] px-3.5 py-2.5 whitespace-pre-wrap">
+            <p className="max-h-40 overflow-y-auto rounded-xl bg-(--blk-surface) px-3.5 py-2.5 whitespace-pre-wrap">
               {a.answer}
             </p>
           )}
@@ -155,12 +155,12 @@ export function AssignmentCard({
       )}
 
       {a.status === "Загрузка" && (
-        <div className="mt-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5">
+        <div className="mt-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5">
           <div className="flex justify-between gap-3 text-sm text-[#c9c9cf]">
             <span className="truncate">{a.file}</span>
             <span className="tabular-nums">{Math.round(a.progress ?? 0)}%</span>
           </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#26262c]">
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-(--blk-track)">
             <div
               className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-150"
               style={{ width: `${a.progress ?? 0}%` }}

@@ -102,7 +102,7 @@ function TestBanner({
                   {status === "running" ? (
                     formatTimer(remainingSec)
                   ) : resuming ? (
-                    <span className="block h-7 w-16 animate-pulse rounded-md bg-[#26262c]" />
+                    <span className="block h-7 w-16 animate-pulse rounded-md bg-(--blk-track)" />
                   ) : (
                     tr("student.overview_tab.minut", { minutes: test.minutes })
                   )}
@@ -145,7 +145,7 @@ function NextLessonCard({ now }: { now: Date | null }) {
         {valueLabel(next?.live ? tr("student.overview_tab.seychas_idet") : tr("student.screens.sleduyuschaya_para"))}
       </div>
       {!now ? (
-        <div className="mt-4 h-24 animate-pulse rounded-xl bg-[#17171b]" />
+        <div className="mt-4 h-24 animate-pulse rounded-xl bg-(--blk-surface)" />
       ) : next ? (
         <>
           <div className="mt-3 flex items-center gap-2">
@@ -200,7 +200,7 @@ function AttendanceCard() {
         <div
           className="relative flex size-20 shrink-0 items-center justify-center rounded-full"
           style={{
-            background: `conic-gradient(var(--color-blk-accent) ${percent}%, #26262c ${percent}% 100%)`,
+            background: `conic-gradient(var(--color-blk-accent) ${percent}%, var(--blk-track) ${percent}% 100%)`,
           }}
         >
           <div className="flex size-[66px] items-center justify-center rounded-full bg-blk-card text-xl font-bold">
@@ -263,7 +263,7 @@ function AttendanceCard() {
                 <span className="truncate text-[#c9c9cf]">{g.subject}</span>
                 <span className="text-blk-muted tabular-nums">{p}%</span>
               </div>
-              <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#26262c]">
+              <div className="mt-1 h-1 overflow-hidden rounded-full bg-(--blk-track)">
                 <div
                   className={`h-full rounded-full ${p < 80 ? "bg-amber-300" : "bg-blk-accent"}`}
                   style={{ width: `${p}%` }}
@@ -306,7 +306,7 @@ export function OverviewTab({
           {tr("student.overview_tab.blizhayshie_dedlayny")}
         </div>
         {!now ? (
-          <div className="mt-3 h-16 animate-pulse rounded-xl bg-[#17171b]" />
+          <div className="mt-3 h-16 animate-pulse rounded-xl bg-(--blk-surface)" />
         ) : upcoming.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2">
             {upcoming.map((a) => (
@@ -314,7 +314,7 @@ export function OverviewTab({
                 <button
                   type="button"
                   onClick={() => onOpenAssignments(a.id)}
-                  className="w-full rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3 text-left transition-colors hover:border-blk-accent/40"
+                  className="w-full rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-3 text-left transition-colors hover:border-blk-accent/40"
                 >
                   <div className="text-sm font-medium">{a.title}</div>
                   <div className="mt-0.5 text-xs text-blk-muted">

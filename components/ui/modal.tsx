@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { tr } from "@/lib/i18n";
 
 const fieldBase =
-  "rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm text-blk-text outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60";
+  "rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm text-blk-text outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60";
 
 export const fieldClass = `w-full ${fieldBase}`;
 
@@ -13,7 +13,7 @@ export const fieldClass = `w-full ${fieldBase}`;
 export const selectClass = `w-auto max-w-full ${fieldBase}`;
 
 export const primaryButtonClass =
-  "flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-[#1a1014] shadow-[0_8px_24px_-10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] transition-colors hover:bg-(--blk-accent-hover)";
+  "g-primary flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-[#1a1014] shadow-[0_8px_24px_-10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] transition-colors hover:bg-(--blk-accent-hover)";
 
 export const secondaryButtonClass =
   "flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text";

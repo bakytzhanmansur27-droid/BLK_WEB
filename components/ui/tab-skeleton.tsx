@@ -5,7 +5,7 @@ import { tr } from "@/lib/i18n";
  * вкладки монтируются при первом открытии, дальше остаются под `hidden`.
  */
 export function TabSkeleton() {
-  const block = "rounded-2xl bg-[#17171b] motion-safe:animate-pulse";
+  const block = "rounded-2xl bg-(--blk-surface) motion-safe:animate-pulse";
   return (
     <div
       aria-busy="true"

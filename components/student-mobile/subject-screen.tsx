@@ -109,7 +109,7 @@ function SubjectHero({ result }: { result: SubjectResult }) {
               r={R}
               fill="none"
               strokeWidth="7"
-              className="stroke-[#26262c]"
+              className="stroke-(--blk-track)"
             />
             {value !== null && (
               <circle
@@ -406,7 +406,7 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
       </div>
 
       {n < MIN_CHART_POINTS ? (
-        <div className="mt-3 flex flex-col items-center gap-1 rounded-xl bg-[#17171b] px-3 py-6 text-center">
+        <div className="mt-3 flex flex-col items-center gap-1 rounded-xl bg-(--blk-surface) px-3 py-6 text-center">
           <ChartLine className="size-5 text-blk-muted" />
           <p className="text-sm text-[#c9c9cf]">{tr("student.subject_screen.poka_malo_ocenok_dlya_grafika")}</p>
           <p className="text-sm text-blk-muted">
@@ -553,7 +553,7 @@ function HalfTile({
 }) {
   const delta = value !== null && prev !== null ? value - prev : null;
   return (
-    <div className="rounded-xl bg-[#17171b] px-3 py-2.5">
+    <div className="rounded-xl bg-(--blk-surface) px-3 py-2.5">
       <div className="text-sm text-blk-muted">
         {tr("student.subject_screen.ned_2", { label, value: weeks[0], value2: weeks[1] })}
       </div>
@@ -653,9 +653,9 @@ function GradeFeed({
                     ? onTest(it.testId)
                     : setOpen(it)
                 }
-                className="flex items-center gap-3 rounded-2xl bg-blk-card px-3.5 py-3 text-left active:bg-[#17171b]"
+                className="flex items-center gap-3 rounded-2xl bg-blk-card px-3.5 py-3 text-left active:bg-(--blk-surface)"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#17171b] text-blk-accent">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-(--blk-surface) text-blk-accent">
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -702,7 +702,7 @@ function GradeFeed({
               </div>
             </div>
             {open.detail && (
-              <div className="rounded-xl bg-[#17171b] px-3.5 py-2.5 text-sm text-[#c9c9cf]">
+              <div className="rounded-xl bg-(--blk-surface) px-3.5 py-2.5 text-sm text-[#c9c9cf]">
                 {open.detail}
               </div>
             )}

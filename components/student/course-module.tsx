@@ -32,7 +32,7 @@ export function CourseModuleView({
   return (
     <section
       aria-label={m.title}
-      className={`rounded-2xl border border-blk-border bg-[#141417] ${compact ? "p-3" : "p-4"}`}
+      className={`rounded-2xl border border-blk-border bg-(--blk-surface-soft) ${compact ? "p-3" : "p-4"}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 font-medium break-words">{m.title}</h3>

@@ -52,7 +52,7 @@ export function TestResults({
           <ArrowLeft className="size-4" />{tr("student.passed_tests.k_spisku_testov")}
         </button>
       </div>
-      <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-6 py-5">
+      <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-6 py-5">
         <div className="flex flex-wrap items-center gap-2">
           {caption && (
             <span className="text-sm text-blk-accent">{caption}</span>
@@ -100,7 +100,7 @@ export function TestResults({
             >
               <div className="flex items-start gap-2.5">
                 {loading ? (
-                  <span className="mt-0.5 size-4 shrink-0 animate-pulse rounded-full bg-[#26262c]" />
+                  <span className="mt-0.5 size-4 shrink-0 animate-pulse rounded-full bg-(--blk-track)" />
                 ) : ok === null ? (
                   <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-blk-muted tabular-nums">
                     {i + 1}
@@ -179,7 +179,7 @@ function PassedTestRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-4 rounded-2xl border border-blk-border bg-blk-card px-5 py-3.5 text-left transition-colors hover:bg-[#17171b]"
+        className="flex w-full items-center gap-4 rounded-2xl border border-blk-border bg-blk-card px-5 py-3.5 text-left transition-colors hover:bg-(--blk-surface)"
       >
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 block text-sm break-words text-[#e4e4e9]">

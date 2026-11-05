@@ -77,7 +77,7 @@ export function WeekSchedule({
               {lessons.map((l) => (
                 <li
                   key={l.id}
-                  className="relative overflow-hidden rounded-xl border border-blk-border bg-[#17171b] py-2.5 pr-3 pl-4"
+                  className="relative overflow-hidden rounded-xl border border-blk-border bg-(--blk-surface) py-2.5 pr-3 pl-4"
                 >
                   <span
                     className={`absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full ${typeStripe[l.type]}`}

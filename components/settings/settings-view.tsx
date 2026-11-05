@@ -140,7 +140,7 @@ function Switch({
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blk-accent ${
         checked
           ? "border-blk-accent/60 bg-blk-accent/80 shadow-[0_0_14px_-2px_color-mix(in_srgb,var(--color-blk-accent)_60%,transparent)]"
-          : "border-blk-border bg-[#1f1f24]"
+          : "border-blk-border bg-(--blk-surface-2)"
       }`}
     >
       <span
@@ -462,8 +462,8 @@ export function SettingsView() {
                 onClick={() => setTab(id)}
                 className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${
                   active
-                    ? "bg-[#1f1f24] text-blk-text"
-                    : "text-[#c9c9cf] hover:bg-[#17171b] hover:text-blk-text"
+                    ? "bg-(--blk-surface-2) text-blk-text"
+                    : "text-[#c9c9cf] hover:bg-(--blk-surface) hover:text-blk-text"
                 }`}
               >
                 <Icon
@@ -584,7 +584,7 @@ export function SettingsView() {
                               className={`h-1 flex-1 rounded-full ${
                                 i <= strength.level
                                   ? strength.color
-                                  : "bg-[#26262c]"
+                                  : "bg-(--blk-track)"
                               }`}
                             />
                           ))}
@@ -669,7 +669,7 @@ export function SettingsView() {
               >
                 <TwoFactorRow
                   required
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-blk-border px-4 py-3 text-left text-sm transition-colors hover:bg-[#17171b]"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-blk-border px-4 py-3 text-left text-sm transition-colors hover:bg-(--blk-surface)"
                 />
               </Card>
 

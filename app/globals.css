@@ -4,11 +4,24 @@
 /* Акцент учреждения (lib/data/institution.ts ACCENTS) — меняет InstitutionSync */
 @theme {
   --color-blk-accent: #e2a8b8;
+  /* Переменные, а не значения из tailwind.config: кабинеты студента
+     переопределяют их в [data-glass] (app/glass.css) */
+  --color-blk-bg: #0a0a0c;
+  --color-blk-card: #131316;
+  --color-blk-border: #222226;
+  --color-blk-text: #f3f3f5;
+  --color-blk-muted: #8a8a93;
 }
 
 :root {
   --blk-accent-hover: #ecbac8;
   --blk-accent-deep: #9c7c88;
+  /* Промежуточные поверхности: --blk-surface — вложенные карточки и поля,
+     --blk-surface-2 — активные, --blk-track — дорожки прогресса */
+  --blk-surface: #17171b;
+  --blk-surface-soft: #141417;
+  --blk-surface-2: #1f1f24;
+  --blk-track: #26262c;
   --background: #0a0a0c;
   --foreground: #f3f3f5;
   color-scheme: dark;

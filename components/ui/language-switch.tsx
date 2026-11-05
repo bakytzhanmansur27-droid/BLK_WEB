@@ -61,7 +61,7 @@ export function LanguageRow({ className = "" }: { className?: string }) {
           onClick={() => id !== current && void saveLocale(id)}
           className={`rounded-lg px-2.5 py-1 text-xs transition-colors ${
             id === current
-              ? "bg-[#1f1f24] text-blk-text"
+              ? "bg-(--blk-surface-2) text-blk-text"
               : "text-blk-muted hover:text-blk-text"
           }`}
         >

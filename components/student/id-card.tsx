@@ -22,7 +22,7 @@ export function IdCard({ large = false }: { large?: boolean }) {
   const qr = large ? 168 : 60;
   return (
     <div
-      className={`relative isolate transform-gpu overflow-hidden rounded-2xl border border-zinc-800/60 bg-linear-to-br from-[#1c1c21] via-[#141417] to-[#0f0f12] ${
+      className={`relative isolate transform-gpu overflow-hidden rounded-2xl border border-zinc-800/60 bg-linear-to-br from-[#1c1c21] via-(--blk-surface-soft) to-[#0f0f12] ${
         large ? "p-6" : "p-3.5"
       }`}
     >

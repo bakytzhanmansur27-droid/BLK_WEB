@@ -219,7 +219,7 @@ function BlinkChat({
           type="button"
           onClick={() => setHistoryOpen(true)}
           aria-label={tr("common.blink_screen.istoriya_voprosov")}
-          className="relative rounded-xl p-2 text-blk-muted active:bg-[#17171b]"
+          className="relative rounded-xl p-2 text-blk-muted active:bg-(--blk-surface)"
         >
           <History className="size-5" />
           {questions.length > 0 && (
@@ -311,14 +311,14 @@ function BlinkChat({
             placeholder={tr("common.blink_screen.napisat_blink")}
             aria-label={tr("common.blink_screen.vopros_dlya_blink")}
             enterKeyHint="send"
-            className="h-11 min-w-0 flex-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 text-sm text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 text-sm text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60"
           />
           {VOICE_MODE && (
             <button
               type="button"
               onClick={() => setVoiceOpen(true)}
               aria-label={tr("common.blink_screen.golosovoy_vvod")}
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-[#17171b] text-blk-muted active:text-blk-accent"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted active:text-blk-accent"
             >
               <Mic className="size-5" />
             </button>
@@ -349,7 +349,7 @@ function BlinkChat({
                           .getElementById(messageId(q.id))
                           ?.scrollIntoView({ behavior: "smooth" });
                       }}
-                      className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-sm active:bg-[#17171b]"
+                      className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-sm active:bg-(--blk-surface)"
                     >
                       <Clock className="size-4 shrink-0 text-blk-muted" />
                       <span className="min-w-0 flex-1 truncate">{q.text}</span>
@@ -403,7 +403,7 @@ function BlinkChat({
             <button
               type="button"
               onClick={() => setVoiceOpen(false)}
-              className="rounded-xl border border-blk-border px-5 py-2.5 text-sm text-blk-text active:bg-[#17171b]"
+              className="rounded-xl border border-blk-border px-5 py-2.5 text-sm text-blk-text active:bg-(--blk-surface)"
             >
               {tr("common.blink_screen.napisat_tekstom")}
             </button>

@@ -208,8 +208,8 @@ export function StudentPortal() {
               onClick={() => switchTab(id)}
               className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition-colors ${
                 active
-                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:bg-[#17171b] hover:text-blk-text"
+                  ? "bg-(--blk-surface-2) text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                  : "text-blk-muted hover:bg-(--blk-surface) hover:text-blk-text"
               }`}
             >
               <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />

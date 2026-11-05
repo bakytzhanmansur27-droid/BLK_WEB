@@ -119,7 +119,7 @@ export function GpaCalculator() {
                 className={`min-w-10 rounded-lg px-2 py-1 text-sm font-semibold ${
                   goal === l.letter
                     ? "bg-blk-accent text-[#1a1014]"
-                    : "bg-[#17171b] text-[#c9c9cf]"
+                    : "bg-(--blk-surface) text-[#c9c9cf]"
                 }`}
               >
                 {l.letter}
@@ -169,7 +169,7 @@ export function GpaCalculator() {
                       {real !== null ? (
                         <span
                           title={tr("student.gpa_calculator.vystavleno_prepodavatelem")}
-                          className="mt-0.5 flex items-center justify-center gap-1 rounded-lg bg-[#17171b] py-1.5 text-sm font-semibold text-blk-text tabular-nums"
+                          className="mt-0.5 flex items-center justify-center gap-1 rounded-lg bg-(--blk-surface) py-1.5 text-sm font-semibold text-blk-text tabular-nums"
                         >
                           {real}
                           <Lock className="size-3 text-blk-muted" />

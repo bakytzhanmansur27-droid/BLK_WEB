@@ -90,7 +90,7 @@ function RequestModal({
                     className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm transition-colors ${
                       active
                         ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                        : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b]"
+                        : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-[#34343b]"
                     }`}
                   >
                     {t === "Транскрипт" ? (
@@ -264,7 +264,7 @@ export function DeaneryTab() {
               {requests.map((r) => (
                 <tr
                   key={r.id}
-                  className="border-b border-blk-border/70 last:border-0 hover:bg-[#17171b]"
+                  className="border-b border-blk-border/70 last:border-0 hover:bg-(--blk-surface)"
                 >
                   <td
                     data-selectable

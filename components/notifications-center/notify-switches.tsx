@@ -40,7 +40,7 @@ export function Switch({
       </span>
       <span
         className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-blk-accent" : "bg-[#26262c]"
+          checked ? "bg-blk-accent" : "bg-(--blk-track)"
         } ${muted ? "opacity-50" : ""}`}
       >
         <span

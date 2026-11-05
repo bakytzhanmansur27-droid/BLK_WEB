@@ -113,7 +113,7 @@ export function StudyPlanTab() {
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t border-blk-border bg-[#17171b] text-sm">
+                  <tr className="border-t border-blk-border bg-(--blk-surface) text-sm">
                     <td
                       colSpan={plan.hasControl ? 2 : 1}
                       className="py-3 pr-4 pl-6 text-blk-muted"

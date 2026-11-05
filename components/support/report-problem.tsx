@@ -24,7 +24,7 @@ const MESSAGE_MIN = 5;
 const MESSAGE_MAX = 2000;
 
 const STATUS: Record<SupportTicketStatus, { label: string; tone: string }> = lazyMap(() => ({
-  new: { label: valueLabel("Отправлено"), tone: "bg-[#26262c] text-[#c9c9cf]" },
+  new: { label: valueLabel("Отправлено"), tone: "bg-(--blk-track) text-[#c9c9cf]" },
   in_progress: { label: tr("common.report_problem.v_rabote"), tone: "bg-amber-400/10 text-amber-300" },
   done: { label: tr("common.report_problem.resheno"), tone: "bg-emerald-400/10 text-emerald-300" },
 }));
@@ -77,7 +77,7 @@ function userAgent() {
 function TicketItem({ ticket }: { ticket: SupportTicket }) {
   const status = STATUS[ticket.status];
   return (
-    <li className="rounded-xl bg-[#17171b] p-3">
+    <li className="rounded-xl bg-(--blk-surface) p-3">
       <div className="flex items-center gap-2 text-xs text-blk-muted">
         <span className="tabular-nums">
           {formatShortDate(ticket.createdAt)}, {formatClock(ticket.createdAt)}

@@ -102,7 +102,7 @@ export function HomeScreen({
           className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_16%,transparent),transparent_60%)]"
         />
         {!now ? (
-          <div className="h-36 animate-pulse rounded-2xl bg-[#17171b]" />
+          <div className="h-36 animate-pulse rounded-2xl bg-(--blk-surface)" />
         ) : next ? (
           <div className="relative">
             <div className="flex items-center justify-between">
@@ -110,7 +110,7 @@ export function HomeScreen({
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ${
                   next.live
                     ? "bg-blk-accent/15 text-blk-accent"
-                    : "bg-[#1f1f24] text-[#c9c9cf]"
+                    : "bg-(--blk-surface-2) text-[#c9c9cf]"
                 }`}
               >
                 {next.live && (
@@ -207,7 +207,7 @@ export function HomeScreen({
           type="button"
           onClick={onTest}
           disabled={session.resuming}
-          className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3 text-left active:scale-[0.99]"
+          className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-4 py-3 text-left active:scale-[0.99]"
         >
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-blk-accent">
@@ -445,7 +445,7 @@ export function ProfileScreen({
             key={s.label}
             type="button"
             onClick={onGrades}
-            className="rounded-2xl bg-blk-card px-3 py-3 text-center active:bg-[#17171b]"
+            className="rounded-2xl bg-blk-card px-3 py-3 text-center active:bg-(--blk-surface)"
           >
             <div className="text-lg font-semibold">{s.value}</div>
             <div className="text-sm text-blk-muted">{s.label}</div>
@@ -456,7 +456,7 @@ export function ProfileScreen({
       <button
         type="button"
         onClick={onTests}
-        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-[#17171b]"
+        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-(--blk-surface)"
       >
         <ListChecks className="size-4 shrink-0 text-blk-accent" />
         <span className="flex-1 text-sm">{tr("student.screens.moi_testy")}</span>

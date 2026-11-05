@@ -387,7 +387,7 @@ export function QrScanner({
               }}
               aria-invalid={codeError !== null}
               aria-describedby={codeError ? "attend-code-error" : undefined}
-              className="min-w-0 flex-1 rounded-xl border border-blk-border bg-[#17171b] px-4 py-3 text-center font-mono text-2xl tracking-[0.3em] tabular-nums outline-none placeholder:text-blk-muted/50 focus:border-blk-accent/60"
+              className="min-w-0 flex-1 rounded-xl border border-blk-border bg-(--blk-surface) px-4 py-3 text-center font-mono text-2xl tracking-[0.3em] tabular-nums outline-none placeholder:text-blk-muted/50 focus:border-blk-accent/60"
             />
             <button
               type="submit"

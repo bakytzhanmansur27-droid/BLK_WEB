@@ -22,7 +22,7 @@ function GpaRing({ gpa }: { gpa: number | null }) {
     <div
       className="relative flex size-[92px] shrink-0 items-center justify-center rounded-full"
       style={{
-        background: `conic-gradient(var(--color-blk-accent) ${pct}%, #26262c ${pct}% 100%)`,
+        background: `conic-gradient(var(--color-blk-accent) ${pct}%, var(--blk-track) ${pct}% 100%)`,
       }}
       role="img"
       aria-label={

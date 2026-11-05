@@ -117,7 +117,7 @@ export function AnnouncementModal({ onClose }: { onClose: () => void }) {
                   className={`rounded-xl border px-3 py-2 text-sm transition-colors ${
                     type === t
                       ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                      : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:text-blk-text"
+                      : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:text-blk-text"
                   }`}
                 >
                   {valueLabel(t)}

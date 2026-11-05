@@ -96,7 +96,7 @@ export function GradesTab() {
                 const expanded = open.has(g.subjectId);
                 return (
                   <Fragment key={g.subjectId}>
-                    <tr className="border-b border-blk-border/70 last:border-0 hover:bg-[#17171b]">
+                    <tr className="border-b border-blk-border/70 last:border-0 hover:bg-(--blk-surface)">
                       <td className="py-3 pr-4 pl-6">
                         <button
                           type="button"
@@ -159,7 +159,7 @@ export function GradesTab() {
                       </td>
                     </tr>
                     {expanded && (
-                      <tr className="border-b border-blk-border/70 bg-[#17171b]/60">
+                      <tr className="border-b border-blk-border/70 bg-(--blk-surface)/60">
                         <td colSpan={7} className="py-3 pr-6 pl-12">
                           <ScoreDetails result={g} />
                         </td>
@@ -198,7 +198,7 @@ export function GradesTab() {
           {gpa === null && (
             <p className="mt-1 text-xs text-blk-muted">GPA {valueLabel(GPA_PENDING())}</p>
           )}
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-(--blk-track)">
             <div
               className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
               style={{ width: `${((gpa ?? 0) / maxGpa()) * 100}%` }}

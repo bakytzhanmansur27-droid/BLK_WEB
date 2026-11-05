@@ -153,7 +153,7 @@ export function StudyScreen({
               {s.common.length > 0 && (
                 <section
                   aria-label={tr("student.study_screen.obschee")}
-                  className="rounded-2xl border border-blk-border bg-[#141417] p-3"
+                  className="rounded-2xl border border-blk-border bg-(--blk-surface-soft) p-3"
                 >
                   <div className="flex items-center gap-2 text-sm">
                     <FolderOpen className="size-4 text-blk-accent" />
@@ -171,7 +171,7 @@ export function StudyScreen({
       <button
         type="button"
         onClick={onPlan}
-        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-[#17171b]"
+        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-(--blk-surface)"
       >
         <ClipboardList className="size-4 shrink-0 text-blk-accent" />
         <span className="min-w-0 flex-1">

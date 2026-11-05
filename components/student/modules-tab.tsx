@@ -102,7 +102,7 @@ export function ModulesTab({
       {current.common.length > 0 && (
         <section
           aria-label={tr("student.study_screen.obschee")}
-          className="rounded-2xl border border-blk-border bg-[#141417] p-4"
+          className="rounded-2xl border border-blk-border bg-(--blk-surface-soft) p-4"
         >
           <div className="flex items-center gap-2">
             <FolderOpen className="size-4 text-blk-accent" />

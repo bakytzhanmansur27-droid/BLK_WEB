@@ -31,7 +31,7 @@ export function BlinkEntry({
       type="button"
       onClick={openBlink}
       onPointerDown={() => void preload().catch(() => {})}
-      className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-4 py-3.5 text-left active:scale-[0.99]"
+      className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-4 py-3.5 text-left active:scale-[0.99]"
     >
       <BlinkMark />
       <div className="min-w-0 flex-1">
@@ -65,7 +65,7 @@ export function BlinkHeader({
           type="button"
           onClick={() => closeBlink()}
           aria-label={tr("common.blink_entry.nazad")}
-          className="rounded-xl p-2 text-blk-accent active:bg-[#17171b]"
+          className="rounded-xl p-2 text-blk-accent active:bg-(--blk-surface)"
         >
           <ChevronLeft className="size-5" />
         </button>
@@ -104,7 +104,7 @@ export function BlinkSkeleton({ role }: { role: BlinkRole }) {
         <div className="h-10 w-2/3 animate-pulse rounded-full bg-blk-card" />
       </div>
       <div className="sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="h-11 rounded-xl border border-blk-border bg-[#17171b]" />
+        <div className="h-11 rounded-xl border border-blk-border bg-(--blk-surface)" />
       </div>
     </div>
   );

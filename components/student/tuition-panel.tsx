@@ -162,7 +162,7 @@ function ReceiptModal({
                 errors.file
                   ? "border-[#ff5c8a]/60"
                   : "border-blk-border hover:border-blk-accent/50"
-              } bg-[#17171b]`}
+              } bg-(--blk-surface)`}
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blk-accent/10 text-blk-accent">
                 {file ? (
@@ -251,7 +251,7 @@ function HowToPay({ text, compact }: { text: string; compact: boolean }) {
       </div>
       <p
         data-selectable
-        className="mt-3 rounded-xl border border-blk-border bg-[#17171b] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[#e4e4e9]"
+        className="mt-3 rounded-xl border border-blk-border bg-(--blk-surface) px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[#e4e4e9]"
       >
         {text}
       </p>
@@ -444,7 +444,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
           </span>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blk-border bg-[#17171b] px-4 py-3.5">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blk-border bg-(--blk-surface) px-4 py-3.5">
           <div className="min-w-0">
             <div className="text-sm text-blk-muted">{tr("student.tuition_panel.sleduyuschiy_platezh")}</div>
             {next ? (
@@ -502,7 +502,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                 key={l.id ?? l.dueDate}
                 className={`flex items-center gap-3 border-b border-blk-border/70 last:border-0 ${compact ? "px-4 py-3" : "px-6 py-3.5"}`}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1f1f24] text-sm text-blk-muted tabular-nums">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--blk-surface-2) text-sm text-blk-muted tabular-nums">
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">

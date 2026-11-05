@@ -35,7 +35,7 @@ export function TestReviewScreen({
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-5 py-5">
+      <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-5 py-5">
         <div className="flex flex-wrap items-center gap-2">
           {caption && (
             <span className="text-sm text-blk-accent">{caption}</span>
@@ -87,7 +87,7 @@ export function TestReviewScreen({
             >
               <div className="flex items-start gap-2.5">
                 {loading ? (
-                  <span className="mt-0.5 size-4 shrink-0 animate-pulse rounded-full bg-[#26262c]" />
+                  <span className="mt-0.5 size-4 shrink-0 animate-pulse rounded-full bg-(--blk-track)" />
                 ) : ok === null ? (
                   <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-blk-muted tabular-nums">
                     {i + 1}

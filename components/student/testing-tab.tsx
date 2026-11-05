@@ -50,11 +50,11 @@ function Intro({
         {test.title}
       </h2>
       <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-xl border border-blk-border bg-[#17171b] p-3">
+        <div className="rounded-xl border border-blk-border bg-(--blk-surface) p-3">
           <div className="text-xs text-blk-muted">{tr("student.testing_tab.voprosov")}</div>
           <div className="text-lg font-semibold">{test.questions.length}</div>
         </div>
-        <div className="rounded-xl border border-blk-border bg-[#17171b] p-3">
+        <div className="rounded-xl border border-blk-border bg-(--blk-surface) p-3">
           <div className="text-xs text-blk-muted">{tr("student.testing_tab.vremya")}</div>
           <div className="text-lg font-semibold">{tr("student.testing_tab.min", { minutes: test.minutes })}</div>
         </div>
@@ -215,7 +215,7 @@ export function TestingTab({
           </span>
           <span className="text-xs text-blk-muted">{test.subject}</span>
         </div>
-        <div className="h-1 bg-[#26262c]">
+        <div className="h-1 bg-(--blk-track)">
           <div
             className="h-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-300"
             style={{ width: `${((current + 1) / total) * 100}%` }}
@@ -241,14 +241,14 @@ export function TestingTab({
                   className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-colors ${
                     selected
                       ? "border-blk-accent/60 bg-blk-accent/10 text-blk-text"
-                      : "border-blk-border bg-[#17171b] text-[#e4e4e9] hover:border-[#3a3a42]"
+                      : "border-blk-border bg-(--blk-surface) text-[#e4e4e9] hover:border-[#3a3a42]"
                   }`}
                 >
                   <span
                     className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
                       selected
                         ? "bg-blk-accent text-[#1a1014]"
-                        : "bg-[#1f1f24] text-blk-muted"
+                        : "bg-(--blk-surface-2) text-blk-muted"
                     }`}
                   >
                     {LETTERS[i]}
@@ -338,7 +338,7 @@ export function TestingTab({
                   className={`flex aspect-square items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                     done
                       ? "bg-blk-accent/80 text-[#1a1014]"
-                      : "bg-[#1f1f24] text-[#c9c9cf] hover:bg-[#26262c]"
+                      : "bg-(--blk-surface-2) text-[#c9c9cf] hover:bg-(--blk-track)"
                   } ${i === current ? "ring-2 ring-blk-accent ring-offset-2 ring-offset-blk-card" : ""}`}
                 >
                   {i + 1}

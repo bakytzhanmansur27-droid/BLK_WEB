@@ -113,7 +113,7 @@ export function MobileTest({
                 ? "bg-blk-accent"
                 : answers[x.id] !== undefined
                   ? "bg-blk-accent/45"
-                  : "bg-[#26262c]"
+                  : "bg-(--blk-track)"
             }`}
           />
         ))}
@@ -141,7 +141,7 @@ export function MobileTest({
                   className={`flex size-8 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${
                     selected
                       ? "bg-blk-accent text-[#1a1014]"
-                      : "bg-[#1f1f24] text-blk-muted"
+                      : "bg-(--blk-surface-2) text-blk-muted"
                   }`}
                 >
                   {LETTERS[i]}

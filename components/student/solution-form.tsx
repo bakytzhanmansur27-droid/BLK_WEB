@@ -96,7 +96,7 @@ export function SolutionForm({
           setError(null);
         }}
         placeholder={tr("student.solution_form.otvet_tekstom_neobyazatelno_esli_est")}
-        className={`w-full resize-y rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 ${text} text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60`}
+        className={`w-full resize-y rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 ${text} text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60`}
       />
       <input
         ref={inputRef}
@@ -111,7 +111,7 @@ export function SolutionForm({
       />
       {chosen ? (
         <div
-          className={`flex items-center gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2 ${text}`}
+          className={`flex items-center gap-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3 py-2 ${text}`}
         >
           <Paperclip className="size-4 shrink-0 text-blk-accent" />
           <span className="min-w-0 flex-1 truncate">{chosen.name}</span>

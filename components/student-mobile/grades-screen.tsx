@@ -150,7 +150,7 @@ export function GradesScreen({
             <button
               type="button"
               onClick={() => onSubject(g.subjectId)}
-              className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
+              className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-(--blk-surface)"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[#e4e4e9]">
@@ -177,7 +177,7 @@ export function GradesScreen({
       <button
         type="button"
         onClick={onTests}
-        className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
+        className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-(--blk-surface)"
       >
         <ListChecks className="size-4 text-blk-accent" />
         <span className="flex-1">{tr("student.grades_screen.vse_testy")}</span>
@@ -186,7 +186,7 @@ export function GradesScreen({
       <button
         type="button"
         onClick={onTranscript}
-        className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
+        className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-(--blk-surface)"
       >
         <ScrollText className="size-4 text-blk-accent" />
         <span className="flex-1">{tr("common.value.lh76fu")}</span>
