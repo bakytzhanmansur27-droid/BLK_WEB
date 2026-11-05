@@ -19,6 +19,7 @@ import {
   PAGE_SIZE_MAX,
   parsePage,
   readAllPages,
+  retryStatementTimeout,
 } from "../lib/data/pagination";
 import {
   listUrl,
@@ -68,6 +69,35 @@ describe("parsePage", () => {
     "page=99999999999",
   ])
     it(`«${bad}» — отказ`, () => assert.equal(parse(bad), null));
+});
+
+describe("retryStatementTimeout", () => {
+  const reader = (...answers: { error: { code?: string } | null }[]) => {
+    const seen = { calls: 0 };
+    const read = async () => answers[seen.calls++];
+    return { seen, read };
+  };
+
+  it("statement_timeout — один повтор", async () => {
+    const { seen, read } = reader({ error: { code: "57014" } }, { error: null });
+    assert.equal((await retryStatementTimeout(read)).error, null);
+    assert.equal(seen.calls, 2);
+  });
+
+  it("второй раз — ошибка наружу, третьего запроса нет", async () => {
+    const failed = { error: { code: "57014" } };
+    const { seen, read } = reader(failed, failed, { error: null });
+    assert.equal((await retryStatementTimeout(read)).error?.code, "57014");
+    assert.equal(seen.calls, 2);
+  });
+
+  it("другая ошибка и успех не повторяются", async () => {
+    for (const answer of [{ error: { code: "42501" } }, { error: null }]) {
+      const { seen, read } = reader(answer, { error: null });
+      await retryStatementTimeout(read);
+      assert.equal(seen.calls, 1);
+    }
+  });
 });
 
 describe("fetchPage", () => {

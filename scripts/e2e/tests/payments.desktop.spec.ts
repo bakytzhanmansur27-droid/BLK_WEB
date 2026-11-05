@@ -243,6 +243,10 @@ test("оплата: план → два чека → подтвердить и �
   await test.step("админ: подтвердить первый, отклонить второй с причиной", async () => {
     await page.goto("/payments");
     const first = card(firstId);
+    // Страница ждёт полный снимок админа — как загрузка страницы, а не действие
+    await expect(first.getByRole("button", { name: "Подтвердить" })).toBeVisible(
+      { timeout: 45_000 },
+    );
     await first.getByRole("button", { name: "Подтвердить" }).click();
     let dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Засчитать в оплату")).toHaveValue(

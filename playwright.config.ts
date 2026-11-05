@@ -9,6 +9,10 @@ import { E2E_BASE } from "./scripts/e2e/config";
  *   E2E_SKIP_BUILD=1 npm run test:e2e — без сборки
  *   npm run test:e2e -- --project=phone -g Blink
  *
+ * Массовая заливка (pagination.desktop) — отдельным проектом в самом конце:
+ * тысячи строк с триггерами и аудитом нагружают staging, а соседние сценарии
+ * упирались в statement_timeout.
+ *
  * Скриншоты и trace — при падении (test-results/), отчёт —
  * playwright-report/. Последовательно (workers: 1): общий staging,
  * режим обслуживания включается на всю платформу.
@@ -68,6 +72,15 @@ export default defineConfig({
     {
       name: "desktop",
       testMatch: /\.(desktop|common)\.spec\.ts$/,
+      testIgnore: /pagination\.desktop\.spec\.ts$/,
+      use: {
+        browserName: "chromium",
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: "desktop-bulk",
+      testMatch: /pagination\.desktop\.spec\.ts$/,
       use: {
         browserName: "chromium",
         viewport: { width: 1280, height: 800 },

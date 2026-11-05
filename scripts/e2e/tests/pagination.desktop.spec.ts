@@ -189,7 +189,8 @@ test.afterAll(async () => {
 });
 
 async function api<T>(page: Page, path: string) {
-  const res = await page.request.get(path);
+  // Глубокая страница на 1000+ строк: лимит базы 8 с плюс запас
+  const res = await page.request.get(path, { timeout: 45_000 });
   expect(res.status(), `${path}: ${await res.text()}`).toBe(200);
   return (await res.json()) as Listed<T>;
 }

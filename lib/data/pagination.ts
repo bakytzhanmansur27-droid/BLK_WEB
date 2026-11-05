@@ -23,6 +23,21 @@ type Queried = PromiseLike<{
   count?: number | null;
 }>;
 
+/** Запрос отменён по statement_timeout: база на миг перегружена. */
+const STATEMENT_TIMEOUT = "57014";
+
+/**
+ * Чтение: один повтор, если запрос упёрся в statement_timeout. Иначе одна
+ * такая таблица снимка закрывает весь кабинет экраном ошибки. Другие ошибки
+ * не повторяются; запись сюда не передавать.
+ */
+export async function retryStatementTimeout<
+  R extends { error: { code?: string } | null },
+>(read: () => PromiseLike<R>): Promise<R> {
+  const first = await read();
+  return first.error?.code === STATEMENT_TIMEOUT ? read() : first;
+}
+
 /** page и pageSize из адреса; не целые, меньше 1 или больше предела — null. */
 export function parsePage(params: URLSearchParams): PageRequest | null {
   const page = params.get("page") ?? "1";

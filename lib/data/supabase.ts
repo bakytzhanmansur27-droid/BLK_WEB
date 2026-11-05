@@ -63,6 +63,7 @@ import { normalizeDepartmentName } from "./departments";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
+import { retryStatementTimeout } from "./pagination";
 import { nicknameError, readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
 import {
@@ -638,18 +639,19 @@ export function createSupabaseData(
     order: Order,
     filter?: (q: Filter) => Filter,
   ): Promise<T[]> {
-    const page = (from: number, count: boolean) => {
-      let q = getClient()
-        .from(table)
-        .select(
-          columns,
-          count ? { count: "exact" } : undefined,
-        ) as unknown as Filter;
-      if (filter) q = filter(q);
-      for (const [column, ascending] of order)
-        q = q.order(column, { ascending });
-      return q.range(from, from + PAGE_SIZE - 1);
-    };
+    const page = (from: number, count: boolean) =>
+      retryStatementTimeout(() => {
+        let q = getClient()
+          .from(table)
+          .select(
+            columns,
+            count ? { count: "exact" } : undefined,
+          ) as unknown as Filter;
+        if (filter) q = filter(q);
+        for (const [column, ascending] of order)
+          q = q.order(column, { ascending });
+        return q.range(from, from + PAGE_SIZE - 1);
+      });
     const first = await page(0, true);
     if (first.error) throw toDataError(first.error);
     const out = [...((first.data ?? []) as T[])];
@@ -751,9 +753,9 @@ export function createSupabaseData(
       : null;
     const prefetched = early ? await early : null;
     if (prefetched) return map(prefetched);
-    const { data, error } = await getClient().rpc("cabinet_snapshot", {
-      p_keys: keys,
-    });
+    const { data, error } = await retryStatementTimeout(() =>
+      getClient().rpc("cabinet_snapshot", { p_keys: keys }),
+    );
     if (!error) return map(data);
     if (error.code === "PGRST202" || error.code === "42883") {
       snapshotRpc = false;
