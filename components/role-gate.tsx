@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/modal";
 import type { DataStatus, SessionUser } from "@/lib/data/store";
 import { useDataApi, useDataStatus } from "@/lib/data/provider";
-import { useSignOut } from "@/components/ui/use-sign-out";
+import { isSigningOut, useSignOut } from "@/components/ui/use-sign-out";
 import {
   accountHome,
   isPhoneUserAgent,
@@ -103,7 +103,7 @@ export function RoleGate({
   useEffect(() => {
     if (local) return;
     const target = redirectTarget(status, role);
-    if (target) window.location.replace(target);
+    if (target && !isSigningOut()) window.location.replace(target);
   }, [local, status, role]);
 
   if (!dictionary) return <LoadingSkeleton />;

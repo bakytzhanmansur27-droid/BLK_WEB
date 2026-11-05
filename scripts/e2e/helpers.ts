@@ -206,9 +206,9 @@ export async function expectBlinkInApp(page: Page, home: string) {
   expect(requests).toEqual([]);
 }
 
-/** Выход: экран → «Выйти» → /login (полная перезагрузка). */
+/** Выход: экран → «Выйти» → /login без ?next= (полная перезагрузка). */
 export async function expectSignedOut(page: Page) {
-  await page.waitForURL(/\/login/, { timeout: 30_000 });
+  await page.waitForURL(/\/login$/, { timeout: 30_000 });
   await expect(
     page.getByRole("button", { name: "Войти в систему" }),
   ).toBeVisible();

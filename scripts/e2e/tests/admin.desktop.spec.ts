@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { buildWorkbook } from "../../../lib/xlsx";
 import { IMPORT_COLUMNS } from "../../../lib/data/import";
+import { E2E_INSTITUTION } from "../config";
 import { E2E } from "../seed";
 import {
   accounts,
+  adminDb,
   expectDarkAndNotBlank,
   expectSignedOut,
   login,
@@ -23,11 +25,20 @@ test("админ (десктоп): вход с 2FA → расписание → 
   });
 
   await test.step("расписание: импорт xlsx", async () => {
-    await page.goto("/schedule");
-    await page.getByLabel("Группа").selectOption(E2E.group);
     // Суббота, 12-я пара (если она занята парой для QR — 11-я)
     const qr = accounts().qrLesson;
     const pair = qr && qr.slot === 11 ? 11 : 12;
+    // Пара прошлого прогона (--repeat-each) — до открытия страницы: предпросмотр
+    // сверяет файл со снимком, иначе импорт скажет «без изменений»
+    await adminDb()
+      .from("lessons")
+      .delete()
+      .eq("institution_id", E2E_INSTITUTION)
+      .eq("group_id", E2E.group)
+      .eq("day", 5)
+      .eq("slot", pair - 1);
+    await page.goto("/schedule");
+    await page.getByLabel("Группа").selectOption(E2E.group);
     const header = [...IMPORT_COLUMNS.schedule];
     const row: Record<string, string | number> = {
       Группа: E2E.group,

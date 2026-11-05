@@ -26,6 +26,13 @@ function clearDeviceData() {
 const PUSH_FORGET_MS = 3_000;
 
 /**
+ * Идёт выход: сессии уже нет, но браузер ещё уходит на /login. RoleGate в это
+ * время не перенаправляет сам — иначе обрывает переход и оставляет ?next=.
+ */
+let signingOut = false;
+export const isSigningOut = () => signingOut;
+
+/**
  * «Выйти»: завершает сессию Supabase на этом устройстве (отзывает его
  * refresh-токен и чистит куки; другие устройства остаются в аккаунте),
  * чистит локальные данные (ключи blk:*, в том числе историю Blink —
@@ -52,8 +59,10 @@ export function useSignOut() {
       ]);
       // Только это устройство: выход на ноутбуке не должен выкидывать
       // студента из приложения на телефоне (scope по умолчанию — global)
+      signingOut = true;
       const { error } = await createClient().auth.signOut({ scope: "local" });
       if (error) {
+        signingOut = false;
         setPending(false);
         toast.error(tr("common.use_sign_out.ne_udalos_vyyti"), {
           description: tr("common.use_sign_out.proverte_soedinenie_i_poprobuyte_esche"),

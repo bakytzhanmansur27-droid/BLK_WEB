@@ -187,7 +187,16 @@ test("оплата: план → два чека → подтвердить и �
       mimeType: "application/pdf",
       buffer: pdf(label),
     });
+    // Ответ сервера, а не таймер тоста: файл идёт в Storage, затем /api/payments
+    // скачивает и проверяет его. Отказ — в сообщении теста со статусом и текстом
+    const saved = student.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/payments") && r.request().method() === "POST",
+      { timeout: 60_000 },
+    );
     await dialog.getByRole("button", { name: "Отправить на проверку" }).click();
+    const response = await saved;
+    expect(response.ok(), await response.text()).toBe(true);
     await expect(toast(student, "Чек отправлен на проверку")).toBeVisible();
   };
 
