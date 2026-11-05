@@ -1,6 +1,11 @@
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { type Locale, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "./config";
+import {
+  type Locale,
+  LOCALE_COOKIE,
+  LOCALE_COOKIE_MAX_AGE,
+  LOCALE_PICK_COOKIE,
+} from "./config";
 
 /** Кука языка: её читают сервер и экран входа, поэтому не httpOnly. */
 export function setLocaleCookie(locale: Locale) {
@@ -18,6 +23,8 @@ export async function saveLocale(locale: Locale) {
   if (isSupabaseConfigured) {
     const supabase = createClient();
     const { data } = await supabase.auth.getSession();
+    if (!data.session)
+      document.cookie = `${LOCALE_PICK_COOKIE}=1; path=/; max-age=3600; samesite=lax`;
     if (data.session) {
       await Promise.all([
         supabase.rpc("set_my_locale", { p_locale: locale }),

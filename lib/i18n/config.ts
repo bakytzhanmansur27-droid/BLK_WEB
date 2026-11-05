@@ -11,6 +11,12 @@ export const DEFAULT_LOCALE: Locale = "ru";
 /** Кука языка: работает до входа и на странице логина. */
 export const LOCALE_COOKIE = "blk_locale";
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+/**
+ * Отметка «язык выбран на экране входа»: только такой выбор переносится в
+ * профиль. Иначе кука прошлого пользователя устройства заменила бы язык
+ * следующего. Живёт час, вход её снимает.
+ */
+export const LOCALE_PICK_COOKIE = "blk_locale_pick";
 
 /** Названия языков — на самих языках, поэтому не в словаре. */
 export const LOCALE_NAMES: Record<Locale, string> = {

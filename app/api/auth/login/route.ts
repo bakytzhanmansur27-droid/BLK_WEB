@@ -25,6 +25,7 @@ import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE,
+  LOCALE_PICK_COOKIE,
   readLocale,
 } from "@/lib/i18n/config";
 import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
@@ -243,8 +244,13 @@ async function login(request: Request, timer: StepTimer) {
   const userAgent = request.headers.get("user-agent");
   const saved = await savedLocale.catch(() => null);
   const chosen = requestLocale(request);
-  // Выбор на экране входа у того, кто ещё не выбирал, переносится в профиль
-  const keepChosen = saved === DEFAULT_LOCALE && chosen !== DEFAULT_LOCALE;
+  // Выбор на экране входа у того, кто ещё не выбирал, переносится в профиль;
+  // кука без отметки — от прошлого пользователя устройства, главнее профиль
+  const picked = /(?:^|;\s*)blk_locale_pick=1/.test(
+    request.headers.get("cookie") ?? "",
+  );
+  const keepChosen =
+    picked && saved === DEFAULT_LOCALE && chosen !== DEFAULT_LOCALE;
   const locale = keepChosen ? chosen : readLocale(saved ?? chosen);
   after(async () => {
     await Promise.all([
@@ -266,5 +272,6 @@ async function login(request: Request, timer: StepTimer) {
     maxAge: LOCALE_COOKIE_MAX_AGE,
     sameSite: "lax",
   });
+  response.cookies.delete(LOCALE_PICK_COOKIE);
   return response;
 }
