@@ -93,7 +93,7 @@ export function BlinkHeader({
   // Тот же статус сети, что в шапке кабинета (navigator.onLine)
   const online = useOnline();
   return (
-    <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
+    <header className="g-header sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
       <div className="flex items-center gap-2.5">
         <button
           type="button"
@@ -137,7 +137,7 @@ export function BlinkSkeleton({ role }: { role: BlinkRole }) {
         <div className="h-16 w-full animate-pulse rounded-2xl bg-blk-card" />
         <div className="h-10 w-2/3 animate-pulse rounded-full bg-blk-card" />
       </div>
-      <div className="sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="g-composer sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="h-11 rounded-xl border border-blk-border bg-(--blk-surface)" />
       </div>
     </div>

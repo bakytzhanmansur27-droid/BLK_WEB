@@ -298,7 +298,7 @@ function BlinkChat({
       </main>
 
       {/* Ввод: чипы (после первого сообщения), поле, отправка */}
-      <div className="sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
+      <div className="g-composer sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         {messages.length > 0 && (
           <div className="pt-2.5">
             <Chips chips={chips} onPick={ask} disabled={busy} />
