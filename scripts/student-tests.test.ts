@@ -121,8 +121,8 @@ describe("пройденные тесты студента", () => {
     assert.deepEqual(
       last.tests.map((t) => [t.testId, t.title, t.teacher, t.finished]),
       [
-        ["gone", OTHER_GROUP_TEST, "", null],
-        ["old", OTHER_GROUP_TEST, "", null],
+        ["gone", OTHER_GROUP_TEST(), "", null],
+        ["old", OTHER_GROUP_TEST(), "", null],
       ],
     );
   });
@@ -166,7 +166,7 @@ describe("пройденные тесты студента", () => {
     const old = filterPassedTests(groups, OTHER_GROUP_FILTER);
     assert.deepEqual(
       old.groups.map((g) => [g.subjectId, passedTestGroupLabel(g)]),
-      [[null, OTHER_GROUP_TESTS]],
+      [[null, OTHER_GROUP_TESTS()]],
     );
 
     const all = filterPassedTests(groups, ALL_SUBJECTS);
@@ -202,7 +202,7 @@ describe("пройденные тесты студента", () => {
       old: true,
       gone: true,
     });
-    assert.equal(KEYS_PENDING, "ключи после завершения");
+    assert.equal(KEYS_PENDING(), "ключи после завершения");
   });
 
   it("нет сданных тестов — пустой список", () => {

@@ -5,6 +5,7 @@ import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { FEATURES } from "@/lib/features";
 import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
+import { tr } from "@/lib/i18n";
 
 /**
  * QR билета — по требованию: qrcode.react не входит в JS первого экрана
@@ -67,7 +68,7 @@ export function IdCard({ large = false }: { large?: boolean }) {
             <div
               className={`mt-1 text-blk-muted ${large ? "text-sm" : "text-[10px]"}`}
             >
-              Действителен до {STUDENT_CARD_VALID_UNTIL}
+              {tr("student.id_card.deystvitelen_do", { STUDENT_CARD_VALID_UNTIL })}
             </div>
           )}
         </div>

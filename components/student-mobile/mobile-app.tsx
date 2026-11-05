@@ -55,6 +55,8 @@ import { MyProfileProvider, useMyProfile } from "./my-profile";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
 import { useSwipeNav } from "./use-swipe-nav";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 // Экраны, которых нет на Главной, — по требованию (components/ui/lazy-screens.ts)
 const loadGrades = () => import("./grades-screen");
@@ -164,24 +166,24 @@ function useHashScreen(): Screen | null {
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["home", "grades", "study", "profile"];
 
-const TITLES: Record<Screen, string> = {
-  home: "Главная",
-  grades: "Оценки",
-  study: "Учёба",
-  schedule: "Расписание",
-  profile: "Профиль",
-  gpa: "Калькулятор GPA",
-  subject: "Предмет",
-  test: "Разбор теста",
-  tests: "Мои тесты",
-  notifications: "Уведомления",
-  plan: "Учебный план",
-  transcript: "Транскрипт",
-  edit: "Редактировать профиль",
-  settings: "Настройки",
-  certificates: "Справки",
-  payment: "Оплата",
-};
+const TITLES: Record<Screen, string> = lazyMap(() => ({
+  home: tr("student.mobile_app.glavnaya"),
+  grades: tr("student.mobile_app.ocenki"),
+  study: tr("student.mobile_app.ucheba"),
+  schedule: tr("student.mobile_app.raspisanie"),
+  profile: tr("student.mobile_app.profil"),
+  gpa: tr("student.mobile_app.kalkulyator_gpa"),
+  subject: tr("student.mobile_app.predmet"),
+  test: tr("student.mobile_app.razbor_testa"),
+  tests: tr("student.screens.moi_testy"),
+  notifications: tr("common.notification_bell.uvedomleniya"),
+  plan: tr("student.mobile_app.uchebnyy_plan"),
+  transcript: valueLabel("Транскрипт"),
+  edit: tr("student.mobile_app.redaktirovat_profil"),
+  settings: tr("student.screens.nastroyki"),
+  certificates: valueLabel("Справки"),
+  payment: valueLabel("Оплата"),
+}));
 
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = {
@@ -393,10 +395,10 @@ function MobileShell() {
             <Avatar seed={student.id} name={student.name} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-base font-semibold">
-                Привет, {profile?.nickname ?? firstName}
+                {tr("student.mobile_app.privet", { value: profile?.nickname ?? firstName })}
               </div>
               <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-                {student.group} · {student.course} курс ·
+                {tr("student.mobile_app.kurs", { group: student.group, course: student.course })}
                 <span
                   className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
                 >
@@ -405,7 +407,7 @@ function MobileShell() {
                   ) : (
                     <WifiOff className="size-3" />
                   )}
-                  {online ? "онлайн" : "не в сети"}
+                  {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
                 </span>
               </div>
             </div>
@@ -418,7 +420,7 @@ function MobileShell() {
               onClick={() => go("grades")}
               className="flex flex-col items-center rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5"
               aria-label={
-                gpa === null ? `GPA ${GPA_PENDING}` : `GPA ${gpa.toFixed(2)}`
+                gpa === null ? `GPA ${valueLabel(GPA_PENDING())}` : `GPA ${gpa.toFixed(2)}`
               }
             >
               <span className="text-base leading-none font-bold text-blk-accent">
@@ -431,7 +433,7 @@ function MobileShell() {
           </div>
           {!online && (
             <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
-              Нет соединения — показаны последние сохраненные данные
+              {tr("student.mobile_app.net_soedineniya_pokazany_poslednie_sohra")}
             </div>
           )}
         </header>
@@ -567,20 +569,20 @@ function MobileShell() {
         {/* Пока открыта клавиатура — навигация и кнопка QR скрыты, чтобы не
           закрывать поле ввода */}
         <nav
-          aria-label="Навигация"
+          aria-label={tr("student.testing_tab.navigaciya")}
           hidden={keyboardOpen}
           className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
         >
           <div className="flex items-end px-2">
             <NavButton
               icon={House}
-              label="Главная"
+              label={tr("student.mobile_app.glavnaya")}
               active={navScreen === "home" || navScreen === "schedule"}
               onClick={() => go("home")}
             />
             <NavButton
               icon={GraduationCap}
-              label="Оценки"
+              label={tr("student.mobile_app.ocenki")}
               active={
                 navScreen === "grades" ||
                 navScreen === "gpa" ||
@@ -592,19 +594,19 @@ function MobileShell() {
             />
             <NavCenterButton
               icon={ScanQrCode}
-              label="QR-сканер посещаемости"
+              label={tr("student.mobile_app.qr_skaner_poseschaemosti")}
               onClick={() => setScannerOpen(true)}
             />
             <NavButton
               icon={BookOpen}
-              label="Учёба"
+              label={tr("student.mobile_app.ucheba")}
               active={navScreen === "study" || navScreen === "plan"}
               badge={pending}
               onClick={() => go("study")}
             />
             <NavButton
               icon={UserRound}
-              label="Профиль"
+              label={tr("student.mobile_app.profil")}
               active={
                 navScreen === "profile" ||
                 navScreen === "edit" ||

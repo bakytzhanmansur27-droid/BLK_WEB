@@ -6,6 +6,8 @@ import type { BlinkRole } from "@/lib/blink/types";
 import { usePreloadWhenVisible } from "@/components/ui/lazy-screens";
 import { useOnline } from "@/components/student-mobile/use-online";
 import { closeBlink, openBlink } from "./use-blink-open";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Карточка «Спроси Blink» на Главной / «Сегодня», шапка, скелетон и знак
@@ -33,7 +35,7 @@ export function BlinkEntry({
     >
       <BlinkMark />
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">Спроси Blink</div>
+        <div className="text-sm font-semibold">{tr("common.blink_entry.sprosi_blink")}</div>
         <div className="truncate text-sm text-blk-muted">{hint}</div>
       </div>
       <Sparkles className="size-4 shrink-0 text-blk-accent" />
@@ -41,10 +43,10 @@ export function BlinkEntry({
   );
 }
 
-const TAGLINE: Record<BlinkRole, string> = {
-  student: "твой учебный ассистент",
-  teacher: "ваш учебный ассистент",
-};
+const TAGLINE: Record<BlinkRole, string> = lazyMap(() => ({
+  student: tr("common.blink_entry.tvoy_uchebnyy_assistent"),
+  teacher: tr("common.blink_entry.vash_uchebnyy_assistent"),
+}));
 
 /** Шапка Blink: «Назад», знак, название; справа — children (история). */
 export function BlinkHeader({
@@ -62,7 +64,7 @@ export function BlinkHeader({
         <button
           type="button"
           onClick={() => closeBlink()}
-          aria-label="Назад"
+          aria-label={tr("common.blink_entry.nazad")}
           className="rounded-xl p-2 text-blk-accent active:bg-[#17171b]"
         >
           <ChevronLeft className="size-5" />
@@ -78,7 +80,7 @@ export function BlinkHeader({
               <span
                 className={`size-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`}
               />
-              {online ? "онлайн" : "не в сети"}
+              {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
             </span>
           </div>
         </div>

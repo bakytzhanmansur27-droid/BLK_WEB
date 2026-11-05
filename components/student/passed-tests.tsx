@@ -23,6 +23,8 @@ import {
   type PassedTestGroup,
 } from "./data";
 import { correctText, isRight, useTestReview } from "./use-test-review";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -47,7 +49,7 @@ export function TestResults({
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onList} className={secondaryButtonClass}>
-          <ArrowLeft className="size-4" />К списку тестов
+          <ArrowLeft className="size-4" />{tr("student.passed_tests.k_spisku_testov")}
         </button>
       </div>
       <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-[#141417] px-6 py-5">
@@ -64,11 +66,11 @@ export function TestResults({
             <span className="text-base text-blk-muted"> / 100</span>
           </div>
           <div className="text-right text-sm text-blk-muted">
-            верно {r.correct} из {r.total}
+            {tr("student.passed_tests.verno_iz", { correct: r.correct, total: r.total })}
             {r.timedOut && (
               <div className="mt-0.5 flex items-center justify-end gap-1 text-amber-300">
                 <Clock className="size-3.5" />
-                время вышло
+                {tr("student.passed_tests.vremya_vyshlo")}
               </div>
             )}
           </div>
@@ -78,7 +80,7 @@ export function TestResults({
       {r.locked && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-blk-border bg-blk-card px-4 py-3 text-sm text-[#c9c9cf]">
           <Lock className="mt-0.5 size-4 shrink-0 text-blk-accent" />
-          Правильные ответы откроются, когда преподаватель завершит тест
+          {tr("student.passed_tests.pravilnye_otvety_otkroyutsya_kogda_prepo")}
         </div>
       )}
 
@@ -114,9 +116,9 @@ export function TestResults({
                     {q.text}
                   </div>
                   <div className="mt-1.5 text-blk-muted">
-                    Ваш ответ:{" "}
+                    {tr("student.passed_tests.vash_otvet")}{" "}
                     {chosen === undefined ? (
-                      <span className="text-amber-300">без ответа</span>
+                      <span className="text-amber-300">{tr("student.passed_tests.bez_otveta")}</span>
                     ) : (
                       <span className="text-blk-text">
                         {LETTERS[chosen]} · {q.options[chosen]}
@@ -125,7 +127,7 @@ export function TestResults({
                   </div>
                   {ok === false && (
                     <div className="mt-1 text-emerald-300">
-                      Правильно: {correctText(r, q)}
+                      {tr("student.passed_tests.pravilno", { correctText: correctText(r, q) })}
                     </div>
                   )}
                 </div>
@@ -150,12 +152,12 @@ function SubjectSelect({
 }) {
   return (
     <select
-      aria-label="Дисциплина"
+      aria-label={valueLabel("Дисциплина")}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={`${selectClass} max-w-full`}
     >
-      <option value={ALL_SUBJECTS}>Все дисциплины</option>
+      <option value={ALL_SUBJECTS}>{tr("student.passed_tests.vse_discipliny")}</option>
       {groups.map((g) => (
         <option key={passedTestGroupKey(g)} value={passedTestGroupKey(g)}>
           {passedTestGroupLabel(g)}
@@ -187,18 +189,18 @@ function PassedTestRow({
             <TestKindBadge kind={test.kind} />
             <span>{test.date}</span>
             <span>
-              верно {test.correct} из {test.total}
+              {tr("student.passed_tests.verno_iz", { correct: test.correct, total: test.total })}
             </span>
             {test.timedOut && (
               <span className="flex items-center gap-1 text-amber-300">
                 <Clock className="size-3.5" />
-                время вышло
+                {tr("student.passed_tests.vremya_vyshlo")}
               </span>
             )}
             {keysPending(test) && (
               <span className="flex items-center gap-1 text-[#c9c9cf]">
                 <Lock className="size-3.5" />
-                {KEYS_PENDING}
+                {valueLabel(KEYS_PENDING())}
               </span>
             )}
           </span>
@@ -252,7 +254,7 @@ export function PassedTests({
           className="flex items-center gap-2 text-lg font-medium"
         >
           <History className="size-5 text-blk-accent" />
-          Пройденные тесты
+          {tr("student.passed_tests.proydennye_testy")}
           <span className="text-sm font-normal text-blk-muted">{count}</span>
         </h2>
         <SubjectSelect
@@ -309,7 +311,7 @@ export function PassedTestReview({
         <TestResults testId={testId} onList={() => onList(filter)} />
       ) : (
         <p className="mx-auto max-w-[900px] rounded-2xl border border-blk-border bg-blk-card p-6 text-sm text-blk-muted">
-          Разбор этого теста недоступен.
+          {tr("student.passed_tests.razbor_etogo_testa_nedostupen")}
         </p>
       )}
     </div>

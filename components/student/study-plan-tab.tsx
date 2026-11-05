@@ -9,6 +9,8 @@ import {
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { useStudentId } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** ИУП текущего учебного года (только просмотр); null — студента нет. */
 export function useStudyPlan(): StudyPlan | null {
@@ -19,15 +21,14 @@ export function useStudyPlan(): StudyPlan | null {
 
 /** «2026–2027 учебный год · CS-2401 · 1 курс». */
 export const studyPlanLine = (plan: StudyPlan) =>
-  `${academicYearLabel(plan.year)} учебный год · ${plan.group} · ${plan.course} курс`;
+  tr("student.study_plan_tab.uchebnyy_god_kurs", { academicYearLabel: academicYearLabel(plan.year), group: plan.group, course: plan.course });
 
-export const STUDY_PLAN_EMPTY =
-  "Дисциплины этого семестра ещё не внесены в учебный план";
+export const STUDY_PLAN_EMPTY = () => tr("student.study_plan_tab.discipliny_etogo_semestra_esche_ne");
 
 /** «1 семестр · 3-й по плану» — номер в году и семестр обучения. */
-export const semesterTitle = (s: StudyPlanSemester) => `${s.semester} семестр`;
+export const semesterTitle = (s: StudyPlanSemester) => tr("student.study_plan_tab.semestr", { semester: s.semester });
 export const studySemesterNote = (s: StudyPlanSemester) =>
-  `${s.studySemester}-й семестр обучения`;
+  tr("student.study_plan_tab.y_semestr_obucheniya", { studySemester: s.studySemester });
 
 /**
  * Вкладка «ИУП» (каз. ЖОЖ): дисциплины учебного плана группы на 1-й и
@@ -42,7 +43,7 @@ export function StudyPlanTab() {
     <div className="flex flex-col gap-6">
       <section className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-blk-border bg-blk-card px-6 py-5">
         <div>
-          <h2 className="text-lg font-medium">Индивидуальный учебный план</h2>
+          <h2 className="text-lg font-medium">{tr("student.study_screen.individualnyy_uchebnyy_plan")}</h2>
           <p className="mt-1 text-sm text-blk-muted">{studyPlanLine(plan)}</p>
         </div>
         <dl className="flex gap-8 text-sm">
@@ -50,14 +51,14 @@ export function StudyPlanTab() {
             <div key={s.semester}>
               <dt className="text-xs text-blk-muted">{semesterTitle(s)}</dt>
               <dd className="mt-0.5 font-medium tabular-nums">
-                {s.credits} кр.
+                {tr("student.study_plan_tab.kr", { credits: s.credits })}
               </dd>
             </div>
           ))}
           <div>
-            <dt className="text-xs text-blk-muted">За год</dt>
+            <dt className="text-xs text-blk-muted">{tr("student.study_plan_tab.za_god")}</dt>
             <dd className="mt-0.5 text-lg leading-tight font-semibold tabular-nums">
-              {plan.credits} кр.
+              {tr("student.study_plan_tab.kr", { credits: plan.credits })}
             </dd>
           </div>
         </dl>
@@ -80,12 +81,12 @@ export function StudyPlanTab() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-blk-border text-xs text-blk-muted">
-                    <th className="py-3 pr-4 pl-6 font-medium">Дисциплина</th>
+                    <th className="py-3 pr-4 pl-6 font-medium">{tr("common.value.1xeg585")}</th>
                     {plan.hasControl && (
-                      <th className="py-3 pr-4 font-medium">Форма контроля</th>
+                      <th className="py-3 pr-4 font-medium">{tr("common.value.k7zzlc")}</th>
                     )}
                     <th className="py-3 pr-6 text-right font-medium">
-                      Кредиты
+                      {tr("common.value.575955")}
                     </th>
                   </tr>
                 </thead>
@@ -117,7 +118,7 @@ export function StudyPlanTab() {
                       colSpan={plan.hasControl ? 2 : 1}
                       className="py-3 pr-4 pl-6 text-blk-muted"
                     >
-                      Итого за семестр · дисциплин: {s.rows.length}
+                      {tr("student.study_plan_tab.itogo_za_semestr_disciplin", { count: s.rows.length })}
                     </td>
                     <td className="py-3 pr-6 text-right font-semibold tabular-nums">
                       {s.credits}
@@ -133,8 +134,7 @@ export function StudyPlanTab() {
       </div>
 
       <p className="text-xs text-blk-muted">
-        План составляет учебная часть. Если дисциплина или кредиты указаны
-        неверно — обратитесь к куратору или в деканат.
+        {tr("student.study_plan_tab.plan_sostavlyaet_uchebnaya_chast_esli")}
       </p>
     </div>
   );
@@ -144,7 +144,7 @@ export function EmptySemester() {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
       <ClipboardList className="size-6 text-[#3a3a42]" />
-      <p className="text-sm text-blk-muted">{STUDY_PLAN_EMPTY}</p>
+      <p className="text-sm text-blk-muted">{valueLabel(STUDY_PLAN_EMPTY())}</p>
     </div>
   );
 }

@@ -41,6 +41,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { StudentPaymentsModal } from "@/components/payments/student-payments-modal";
 import { StudentModal } from "./student-modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 
@@ -200,7 +202,7 @@ export function StudentsView() {
       group: s.group,
       status: s.status,
     }));
-    void act("Не удалось изменить", async () => {
+    void act(tr("admin.students_view.ne_udalos_izmenit"), async () => {
       await api.updateStudents(
         targets.map((s) => s.id),
         patch,
@@ -208,11 +210,11 @@ export function StudentsView() {
       const who = peopleLabel("students", targets.length);
       toast.success(
         patch.group
-          ? `Переведено в ${patch.group}: ${who}`
-          : `Статус «${patch.status}»: ${who}`,
+          ? tr("admin.students_view.perevedeno_v", { group: patch.group, who })
+          : tr("admin.students_view.status", { status: valueLabel(patch.status), who }),
         {
           action: {
-            label: "Отменить",
+            label: tr("admin.students_view.otmenit"),
             onClick: () => void undoUpdate(before, patch),
           },
         },
@@ -237,27 +239,27 @@ export function StudentsView() {
             : { status: value as StudentStatus },
         );
     } catch (e) {
-      toastDataError(e, "Не удалось отменить");
+      toastDataError(e, tr("admin.students_view.ne_udalos_otmenit"));
     }
   }
 
   function archiveStudents(ids: string[]) {
     if (!ids.length) return;
-    void act("Не удалось перенести в архив", async () => {
+    void act(tr("admin.students_view.ne_udalos_perenesti_v_arhiv"), async () => {
       const done = await api.archiveStudents(ids);
       forget(ids);
       toast.success(
         done.length === 1
-          ? `${done[0].name} — в архиве`
-          : `В архив: ${peopleLabel("students", done.length)}`,
+          ? tr("admin.students_view.v_arhive", { name: done[0].name })
+          : tr("admin.students_view.v_arhiv", { peopleLabel: peopleLabel("students", done.length) }),
         {
-          description: "Оценки, посещаемость и сдачи сохранены",
+          description: tr("admin.students_view.ocenki_poseschaemost_i_sdachi_sohraneny"),
           action: {
-            label: "Отменить",
+            label: tr("admin.students_view.otmenit"),
             onClick: () =>
               api
                 .unarchiveStudents(ids)
-                .catch((e) => toastDataError(e, "Не удалось восстановить")),
+                .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
           },
         },
       );
@@ -266,10 +268,10 @@ export function StudentsView() {
 
   function restoreStudents(ids: string[]) {
     if (!ids.length) return;
-    void act("Не удалось восстановить", async () => {
+    void act(tr("admin.students_view.ne_udalos_vosstanovit"), async () => {
       await api.unarchiveStudents(ids);
       forget(ids);
-      toast.success(`Восстановлено: ${peopleLabel("students", ids.length)}`);
+      toast.success(tr("admin.students_view.vosstanovleno", { peopleLabel: peopleLabel("students", ids.length) }));
     });
   }
 
@@ -277,11 +279,11 @@ export function StudentsView() {
     if (!rows.length) return;
     downloadXlsx(
       "students",
-      archived ? "Архив студентов" : "Студенты",
+      archived ? tr("admin.students_view.arhiv_studentov") : tr("admin.students_view.studenty"),
       EXPORT_HEADER,
       rows.map(exportRow),
     );
-    toast.success("Экспорт в Excel", {
+    toast.success(tr("admin.students_view.eksport_v_excel"), {
       description: `${peopleLabel("students", rows.length)} · .xlsx`,
     });
     // Файл уже скачан — в журнал записываем вдогонку
@@ -291,7 +293,7 @@ export function StudentsView() {
         rows.map((s) => s.id),
       )
       .catch((e) =>
-        toastDataError(e, "Файл скачан, но выгрузка не записана в журнал"),
+        toastDataError(e, tr("admin.students_view.fayl_skachan_no_vygruzka_ne")),
       );
   }
 
@@ -301,13 +303,13 @@ export function StudentsView() {
     try {
       if (modal?.mode === "edit") {
         await api.updateStudent(modal.student.id, input);
-        toast.success("Изменения сохранены", {
+        toast.success(tr("admin.students_view.izmeneniya_sohraneny"), {
           description: `${name} · ${group}`,
         });
       } else {
         const student = await api.createStudent(input);
         setPage(1);
-        toast.success("Студент добавлен", {
+        toast.success(tr("admin.students_view.student_dobavlen"), {
           description: `${name} · ${group} · ${student.id}`,
         });
         // Аккаунт и письмо-приглашение; ошибка письма не отменяет запись
@@ -333,11 +335,10 @@ export function StudentsView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Управление студентами
+            {tr("admin.students_view.upravlenie_studentami")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Всего в системе: {students.length}
-            {archivedCount > 0 && ` · в архиве: ${archivedCount}`}
+            {tr("admin.students_view.vsego_v_sisteme", { count: students.length, value: archivedCount > 0 && tr("admin.students_view.v_arhive_2", { archivedCount }) })}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -348,7 +349,7 @@ export function StudentsView() {
             className="flex items-center gap-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2.5 text-sm text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text disabled:pointer-events-none disabled:opacity-50"
           >
             <FileSpreadsheet className="size-4 text-blk-accent" />
-            Экспорт
+            {tr("admin.students_view.eksport")}
           </button>
           <button
             type="button"
@@ -356,7 +357,7 @@ export function StudentsView() {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Добавить студента
+            {tr("admin.students_view.dobavit_studenta")}
           </button>
         </div>
       </header>
@@ -368,17 +369,17 @@ export function StudentsView() {
           <input
             value={query}
             onChange={(e) => resetPage(setQuery)(e.target.value)}
-            placeholder="Поиск по ФИО или ID..."
+            placeholder={tr("admin.students_view.poisk_po_fio_ili_id")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={group}
           onChange={(e) => resetPage(setGroup)(e.target.value)}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {groups.map((g) => (
             <option key={g.id}>{g.id}</option>
           ))}
@@ -388,12 +389,12 @@ export function StudentsView() {
           onChange={(e) =>
             resetPage(setStatus)(e.target.value as StudentStatus | "all")
           }
-          aria-label="Статус"
+          aria-label={valueLabel("Статус")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все статусы</option>
+          <option value="all">{tr("admin.students_view.vse_statusy")}</option>
           {STUDENT_STATUSES.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s}>{valueLabel(s)}</option>
           ))}
         </select>
         <ArchiveToggle
@@ -417,7 +418,7 @@ export function StudentsView() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -439,15 +440,15 @@ export function StudentsView() {
                 value=""
                 disabled={busy}
                 onChange={(e) => bulkUpdate({ group: e.target.value })}
-                aria-label="Перевести в группу"
+                aria-label={tr("admin.students_view.perevesti_v_gruppu")}
                 className={bulkSelectClass}
               >
                 <option value="" disabled>
-                  Перевести в группу…
+                  {tr("admin.students_view.perevesti_v_gruppu_2")}
                 </option>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.id} · {g.course} курс
+                    {tr("admin.students_view.kurs", { id: g.id, course: g.course })}
                   </option>
                 ))}
               </select>
@@ -457,14 +458,14 @@ export function StudentsView() {
                 onChange={(e) =>
                   bulkUpdate({ status: e.target.value as StudentStatus })
                 }
-                aria-label="Сменить статус"
+                aria-label={tr("admin.students_view.smenit_status")}
                 className={bulkSelectClass}
               >
                 <option value="" disabled>
-                  Сменить статус…
+                  {tr("admin.students_view.smenit_status_2")}
                 </option>
                 {STUDENT_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s}>{valueLabel(s)}</option>
                 ))}
               </select>
             </>
@@ -481,7 +482,7 @@ export function StudentsView() {
                 <th className="w-12 py-3.5 pl-5">
                   <input
                     type="checkbox"
-                    aria-label="Выбрать всех на странице"
+                    aria-label={tr("admin.students_view.vybrat_vseh_na_stranice")}
                     checked={allOnPageSelected}
                     ref={(el) => {
                       if (el)
@@ -493,12 +494,12 @@ export function StudentsView() {
                     className="size-4 cursor-pointer accent-blk-accent"
                   />
                 </th>
-                <th className="py-3.5 pr-4 font-medium">Студент</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.verify_view.student")}</th>
                 <th className="py-3.5 pr-4 font-medium">ID</th>
-                <th className="py-3.5 pr-4 font-medium">Группа</th>
-                <th className="py-3.5 pr-4 font-medium">Курс</th>
-                <th className="py-3.5 pr-4 font-medium">Статус</th>
-                <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.2hk1rh")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.rjiojw")}</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.students_view.deystviya")}</th>
               </tr>
             </thead>
             <tbody>
@@ -514,7 +515,7 @@ export function StudentsView() {
                     <td className="py-3 pl-5">
                       <input
                         type="checkbox"
-                        aria-label={`Выбрать ${s.name}`}
+                        aria-label={tr("admin.students_view.vybrat", { name: s.name })}
                         checked={isSelected}
                         onChange={() => toggleOne(s.id)}
                         className="size-4 cursor-pointer accent-blk-accent"
@@ -543,11 +544,11 @@ export function StudentsView() {
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusStyles[s.status]}`}
                       >
                         <span className="size-1.5 rounded-full bg-current" />
-                        {s.status}
+                        {valueLabel(s.status)}
                       </span>
                       {s.archivedAt && (
                         <div className="mt-1 text-[11px] text-blk-muted">
-                          в архиве с {formatShortDate(s.archivedAt)}
+                          {tr("admin.students_view.v_arhive_s", { formatShortDate: formatShortDate(s.archivedAt) })}
                         </div>
                       )}
                     </td>
@@ -556,8 +557,8 @@ export function StudentsView() {
                         {archived ? (
                           <button
                             type="button"
-                            aria-label={`Восстановить ${s.name}`}
-                            title="Восстановить"
+                            aria-label={tr("admin.students_view.vosstanovit", { name: s.name })}
+                            title={tr("common.bulk_bar.vosstanovit")}
                             disabled={busy}
                             onClick={() => restoreStudents([s.id])}
                             className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-emerald-400/10 hover:text-emerald-300"
@@ -568,7 +569,7 @@ export function StudentsView() {
                           <>
                             <button
                               type="button"
-                              aria-label={`Редактировать ${s.name}`}
+                              aria-label={tr("admin.students_view.redaktirovat", { name: s.name })}
                               onClick={() =>
                                 setModal({ mode: "edit", student: s })
                               }
@@ -578,8 +579,8 @@ export function StudentsView() {
                             </button>
                             <button
                               type="button"
-                              aria-label={`В архив ${s.name}`}
-                              title="В архив"
+                              aria-label={tr("admin.students_view.v_arhiv_2", { name: s.name })}
+                              title={tr("common.bulk_bar.v_arhiv")}
                               disabled={busy}
                               onClick={() => archiveStudents([s.id])}
                               className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
@@ -599,7 +600,7 @@ export function StudentsView() {
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {archived ? "В архиве никого нет" : "Студенты не найдены"}
+                    {valueLabel(archived ? tr("admin.students_view.v_arhive_nikogo_net") : tr("admin.students_view.studenty_ne_naydeny"))}
                   </td>
                 </tr>
               )}
@@ -622,10 +623,10 @@ export function StudentsView() {
           key={modal.mode === "edit" ? modal.student.id : "create"}
           title={
             modal.mode === "edit"
-              ? "Редактировать студента"
-              : "Добавить студента"
+              ? tr("admin.students_view.redaktirovat_studenta")
+              : tr("admin.students_view.dobavit_studenta")
           }
-          submitLabel={modal.mode === "edit" ? "Сохранить" : "Добавить"}
+          submitLabel={modal.mode === "edit" ? tr("common.avatar_cropper.sohranit") : tr("admin.students_view.dobavit")}
           initial={modal.mode === "edit" ? modal.student : undefined}
           takenEmails={takenEmails}
           takenIins={takenIins}

@@ -8,6 +8,8 @@ import {
   TRANSCRIPT_EMPTY,
   useTranscript,
 } from "@/components/student/transcript-tab";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Транскрипт в мобилке (из «Оценок»): итоги по семестрам и «Скачать PDF». */
 export function TranscriptScreen() {
@@ -17,9 +19,9 @@ export function TranscriptScreen() {
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-3 gap-2">
         {[
-          { label: `GPA из ${maxGpa().toFixed(2)}`, value: gpaLabel(t.gpa) },
-          { label: "Кредитов", value: String(t.credits) },
-          { label: "С итогом", value: String(t.completed) },
+          { label: tr("student.transcript_screen.gpa_iz", { toFixed: maxGpa().toFixed(2) }), value: gpaLabel(t.gpa) },
+          { label: tr("student.screens.kreditov"), value: String(t.credits) },
+          { label: tr("student.transcript_screen.s_itogom"), value: String(t.completed) },
         ].map((s) => (
           <div
             key={s.label}
@@ -37,7 +39,7 @@ export function TranscriptScreen() {
         className="flex items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card px-4 py-3 text-sm font-medium active:bg-[#17171b]"
       >
         <FileDown className="size-4 text-blk-accent" />
-        Скачать PDF
+        {tr("common.value.10x5vlh")}
       </button>
 
       {t.terms.map((term) => (
@@ -67,10 +69,10 @@ export function TranscriptScreen() {
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">{r.subject}</div>
                   <div className="text-sm text-blk-muted tabular-nums">
-                    {r.credits} кр.
+                    {tr("student.study_plan_tab.kr", { credits: r.credits })}
                     {r.final === null
-                      ? " · нет итога"
-                      : ` · итог ${r.final} · ${r.points!.toFixed(2)}`}
+                      ? tr("student.transcript_screen.net_itoga")
+                      : tr("student.transcript_screen.itog", { final: r.final, toFixed: r.points!.toFixed(2) })}
                   </div>
                 </div>
                 {r.letter && (
@@ -84,7 +86,7 @@ export function TranscriptScreen() {
             ))}
           </ul>
           <div className="flex items-center justify-between border-t border-blk-border bg-[#17171b] px-4 py-3 text-sm">
-            <span className="text-blk-muted">Кредитов за семестр</span>
+            <span className="text-blk-muted">{tr("student.transcript_screen.kreditov_za_semestr")}</span>
             <span className="font-semibold tabular-nums">{term.credits}</span>
           </div>
         </section>
@@ -93,13 +95,12 @@ export function TranscriptScreen() {
       {t.terms.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-blk-border px-6 py-12 text-center">
           <ScrollText className="size-7 text-[#3a3a42]" />
-          <p className="text-sm text-blk-muted">{TRANSCRIPT_EMPTY}</p>
+          <p className="text-sm text-blk-muted">{valueLabel(TRANSCRIPT_EMPTY())}</p>
         </div>
       )}
 
       <p className="px-1 text-sm text-blk-muted">
-        PDF — выписка по данным ведомостей. Официальный транскрипт выдаёт
-        учебная часть.
+        {tr("student.transcript_screen.pdf_vypiska_po_dannym_vedomostey")}
       </p>
     </div>
   );

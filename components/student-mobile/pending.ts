@@ -1,4 +1,5 @@
 import { isOverdue, type Assignment } from "@/components/student/data";
+import { tr } from "@/lib/i18n";
 
 /**
  * Сроки заданий студента — отдельно от экрана «Учёба» (study-screen.tsx):
@@ -11,11 +12,11 @@ export function timeLeft(deadlineAt: string, now: Date) {
   const abs = Math.abs(ms);
   const value =
     abs < 3_600_000
-      ? `${Math.max(1, Math.round(abs / 60_000))} мин`
+      ? tr("student.pending.min", { max: Math.max(1, Math.round(abs / 60_000)) })
       : abs < 86_400_000
-        ? `${Math.round(abs / 3_600_000)} ч`
-        : `${Math.floor(abs / 86_400_000)} дн.`;
-  return ms >= 0 ? `осталось ${value}` : `просрочено на ${value}`;
+        ? tr("student.pending.ch", { round: Math.round(abs / 3_600_000) })
+        : tr("student.pending.dn", { floor: Math.floor(abs / 86_400_000) });
+  return ms >= 0 ? tr("student.pending.ostalos", { value }) : tr("student.pending.prosrocheno_na", { value });
 }
 
 /** Несданные задания: сначала просроченные, затем по ближайшему сроку. */

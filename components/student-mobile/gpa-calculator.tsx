@@ -15,6 +15,8 @@ import {
   type GradePart,
   type SubjectResult,
 } from "@/lib/data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Mode = "forecast" | "goal";
 type Inputs = Record<string, Partial<Record<GradePart, string>>>;
@@ -68,8 +70,8 @@ export function GpaCalculator() {
       <div role="tablist" className="flex rounded-2xl bg-blk-card p-1 text-sm">
         {(
           [
-            ["forecast", "Прогноз", Calculator],
-            ["goal", "Цель", Target],
+            ["forecast", valueLabel("Прогноз"), Calculator],
+            ["goal", valueLabel("Цель"), Target],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
@@ -85,27 +87,27 @@ export function GpaCalculator() {
             }`}
           >
             <Icon className="size-4" />
-            {label}
+            {valueLabel(label)}
           </button>
         ))}
       </div>
 
       {mode === "forecast" ? (
         <section className="rounded-2xl border border-blk-accent/30 bg-blk-accent/10 p-4 text-center">
-          <div className="text-sm text-blk-muted">Прогноз GPA за семестр</div>
+          <div className="text-sm text-blk-muted">{tr("student.gpa_calculator.prognoz_gpa_za_semestr")}</div>
           <div className="mt-1 text-4xl font-bold tabular-nums">
             {gpa === null ? "—" : gpa.toFixed(2)}
           </div>
           <div className="mt-1 text-sm text-blk-muted">
             {complete.length
-              ? `по ${complete.length} из ${rows.length} предметов`
-              : "Введите недостающие оценки — появится прогноз"}
+              ? tr("student.gpa_calculator.po_iz_predmetov", { count: complete.length, count2: rows.length })
+              : tr("student.gpa_calculator.vvedite_nedostayuschie_ocenki_poyavitsya")}
           </div>
         </section>
       ) : (
         <section className="rounded-2xl bg-blk-card p-4">
           <div className="text-sm text-blk-muted">
-            Хочу получить по предмету букву
+            {tr("student.gpa_calculator.hochu_poluchit_po_predmetu_bukvu")}
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {goalLetters().map((l) => (
@@ -125,7 +127,7 @@ export function GpaCalculator() {
             ))}
           </div>
           <p className="mt-2 text-sm text-blk-muted">
-            Ниже — минимум на экзамене при ваших РК1 и РК2.
+            {tr("student.gpa_calculator.nizhe_minimum_na_ekzamene_pri")}
           </p>
         </section>
       )}
@@ -153,7 +155,7 @@ export function GpaCalculator() {
                     </>
                   ) : (
                     <span className="text-sm text-blk-muted">
-                      {r.credits} кр.
+                      {tr("student.study_plan_tab.kr", { credits: r.credits })}
                     </span>
                   )}
                 </span>
@@ -166,7 +168,7 @@ export function GpaCalculator() {
                       {GRADE_PART_LABEL[p]}
                       {real !== null ? (
                         <span
-                          title="Выставлено преподавателем"
+                          title={tr("student.gpa_calculator.vystavleno_prepodavatelem")}
                           className="mt-0.5 flex items-center justify-center gap-1 rounded-lg bg-[#17171b] py-1.5 text-sm font-semibold text-blk-text tabular-nums"
                         >
                           {real}
@@ -175,7 +177,7 @@ export function GpaCalculator() {
                       ) : (
                         <input
                           inputMode="numeric"
-                          placeholder="если…"
+                          placeholder={tr("student.gpa_calculator.esli")}
                           value={inputs[r.subjectId]?.[p] ?? ""}
                           onChange={(e) =>
                             setInput(r.subjectId, p, e.target.value)
@@ -191,21 +193,21 @@ export function GpaCalculator() {
                 <p className="mt-2 text-sm">
                   {r.exam !== null ? (
                     <span className="text-blk-muted">
-                      Итог уже выставлен{l ? `: ${l.letter}` : ""}
+                      {tr("student.gpa_calculator.itog_uzhe_vystavlen", { value: l ? `: ${l.letter}` : "" })}
                     </span>
                   ) : need === undefined ? (
                     <span className="text-blk-muted">
-                      Введите РК1 и РК2 — посчитаем нужный экзамен
+                      {tr("student.gpa_calculator.vvedite_rk1_i_rk2_poschitaem")}
                     </span>
                   ) : need === null ? (
                     <span className="text-[#ff8fae]">
-                      {goal} уже недостижимо — даже 100 на экзамене не хватит
+                      {tr("student.gpa_calculator.uzhe_nedostizhimo_dazhe_100_na", { goal })}
                     </span>
                   ) : (
                     <span className="text-emerald-300">
-                      Для {goal} нужно на экзамене минимум{" "}
+                      {tr("student.gpa_calculator.dlya_nuzhno_na_ekzamene_minimum", { goal })}{" "}
                       <span className="font-semibold tabular-nums">{need}</span>
-                      {need === 0 ? " — уже гарантировано" : ""}
+                      {valueLabel(need === 0 ? tr("student.gpa_calculator.uzhe_garantirovano") : "")}
                     </span>
                   )}
                 </p>
@@ -215,8 +217,7 @@ export function GpaCalculator() {
         })}
       </ul>
       <p className="px-1 text-center text-sm text-blk-muted">
-        Расчёт только на этом экране — в ведомость ничего не сохраняется.{" "}
-        {finalFormulaLabel()}.
+        {tr("student.gpa_calculator.raschet_tolko_na_etom_ekrane", { finalFormulaLabel: finalFormulaLabel() })}
       </p>
     </div>
   );

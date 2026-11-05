@@ -8,6 +8,7 @@ import {
   isRight,
   useTestReview,
 } from "@/components/student/use-test-review";
+import { tr } from "@/lib/i18n";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -52,11 +53,11 @@ export function TestReviewScreen({
             <span className="text-base text-blk-muted"> / 100</span>
           </div>
           <div className="text-right text-sm text-blk-muted">
-            верно {review.correct} из {review.total}
+            {tr("student.passed_tests.verno_iz", { correct: review.correct, total: review.total })}
             {review.timedOut && (
               <div className="mt-0.5 flex items-center justify-end gap-1 text-amber-300">
                 <Clock className="size-3.5" />
-                время вышло
+                {tr("student.passed_tests.vremya_vyshlo")}
               </div>
             )}
           </div>
@@ -66,7 +67,7 @@ export function TestReviewScreen({
       {review.locked && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-blk-border bg-blk-card px-4 py-3 text-sm text-[#c9c9cf]">
           <Lock className="mt-0.5 size-4 shrink-0 text-blk-accent" />
-          Правильные ответы откроются, когда преподаватель завершит тест
+          {tr("student.passed_tests.pravilnye_otvety_otkroyutsya_kogda_prepo")}
         </div>
       )}
 
@@ -102,9 +103,9 @@ export function TestReviewScreen({
                     {q.text}
                   </div>
                   <div className="mt-1.5 text-blk-muted">
-                    Ваш ответ:{" "}
+                    {tr("student.passed_tests.vash_otvet")}{" "}
                     {chosen === undefined ? (
-                      <span className="text-amber-300">без ответа</span>
+                      <span className="text-amber-300">{tr("student.passed_tests.bez_otveta")}</span>
                     ) : (
                       <span className="text-blk-text">
                         {LETTERS[chosen]} · {q.options[chosen]}
@@ -113,7 +114,7 @@ export function TestReviewScreen({
                   </div>
                   {ok === false && (
                     <div className="mt-1 text-emerald-300">
-                      Правильно: {correctText(review, q)}
+                      {tr("student.passed_tests.pravilno", { correctText: correctText(review, q) })}
                     </div>
                   )}
                 </div>
@@ -127,7 +128,7 @@ export function TestReviewScreen({
         onClick={() => onList(filter)}
         className={`${secondaryButtonClass} w-full`}
       >
-        Все мои тесты
+        {tr("student.test_review_screen.vse_moi_testy")}
       </button>
     </div>
   );

@@ -7,6 +7,7 @@ import { useTestReview } from "./use-test-review";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useNow } from "@/components/ui/use-now";
 import { activeTest, useStudentId, type ActiveTest } from "./data";
+import { tr } from "@/lib/i18n";
 
 export type TestResult = {
   correct: number;
@@ -185,16 +186,16 @@ export function useTestSession(): TestSession {
         ),
         timedOut,
       );
-      const message = `${test.subject}: ${r.score}/100 · верно ${r.correct} из ${r.total}`;
+      const message = tr("student.use_test_session.100_verno_iz", { subject: test.subject, score: r.score, correct: r.correct, total: r.total });
       if (timedOut)
-        toast.warning("Время вышло — тест завершен автоматически", {
+        toast.warning(tr("student.use_test_session.vremya_vyshlo_test_zavershen_avtomatiche"), {
           description: message,
         });
-      else toast.success("Тест завершен", { description: message });
+      else toast.success(tr("student.use_test_session.test_zavershen"), { description: message });
       removeDraft(test.id, studentId);
       setRun((prev) => ({ ...prev, running: false, deadline: null }));
     } catch (e) {
-      toastDataError(e, "Ответы не отправлены");
+      toastDataError(e, tr("student.use_test_session.otvety_ne_otpravleny"));
     } finally {
       setSubmitting(false);
     }
@@ -269,11 +270,11 @@ export function useTestSession(): TestSession {
         .startTest(test.id)
         .then(({ remainingSec, order }) => {
           enterRunning(remainingSec, order);
-          toast.success("Тест начат", {
-            description: `${test.questions.length} вопросов · ${Math.ceil(remainingSec / 60)} мин`,
+          toast.success(tr("student.use_test_session.test_nachat"), {
+            description: tr("student.use_test_session.voprosov_min", { count: test.questions.length, ceil: Math.ceil(remainingSec / 60) }),
           });
         })
-        .catch((e) => toastDataError(e, "Тест не начат"))
+        .catch((e) => toastDataError(e, tr("student.use_test_session.test_ne_nachat")))
         .finally(() => setStarting(false));
     },
     answer: (questionId, option) => {

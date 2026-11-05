@@ -25,10 +25,12 @@ import {
 } from "@/lib/certificates/template";
 import { almatyDate } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** «30.10.2026, 14:22» по Алматы */
 export const certificateIssued = (iso: string) =>
-  new Date(iso).toLocaleString("ru-RU", {
+  new Date(iso).toLocaleString(intlLocale(), {
     timeZone: "Asia/Almaty",
     day: "2-digit",
     month: "2-digit",
@@ -44,11 +46,11 @@ export function CertificateStatusBadge({
 }) {
   return status === "valid" ? (
     <span className="rounded-full bg-emerald-300/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-      Действительна
+      {tr("common.verify_view.deystvitelna")}
     </span>
   ) : (
     <span className="rounded-full bg-[#ff5c8a]/10 px-2.5 py-0.5 text-xs font-medium text-[#ff8fae]">
-      Аннулирована
+      {tr("common.verify_view.annulirovana")}
     </span>
   );
 }
@@ -69,7 +71,7 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
       ? { kind: "loading" }
       : {
           kind: "message",
-          text: "В демо-режиме справки не выдаются — нужна подключённая база данных.",
+          text: tr("student.certificates_panel.v_demo_rezhime_spravki_ne"),
         },
   );
   const [issuing, setIssuing] = useState(false);
@@ -88,7 +90,7 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
           kind: "message",
           text: isSchemaPending(e)
             ? (e as Error).message
-            : "Не удалось загрузить справки — попробуйте обновить страницу",
+            : tr("student.certificates_panel.ne_udalos_zagruzit_spravki_poprobuyte"),
         });
       });
     return () => {
@@ -111,7 +113,7 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
       setState((s) =>
         s.kind === "ready" ? { ...s, list: [cert, ...s.list] } : s,
       );
-      toast.success(`Справка № ${cert.number} готова`);
+      toast.success(tr("student.certificates_panel.spravka_gotova", { number: cert.number }));
       await certificatesApi.download(cert);
     } catch (e) {
       toastDataError(e);
@@ -141,11 +143,10 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-lg font-medium">
             <FileBadge className="size-5 text-blk-accent" />
-            Справка с места учёбы
+            {tr("student.certificates_panel.spravka_s_mesta_ucheby")}
           </h2>
           <p className="mt-1 text-sm text-blk-muted">
-            PDF с номером, подписью и печатью учебной части. Подлинность
-            проверяется по QR-коду на справке.
+            {tr("student.certificates_panel.pdf_s_nomerom_podpisyu_i")}
           </p>
         </div>
         <button
@@ -159,20 +160,19 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
           ) : (
             <FilePlus2 className="size-4" />
           )}
-          Получить справку
+          {tr("student.certificates_panel.poluchit_spravku")}
         </button>
         {state.kind === "ready" && !state.configured && (
           <p
             role="status"
             className="w-full rounded-xl border border-amber-300/25 bg-amber-300/5 px-4 py-3 text-sm text-amber-300"
           >
-            {CERTIFICATES_NOT_CONFIGURED}
+            {valueLabel(CERTIFICATES_NOT_CONFIGURED)}
           </p>
         )}
         {configured && left === 0 && (
           <p role="status" className="w-full text-sm text-amber-300">
-            Сегодня получено {CERTIFICATE_DAILY_LIMIT} справок — следующую можно
-            получить завтра.
+            {tr("student.certificates_panel.segodnya_polucheno_spravok_sleduyuschuyu", { CERTIFICATE_DAILY_LIMIT })}
           </p>
         )}
       </section>
@@ -185,22 +185,22 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
       {state.kind === "loading" && (
         <div className="flex items-center gap-2 px-2 py-6 text-sm text-blk-muted">
           <LoaderCircle className="size-4 animate-spin" />
-          Загружаем справки…
+          {tr("student.certificates_panel.zagruzhaem_spravki")}
         </div>
       )}
 
       {state.kind === "ready" && (
         <section
-          aria-label="Мои справки"
+          aria-label={tr("student.certificates_panel.moi_spravki")}
           className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card"
         >
           <div
             className={`border-b border-blk-border ${compact ? "px-4 py-3" : "px-6 py-4"}`}
           >
-            <h3 className="font-medium">Мои справки</h3>
+            <h3 className="font-medium">{tr("student.certificates_panel.moi_spravki")}</h3>
           </div>
           {list.length === 0 ? (
-            <p className={`${pad} text-sm text-blk-muted`}>Справок пока нет.</p>
+            <p className={`${pad} text-sm text-blk-muted`}>{tr("student.certificates_panel.spravok_poka_net")}</p>
           ) : (
             <ul>
               {list.map((c) => (
@@ -220,7 +220,7 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
                       type="button"
                       onClick={() => void download(c)}
                       disabled={!c.storagePath || downloading === c.id}
-                      aria-label={`Скачать справку № ${c.number}`}
+                      aria-label={tr("student.certificates_panel.skachat_spravku", { number: c.number })}
                       className={`${secondaryButtonClass} disabled:opacity-50`}
                     >
                       {downloading === c.id ? (
@@ -228,12 +228,12 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
                       ) : (
                         <Download className="size-4" />
                       )}
-                      {compact ? "" : "Скачать"}
+                      {valueLabel(compact ? "" : tr("student.attached_files.skachat_2"))}
                     </button>
                   ) : (
                     c.revokeReason && (
                       <p className="w-full text-sm text-blk-muted">
-                        Причина: {c.revokeReason}
+                        {tr("student.certificates_panel.prichina", { revokeReason: c.revokeReason })}
                       </p>
                     )
                   )}
@@ -245,9 +245,7 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
       )}
 
       <p className="flex items-start gap-2 px-1 text-xs text-blk-muted">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0" />В справку попадают
-        ФИО, курс, группа, специальность, форма и основа обучения. ИИН не
-        указывается. Не больше {CERTIFICATE_DAILY_LIMIT} справок в день.
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" />{tr("student.certificates_panel.v_spravku_popadayut_fio_kurs", { CERTIFICATE_DAILY_LIMIT })}
       </p>
     </div>
   );

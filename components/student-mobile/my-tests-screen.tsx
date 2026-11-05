@@ -12,6 +12,8 @@ import {
   passedTestGroupLabel,
   type PassedTestGroup,
 } from "@/components/student/data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Выбор дисциплины: «Все дисциплины», дисциплины списка, прежняя группа. */
 export function SubjectFilter({
@@ -25,12 +27,12 @@ export function SubjectFilter({
 }) {
   return (
     <select
-      aria-label="Дисциплина"
+      aria-label={valueLabel("Дисциплина")}
       value={filterPassedTests(groups, value).filter}
       onChange={(e) => onChange(e.target.value)}
       className={`${selectClass} w-full text-sm`}
     >
-      <option value={ALL_SUBJECTS}>Все дисциплины</option>
+      <option value={ALL_SUBJECTS}>{tr("student.passed_tests.vse_discipliny")}</option>
       {groups.map((g) => (
         <option key={passedTestGroupKey(g)} value={passedTestGroupKey(g)}>
           {passedTestGroupLabel(g)}
@@ -61,14 +63,14 @@ export function MyTestsScreen({
     return (
       <p className="flex items-start gap-2.5 rounded-2xl bg-blk-card px-4 py-3 text-sm text-[#c9c9cf]">
         <Lock className="mt-0.5 size-4 shrink-0 text-blk-accent" />
-        Идёт тест. Сданные тесты и разборы откроются после завершения.
+        {tr("student.my_tests_screen.idet_test_sdannye_testy_i")}
       </p>
     );
   if (groups.length === 0)
     return (
       <div className="flex flex-col items-center gap-2 rounded-2xl bg-blk-card px-4 py-8 text-center text-sm text-blk-muted">
         <ListChecks className="size-6 text-blk-accent" />
-        Сданных тестов пока нет
+        {tr("student.my_tests_screen.sdannyh_testov_poka_net")}
       </div>
     );
   const shown = filterPassedTests(groups, filter);
@@ -97,19 +99,19 @@ export function MyTestsScreen({
                       <TestKindBadge kind={t.kind} className="text-sm" />
                       <span>{t.date}</span>
                       <span>
-                        верно {t.correct} из {t.total}
+                        {tr("student.passed_tests.verno_iz", { correct: t.correct, total: t.total })}
                       </span>
                       {t.timedOut && (
                         <span className="flex items-center gap-1 text-amber-300">
                           <Clock className="size-3.5" />
-                          время вышло
+                          {tr("student.passed_tests.vremya_vyshlo")}
                         </span>
                       )}
                     </span>
                     {keysPending(t) && (
                       <span className="mt-0.5 flex items-center gap-1 text-sm text-[#c9c9cf]">
                         <Lock className="size-3.5" />
-                        {KEYS_PENDING}
+                        {valueLabel(KEYS_PENDING())}
                       </span>
                     )}
                   </span>

@@ -55,6 +55,8 @@ import {
   paymentsApi,
 } from "@/lib/data/payments-api";
 import { useCurrentStudent } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type State =
   | { kind: "loading" }
@@ -94,10 +96,10 @@ function ReceiptModal({
       { amount: Number.isNaN(value) ? null : value, paidOn },
       today,
     );
-    if (Number.isNaN(value)) next.amount = "Сумма — число, например 150 000";
-    if (!file) next.file = "Выберите файл чека";
+    if (Number.isNaN(value)) next.amount = tr("student.tuition_panel.summa_chislo_naprimer_150_000");
+    if (!file) next.file = tr("student.tuition_panel.vyberite_fayl_cheka");
     else if (file.size > RECEIPT_MAX_MB * 1024 * 1024)
-      next.file = `Файл — не больше ${RECEIPT_MAX_MB} МБ`;
+      next.file = tr("student.tuition_panel.fayl_ne_bolshe_mb", { RECEIPT_MAX_MB });
     setErrors(next);
     if (Object.keys(next).length || !file || value === null) return;
     setProgress(0);
@@ -106,12 +108,12 @@ function ReceiptModal({
         { planId: plan.id, amount: value, paidOn, file },
         setProgress,
       );
-      toast.success("Чек отправлен на проверку", {
-        description: `${moneyText(value)} · учебная часть проверит и подтвердит оплату`,
+      toast.success(tr("student.tuition_panel.chek_otpravlen_na_proverku"), {
+        description: tr("student.tuition_panel.uchebnaya_chast_proverit_i_podtverdit", { moneyText: moneyText(value) }),
       });
       onSent(payment);
     } catch (err) {
-      toastDataError(err, "Чек не загружен");
+      toastDataError(err, tr("student.tuition_panel.chek_ne_zagruzhen"));
       setProgress(null);
     }
   }
@@ -119,14 +121,14 @@ function ReceiptModal({
   const pending = progress !== null;
   return (
     <Modal
-      title="Загрузить чек"
+      title={tr("student.tuition_panel.zagruzit_chek")}
       onClose={pending ? () => {} : onClose}
       closeOnBackdrop={!pending}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex flex-col gap-4 px-6 py-5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Сумма по чеку" error={errors.amount}>
+            <Field label={tr("student.tuition_panel.summa_po_cheku")} error={errors.amount}>
               <MoneyInput
                 value={amount}
                 onChange={(e) => {
@@ -136,7 +138,7 @@ function ReceiptModal({
                 placeholder="150 000"
               />
             </Field>
-            <Field label="Дата оплаты" error={errors.paidOn}>
+            <Field label={tr("student.tuition_panel.data_oplaty")} error={errors.paidOn}>
               <input
                 type="date"
                 value={paidOn}
@@ -151,7 +153,7 @@ function ReceiptModal({
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-[#c9c9cf]">
-              Файл чека
+              {tr("student.tuition_panel.fayl_cheka")}
             </span>
             <button
               type="button"
@@ -171,10 +173,10 @@ function ReceiptModal({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">
-                  {file ? file.name : "Выбрать файл или сфотографировать"}
+                  {file ? file.name : tr("student.tuition_panel.vybrat_fayl_ili_sfotografirovat")}
                 </span>
                 <span className="block text-sm text-blk-muted">
-                  PDF, JPEG или PNG до {RECEIPT_MAX_MB} МБ
+                  {tr("student.tuition_panel.pdf_jpeg_ili_png_do", { RECEIPT_MAX_MB })}
                 </span>
               </span>
             </button>
@@ -193,12 +195,11 @@ function ReceiptModal({
           )}
           <p className="flex items-start gap-2 text-sm text-blk-muted">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-blk-accent" />
-            Чек видите только вы и учебная часть. Номера карт и счетов не нужны
-            — только сумма, дата и сам чек.
+            {tr("student.tuition_panel.chek_vidite_tolko_vy_i")}
           </p>
         </div>
         <ModalActions
-          submitLabel="Отправить на проверку"
+          submitLabel={tr("student.tuition_panel.otpravit_na_proverku")}
           onCancel={onClose}
           pending={pending}
         />
@@ -224,20 +225,20 @@ function HowToPay({ text, compact }: { text: string; compact: boolean }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Реквизиты скопированы");
+      toast.success(tr("student.tuition_panel.rekvizity_skopirovany"));
     } catch {
-      toast.error("Не удалось скопировать — выделите текст вручную");
+      toast.error(tr("student.tuition_panel.ne_udalos_skopirovat_vydelite_tekst"));
     }
   }
   return (
     <section
-      aria-label="Как оплатить"
+      aria-label={tr("student.tuition_panel.kak_oplatit")}
       className={`rounded-2xl border border-blk-border bg-blk-card ${compact ? "px-4 py-4" : "px-6 py-5"}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-medium">
           <Landmark className="size-5 text-blk-accent" />
-          Как оплатить
+          {tr("student.tuition_panel.kak_oplatit")}
         </h3>
         <button
           type="button"
@@ -245,14 +246,14 @@ function HowToPay({ text, compact }: { text: string; compact: boolean }) {
           className={`${secondaryButtonClass} ${compact ? "w-full justify-center" : ""}`}
         >
           <Copy className="size-4 text-blk-accent" />
-          Скопировать
+          {tr("student.tuition_panel.skopirovat")}
         </button>
       </div>
       <p className="mt-3 rounded-xl border border-blk-border bg-[#17171b] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[#e4e4e9]">
         {text}
       </p>
       <p className="mt-2 text-sm text-blk-muted">
-        После оплаты загрузите чек — учебная часть подтвердит платёж.
+        {tr("student.tuition_panel.posle_oplaty_zagruzite_chek_uchebnaya")}
       </p>
     </section>
   );
@@ -299,7 +300,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
           kind: "message",
           text: isSchemaPending(e)
             ? (e as Error).message
-            : "Не удалось загрузить оплату — попробуйте обновить страницу",
+            : tr("student.tuition_panel.ne_udalos_zagruzit_oplatu_poprobuyte"),
         });
       });
     return () => {
@@ -316,12 +317,12 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
         <Wallet className="mt-0.5 size-5 shrink-0 text-blk-accent" />
         <div>
           <h2 className="font-medium">
-            {student.funding === "Грант"
-              ? "Обучение по гранту — оплата не требуется"
-              : "Оплата не требуется"}
+            {valueLabel(student.funding === "Грант"
+              ? tr("student.tuition_panel.obuchenie_po_grantu_oplata_ne")
+              : tr("student.tuition_panel.oplata_ne_trebuetsya"))}
           </h2>
           <p className="mt-1 text-sm text-blk-muted">
-            Если основа обучения указана неверно, обратитесь в учебную часть.
+            {tr("student.tuition_panel.esli_osnova_obucheniya_ukazana_neverno")}
           </p>
         </div>
       </section>
@@ -333,7 +334,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
         {state.kind === "loading" ? (
           <>
             <LoaderCircle className="size-4 animate-spin" />
-            Загружаем оплату…
+            {tr("student.tuition_panel.zagruzhaem_oplatu")}
           </>
         ) : (
           state.text
@@ -349,10 +350,9 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
       <section className={`${card} flex items-start gap-3`}>
         <CalendarClock className="mt-0.5 size-5 shrink-0 text-blk-accent" />
         <div>
-          <h2 className="font-medium">План оплаты ещё не задан</h2>
+          <h2 className="font-medium">{tr("student.tuition_panel.plan_oplaty_esche_ne_zadan")}</h2>
           <p className="mt-1 text-sm text-blk-muted">
-            Учебная часть добавит сумму и график платежей — здесь появятся
-            остаток и даты.
+            {tr("student.tuition_panel.uchebnaya_chast_dobavit_summu_i")}
           </p>
         </div>
       </section>
@@ -385,8 +385,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            Просрочен платёж {moneyText(summary.overdueAmount)} — срок был{" "}
-            {dayText(summary.overdue[0].dueDate)}. Оплатите и загрузите чек.
+            {tr("student.tuition_panel.prosrochen_platezh_srok_byl_oplatite", { moneyText: moneyText(summary.overdueAmount), dayText: dayText(summary.overdue[0].dueDate) })}
           </span>
         </p>
       ) : (
@@ -398,8 +397,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
           >
             <CalendarClock className="mt-0.5 size-4 shrink-0" />
             <span>
-              Скоро платёж {moneyText(next.left)} — до {dayText(next.dueDate)} (
-              {dueInText(next.dueDate, today)}).
+              {tr("student.tuition_panel.skoro_platezh_do", { moneyText: moneyText(next.left), dayText: dayText(next.dueDate), dueInText: dueInText(next.dueDate, today) })}
             </span>
           </p>
         )
@@ -410,18 +408,17 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-lg font-medium">
               <Wallet className="size-5 text-blk-accent" />
-              Оплата обучения
+              {tr("student.screens.oplata_obucheniya")}
             </h2>
             <p className="mt-0.5 text-sm text-blk-muted">
-              Учебный год {academicYearLabel(plan.academicYear)}
-              {plan.comment && ` · ${plan.comment}`}
+              {tr("student.tuition_panel.uchebnyy_god", { academicYearLabel: academicYearLabel(plan.academicYear), value: plan.comment && ` · ${plan.comment}` })}
             </p>
           </div>
           {state.plans.length > 1 && (
             <select
               value={plan.academicYear}
               onChange={(e) => setYear(Number(e.target.value))}
-              aria-label="Учебный год"
+              aria-label={valueLabel("Учебный год")}
               className={selectClass}
             >
               {state.plans.map((p) => (
@@ -444,7 +441,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blk-border bg-[#17171b] px-4 py-3.5">
           <div className="min-w-0">
-            <div className="text-sm text-blk-muted">Следующий платёж</div>
+            <div className="text-sm text-blk-muted">{tr("student.tuition_panel.sleduyuschiy_platezh")}</div>
             {next ? (
               <div className="mt-0.5">
                 <span
@@ -453,15 +450,14 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                   {moneyText(next.left)}
                 </span>
                 <span className="text-sm text-blk-muted">
-                  {" "}
-                  до {dayText(next.dueDate)} · {dueInText(next.dueDate, today)}
+                  {" "}{tr("student.tuition_panel.do", { dayText: dayText(next.dueDate), dueInText: dueInText(next.dueDate, today) })}
                 </span>
               </div>
             ) : (
               <div className="mt-0.5 text-emerald-300">
-                {summary.remaining
-                  ? "Без графика — остаток в любое время"
-                  : "Всё оплачено"}
+                {valueLabel(summary.remaining
+                  ? tr("student.tuition_panel.bez_grafika_ostatok_v_lyuboe")
+                  : tr("student.tuition_panel.vse_oplacheno"))}
               </div>
             )}
           </div>
@@ -472,12 +468,11 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
             className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50 ${compact ? "w-full justify-center" : ""}`}
           >
             <Upload className="size-4" />
-            Загрузить чек
+            {tr("student.tuition_panel.zagruzit_chek")}
           </button>
           {!canUpload && (
             <p className="w-full text-sm text-amber-300">
-              На проверке {PAYMENT_PENDING_MAX} чеков — дождитесь решения
-              учебной части.
+              {tr("student.tuition_panel.na_proverke_chekov_dozhdites_resheniya", { PAYMENT_PENDING_MAX })}
             </p>
           )}
         </div>
@@ -487,13 +482,13 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
 
       {plan.schedule.length > 0 && (
         <section
-          aria-label="График платежей"
+          aria-label={tr("student.tuition_panel.grafik_platezhey")}
           className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card"
         >
           <h3
             className={`border-b border-blk-border font-medium ${compact ? "px-4 py-3" : "px-6 py-4"}`}
           >
-            График платежей
+            {tr("student.tuition_panel.grafik_platezhey")}
           </h3>
           <ol>
             {summary.lines.map((l, i) => (
@@ -509,10 +504,9 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                     {moneyText(l.amount)}
                   </div>
                   <div className="text-sm text-blk-muted tabular-nums">
-                    до {dayText(l.dueDate)}
-                    {l.status !== "paid" &&
+                    {tr("student.tuition_panel.do_2", { dayText: dayText(l.dueDate), value: l.status !== "paid" &&
                       l.covered > 0 &&
-                      ` · внесено ${moneyText(l.covered)}`}
+                      tr("student.tuition_panel.vneseno", { moneyText: moneyText(l.covered) }) })}
                   </div>
                 </div>
                 <ScheduleStatusBadge status={l.status} />
@@ -523,18 +517,17 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
       )}
 
       <section
-        aria-label="Мои чеки"
+        aria-label={tr("student.tuition_panel.moi_cheki")}
         className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card"
       >
         <h3
           className={`border-b border-blk-border font-medium ${compact ? "px-4 py-3" : "px-6 py-4"}`}
         >
-          Мои чеки
+          {tr("student.tuition_panel.moi_cheki")}
         </h3>
         {payments.length === 0 ? (
           <p className={`${pad} text-sm text-blk-muted`}>
-            Чеков пока нет. После оплаты загрузите чек — учебная часть его
-            проверит.
+            {tr("student.tuition_panel.chekov_poka_net_posle_oplaty")}
           </p>
         ) : (
           <ul>
@@ -551,8 +544,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                       p.confirmedAmount !== null &&
                       p.confirmedAmount !== p.amount && (
                         <span className="text-sm font-normal text-emerald-300">
-                          {" "}
-                          · засчитано {moneyText(p.confirmedAmount)}
+                          {" "}{tr("student.tuition_panel.zaschitano", { moneyText: moneyText(p.confirmedAmount) })}
                         </span>
                       )}
                   </div>
@@ -562,7 +554,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                   type="button"
                   onClick={() => void download(p)}
                   disabled={downloading === p.id}
-                  aria-label={`Скачать чек от ${dayText(p.paidOn)}`}
+                  aria-label={tr("student.tuition_panel.skachat_chek_ot", { dayText: dayText(p.paidOn) })}
                   className={`${secondaryButtonClass} px-3 disabled:opacity-50`}
                 >
                   {downloading === p.id ? (
@@ -574,7 +566,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                 {/* Дата — своей строкой: сумма, статус и кнопка её не выдавливают */}
                 <div className="-mt-2 flex w-full min-w-0 gap-1 pl-8 text-sm text-blk-muted">
                   <span className="shrink-0 tabular-nums">
-                    оплачен {dayText(p.paidOn)}
+                    {tr("student.tuition_panel.oplachen", { dayText: dayText(p.paidOn) })}
                   </span>
                   {!compact && (
                     <span className="min-w-0 truncate">· {p.fileName}</span>
@@ -582,7 +574,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                 </div>
                 {(p.status === "rejected" || p.status === "annulled") && (
                   <p className="w-full rounded-xl bg-[#ff5c8a]/[0.06] px-3 py-2 text-sm text-[#ff8fae]">
-                    {p.status === "rejected" ? "Отклонён" : "Аннулирован"}:{" "}
+                    {valueLabel(p.status === "rejected" ? tr("student.tuition_panel.otklonen") : tr("student.tuition_panel.annulirovan"))}:{" "}
                     {p.rejectReason ?? p.annulReason}
                   </p>
                 )}
@@ -594,9 +586,9 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
 
       <p className="flex items-start gap-2 px-1 text-sm text-blk-muted">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-        {details
-          ? "Здесь только учёт: в оплату идут чеки, которые подтвердила учебная часть."
-          : "Оплата — по реквизитам учебной части. Здесь только учёт: в оплату идут чеки, которые подтвердила учебная часть."}
+        {valueLabel(details
+          ? tr("student.tuition_panel.zdes_tolko_uchet_v_oplatu")
+          : tr("student.tuition_panel.oplata_po_rekvizitam_uchebnoy_chasti"))}
       </p>
 
       {uploading && (

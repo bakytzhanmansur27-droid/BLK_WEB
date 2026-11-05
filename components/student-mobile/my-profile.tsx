@@ -11,6 +11,7 @@ import {
 } from "react";
 import { DEFAULT_SETTINGS, type AppSettings, type MyProfile } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 type Ctx = {
   /** null — ещё загружается (используются настройки по умолчанию) */
@@ -64,6 +65,6 @@ export function MyProfileProvider({ children }: { children: ReactNode }) {
 
 export function useMyProfile() {
   const ctx = useContext(MyProfileContext);
-  if (!ctx) throw new Error("useMyProfile — внутри MyProfileProvider");
+  if (!ctx) throw new Error(tr("student.my_profile.usemyprofile_vnutri_myprofileprovider"));
   return ctx;
 }

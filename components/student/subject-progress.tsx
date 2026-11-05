@@ -8,6 +8,7 @@ import {
   SCORE_KIND_LABEL,
   type SubjectResult,
 } from "@/lib/data";
+import { tr } from "@/lib/i18n";
 
 /** Сводка по предмету: итог с буквой, иначе текущий средний балл. */
 export function SubjectScore({ result }: { result: SubjectResult }) {
@@ -24,11 +25,11 @@ export function SubjectScore({ result }: { result: SubjectResult }) {
     return (
       <span
         className="shrink-0 text-right tabular-nums"
-        title="Текущий средний балл за занятия, задания и тесты"
+        title={tr("student.subject_progress.tekuschiy_sredniy_ball_za_zanyatiya")}
       >
         <span className="font-semibold">{result.current}</span>
         <span className="block text-xs leading-tight text-blk-muted">
-          текущий средний
+          {tr("student.subject_progress.tekuschiy_sredniy")}
         </span>
       </span>
     );
@@ -79,7 +80,7 @@ export function ScoreDetails({ result }: { result: SubjectResult }) {
         </ul>
       ) : (
         <p className="text-xs text-blk-muted">
-          Баллов за занятия, задания и тесты пока нет
+          {tr("student.subject_progress.ballov_za_zanyatiya_zadaniya_i")}
         </p>
       )}
     </div>
@@ -102,4 +103,4 @@ export function letterColor(l: string) {
   return "text-[#ff8fae] bg-[#ff5c8a]/10 border-[#ff5c8a]/20";
 }
 
-export const GPA_PENDING = "появится после первой итоговой оценки";
+export const GPA_PENDING = () => tr("student.subject_progress.poyavitsya_posle_pervoy_itogovoy_ocenki");

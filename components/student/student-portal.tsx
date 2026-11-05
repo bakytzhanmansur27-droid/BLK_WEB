@@ -32,6 +32,8 @@ import type { TestingOpen } from "./testing-tab";
 import { useAssignments } from "./use-solution-upload";
 import { useCurrentStudent } from "./data";
 import { formatTimer, useTestSession } from "./use-test-session";
+import { tr, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 // Вкладки, кроме «Обзора», — код по требованию и монтирование при первом
 // открытии (useShownScreens); дальше остаются смонтированными под hidden
@@ -97,18 +99,18 @@ type Tab =
   | "payment"
   | "deanery";
 
-const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: "overview", label: "Обзор", icon: LayoutDashboard },
-  { id: "schedule", label: "Расписание", icon: CalendarDays },
-  { id: "plan", label: "ИУП", icon: ClipboardList },
-  { id: "grades", label: "Оценки & GPA", icon: GraduationCap },
-  { id: "transcript", label: "Транскрипт", icon: ScrollText },
-  { id: "assignments", label: "Модули", icon: Layers },
-  { id: "testing", label: "Тестирование", icon: ListChecks },
-  { id: "certificates", label: "Справки", icon: FileBadge },
-  { id: "payment", label: "Оплата", icon: Wallet },
-  { id: "deanery", label: "Цифровой Деканат", icon: Landmark },
-];
+const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { id: "overview", label: tr("student.student_portal.obzor"), icon: LayoutDashboard },
+  { id: "schedule", label: tr("student.mobile_app.raspisanie"), icon: CalendarDays },
+  { id: "plan", label: tr("student.student_portal.iup"), icon: ClipboardList },
+  { id: "grades", label: tr("student.student_portal.ocenki_gpa"), icon: GraduationCap },
+  { id: "transcript", label: valueLabel("Транскрипт"), icon: ScrollText },
+  { id: "assignments", label: tr("student.student_portal.moduli"), icon: Layers },
+  { id: "testing", label: tr("student.student_portal.testirovanie"), icon: ListChecks },
+  { id: "certificates", label: valueLabel("Справки"), icon: FileBadge },
+  { id: "payment", label: valueLabel("Оплата"), icon: Wallet },
+  { id: "deanery", label: tr("student.student_portal.cifrovoy_dekanat"), icon: Landmark },
+]));
 
 // Деканат скрыт до пилота (FEATURES.deanery); «Оплата» — только на платной основе
 const baseTabs = allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery);
@@ -178,7 +180,7 @@ export function StudentPortal() {
       <div
         ref={tabsRef}
         role="tablist"
-        aria-label="Разделы кабинета"
+        aria-label={tr("student.student_portal.razdely_kabineta")}
         className="flex scroll-mt-4 gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
       >
         {tabs.map(({ id, label, icon: Icon }) => {

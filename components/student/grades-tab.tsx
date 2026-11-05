@@ -16,6 +16,8 @@ import {
 import { selectClass } from "@/components/ui/modal";
 import { useCurrentStudent } from "./data";
 import { GPA_PENDING, letterColor, ScoreDetails } from "./subject-progress";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Верх шкалы для подсказки — из шкалы учреждения (gradeScale()). */
 const scaleRows = () =>
@@ -51,10 +53,10 @@ export function GradesTab() {
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-lg font-medium">Успеваемость</h2>
+            <h2 className="text-lg font-medium">{tr("student.grades_tab.uspevaemost")}</h2>
             {terms.length > 1 ? (
               <select
-                aria-label="Семестр"
+                aria-label={valueLabel("Семестр")}
                 value={termKey(term)}
                 onChange={(e) =>
                   setPicked(terms.find((t) => termKey(t) === e.target.value))
@@ -79,13 +81,13 @@ export function GradesTab() {
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3 pr-4 pl-6 font-medium">Дисциплина</th>
-                <th className="py-3 pr-4 text-center font-medium">Кредиты</th>
-                <th className="py-3 pr-4 text-center font-medium">РК1</th>
-                <th className="py-3 pr-4 text-center font-medium">РК2</th>
-                <th className="py-3 pr-4 text-center font-medium">Экзамен</th>
-                <th className="py-3 pr-4 text-center font-medium">Итог</th>
-                <th className="py-3 pr-6 text-center font-medium">Оценка</th>
+                <th className="py-3 pr-4 pl-6 font-medium">{tr("common.value.1xeg585")}</th>
+                <th className="py-3 pr-4 text-center font-medium">{tr("common.value.575955")}</th>
+                <th className="py-3 pr-4 text-center font-medium">{tr("common.value.124blfu")}</th>
+                <th className="py-3 pr-4 text-center font-medium">{tr("common.value.11ubzqv")}</th>
+                <th className="py-3 pr-4 text-center font-medium">{tr("common.value.1hqt9m1")}</th>
+                <th className="py-3 pr-4 text-center font-medium">{tr("student.subject_screen.itog")}</th>
+                <th className="py-3 pr-6 text-center font-medium">{tr("student.transcript_tab.ocenka")}</th>
               </tr>
             </thead>
             <tbody>
@@ -110,7 +112,7 @@ export function GradesTab() {
                               {g.subject}
                             </span>
                             <span className="block text-xs text-blk-muted">
-                              {g.teacher} · баллов: {g.items.length}
+                              {tr("student.grades_tab.ballov", { teacher: g.teacher, count: g.items.length })}
                             </span>
                           </span>
                         </button>
@@ -130,13 +132,13 @@ export function GradesTab() {
                       <td className="py-3 pr-4 text-center font-semibold tabular-nums">
                         {g.final ?? (
                           <span
-                            title="Текущий средний балл за занятия, задания и тесты"
+                            title={tr("student.subject_progress.tekuschiy_sredniy_ball_za_zanyatiya")}
                             className="font-normal"
                           >
                             {g.current ?? "—"}
                             {g.current !== null && (
                               <span className="block text-[10px] text-blk-muted">
-                                текущий средний
+                                {tr("student.subject_progress.tekuschiy_sredniy")}
                               </span>
                             )}
                           </span>
@@ -151,7 +153,7 @@ export function GradesTab() {
                           </span>
                         ) : (
                           <span className="text-xs text-blk-muted">
-                            после экзамена
+                            {tr("student.grades_tab.posle_ekzamena")}
                           </span>
                         )}
                       </td>
@@ -172,9 +174,9 @@ export function GradesTab() {
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {sameTerm(terms[0], term)
-                      ? "В расписании группы пока нет дисциплин"
-                      : "За этот семестр оценок нет"}
+                    {valueLabel(sameTerm(terms[0], term)
+                      ? tr("student.grades_screen.v_raspisanii_gruppy_poka_net")
+                      : tr("student.grades_screen.za_etot_semestr_ocenok_net"))}
                   </td>
                 </tr>
               )}
@@ -185,7 +187,7 @@ export function GradesTab() {
 
       <div className="flex flex-col gap-6">
         <section className="rounded-2xl border border-blk-border bg-blk-card p-5">
-          <div className="text-sm text-blk-muted">GPA за семестр</div>
+          <div className="text-sm text-blk-muted">{tr("student.student_header.gpa_za_semestr")}</div>
           <div className="mt-2 text-5xl font-bold tracking-tight">
             {gpa === null ? "—" : gpa.toFixed(2)}
             <span className="text-lg font-normal text-blk-muted">
@@ -194,7 +196,7 @@ export function GradesTab() {
             </span>
           </div>
           {gpa === null && (
-            <p className="mt-1 text-xs text-blk-muted">GPA {GPA_PENDING}</p>
+            <p className="mt-1 text-xs text-blk-muted">GPA {valueLabel(GPA_PENDING())}</p>
           )}
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
             <div
@@ -204,26 +206,25 @@ export function GradesTab() {
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
             <div>
-              <dt className="text-xs text-blk-muted">Кредитов</dt>
+              <dt className="text-xs text-blk-muted">{tr("student.screens.kreditov")}</dt>
               <dd className="font-medium">{credits}</dd>
             </div>
             <div>
               <dt className="text-xs text-blk-muted">
-                {avgFinal === null && avgCurrent !== null
-                  ? "Текущий средний"
-                  : "Средний итог"}
+                {valueLabel(avgFinal === null && avgCurrent !== null
+                  ? tr("student.grades_tab.tekuschiy_sredniy")
+                  : tr("student.grades_tab.sredniy_itog"))}
               </dt>
               <dd className="font-medium">{avgFinal ?? avgCurrent ?? "—"}</dd>
             </div>
           </dl>
           <p className="mt-4 text-xs text-blk-muted">
-            GPA — среднее баллов по буквенным оценкам итогов, взвешенное по
-            кредитам. Текущие баллы за занятия, задания и тесты в GPA не входят.
+            {tr("student.grades_tab.gpa_srednee_ballov_po_bukvennym")}
           </p>
         </section>
 
         <section className="rounded-2xl border border-blk-border bg-blk-card p-5">
-          <div className="text-sm text-blk-muted">Шкала оценивания</div>
+          <div className="text-sm text-blk-muted">{tr("student.grades_tab.shkala_ocenivaniya")}</div>
           <ul className="mt-3 flex flex-col gap-1.5 text-sm">
             {scaleRows().map(([l, range, pts]) => (
               <li key={l} className="flex items-center justify-between">

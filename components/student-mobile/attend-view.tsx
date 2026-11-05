@@ -7,6 +7,7 @@ import { QR_ERRORS, QR_ROTATE_SEC, type QrMarkResult } from "@/lib/data";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { useDataApi } from "@/lib/data/provider";
 import { AttendError, AttendSuccess } from "./attend-result";
+import { tr } from "@/lib/i18n";
 
 type State =
   | { kind: "pending" }
@@ -50,7 +51,7 @@ export function AttendView({
         {state.kind === "pending" ? (
           <div className="flex flex-col items-center gap-3 text-sm text-blk-muted">
             <LoaderCircle className="size-10 animate-spin text-blk-accent" />
-            Отмечаем посещаемость…
+            {tr("student.attend_view.otmechaem_poseschaemost")}
           </div>
         ) : state.kind === "success" ? (
           <AttendSuccess result={state.result} />
@@ -59,8 +60,7 @@ export function AttendView({
             <AttendError message={state.message} />
             {state.message === QR_ERRORS.expired && (
               <p className="mt-3 max-w-xs text-center text-sm text-blk-muted">
-                Код на экране меняется каждые {QR_ROTATE_SEC} секунд — наведите
-                камеру ещё раз или откройте сканер в приложении
+                {tr("student.attend_view.kod_na_ekrane_menyaetsya_kazhdye", { QR_ROTATE_SEC })}
               </p>
             )}
           </>
@@ -70,7 +70,7 @@ export function AttendView({
         href="/m/student"
         className="w-full rounded-2xl bg-blk-accent py-3.5 text-center text-sm font-semibold text-[#1a1014]"
       >
-        На главную
+        {tr("student.attend_view.na_glavnuyu")}
       </Link>
     </main>
   );

@@ -14,6 +14,7 @@ import {
   formatTimer,
   type TestSession,
 } from "@/components/student/use-test-session";
+import { tr } from "@/lib/i18n";
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -43,7 +44,7 @@ export function MobileTest({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Свернуть тест"
+            aria-label={tr("student.mobile_test.svernut_test")}
             className="rounded-full bg-blk-card p-2.5"
           >
             <ChevronDown className="size-5" />
@@ -54,7 +55,7 @@ export function MobileTest({
           className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
         >
           <LoaderCircle className="size-6 animate-spin text-blk-accent motion-reduce:animate-none" />
-          <div className="text-base font-medium">Начинаем тест…</div>
+          <div className="text-base font-medium">{tr("student.mobile_test.nachinaem_test")}</div>
           <div className="text-sm text-blk-muted">{test.title}</div>
         </div>
       </div>
@@ -77,7 +78,7 @@ export function MobileTest({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Свернуть тест"
+          aria-label={tr("student.mobile_test.svernut_test")}
           className="rounded-full bg-blk-card p-2.5"
         >
           <ChevronDown className="size-5" />
@@ -105,7 +106,7 @@ export function MobileTest({
           <button
             key={x.id}
             type="button"
-            aria-label={`Вопрос ${i + 1}`}
+            aria-label={tr("student.mobile_test.vopros", { value: i + 1 })}
             onClick={() => session.goTo(i)}
             className={`h-1.5 flex-1 rounded-full ${
               i === current
@@ -155,21 +156,21 @@ export function MobileTest({
       <div className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {confirming ? (
           <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200">
-            Без ответа: {total - answered}. Завершить тест?
+            {tr("student.mobile_test.bez_otveta_zavershit_test", { value: total - answered })}
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
                 className="rounded-xl border border-blk-border py-3 text-[#c9c9cf]"
               >
-                Вернуться
+                {tr("student.testing_tab.vernutsya")}
               </button>
               <button
                 type="button"
                 onClick={session.finish}
                 className="rounded-xl bg-blk-accent py-3 font-semibold text-[#1a1014]"
               >
-                Завершить
+                {tr("student.testing_tab.zavershit")}
               </button>
             </div>
           </div>
@@ -177,7 +178,7 @@ export function MobileTest({
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <button
               type="button"
-              aria-label="Предыдущий вопрос"
+              aria-label={tr("student.mobile_test.predyduschiy_vopros")}
               onClick={() => session.goTo(current - 1)}
               disabled={current === 0}
               className="rounded-2xl border border-blk-border px-5 py-4 disabled:opacity-40"
@@ -191,7 +192,7 @@ export function MobileTest({
                 className="flex items-center justify-center gap-2 rounded-2xl bg-blk-accent py-4 text-sm font-semibold text-[#1a1014]"
               >
                 <Flag className="size-4" />
-                Завершить тест
+                {tr("student.testing_tab.zavershit_test")}
               </button>
             ) : (
               <button
@@ -199,7 +200,7 @@ export function MobileTest({
                 onClick={() => session.goTo(current + 1)}
                 className="flex items-center justify-center gap-2 rounded-2xl bg-blk-card py-4 text-sm font-medium"
               >
-                Далее
+                {tr("student.testing_tab.dalee")}
                 <ChevronRight className="size-4" />
               </button>
             )}

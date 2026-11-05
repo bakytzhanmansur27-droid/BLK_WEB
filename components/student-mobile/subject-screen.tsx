@@ -35,6 +35,8 @@ import {
 } from "@/lib/data";
 import { letterColor } from "@/components/student/subject-progress";
 import { Modal } from "@/components/ui/modal";
+import { tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const KIND_ICON: Record<ScoreItem["kind"], LucideIcon> = {
   lesson: CalendarCheck,
@@ -87,14 +89,14 @@ function SubjectHero({ result }: { result: SubjectResult }) {
             {result.subject}
           </h2>
           <p className="mt-1 truncate text-sm text-blk-muted">
-            {result.teacher} · {result.credits} кр.
+            {tr("student.subject_screen.kr", { teacher: result.teacher, credits: result.credits })}
           </p>
           <p className="mt-3 text-sm text-blk-muted">
-            {result.final !== null
-              ? "Итог по дисциплине"
+            {valueLabel(result.final !== null
+              ? tr("student.subject_screen.itog_po_discipline")
               : value !== null
-                ? "Текущий балл — итог появится после экзамена"
-                : "Баллов пока нет"}
+                ? tr("student.subject_screen.tekuschiy_ball_itog_poyavitsya_posle")
+                : tr("student.subject_screen.ballov_poka_net"))}
           </p>
         </div>
         <div className="relative size-24 shrink-0">
@@ -132,7 +134,7 @@ function SubjectHero({ result }: { result: SubjectResult }) {
             <span
               className={`mt-1 text-sm ${l ? "font-semibold text-blk-accent" : "text-blk-muted"}`}
             >
-              {l ?? (value !== null ? "текущий" : "нет баллов")}
+              {l ?? (value !== null ? tr("student.subject_screen.tekuschiy") : tr("student.subject_screen.net_ballov"))}
             </span>
           </div>
         </div>
@@ -152,14 +154,14 @@ function SemesterPath({ result }: { result: SubjectResult }) {
       label: GRADE_PART_LABEL[p],
       value: result[p],
     })),
-    { key: "final", label: "Итог", value: result.final },
+    { key: "final", label: tr("student.subject_screen.itog"), value: result.final },
   ];
   // Текущий этап — первый невыставленный
   const current = steps.findIndex((s) => s.value === null);
 
   return (
     <section className="rounded-2xl bg-blk-card p-4">
-      <h3 className="text-sm font-medium">Путь семестра</h3>
+      <h3 className="text-sm font-medium">{tr("student.subject_screen.put_semestra")}</h3>
       <ol
         data-no-swipe
         className="-mx-4 mt-3 flex overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -209,9 +211,9 @@ function SemesterPath({ result }: { result: SubjectResult }) {
                 ) : done ? (
                   <Check className="mx-auto size-3 text-emerald-300" />
                 ) : active ? (
-                  "сейчас"
+                  tr("student.subject_screen.seychas")
                 ) : weeks ? (
-                  `нед. ${weeks[0]}–${weeks[1]}`
+                  tr("student.subject_screen.ned", { value: weeks[0], value2: weeks[1] })
                 ) : (
                   "—"
                 )}
@@ -229,10 +231,10 @@ function SemesterPath({ result }: { result: SubjectResult }) {
 /** «на экзамене», «на РК2 и экзамене» */
 function onParts(parts: GradePart[]) {
   const names = parts.map((p) =>
-    p === "exam" ? "экзамене" : GRADE_PART_LABEL[p],
+    p === "exam" ? tr("student.subject_screen.ekzamene") : GRADE_PART_LABEL[p],
   );
   const last = names.pop()!;
-  return `на ${names.length ? `${names.join(", ")} и ` : ""}${last}`;
+  return tr("student.subject_screen.na", { value: names.length ? tr("student.subject_screen.i", { join: names.join(", ") }) : "", last });
 }
 
 function Insight({ result }: { result: SubjectResult }) {
@@ -244,42 +246,39 @@ function Insight({ result }: { result: SubjectResult }) {
     const l = letter(result.final!);
     text = (
       <>
-        Дисциплина закрыта: итог <b className="tabular-nums">{result.final}</b>{" "}
-        — <b className="text-blk-accent">{l.letter}</b> ({l.points.toFixed(2)} к
-        GPA)
+        {tr("student.subject_screen.disciplina_zakryta_itog")}{" "}<b className="tabular-nums">{result.final}</b>{" "}
+        — <b className="text-blk-accent">{l.letter}</b>{" "}{tr("student.subject_screen.k_gpa", { toFixed: l.points.toFixed(2) })}
       </>
     );
   } else {
     const where = onParts(insight.missing);
-    const avg = insight.missing.length > 1 ? " в среднем" : "";
+    const avg = insight.missing.length > 1 ? tr("student.subject_screen.v_srednem") : "";
     const { top, best } = insight;
     if (top.need === 0)
       text = (
         <>
-          <b className="text-emerald-300">{top.letter}</b> уже гарантирована —
-          при любом результате {where}
+          <b className="text-emerald-300">{top.letter}</b>{" "}{tr("student.subject_screen.uzhe_garantirovana_pri_lyubom_rezultate", { where })}
         </>
       );
     else if (top.need !== null)
       text = (
         <>
-          Чтобы получить <b className="text-blk-accent">{top.letter}</b>,{" "}
-          {where} нужно{avg} <b className="tabular-nums">≥ {top.need}</b>
+          {tr("student.subject_screen.chtoby_poluchit")}{" "}<b className="text-blk-accent">{top.letter}</b>{tr("student.subject_screen.nuzhno", { where, avg: valueLabel(avg) })}{" "}<b className="tabular-nums">≥ {top.need}</b>
         </>
       );
     else if (best) {
       tone = "border-amber-300/25 bg-amber-300/[0.06]";
       text = (
         <>
-          {top.letter} уже недостижима,{" "}
-          <b className="text-blk-accent">{best.letter}</b> — от{" "}
+          {tr("student.subject_screen.uzhe_nedostizhima", { letter: top.letter })}{" "}
+          <b className="text-blk-accent">{best.letter}</b>{" "}{tr("student.subject_screen.ot")}{" "}
           <b className="tabular-nums">{best.need}</b>
           {avg} {where}
         </>
       );
     } else {
       tone = "border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.07]";
-      text = <>Даже 100 {where} не дадут зачёт — обратитесь к преподавателю</>;
+      text = <>{tr("student.subject_screen.dazhe_100_ne_dadut_zachet", { where })}</>;
     }
   }
 
@@ -391,7 +390,7 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
   return (
     <section className="rounded-2xl bg-blk-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Динамика</h3>
+        <h3 className="text-sm font-medium">{tr("student.subject_screen.dinamika")}</h3>
         <div className="flex gap-2.5 text-sm text-blk-muted">
           {(["lesson", "assignment", "test"] as const).map((k) => (
             <span key={k} className="flex items-center gap-1">
@@ -407,19 +406,19 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
       {n < MIN_CHART_POINTS ? (
         <div className="mt-3 flex flex-col items-center gap-1 rounded-xl bg-[#17171b] px-3 py-6 text-center">
           <ChartLine className="size-5 text-blk-muted" />
-          <p className="text-sm text-[#c9c9cf]">Пока мало оценок для графика</p>
+          <p className="text-sm text-[#c9c9cf]">{tr("student.subject_screen.poka_malo_ocenok_dlya_grafika")}</p>
           <p className="text-sm text-blk-muted">
             {n === 0
-              ? `График появится после ${MIN_CHART_POINTS}-й оценки`
-              : `Оценок: ${n} из ${MIN_CHART_POINTS} — график появится после ${MIN_CHART_POINTS}-й`}
+              ? tr("student.subject_screen.grafik_poyavitsya_posle_y_ocenki", { MIN_CHART_POINTS })
+              : tr("student.subject_screen.ocenok_iz_grafik_poyavitsya_posle", { n, MIN_CHART_POINTS })}
           </p>
         </div>
       ) : (
         <div className="mt-2">
           <p className="h-5 truncate text-sm text-[#c9c9cf]">
             {selected
-              ? `${pickedIndex + 1}-я · ${formatShortDate(selected.date)} · ${SCORE_KIND_LABEL[selected.kind]} · ${selected.title} — ${selected.score}`
-              : "Нажмите на точку — покажем балл и дату"}
+              ? tr("student.subject_screen.ya", { value: pickedIndex + 1, formatShortDate: formatShortDate(selected.date), value2: SCORE_KIND_LABEL[selected.kind], title: selected.title, score: selected.score })
+              : tr("student.subject_screen.nazhmite_na_tochku_pokazhem_ball")}
           </p>
           <div
             ref={scrollRef}
@@ -431,7 +430,7 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
               className={width > W ? "block" : "block w-full"}
               style={width > W ? { width } : undefined}
               role="img"
-              aria-label={`Баллы по порядку: ${n}, текущий средний ${averageScore(items)}`}
+              aria-label={tr("student.subject_screen.bally_po_poryadku_tekuschiy_sredniy", { n, averageScore: averageScore(items) })}
             >
               {[0, 50, 75, 100].map((v) => (
                 <g key={v}>
@@ -470,7 +469,7 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
                   textAnchor="middle"
                   className="fill-blk-muted text-sm"
                 >
-                  1-я половина
+                  {tr("student.subject_screen.1_ya_polovina")}
                 </text>
               )}
               {firstCount < n && (
@@ -480,7 +479,7 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
                   textAnchor="middle"
                   className="fill-blk-muted text-sm"
                 >
-                  2-я половина
+                  {tr("student.subject_screen.2_ya_polovina")}
                 </text>
               )}
               <polyline
@@ -517,19 +516,19 @@ function Dynamics({ items, term }: { items: ScoreItem[]; term: Term }) {
             </svg>
           </div>
           <p className="text-sm text-blk-muted">
-            Точки — оценки по порядку, линия — текущий средний балл
+            {tr("student.subject_screen.tochki_ocenki_po_poryadku_liniya")}
           </p>
         </div>
       )}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <HalfTile
-          label="1-я половина"
+          label={tr("student.subject_screen.1_ya_polovina")}
           weeks={gradePeriodWeeks().rk1}
           value={avg1}
         />
         <HalfTile
-          label="2-я половина"
+          label={tr("student.subject_screen.2_ya_polovina")}
           weeks={gradePeriodWeeks().rk2}
           value={avg2}
           prev={avg1}
@@ -554,7 +553,7 @@ function HalfTile({
   return (
     <div className="rounded-xl bg-[#17171b] px-3 py-2.5">
       <div className="text-sm text-blk-muted">
-        {label} · нед. {weeks[0]}–{weeks[1]}
+        {tr("student.subject_screen.ned_2", { label, value: weeks[0], value2: weeks[1] })}
       </div>
       <div className="mt-0.5 flex items-baseline gap-2">
         <span className="text-xl font-semibold tabular-nums">
@@ -573,7 +572,7 @@ function HalfTile({
           </span>
         )}
       </div>
-      <div className="text-sm text-blk-muted">средний текущий</div>
+      <div className="text-sm text-blk-muted">{tr("student.subject_screen.sredniy_tekuschiy")}</div>
     </div>
   );
 }
@@ -591,11 +590,11 @@ function feedGroup(date: string, now: Date | null) {
   if (now) {
     const thisWeek = mondayOf(almatyDate(now.toISOString()));
     const week = mondayOf(date);
-    if (week === thisWeek) return "Эта неделя";
+    if (week === thisWeek) return tr("student.subject_screen.eta_nedelya");
     if (week === isoDate(addDays(parseIsoDate(thisWeek), -7)))
-      return "Прошлая неделя";
+      return tr("student.subject_screen.proshlaya_nedelya");
   }
-  const month = parseIsoDate(date).toLocaleDateString("ru-RU", {
+  const month = parseIsoDate(date).toLocaleDateString(intlLocale(), {
     month: "long",
   });
   return month.charAt(0).toUpperCase() + month.slice(1);
@@ -632,10 +631,10 @@ function GradeFeed({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="px-1 text-sm font-medium">Все оценки</h3>
+      <h3 className="px-1 text-sm font-medium">{tr("student.subject_screen.vse_ocenki")}</h3>
       {items.length === 0 && (
         <p className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
-          Баллов за занятия, задания и тесты пока нет
+          {tr("student.subject_progress.ballov_za_zanyatiya_zadaniya_i")}
         </p>
       )}
       {groups.map((g) => (
@@ -668,7 +667,7 @@ function GradeFeed({
                     {it.comment && (
                       <MessageSquareText
                         className="size-3 text-blk-accent"
-                        aria-label="Есть комментарий"
+                        aria-label={tr("student.subject_screen.est_kommentariy")}
                       />
                     )}
                   </span>
@@ -690,7 +689,7 @@ function GradeFeed({
               <div className="min-w-0">
                 <div className="text-base font-medium">{open.title}</div>
                 <div className="mt-0.5 text-sm text-blk-muted">
-                  {parseIsoDate(open.date).toLocaleDateString("ru-RU", {
+                  {parseIsoDate(open.date).toLocaleDateString(intlLocale(), {
                     weekday: "long",
                     day: "numeric",
                     month: "long",
@@ -713,7 +712,7 @@ function GradeFeed({
             )}
             <div>
               <div className="text-sm font-medium text-[#c9c9cf]">
-                Комментарий преподавателя
+                {tr("student.subject_screen.kommentariy_prepodavatelya")}
               </div>
               <p
                 className={`mt-1 text-sm whitespace-pre-line ${open.comment ? "text-blk-text" : "text-blk-muted"}`}

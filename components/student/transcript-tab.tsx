@@ -12,6 +12,8 @@ import { secondaryButtonClass } from "@/components/ui/modal";
 import { useCurrentStudent } from "./data";
 import { letterColor } from "./subject-progress";
 import { downloadTranscriptPdf, type TranscriptOwner } from "./transcript-pdf";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Транскрипт своего студента и шапка для PDF. */
 export function useTranscript(): {
@@ -40,8 +42,7 @@ export function useTranscript(): {
 export const gpaLabel = (gpa: number | null) =>
   gpa === null ? "—" : gpa.toFixed(2);
 
-export const TRANSCRIPT_EMPTY =
-  "Итоговых оценок пока нет — транскрипт заполнится после первой сессии";
+export const TRANSCRIPT_EMPTY = () => tr("student.transcript_tab.itogovyh_ocenok_poka_net_transkript");
 
 /**
  * Вкладка «Транскрипт»: все семестры с ведомостью — дисциплина, кредиты,
@@ -55,14 +56,14 @@ export function TranscriptTab() {
     <div className="flex flex-col gap-6">
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blk-border bg-blk-card px-6 py-5">
         <div>
-          <h2 className="text-lg font-medium">Транскрипт</h2>
+          <h2 className="text-lg font-medium">{tr("common.value.lh76fu")}</h2>
           <p className="mt-1 text-sm text-blk-muted">
-            Итоговые оценки за все семестры
+            {tr("student.transcript_tab.itogovye_ocenki_za_vse_semestry")}
           </p>
         </div>
         <dl className="flex flex-wrap gap-8 text-sm">
           <div>
-            <dt className="text-xs text-blk-muted">Общий GPA</dt>
+            <dt className="text-xs text-blk-muted">{tr("student.transcript_tab.obschiy_gpa")}</dt>
             <dd className="mt-0.5 text-lg leading-tight font-semibold tabular-nums">
               {gpaLabel(t.gpa)}
               <span className="text-sm font-normal text-blk-muted">
@@ -72,13 +73,13 @@ export function TranscriptTab() {
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-blk-muted">Кредитов</dt>
+            <dt className="text-xs text-blk-muted">{tr("student.screens.kreditov")}</dt>
             <dd className="mt-0.5 text-lg leading-tight font-semibold tabular-nums">
               {t.credits}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-blk-muted">Дисциплин с итогом</dt>
+            <dt className="text-xs text-blk-muted">{tr("student.transcript_tab.disciplin_s_itogom")}</dt>
             <dd className="mt-0.5 text-lg leading-tight font-semibold tabular-nums">
               {t.completed}
             </dd>
@@ -90,7 +91,7 @@ export function TranscriptTab() {
           className={`${secondaryButtonClass} flex items-center gap-2`}
         >
           <FileDown className="size-4" />
-          Скачать PDF
+          {tr("common.value.10x5vlh")}
         </button>
       </section>
 
@@ -109,7 +110,7 @@ export function TranscriptTab() {
               </span>
             </h3>
             <span className="text-sm text-blk-muted">
-              GPA за семестр:{" "}
+              {tr("student.transcript_tab.gpa_za_semestr")}{" "}
               <span className="font-semibold text-blk-text tabular-nums">
                 {gpaLabel(term.gpa)}
               </span>
@@ -119,12 +120,12 @@ export function TranscriptTab() {
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr className="border-b border-blk-border text-xs text-blk-muted">
-                  <th className="py-3 pr-4 pl-6 font-medium">Дисциплина</th>
-                  <th className="py-3 pr-4 text-center font-medium">Кредиты</th>
-                  <th className="py-3 pr-4 text-center font-medium">Итог</th>
-                  <th className="py-3 pr-4 text-center font-medium">Оценка</th>
+                  <th className="py-3 pr-4 pl-6 font-medium">{tr("common.value.1xeg585")}</th>
+                  <th className="py-3 pr-4 text-center font-medium">{tr("common.value.575955")}</th>
+                  <th className="py-3 pr-4 text-center font-medium">{tr("student.subject_screen.itog")}</th>
+                  <th className="py-3 pr-4 text-center font-medium">{tr("student.transcript_tab.ocenka")}</th>
                   <th className="py-3 pr-6 text-right font-medium">
-                    Баллы GPA
+                    {tr("student.transcript_tab.bally_gpa")}
                   </th>
                 </tr>
               </thead>
@@ -141,7 +142,7 @@ export function TranscriptTab() {
                     <td className="py-3 pr-4 text-center font-semibold tabular-nums">
                       {r.final ?? (
                         <span className="text-xs font-normal text-blk-muted">
-                          нет итога
+                          {tr("student.transcript_tab.net_itoga")}
                         </span>
                       )}
                     </td>
@@ -165,7 +166,7 @@ export function TranscriptTab() {
               <tfoot>
                 <tr className="border-t border-blk-border bg-[#17171b]">
                   <td className="py-3 pr-4 pl-6 text-blk-muted">
-                    Итого за семестр
+                    {tr("student.study_plan_screen.itogo_za_semestr")}
                   </td>
                   <td className="py-3 pr-4 text-center font-semibold tabular-nums">
                     {term.credits}
@@ -184,14 +185,12 @@ export function TranscriptTab() {
       {t.terms.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-blk-border px-6 py-14 text-center">
           <ScrollText className="size-7 text-[#3a3a42]" />
-          <p className="text-sm text-blk-muted">{TRANSCRIPT_EMPTY}</p>
+          <p className="text-sm text-blk-muted">{valueLabel(TRANSCRIPT_EMPTY())}</p>
         </div>
       )}
 
       <p className="text-xs text-blk-muted">
-        Кредиты и GPA — по дисциплинам с итоговой оценкой. PDF — выписка по
-        данным ведомостей; официальный транскрипт с подписью и печатью выдаёт
-        учебная часть.
+        {tr("student.transcript_tab.kredity_i_gpa_po_disciplinam")}
       </p>
     </div>
   );

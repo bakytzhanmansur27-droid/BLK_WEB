@@ -23,6 +23,8 @@ import {
 } from "./data";
 import { PassedTestReview, PassedTests, TestResults } from "./passed-tests";
 import { formatTimer, type TestSession } from "./use-test-session";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -49,18 +51,18 @@ function Intro({
       </h2>
       <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-xl border border-blk-border bg-[#17171b] p-3">
-          <div className="text-xs text-blk-muted">Вопросов</div>
+          <div className="text-xs text-blk-muted">{tr("student.testing_tab.voprosov")}</div>
           <div className="text-lg font-semibold">{test.questions.length}</div>
         </div>
         <div className="rounded-xl border border-blk-border bg-[#17171b] p-3">
-          <div className="text-xs text-blk-muted">Время</div>
-          <div className="text-lg font-semibold">{test.minutes} мин</div>
+          <div className="text-xs text-blk-muted">{tr("student.testing_tab.vremya")}</div>
+          <div className="text-lg font-semibold">{tr("student.testing_tab.min", { minutes: test.minutes })}</div>
         </div>
       </div>
       <ul className="mx-auto mt-5 max-w-md list-disc space-y-1 pl-5 text-left text-sm text-[#c9c9cf] marker:text-blk-accent">
-        <li>Один правильный ответ в каждом вопросе</li>
-        <li>Между вопросами можно свободно переходить</li>
-        <li>По истечении времени тест завершится автоматически</li>
+        <li>{tr("student.testing_tab.odin_pravilnyy_otvet_v_kazhdom")}</li>
+        <li>{tr("student.testing_tab.mezhdu_voprosami_mozhno_svobodno_perehod")}</li>
+        <li>{tr("student.testing_tab.po_istechenii_vremeni_test_zavershitsya")}</li>
       </ul>
       <button
         type="button"
@@ -69,7 +71,7 @@ function Intro({
         className={`${primaryButtonClass} mx-auto mt-6`}
       >
         <Play className="size-4" />
-        Начать тест
+        {tr("student.testing_tab.nachat_test")}
       </button>
     </section>
   );
@@ -82,11 +84,10 @@ function NoTest() {
         <ListChecks className="size-7" />
       </div>
       <h2 className="mt-4 text-xl font-semibold tracking-tight">
-        Активных тестов нет
+        {tr("student.testing_tab.aktivnyh_testov_net")}
       </h2>
       <p className="mt-2 text-sm text-blk-muted">
-        Когда преподаватель запустит тестовую сессию для вашей группы, она
-        появится здесь.
+        {tr("student.testing_tab.kogda_prepodavatel_zapustit_testovuyu_se")}
       </p>
     </section>
   );
@@ -209,9 +210,8 @@ export function TestingTab({
       <section className="rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex items-center justify-between border-b border-blk-border px-6 py-4 text-sm">
           <span className="text-blk-muted">
-            Вопрос{" "}
-            <span className="font-medium text-blk-text">{current + 1}</span> из{" "}
-            {total}
+            {tr("student.testing_tab.vopros")}{" "}
+            <span className="font-medium text-blk-text">{current + 1}</span>{" "}{tr("student.testing_tab.iz", { total })}
           </span>
           <span className="text-xs text-blk-muted">{test.subject}</span>
         </div>
@@ -226,7 +226,7 @@ export function TestingTab({
           <h2 className="text-xl leading-snug font-medium">{q.text}</h2>
           <div
             role="radiogroup"
-            aria-label={`Варианты ответа на вопрос ${current + 1}`}
+            aria-label={tr("student.testing_tab.varianty_otveta_na_vopros", { value: current + 1 })}
             className="mt-5 flex flex-col gap-2.5"
           >
             {q.options.map((opt, i) => {
@@ -268,7 +268,7 @@ export function TestingTab({
             className={`${secondaryButtonClass} disabled:pointer-events-none disabled:opacity-40`}
           >
             <ChevronLeft className="size-4" />
-            Назад
+            {tr("student.testing_tab.nazad")}
           </button>
           {current < total - 1 ? (
             <button
@@ -276,7 +276,7 @@ export function TestingTab({
               onClick={() => session.goTo(current + 1)}
               className={secondaryButtonClass}
             >
-              Далее
+              {tr("student.testing_tab.dalee")}
               <ChevronRight className="size-4" />
             </button>
           ) : (
@@ -287,7 +287,7 @@ export function TestingTab({
               className={`${primaryButtonClass} disabled:cursor-wait disabled:opacity-80`}
             >
               <Flag className="size-4" />
-              Завершить тест
+              {tr("student.testing_tab.zavershit_test")}
             </button>
           )}
         </div>
@@ -307,7 +307,7 @@ export function TestingTab({
             <Timer
               className={`size-4 ${critical ? "text-[#ff8fae]" : "text-blk-accent"}`}
             />
-            Осталось времени
+            {tr("student.testing_tab.ostalos_vremeni")}
           </div>
           <div
             className={`mt-1 text-4xl font-semibold tabular-nums ${
@@ -320,9 +320,9 @@ export function TestingTab({
 
         <section className="rounded-2xl border border-blk-border bg-blk-card p-5">
           <div className="flex justify-between text-xs text-blk-muted">
-            <span>Навигация</span>
+            <span>{tr("student.testing_tab.navigaciya")}</span>
             <span>
-              Отвечено {answered}/{total}
+              {tr("student.testing_tab.otvecheno", { answered, total })}
             </span>
           </div>
           <div className="mt-3 grid grid-cols-6 gap-2">
@@ -333,7 +333,7 @@ export function TestingTab({
                   key={x.id}
                   type="button"
                   onClick={() => session.goTo(i)}
-                  aria-label={`Вопрос ${i + 1}${done ? ", отвечен" : ""}`}
+                  aria-label={tr("student.testing_tab.vopros_2", { value: i + 1, value2: valueLabel(done ? tr("student.testing_tab.otvechen") : "") })}
                   aria-current={i === current ? "step" : undefined}
                   className={`flex aspect-square items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                     done
@@ -349,14 +349,14 @@ export function TestingTab({
 
           {confirming ? (
             <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
-              Без ответа: {unanswered}. Завершить тест всё равно?
+              {tr("student.testing_tab.bez_otveta_zavershit_test_vse", { unanswered })}
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirming(false)}
                   className="flex-1 rounded-lg border border-blk-border py-1.5 text-[#c9c9cf] hover:text-blk-text"
                 >
-                  Вернуться
+                  {tr("student.testing_tab.vernutsya")}
                 </button>
                 <button
                   type="button"
@@ -364,7 +364,7 @@ export function TestingTab({
                   disabled={session.submitting}
                   className="flex-1 rounded-lg bg-blk-accent py-1.5 font-medium text-[#1a1014] hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
                 >
-                  {session.submitting ? "Отправка..." : "Завершить"}
+                  {valueLabel(session.submitting ? tr("student.testing_tab.otpravka") : tr("student.testing_tab.zavershit"))}
                 </button>
               </div>
             </div>
@@ -376,7 +376,7 @@ export function TestingTab({
               className={`${primaryButtonClass} mt-4 w-full justify-center disabled:cursor-wait disabled:opacity-80`}
             >
               <Flag className="size-4" />
-              Завершить тест
+              {tr("student.testing_tab.zavershit_test")}
             </button>
           )}
         </section>

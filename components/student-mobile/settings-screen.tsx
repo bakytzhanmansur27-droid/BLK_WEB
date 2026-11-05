@@ -28,6 +28,7 @@ import {
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { useMyProfile } from "./my-profile";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PASSWORD_MIN = 8;
 
@@ -60,9 +61,9 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   const [saving, setSaving] = useState(false);
   const error =
     form.next && form.next.length < PASSWORD_MIN
-      ? `Минимум ${PASSWORD_MIN} символов`
+      ? tr("student.settings_screen.minimum_simvolov", { PASSWORD_MIN })
       : form.confirm && form.confirm !== form.next
-        ? "Пароли не совпадают"
+        ? tr("student.settings_screen.paroli_ne_sovpadayut")
         : null;
   const ready = form.current && form.next && form.confirm && !error;
 
@@ -70,10 +71,10 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
     setSaving(true);
     try {
       await api.changePassword(form.current, form.next);
-      toast.success("Пароль изменён");
+      toast.success(tr("student.settings_screen.parol_izmenen"));
       onDone();
     } catch (e) {
-      toast.error("Пароль не изменён", { description: (e as Error).message });
+      toast.error(tr("student.settings_screen.parol_ne_izmenen"), { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
@@ -89,9 +90,9 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
     >
       {(
         [
-          ["current", "Текущий пароль", "current-password"],
-          ["next", "Новый пароль", "new-password"],
-          ["confirm", "Новый пароль ещё раз", "new-password"],
+          ["current", valueLabel("Текущий пароль"), "current-password"],
+          ["next", valueLabel("Новый пароль"), "new-password"],
+          ["confirm", valueLabel("Новый пароль ещё раз"), "new-password"],
         ] as const
       ).map(([key, label, auto]) => (
         <input
@@ -105,14 +106,14 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
           className={fieldClass}
         />
       ))}
-      {error && <p className="text-sm text-[#ff8fae]">{error}</p>}
+      {error && <p className="text-sm text-[#ff8fae]">{valueLabel(error)}</p>}
       <button
         type="submit"
         disabled={!ready || saving}
         className={`${primaryButtonClass} justify-center disabled:opacity-50`}
       >
         {saving && <LoaderCircle className="size-4 animate-spin" />}
-        Сменить пароль
+        {tr("student.settings_screen.smenit_parol")}
       </button>
     </form>
   );
@@ -139,7 +140,7 @@ export function SettingsScreen({
 
   return (
     <div className="flex flex-col gap-5">
-      <Group icon={KeyRound} title="Аккаунт">
+      <Group icon={KeyRound} title={tr("student.settings_screen.akkaunt")}>
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
           <span className="text-blk-muted">Email</span>
           <span className="truncate">{email ?? profile?.email ?? "…"}</span>
@@ -151,7 +152,7 @@ export function SettingsScreen({
             onClick={() => setPasswordOpen((v) => !v)}
             className="w-full px-4 py-3 text-left text-sm"
           >
-            Сменить пароль
+            {tr("student.settings_screen.smenit_parol")}
           </button>
           {passwordOpen && (
             <PasswordForm onDone={() => setPasswordOpen(false)} />
@@ -164,7 +165,7 @@ export function SettingsScreen({
           disabled={signingOut}
           className="flex w-full items-center justify-between px-4 py-3 text-sm text-[#ff8fae]"
         >
-          Выйти
+          {tr("common.maintenance_screen.vyyti")}
           {signingOut ? (
             <LoaderCircle className="size-4 animate-spin" />
           ) : (
@@ -173,7 +174,7 @@ export function SettingsScreen({
         </button>
       </Group>
 
-      <Group icon={Bell} title="Уведомления">
+      <Group icon={Bell} title={tr("common.notification_bell.uvedomleniya")}>
         <NotifySwitches kinds={notifyKinds} />
       </Group>
 
@@ -181,19 +182,19 @@ export function SettingsScreen({
         <LanguageList />
       </Group>
 
-      <Group icon={Info} title="О приложении">
+      <Group icon={Info} title={tr("student.settings_screen.o_prilozhenii")}>
         <div className="flex items-center justify-between px-4 py-3 text-sm">
-          <span className="text-blk-muted">Версия</span>
+          <span className="text-blk-muted">{tr("student.settings_screen.versiya")}</span>
           <span className="tabular-nums">{APP_VERSION}</span>
         </div>
         <ReportProblemButton className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm" />
         <a
-          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Blvck.App: вопрос")}`}
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(tr("student.settings_screen.blvck_app_vopros"))}`}
           className="flex items-center justify-between px-4 py-3 text-sm"
         >
           <span className="flex items-center gap-2">
             <LifeBuoy className="size-4 text-blk-accent" />
-            Связаться с поддержкой
+            {tr("student.settings_screen.svyazatsya_s_podderzhkoy")}
           </span>
           <Mail className="size-4 text-blk-muted" />
         </a>

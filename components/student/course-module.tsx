@@ -6,6 +6,8 @@ import type { SolutionInput } from "@/lib/data";
 import { AssignmentCard } from "./assignment-card";
 import { AttachedFiles } from "./attached-files";
 import type { Assignment, CourseModule } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** id элемента задания — для прокрутки из «Скоро сдавать» и уведомлений. */
 export const assignmentAnchor = (id: string) => `assignment-${id}`;
@@ -36,7 +38,7 @@ export function CourseModuleView({
         <h3 className="min-w-0 font-medium break-words">{m.title}</h3>
         {m.checkpoint && (
           <span className="rounded-full border border-blk-accent/30 bg-blk-accent/10 px-2 py-0.5 text-xs text-blk-accent">
-            {m.checkpoint}
+            {valueLabel(m.checkpoint)}
           </span>
         )}
       </div>
@@ -72,7 +74,7 @@ export function CourseModuleView({
           </div>
         ))}
         {empty && (
-          <p className="text-sm text-blk-muted">В модуле пока ничего нет</p>
+          <p className="text-sm text-blk-muted">{tr("student.course_module.v_module_poka_nichego_net")}</p>
         )}
       </div>
     </section>

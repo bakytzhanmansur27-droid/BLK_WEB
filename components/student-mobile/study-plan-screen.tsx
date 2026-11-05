@@ -7,6 +7,8 @@ import {
   studySemesterNote,
   useStudyPlan,
 } from "@/components/student/study-plan-tab";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * ИУП в мобилке (из «Учёбы»): два семестра текущего учебного года —
@@ -21,7 +23,7 @@ export function StudyPlanScreen() {
       <div className="rounded-2xl bg-blk-card px-4 py-3">
         <div className="text-sm text-blk-muted">{studyPlanLine(plan)}</div>
         <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-sm">Кредитов за год</span>
+          <span className="text-sm">{tr("student.study_plan_screen.kreditov_za_god")}</span>
           <span className="text-2xl font-semibold tabular-nums">
             {plan.credits}
           </span>
@@ -49,20 +51,20 @@ export function StudyPlanScreen() {
                       <div className="text-sm font-medium">{r.subject}</div>
                       {r.control && (
                         <div className="text-sm text-blk-muted">
-                          {r.control}
+                          {valueLabel(r.control)}
                         </div>
                       )}
                     </div>
                     <span className="shrink-0 text-sm text-[#c9c9cf] tabular-nums">
-                      {r.credits} кр.
+                      {tr("student.study_plan_tab.kr", { credits: r.credits })}
                     </span>
                   </li>
                 ))}
               </ul>
               <div className="flex items-center justify-between border-t border-blk-border bg-[#17171b] px-4 py-3 text-sm">
-                <span className="text-blk-muted">Итого за семестр</span>
+                <span className="text-blk-muted">{tr("student.study_plan_screen.itogo_za_semestr")}</span>
                 <span className="font-semibold tabular-nums">
-                  {s.credits} кр.
+                  {tr("student.study_plan_tab.kr", { credits: s.credits })}
                 </span>
               </div>
             </>
@@ -73,7 +75,7 @@ export function StudyPlanScreen() {
       ))}
 
       <p className="px-1 text-sm text-blk-muted">
-        План составляет учебная часть. Неточность — к куратору или в деканат.
+        {tr("student.study_plan_screen.plan_sostavlyaet_uchebnaya_chast_netochn")}
       </p>
     </div>
   );

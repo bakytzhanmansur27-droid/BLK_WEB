@@ -13,6 +13,8 @@ import {
   type SolutionInput,
 } from "@/lib/data";
 import { ACCEPTED_SOLUTIONS, MAX_SOLUTION_MB, type Assignment } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Сдача решения: текст ответа и/или файл. Пересдача (на доработке или ещё
@@ -44,10 +46,10 @@ export function SolutionForm({
     if (!f) return;
     if (!ACCEPTED_SOLUTIONS.includes(fileExtension(f.name)))
       return setError(
-        `Формат не подходит — допустимы ${ACCEPTED_SOLUTIONS.join(", ")}`,
+        tr("student.solution_form.format_ne_podhodit_dopustimy", { join: ACCEPTED_SOLUTIONS.join(", ") }),
       );
     if (f.size > MAX_SOLUTION_MB * 1024 * 1024)
-      return setError(`Файл больше ${MAX_SOLUTION_MB} МБ`);
+      return setError(tr("student.solution_form.fayl_bolshe_mb", { MAX_SOLUTION_MB }));
     setError(null);
     setFile(f);
     setKeep(false);
@@ -60,7 +62,7 @@ export function SolutionForm({
       answer,
     };
     if (!file && !keep && !answer.trim())
-      return setError("Напишите ответ или прикрепите файл");
+      return setError(tr("student.solution_form.napishite_otvet_ili_prikrepite_fayl"));
     setError(null);
     setPending(true);
     const ok = await onSubmit(input);
@@ -78,11 +80,11 @@ export function SolutionForm({
     <form
       onSubmit={send}
       noValidate
-      aria-label={`Сдача: ${a.title}`}
+      aria-label={tr("student.solution_form.sdacha", { title: a.title })}
       className={`flex flex-col gap-2.5 ${compact ? "mt-3" : "mt-4"}`}
     >
       <label htmlFor={textId} className="sr-only">
-        Ответ
+        {tr("student.use_solution_upload.otvet")}
       </label>
       <textarea
         id={textId}
@@ -93,14 +95,14 @@ export function SolutionForm({
           setAnswer(e.target.value);
           setError(null);
         }}
-        placeholder="Ответ текстом (необязательно, если есть файл)"
+        placeholder={tr("student.solution_form.otvet_tekstom_neobyazatelno_esli_est")}
         className={`w-full resize-y rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 ${text} text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60`}
       />
       <input
         ref={inputRef}
         type="file"
         accept={ACCEPTED_SOLUTIONS.join(",")}
-        aria-label={`Файл решения: ${a.title}`}
+        aria-label={tr("student.solution_form.fayl_resheniya", { title: a.title })}
         className="hidden"
         onChange={(e) => {
           pick(e.target.files?.[0]);
@@ -114,11 +116,11 @@ export function SolutionForm({
           <Paperclip className="size-4 shrink-0 text-blk-accent" />
           <span className="min-w-0 flex-1 truncate">{chosen.name}</span>
           <span className="shrink-0 text-blk-muted">
-            {chosen.size === null ? "прежний файл" : formatSize(chosen.size)}
+            {chosen.size === null ? tr("student.solution_form.prezhniy_fayl") : formatSize(chosen.size)}
           </span>
           <button
             type="button"
-            aria-label={`Убрать файл ${chosen.name}`}
+            aria-label={tr("student.solution_form.ubrat_fayl", { name: chosen.name })}
             onClick={() => {
               setFile(null);
               setKeep(false);
@@ -137,7 +139,7 @@ export function SolutionForm({
           className={`${secondaryButtonClass} ${compact ? "flex-1 justify-center" : "py-2"}`}
         >
           <Paperclip className="size-4" />
-          {chosen ? "Заменить файл" : "Прикрепить файл"}
+          {valueLabel(chosen ? tr("student.solution_form.zamenit_fayl") : tr("student.solution_form.prikrepit_fayl"))}
         </button>
         <button
           type="submit"
@@ -145,7 +147,7 @@ export function SolutionForm({
           className={`${primaryButtonClass} ${compact ? "flex-1 justify-center" : "py-2"} disabled:cursor-wait disabled:opacity-70`}
         >
           <Send className="size-4" />
-          {a.returned || a.status === "На проверке" ? "Сдать заново" : "Сдать"}
+          {valueLabel(a.returned || a.status === "На проверке" ? tr("student.solution_form.sdat_zanovo") : tr("student.solution_form.sdat"))}
         </button>
         {onCancel && (
           <button
@@ -153,12 +155,12 @@ export function SolutionForm({
             onClick={onCancel}
             className={`${secondaryButtonClass} ${compact ? "w-full justify-center" : "py-2"}`}
           >
-            Отмена
+            {tr("common.modal.otmena")}
           </button>
         )}
         {!compact && (
           <span className="text-xs text-blk-muted">
-            Файл — до {MAX_SOLUTION_MB} МБ
+            {tr("student.solution_form.fayl_do_mb", { MAX_SOLUTION_MB })}
           </span>
         )}
       </div>

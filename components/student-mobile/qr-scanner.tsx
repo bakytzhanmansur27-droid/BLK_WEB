@@ -23,6 +23,8 @@ import {
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { AttendSuccess } from "./attend-result";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Status =
   | { kind: "starting" }
@@ -90,7 +92,7 @@ async function createDecoder(): Promise<
 > {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("canvas 2d недоступен");
+  if (!ctx) throw new Error(tr("student.qr_scanner.canvas_2d_nedostupen"));
   const draw = (video: HTMLVideoElement) => {
     if (!video.videoWidth) return false;
     const scale = Math.min(1, DECODE_WIDTH / video.videoWidth);
@@ -131,12 +133,12 @@ function initialStatus(): Status {
   if (!window.isSecureContext)
     return {
       kind: "unavailable",
-      reason: "Камера доступна только по HTTPS или на localhost",
+      reason: tr("student.qr_scanner.kamera_dostupna_tolko_po_https"),
     };
   if (!navigator.mediaDevices?.getUserMedia)
     return {
       kind: "unavailable",
-      reason: "Браузер не поддерживает доступ к камере",
+      reason: tr("student.qr_scanner.brauzer_ne_podderzhivaet_dostup_k"),
     };
   return { kind: "starting" };
 }
@@ -250,7 +252,7 @@ export function QrScanner({
           setStatus({
             kind: "unavailable",
             reason:
-              "Нет доступа к камере — разрешите его в настройках браузера",
+              tr("student.qr_scanner.net_dostupa_k_kamere_razreshite"),
           });
       });
 
@@ -278,15 +280,15 @@ export function QrScanner({
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-blk-text">
       <div className="relative z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <div>
-          <div className="text-sm font-medium">Сканер посещаемости</div>
+          <div className="text-sm font-medium">{tr("student.qr_scanner.skaner_poseschaemosti")}</div>
           <div className="text-sm text-blk-muted">
-            QR с экрана преподавателя
+            {tr("student.qr_scanner.qr_s_ekrana_prepodavatelya")}
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Закрыть сканер"
+          aria-label={tr("student.qr_scanner.zakryt_skaner")}
           className="rounded-full bg-white/10 p-2.5 backdrop-blur"
         >
           <X className="size-5" />
@@ -311,7 +313,7 @@ export function QrScanner({
               onClick={onHome}
               className="mt-8 w-full max-w-xs rounded-2xl bg-blk-accent py-3.5 text-sm font-semibold text-[#1a1014]"
             >
-              На главную
+              {tr("student.attend_view.na_glavnuyu")}
             </button>
           </div>
         ) : status.kind === "unavailable" ? (
@@ -366,7 +368,7 @@ export function QrScanner({
             htmlFor="attend-code"
             className="block text-center text-sm text-[#c9c9cf]"
           >
-            6 цифр под QR на экране преподавателя
+            {tr("student.qr_scanner.6_cifr_pod_qr_na")}
           </label>
           <div className="mt-3 flex gap-2">
             <input
@@ -394,7 +396,7 @@ export function QrScanner({
               {codeBusy ? (
                 <LoaderCircle className="size-5 animate-spin" />
               ) : (
-                "Отметиться"
+                tr("student.qr_scanner.otmetitsya")
               )}
             </button>
           </div>
@@ -416,7 +418,7 @@ export function QrScanner({
             }}
             className="mt-3 w-full py-1.5 text-center text-sm text-blk-muted"
           >
-            Сканировать QR
+            {tr("student.qr_scanner.skanirovat_qr")}
           </button>
         </form>
       )}
@@ -424,13 +426,13 @@ export function QrScanner({
       {status.kind !== "success" && !codeOpen && (
         <div className="relative z-10 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
           <p className="text-sm text-[#c9c9cf]">
-            {status.kind === "submitting"
-              ? "Отмечаем…"
+            {valueLabel(status.kind === "submitting"
+              ? tr("student.qr_scanner.otmechaem")
               : status.kind === "scanning" && !status.detector
-                ? "Автораспознавание недоступно — отсканируйте QR обычной камерой телефона"
+                ? tr("student.qr_scanner.avtoraspoznavanie_nedostupno_otskaniruyt")
                 : status.kind === "unavailable"
-                  ? "Отсканируйте QR обычной камерой телефона — откроется страница отметки"
-                  : "Наведите камеру на QR-код на экране преподавателя"}
+                  ? tr("student.qr_scanner.otskaniruyte_qr_obychnoy_kameroy_telefon")
+                  : tr("student.qr_scanner.navedite_kameru_na_qr_kod"))}
           </p>
           <button
             type="button"
@@ -439,7 +441,7 @@ export function QrScanner({
             className="mx-auto mt-3 flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur disabled:opacity-50"
           >
             <Keyboard className="size-4" />
-            Ввести код вручную
+            {tr("student.qr_scanner.vvesti_kod_vruchnuyu")}
           </button>
         </div>
       )}

@@ -14,6 +14,8 @@ import {
 import { NICKNAME_MAX, nicknameError } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { useMyProfile } from "./my-profile";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Редактирование профиля: фото и ник. ФИО — официальное, не меняется. */
 export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
@@ -40,9 +42,9 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
     try {
       await api.uploadAvatar(image);
       setFile(null);
-      toast.success("Фото обновлено");
+      toast.success(tr("student.profile_edit.foto_obnovleno"));
     } catch (e) {
-      toast.error("Фото не сохранено", { description: (e as Error).message });
+      toast.error(tr("student.profile_edit.foto_ne_sohraneno"), { description: (e as Error).message });
     }
   }
 
@@ -50,9 +52,9 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
     setRemoving(true);
     try {
       await api.removeAvatar();
-      toast.success("Фото удалено — снова показываются инициалы");
+      toast.success(tr("student.profile_edit.foto_udaleno_snova_pokazyvayutsya_inicia"));
     } catch (e) {
-      toast.error("Фото не удалено", { description: (e as Error).message });
+      toast.error(tr("student.profile_edit.foto_ne_udaleno"), { description: (e as Error).message });
     } finally {
       setRemoving(false);
     }
@@ -64,10 +66,10 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
     try {
       await update({ nickname: value });
       setNickname(null);
-      toast.success(value.trim() ? "Ник сохранён" : "Ник убран");
+      toast.success(value.trim() ? tr("student.profile_edit.nik_sohranen") : tr("student.profile_edit.nik_ubran"));
       onDone();
     } catch (e) {
-      toast.error("Ник не сохранён", { description: (e as Error).message });
+      toast.error(tr("student.profile_edit.nik_ne_sohranen"), { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
@@ -84,7 +86,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
             className={secondaryButtonClass}
           >
             <Camera className="size-4" />
-            {student.avatarPath ? "Сменить фото" : "Загрузить фото"}
+            {valueLabel(student.avatarPath ? tr("student.profile_edit.smenit_foto") : tr("student.profile_edit.zagruzit_foto"))}
           </button>
           {student.avatarPath && (
             <button
@@ -94,7 +96,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-[#ff8fae] disabled:opacity-50"
             >
               <Trash2 className="size-4" />
-              Удалить
+              {tr("student.profile_edit.udalit")}
             </button>
           )}
         </div>
@@ -102,7 +104,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
           ref={inputRef}
           type="file"
           accept="image/*"
-          aria-label="Фото профиля"
+          aria-label={tr("common.avatar_cropper.foto_profilya")}
           hidden
           onChange={(e) => {
             pick(e.target.files?.[0]);
@@ -110,17 +112,16 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
           }}
         />
         <p className="text-center text-sm text-blk-muted">
-          Фото видят преподаватели в журнале и при отметке по QR
+          {tr("student.profile_edit.foto_vidyat_prepodavateli_v_zhurnale")}
         </p>
       </section>
 
       <section className="rounded-2xl bg-blk-card p-4">
         <label className="text-sm font-medium" htmlFor="nickname">
-          Ник
+          {tr("student.profile_edit.nik")}
         </label>
         <p className="mt-0.5 text-sm text-blk-muted">
-          Только для приветствия «Привет, …». В журналах, ведомостях и
-          студенческом билете остаётся ФИО: {student.name}
+          {tr("student.profile_edit.tolko_dlya_privetstviya_privet_v", { name: student.name })}
         </p>
         <input
           id="nickname"
@@ -133,7 +134,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
         />
         <div className="mt-1.5 flex justify-between text-sm">
           <span className={error ? "text-[#ff8fae]" : "text-blk-muted"}>
-            {error ?? "2–20 символов, без ссылок. Пусто — имя из ФИО"}
+            {error ?? tr("student.profile_edit.2_20_simvolov_bez_ssylok")}
           </span>
           <span className="text-blk-muted tabular-nums">
             {value.trim().length}/{NICKNAME_MAX}
@@ -146,7 +147,7 @@ export function ProfileEditScreen({ onDone }: { onDone: () => void }) {
           className={`${primaryButtonClass} mt-4 w-full justify-center disabled:opacity-50`}
         >
           {saving && <LoaderCircle className="size-4 animate-spin" />}
-          Сохранить ник
+          {tr("student.profile_edit.sohranit_nik")}
         </button>
       </section>
 

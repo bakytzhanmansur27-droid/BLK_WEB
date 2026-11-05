@@ -5,6 +5,7 @@ import { fileIcon } from "@/components/ui/file-icon";
 import { useOpenFile } from "@/components/ui/use-open-file";
 import { formatSize } from "@/lib/data";
 import type { AttachedFile } from "./data";
+import { tr } from "@/lib/i18n";
 
 /**
  * Файлы с кнопкой «Скачать»: ТЗ к заданию или файлы модуля (kind — подпись
@@ -13,7 +14,7 @@ import type { AttachedFile } from "./data";
 export function AttachedFiles({
   files,
   compact = false,
-  kind = "ТЗ",
+  kind = tr("student.attached_files.tz"),
 }: {
   files: AttachedFile[];
   compact?: boolean;
@@ -46,13 +47,13 @@ export function AttachedFiles({
             <button
               type="button"
               onClick={() => openFile("material", f.storagePath, f.name)}
-              aria-label={`Скачать ${f.name}`}
+              aria-label={tr("student.attached_files.skachat", { name: f.name })}
               className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-blk-border text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent active:bg-blk-accent/5 ${
                 compact ? "p-2" : "px-3 py-1.5 text-xs font-medium"
               }`}
             >
               <Download className={compact ? "size-4" : "size-3.5"} />
-              {!compact && "Скачать"}
+              {!compact && tr("student.attached_files.skachat_2")}
             </button>
           </li>
         );

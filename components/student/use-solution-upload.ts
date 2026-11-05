@@ -15,6 +15,7 @@ import {
   type Assignment,
   type UploadState,
 } from "./data";
+import { tr } from "@/lib/i18n";
 
 /**
  * Задания студента и сдача решения (файл и/или текст): проверка файла →
@@ -32,28 +33,28 @@ export function useAssignments() {
     const { file, answer } = input;
     if (file instanceof File) {
       if (!ACCEPTED_SOLUTIONS.includes(fileExtension(file.name))) {
-        toast.error("Неподдерживаемый формат", {
-          description: `Допустимы: ${ACCEPTED_SOLUTIONS.join(", ")}`,
+        toast.error(tr("student.use_solution_upload.nepodderzhivaemyy_format"), {
+          description: tr("student.use_solution_upload.dopustimy", { join: ACCEPTED_SOLUTIONS.join(", ") }),
         });
         return false;
       }
       if (file.size > MAX_SOLUTION_MB * 1024 * 1024) {
-        toast.error("Файл слишком большой", {
-          description: `Максимум ${MAX_SOLUTION_MB} МБ`,
+        toast.error(tr("student.use_solution_upload.fayl_slishkom_bolshoy"), {
+          description: tr("student.use_solution_upload.maksimum_mb", { MAX_SOLUTION_MB }),
         });
         return false;
       }
     }
     if ([...answer].length > SUBMISSION_ANSWER_MAX) {
-      toast.error(`Ответ — не длиннее ${SUBMISSION_ANSWER_MAX} символов`);
+      toast.error(tr("student.use_solution_upload.otvet_ne_dlinnee_simvolov", { SUBMISSION_ANSWER_MAX }));
       return false;
     }
     if (file === null && !answer.trim()) {
-      toast.error("Прикрепите файл или напишите ответ");
+      toast.error(tr("student.use_solution_upload.prikrepite_fayl_ili_napishite_otvet"));
       return false;
     }
 
-    const label = file instanceof File ? file.name : "Ответ";
+    const label = file instanceof File ? file.name : tr("student.use_solution_upload.otvet");
     setUploads((prev) => ({ ...prev, [a.id]: { file: label, progress: 0 } }));
     try {
       await api.submitSolution(a.id, input, (progress) =>
@@ -61,12 +62,12 @@ export function useAssignments() {
           prev[a.id] ? { ...prev, [a.id]: { ...prev[a.id], progress } } : prev,
         ),
       );
-      toast.success("Решение отправлено на проверку", {
+      toast.success(tr("student.use_solution_upload.reshenie_otpravleno_na_proverku"), {
         description: `${a.title}${file instanceof File ? ` · ${file.name}` : ""}`,
       });
       return true;
     } catch (e) {
-      toastDataError(e, "Решение не отправлено");
+      toastDataError(e, tr("student.use_solution_upload.reshenie_ne_otpravleno"));
       return false;
     } finally {
       setUploads((prev) => {

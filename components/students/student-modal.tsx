@@ -21,6 +21,8 @@ import {
   type StudentStatus,
 } from "@/lib/data";
 import { useGroups } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   title: string;
@@ -82,15 +84,15 @@ export function StudentModal({
     const iin = normalizeIin(values.iin ?? "");
 
     const next: Errors = {};
-    if (name.split(" ").length < 2) next.name = "Укажите фамилию и имя";
-    if (!EMAIL_RE.test(email)) next.email = "Некорректный email";
+    if (name.split(" ").length < 2) next.name = tr("admin.student_modal.ukazhite_familiyu_i_imya");
+    if (!EMAIL_RE.test(email)) next.email = tr("admin.student_modal.nekorrektnyy_email");
     else if (takenEmails.includes(email))
-      next.email = "Студент с таким email уже есть";
+      next.email = tr("admin.student_modal.student_s_takim_email_uzhe");
     if (iin) {
       const err = iinError(iin);
       if (err) next.iin = err;
       else if (takenIins.includes(iin))
-        next.iin = "Студент с таким ИИН уже есть";
+        next.iin = tr("admin.student_modal.student_s_takim_iin_uzhe");
     }
 
     setErrors(next);
@@ -104,12 +106,12 @@ export function StudentModal({
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
           <div className="col-span-2">
-            <Field label="ФИО" error={errors.name}>
+            <Field label={valueLabel("ФИО")} error={errors.name}>
               <input
                 autoFocus
                 value={values.name}
                 onChange={(e) => update("name", e.target.value)}
-                placeholder="Фамилия Имя Отчество"
+                placeholder={tr("admin.student_modal.familiya_imya_otchestvo")}
                 className={fieldClass}
               />
             </Field>
@@ -126,7 +128,7 @@ export function StudentModal({
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="ИИН (необязательно)" error={errors.iin}>
+            <Field label={tr("admin.student_modal.iin_neobyazatelno")} error={errors.iin}>
               <input
                 inputMode="numeric"
                 maxLength={12}
@@ -134,12 +136,12 @@ export function StudentModal({
                 onChange={(e) =>
                   update("iin", e.target.value.replace(/\D/g, "") || null)
                 }
-                placeholder="12 цифр"
+                placeholder={tr("admin.student_modal.12_cifr")}
                 className={`${fieldClass} font-mono`}
               />
             </Field>
           </div>
-          <Field label="Группа">
+          <Field label={valueLabel("Группа")}>
             <select
               value={values.group}
               onChange={(e) => {
@@ -157,7 +159,7 @@ export function StudentModal({
               ))}
             </select>
           </Field>
-          <Field label="Курс">
+          <Field label={valueLabel("Курс")}>
             <select
               value={values.course}
               onChange={(e) => update("course", Number(e.target.value))}
@@ -165,12 +167,12 @@ export function StudentModal({
             >
               {COURSES.map((c) => (
                 <option key={c} value={c}>
-                  {c} курс
+                  {tr("admin.student_modal.kurs", { c })}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Статус">
+          <Field label={valueLabel("Статус")}>
             <select
               value={values.status}
               onChange={(e) =>
@@ -179,11 +181,11 @@ export function StudentModal({
               className={fieldClass}
             >
               {STUDENT_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s}>{valueLabel(s)}</option>
               ))}
             </select>
           </Field>
-          <Field label="Основа обучения">
+          <Field label={valueLabel("Основа обучения")}>
             <select
               value={values.funding ?? ""}
               onChange={(e) =>
@@ -191,9 +193,9 @@ export function StudentModal({
               }
               className={fieldClass}
             >
-              <option value="">Не указана</option>
+              <option value="">{tr("admin.student_modal.ne_ukazana")}</option>
               {FUNDINGS.map((f) => (
-                <option key={f}>{f}</option>
+                <option key={f}>{valueLabel(f)}</option>
               ))}
             </select>
           </Field>
@@ -207,9 +209,9 @@ export function StudentModal({
           >
             <Wallet className="size-4 shrink-0 text-blk-accent" />
             <span className="flex-1">
-              Оплата обучения
+              {tr("admin.student_modal.oplata_obucheniya")}
               <span className="block text-xs text-blk-muted">
-                План, график и чеки студента
+                {tr("admin.student_modal.plan_grafik_i_cheki_studenta")}
               </span>
             </span>
             <ChevronRight className="size-4 text-blk-muted" />
@@ -219,8 +221,7 @@ export function StudentModal({
           <ResendInvite kind="students" id={editId} email={values.email} />
         ) : (
           <p className="mx-6 mb-5 text-xs text-blk-muted">
-            После сохранения на email придёт приглашение: ссылка, чтобы задать
-            пароль и войти в кабинет.
+            {tr("admin.student_modal.posle_sohraneniya_na_email_pridet")}
           </p>
         )}
 

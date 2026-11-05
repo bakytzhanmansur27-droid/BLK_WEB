@@ -15,6 +15,7 @@ import {
   filePart,
   printHtml,
 } from "@/components/teacher/report-export";
+import { intlLocale, locale, tr } from "@/lib/i18n";
 
 /** Шапка документа: кто и откуда. */
 export type TranscriptOwner = {
@@ -28,7 +29,7 @@ export type TranscriptOwner = {
 
 /** «Транскрипт_ST-24002_Сейтказы_Данияр_2026-10-30» — имя PDF. */
 export function transcriptFileName(owner: TranscriptOwner, now = new Date()) {
-  return ["Транскрипт", owner.id, owner.name, almatyDate(now.toISOString())]
+  return [tr("student.transcript_pdf.title"), owner.id, owner.name, almatyDate(now.toISOString())]
     .map(filePart)
     .filter(Boolean)
     .join("_");
@@ -51,7 +52,7 @@ export function transcriptHtml(
   const inst = institution();
   const logo = logoUrl(inst.logoPath, SUPABASE_URL);
   const instName = inst.name.trim();
-  const generated = now.toLocaleString("ru-RU", {
+  const generated = now.toLocaleString(intlLocale(), {
     timeZone: "Asia/Almaty",
     day: "2-digit",
     month: "2-digit",
@@ -59,17 +60,17 @@ export function transcriptHtml(
     hour: "2-digit",
     minute: "2-digit",
   });
-  const date = now.toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty" });
+  const date = now.toLocaleDateString(intlLocale(), { timeZone: "Asia/Almaty" });
   const specialty = owner.specialty
     ? [owner.specialty.code, owner.specialty.name].filter(Boolean).join(" ")
-    : "не указана";
+    : tr("student.transcript_pdf.ne_ukazana");
   const info: [string, string][] = [
-    ["Студент", owner.name],
-    ["ID студента", owner.id],
-    ["Специальность", specialty],
-    ["Группа", `${owner.group} · ${owner.course} курс`],
-    ["Основа обучения", fundingText(owner.funding)],
-    ["Дата формирования", date],
+    [tr("student.transcript_pdf.student"), owner.name],
+    [tr("student.transcript_pdf.student_id"), owner.id],
+    [tr("student.transcript_pdf.specialty"), specialty],
+    [tr("student.transcript_pdf.group"), tr("student.transcript_pdf.group_course", { group: owner.group, course: owner.course })],
+    [tr("student.transcript_pdf.funding"), fundingText(owner.funding)],
+    [tr("student.transcript_pdf.generated_on"), date],
   ];
   const scale = gradeScale()
     .map((r) => `${r.letter} — ${r.points.toFixed(2)}`)
@@ -77,21 +78,21 @@ export function transcriptHtml(
 
   const termTable = (term: Transcript["terms"][number]) => `
 <section class="term">
-  <h2>${escapeHtml(term.label)} <span>· учебный год ${escapeHtml(term.yearLabel)}</span></h2>
+  <h2>${escapeHtml(term.label)} <span>· ${tr("student.transcript_pdf.academic_year")} ${escapeHtml(term.yearLabel)}</span></h2>
   <table>
     <colgroup><col class="n"><col><col class="num"><col class="num"><col class="num"><col class="num"></colgroup>
-    <thead><tr><th>№</th><th>Дисциплина</th><th class="r">Кредиты</th><th class="r">Итог</th><th class="r">Оценка</th><th class="r">Баллы GPA</th></tr></thead>
+    <thead><tr><th>№</th><th>${tr("student.transcript_pdf.discipline")}</th><th class="r">${tr("student.transcript_pdf.credits")}</th><th class="r">${tr("student.transcript_pdf.final")}</th><th class="r">${tr("student.transcript_pdf.grade")}</th><th class="r">${tr("student.transcript_pdf.gpa_points")}</th></tr></thead>
     <tbody>${term.rows
       .map(
         (r, i) =>
           `<tr><td>${i + 1}</td><td>${escapeHtml(r.subject)}</td><td class="r">${r.credits}</td><td class="r">${r.final ?? "—"}</td><td class="r">${escapeHtml(r.letter ?? "—")}</td><td class="r">${r.points === null ? "—" : r.points.toFixed(2)}</td></tr>`,
       )
       .join("")}</tbody>
-    <tfoot><tr><td></td><td>Итого за семестр</td><td class="r">${term.credits}</td><td colspan="2" class="r">GPA за семестр</td><td class="r">${gpaText(term.gpa)}</td></tr></tfoot>
+    <tfoot><tr><td></td><td>${tr("student.transcript_pdf.semester_total")}</td><td class="r">${term.credits}</td><td colspan="2" class="r">${tr("student.transcript_pdf.semester_gpa")}</td><td class="r">${gpaText(term.gpa)}</td></tr></tfoot>
   </table>
 </section>`;
 
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${escapeHtml(transcriptFileName(owner, now))}</title>
+  return `<!doctype html><html lang="${locale()}"><head><meta charset="utf-8"><title>${escapeHtml(transcriptFileName(owner, now))}</title>
 <style>
   @page { size: A4; margin: 16mm 16mm 18mm; }
   * { box-sizing: border-box; }
@@ -127,17 +128,17 @@ export function transcriptHtml(
   <div class="inst">${logo ? `<img src="${escapeHtml(logo)}" alt="">` : ""}${instName ? `<b>${escapeHtml(instName)}</b>` : ""}</div>
   <div class="brand">Blvck<i></i>App</div>
 </div>
-<h1>Транскрипт</h1>
-<div class="sub">Выписка итоговых оценок за все семестры</div>
+<h1>${tr("student.transcript_pdf.title")}</h1>
+<div class="sub">${tr("student.transcript_pdf.subtitle")}</div>
 <dl class="info">${info.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>
-${t.terms.length ? t.terms.map(termTable).join("") : `<div class="empty">Итоговых оценок пока нет.</div>`}
+${t.terms.length ? t.terms.map(termTable).join("") : `<div class="empty">${tr("student.transcript_pdf.empty")}</div>`}
 <dl class="total">
-  <div><dt>Всего кредитов</dt><dd>${t.credits}</dd></div>
-  <div><dt>Дисциплин с итогом</dt><dd>${t.completed}</dd></div>
-  <div><dt>Общий GPA</dt><dd>${gpaText(t.gpa)} <span style="font-size:11px;font-weight:400;color:#555">из ${maxGpa().toFixed(2)}</span></dd></div>
+  <div><dt>${tr("student.transcript_pdf.total_credits")}</dt><dd>${t.credits}</dd></div>
+  <div><dt>${tr("student.transcript_pdf.with_final")}</dt><dd>${t.completed}</dd></div>
+  <div><dt>${tr("student.transcript_pdf.overall_gpa")}</dt><dd>${gpaText(t.gpa)} <span style="font-size:11px;font-weight:400;color:#555">${tr("student.transcript_pdf.of_max", { max: maxGpa().toFixed(2) })}</span></dd></div>
 </dl>
-<p class="note">GPA — среднее баллов по буквенным оценкам итогов, взвешенное по кредитам; дисциплины без итога не учитываются. Шкала: ${escapeHtml(scale)}.<br>Выписка сформирована по данным электронных ведомостей. Официальный транскрипт с подписью и печатью выдаёт учебная часть.</p>
-<div class="foot"><span>${escapeHtml(instName || "Blvck.App")}</span><span>Сформировано: ${escapeHtml(generated)}</span></div>
+<p class="note">${tr("student.transcript_pdf.note1", { scale: escapeHtml(scale) })}<br>${tr("student.transcript_pdf.note2")}</p>
+<div class="foot"><span>${escapeHtml(instName || "Blvck.App")}</span><span>${tr("student.transcript_pdf.generated", { value: escapeHtml(generated) })}</span></div>
 </body></html>`;
 }
 

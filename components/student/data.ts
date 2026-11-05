@@ -32,6 +32,7 @@ import {
   type Term,
 } from "@/lib/data";
 import { useDatabase, useSessionIds } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 export { DOCUMENT_TYPES, type DocumentType } from "@/lib/data";
 
@@ -329,7 +330,7 @@ export function studentCourse(
         }));
       return {
         subjectId,
-        subject: subjectId ? subjectName(db, subjectId) : "Общие материалы",
+        subject: subjectId ? subjectName(db, subjectId) : tr("student.data.obschie_materialy"),
         modules: own,
         common: common
           .filter((m) => (m.subjectId ?? "") === subjectId)
@@ -423,7 +424,7 @@ export function activeTest(
 }
 
 /** Название теста, которого нет в снимке: студента перевели, RLS тестов — по текущей группе. */
-export const OTHER_GROUP_TEST = "Тест прежней группы";
+export const OTHER_GROUP_TEST = () => tr("student.data.test_prezhney_gruppy");
 
 /** Сданный тест в списке «Пройденные тесты». */
 export type PassedTest = {
@@ -485,7 +486,7 @@ function toPassedTest(
   const teacher = test && db.teachers.find((t) => t.id === test.teacherId);
   return {
     testId: r.testId,
-    title: test?.title ?? OTHER_GROUP_TEST,
+    title: test?.title ?? OTHER_GROUP_TEST(),
     kind: test?.kind ?? "Обычный",
     subjectId: test?.subjectId ?? null,
     subject: test ? subjectName(db, test.subjectId) : "",
@@ -534,7 +535,7 @@ export function studentTestResults(
 }
 
 /** Пометка у сданного теста, пока ключи закрыты (тест не завершён или статус неизвестен). */
-export const KEYS_PENDING = "ключи после завершения";
+export const KEYS_PENDING = () => tr("student.data.klyuchi_posle_zaversheniya");
 
 export function keysPending(test: PassedTest) {
   return test.finished !== true;
@@ -544,14 +545,14 @@ export function keysPending(test: PassedTest) {
 export const ALL_SUBJECTS = "";
 export const OTHER_GROUP_FILTER = "other-group";
 /** Заголовок группы и пункт фильтра для тестов прежней группы. */
-export const OTHER_GROUP_TESTS = "Тесты прежней группы";
+export const OTHER_GROUP_TESTS = () => tr("student.data.testy_prezhney_gruppy");
 
 export function passedTestGroupKey(group: PassedTestGroup) {
   return group.subjectId ?? OTHER_GROUP_FILTER;
 }
 
 export function passedTestGroupLabel(group: PassedTestGroup) {
-  return group.subjectId ? group.subject : OTHER_GROUP_TESTS;
+  return group.subjectId ? group.subject : OTHER_GROUP_TESTS();
 }
 
 /**

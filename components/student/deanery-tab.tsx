@@ -33,6 +33,8 @@ import {
   type DeanRequest,
   type DocumentType,
 } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const LANGUAGES = Object.values(REQUEST_LANGUAGES);
 
@@ -59,21 +61,21 @@ function RequestModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!draft.purpose.trim()) {
-      setError("Укажите, куда предоставляется документ");
+      setError(tr("student.deanery_tab.ukazhite_kuda_predostavlyaetsya_dokument"));
       return;
     }
     void submit(() => onSubmit({ ...draft, purpose: draft.purpose.trim() }));
   }
 
   return (
-    <Modal title="Заказать справку" onClose={onClose}>
+    <Modal title={tr("student.deanery_tab.zakazat_spravku")} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
           <div className="col-span-2 flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-[#c9c9cf]">Документ</span>
+            <span className="text-xs font-medium text-[#c9c9cf]">{tr("student.deanery_tab.dokument")}</span>
             <div
               role="radiogroup"
-              aria-label="Документ"
+              aria-label={tr("student.deanery_tab.dokument")}
               className="grid grid-cols-2 gap-2"
             >
               {DOCUMENT_TYPES.map((t) => {
@@ -96,14 +98,14 @@ function RequestModal({
                     ) : (
                       <FileText className="size-4 shrink-0" />
                     )}
-                    {t}
+                    {valueLabel(t)}
                   </button>
                 );
               })}
             </div>
           </div>
           <div className="col-span-2">
-            <Field label="Куда предоставляется" error={error}>
+            <Field label={tr("student.deanery_tab.kuda_predostavlyaetsya")} error={error}>
               <input
                 autoFocus
                 value={draft.purpose}
@@ -111,12 +113,12 @@ function RequestModal({
                   setDraft((d) => ({ ...d, purpose: e.target.value }));
                   setError(undefined);
                 }}
-                placeholder="Например: ЦОН, военкомат, работодатель"
+                placeholder={tr("student.deanery_tab.naprimer_con_voenkomat_rabotodatel")}
                 className={fieldClass}
               />
             </Field>
           </div>
-          <Field label="Язык">
+          <Field label={tr("common.language.title")}>
             <select
               value={draft.language}
               onChange={(e) =>
@@ -125,11 +127,11 @@ function RequestModal({
               className={fieldClass}
             >
               {LANGUAGES.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l}>{valueLabel(l)}</option>
               ))}
             </select>
           </Field>
-          <Field label="Формат">
+          <Field label={tr("student.deanery_tab.format")}>
             <select
               value={draft.format}
               onChange={(e) =>
@@ -140,13 +142,13 @@ function RequestModal({
               }
               className={fieldClass}
             >
-              <option>Электронный</option>
-              <option>Бумажный</option>
+              <option>{tr("common.value.1lvi0k8")}</option>
+              <option>{tr("common.value.10llx1k")}</option>
             </select>
           </Field>
         </div>
         <ModalActions
-          submitLabel="Отправить заявку"
+          submitLabel={tr("student.deanery_tab.otpravit_zayavku")}
           onCancel={onClose}
           pending={pending}
         />
@@ -171,11 +173,11 @@ export function DeaneryTab() {
     if (!prev) return;
     for (const r of requests) {
       if (r.status !== "Готово" || prev.get(r.id) !== "В обработке") continue;
-      toast.success("Документ готов", {
+      toast.success(tr("student.deanery_tab.dokument_gotov"), {
         description:
           r.format === "Электронный"
-            ? `${r.type} · ${r.id} — можно скачать`
-            : `${r.type} · ${r.id} — заберите в каб. 104`,
+            ? tr("student.deanery_tab.mozhno_skachat", { type: valueLabel(r.type), id: r.id })
+            : tr("student.deanery_tab.zaberite_v_kab_104", { type: valueLabel(r.type), id: r.id }),
       });
     }
   }, [requests]);
@@ -191,18 +193,18 @@ export function DeaneryTab() {
         language: language ?? "ru",
       }));
     } catch (e) {
-      toastDataError(e, "Заявка не отправлена");
+      toastDataError(e, tr("student.deanery_tab.zayavka_ne_otpravlena"));
       return;
     }
     setModalType(null);
-    toast.success("Заявка отправлена в деканат", {
-      description: `${draft.type} · ${id} · обычно готовится 1 рабочий день`,
+    toast.success(tr("student.deanery_tab.zayavka_otpravlena_v_dekanat"), {
+      description: tr("student.deanery_tab.obychno_gotovitsya_1_rabochiy_den", { type: valueLabel(draft.type), id }),
     });
   }
 
   function handleDownload(r: DeanRequest) {
-    toast("Скачивание недоступно в демо", {
-      description: `${r.type} · ${r.id}: PDF с ЭЦП появится после подключения сервера деканата`,
+    toast(tr("student.deanery_tab.skachivanie_nedostupno_v_demo"), {
+      description: tr("student.deanery_tab.pdf_s_ecp_poyavitsya_posle", { type: valueLabel(r.type), id: r.id }),
     });
   }
 
@@ -222,11 +224,11 @@ export function DeaneryTab() {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="font-medium">{t}</h3>
+              <h3 className="font-medium">{valueLabel(t)}</h3>
               <p className="mt-0.5 text-xs text-blk-muted">
-                {t === "Транскрипт"
-                  ? "Выписка оценок и GPA за все семестры"
-                  : "Подтверждает статус студента для ЦОН, военкомата, работы"}
+                {valueLabel(t === "Транскрипт"
+                  ? tr("student.deanery_tab.vypiska_ocenok_i_gpa_za")
+                  : tr("student.deanery_tab.podtverzhdaet_status_studenta_dlya_con"))}
               </p>
             </div>
             <button
@@ -235,7 +237,7 @@ export function DeaneryTab() {
               className={primaryButtonClass}
             >
               <FilePlus2 className="size-4" />
-              Заказать справку
+              {tr("student.deanery_tab.zakazat_spravku")}
             </button>
           </section>
         ))}
@@ -243,18 +245,18 @@ export function DeaneryTab() {
 
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
         <h2 className="border-b border-blk-border px-6 py-4 text-lg font-medium">
-          История запросов
+          {tr("student.deanery_tab.istoriya_zaprosov")}
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3 pr-4 pl-6 font-medium">№</th>
-                <th className="py-3 pr-4 font-medium">Документ</th>
-                <th className="py-3 pr-4 font-medium">Куда</th>
-                <th className="py-3 pr-4 font-medium">Язык · формат</th>
-                <th className="py-3 pr-4 font-medium">Дата</th>
-                <th className="py-3 pr-4 font-medium">Статус</th>
+                <th className="py-3 pr-4 font-medium">{tr("student.deanery_tab.dokument")}</th>
+                <th className="py-3 pr-4 font-medium">{tr("student.deanery_tab.kuda")}</th>
+                <th className="py-3 pr-4 font-medium">{tr("student.deanery_tab.yazyk_format")}</th>
+                <th className="py-3 pr-4 font-medium">{tr("common.value.vqvusz")}</th>
+                <th className="py-3 pr-4 font-medium">{tr("common.value.rjiojw")}</th>
                 <th className="py-3 pr-6 text-right font-medium" />
               </tr>
             </thead>
@@ -267,22 +269,21 @@ export function DeaneryTab() {
                   <td className="py-3 pr-4 pl-6 font-mono text-xs text-[#c9c9cf]">
                     {r.id}
                   </td>
-                  <td className="py-3 pr-4 font-medium">{r.type}</td>
+                  <td className="py-3 pr-4 font-medium">{valueLabel(r.type)}</td>
                   <td className="py-3 pr-4 text-[#c9c9cf]">{r.purpose}</td>
                   <td className="py-3 pr-4 text-[#c9c9cf]">
-                    {r.language} · {r.format}
+                    {r.language} · {valueLabel(r.format)}
                   </td>
                   <td className="py-3 pr-4 text-[#c9c9cf]">{r.date}</td>
                   <td className="py-3 pr-4">
                     {r.status === "Готово" ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
                         <CircleCheck className="size-3.5" />
-                        Готово
+                        {tr("common.value.1e0jmys")}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-0.5 text-xs font-medium text-amber-300">
-                        <LoaderCircle className="size-3.5 animate-spin" />В
-                        обработке
+                        <LoaderCircle className="size-3.5 animate-spin" />{tr("common.value.1b4bs2s")}
                       </span>
                     )}
                   </td>
@@ -298,7 +299,7 @@ export function DeaneryTab() {
                       </button>
                     )}
                     {r.status === "Готово" && r.format === "Бумажный" && (
-                      <span className="text-xs text-blk-muted">Каб. 104</span>
+                      <span className="text-xs text-blk-muted">{tr("student.deanery_tab.kab_104")}</span>
                     )}
                   </td>
                 </tr>

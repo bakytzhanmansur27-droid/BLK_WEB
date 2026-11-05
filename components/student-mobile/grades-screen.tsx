@@ -16,6 +16,8 @@ import {
 } from "@/components/student/subject-progress";
 import { sameTerm, semesterLabel, termKey, type Term } from "@/lib/data";
 import { useMyProfile } from "./my-profile";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * «Оценки»: GPA за семестр и статус успеваемости, по предметам — текущий
@@ -78,7 +80,7 @@ export function GradesScreen({
         <div
           data-no-swipe
           role="radiogroup"
-          aria-label="Семестр"
+          aria-label={valueLabel("Семестр")}
           className="-mx-4 flex gap-2 overflow-x-auto px-4"
         >
           {terms.map((t) => {
@@ -111,7 +113,7 @@ export function GradesScreen({
         </div>
         <div className="min-w-0 flex-1 text-sm">
           {gpa === null ? (
-            <span className="text-sm text-blk-muted">GPA {GPA_PENDING}</span>
+            <span className="text-sm text-blk-muted">GPA {valueLabel(GPA_PENDING())}</span>
           ) : standing ? (
             <span
               className={`flex items-center gap-1.5 font-medium ${
@@ -123,13 +125,13 @@ export function GradesScreen({
               ) : (
                 <Award className="size-4" />
               )}
-              {standing.label}
+              {valueLabel(standing.label)}
             </span>
           ) : (
-            <span className="text-[#c9c9cf]">Без статуса</span>
+            <span className="text-[#c9c9cf]">{tr("student.grades_screen.bez_statusa")}</span>
           )}
           <div className="mt-0.5 text-sm text-blk-muted">
-            {credits} кредитов · {results.length} предметов
+            {tr("student.grades_screen.kreditov_predmetov", { credits, count: results.length })}
           </div>
         </div>
         <button
@@ -138,7 +140,7 @@ export function GradesScreen({
           className="flex shrink-0 flex-col items-center gap-1 rounded-xl bg-[#0f0f12]/70 px-3 py-2 text-sm text-blk-accent"
         >
           <Calculator className="size-5" />
-          Калькулятор
+          {tr("student.grades_screen.kalkulyator")}
         </button>
       </section>
 
@@ -155,8 +157,7 @@ export function GradesScreen({
                   {g.subject}
                 </span>
                 <span className="block truncate text-sm text-blk-muted">
-                  РК1 {g.rk1 ?? "—"} · РК2 {g.rk2 ?? "—"} · экзамен{" "}
-                  {g.exam ?? "—"}
+                  {tr("common.blink_screen.rk1_rk2_ekzamen", { value: g.rk1 ?? "—", value2: g.rk2 ?? "—", value3: g.exam ?? "—" })}
                 </span>
               </span>
               <SubjectScore result={g} />
@@ -166,9 +167,9 @@ export function GradesScreen({
         ))}
         {results.length === 0 && (
           <li className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
-            {sameTerm(terms[0], shown)
-              ? "В расписании группы пока нет дисциплин"
-              : "За этот семестр оценок нет"}
+            {valueLabel(sameTerm(terms[0], shown)
+              ? tr("student.grades_screen.v_raspisanii_gruppy_poka_net")
+              : tr("student.grades_screen.za_etot_semestr_ocenok_net"))}
           </li>
         )}
       </ul>
@@ -179,7 +180,7 @@ export function GradesScreen({
         className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
       >
         <ListChecks className="size-4 text-blk-accent" />
-        <span className="flex-1">Все тесты</span>
+        <span className="flex-1">{tr("student.grades_screen.vse_testy")}</span>
         <ChevronRight className="size-4 text-blk-muted" />
       </button>
       <button
@@ -188,8 +189,8 @@ export function GradesScreen({
         className="flex w-full items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left text-sm active:bg-[#17171b]"
       >
         <ScrollText className="size-4 text-blk-accent" />
-        <span className="flex-1">Транскрипт</span>
-        <span className="text-blk-muted">все семестры · PDF</span>
+        <span className="flex-1">{tr("common.value.lh76fu")}</span>
+        <span className="text-blk-muted">{tr("student.grades_screen.vse_semestry_pdf")}</span>
         <ChevronRight className="size-4 text-blk-muted" />
       </button>
     </div>

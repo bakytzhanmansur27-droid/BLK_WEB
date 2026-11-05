@@ -53,6 +53,8 @@ import { Modal, secondaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import { BlinkHeader, BlinkMark } from "./blink-entry";
 import { closeBlink } from "./use-blink-open";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Экран Blink — общий для мобилок студента (/m/student#blink) и
@@ -188,7 +190,7 @@ function BlinkChat({
       reply = await answer(text, contextAt(new Date()), history, shown);
     } catch {
       reply = {
-        text: `Не получилось ответить — ${role === "student" ? "попробуй" : "попробуйте"} ещё раз.`,
+        text: tr("common.blink_screen.ne_poluchilos_otvetit_esche_raz", { value: valueLabel(role === "student" ? tr("common.blink_screen.poprobuy") : tr("common.blink_screen.poprobuyte")) }),
         suggestions: chips,
       };
     }
@@ -216,7 +218,7 @@ function BlinkChat({
         <button
           type="button"
           onClick={() => setHistoryOpen(true)}
-          aria-label="История вопросов"
+          aria-label={tr("common.blink_screen.istoriya_voprosov")}
           className="relative rounded-xl p-2 text-blk-muted active:bg-[#17171b]"
         >
           <History className="size-5" />
@@ -271,7 +273,7 @@ function BlinkChat({
           ) : m.role === "pending" ? (
             <div
               key={m.id}
-              aria-label="Blink печатает"
+              aria-label={tr("common.blink_screen.blink_pechataet")}
               className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
             >
               {[0, 150, 300].map((delay) => (
@@ -306,8 +308,8 @@ function BlinkChat({
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Написать Blink…"
-            aria-label="Вопрос для Blink"
+            placeholder={tr("common.blink_screen.napisat_blink")}
+            aria-label={tr("common.blink_screen.vopros_dlya_blink")}
             enterKeyHint="send"
             className="h-11 min-w-0 flex-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 text-sm text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60"
           />
@@ -315,7 +317,7 @@ function BlinkChat({
             <button
               type="button"
               onClick={() => setVoiceOpen(true)}
-              aria-label="Голосовой ввод"
+              aria-label={tr("common.blink_screen.golosovoy_vvod")}
               className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-[#17171b] text-blk-muted active:text-blk-accent"
             >
               <Mic className="size-5" />
@@ -324,7 +326,7 @@ function BlinkChat({
           <button
             type="submit"
             disabled={!draft.trim() || busy}
-            aria-label="Отправить"
+            aria-label={tr("common.report_problem.otpravit")}
             className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blk-accent text-[#1a1014] transition-opacity active:scale-[0.97] disabled:opacity-40"
           >
             <SendHorizontal className="size-5" />
@@ -333,7 +335,7 @@ function BlinkChat({
       </div>
 
       {historyOpen && (
-        <Modal title="История" onClose={() => setHistoryOpen(false)}>
+        <Modal title={tr("common.blink_screen.istoriya")} onClose={() => setHistoryOpen(false)}>
           <div className="px-4 py-3">
             {questions.length ? (
               <ul className="flex flex-col gap-1">
@@ -357,12 +359,11 @@ function BlinkChat({
               </ul>
             ) : (
               <p className="py-4 text-center text-sm text-blk-muted">
-                Здесь появятся вопросы.
+                {tr("common.blink_screen.zdes_poyavyatsya_voprosy")}
               </p>
             )}
             <p className="mt-2 px-2 text-sm text-blk-muted">
-              Чат хранится только на этом устройстве — последние 50 сообщений за
-              7 дней — и удаляется при выходе из аккаунта.
+              {tr("common.blink_screen.chat_hranitsya_tolko_na_etom")}
             </p>
             {messages.length > 0 && (
               <button
@@ -372,7 +373,7 @@ function BlinkChat({
                 className={`${secondaryButtonClass} mt-3 w-full justify-center text-[#ff8fae]`}
               >
                 <Trash2 className="size-4" />
-                Очистить чат
+                {tr("common.blink_screen.ochistit_chat")}
               </button>
             )}
           </div>
@@ -381,7 +382,7 @@ function BlinkChat({
 
       {VOICE_MODE && voiceOpen && (
         <Modal
-          title="Голосовой режим"
+          title={tr("common.blink_screen.golosovoy_rezhim")}
           size="full"
           onClose={() => setVoiceOpen(false)}
         >
@@ -394,9 +395,9 @@ function BlinkChat({
               </span>
             </div>
             <div>
-              <p className="text-2xl font-semibold">Слушаю…</p>
+              <p className="text-2xl font-semibold">{tr("common.blink_screen.slushayu")}</p>
               <p className="mt-2 text-sm text-blk-muted">
-                Голосовой режим скоро
+                {tr("common.blink_screen.golosovoy_rezhim_skoro")}
               </p>
             </div>
             <button
@@ -404,7 +405,7 @@ function BlinkChat({
               onClick={() => setVoiceOpen(false)}
               className="rounded-xl border border-blk-border px-5 py-2.5 text-sm text-blk-text active:bg-[#17171b]"
             >
-              Написать текстом
+              {tr("common.blink_screen.napisat_tekstom")}
             </button>
           </div>
         </Modal>
@@ -480,7 +481,7 @@ function BlinkReply({
           {answer.source === "ai" && (
             <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
               <Sparkles className="size-3.5" aria-hidden />
-              ИИ
+              {tr("common.blink_screen.ii")}
             </span>
           )}
           <p className="text-sm leading-relaxed whitespace-pre-line">
@@ -558,7 +559,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             </div>
             {l.live && (
               <span className="shrink-0 rounded-full bg-blk-accent/15 px-2 py-0.5 text-sm font-medium text-blk-accent">
-                Сейчас
+                {tr("common.blink_screen.seychas")}
               </span>
             )}
           </div>
@@ -577,8 +578,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate">{r.subject}</span>
               <span className="block truncate text-sm text-blk-muted">
-                РК1 {r.rk1 ?? "—"} · РК2 {r.rk2 ?? "—"} · экзамен{" "}
-                {r.exam ?? "—"}
+                {tr("common.blink_screen.rk1_rk2_ekzamen", { value: r.rk1 ?? "—", value2: r.rk2 ?? "—", value3: r.exam ?? "—" })}
               </span>
             </span>
             <SubjectScore result={r} />
@@ -611,7 +611,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             <span
               className={`shrink-0 text-sm ${d.overdue ? "text-[#ff8fae]" : "text-[#c9c9cf]"}`}
             >
-              {d.overdue ? "Просрочено" : d.left.replace("осталось ", "")}
+              {d.overdue ? tr("common.blink_screen.prosrocheno") : d.left.replace(tr("student.pending.ostalos", { value: "" }).trim(), "").trim()}
             </span>
           </li>
         ))}
@@ -634,7 +634,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               <Avatar seed={s.id} name={s.name} />
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
               <span className="shrink-0 text-sm text-[#ff8fae]">
-                Отсутствовал
+                {tr("common.blink_screen.otsutstvoval")}
               </span>
             </li>
           ))}
@@ -661,7 +661,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               className={`shrink-0 text-right text-sm ${s.late ? "text-amber-300" : "text-blk-muted"}`}
             >
               {s.submittedAt}
-              {s.late && <span className="block">после срока</span>}
+              {s.late && <span className="block">{tr("common.blink_screen.posle_sroka")}</span>}
             </span>
           </li>
         ))}
@@ -694,7 +694,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                   <div className="text-xl font-semibold tabular-nums">
                     {g.average ?? "—"}
                   </div>
-                  <div className="text-sm text-blk-muted">средний</div>
+                  <div className="text-sm text-blk-muted">{tr("common.blink_screen.sredniy")}</div>
                 </div>
               </div>
               {behind.length > 0 ? (
@@ -713,7 +713,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               ) : (
                 g.average !== null && (
                   <div className="mt-2 text-sm text-emerald-300">
-                    Отстающих нет
+                    {tr("common.blink_screen.otstayuschih_net")}
                   </div>
                 )
               )}
@@ -729,10 +729,10 @@ function ReplyCard({ card }: { card: BlinkCard }) {
         {card.items.map((m) => {
           const parts = [
             m.assignments &&
-              `${m.assignments} ${plural(m.assignments, ["задание", "задания", "заданий"])}`,
+              `${m.assignments} ${plural(m.assignments, [tr("common.blink_screen.zadanie"), tr("common.blink_screen.zadaniya"), tr("common.blink_screen.zadaniy")])}`,
             m.files &&
-              `${m.files} ${plural(m.files, ["файл", "файла", "файлов"])}`,
-            m.videos && `${m.videos} видео`,
+              `${m.files} ${plural(m.files, [tr("common.blink_screen.fayl"), tr("common.blink_screen.fayla"), tr("common.blink_screen.faylov")])}`,
+            m.videos && tr("common.blink_screen.video", { videos: m.videos }),
           ].filter(Boolean);
           return (
             <li
@@ -747,12 +747,12 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                   </span>
                   {m.checkpoint && (
                     <span className="shrink-0 rounded-full bg-blk-accent/15 px-1.5 text-sm text-blk-accent">
-                      {m.checkpoint}
+                      {valueLabel(m.checkpoint)}
                     </span>
                   )}
                   {m.hidden && (
                     <EyeOff
-                      aria-label="Скрыт от студентов"
+                      aria-label={tr("common.blink_screen.skryt_ot_studentov")}
                       className="size-3.5 shrink-0 text-blk-muted"
                     />
                   )}
@@ -760,7 +760,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                 <div className="truncate text-sm text-blk-muted">
                   {card.who === "teacher" ? `${m.group} · ` : ""}
                   {m.subject}
-                  {parts.length ? ` · ${parts.join(", ")}` : " · пусто"}
+                  {parts.length ? ` · ${parts.join(", ")}` : tr("common.blink_screen.pusto")}
                 </div>
               </div>
               {m.pending > 0 && (
@@ -768,8 +768,8 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                   className={`shrink-0 text-sm ${card.who === "teacher" ? "text-amber-300" : "text-blk-accent"}`}
                 >
                   {card.who === "teacher"
-                    ? `${m.pending} на проверке`
-                    : `не сдано ${m.pending}`}
+                    ? tr("common.blink_screen.na_proverke", { pending: m.pending })
+                    : tr("common.blink_screen.ne_sdano", { pending: m.pending })}
                 </span>
               )}
             </li>
@@ -782,13 +782,13 @@ function ReplyCard({ card }: { card: BlinkCard }) {
   const { lesson, minutes, lateAfter } = card;
   const status =
     minutes < 0
-      ? { label: `Начнётся через ${-minutes} мин`, tone: "text-emerald-300" }
+      ? { label: tr("common.blink_screen.nachnetsya_cherez_min", { value: -minutes }), tone: "text-emerald-300" }
       : minutes <= lateAfter
         ? {
-            label: `Без опоздания ещё ${Math.max(1, lateAfter - minutes)} мин`,
+            label: tr("common.blink_screen.bez_opozdaniya_esche_min", { max: Math.max(1, lateAfter - minutes) }),
             tone: "text-amber-300",
           }
-        : { label: "Отметка — «опоздал»", tone: "text-[#ff8fae]" };
+        : { label: tr("common.blink_screen.otmetka_opozdal"), tone: "text-[#ff8fae]" };
   return (
     <div className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#1c1c21] to-[#121215] p-4">
       <div className="flex items-center justify-between gap-2">
@@ -796,7 +796,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
           {minutes >= 0 && (
             <span className="size-1.5 animate-pulse rounded-full bg-blk-accent" />
           )}
-          {minutes >= 0 ? "Идёт сейчас" : "Скоро"}
+          {valueLabel(minutes >= 0 ? tr("common.blink_screen.idet_seychas") : tr("common.blink_screen.skoro"))}
         </span>
         <span className={`text-sm font-medium ${status.tone}`}>
           {status.label}
@@ -809,16 +809,16 @@ function ReplyCard({ card }: { card: BlinkCard }) {
         <div className="rounded-xl bg-[#0f0f12]/70 px-3 py-2.5">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <Clock className="size-3" />
-            {minutes >= 0 ? "Прошло" : "Начало"}
+            {valueLabel(minutes >= 0 ? tr("common.blink_screen.proshlo") : "Начало")}
           </div>
           <div className="mt-0.5 text-xl font-semibold tabular-nums">
-            {minutes >= 0 ? `${minutes} мин` : slots()[lesson.slot].start}
+            {minutes >= 0 ? tr("common.blink_screen.min", { minutes }) : slots()[lesson.slot].start}
           </div>
         </div>
         <div className="rounded-xl bg-[#0f0f12]/70 px-3 py-2.5">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <MapPin className="size-3" />
-            Кабинет
+            {tr("common.blink_screen.kabinet")}
           </div>
           <div className="mt-0.5 truncate text-xl font-semibold">
             {lesson.room}
