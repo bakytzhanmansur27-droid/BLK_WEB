@@ -30,6 +30,8 @@ import {
   type NotificationType,
   type Recipient,
 } from "./data";
+import { tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const TITLE_MAX = 80;
 const MESSAGE_MAX = 500;
@@ -75,7 +77,7 @@ const emptyForm: FormValues = {
 };
 
 function formatCount(n: number) {
-  return n.toLocaleString("ru-RU");
+  return n.toLocaleString(intlLocale());
 }
 
 /** Сколько получили в ленту (у кого есть аккаунт) и прочитали — announcement_stats(). */
@@ -83,7 +85,7 @@ function ReadStats({ stat }: { stat: AnnouncementStats[string] | undefined }) {
   if (!stat)
     return (
       <span className="text-xs text-blk-muted">
-        Получателей с аккаунтом нет
+        {tr("admin.notifications_view.poluchateley_s_akkauntom_net")}
       </span>
     );
   const all = stat.read === stat.recipients;
@@ -92,7 +94,7 @@ function ReadStats({ stat }: { stat: AnnouncementStats[string] | undefined }) {
       className={`flex items-center gap-1 text-xs tabular-nums ${all ? "text-emerald-300" : "text-[#c9c9cf]"}`}
     >
       <CheckCheck className="size-3.5" />
-      Прочитали {formatCount(stat.read)} из {formatCount(stat.recipients)}
+      {tr("admin.notifications_view.prochitali_iz", { formatCount: formatCount(stat.read), formatCount2: formatCount(stat.recipients) })}
     </span>
   );
 }
@@ -149,8 +151,8 @@ export function NotificationsView() {
     const title = form.title.trim();
     const message = form.message.trim();
     const next: Errors = {};
-    if (!title) next.title = "Введите заголовок";
-    if (!message) next.message = "Введите текст сообщения";
+    if (!title) next.title = tr("common.announcement_modal.vvedite_zagolovok");
+    if (!message) next.message = tr("admin.notifications_view.vvedite_tekst_soobscheniya");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -166,7 +168,7 @@ export function NotificationsView() {
     } catch (e) {
       setSending(false);
       if (e instanceof DataError)
-        toast.error("Оповещение не отправлено", { description: e.message });
+        toast.error(tr("admin.notifications_view.opoveschenie_ne_otpravleno"), { description: e.message });
       else throw e;
       return;
     }
@@ -177,7 +179,7 @@ export function NotificationsView() {
     setQuery("");
     setTypeFilter("all");
 
-    toast.success("Оповещение отправлено", {
+    toast.success(tr("admin.notifications_view.opoveschenie_otpravleno"), {
       description: `«${title}» · ${recipientLabel(payload.recipient)} (${formatCount(recipientCount(db, payload.recipient))})`,
     });
 
@@ -199,10 +201,10 @@ export function NotificationsView() {
     <main className="flex min-w-0 flex-1 flex-col px-8 py-7">
       <header>
         <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-          Центр оповещений
+          {tr("admin.notifications_view.centr_opovescheniy")}
         </h1>
         <p className="mt-1 text-sm text-blk-muted">
-          Управление рассылками и системными уведомлениями
+          {tr("admin.notifications_view.upravlenie_rassylkami_i_sistemnymi_uvedo")}
         </p>
       </header>
 
@@ -211,7 +213,7 @@ export function NotificationsView() {
         <section className="rounded-2xl border border-blk-border bg-blk-card xl:sticky xl:top-7">
           <div className="flex items-center gap-3 border-b border-blk-border px-6 py-4">
             <Megaphone className="size-5 text-blk-accent" />
-            <h2 className="text-lg font-medium">Новое оповещение</h2>
+            <h2 className="text-lg font-medium">{tr("admin.notifications_view.novoe_opoveschenie")}</h2>
           </div>
 
           <form onSubmit={handleSubmit} noValidate>
@@ -219,17 +221,17 @@ export function NotificationsView() {
               disabled={sending}
               className="flex flex-col gap-4 px-6 py-5"
             >
-              <Field label="Заголовок" error={errors.title}>
+              <Field label={tr("common.announcement_modal.zagolovok")} error={errors.title}>
                 <input
                   value={form.title}
                   maxLength={TITLE_MAX}
                   onChange={(e) => update("title", e.target.value)}
-                  placeholder="Например: Перенос занятия"
+                  placeholder={tr("admin.notifications_view.naprimer_perenos_zanyatiya")}
                   className={fieldClass}
                 />
               </Field>
 
-              <Field label="Получатели">
+              <Field label={tr("admin.notifications_view.poluchateli")}>
                 <select
                   value={form.recipient}
                   onChange={(e) => update("recipient", e.target.value)}
@@ -240,25 +242,25 @@ export function NotificationsView() {
                       {o.label}
                     </option>
                   ))}
-                  <optgroup label="Конкретная группа">
+                  <optgroup label={tr("admin.notifications_view.konkretnaya_gruppa")}>
                     {db.groups.map(({ id: g }) => (
                       <option key={g} value={`group:${g}`}>
-                        Группа {g}
+                        {tr("admin.notifications_view.gruppa", { g })}
                       </option>
                     ))}
                   </optgroup>
                 </select>
                 <span className="flex items-center gap-1.5 text-xs text-blk-muted">
                   <Users className="size-3.5" />
-                  Получат: {formatCount(recipientCount(db, form.recipient))}
+                  {tr("admin.notifications_view.poluchat", { formatCount: formatCount(recipientCount(db, form.recipient)) })}
                 </span>
               </Field>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#c9c9cf]">Тип</span>
+                <span className="text-xs font-medium text-[#c9c9cf]">{tr("common.announcement_modal.tip")}</span>
                 <div
                   role="radiogroup"
-                  aria-label="Тип оповещения"
+                  aria-label={tr("admin.notifications_view.tip_opovescheniya")}
                   className="grid grid-cols-3 gap-2"
                 >
                   {NOTIFICATION_TYPES.map((t) => {
@@ -278,20 +280,20 @@ export function NotificationsView() {
                         }`}
                       >
                         <Icon className="size-4" />
-                        {t}
+                        {valueLabel(t)}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <Field label="Текст сообщения" error={errors.message}>
+              <Field label={tr("admin.notifications_view.tekst_soobscheniya")} error={errors.message}>
                 <textarea
                   value={form.message}
                   maxLength={MESSAGE_MAX}
                   onChange={(e) => update("message", e.target.value)}
                   rows={5}
-                  placeholder="Кратко опишите, что произошло и что нужно сделать"
+                  placeholder={tr("admin.notifications_view.kratko_opishite_chto_proizoshlo_i")}
                   className={`${fieldClass} resize-none`}
                 />
                 <span className="self-end text-xs text-blk-muted tabular-nums">
@@ -309,12 +311,12 @@ export function NotificationsView() {
                 {sending ? (
                   <>
                     <LoaderCircle className="size-4 animate-spin" />
-                    Отправка...
+                    {tr("admin.notifications_view.otpravka")}
                   </>
                 ) : (
                   <>
                     <Send className="size-4" />
-                    Отправить оповещение
+                    {tr("admin.notifications_view.otpravit_opoveschenie")}
                   </>
                 )}
               </button>
@@ -327,7 +329,7 @@ export function NotificationsView() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
             <div className="flex items-center gap-3">
               <Inbox className="size-5 text-blk-accent" />
-              <h2 className="text-lg font-medium">История рассылок</h2>
+              <h2 className="text-lg font-medium">{tr("admin.notifications_view.istoriya_rassylok")}</h2>
               <span className="rounded-full bg-[#1f1f24] px-2 py-0.5 text-xs text-blk-muted tabular-nums">
                 {history.length}
               </span>
@@ -337,13 +339,13 @@ export function NotificationsView() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Поиск по истории..."
+                placeholder={tr("admin.notifications_view.poisk_po_istorii")}
                 className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
               />
               {query && (
                 <button
                   type="button"
-                  aria-label="Очистить поиск"
+                  aria-label={tr("admin.dashboard_main.ochistit_poisk")}
                   onClick={() => setQuery("")}
                   className="text-blk-muted hover:text-blk-text"
                 >
@@ -370,7 +372,7 @@ export function NotificationsView() {
                   }`}
                 >
                   {Icon && <Icon className="size-3.5" />}
-                  {t === "all" ? "Все" : t}
+                  {valueLabel(t === "all" ? tr("admin.notifications_view.vse") : t)}
                   <span className="text-blk-muted tabular-nums">
                     {byType(t).length}
                   </span>
@@ -403,7 +405,7 @@ export function NotificationsView() {
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge}`}
                         >
-                          {n.type}
+                          {valueLabel(n.type)}
                         </span>
                       </div>
                       <p className="mt-1 line-clamp-2 text-sm text-[#b5b5bd]">
@@ -432,9 +434,9 @@ export function NotificationsView() {
             <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
               <Inbox className="size-8 text-[#3a3a42]" />
               <p className="text-sm text-blk-muted">
-                {history.length === 0
-                  ? "Рассылок пока не было. Отправьте первое оповещение."
-                  : "Ничего не найдено. Попробуйте изменить запрос или фильтр."}
+                {valueLabel(history.length === 0
+                  ? tr("admin.notifications_view.rassylok_poka_ne_bylo_otpravte")
+                  : tr("admin.notifications_view.nichego_ne_naydeno_poprobuyte_izmenit"))}
               </p>
             </div>
           )}

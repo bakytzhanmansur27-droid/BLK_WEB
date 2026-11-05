@@ -32,6 +32,7 @@ import {
   type Subject,
 } from "./types";
 import { tr } from "@/lib/i18n";
+import { matchValue } from "@/lib/i18n/values";
 
 export const SCHEDULE_DEFAULT_CREDITS = 5;
 export const SCHEDULE_DEFAULT_CAPACITY = 30;
@@ -118,16 +119,29 @@ const nameKey = (v: string) => norm(v).toLowerCase();
 /** «Сарсенбаев Б.К.» = «Сарсенбаев Б. К.» */
 const compactKey = (v: string) => v.toLowerCase().replace(/[\s.]+/g, "");
 
+/** Русские дни принимаются на любом языке: файл мог выгрузить другой админ. */
+const RU_DAYS = [
+  "понедельник",
+  "вторник",
+  "среда",
+  "четверг",
+  "пятница",
+  "суббота",
+];
+const RU_SHORT_DAYS = ["пн", "вт", "ср", "чт", "пт", "сб"];
+
 /** «Пн», «пн.», «Понедельник», «понед», «1» → 0…5; null — не день. */
 export function parseDay(raw: string): number | null {
   const v = nameKey(raw).replace(/\.$/, "");
   if (!v) return null;
   if (/^[1-6]$/.test(v)) return Number(v) - 1;
   const i = DAYS.findIndex(
-    (d) =>
+    (d, n) =>
       d.short.toLowerCase() === v ||
       d.full.toLowerCase() === v ||
-      (v.length >= 3 && d.full.toLowerCase().startsWith(v)),
+      RU_SHORT_DAYS[n] === v ||
+      (v.length >= 3 &&
+        (d.full.toLowerCase().startsWith(v) || RU_DAYS[n].startsWith(v))),
   );
   return i < 0 ? null : i;
 }
@@ -149,7 +163,9 @@ export function parseLessonType(raw: string): LessonType | null {
   const v = nameKey(raw).replace(/\.$/, "");
   if (!v) return "Лекция";
   return (
-    LESSON_TYPES.find((t) => t.toLowerCase().startsWith(v.slice(0, 3))) ?? null
+    matchValue(raw, LESSON_TYPES) ??
+    LESSON_TYPES.find((t) => t.toLowerCase().startsWith(v.slice(0, 3))) ??
+    null
   );
 }
 

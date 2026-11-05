@@ -13,6 +13,7 @@ import {
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { clearGroupPayload, pairsLabel } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 /**
  * «Копировать расписание группы»: выбор группы, куда копировать. Дальше —
@@ -35,14 +36,12 @@ export function CopyScheduleModal({
   const count = db.lessons.filter((l) => l.group === from).length;
 
   return (
-    <Modal title={`Копировать расписание ${from}`} onClose={onClose}>
+    <Modal title={tr("admin.schedule_tools.kopirovat_raspisanie", { from })} onClose={onClose}>
       <div className="flex flex-col gap-4 px-6 pt-5">
         <p className="text-sm text-blk-muted">
-          В расписании {from} — {pairsLabel(count)}. Те же дни, пары,
-          дисциплины, преподаватели и аудитории появятся у выбранной группы;
-          перед записью будет предпросмотр с конфликтами.
+          {tr("admin.schedule_tools.v_raspisanii_te_zhe_dni", { from, pairsLabel: pairsLabel(count) })}
         </p>
-        <Field label="Куда копировать">
+        <Field label={tr("admin.schedule_tools.kuda_kopirovat")}>
           <select
             value={to}
             onChange={(e) => setTo(e.target.value)}
@@ -60,7 +59,7 @@ export function CopyScheduleModal({
           onClick={onClose}
           className={secondaryButtonClass}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -68,7 +67,7 @@ export function CopyScheduleModal({
           onClick={() => onPick(to)}
           className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
         >
-          Дальше
+          {tr("admin.schedule_tools.dalshe")}
         </button>
       </div>
     </Modal>
@@ -96,12 +95,12 @@ export function ClearScheduleModal({
     setSaving(true);
     try {
       const report = await api.importSchedule(clearGroupPayload(db, group));
-      toast.success(`Расписание ${group} очищено`, {
-        description: `Удалено ${pairsLabel(report.deleted)}`,
+      toast.success(tr("admin.schedule_tools.raspisanie_ochischeno", { group }), {
+        description: tr("admin.schedule_tools.udaleno", { pairsLabel: pairsLabel(report.deleted) }),
       });
       onClose();
     } catch (e) {
-      toastDataError(e, "Расписание не очищено");
+      toastDataError(e, tr("admin.schedule_tools.raspisanie_ne_ochischeno"));
     } finally {
       setSaving(false);
     }
@@ -109,22 +108,20 @@ export function ClearScheduleModal({
 
   return (
     <Modal
-      title={`Очистить расписание ${group}?`}
+      title={tr("admin.schedule_tools.ochistit_raspisanie", { group })}
       onClose={saving ? () => {} : onClose}
     >
       <div className="space-y-2 px-6 pt-5 text-sm">
         <p>
-          Будут удалены все пары группы {group}: {pairsLabel(lessons.length)}.
+          {tr("admin.schedule_tools.budut_udaleny_vse_pary_gruppy", { group, pairsLabel: pairsLabel(lessons.length) })}
         </p>
         {marked > 0 && (
           <p className="text-[#ff8fae]">
-            У {pairsLabel(marked)} есть отметки посещаемости — они удалятся
-            вместе с парами. Отменить это нельзя.
+            {tr("admin.schedule_tools.u_est_otmetki_poseschaemosti_oni", { pairsLabel: pairsLabel(marked) })}
           </p>
         )}
         <p className="text-blk-muted">
-          Совет: перед очисткой выгрузите расписание в Excel — его можно будет
-          загрузить обратно.
+          {tr("admin.schedule_tools.sovet_pered_ochistkoy_vygruzite_raspisan")}
         </p>
       </div>
       <div className="mt-5 flex justify-end gap-3 border-t border-blk-border px-6 py-4">
@@ -134,7 +131,7 @@ export function ClearScheduleModal({
           disabled={saving}
           className={`${secondaryButtonClass} disabled:opacity-50`}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -147,7 +144,7 @@ export function ClearScheduleModal({
           ) : (
             <Trash2 className="size-4" />
           )}
-          Очистить
+          {tr("admin.schedule_tools.ochistit")}
         </button>
       </div>
     </Modal>

@@ -28,3 +28,14 @@ export function valueLabel(value: string | null | undefined) {
   if (!value || locale() === DEFAULT_LOCALE) return value;
   return translation(valueKey(value)) ?? value;
 }
+
+/** Значение из ячейки файла: по-русски или на языке пользователя. */
+export function matchValue<T extends string>(
+  raw: string,
+  options: readonly T[],
+): T | undefined {
+  const v = raw.trim().toLowerCase();
+  return options.find(
+    (o) => o.toLowerCase() === v || valueLabel(o).toLowerCase() === v,
+  );
+}

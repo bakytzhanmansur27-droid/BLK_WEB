@@ -51,14 +51,15 @@ import { Pagination } from "@/components/ui/pagination";
 import { useNow } from "@/components/ui/use-now";
 import { analyticsWorkbook, riskReason } from "./analytics-export";
 import { BarList, ChartEmpty, ColumnChart, WeeklyLineChart } from "./charts";
-import { pluralForm } from "@/lib/i18n";
+import { pluralForm, tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 
 const card = "rounded-2xl border border-blk-border bg-blk-card";
 
 const shortDate = (iso: string) =>
-  parseIsoDate(iso).toLocaleDateString("ru-RU", {
+  parseIsoDate(iso).toLocaleDateString(intlLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -100,7 +101,7 @@ function ForecastBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-xs text-amber-300">
       <Info className="size-3" />
-      прогноз по текущим баллам
+      {tr("admin.analytics_view.prognoz_po_tekuschim_ballam")}
     </span>
   );
 }
@@ -124,7 +125,7 @@ function KpiTile({
     <div className={`${card} min-w-0 p-4`}>
       <p className="text-sm text-blk-muted">{label}</p>
       {value === null ? (
-        <p className="mt-2 text-lg text-blk-muted">нет данных</p>
+        <p className="mt-2 text-lg text-blk-muted">{tr("admin.analytics_export.net_dannyh")}</p>
       ) : (
         <p
           className={`mt-1 text-3xl font-semibold tracking-tight tabular-nums ${
@@ -142,47 +143,46 @@ function KpiTile({
 
 function Kpis({ kpis, mode }: { kpis: AnalyticsKpis; mode: AnalyticsMode }) {
   const forecast = mode === "current";
-  const word = forecast ? "текущих баллов" : "итогов";
+  const word = forecast ? tr("admin.analytics_view.tekuschih_ballov") : tr("admin.analytics_view.itogov");
   return (
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
       <KpiTile
-        label="Студентов"
+        label={tr("admin.analytics_export.studentov")}
         value={kpis.students}
-        hint="без отчисленных и архива"
+        hint={tr("admin.analytics_view.bez_otchislennyh_i_arhiva")}
       />
       <KpiTile
-        label={forecast ? "Текущий средний" : "Средний итог"}
+        label={forecast ? tr("admin.analytics_view.tekuschiy_sredniy") : tr("admin.analytics_view.sredniy_itog")}
         value={kpis.average}
-        hint={`по дисциплинам, из ${word}`}
+        hint={tr("admin.analytics_view.po_disciplinam_iz", { word: valueLabel(word) })}
       />
       <KpiTile
-        label="Успеваемость"
+        label={tr("admin.analytics_view.uspevaemost")}
         value={kpis.passRate}
         suffix="%"
-        hint={`все баллы ≥ ${passScore()}`}
+        hint={tr("admin.analytics_view.vse_bally", { passScore: passScore() })}
       />
       <KpiTile
-        label="Качество"
+        label={tr("admin.analytics_view.kachestvo")}
         value={kpis.quality}
         suffix="%"
-        hint={`все баллы ≥ ${qualityScore()}`}
+        hint={tr("admin.analytics_view.vse_bally_2", { qualityScore: qualityScore() })}
       />
       <KpiTile
-        label="Посещаемость"
+        label={tr("admin.analytics_view.poseschaemost")}
         value={kpis.attendance}
         suffix="%"
-        hint="от отмеченных пар"
+        hint={tr("admin.analytics_view.ot_otmechennyh_par")}
       />
       <KpiTile
-        label={forecast ? "В зоне риска" : "Должников"}
+        label={forecast ? tr("admin.analytics_export.v_zone_riska_2") : tr("admin.analytics_export.dolzhnikov_2")}
         value={kpis.debtors}
         tone="danger"
         hint={
           <>
-            балл &lt; {passScore()}
-            {attendanceMin() > 0 && ` или посещ. < ${attendanceMin()}%`}
+            {tr("admin.analytics_view.ball", { passScore: passScore(), value: attendanceMin() > 0 && tr("admin.analytics_view.ili_posesch", { attendanceMin: attendanceMin() }) })}
             {forecast && (
-              <span className="mt-1 block text-amber-300">прогноз</span>
+              <span className="mt-1 block text-amber-300">{tr("admin.analytics_view.prognoz")}</span>
             )}
           </>
         }
@@ -227,13 +227,13 @@ function RiskTable({
   const current = Math.min(page, totalPages);
   const start = (current - 1) * PAGE_SIZE;
   const pageRows = rows.slice(start, start + PAGE_SIZE);
-  const scoreLabel = mode === "final" ? "Итог" : "Текущий";
+  const scoreLabel = mode === "final" ? tr("admin.analytics_export.itog_2") : tr("admin.analytics_view.tekuschiy");
   const href = (id: string) => `/students#${encodeURIComponent(id)}`;
 
   if (!rows.length)
     return (
       <p className="px-5 py-10 text-center text-sm text-blk-muted">
-        Студентов в зоне риска нет — или по фильтру ещё нет баллов и отметок
+        {tr("admin.analytics_view.studentov_v_zone_riska_net")}
       </p>
     );
 
@@ -255,8 +255,8 @@ function RiskTable({
                   {r.subjectId && ` · ${subject(r.subjectId)}`}
                 </p>
                 <p className="mt-1 text-xs">
-                  {scoreLabel}: <Score value={r.score} />
-                  <span className="text-blk-muted"> · посещ. </span>
+                  {valueLabel(scoreLabel)}: <Score value={r.score} />
+                  <span className="text-blk-muted">{" "}{tr("admin.analytics_view.posesch")}{" "}</span>
                   <Percent value={r.attendance} low={r.lowAttendance} />
                 </p>
               </div>
@@ -271,12 +271,12 @@ function RiskTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-blk-border text-left text-xs text-blk-muted">
-              <th className="px-5 py-3 font-medium">Студент</th>
-              <th className="px-3 py-3 font-medium">Группа</th>
-              <th className="px-3 py-3 font-medium">Проблемная дисциплина</th>
-              <th className="px-3 py-3 text-right font-medium">{scoreLabel}</th>
-              <th className="px-3 py-3 text-right font-medium">Посещаемость</th>
-              <th className="px-5 py-3 font-medium">Причина</th>
+              <th className="px-5 py-3 font-medium">{tr("common.verify_view.student")}</th>
+              <th className="px-3 py-3 font-medium">{tr("common.value.17z28sn")}</th>
+              <th className="px-3 py-3 font-medium">{tr("admin.analytics_export.problemnaya_disciplina")}</th>
+              <th className="px-3 py-3 text-right font-medium">{valueLabel(scoreLabel)}</th>
+              <th className="px-3 py-3 text-right font-medium">{tr("admin.analytics_view.poseschaemost")}</th>
+              <th className="px-5 py-3 font-medium">{tr("admin.analytics_export.prichina")}</th>
             </tr>
           </thead>
           <tbody>
@@ -332,7 +332,7 @@ function RiskTable({
 
 function FillBar({ value }: { value: number | null }) {
   if (value === null)
-    return <span className="text-xs text-blk-muted">пар не было</span>;
+    return <span className="text-xs text-blk-muted">{tr("admin.analytics_view.par_ne_bylo")}</span>;
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-20 rounded-full bg-[#26262c]">
@@ -365,7 +365,7 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
   if (!rows.length)
     return (
       <p className="px-5 py-10 text-center text-sm text-blk-muted">
-        Нет данных: у преподавателей нет пар в выбранном фильтре
+        {tr("admin.analytics_view.net_dannyh_u_prepodavateley_net")}
       </p>
     );
   return (
@@ -379,14 +379,13 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
             </div>
             <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#c9c9cf]">
               <span>
-                отмечено {t.marked} из {t.expected} (QR {t.qr} · вручную{" "}
-                {t.manual})
+                {tr("admin.analytics_view.otmecheno_iz_qr_vruchnuyu", { marked: t.marked, expected: t.expected, qr: t.qr, manual: t.manual })}
               </span>
-              <Stat icon={ClipboardCheck}>тестов {t.tests}</Stat>
+              <Stat icon={ClipboardCheck}>{tr("admin.analytics_view.testov", { tests: t.tests })}</Stat>
               <span>
-                проверено {t.reviewed}
+                {tr("admin.analytics_view.provereno", { reviewed: t.reviewed })}
                 {t.pending > 0 && (
-                  <span className="text-amber-300"> · ждут {t.pending}</span>
+                  <span className="text-amber-300">{" "}{tr("admin.analytics_view.zhdut", { pending: t.pending })}</span>
                 )}
               </span>
             </p>
@@ -397,13 +396,13 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-blk-border text-left text-xs text-blk-muted">
-              <th className="px-5 py-3 font-medium">Преподаватель</th>
-              <th className="px-3 py-3 text-right font-medium">Отмечено пар</th>
-              <th className="px-3 py-3 text-right font-medium">QR / вручную</th>
-              <th className="px-3 py-3 font-medium">Заполненность журнала</th>
-              <th className="px-3 py-3 text-right font-medium">Тесты</th>
+              <th className="px-5 py-3 font-medium">{tr("common.value.ls9ua4")}</th>
+              <th className="px-3 py-3 text-right font-medium">{tr("admin.analytics_export.otmecheno_par")}</th>
+              <th className="px-3 py-3 text-right font-medium">{tr("admin.analytics_view.qr_vruchnuyu")}</th>
+              <th className="px-3 py-3 font-medium">{tr("admin.analytics_view.zapolnennost_zhurnala")}</th>
+              <th className="px-3 py-3 text-right font-medium">{tr("admin.analytics_view.testy")}</th>
               <th className="px-5 py-3 text-right font-medium">
-                Проверено работ
+                {tr("admin.analytics_export.provereno_rabot")}
               </th>
             </tr>
           </thead>
@@ -416,7 +415,7 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
                 <td className="px-5 py-2.5">{t.name}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   {t.marked}
-                  <span className="text-blk-muted"> из {t.expected}</span>
+                  <span className="text-blk-muted">{" "}{tr("admin.analytics_view.iz", { expected: t.expected })}</span>
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-[#c9c9cf]">
                   {t.qr} / {t.manual}
@@ -431,8 +430,7 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
                   {t.reviewed}
                   {t.pending > 0 && (
                     <span className="text-xs text-amber-300">
-                      {" "}
-                      · ждут {t.pending}
+                      {" "}{tr("admin.analytics_view.zhdut", { pending: t.pending })}
                     </span>
                   )}
                 </td>
@@ -520,7 +518,7 @@ function Analytics({ now }: { now: Date }) {
   const specialty = filter.specialty ?? "all";
   const range = base.range;
   const rangeText = range.empty
-    ? "период ещё не начался"
+    ? tr("admin.analytics_view.period_esche_ne_nachalsya")
     : `${shortDate(range.from)} — ${shortDate(range.to)}`;
   const isDefault =
     filter.period === "semester" &&
@@ -554,16 +552,16 @@ function Analytics({ now }: { now: Date }) {
 
   const specialtyText =
     specialty === "all"
-      ? "все"
+      ? tr("admin.analytics_view.vse")
       : specialty === NO_SPECIALTY
-        ? "не указана"
+        ? tr("admin.analytics_view.ne_ukazana")
         : (db.specialties.find((s) => s.id === specialty)?.name ?? "—");
   const filterText = [
     `Семестр: ${filter.semester} (${shortDate(semesters[filter.semester - 1].start)} — ${shortDate(semesters[filter.semester - 1].end)})`,
     `Период: ${ANALYTICS_PERIOD_LABEL[filter.period]}, ${rangeText}`,
     `Специальность: ${specialtyText}`,
-    `Группа: ${filter.group === "all" ? "все" : filter.group}`,
-    `Дисциплина: ${filter.subjectId === "all" ? "все" : subjectName(db, filter.subjectId)}`,
+    `Группа: ${filter.group === "all" ? tr("admin.analytics_view.vse") : filter.group}`,
+    `Дисциплина: ${filter.subjectId === "all" ? tr("admin.analytics_view.vse") : subjectName(db, filter.subjectId)}`,
   ].join(" · ");
 
   async function exportExcel() {
@@ -581,7 +579,7 @@ function Analytics({ now }: { now: Date }) {
         teachers,
         risks,
       });
-      toast.success("Аналитика выгружена", { description: filename });
+      toast.success(tr("admin.analytics_view.analitika_vygruzhena"), { description: filename });
       await api
         .logExport(
           "analytics",
@@ -594,26 +592,26 @@ function Analytics({ now }: { now: Date }) {
   }
 
   const pass = passScore();
-  const scoreWord = forecast ? "текущих баллов" : "итогов";
+  const scoreWord = forecast ? tr("admin.analytics_view.tekuschih_ballov") : tr("admin.analytics_view.itogov");
   const countStudents = (n: number) =>
-    plural(n, ["студент", "студента", "студентов"]) + " с баллами";
+    plural(n, [tr("common.role_gate.student"), tr("common.role_gate.studenta"), tr("admin.import.studentov")]) + tr("admin.analytics_view.s_ballami");
   const countGrades = (n: number) =>
     forecast
-      ? plural(n, ["студент", "студента", "студентов"])
-      : plural(n, ["итог", "итога", "итогов"]);
+      ? plural(n, [tr("common.role_gate.student"), tr("common.role_gate.studenta"), tr("admin.import.studentov")])
+      : plural(n, [tr("admin.analytics_export.itog"), tr("admin.analytics_view.itoga"), tr("admin.analytics_view.itogov")]);
   const noScores = forecast
-    ? "Нет данных: за период нет баллов за занятия, задания и тесты"
-    : "Нет данных: итоговых оценок ещё нет — переключитесь на «Текущие»";
+    ? tr("admin.analytics_view.net_dannyh_za_period_net")
+    : tr("admin.analytics_view.net_dannyh_itogovyh_ocenok_esche");
 
   return (
     <main className="flex min-w-0 flex-1 flex-col px-4 py-6 sm:px-8 sm:py-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="flex items-center gap-3 text-[28px] leading-tight font-semibold tracking-tight sm:text-[34px]">
-            Аналитика
+            {tr("admin.sidebar.analitika")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Успеваемость, посещаемость и работа преподавателей · {rangeText}
+            {tr("admin.analytics_view.uspevaemost_poseschaemost_i_rabota_prepo", { rangeText })}
           </p>
         </div>
         <button
@@ -623,7 +621,7 @@ function Analytics({ now }: { now: Date }) {
           className="flex items-center gap-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2.5 text-sm text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text disabled:pointer-events-none disabled:opacity-50"
         >
           <FileSpreadsheet className="size-4 text-blk-accent" />
-          Скачать Excel
+          {tr("common.value.txtck0")}
         </button>
       </header>
 
@@ -634,19 +632,19 @@ function Analytics({ now }: { now: Date }) {
           onChange={(e) =>
             patch({ semester: Number(e.target.value) === 2 ? 2 : 1 })
           }
-          aria-label="Семестр"
+          aria-label={valueLabel("Семестр")}
           className={`${selectClass} max-sm:flex-1`}
         >
           {semesters.map((s, i) => (
             <option key={i} value={i + 1}>
-              {i + 1} семестр
+              {tr("admin.analytics_view.semestr", { value: i + 1 })}
             </option>
           ))}
         </select>
         <select
           value={filter.period}
           onChange={(e) => patch({ period: e.target.value as AnalyticsPeriod })}
-          aria-label="Период"
+          aria-label={tr("admin.analytics_view.period")}
           className={`${selectClass} max-sm:flex-1`}
         >
           {(Object.keys(ANALYTICS_PERIOD_LABEL) as AnalyticsPeriod[]).map(
@@ -661,27 +659,27 @@ function Analytics({ now }: { now: Date }) {
           <select
             value={specialty}
             onChange={(e) => patch({ specialty: e.target.value })}
-            aria-label="Специальность"
+            aria-label={valueLabel("Специальность")}
             className={`${selectClass} max-w-full max-sm:flex-1 sm:max-w-64`}
           >
-            <option value="all">Все специальности</option>
+            <option value="all">{tr("admin.analytics_view.vse_specialnosti")}</option>
             {db.specialties.map((s) => (
               <option key={s.id} value={s.id}>
                 {specialtyLabel(s)}
               </option>
             ))}
             {db.groups.some((g) => !g.specialtyId) && (
-              <option value={NO_SPECIALTY}>Без специальности</option>
+              <option value={NO_SPECIALTY}>{tr("admin.analytics_view.bez_specialnosti")}</option>
             )}
           </select>
         )}
         <select
           value={filter.group}
           onChange={(e) => patch({ group: e.target.value })}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} max-sm:flex-1`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {groupOptions.map((g) => (
             <option key={g.id} value={g.id}>
               {g.id}
@@ -691,10 +689,10 @@ function Analytics({ now }: { now: Date }) {
         <select
           value={filter.subjectId}
           onChange={(e) => patch({ subjectId: e.target.value })}
-          aria-label="Дисциплина"
+          aria-label={valueLabel("Дисциплина")}
           className={`${selectClass} max-w-full max-sm:flex-1 sm:max-w-64`}
         >
-          <option value="all">Все дисциплины</option>
+          <option value="all">{tr("admin.analytics_view.vse_discipliny")}</option>
           {subjectOptions.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -703,7 +701,7 @@ function Analytics({ now }: { now: Date }) {
         </select>
         <div
           role="radiogroup"
-          aria-label="Какие баллы"
+          aria-label={tr("admin.analytics_view.kakie_bally")}
           className="flex rounded-xl border border-blk-border bg-[#17171b] p-1 max-sm:w-full sm:ml-auto"
         >
           {(["final", "current"] as const).map((m) => (
@@ -730,7 +728,7 @@ function Analytics({ now }: { now: Date }) {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -738,9 +736,7 @@ function Analytics({ now }: { now: Date }) {
       {forecast && (
         <p className="mt-3 flex items-start gap-2 text-sm text-amber-300">
           <Info className="mt-0.5 size-4 shrink-0" />
-          Прогноз по текущим баллам: средние, успеваемость, качество и зона
-          риска считаются по баллам за занятия, задания и тесты за период, а не
-          по итогам ведомости.
+          {tr("admin.analytics_view.prognoz_po_tekuschim_ballam_srednie")}
         </p>
       )}
 
@@ -749,42 +745,40 @@ function Analytics({ now }: { now: Date }) {
       {/* Графики */}
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
         <Section
-          title="Посещаемость по неделям"
-          description={`Доля присутствий от отмеченных пар${
-            attendanceMin() > 0 ? ` · порог ${attendanceMin()}%` : ""
-          }`}
+          title={tr("admin.charts.poseschaemost_po_nedelyam")}
+          description={tr("admin.analytics_view.dolya_prisutstviy_ot_otmechennyh_par", { value: attendanceMin() > 0 ? tr("admin.analytics_view.porog", { attendanceMin: attendanceMin() }) : "" })}
         >
           {weeks.some((w) => w.percent !== null) ? (
             <WeeklyLineChart points={weeks} threshold={attendanceMin()} />
           ) : (
             <ChartEmpty>
-              {range.empty
-                ? "Нет данных: период ещё не начался"
-                : "Нет данных: за период нет отметок посещаемости"}
+              {valueLabel(range.empty
+                ? tr("admin.analytics_view.net_dannyh_period_esche_ne")
+                : tr("admin.analytics_view.net_dannyh_za_period_net_2"))}
             </ChartEmpty>
           )}
         </Section>
         <Section
-          title="Средний балл по группам"
-          description={`Из ${scoreWord} · проходной ${pass}`}
+          title={tr("admin.analytics_view.sredniy_ball_po_gruppam")}
+          description={tr("admin.analytics_view.iz_prohodnoy", { scoreWord: valueLabel(scoreWord), pass })}
         >
           {groups.some((g) => g.value !== null) ? (
             <ColumnChart
               data={groups}
               threshold={pass}
-              thresholdLabel={`проходной ${pass}`}
+              thresholdLabel={tr("admin.analytics_view.prohodnoy", { pass })}
               countLabel={countStudents}
             />
           ) : (
-            <ChartEmpty>{noScores}</ChartEmpty>
+            <ChartEmpty>{valueLabel(noScores)}</ChartEmpty>
           )}
         </Section>
       </div>
 
       <div className="mt-5">
         <Section
-          title="Средний балл по дисциплинам"
-          description={`По убыванию, из ${scoreWord} · пунктир — проходной ${pass}`}
+          title={tr("admin.analytics_view.sredniy_ball_po_disciplinam")}
+          description={tr("admin.analytics_view.po_ubyvaniyu_iz_punktir_prohodnoy", { scoreWord: valueLabel(scoreWord), pass })}
         >
           {subjects.some((s) => s.value !== null) ? (
             <BarList
@@ -793,7 +787,7 @@ function Analytics({ now }: { now: Date }) {
               countLabel={countGrades}
             />
           ) : (
-            <ChartEmpty>{noScores}</ChartEmpty>
+            <ChartEmpty>{valueLabel(noScores)}</ChartEmpty>
           )}
         </Section>
       </div>
@@ -804,7 +798,7 @@ function Analytics({ now }: { now: Date }) {
           <div className="min-w-0">
             <h2 className="flex flex-wrap items-center gap-2 text-base font-medium">
               <TriangleAlert className="size-4 text-[#ff8fae]" />
-              Группы риска
+              {tr("admin.analytics_export.gruppy_riska")}
               {risks.length > 0 && (
                 <span className="rounded-full bg-[#ff5c8a]/10 px-2 py-0.5 text-xs text-[#ff8fae] tabular-nums">
                   {risks.length}
@@ -813,10 +807,8 @@ function Analytics({ now }: { now: Date }) {
               {forecast && <ForecastBadge />}
             </h2>
             <p className="mt-0.5 text-sm text-blk-muted">
-              {forecast ? "Текущий балл" : "Итог"} ниже {pass}
-              {attendanceMin() > 0 &&
-                ` или посещаемость ниже ${attendanceMin()}% (от ${RISK_MIN_MARKED} отмеченных пар)`}
-              . Нажмите на студента — откроется карточка
+              {valueLabel(forecast ? tr("admin.analytics_export.tekuschiy_ball") : tr("admin.analytics_export.itog_2"))}{" "}{tr("admin.analytics_view.nizhe_nazhmite_na_studenta_otkroetsya", { pass, value: attendanceMin() > 0 &&
+                tr("admin.analytics_view.ili_poseschaemost_nizhe_ot_otmechennyh", { attendanceMin: attendanceMin(), RISK_MIN_MARKED }) })}
             </p>
           </div>
         </div>
@@ -833,11 +825,10 @@ function Analytics({ now }: { now: Date }) {
         <div className="border-b border-blk-border px-5 py-4">
           <h2 className="flex items-center gap-2 text-base font-medium">
             <ChartNoAxesCombined className="size-4 text-blk-accent" />
-            Активность преподавателей
+            {tr("admin.analytics_view.aktivnost_prepodavateley")}
           </h2>
           <p className="mt-0.5 text-sm text-blk-muted">
-            За период: пары по расписанию, которые уже прошли, и сколько из них
-            отмечено в журнале; тесты и проверенные работы
+            {tr("admin.analytics_view.za_period_pary_po_raspisaniyu")}
           </p>
         </div>
         <TeacherTable rows={teachers} />

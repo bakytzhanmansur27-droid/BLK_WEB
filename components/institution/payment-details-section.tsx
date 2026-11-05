@@ -7,11 +7,9 @@ import { toastDataError } from "@/components/ui/data-error-toast";
 import { fieldClass, primaryButtonClass } from "@/components/ui/modal";
 import { PAYMENT_DETAILS_MAX } from "@/lib/data";
 import { isSchemaPending, paymentsApi } from "@/lib/data/payments-api";
+import { tr } from "@/lib/i18n";
 
-const PLACEHOLDER = `Получатель: …, БИН …
-Банк: …, БИК …
-Счёт (IBAN) или Kaspi: …
-Назначение платежа: оплата обучения, ФИО студента, группа`;
+const PLACEHOLDER = () => tr("admin.payment_details_section.poluchatel_bin_bank_bik_schet");
 
 /**
  * «Учреждение» → «Оплата»: реквизиты для оплаты обучения (банк, счёт /
@@ -40,7 +38,7 @@ export function PaymentDetailsSection() {
           setMessage(
             isSchemaPending(e)
               ? (e as Error).message
-              : "Не удалось загрузить реквизиты — обновите страницу",
+              : tr("admin.payment_details_section.ne_udalos_zagruzit_rekvizity_obnovite"),
           ),
       );
     return () => {
@@ -56,11 +54,11 @@ export function PaymentDetailsSection() {
       setText(text.trim());
       toast.success(
         text.trim()
-          ? "Реквизиты сохранены — студенты видят их в «Оплате»"
-          : "Реквизиты убраны",
+          ? tr("admin.payment_details_section.rekvizity_sohraneny_studenty_vidyat_ih")
+          : tr("admin.payment_details_section.rekvizity_ubrany"),
       );
     } catch (e) {
-      toastDataError(e, "Реквизиты не сохранены");
+      toastDataError(e, tr("admin.payment_details_section.rekvizity_ne_sohraneny"));
     } finally {
       setPending(false);
     }
@@ -74,12 +72,10 @@ export function PaymentDetailsSection() {
     <section className="rounded-2xl border border-blk-border bg-blk-card p-6">
       <h2 className="flex items-center gap-2 text-lg font-medium">
         <Wallet className="size-5 text-blk-accent" />
-        Реквизиты для оплаты
+        {tr("admin.payment_details_section.rekvizity_dlya_oplaty")}
       </h2>
       <p className="mt-1 text-sm text-blk-muted">
-        Банк, счёт или Kaspi, получатель, назначение платежа. Студенты на
-        платной основе видят их в «Оплате» в блоке «Как оплатить» и могут
-        скопировать.
+        {tr("admin.payment_details_section.bank_schet_ili_kaspi_poluchatel")}
       </p>
 
       {message ? (
@@ -89,20 +85,20 @@ export function PaymentDetailsSection() {
       ) : saved === null ? (
         <p className="mt-5 flex items-center gap-2 text-sm text-blk-muted">
           <LoaderCircle className="size-4 animate-spin" />
-          Загружаем…
+          {tr("admin.payment_details_section.zagruzhaem")}
         </p>
       ) : (
         <>
           <label className="mt-5 flex flex-col gap-1.5">
             <span className="text-xs font-medium text-[#c9c9cf]">
-              Реквизиты для оплаты
+              {tr("admin.payment_details_section.rekvizity_dlya_oplaty")}
             </span>
             <textarea
               value={text}
               rows={6}
               maxLength={PAYMENT_DETAILS_MAX + 200}
               onChange={(e) => setText(e.target.value)}
-              placeholder={PLACEHOLDER}
+              placeholder={PLACEHOLDER()}
               className={`${fieldClass} resize-y leading-relaxed`}
             />
           </label>
@@ -123,13 +119,12 @@ export function PaymentDetailsSection() {
               ) : (
                 <Save className="size-4" />
               )}
-              Сохранить реквизиты
+              {tr("admin.payment_details_section.sohranit_rekvizity")}
             </button>
           </div>
           <p className="mt-4 flex items-start gap-2 text-xs text-blk-muted">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-            Только реквизиты учреждения — без данных студентов и номеров карт.
-            Каждое изменение пишется в журнал действий.
+            {tr("admin.payment_details_section.tolko_rekvizity_uchrezhdeniya_bez_dannyh")}
           </p>
         </>
       )}

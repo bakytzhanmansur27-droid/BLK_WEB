@@ -31,7 +31,7 @@ import {
   specialtyErrors,
 } from "./specialties";
 import { tr, lazyMap } from "@/lib/i18n";
-import { valueLabel } from "@/lib/i18n/values";
+import { valueLabel, matchValue } from "@/lib/i18n/values";
 
 /** Импорт людей (с приглашениями). */
 export type ImportKind = "students" | "teachers";
@@ -219,7 +219,8 @@ const ALIASES: Record<string, string> = {
 function canonicalColumn(header: string, kind: TableKind) {
   const key = header.trim().toLowerCase().replace(/\s+/g, " ");
   const known = (IMPORT_COLUMNS[kind] as readonly string[]).find(
-    (c) => c.toLowerCase() === key,
+    (c) =>
+      c.toLowerCase() === key || valueLabel(c).toLowerCase() === key,
   );
   return known ?? ALIASES[key] ?? null;
 }
@@ -287,6 +288,8 @@ export function normalizeIin(raw: string) {
  */
 export function parseFunding(raw: string): Funding | null | undefined {
   const v = raw.trim().toLowerCase().replace(/ё/g, "е");
+  const label = matchValue(raw, FUNDINGS);
+  if (label) return label;
   if (!v) return null;
   if (["грант", "бюджет", "госзаказ", "мемлекеттік грант"].includes(v))
     return "Грант";
@@ -318,7 +321,7 @@ export function parseStudyForm(raw: string): StudyForm | null | undefined {
     қашықтықтан: "Дистанционная",
   };
   return (
-    STUDY_FORMS.find((f) => f.toLowerCase() === v) ?? aliases[v] ?? undefined
+    matchValue(raw, STUDY_FORMS) ?? aliases[v] ?? undefined
   );
 }
 
@@ -619,7 +622,8 @@ function validateRows(
 
     const group = checkGroup(raw, errors);
 
-    const status = (statusRaw || "Активен") as StudentStatus;
+    const status = (matchValue(statusRaw, STUDENT_STATUSES) ??
+      (statusRaw || "Активен")) as StudentStatus;
     if (!STUDENT_STATUSES.includes(status))
       errors.push(
         tr("admin.import.status_dopustimo", { statusRaw, join: STUDENT_STATUSES.join(", ") }),
@@ -711,7 +715,8 @@ export function validateTeachers(
       else errors.push(tr("admin.import.discipliny_net_v_spravochnike", { title }));
     }
 
-    const status = (statusRaw || "Активен") as TeacherStatus;
+    const status = (matchValue(statusRaw, TEACHER_STATUSES) ??
+      (statusRaw || "Активен")) as TeacherStatus;
     if (!TEACHER_STATUSES.includes(status))
       errors.push(
         tr("admin.import.status_dopustimo", { statusRaw, join: TEACHER_STATUSES.join(", ") }),

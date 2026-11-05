@@ -25,23 +25,25 @@ import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { usePendingReceipts } from "@/components/payments/use-pending-receipts";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { ADMIN_HOME } from "@/lib/supabase/home";
+import { tr, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
-const navItems: { label: string; icon: LucideIcon; href?: string }[] = [
-  { label: "Обзор", icon: ChartNoAxesColumn, href: ADMIN_HOME },
-  { label: "Аналитика", icon: ChartNoAxesCombined, href: "/analytics" },
-  { label: "Студенты", icon: Users, href: "/students" },
-  { label: "Преподаватели", icon: GraduationCap, href: "/teachers" },
-  { label: "Специальности", icon: Library, href: "/specialties" },
-  { label: "Группы", icon: Layers, href: "/groups" },
-  { label: "Аудитории", icon: DoorOpen, href: "/rooms" },
-  { label: "Учебные планы", icon: BookOpenCheck, href: "/curriculum" },
-  { label: "Расписание", icon: CalendarDays, href: "/schedule" },
-  { label: "Оповещения", icon: Bell, href: "/notifications" },
-  { label: "Справки", icon: FileBadge, href: "/certificates" },
-  { label: "Оплата", icon: Wallet, href: "/payments" },
-  { label: "Учреждение", icon: Building2, href: "/institution" },
-  { label: "Настройки", icon: Settings, href: "/settings" },
-];
+const navItems: { label: string; icon: LucideIcon; href?: string }[] = lazyList(() => ([
+  { label: tr("admin.sidebar.obzor"), icon: ChartNoAxesColumn, href: ADMIN_HOME },
+  { label: tr("admin.sidebar.analitika"), icon: ChartNoAxesCombined, href: "/analytics" },
+  { label: tr("admin.students_view.studenty"), icon: Users, href: "/students" },
+  { label: tr("admin.teachers_view.prepodavateli"), icon: GraduationCap, href: "/teachers" },
+  { label: tr("admin.templates.specialnosti"), icon: Library, href: "/specialties" },
+  { label: tr("admin.templates.gruppy"), icon: Layers, href: "/groups" },
+  { label: tr("admin.sidebar.auditorii"), icon: DoorOpen, href: "/rooms" },
+  { label: tr("admin.sidebar.uchebnye_plany"), icon: BookOpenCheck, href: "/curriculum" },
+  { label: tr("admin.templates.raspisanie"), icon: CalendarDays, href: "/schedule" },
+  { label: tr("admin.sidebar.opovescheniya"), icon: Bell, href: "/notifications" },
+  { label: valueLabel("Справки"), icon: FileBadge, href: "/certificates" },
+  { label: valueLabel("Оплата"), icon: Wallet, href: "/payments" },
+  { label: tr("common.verify_view.uchrezhdenie"), icon: Building2, href: "/institution" },
+  { label: tr("admin.sidebar.nastroyki"), icon: Settings, href: "/settings" },
+]));
 
 const itemBase =
   "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] transition-colors max-md:justify-center max-md:px-0";
@@ -80,7 +82,7 @@ export function Sidebar() {
               <span className="max-md:sr-only">{label}</span>
               {href === "/payments" && receipts > 0 && (
                 <span
-                  title={`Чеков на проверке: ${receipts}`}
+                  title={tr("admin.sidebar.chekov_na_proverke", { receipts })}
                   className="ml-auto rounded-full bg-blk-accent/15 px-1.5 text-[11px] font-medium text-blk-accent tabular-nums max-md:absolute max-md:top-1 max-md:right-1 max-md:ml-0 max-md:size-2 max-md:p-0 max-md:text-[0px] max-md:bg-blk-accent"
                 >
                   {receipts}
@@ -94,7 +96,7 @@ export function Sidebar() {
               <button
                 key={label}
                 type="button"
-                title="Скоро"
+                title={tr("common.blink_screen.skoro")}
                 className={`${itemBase} ${itemIdle}`}
               >
                 {content}
@@ -124,11 +126,11 @@ export function Sidebar() {
         type="button"
         onClick={signOut}
         disabled={pending}
-        title="Выйти"
+        title={tr("common.maintenance_screen.vyyti")}
         className={`mt-auto ${itemBase} ${itemIdle} disabled:cursor-wait disabled:opacity-80`}
       >
         <LogOut className="size-[18px] text-blk-accent" strokeWidth={2} />
-        <span className="max-md:sr-only">Выйти</span>
+        <span className="max-md:sr-only">{tr("common.maintenance_screen.vyyti")}</span>
       </button>
     </aside>
   );

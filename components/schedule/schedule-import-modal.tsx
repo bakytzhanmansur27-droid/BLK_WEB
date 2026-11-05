@@ -29,6 +29,8 @@ import {
   type ScheduleRow,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Filter = "all" | "problems";
 
@@ -59,18 +61,18 @@ function Check({
 
 /** Статус строки предпросмотра: текст и цвет. */
 function rowStatus(r: ScheduleRow) {
-  if (r.errors.length) return { text: "Ошибка", tone: "text-[#ff8fae]" };
+  if (r.errors.length) return { text: tr("admin.curriculum_import_modal.oshibka"), tone: "text-[#ff8fae]" };
   if (r.conflicts.length && !r.ready)
-    return { text: "Конфликт", tone: "text-[#ff8fae]" };
+    return { text: tr("admin.schedule_import_modal.konflikt"), tone: "text-[#ff8fae]" };
   const action = r.lesson!.action;
   const base =
     action === "same"
-      ? { text: "Без изменений", tone: "text-blk-muted" }
+      ? { text: tr("admin.curriculum_import_modal.bez_izmeneniy"), tone: "text-blk-muted" }
       : action === "update"
-        ? { text: "Изменится", tone: "text-amber-300" }
-        : { text: "Новая", tone: "text-emerald-300" };
+        ? { text: tr("admin.schedule_import_modal.izmenitsya"), tone: "text-amber-300" }
+        : { text: tr("admin.schedule_import_modal.novaya"), tone: "text-emerald-300" };
   return r.conflicts.length
-    ? { text: `${base.text} · конфликт`, tone: "text-amber-300" }
+    ? { text: tr("admin.schedule_import_modal.konflikt_2", { text: base.text }), tone: "text-amber-300" }
     : base;
 }
 
@@ -134,20 +136,20 @@ export function ScheduleImportModal({
     try {
       const report = await api.importSchedule(schedulePayload(plan, source));
       const parts = [
-        report.inserted && `добавлено ${pairsLabel(report.inserted)}`,
-        report.updated && `изменено ${pairsLabel(report.updated)}`,
-        report.deleted && `удалено ${pairsLabel(report.deleted)}`,
-        report.subjects && `новых дисциплин: ${report.subjects}`,
-        report.rooms && `новых аудиторий: ${report.rooms}`,
-        skipped && `пропущено строк: ${skipped}`,
+        report.inserted && tr("admin.schedule_import_modal.dobavleno", { pairsLabel: pairsLabel(report.inserted) }),
+        report.updated && tr("admin.schedule_import_modal.izmeneno", { pairsLabel: pairsLabel(report.updated) }),
+        report.deleted && tr("admin.schedule_import_modal.udaleno", { pairsLabel: pairsLabel(report.deleted) }),
+        report.subjects && tr("admin.schedule_import_modal.novyh_disciplin", { subjects: report.subjects }),
+        report.rooms && tr("admin.schedule_import_modal.novyh_auditoriy", { rooms: report.rooms }),
+        skipped && tr("admin.schedule_import_modal.propuscheno_strok", { skipped }),
       ].filter(Boolean);
       toast.success(
-        source === "copy" ? "Расписание скопировано" : "Расписание загружено",
-        { description: parts.join(", ") || "Без изменений" },
+        source === "copy" ? tr("admin.schedule_import_modal.raspisanie_skopirovano") : tr("admin.schedule_import_modal.raspisanie_zagruzheno"),
+        { description: parts.join(", ") || tr("admin.curriculum_import_modal.bez_izmeneniy") },
       );
       onClose();
     } catch (e) {
-      toastDataError(e, "Расписание не записано");
+      toastDataError(e, tr("admin.schedule_import_modal.raspisanie_ne_zapisano"));
     } finally {
       setSaving(false);
     }
@@ -164,11 +166,11 @@ export function ScheduleImportModal({
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
           <span className="truncate">{fileName}</span>
-          <span className="text-blk-muted">· строк: {plan.rows.length}</span>
+          <span className="text-blk-muted">{tr("admin.import_modal.strok_2", { count: plan.rows.length })}</span>
         </div>
         <div
           role="radiogroup"
-          aria-label="Режим"
+          aria-label={tr("admin.schedule_import_modal.rezhim")}
           className="flex rounded-xl border border-blk-border bg-[#17171b] p-1 text-xs"
         >
           {(
@@ -192,7 +194,7 @@ export function ScheduleImportModal({
                   : "text-blk-muted hover:text-blk-text"
               }`}
             >
-              {label}
+              {valueLabel(label)}
             </button>
           ))}
         </div>
@@ -201,34 +203,32 @@ export function ScheduleImportModal({
       <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
-          Новых: {plan.insert.length}
+          {tr("admin.schedule_import_modal.novyh", { count: plan.insert.length })}
         </span>
         {mode === "replace" && (
           <span className="text-amber-300">
-            Изменится: {plan.update.length}
+            {tr("admin.schedule_import_modal.izmenitsya_2", { count: plan.update.length })}
           </span>
         )}
-        <span className="text-blk-muted">Без изменений: {plan.same}</span>
+        <span className="text-blk-muted">{tr("admin.curriculum_import_modal.bez_izmeneniy_2", { same: plan.same })}</span>
         {mode === "replace" && (
           <span
             className={plan.remove.length ? "text-[#ff8fae]" : "text-blk-muted"}
           >
-            Удалится: {plan.remove.length}
+            {tr("admin.schedule_import_modal.udalitsya", { count: plan.remove.length })}
           </span>
         )}
         <span
           className={`flex items-center gap-1.5 ${skipped ? "text-[#ff8fae]" : "text-blk-muted"}`}
         >
           <CircleX className="size-4" />
-          Будут пропущены: {skipped}
+          {tr("admin.schedule_import_modal.budut_propuscheny", { skipped })}
         </span>
       </div>
 
       {mode === "replace" && plan.groups.length > 0 && (
         <p className="mx-6 mt-2 text-xs text-blk-muted">
-          Заменяется расписание групп: {plan.groups.join(", ")}. Пары этих
-          групп, которых нет в файле, удалятся; та же группа, день и пара —
-          изменятся на месте (отметки посещаемости сохранятся).
+          {tr("admin.schedule_import_modal.zamenyaetsya_raspisanie_grupp_pary_etih", { join: plan.groups.join(", ") })}
         </p>
       )}
 
@@ -239,10 +239,10 @@ export function ScheduleImportModal({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <span className="flex items-center gap-1.5 font-medium">
               <FolderPlus className="size-4 text-blk-accent" />
-              Будут созданы: {plan.newSubjects.length + plan.newRooms.length}
+              {tr("admin.schedule_import_modal.budut_sozdany", { value: plan.newSubjects.length + plan.newRooms.length })}
             </span>
             <Check checked={createNew} onChange={setCreateNew}>
-              Создать дисциплины и аудитории, которых нет в справочнике
+              {tr("admin.schedule_import_modal.sozdat_discipliny_i_auditorii_kotoryh")}
             </Check>
           </div>
           {createNew ? (
@@ -250,11 +250,11 @@ export function ScheduleImportModal({
               {plan.newSubjects.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-blk-muted">
-                    Дисциплины ({plan.newSubjects.length}):
+                    {tr("admin.schedule_import_modal.discipliny", { count: plan.newSubjects.length })}
                   </span>
                   <span>{plan.newSubjects.map((s) => s.name).join(", ")}</span>
                   <label className="flex items-center gap-1.5 text-blk-muted">
-                    · кредитов
+                    {tr("admin.schedule_import_modal.kreditov")}
                     <input
                       type="number"
                       min={1}
@@ -276,11 +276,11 @@ export function ScheduleImportModal({
               {plan.newRooms.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-blk-muted">
-                    Аудитории ({plan.newRooms.length}):
+                    {tr("admin.schedule_import_modal.auditorii", { count: plan.newRooms.length })}
                   </span>
                   <span>{plan.newRooms.map((r) => r.name).join(", ")}</span>
                   <label className="flex items-center gap-1.5 text-blk-muted">
-                    · мест
+                    {tr("admin.schedule_import_modal.mest")}
                     <input
                       type="number"
                       min={1}
@@ -300,12 +300,12 @@ export function ScheduleImportModal({
                 </div>
               )}
               <p className="text-blk-muted">
-                Корпус, тип и вместимость можно поправить потом в «Аудиториях».
+                {tr("admin.schedule_import_modal.korpus_tip_i_vmestimost_mozhno")}
               </p>
             </div>
           ) : (
             <p className="mt-2 text-xs text-blk-muted">
-              Строки с неизвестными дисциплинами и аудиториями будут пропущены.
+              {tr("admin.schedule_import_modal.stroki_s_neizvestnymi_disciplinami_i")}
             </p>
           )}
         </section>
@@ -316,20 +316,15 @@ export function ScheduleImportModal({
           {conflicted > 0 && (
             <Check checked={confirmConflicts} onChange={setConfirmConflicts}>
               <span className="text-amber-300">
-                Конфликтов в строках: {conflicted}
-              </span>{" "}
-              (преподаватель, аудитория или группа заняты в это время). Без
-              отметки такие строки пропускаются; с отметкой — сохраняются, как
-              «Всё равно сохранить» при ручном добавлении (например, поток).
+                {tr("admin.schedule_import_modal.konfliktov_v_strokah", { conflicted })}
+              </span>{" "}{tr("admin.schedule_import_modal.prepodavatel_auditoriya_ili_gruppa_zanya")}
             </Check>
           )}
           {plan.removeWithAttendance > 0 && (
             <Check checked={confirmDelete} onChange={setConfirmDelete}>
               <span className="text-[#ff8fae]">
-                У {pairsLabel(plan.removeWithAttendance)} из удаляемых есть
-                отметки посещаемости
-              </span>{" "}
-              — они удалятся вместе с парами. Подтверждаю удаление.
+                {tr("admin.schedule_import_modal.u_iz_udalyaemyh_est_otmetki", { pairsLabel: pairsLabel(plan.removeWithAttendance) })}
+              </span>{" "}{tr("admin.schedule_import_modal.oni_udalyatsya_vmeste_s_parami")}
             </Check>
           )}
         </section>
@@ -384,7 +379,7 @@ export function ScheduleImportModal({
               const status = rowStatus(r);
               const notes = [
                 ...r.errors,
-                ...r.conflicts.map((c) => `Конфликт: ${c.text}`),
+                ...r.conflicts.map((c) => tr("admin.schedule_import_modal.konflikt_3", { text: c.text })),
               ];
               const l = r.lesson?.input;
               const bad = !r.ready;
@@ -448,7 +443,7 @@ export function ScheduleImportModal({
             {visible.length === 0 && (
               <tr>
                 <td colSpan={9} className="py-10 text-center text-blk-muted">
-                  Ошибок и конфликтов нет
+                  {tr("admin.schedule_import_modal.oshibok_i_konfliktov_net")}
                 </td>
               </tr>
             )}
@@ -458,8 +453,7 @@ export function ScheduleImportModal({
 
       <p className="mx-6 mt-3 flex items-start gap-1.5 text-xs text-blk-muted">
         <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-        Всё записывается одной операцией: если база не примет хоть что-то,
-        расписание не изменится.
+        {tr("admin.schedule_import_modal.vse_zapisyvaetsya_odnoy_operaciey_esli")}
       </p>
 
       <div className="mt-4 flex justify-end gap-3 border-t border-blk-border px-6 py-4">
@@ -469,7 +463,7 @@ export function ScheduleImportModal({
           disabled={saving}
           className={`${secondaryButtonClass} disabled:opacity-50`}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -477,17 +471,17 @@ export function ScheduleImportModal({
           disabled={saving || changes === 0 || needsDeleteConfirm}
           title={
             needsDeleteConfirm
-              ? "Подтвердите удаление пар с отметками посещаемости"
+              ? tr("admin.schedule_import_modal.podtverdite_udalenie_par_s_otmetkami")
               : undefined
           }
           className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
         >
           {saving && <LoaderCircle className="size-4 animate-spin" />}
-          {saving
-            ? "Записываем…"
+          {valueLabel(saving
+            ? tr("admin.schedule_import_modal.zapisyvaem")
             : changes === 0
-              ? "Нечего менять"
-              : "Записать расписание"}
+              ? tr("admin.curriculum_import_modal.nechego_menyat")
+              : tr("admin.schedule_import_modal.zapisat_raspisanie"))}
         </button>
       </div>
     </Modal>

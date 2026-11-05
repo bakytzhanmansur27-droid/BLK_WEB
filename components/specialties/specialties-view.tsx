@@ -5,13 +5,14 @@ import { useState } from "react";
 import { useDatabase } from "@/lib/data/provider";
 import { DepartmentsPanel } from "./departments-panel";
 import { SpecialtiesPanel } from "./specialties-panel";
+import { tr, lazyList } from "@/lib/i18n";
 
 type Tab = "specialties" | "departments";
 
-const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: "specialties", label: "Специальности", icon: GraduationCap },
-  { id: "departments", label: "Кафедры", icon: Building },
-];
+const TABS: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { id: "specialties", label: tr("admin.templates.specialnosti"), icon: GraduationCap },
+  { id: "departments", label: tr("admin.specialties_view.kafedry"), icon: Building },
+]));
 
 /** Раздел «Специальности»: справочники специальностей и кафедр учреждения. */
 export function SpecialtiesView() {
@@ -23,16 +24,15 @@ export function SpecialtiesView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Специальности
+            {tr("admin.templates.specialnosti")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Специальностей: {db.specialties.length} · кафедр:{" "}
-            {db.departments.length}
+            {tr("admin.specialties_view.specialnostey_kafedr", { count: db.specialties.length, count2: db.departments.length })}
           </p>
         </div>
         <div
           role="tablist"
-          aria-label="Справочник"
+          aria-label={tr("admin.templates.spravochnik")}
           className="flex rounded-xl border border-blk-border bg-blk-card p-1"
         >
           {TABS.map(({ id, label, icon: Icon }) => (

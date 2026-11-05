@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { BarDatum, WeekPoint } from "@/lib/data";
+import { tr } from "@/lib/i18n";
 
 /**
  * Лёгкие графики без библиотек. Линия — SVG в процентных координатах
@@ -125,7 +126,7 @@ export function WeeklyLineChart({
       >
         <YAxis suffix="%" />
         {threshold > 0 && (
-          <Threshold value={threshold} label={`порог ${threshold}%`} />
+          <Threshold value={threshold} label={tr("admin.charts.porog", { threshold })} />
         )}
         <svg
           aria-hidden
@@ -173,7 +174,7 @@ export function WeeklyLineChart({
             <button
               key={p.week}
               type="button"
-              aria-label={`Неделя ${p.week}: ${p.percent === null ? "нет отметок" : `${p.percent}%`}`}
+              aria-label={tr("admin.charts.nedelya", { week: p.week, value: p.percent === null ? tr("admin.charts.net_otmetok") : `${p.percent}%` })}
               onMouseEnter={() => setActive(i)}
               onFocus={() => setActive(i)}
               onBlur={() => setActive(null)}
@@ -192,15 +193,15 @@ export function WeeklyLineChart({
         {shown && active !== null && (
           <Tooltip left={x(active)}>
             <span className="text-blk-muted">
-              Неделя {shown.week} · {weekRange(shown)}
+              {tr("admin.charts.nedelya_2", { week: shown.week, weekRange: weekRange(shown) })}
             </span>
             <br />
             {shown.percent === null ? (
-              <span className="text-blk-muted">нет отметок</span>
+              <span className="text-blk-muted">{tr("admin.charts.net_otmetok")}</span>
             ) : (
               <>
                 <b className="text-blk-text tabular-nums">{shown.percent}%</b>
-                <span className="text-blk-muted"> · отметок {shown.total}</span>
+                <span className="text-blk-muted">{" "}{tr("admin.charts.otmetok", { total: shown.total })}</span>
               </>
             )}
           </Tooltip>
@@ -220,15 +221,15 @@ export function WeeklyLineChart({
         )}
       </div>
       <figcaption className="mt-1 text-center text-[11px] text-blk-muted">
-        неделя семестра
+        {tr("admin.charts.nedelya_semestra")}
       </figcaption>
       <table className="sr-only">
-        <caption>Посещаемость по неделям</caption>
+        <caption>{tr("admin.charts.poseschaemost_po_nedelyam")}</caption>
         <tbody>
           {points.map((p) => (
             <tr key={p.week}>
-              <th>Неделя {p.week}</th>
-              <td>{p.percent === null ? "нет отметок" : `${p.percent}%`}</td>
+              <th>{tr("admin.charts.nedelya_3", { week: p.week })}</th>
+              <td>{p.percent === null ? tr("admin.charts.net_otmetok") : `${p.percent}%`}</td>
             </tr>
           ))}
         </tbody>
@@ -266,7 +267,7 @@ export function ColumnChart({
               <button
                 key={d.id}
                 type="button"
-                aria-label={`${d.label}: ${d.value ?? "нет данных"}`}
+                aria-label={`${d.label}: ${d.value ?? tr("admin.analytics_export.net_dannyh")}`}
                 onMouseEnter={() => setActive(d.id)}
                 onFocus={() => setActive(d.id)}
                 onBlur={() => setActive(null)}
@@ -291,7 +292,7 @@ export function ColumnChart({
                     <span className="text-blk-muted">{d.label}</span>
                     <br />
                     {d.value === null ? (
-                      <span className="text-blk-muted">нет данных</span>
+                      <span className="text-blk-muted">{tr("admin.analytics_export.net_dannyh")}</span>
                     ) : (
                       <>
                         <b className="text-blk-text tabular-nums">{d.value}</b>
@@ -328,7 +329,7 @@ export function ColumnChart({
           {data.map((d) => (
             <tr key={d.id}>
               <th>{d.label}</th>
-              <td>{d.value ?? "нет данных"}</td>
+              <td>{d.value ?? tr("admin.analytics_export.net_dannyh")}</td>
             </tr>
           ))}
         </tbody>
@@ -358,7 +359,7 @@ export function BarList({
             <span className="min-w-0 truncate text-[#e4e4e9]">{d.label}</span>
             <span className="shrink-0 tabular-nums">
               {d.value === null ? (
-                <span className="text-xs text-blk-muted">нет данных</span>
+                <span className="text-xs text-blk-muted">{tr("admin.analytics_export.net_dannyh")}</span>
               ) : (
                 <>
                   <b className="font-semibold">{d.value}</b>

@@ -26,6 +26,8 @@ import { primaryButtonClass, selectClass } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { RoomModal } from "./room-modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 
@@ -97,16 +99,16 @@ export function RoomsView() {
     try {
       removed = await api.deleteRoom(room.id);
     } catch (e) {
-      toastDataError(e, "Не удалось удалить аудиторию");
+      toastDataError(e, tr("admin.rooms_view.ne_udalos_udalit_auditoriyu"));
       return;
     }
-    toast.success(`Аудитория ${removed.name} удалена`, {
+    toast.success(tr("admin.rooms_view.auditoriya_udalena", { name: removed.name }), {
       action: {
-        label: "Отменить",
+        label: tr("admin.students_view.otmenit"),
         onClick: () =>
           api
             .restoreRoom(removed)
-            .catch((e) => toastDataError(e, "Не удалось восстановить")),
+            .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
       },
     });
   }
@@ -115,13 +117,13 @@ export function RoomsView() {
     try {
       if (modal?.mode === "edit") {
         await api.updateRoom(modal.room.id, values);
-        toast.success("Изменения сохранены", {
+        toast.success(tr("admin.students_view.izmeneniya_sohraneny"), {
           description: `${values.name} · ${values.building}`,
         });
       } else {
         const room = await api.createRoom(values);
-        toast.success("Аудитория добавлена", {
-          description: `${room.name} · ${room.building} · ${room.capacity} мест`,
+        toast.success(tr("admin.rooms_view.auditoriya_dobavlena"), {
+          description: tr("admin.rooms_view.mest", { name: room.name, building: room.building, capacity: room.capacity }),
         });
       }
     } catch (e) {
@@ -137,10 +139,10 @@ export function RoomsView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Аудитории
+            {tr("admin.sidebar.auditorii")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Всего аудиторий: {rooms.length} · мест: {seats}
+            {tr("admin.rooms_view.vsego_auditoriy_mest", { count: rooms.length, seats })}
           </p>
         </div>
         <button
@@ -149,7 +151,7 @@ export function RoomsView() {
           className={primaryButtonClass}
         >
           <Plus className="size-4" strokeWidth={2.5} />
-          Добавить аудиторию
+          {tr("admin.rooms_view.dobavit_auditoriyu")}
         </button>
       </header>
 
@@ -160,17 +162,17 @@ export function RoomsView() {
           <input
             value={query}
             onChange={(e) => resetPage(setQuery)(e.target.value)}
-            placeholder="Поиск по номеру или корпусу..."
+            placeholder={tr("admin.rooms_view.poisk_po_nomeru_ili_korpusu")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={building}
           onChange={(e) => resetPage(setBuilding)(e.target.value)}
-          aria-label="Корпус"
+          aria-label={tr("admin.room_modal.korpus")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все корпуса</option>
+          <option value="all">{tr("admin.rooms_view.vse_korpusa")}</option>
           {buildings.map((b) => (
             <option key={b}>{b}</option>
           ))}
@@ -180,12 +182,12 @@ export function RoomsView() {
           onChange={(e) =>
             resetPage(setType)(e.target.value as RoomType | "all")
           }
-          aria-label="Тип"
+          aria-label={tr("common.announcement_modal.tip")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все типы</option>
+          <option value="all">{tr("admin.rooms_view.vse_tipy")}</option>
           {ROOM_TYPES.map((t) => (
-            <option key={t}>{t}</option>
+            <option key={t}>{valueLabel(t)}</option>
           ))}
         </select>
         {hasFilters && (
@@ -200,7 +202,7 @@ export function RoomsView() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -211,12 +213,12 @@ export function RoomsView() {
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-5 font-medium">Аудитория</th>
-                <th className="py-3.5 pr-4 font-medium">Корпус</th>
-                <th className="py-3.5 pr-4 font-medium">Вместимость</th>
-                <th className="py-3.5 pr-4 font-medium">Тип</th>
-                <th className="py-3.5 pr-4 font-medium">Нагрузка</th>
-                <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
+                <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.value.19p6wt1")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.room_modal.korpus")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.rooms_view.vmestimost")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.announcement_modal.tip")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.teachers_view.nagruzka")}</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.students_view.deystviya")}</th>
               </tr>
             </thead>
             <tbody>
@@ -238,24 +240,24 @@ export function RoomsView() {
                     </td>
                     <td className="py-3 pr-4 text-[#e4e4e9]">{r.building}</td>
                     <td className="py-3 pr-4 text-[#e4e4e9] tabular-nums">
-                      {r.capacity} мест
+                      {tr("admin.rooms_view.mest_2", { capacity: r.capacity })}
                     </td>
                     <td className="py-3 pr-4">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${style}`}
                       >
                         <span className="size-1.5 rounded-full bg-current" />
-                        {r.type}
+                        {valueLabel(r.type)}
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-[#c9c9cf]">
-                      {load ? `${pairsLabel(load)} в неделю` : "Свободна"}
+                      {load ? tr("admin.rooms_view.v_nedelyu", { pairsLabel: pairsLabel(load) }) : tr("admin.rooms_view.svobodna")}
                     </td>
                     <td className="py-3 pr-5">
                       <div className="flex justify-end gap-1">
                         <button
                           type="button"
-                          aria-label={`Редактировать ${r.name}`}
+                          aria-label={tr("admin.students_view.redaktirovat", { name: r.name })}
                           onClick={() => setModal({ mode: "edit", room: r })}
                           className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
                         >
@@ -263,7 +265,7 @@ export function RoomsView() {
                         </button>
                         <button
                           type="button"
-                          aria-label={`Удалить ${r.name}`}
+                          aria-label={tr("admin.rooms_view.udalit", { name: r.name })}
                           onClick={() => removeRoom(r)}
                           className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
                         >
@@ -280,7 +282,7 @@ export function RoomsView() {
                     colSpan={6}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    Аудитории не найдены
+                    {tr("admin.rooms_view.auditorii_ne_naydeny")}
                   </td>
                 </tr>
               )}
@@ -303,10 +305,10 @@ export function RoomsView() {
           key={modal.mode === "edit" ? modal.room.id : "create"}
           title={
             modal.mode === "edit"
-              ? `Аудитория ${modal.room.name}`
-              : "Добавить аудиторию"
+              ? tr("admin.rooms_view.auditoriya", { name: modal.room.name })
+              : tr("admin.rooms_view.dobavit_auditoriyu")
           }
-          submitLabel={modal.mode === "edit" ? "Сохранить" : "Добавить"}
+          submitLabel={modal.mode === "edit" ? tr("common.avatar_cropper.sohranit") : tr("admin.students_view.dobavit")}
           initial={modal.mode === "edit" ? modal.room : undefined}
           editId={modal.mode === "edit" ? modal.room.id : undefined}
           onClose={closeModal}

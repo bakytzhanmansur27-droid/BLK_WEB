@@ -28,6 +28,8 @@ import {
   type SpecialtyImportReport,
 } from "@/lib/data";
 import type { Cell } from "@/lib/xlsx";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Колонки «как текст», чтобы Excel не съедал ведущие нули. */
 const TEXT_COLUMNS: Record<ImportKind, string[]> = {
@@ -46,7 +48,7 @@ export function lookupSheet(columns: [string, string[]][]) {
   const rows: Cell[][] = Array.from({ length: height }, (_, r) =>
     columns.map(([, values]) => values[r] ?? ""),
   );
-  return { name: "Справочник", header: columns.map(([h]) => h), rows };
+  return { name: tr("admin.templates.spravochnik"), header: columns.map(([h]) => h), rows };
 }
 
 /**
@@ -57,27 +59,27 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
   const header = [...IMPORT_COLUMNS[kind]];
   if (kind === "students") {
     downloadWorkbook("template-students", [
-      { name: "Студенты", header, rows: [], textColumns: textColumns(kind) },
+      { name: tr("admin.students_view.studenty"), header, rows: [], textColumns: textColumns(kind) },
       lookupSheet([
         ["Группа", db.groups.map((g) => `${g.id}`)],
-        ["Курс группы", db.groups.map((g) => String(g.course))],
+        [tr("admin.templates.kurs_gruppy"), db.groups.map((g) => String(g.course))],
         [
-          "Специальность группы",
+          tr("admin.templates.specialnost_gruppy"),
           db.groups.map((g) => groupSpecialty(db, g.id)?.name ?? ""),
         ],
         ["Статус", [...STUDENT_STATUSES]],
         ["Основа обучения", [...FUNDINGS]],
         [
-          "Подсказка",
+          tr("admin.templates.podskazka"),
           [
-            "Обязательно: ФИО, Email, Группа",
-            "Если группы нет — она будет создана",
-            "Курс новой группы — из колонки «Курс» (у всех её студентов один)",
-            "ID — оставьте пустым, выдаст система",
-            "ИИН — 12 цифр, необязательно",
-            "Основа обучения — Грант или Платное, необязательно",
-            "Курс существующей группы можно не заполнять",
-            "Статус по умолчанию — Активен",
+            tr("admin.templates.obyazatelno_fio_email_gruppa"),
+            tr("admin.templates.esli_gruppy_net_ona_budet"),
+            tr("admin.templates.kurs_novoy_gruppy_iz_kolonki"),
+            tr("admin.templates.id_ostavte_pustym_vydast_sistema"),
+            tr("admin.templates.iin_12_cifr_neobyazatelno"),
+            tr("admin.templates.osnova_obucheniya_grant_ili_platnoe"),
+            tr("admin.templates.kurs_suschestvuyuschey_gruppy_mozhno_ne"),
+            tr("admin.templates.status_po_umolchaniyu_aktiven"),
           ],
         ],
       ]),
@@ -85,7 +87,7 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
   } else {
     downloadWorkbook("template-teachers", [
       {
-        name: "Преподаватели",
+        name: tr("admin.teachers_view.prepodavateli"),
         header,
         rows: [],
         textColumns: textColumns(kind),
@@ -96,14 +98,14 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
         ["Дисциплины", db.subjects.map((s) => s.name)],
         ["Статус", [...TEACHER_STATUSES]],
         [
-          "Подсказка",
+          tr("admin.templates.podskazka"),
           [
-            "Обязательно: ФИО, Email, Должность",
-            "Кафедра — как в справочнике, можно пусто",
-            "ID — оставьте пустым, выдаст система",
-            "Дисциплины — через запятую, как в справочнике",
-            "Пар в неделю — не заполнять (считается по расписанию)",
-            "Статус по умолчанию — Активен",
+            tr("admin.templates.obyazatelno_fio_email_dolzhnost"),
+            tr("admin.templates.kafedra_kak_v_spravochnike_mozhno"),
+            tr("admin.templates.id_ostavte_pustym_vydast_sistema"),
+            tr("admin.templates.discipliny_cherez_zapyatuyu_kak_v"),
+            tr("admin.templates.par_v_nedelyu_ne_zapolnyat"),
+            tr("admin.templates.status_po_umolchaniyu_aktiven"),
           ],
         ],
       ]),
@@ -120,7 +122,7 @@ export function downloadGroupsTemplate(db: Database) {
   const working = db.teachers.filter((t) => !t.archivedAt);
   downloadWorkbook("template-groups", [
     {
-      name: "Группы",
+      name: tr("admin.templates.gruppy"),
       header: [...IMPORT_COLUMNS.groups],
       rows: [],
       // Код группы, специальности и куратора — как текст: «01», «2-23»,
@@ -129,20 +131,20 @@ export function downloadGroupsTemplate(db: Database) {
     },
     lookupSheet([
       ["Курс", COURSES.map(String)],
-      ["Код специальности", db.specialties.map((s) => s.code)],
+      [tr("admin.templates.kod_specialnosti"), db.specialties.map((s) => s.code)],
       ["Специальность", db.specialties.map((s) => s.name)],
-      ["ID преподавателя", working.map((t) => t.id)],
+      [tr("admin.templates.id_prepodavatelya"), working.map((t) => t.id)],
       ["Преподаватель", working.map((t) => t.name)],
-      ["Email преподавателя", working.map((t) => t.email)],
+      [tr("admin.templates.email_prepodavatelya"), working.map((t) => t.email)],
       [
-        "Подсказка",
+        tr("admin.templates.podskazka"),
         [
-          "Обязательно: Группа, Курс",
-          `Курс — от ${Math.min(...COURSES)} до ${Math.max(...COURSES)}`,
-          "Группа — любое название до 30 символов, не повторяется",
-          "Специальность — код или название из справочника, можно пусто",
-          "Куратор — ID или email преподавателя, можно пусто",
-          "Студентов добавьте импортом студентов",
+          tr("admin.templates.obyazatelno_gruppa_kurs"),
+          tr("admin.templates.kurs_ot_do", { min: Math.min(...COURSES), max: Math.max(...COURSES) }),
+          tr("admin.templates.gruppa_lyuboe_nazvanie_do_30"),
+          tr("admin.templates.specialnost_kod_ili_nazvanie_iz"),
+          tr("admin.templates.kurator_id_ili_email_prepodavatelya"),
+          tr("admin.templates.studentov_dobavte_importom_studentov"),
         ],
       ],
     ]),
@@ -156,7 +158,7 @@ export function downloadGroupsTemplate(db: Database) {
 export function downloadSpecialtiesTemplate(db: Database) {
   downloadWorkbook("template-specialties", [
     {
-      name: "Специальности",
+      name: tr("admin.templates.specialnosti"),
       header: [...IMPORT_COLUMNS.specialties],
       rows: [],
       // Код — как текст: «06130100» Excel не превратит в число без нуля
@@ -166,17 +168,17 @@ export function downloadSpecialtiesTemplate(db: Database) {
       ["Уровень", [...SPECIALTY_LEVELS]],
       [
         "Срок обучения",
-        ["4 года", "3 г. 10 мес.", "2 г. 10 мес.", "1 г. 10 мес."],
+        [tr("admin.templates.4_goda"), tr("admin.templates.3_g_10_mes"), tr("admin.templates.2_g_10_mes"), tr("admin.templates.1_g_10_mes")],
       ],
       ["Кафедра", db.departments.map((d) => d.name)],
       [
-        "Подсказка",
+        tr("admin.templates.podskazka"),
         [
-          "Обязательно: Специальность, Уровень, Срок обучения",
-          "Код — по классификатору (6B06102, 06130100), можно пусто",
-          "Срок — «4 года», «3 г. 10 мес.» или число лет",
-          "Кафедра — как в справочнике, можно пусто",
-          "Код и название не повторяются",
+          tr("admin.templates.obyazatelno_specialnost_uroven_srok_obuc"),
+          tr("admin.templates.kod_po_klassifikatoru_6b06102_06130100"),
+          tr("admin.templates.srok_4_goda_3_g"),
+          tr("admin.templates.kafedra_kak_v_spravochnike_mozhno"),
+          tr("admin.templates.kod_i_nazvanie_ne_povtoryayutsya"),
         ],
       ],
     ]),
@@ -192,7 +194,7 @@ export function downloadCurriculumTemplate(db: Database) {
   const working = db.teachers.filter((t) => !t.archivedAt);
   downloadWorkbook("template-curriculum", [
     {
-      name: "Учебный план",
+      name: tr("admin.templates.uchebnyy_plan"),
       header: [...IMPORT_COLUMNS.curriculum],
       rows: [],
       // Группа — как текст: «2-23» Excel не превратит в дату
@@ -200,24 +202,24 @@ export function downloadCurriculumTemplate(db: Database) {
     },
     lookupSheet([
       ["Группа", db.groups.map((g) => g.id)],
-      ["Курс группы", db.groups.map((g) => String(g.course))],
+      [tr("admin.templates.kurs_gruppy"), db.groups.map((g) => String(g.course))],
       ["Дисциплина", db.subjects.map((s) => s.name)],
       ["Форма контроля", [...CONTROL_FORMS]],
       ["Преподаватель", working.map((t) => t.name)],
-      ["Email преподавателя", working.map((t) => t.email)],
+      [tr("admin.templates.email_prepodavatelya"), working.map((t) => t.email)],
       [
-        "Подсказка",
+        tr("admin.templates.podskazka"),
         [
-          "Одна строка — дисциплина в плане группы на семестр",
-          "Обязательно: Группа, Семестр, Дисциплина, Кредиты",
-          `Семестр — номер семестра обучения от ${Math.min(...SEMESTERS)} до ${Math.max(...SEMESTERS)} (курс 1 — семестры 1 и 2)`,
-          `Кредиты — от ${CREDITS_MIN} до ${CREDITS_MAX}`,
-          `Часы — пусто: кредиты × ${HOURS_PER_CREDIT}`,
-          "Дисциплины, которой нет в справочнике, — будет создана",
-          "Дисциплина уже есть в плане группы на семестр — обновится",
-          "Форма контроля и преподаватель пусто — у существующей не меняются",
-          "Преподаватель — ФИО, email или ID (ведущий даёт доступ к журналу группы)",
-          "Группа должна существовать (Группы → Импорт из Excel)",
+          tr("admin.templates.odna_stroka_disciplina_v_plane"),
+          tr("admin.templates.obyazatelno_gruppa_semestr_disciplina_kr"),
+          tr("admin.templates.semestr_nomer_semestra_obucheniya_ot", { min: Math.min(...SEMESTERS), max: Math.max(...SEMESTERS) }),
+          tr("admin.templates.kredity_ot_do", { CREDITS_MIN, CREDITS_MAX }),
+          tr("admin.templates.chasy_pusto_kredity", { HOURS_PER_CREDIT }),
+          tr("admin.templates.discipliny_kotoroy_net_v_spravochnike"),
+          tr("admin.templates.disciplina_uzhe_est_v_plane"),
+          tr("admin.templates.forma_kontrolya_i_prepodavatel_pusto"),
+          tr("admin.templates.prepodavatel_fio_email_ili_id"),
+          tr("admin.templates.gruppa_dolzhna_suschestvovat_gruppy_impo"),
         ],
       ],
     ]),
@@ -228,8 +230,8 @@ export function downloadCurriculumTemplate(db: Database) {
 export function downloadCurriculumErrors(report: CurriculumImportReport) {
   downloadWorkbook("import-errors-curriculum", [
     {
-      name: "Пропущено",
-      header: ["Строка файла", "Дисциплина", "Причины"],
+      name: tr("admin.templates.propuscheno"),
+      header: [tr("admin.templates.stroka_fayla"), "Дисциплина", tr("admin.templates.prichiny")],
       rows: report.skipped.map((s) => [s.row, s.title, s.reasons.join("; ")]),
     },
   ]);
@@ -239,8 +241,8 @@ export function downloadCurriculumErrors(report: CurriculumImportReport) {
 export function downloadSpecialtyErrors(report: SpecialtyImportReport) {
   downloadWorkbook("import-errors-specialties", [
     {
-      name: "Пропущено",
-      header: ["Строка файла", "Специальность", "Причины"],
+      name: tr("admin.templates.propuscheno"),
+      header: [tr("admin.templates.stroka_fayla"), "Специальность", tr("admin.templates.prichiny")],
       rows: report.skipped.map((s) => [s.row, s.name, s.reasons.join("; ")]),
     },
   ]);
@@ -250,8 +252,8 @@ export function downloadSpecialtyErrors(report: SpecialtyImportReport) {
 export function downloadGroupErrors(report: GroupImportReport) {
   downloadWorkbook("import-errors-groups", [
     {
-      name: "Пропущено",
-      header: ["Строка файла", "Группа", "Причины"],
+      name: tr("admin.templates.propuscheno"),
+      header: [tr("admin.templates.stroka_fayla"), "Группа", tr("admin.templates.prichiny")],
       rows: report.skipped.map((s) => [s.row, s.id, s.reasons.join("; ")]),
     },
   ]);
@@ -262,8 +264,8 @@ export function downloadErrors(report: ImportReport) {
   const failedInvites = report.added.filter((a) => a.invite.status === "error");
   downloadWorkbook(`import-errors-${report.kind}`, [
     {
-      name: "Пропущено",
-      header: ["Строка файла", "ФИО", "Email", "Причины"],
+      name: tr("admin.templates.propuscheno"),
+      header: [tr("admin.templates.stroka_fayla"), "ФИО", "Email", tr("admin.templates.prichiny")],
       rows: report.skipped.map((s) => [
         s.row,
         s.name,
@@ -272,8 +274,8 @@ export function downloadErrors(report: ImportReport) {
       ]),
     },
     {
-      name: "Приглашения",
-      header: ["Строка файла", "ID", "ФИО", "Email", "Причина"],
+      name: tr("admin.templates.priglasheniya"),
+      header: [tr("admin.templates.stroka_fayla"), "ID", "ФИО", "Email", tr("admin.analytics_export.prichina")],
       rows: failedInvites.map((a) => [
         a.row,
         a.id,
@@ -295,27 +297,27 @@ function scheduleLookup(db: Database) {
   return lookupSheet([
     ["Группа", db.groups.map((g) => g.id)],
     ["Дисциплина", db.subjects.map((s) => s.name)],
-    ["ID преподавателя", working.map((t) => t.id)],
+    [tr("admin.templates.id_prepodavatelya"), working.map((t) => t.id)],
     ["Преподаватель", working.map((t) => t.name)],
-    ["Email преподавателя", working.map((t) => t.email)],
+    [tr("admin.templates.email_prepodavatelya"), working.map((t) => t.email)],
     ["Аудитория", db.rooms.map((r) => r.name)],
-    ["Мест", db.rooms.map((r) => String(r.capacity))],
+    [tr("admin.templates.mest"), db.rooms.map((r) => String(r.capacity))],
     ["Пара №", slots().map((_, i) => String(i + 1))],
     ["Начало", slots().map((s) => s.start)],
-    ["Конец", slots().map((s) => s.end)],
+    [tr("admin.templates.konec"), slots().map((s) => s.end)],
     ["День недели", DAYS.map((d) => `${d.short} — ${d.full}`)],
     ["Тип занятия", [...LESSON_TYPES]],
     [
-      "Подсказка",
+      tr("admin.templates.podskazka"),
       [
-        "Одна строка — одна пара",
-        "Обязательно: Группа, День недели, Пара № или Начало, Дисциплина, Преподаватель, Аудитория",
-        "День — Пн…Сб или полностью",
-        "Пара № — номер по звонкам учреждения; можно вместо него время начала",
-        "Преподаватель — ID, email или ФИО (должен быть в системе)",
-        "Новые дисциплины и аудитории будут созданы после подтверждения",
-        "Тип — лекция, практика или лаб; пусто — лекция",
-        "Группа должна существовать (Группы → Импорт из Excel)",
+        tr("admin.templates.odna_stroka_odna_para"),
+        tr("admin.templates.obyazatelno_gruppa_den_nedeli_para"),
+        tr("admin.templates.den_pn_sb_ili_polnostyu"),
+        tr("admin.templates.para_nomer_po_zvonkam_uchrezhdeniya"),
+        tr("admin.templates.prepodavatel_id_email_ili_fio"),
+        tr("admin.templates.novye_discipliny_i_auditorii_budut"),
+        tr("admin.templates.tip_lekciya_praktika_ili_lab"),
+        tr("admin.templates.gruppa_dolzhna_suschestvovat_gruppy_impo"),
       ],
     ],
   ]);
@@ -325,7 +327,7 @@ function scheduleLookup(db: Database) {
 export function downloadScheduleTemplate(db: Database) {
   downloadWorkbook("template-schedule", [
     {
-      name: "Расписание",
+      name: tr("admin.templates.raspisanie"),
       header: [...IMPORT_COLUMNS.schedule],
       rows: [],
       // Группа и аудитория — как текст: «2-23» и «101» Excel не испортит
@@ -344,7 +346,7 @@ export function downloadSchedule(db: Database, groups?: string[]) {
     groups?.length === 1 ? `schedule-${filePart(groups[0])}` : "schedule",
     [
       {
-        name: "Расписание",
+        name: tr("admin.templates.raspisanie"),
         header: [...IMPORT_COLUMNS.schedule],
         rows: scheduleCells(scheduleExportRows(db, groups)),
         textColumns: [0, 6],
@@ -370,7 +372,7 @@ export function downloadTuitionTemplate(db: Database, year: number) {
   );
   downloadWorkbook("template-tuition", [
     {
-      name: "Оплата",
+      name: valueLabel("Оплата"),
       header: [...TUITION_IMPORT_COLUMNS],
       rows: paid.map((s) => [s.id, academicYearLabel(year)]),
       // ID и даты — как текст: Excel не превратит «01.09.2026» в число
@@ -381,16 +383,16 @@ export function downloadTuitionTemplate(db: Database, year: number) {
       ["ФИО", paid.map((s) => s.name)],
       ["Группа", paid.map((s) => s.group)],
       [
-        "Подсказка",
+        tr("admin.templates.podskazka"),
         [
-          "Одна строка — план студента на учебный год",
-          "Обязательно: Студент (ID), Учебный год, Сумма",
-          "Учебный год — 2026 или 2026–2027 (год начала 1-го семестра)",
-          "Сумма — всего к оплате за год, в тенге; Скидка — необязательно",
-          "Дата N / Сумма N — платежи графика, дата ДД.ММ.ГГГГ",
-          "Сумма платежей = Сумма − Скидка (или без графика)",
-          "План на этот год уже есть — заменится целиком",
-          "Только студенты на платной основе; строки с ошибками пропускаются",
+          tr("admin.templates.odna_stroka_plan_studenta_na"),
+          tr("admin.templates.obyazatelno_student_id_uchebnyy_god"),
+          tr("admin.templates.uchebnyy_god_2026_ili_2026"),
+          tr("admin.templates.summa_vsego_k_oplate_za"),
+          tr("admin.templates.data_n_summa_n_platezhi"),
+          tr("admin.templates.summa_platezhey_summa_skidka_ili"),
+          tr("admin.templates.plan_na_etot_god_uzhe"),
+          tr("admin.templates.tolko_studenty_na_platnoy_osnove"),
         ],
       ],
     ]),

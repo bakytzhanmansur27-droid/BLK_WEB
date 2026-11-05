@@ -42,6 +42,8 @@ import {
 import { formatShortDate } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Draft = Omit<CertificateTemplate, "updatedAt">;
 
@@ -142,7 +144,7 @@ function AssetTile({
             <LoaderCircle className="size-5 animate-spin text-[#999]" />
           )
         ) : (
-          <span className="text-sm text-[#777]">Не загружена</span>
+          <span className="text-sm text-[#777]">{tr("admin.certificate_template_section.ne_zagruzhena")}</span>
         )}
       </div>
       <p className="text-xs text-blk-muted">{hint}</p>
@@ -158,7 +160,7 @@ function AssetTile({
           ) : (
             <ImagePlus className="size-4 text-blk-accent" />
           )}
-          {path ? "Заменить" : "Загрузить PNG"}
+          {valueLabel(path ? tr("admin.certificate_template_section.zamenit") : tr("admin.certificate_template_section.zagruzit_png"))}
         </button>
         {path && (
           <button
@@ -168,7 +170,7 @@ function AssetTile({
             className={`${secondaryButtonClass} disabled:opacity-60`}
           >
             <Trash2 className="size-4" />
-            Убрать
+            {tr("admin.certificate_template_section.ubrat")}
           </button>
         )}
       </div>
@@ -208,7 +210,7 @@ function Paper({
   const signature = useAssetUrl(draft.signaturePath);
   return (
     <div
-      aria-label="Предпросмотр справки"
+      aria-label={tr("admin.certificate_template_section.predprosmotr_spravki")}
       className="mx-auto w-full max-w-[640px] rounded-sm bg-white px-8 py-9 font-[Arial,Helvetica,sans-serif] text-[13px] leading-relaxed text-[#111] shadow-[0_10px_40px_rgba(0,0,0,0.45)] sm:px-12"
     >
       <div className="flex items-center gap-3 border-b-2 border-[#111] pb-3">
@@ -217,10 +219,10 @@ function Paper({
         <span className="text-xs font-bold text-[#666]">Blvck.App</span>
       </div>
       <p className="mt-8 text-center text-xl font-bold tracking-[0.25em]">
-        СПРАВКА
+        {tr("admin.certificate_template_section.spravka")}
       </p>
       <p className="mt-1 text-center">
-        № {number} от {date}
+        {tr("admin.certificate_template_section.ot", { number, date })}
       </p>
       {text.split(/\n+/).map((p, i) => (
         <p key={i} className="mt-6 indent-7 text-justify">
@@ -228,7 +230,7 @@ function Paper({
         </p>
       ))}
       <div className="relative mt-12 grid grid-cols-[1fr_auto_1fr] items-end gap-4">
-        <span>{draft.signerPosition || "Должность подписанта"}</span>
+        <span>{draft.signerPosition || tr("admin.certificate_template_section.dolzhnost_podpisanta")}</span>
         <span className="relative flex h-14 w-36 items-end justify-center border-b border-[#ccc]">
           {signature && (
             // eslint-disable-next-line @next/next/no-img-element -- временная ссылка Storage
@@ -248,7 +250,7 @@ function Paper({
           )}
         </span>
         <span className="text-right">
-          {draft.signerName || "ФИО подписанта"}
+          {draft.signerName || tr("admin.certificate_template_section.fio_podpisanta")}
         </span>
       </div>
       <div className="mt-12 flex items-center gap-4 border-t border-[#ccc] pt-4 text-xs text-[#555]">
@@ -256,9 +258,9 @@ function Paper({
           QR
         </span>
         <span>
-          <b className="text-[#111]">Проверить подлинность:</b>
+          <b className="text-[#111]">{tr("admin.certificate_template_section.proverit_podlinnost")}</b>
           <br />
-          ссылка с кодом проверки — у каждой справки свой
+          {tr("admin.certificate_template_section.ssylka_s_kodom_proverki_u")}
         </span>
       </div>
     </div>
@@ -297,7 +299,7 @@ export function CertificateTemplateSection() {
         setLoadError(
           isSchemaPending(e)
             ? (e as Error).message
-            : "Не удалось загрузить шаблон справки",
+            : tr("admin.certificate_template_section.ne_udalos_zagruzit_shablon_spravki"),
         );
       });
     return () => {
@@ -321,8 +323,7 @@ export function CertificateTemplateSection() {
   if (!isSupabaseConfigured)
     return (
       <Notice>
-        Справки выдаются только при подключённой базе данных: в демо-режиме
-        шаблон не сохраняется.
+        {tr("admin.certificate_template_section.spravki_vydayutsya_tolko_pri_podklyuchen")}
       </Notice>
     );
   if (loadError) return <Notice>{loadError}</Notice>;
@@ -330,7 +331,7 @@ export function CertificateTemplateSection() {
     return (
       <div className="flex items-center gap-2 py-10 text-sm text-blk-muted">
         <LoaderCircle className="size-4 animate-spin" />
-        Загружаем шаблон…
+        {tr("admin.certificate_template_section.zagruzhaem_shablon")}
       </div>
     );
 
@@ -392,8 +393,8 @@ export function CertificateTemplateSection() {
       setDraft(draftOf(next));
       toast.success(
         configured
-          ? "Шаблон справки сохранён"
-          : "Шаблон сохранён — студенты могут получать справки",
+          ? tr("admin.certificate_template_section.shablon_spravki_sohranen")
+          : tr("admin.certificate_template_section.shablon_sohranen_studenty_mogut_poluchat"),
       );
     } catch (e) {
       toastDataError(e);
@@ -413,7 +414,7 @@ export function CertificateTemplateSection() {
     setPreviewing(true);
     try {
       const blob = await certificatesApi.preview(draft, fields);
-      download(blob, "Образец_справки.pdf");
+      download(blob, tr("admin.certificate_template_section.obrazec_spravki_pdf"));
     } catch (e) {
       toastDataError(e);
     } finally {
@@ -432,21 +433,19 @@ export function CertificateTemplateSection() {
       >
         <span>
           {configured
-            ? `Справки настроены — студенты получают их в кабинете${
-                saved?.updatedAt
-                  ? ` · сохранено ${formatShortDate(saved.updatedAt)}`
-                  : ""
-              }`
-            : `Шаблон ещё не сохранён — студенты видят «${CERTIFICATES_NOT_CONFIGURED}»`}
+            ? tr("admin.certificate_template_section.spravki_nastroeny_studenty_poluchayut_ih", { value: saved?.updatedAt
+                  ? tr("admin.certificate_template_section.sohraneno", { formatShortDate: formatShortDate(saved.updatedAt) })
+                  : "" })
+            : tr("admin.certificate_template_section.shablon_esche_ne_sohranen_studenty", { CERTIFICATES_NOT_CONFIGURED: valueLabel(CERTIFICATES_NOT_CONFIGURED) })}
         </span>
       </div>
 
       <Card
         icon={FileText}
-        title="Текст справки"
-        description="Поля в фигурных скобках подставляются из данных студента на момент выдачи. ИИН в справку не выводится."
+        title={tr("admin.certificate_template_section.tekst_spravki")}
+        description={tr("admin.certificate_template_section.polya_v_figurnyh_skobkah_podstavlyayutsy")}
       >
-        <div className="flex flex-wrap gap-1.5" aria-label="Вставить поле">
+        <div className="flex flex-wrap gap-1.5" aria-label={tr("admin.certificate_template_section.vstavit_pole")}>
           {CERTIFICATE_FIELDS.map(({ token }) => (
             <button
               key={token}
@@ -455,13 +454,13 @@ export function CertificateTemplateSection() {
               className="flex items-center gap-1 rounded-full border border-blk-border bg-[#17171b] px-2.5 py-1 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/50 hover:text-blk-text"
             >
               <Plus className="size-3 text-blk-accent" />
-              {`{${token}}`}
+              {`{${valueLabel(token)}}`}
             </button>
           ))}
         </div>
         <textarea
           ref={textRef}
-          aria-label="Текст справки"
+          aria-label={tr("admin.certificate_template_section.tekst_spravki")}
           value={draft.body}
           onChange={(e) => patch({ body: e.target.value })}
           rows={7}
@@ -470,7 +469,7 @@ export function CertificateTemplateSection() {
         />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className={bodyError ? "text-[#ff8fae]" : "text-blk-muted"}>
-            {bodyError ?? "Пустая строка — новый абзац."}
+            {bodyError ?? tr("admin.certificate_template_section.pustaya_stroka_novyy_abzac")}
           </span>
           <button
             type="button"
@@ -479,31 +478,31 @@ export function CertificateTemplateSection() {
             className="flex items-center gap-1 text-blk-muted transition-colors hover:text-blk-text disabled:opacity-40"
           >
             <RotateCcw className="size-3.5" />
-            Текст по умолчанию
+            {tr("admin.certificate_template_section.tekst_po_umolchaniyu")}
           </button>
         </div>
       </Card>
 
       <Card
         icon={UserPen}
-        title="Подписант"
-        description="Под текстом справки: должность слева, ФИО справа"
+        title={tr("admin.certificate_template_section.podpisant")}
+        description={tr("admin.certificate_template_section.pod_tekstom_spravki_dolzhnost_sleva")}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="ФИО">
+          <Field label={valueLabel("ФИО")}>
             <input
               value={draft.signerName}
               onChange={(e) => patch({ signerName: e.target.value })}
-              placeholder="Жумабаев А. К."
+              placeholder={tr("admin.certificate_template_section.zhumabaev_a_k")}
               maxLength={120}
               className={fieldClass}
             />
           </Field>
-          <Field label="Должность">
+          <Field label={valueLabel("Должность")}>
             <input
               value={draft.signerPosition}
               onChange={(e) => patch({ signerPosition: e.target.value })}
-              placeholder="Заместитель директора по учебной работе"
+              placeholder={tr("admin.certificate_template_section.zamestitel_direktora_po_uchebnoy_rabote")}
               maxLength={160}
               className={fieldClass}
             />
@@ -513,21 +512,21 @@ export function CertificateTemplateSection() {
 
       <Card
         icon={Stamp}
-        title="Печать и подпись"
-        description="PNG с прозрачным фоном, до 1 МБ. Хранятся закрыто — видит только администратор; в справку попадают при выдаче."
+        title={tr("admin.certificate_template_section.pechat_i_podpis")}
+        description={tr("admin.certificate_template_section.png_s_prozrachnym_fonom_do")}
       >
         <div className="grid gap-6 sm:grid-cols-2">
           <AssetTile
-            label="Печать"
-            hint="Круглая печать учреждения, лучше 600×600 px"
+            label={tr("admin.certificate_template_section.pechat")}
+            hint={tr("admin.certificate_template_section.kruglaya_pechat_uchrezhdeniya_luchshe_60")}
             path={draft.stampPath}
             busy={busyAsset === "stamp"}
             onPick={(f) => void pickAsset("stamp", f)}
             onRemove={() => removeAsset("stamp")}
           />
           <AssetTile
-            label="Подпись"
-            hint="Подпись на прозрачном фоне, лучше 800×300 px"
+            label={tr("admin.certificate_template_section.podpis")}
+            hint={tr("admin.certificate_template_section.podpis_na_prozrachnom_fone_luchshe")}
             path={draft.signaturePath}
             busy={busyAsset === "signature"}
             onPick={(f) => void pickAsset("signature", f)}
@@ -538,17 +537,17 @@ export function CertificateTemplateSection() {
 
       <Card
         icon={FileDown}
-        title="Предпросмотр"
-        description="Как увидит справку студент — на его данных. Номер и код — образец; изменения видны до сохранения."
+        title={tr("admin.certificate_template_section.predprosmotr")}
+        description={tr("admin.certificate_template_section.kak_uvidit_spravku_student_na")}
       >
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Студент для предпросмотра">
+          <Field label={tr("admin.certificate_template_section.student_dlya_predprosmotra")}>
             <select
               value={previewId}
               onChange={(e) => setStudentId(e.target.value)}
               className={`${fieldClass} sm:w-80`}
             >
-              {students.length === 0 && <option value="">Нет студентов</option>}
+              {students.length === 0 && <option value="">{tr("admin.certificate_template_section.net_studentov")}</option>}
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} · {s.group}
@@ -567,7 +566,7 @@ export function CertificateTemplateSection() {
             ) : (
               <FileDown className="size-4 text-blk-accent" />
             )}
-            Скачать PDF-образец
+            {tr("admin.certificate_template_section.skachat_pdf_obrazec")}
           </button>
         </div>
         {fields && (
@@ -591,7 +590,7 @@ export function CertificateTemplateSection() {
           disabled={!dirty || saving}
           className={`${secondaryButtonClass} disabled:opacity-50`}
         >
-          Отменить изменения
+          {tr("admin.certificate_template_section.otmenit_izmeneniya")}
         </button>
         <button
           type="button"
@@ -604,7 +603,7 @@ export function CertificateTemplateSection() {
           ) : (
             <Save className="size-4" />
           )}
-          Сохранить шаблон
+          {tr("admin.certificate_template_section.sohranit_shablon")}
         </button>
       </div>
     </div>

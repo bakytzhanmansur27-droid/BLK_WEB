@@ -7,6 +7,7 @@ import {
   type Database,
 } from "@/lib/data";
 import type { Recipient } from "@/lib/data";
+import { tr, lazyList } from "@/lib/i18n";
 
 export {
   NOTIFICATION_TYPES,
@@ -16,14 +17,14 @@ export {
   type Recipient,
 } from "@/lib/data";
 
-export const RECIPIENT_OPTIONS: { value: Recipient; label: string }[] = [
-  { value: "students", label: "Все студенты" },
-  { value: "teachers", label: "Преподаватели" },
-  { value: "everyone", label: "Все: студенты и преподаватели" },
-];
+export const RECIPIENT_OPTIONS: { value: Recipient; label: string }[] = lazyList(() => ([
+  { value: "students", label: tr("admin.data.vse_studenty") },
+  { value: "teachers", label: tr("admin.teachers_view.prepodavateli") },
+  { value: "everyone", label: tr("admin.data.vse_studenty_i_prepodavateli") },
+]));
 
 export function recipientLabel(recipient: Recipient) {
-  if (recipient.startsWith("group:")) return `Группа ${recipient.slice(6)}`;
+  if (recipient.startsWith("group:")) return tr("admin.data.gruppa", { slice: recipient.slice(6) });
   return (
     RECIPIENT_OPTIONS.find((o) => o.value === recipient)?.label ?? recipient
   );
@@ -43,7 +44,7 @@ export function recipientCount(db: Database, recipient: Recipient) {
 export function formatSentAt(iso: string, now: Date | null) {
   const time = formatClock(iso);
   const ago = now ? daysAgo(iso, now) : null;
-  if (ago === 0) return `Сегодня, ${time}`;
-  if (ago === 1) return `Вчера, ${time}`;
+  if (ago === 0) return tr("admin.data.segodnya", { time });
+  if (ago === 1) return tr("admin.data.vchera", { time });
   return `${formatShortDate(iso)}, ${time}`;
 }

@@ -17,6 +17,8 @@ import {
   type SpecialtyLevel,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   title: string;
@@ -97,7 +99,7 @@ export function SpecialtyModal({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
-          <Field label="Код" error={errors.code}>
+          <Field label={valueLabel("Код")} error={errors.code}>
             <input
               autoFocus
               value={values.code}
@@ -106,7 +108,7 @@ export function SpecialtyModal({
               className={`${fieldClass} font-mono`}
             />
           </Field>
-          <Field label="Уровень">
+          <Field label={valueLabel("Уровень")}>
             <select
               value={values.level}
               onChange={(e) =>
@@ -115,22 +117,22 @@ export function SpecialtyModal({
               className={fieldClass}
             >
               {SPECIALTY_LEVELS.map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l}>{valueLabel(l)}</option>
               ))}
             </select>
           </Field>
           <div className="col-span-2">
-            <Field label="Название" error={errors.name}>
+            <Field label={tr("admin.institution_view.nazvanie")} error={errors.name}>
               <input
                 value={values.name}
                 onChange={(e) => update("name", e.target.value)}
-                placeholder="Программная инженерия"
+                placeholder={tr("admin.specialty_modal.programmnaya_inzheneriya")}
                 className={fieldClass}
               />
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Срок обучения" error={errors.duration}>
+            <Field label={valueLabel("Срок обучения")} error={errors.duration}>
               <div className="flex items-center gap-2">
                 <div className="w-24">
                   <input
@@ -138,37 +140,37 @@ export function SpecialtyModal({
                     inputMode="numeric"
                     min={0}
                     max={6}
-                    aria-label="Лет"
+                    aria-label={tr("admin.specialty_modal.let")}
                     value={values.years}
                     onChange={(e) => update("years", e.target.value)}
                     className={fieldClass}
                   />
                 </div>
-                <span className="text-sm text-blk-muted">лет</span>
+                <span className="text-sm text-blk-muted">{tr("admin.specialty_modal.let_2")}</span>
                 <div className="w-24">
                   <input
                     type="number"
                     inputMode="numeric"
                     min={0}
                     max={11}
-                    aria-label="Месяцев"
+                    aria-label={tr("admin.specialty_modal.mesyacev")}
                     value={values.months}
                     onChange={(e) => update("months", e.target.value)}
                     className={fieldClass}
                   />
                 </div>
-                <span className="text-sm text-blk-muted">мес.</span>
+                <span className="text-sm text-blk-muted">{tr("admin.specialty_modal.mes")}</span>
               </div>
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Кафедра" error={errors.department}>
+            <Field label={valueLabel("Кафедра")} error={errors.department}>
               <select
                 value={values.departmentId}
                 onChange={(e) => update("departmentId", e.target.value)}
                 className={fieldClass}
               >
-                <option value="">Не указана</option>
+                <option value="">{tr("admin.student_modal.ne_ukazana")}</option>
                 {db.departments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}

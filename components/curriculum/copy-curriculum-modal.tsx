@@ -17,6 +17,7 @@ import {
   type CurriculumInput,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 type Props = {
   /** Группа и семестр из фильтров плана */
@@ -79,8 +80,8 @@ export function CopyCurriculumModal({
     if (!plan.insert.length) {
       setError(
         targets.size
-          ? "Нечего добавлять: эти дисциплины уже есть в планах выбранных групп"
-          : "Выберите хотя бы одну группу",
+          ? tr("admin.copy_curriculum_modal.nechego_dobavlyat_eti_discipliny_uzhe")
+          : tr("admin.copy_curriculum_modal.vyberite_hotya_by_odnu_gruppu"),
       );
       return;
     }
@@ -88,10 +89,10 @@ export function CopyCurriculumModal({
   }
 
   return (
-    <Modal title="Скопировать план из группы" size="lg" onClose={onClose}>
+    <Modal title={tr("admin.copy_curriculum_modal.skopirovat_plan_iz_gruppy")} size="lg" onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
-          <Field label="Из группы">
+          <Field label={tr("admin.copy_curriculum_modal.iz_gruppy")}>
             <select
               value={source}
               onChange={(e) => {
@@ -101,14 +102,14 @@ export function CopyCurriculumModal({
               className={fieldClass}
             >
               {withPlan.length === 0 && (
-                <option value="">Планов пока нет</option>
+                <option value="">{tr("admin.copy_curriculum_modal.planov_poka_net")}</option>
               )}
               {withPlan.map((g) => (
                 <option key={g}>{g}</option>
               ))}
             </select>
           </Field>
-          <Field label="Семестры">
+          <Field label={tr("admin.copy_curriculum_modal.semestry")}>
             <select
               value={semester ?? ""}
               onChange={(e) =>
@@ -116,10 +117,10 @@ export function CopyCurriculumModal({
               }
               className={fieldClass}
             >
-              <option value="">Все семестры</option>
+              <option value="">{tr("admin.copy_curriculum_modal.vse_semestry")}</option>
               {SEMESTERS.map((s) => (
                 <option key={s} value={s}>
-                  {s} семестр
+                  {tr("admin.copy_curriculum_modal.semestr", { s })}
                 </option>
               ))}
             </select>
@@ -128,7 +129,7 @@ export function CopyCurriculumModal({
           <fieldset className="col-span-2 flex flex-col gap-2">
             <legend className="mb-1.5 flex w-full flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#c9c9cf]">
               <span>
-                В группы
+                {tr("admin.copy_curriculum_modal.v_gruppy")}
                 {targets.size > 0 && (
                   <span className="ml-1.5 text-blk-muted">
                     · {targets.size}
@@ -143,7 +144,7 @@ export function CopyCurriculumModal({
                   }
                   className="text-blk-accent transition-colors hover:text-(--blk-accent-hover)"
                 >
-                  Группы специальности «{sourceSpecialty!.name}»
+                  {tr("admin.copy_curriculum_modal.gruppy_specialnosti", { name: sourceSpecialty!.name })}
                 </button>
               )}
             </legend>
@@ -168,7 +169,7 @@ export function CopyCurriculumModal({
                 );
               })}
               {others.length === 0 && (
-                <span className="text-sm text-blk-muted">Других групп нет</span>
+                <span className="text-sm text-blk-muted">{tr("admin.copy_curriculum_modal.drugih_grupp_net")}</span>
               )}
             </div>
           </fieldset>
@@ -176,26 +177,24 @@ export function CopyCurriculumModal({
           <div className="col-span-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
             {targets.size === 0 ? (
               <span className="text-blk-muted">
-                В плане {source || "группы"}: {sourceCount} — выберите группы
+                {tr("admin.copy_curriculum_modal.v_plane")}{" "}{source || tr("admin.copy_curriculum_modal.gruppy")}{tr("admin.copy_curriculum_modal.vyberite_gruppy", { sourceCount })}
               </span>
             ) : (
               <>
-                Будет добавлено:{" "}
+                {tr("admin.copy_curriculum_modal.budet_dobavleno")}{" "}
                 <span className="font-medium tabular-nums">
                   {plan.insert.length}
                 </span>
                 {plan.existing > 0 && (
                   <span className="text-blk-muted">
-                    {" "}
-                    · уже есть в планах: {plan.existing}
+                    {" "}{tr("admin.copy_curriculum_modal.uzhe_est_v_planah", { existing: plan.existing })}
                   </span>
                 )}
               </>
             )}
             {error && <p className="mt-1 text-xs text-[#ff5c8a]">{error}</p>}
             <p className="mt-1 text-xs text-blk-muted">
-              Дисциплины, часы и кредиты. Ведущий преподаватель не копируется —
-              назначьте его в плане группы (он даёт доступ к журналу группы).
+              {tr("admin.copy_curriculum_modal.discipliny_chasy_i_kredity_veduschiy")}
             </p>
           </div>
         </div>
@@ -203,8 +202,8 @@ export function CopyCurriculumModal({
         <ModalActions
           submitLabel={
             plan.insert.length
-              ? `Скопировать: ${plan.insert.length}`
-              : "Скопировать"
+              ? tr("admin.copy_curriculum_modal.skopirovat", { count: plan.insert.length })
+              : tr("admin.copy_curriculum_modal.skopirovat_2")
           }
           pending={pending}
           onCancel={onClose}

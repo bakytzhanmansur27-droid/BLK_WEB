@@ -23,6 +23,8 @@ import { paymentsApi } from "@/lib/data/payments-api";
 import { firstDueDate, planInput } from "./plan-modal";
 import { ScheduleEditor, type DraftItem } from "./schedule-editor";
 import { MoneyInput } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * «Применить к группе»: один план (сумма, скидка, график) всем обучающимся
@@ -71,37 +73,37 @@ export function ApplyGroupModal({
       comment,
       items,
     );
-    if (!group) return setError("Выберите группу");
+    if (!group) return setError(tr("admin.apply_group_modal.vyberite_gruppu"));
     if (!input || invalid) return setError(invalid);
     void submit(async () => {
       try {
         const r = await paymentsApi.applyToGroup(group, year, input, replace);
         const parts = [
-          r.applied && `новых планов: ${r.applied}`,
-          r.replaced && `заменено: ${r.replaced}`,
-          r.skipped && `пропущено (план уже есть): ${r.skipped}`,
+          r.applied && tr("admin.apply_group_modal.novyh_planov", { applied: r.applied }),
+          r.replaced && tr("admin.apply_group_modal.zameneno", { replaced: r.replaced }),
+          r.skipped && tr("admin.apply_group_modal.propuscheno_plan_uzhe_est", { skipped: r.skipped }),
         ].filter(Boolean);
-        toast.success(`План применён к группе ${group}`, {
+        toast.success(tr("admin.apply_group_modal.plan_primenen_k_gruppe", { group }), {
           description:
-            parts.join(", ") || "В группе нет студентов на платной основе",
+            parts.join(", ") || tr("admin.apply_group_modal.v_gruppe_net_studentov_na"),
         });
         onSaved();
       } catch (err) {
-        toastDataError(err, "План не применён");
+        toastDataError(err, tr("admin.apply_group_modal.plan_ne_primenen"));
       }
     });
   }
 
   return (
     <Modal
-      title={`Применить план к группе · ${academicYearLabel(year)}`}
+      title={tr("admin.apply_group_modal.primenit_plan_k_gruppe", { academicYearLabel: academicYearLabel(year) })}
       size="lg"
       closeOnBackdrop={false}
       onClose={onClose}
     >
       <form onSubmit={onSubmit} noValidate>
         <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto px-6 py-5">
-          <Field label="Группа">
+          <Field label={valueLabel("Группа")}>
             <select
               value={group}
               onChange={(e) => setGroup(e.target.value)}
@@ -117,24 +119,21 @@ export function ApplyGroupModal({
           <p className="flex items-start gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
             <Users className="mt-0.5 size-4 shrink-0 text-blk-accent" />
             <span>
-              На платной основе: <b className="tabular-nums">{paid.length}</b>
+              {tr("admin.apply_group_modal.na_platnoy_osnove")}{" "}<b className="tabular-nums">{paid.length}</b>
               {withPlan > 0 && (
                 <span className="text-amber-300">
-                  {" "}
-                  · уже с планом: {withPlan}
+                  {" "}{tr("admin.apply_group_modal.uzhe_s_planom", { withPlan })}
                 </span>
               )}
               {others > 0 && (
                 <span className="text-blk-muted">
-                  {" "}
-                  · остальным {others} (грант или основа не указана) план не
-                  применяется
+                  {" "}{tr("admin.apply_group_modal.ostalnym_grant_ili_osnova_ne", { others })}
                 </span>
               )}
             </span>
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Всего к оплате за год">
+            <Field label={tr("admin.plan_modal.vsego_k_oplate_za_god")}>
               <MoneyInput
                 value={total}
                 onChange={(e) => {
@@ -144,7 +143,7 @@ export function ApplyGroupModal({
                 placeholder="600 000"
               />
             </Field>
-            <Field label="Скидка (необязательно)">
+            <Field label={tr("admin.plan_modal.skidka_neobyazatelno")}>
               <MoneyInput
                 value={discount}
                 onChange={(e) => {
@@ -155,7 +154,7 @@ export function ApplyGroupModal({
               />
             </Field>
           </div>
-          <Field label="Комментарий (видят студенты)">
+          <Field label={tr("admin.apply_group_modal.kommentariy_vidyat_studenty")}>
             <input
               value={comment}
               maxLength={PLAN_COMMENT_MAX}
@@ -164,7 +163,7 @@ export function ApplyGroupModal({
             />
           </Field>
           <div>
-            <h3 className="mb-2 text-sm font-medium">График платежей</h3>
+            <h3 className="mb-2 text-sm font-medium">{tr("admin.plan_modal.grafik_platezhey")}</h3>
             <ScheduleEditor
               items={items}
               onChange={(next) => {
@@ -184,10 +183,9 @@ export function ApplyGroupModal({
                 className="mt-0.5 size-4 accent-[var(--color-blk-accent)]"
               />
               <span>
-                Заменить существующие планы ({withPlan})
+                {tr("admin.apply_group_modal.zamenit_suschestvuyuschie_plany", { withPlan })}
                 <span className="block text-blk-muted">
-                  Иначе у этих студентов план не меняется. Подтверждённые чеки
-                  остаются и засчитываются в новый график.
+                  {tr("admin.apply_group_modal.inache_u_etih_studentov_plan")}
                 </span>
               </span>
             </label>
@@ -204,8 +202,8 @@ export function ApplyGroupModal({
         <ModalActions
           submitLabel={
             due !== null && due > 0
-              ? `Применить · ${moneyText(due)}`
-              : "Применить"
+              ? tr("admin.apply_group_modal.primenit", { moneyText: moneyText(due) })
+              : tr("admin.apply_group_modal.primenit_2")
           }
           onCancel={onClose}
           pending={pending}

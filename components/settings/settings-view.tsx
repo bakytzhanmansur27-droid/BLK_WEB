@@ -31,9 +31,10 @@ import {
 } from "@/components/ui/modal";
 import { ReportProblemButton } from "@/components/support/report-problem";
 import { LanguageRow } from "@/components/ui/language-switch";
-import { tr } from "@/lib/i18n";
+import { tr, lazyMap, lazyList } from "@/lib/i18n";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { LoginJournal } from "./login-journal";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Settings = {
   profile: { name: string; email: string; role: string };
@@ -48,25 +49,25 @@ type Section = keyof Settings;
 type Passwords = { current: string; next: string; confirm: string };
 type PasswordErrors = Partial<Record<keyof Passwords, string>>;
 
-const initialSettings: Settings = {
+const initialSettings: Settings = lazyMap(() => ({
   profile: {
-    name: "Администратор BLK",
+    name: tr("admin.settings_view.administrator_blk"),
     email: "admin@blk.edu",
-    role: "Суперадмин",
+    role: tr("admin.settings_view.superadmin"),
   },
   platform: { name: "BLK. EdTech", year: "2026–2027", semester: "Осенний" },
   notifications: { email: true, sounds: false, push: true },
   security: {},
-};
+}));
 
-const ROLES = ["Суперадмин", "Администратор", "Методист"];
+const ROLES = lazyList(() => ([tr("admin.settings_view.superadmin"), tr("admin.dashboard_main.administrator"), tr("admin.settings_view.metodist")]));
 
-const allTabs: { id: Section; label: string; icon: LucideIcon }[] = [
-  { id: "profile", label: "Профиль", icon: UserRound },
-  { id: "platform", label: "Платформа", icon: GraduationCap },
-  { id: "notifications", label: "Уведомления", icon: Bell },
-  { id: "security", label: "Безопасность", icon: ShieldCheck },
-];
+const allTabs: { id: Section; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { id: "profile", label: tr("admin.settings_view.profil"), icon: UserRound },
+  { id: "platform", label: tr("admin.settings_view.platforma"), icon: GraduationCap },
+  { id: "notifications", label: tr("common.notification_bell.uvedomleniya"), icon: Bell },
+  { id: "security", label: tr("admin.settings_view.bezopasnost"), icon: ShieldCheck },
+]));
 
 // «Уведомления» ни на что не влияют — скрыты до пилота (FEATURES.adminNotifySettings)
 const tabs = allTabs.filter(
@@ -96,9 +97,9 @@ function passwordStrength(pw: string) {
   if (/[A-ZА-Я]/.test(pw) && /[a-zа-я]/.test(pw)) score++;
   if (/\d/.test(pw)) score++;
   if (/[^A-Za-zА-Яа-я0-9]/.test(pw)) score++;
-  if (score <= 2) return { level: 1, label: "Слабый", color: "bg-[#ff5c8a]" };
-  if (score <= 3) return { level: 2, label: "Средний", color: "bg-amber-300" };
-  return { level: 3, label: "Надежный", color: "bg-emerald-300" };
+  if (score <= 2) return { level: 1, label: tr("admin.settings_view.slabyy"), color: "bg-[#ff5c8a]" };
+  if (score <= 3) return { level: 2, label: tr("admin.settings_view.sredniy"), color: "bg-amber-300" };
+  return { level: 3, label: tr("admin.settings_view.nadezhnyy"), color: "bg-emerald-300" };
 }
 
 function isEqual<T>(a: T, b: T) {
@@ -211,7 +212,7 @@ function PasswordInput({
       />
       <button
         type="button"
-        aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+        aria-label={visible ? tr("admin.settings_view.skryt_parol") : tr("admin.settings_view.pokazat_parol")}
         onClick={() => setVisible((v) => !v)}
         className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-blk-muted transition-colors hover:text-blk-text"
       >
@@ -241,19 +242,19 @@ function DemoDataCard() {
       return;
     }
     setConfirming(false);
-    toast.success("Демо-данные восстановлены", {
+    toast.success(tr("admin.settings_view.demo_dannye_vosstanovleny"), {
       description:
-        "Студенты, преподаватели, расписание и журнал — как при первом запуске",
+        tr("admin.settings_view.studenty_prepodavateli_raspisanie_i_zhur"),
     });
   }
 
   return (
     <Card
-      title={remote ? "База данных" : "Демо-данные"}
+      title={remote ? tr("admin.settings_view.baza_dannyh") : tr("admin.settings_view.demo_dannye")}
       description={
         remote
-          ? "Данные хранятся в Supabase и общие для всех администраторов"
-          : "Изменения сохраняются в этом браузере (localStorage)"
+          ? tr("admin.settings_view.dannye_hranyatsya_v_supabase_i")
+          : tr("admin.settings_view.izmeneniya_sohranyayutsya_v_etom_brauzer")
       }
     >
       <div className="flex flex-wrap items-center gap-4">
@@ -261,9 +262,7 @@ function DemoDataCard() {
           <DatabaseZap className="size-5" />
         </div>
         <div className="min-w-0 flex-1 text-sm text-blk-muted">
-          Студентов: {db.students.length} · преподавателей: {db.teachers.length}{" "}
-          · занятий: {db.lessons.length} · отметок в журнале:{" "}
-          {db.attendance.length}
+          {tr("admin.settings_view.studentov_prepodavateley_zanyatiy_otmeto", { count: db.students.length, count2: db.teachers.length, count3: db.lessons.length, count4: db.attendance.length })}
         </div>
         {remote ? null : confirming ? (
           <div className="flex gap-2">
@@ -272,14 +271,14 @@ function DemoDataCard() {
               onClick={() => setConfirming(false)}
               className={secondaryButtonClass}
             >
-              Отмена
+              {tr("common.modal.otmena")}
             </button>
             <button
               type="button"
               onClick={reset}
               className="flex items-center gap-2 rounded-xl border border-[#ff5c8a]/40 px-4 py-2.5 text-sm text-[#ff8fae] transition-colors hover:bg-[#ff5c8a]/10"
             >
-              Сбросить всё
+              {tr("admin.settings_view.sbrosit_vse")}
             </button>
           </div>
         ) : (
@@ -289,7 +288,7 @@ function DemoDataCard() {
             className={secondaryButtonClass}
           >
             <RotateCcw className="size-4" />
-            Сбросить к исходным
+            {tr("admin.settings_view.sbrosit_k_ishodnym")}
           </button>
         )}
       </div>
@@ -313,12 +312,12 @@ export function SettingsView() {
   if (passwordTouched) dirtySections.add("profile");
   const isDirty = dirtySections.size > 0;
 
-  const nameError = !draft.profile.name.trim() ? "Укажите ФИО" : undefined;
+  const nameError = !draft.profile.name.trim() ? tr("admin.settings_view.ukazhite_fio") : undefined;
   const emailError = !EMAIL_RE.test(draft.profile.email.trim())
-    ? "Некорректный email"
+    ? tr("admin.student_modal.nekorrektnyy_email")
     : undefined;
   const platformNameError = !draft.platform.name.trim()
-    ? "Укажите название"
+    ? tr("admin.settings_view.ukazhite_nazvanie")
     : undefined;
 
   function update<S extends Section, K extends keyof Settings[S]>(
@@ -340,12 +339,12 @@ export function SettingsView() {
   function validatePasswords(): PasswordErrors {
     if (!passwordTouched) return {};
     const errors: PasswordErrors = {};
-    if (!passwords.current) errors.current = "Введите текущий пароль";
-    if (passwords.next.length < 8) errors.next = "Минимум 8 символов";
+    if (!passwords.current) errors.current = tr("admin.settings_view.vvedite_tekuschiy_parol");
+    if (passwords.next.length < 8) errors.next = tr("admin.settings_view.minimum_8_simvolov");
     else if (passwords.next === passwords.current)
-      errors.next = "Новый пароль совпадает с текущим";
+      errors.next = tr("admin.settings_view.novyy_parol_sovpadaet_s_tekuschim");
     if (passwords.confirm !== passwords.next)
-      errors.confirm = "Пароли не совпадают";
+      errors.confirm = tr("admin.settings_view.paroli_ne_sovpadayut");
     return errors;
   }
 
@@ -359,8 +358,8 @@ export function SettingsView() {
       Boolean(nameError || emailError) || Object.keys(errors).length > 0;
     if (profileInvalid || platformNameError) {
       setTab(profileInvalid ? "profile" : "platform");
-      toast.error("Не удалось сохранить", {
-        description: "Проверьте поля, отмеченные ошибками",
+      toast.error(tr("admin.settings_view.ne_udalos_sohranit"), {
+        description: tr("admin.settings_view.proverte_polya_otmechennye_oshibkami"),
       });
       return;
     }
@@ -384,17 +383,17 @@ export function SettingsView() {
       } catch (e) {
         setSaving(false);
         setTab("profile");
-        toast.error("Пароль не изменён", { description: (e as Error).message });
+        toast.error(tr("admin.settings_view.parol_ne_izmenen"), { description: (e as Error).message });
         return;
       }
     setSaved(next);
     setDraft(next);
     setPasswords(emptyPasswords);
     setSaving(false);
-    toast.success("Изменения сохранены", {
+    toast.success(tr("admin.students_view.izmeneniya_sohraneny"), {
       description: passwordChanged
-        ? "Настройки обновлены, пароль изменен"
-        : "Настройки системы обновлены",
+        ? tr("admin.settings_view.nastroyki_obnovleny_parol_izmenen")
+        : tr("admin.settings_view.nastroyki_sistemy_obnovleny"),
     });
   }
 
@@ -411,12 +410,12 @@ export function SettingsView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Настройки системы
+            {tr("admin.settings_view.nastroyki_sistemy")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            {FEATURES.adminNotifySettings
-              ? "Профиль, параметры платформы, уведомления и безопасность"
-              : "Профиль, параметры платформы и безопасность"}
+            {valueLabel(FEATURES.adminNotifySettings
+              ? tr("admin.settings_view.profil_parametry_platformy_uvedomleniya")
+              : tr("admin.settings_view.profil_parametry_platformy_i_bezopasnost"))}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -427,7 +426,7 @@ export function SettingsView() {
               className={secondaryButtonClass}
             >
               <RotateCcw className="size-4" />
-              Отменить
+              {tr("admin.students_view.otmenit")}
             </button>
           )}
           <button
@@ -441,7 +440,7 @@ export function SettingsView() {
             ) : (
               <Save className="size-4" />
             )}
-            {saving ? "Сохранение..." : "Сохранить изменения"}
+            {valueLabel(saving ? tr("admin.settings_view.sohranenie") : tr("admin.settings_view.sohranit_izmeneniya"))}
           </button>
         </div>
       </header>
@@ -450,7 +449,7 @@ export function SettingsView() {
         {/* Tabs */}
         <nav
           role="tablist"
-          aria-label="Разделы настроек"
+          aria-label={tr("admin.institution_view.razdely_nastroek")}
           aria-orientation="vertical"
           className="flex gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-2 lg:sticky lg:top-7 lg:flex-col"
         >
@@ -475,7 +474,7 @@ export function SettingsView() {
                 <span className="flex-1">{label}</span>
                 {dirtySections.has(id) && (
                   <span
-                    title="Есть несохраненные изменения"
+                    title={tr("admin.settings_view.est_nesohranennye_izmeneniya")}
                     className="size-1.5 rounded-full bg-blk-accent"
                   />
                 )}
@@ -492,8 +491,8 @@ export function SettingsView() {
                   (FEATURES.adminProfileFields); остаётся смена пароля */}
               {FEATURES.adminProfileFields && (
                 <Card
-                  title="Профиль администратора"
-                  description="Отображается в шапке и в истории действий"
+                  title={tr("admin.settings_view.profil_administratora")}
+                  description={tr("admin.settings_view.otobrazhaetsya_v_shapke_i_v")}
                 >
                   <div className="mb-6 flex items-center gap-4">
                     <div className="flex size-16 items-center justify-center rounded-full bg-linear-to-br from-[#f7e1e7] to-[#b98796] text-lg font-semibold text-[#1a1014]">
@@ -501,7 +500,7 @@ export function SettingsView() {
                     </div>
                     <div>
                       <div className="font-medium">
-                        {draft.profile.name.trim() || "Без имени"}
+                        {draft.profile.name.trim() || tr("admin.settings_view.bez_imeni")}
                       </div>
                       <div className="mt-0.5 flex items-center gap-2 text-sm text-blk-muted">
                         {draft.profile.email}
@@ -513,7 +512,7 @@ export function SettingsView() {
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <Field label="ФИО" error={nameError}>
+                      <Field label={valueLabel("ФИО")} error={nameError}>
                         <input
                           value={draft.profile.name}
                           onChange={(e) =>
@@ -533,7 +532,7 @@ export function SettingsView() {
                         className={fieldClass}
                       />
                     </Field>
-                    <Field label="Роль">
+                    <Field label={tr("admin.settings_view.rol")}>
                       <select
                         value={draft.profile.role}
                         onChange={(e) =>
@@ -551,13 +550,13 @@ export function SettingsView() {
               )}
 
               <Card
-                title="Смена пароля"
-                description="Оставьте поля пустыми, если не хотите менять пароль"
+                title={tr("admin.settings_view.smena_parolya")}
+                description={tr("admin.settings_view.ostavte_polya_pustymi_esli_ne")}
               >
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
                     <Field
-                      label="Текущий пароль"
+                      label={tr("common.value.ff9fr9")}
                       error={passwordErrors.current}
                     >
                       <PasswordInput
@@ -568,11 +567,11 @@ export function SettingsView() {
                       />
                     </Field>
                   </div>
-                  <Field label="Новый пароль" error={passwordErrors.next}>
+                  <Field label={tr("common.value.1c1fyny")} error={passwordErrors.next}>
                     <PasswordInput
                       value={passwords.next}
                       onChange={(v) => updatePassword("next", v)}
-                      placeholder="Минимум 8 символов"
+                      placeholder={tr("admin.settings_view.minimum_8_simvolov")}
                       autoComplete="new-password"
                     />
                     {strength && (
@@ -596,13 +595,13 @@ export function SettingsView() {
                     )}
                   </Field>
                   <Field
-                    label="Повторите пароль"
+                    label={tr("admin.settings_view.povtorite_parol")}
                     error={passwordErrors.confirm}
                   >
                     <PasswordInput
                       value={passwords.confirm}
                       onChange={(v) => updatePassword("confirm", v)}
-                      placeholder="Повторите новый пароль"
+                      placeholder={tr("admin.settings_view.povtorite_novyy_parol")}
                       autoComplete="new-password"
                     />
                   </Field>
@@ -614,15 +613,15 @@ export function SettingsView() {
           {tab === "platform" && (
             <>
               <Card
-                title="Учреждение"
-                description="Название, логотип, акцентный цвет, звонки, шкала оценок, формула итога и учебный год"
+                title={tr("common.verify_view.uchrezhdenie")}
+                description={tr("admin.settings_view.nazvanie_logotip_akcentnyy_cvet_zvonki")}
               >
                 <Link
                   href="/institution"
                   className={`${secondaryButtonClass} w-fit`}
                 >
                   <Building2 className="size-4 text-blk-accent" />
-                  Открыть настройки учреждения
+                  {tr("admin.settings_view.otkryt_nastroyki_uchrezhdeniya")}
                 </Link>
               </Card>
               <DemoDataCard />
@@ -631,28 +630,28 @@ export function SettingsView() {
 
           {FEATURES.adminNotifySettings && tab === "notifications" && (
             <Card
-              title="Уведомления"
-              description="Как платформа сообщает вам о событиях"
+              title={tr("common.notification_bell.uvedomleniya")}
+              description={tr("admin.settings_view.kak_platforma_soobschaet_vam_o")}
             >
               <div className="divide-y divide-blk-border">
                 <ToggleRow
                   icon={Mail}
-                  title="Email-уведомления"
-                  description="Итоги импорта, новые студенты и отчеты на admin-почту"
+                  title={tr("admin.settings_view.email_uvedomleniya")}
+                  description={tr("admin.settings_view.itogi_importa_novye_studenty_i")}
                   checked={draft.notifications.email}
                   onChange={(v) => update("notifications", "email", v)}
                 />
                 <ToggleRow
                   icon={Volume2}
-                  title="Системные звуки"
-                  description="Звуковой сигнал при завершении операций и ошибках"
+                  title={tr("admin.settings_view.sistemnye_zvuki")}
+                  description={tr("admin.settings_view.zvukovoy_signal_pri_zavershenii_operaciy")}
                   checked={draft.notifications.sounds}
                   onChange={(v) => update("notifications", "sounds", v)}
                 />
                 <ToggleRow
                   icon={BellRing}
-                  title="Push-уведомления"
-                  description="Всплывающие уведомления в браузере о срочных событиях"
+                  title={tr("admin.settings_view.push_uvedomleniya")}
+                  description={tr("admin.settings_view.vsplyvayuschie_uvedomleniya_v_brauzere_o")}
                   checked={draft.notifications.push}
                   onChange={(v) => update("notifications", "push", v)}
                 />
@@ -663,8 +662,8 @@ export function SettingsView() {
           {tab === "security" && (
             <>
               <Card
-                title="Двухфакторная аутентификация"
-                description="Обязательна для администратора: после пароля — 6-значный код из Google Authenticator или аналога"
+                title={tr("admin.settings_view.dvuhfaktornaya_autentifikaciya")}
+                description={tr("admin.settings_view.obyazatelna_dlya_administratora_posle_pa")}
               >
                 <TwoFactorRow
                   required
@@ -673,8 +672,8 @@ export function SettingsView() {
               </Card>
 
               <Card
-                title="Журнал входов"
-                description="Кто, когда и с какого устройства входил в учреждение (последние 50)"
+                title={tr("admin.settings_view.zhurnal_vhodov")}
+                description={tr("admin.settings_view.kto_kogda_i_s_kakogo")}
               >
                 <LoginJournal />
               </Card>
@@ -686,8 +685,8 @@ export function SettingsView() {
           </Card>
 
           <Card
-            title="Поддержка"
-            description="Ошибка или вопрос по платформе — ответ придёт в «Мои обращения»"
+            title={tr("admin.settings_view.podderzhka")}
+            description={tr("admin.settings_view.oshibka_ili_vopros_po_platforme")}
           >
             <ReportProblemButton />
           </Card>

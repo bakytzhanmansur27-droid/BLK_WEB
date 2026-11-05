@@ -19,6 +19,8 @@ import {
 import { buildWorkbook, XLSX_MIME, type Cell } from "@/lib/xlsx";
 import { download, filePart } from "@/components/teacher/report-export";
 import { formatDateTime } from "@/components/teacher/reports-data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 export type AnalyticsExport = {
   db: Database;
@@ -36,12 +38,12 @@ export type AnalyticsExport = {
 };
 
 const orDash = (v: number | null, suffix = "") =>
-  v === null ? "нет данных" : `${v}${suffix}`;
+  v === null ? tr("admin.analytics_export.net_dannyh") : `${v}${suffix}`;
 
 export function riskReason(r: RiskRow) {
   return [
-    r.lowScore && `балл ниже ${passScore()}`,
-    r.lowAttendance && `посещаемость ниже ${attendanceMin()}%`,
+    r.lowScore && tr("admin.analytics_export.ball_nizhe", { passScore: passScore() }),
+    r.lowAttendance && tr("admin.analytics_export.poseschaemost_nizhe", { attendanceMin: attendanceMin() }),
   ]
     .filter(Boolean)
     .join(", ");
@@ -56,23 +58,21 @@ export function analyticsWorkbook(x: AnalyticsExport) {
   const name = institution().name.trim();
   const pass = passScore();
   const forecast = x.mode === "current";
-  const scoreWord = forecast ? "текущий средний" : "итог";
+  const scoreWord = forecast ? tr("admin.analytics_export.tekuschiy_sredniy") : tr("admin.analytics_export.itog");
   const preamble = [
     ...(name ? [{ text: name }] : []),
-    { text: "Аналитика успеваемости", title: true },
+    { text: tr("admin.analytics_export.analitika_uspevaemosti"), title: true },
     { text: x.filterText },
     {
-      text: `Баллы: ${ANALYTICS_MODE_LABEL[x.mode].toLowerCase()}${
-        forecast ? " (прогноз по текущим баллам)" : ""
-      }`,
+      text: tr("admin.analytics_export.bally", { toLowerCase: ANALYTICS_MODE_LABEL[x.mode].toLowerCase(), value: valueLabel(forecast ? tr("admin.analytics_export.prognoz_po_tekuschim_ballam") : "") }),
     },
     {
-      text: `Пороги: проходной балл ${pass}, качество от ${qualityScore()}, посещаемость от ${attendanceMin()}%`,
+      text: tr("admin.analytics_export.porogi_prohodnoy_ball_kachestvo_ot", { pass, qualityScore: qualityScore(), attendanceMin: attendanceMin() }),
     },
     {
-      text: `Студентов: ${orDash(x.kpis.students)} · средний балл: ${orDash(x.kpis.average)} · успеваемость: ${orDash(x.kpis.passRate, "%")} · качество: ${orDash(x.kpis.quality, "%")} · посещаемость: ${orDash(x.kpis.attendance, "%")} · ${forecast ? "в зоне риска" : "должников"}: ${orDash(x.kpis.debtors)}`,
+      text: tr("admin.analytics_export.studentov_sredniy_ball_uspevaemost_kache", { orDash: orDash(x.kpis.students), orDash2: orDash(x.kpis.average), orDash3: orDash(x.kpis.passRate, "%"), orDash4: orDash(x.kpis.quality, "%"), orDash5: orDash(x.kpis.attendance, "%"), value: valueLabel(forecast ? tr("admin.analytics_export.v_zone_riska") : tr("admin.analytics_export.dolzhnikov")), orDash6: orDash(x.kpis.debtors) }),
     },
-    { text: `Дата выгрузки: ${formatDateTime(new Date().toISOString())}` },
+    { text: tr("admin.analytics_export.data_vygruzki", { formatDateTime: formatDateTime(new Date().toISOString()) }) },
   ];
 
   const groupRows: Cell[][] = x.groups.map((g) => {
@@ -90,19 +90,19 @@ export function analyticsWorkbook(x: AnalyticsExport) {
 
   const bytes = buildWorkbook([
     {
-      name: "Сводка",
+      name: tr("admin.analytics_export.svodka"),
       preamble,
       header: [
         "Группа",
-        "Студентов",
-        `Средний балл (${scoreWord})`,
-        "Посещаемость, %",
-        forecast ? "В зоне риска" : "Должников",
+        tr("admin.analytics_export.studentov"),
+        tr("admin.analytics_export.sredniy_ball", { scoreWord: valueLabel(scoreWord) }),
+        tr("admin.analytics_export.poseschaemost"),
+        forecast ? tr("admin.analytics_export.v_zone_riska_2") : tr("admin.analytics_export.dolzhnikov_2"),
       ],
       rows: groupRows,
       footer: [
         [
-          "Итого",
+          tr("admin.analytics_export.itogo"),
           x.kpis.students ?? 0,
           x.kpis.average,
           x.kpis.attendance,
@@ -112,25 +112,25 @@ export function analyticsWorkbook(x: AnalyticsExport) {
       danger: { columns: [2], below: pass },
     },
     {
-      name: "Дисциплины",
+      name: valueLabel("Дисциплины"),
       preamble,
-      header: ["Дисциплина", `Средний балл (${scoreWord})`, "Оценок"],
+      header: ["Дисциплина", tr("admin.analytics_export.sredniy_ball", { scoreWord: valueLabel(scoreWord) }), tr("admin.analytics_export.ocenok")],
       rows: x.subjects.map((s) => [s.label, s.value, s.count]),
       danger: { columns: [1], below: pass },
     },
     {
-      name: "Преподаватели",
+      name: tr("admin.teachers_view.prepodavateli"),
       preamble,
       header: [
         "Преподаватель",
-        "Пар по расписанию",
-        "Отмечено пар",
-        "По QR",
-        "Вручную",
-        "Заполненность журнала, %",
-        "Тестов",
-        "Проверено работ",
-        "Ждут проверки",
+        tr("admin.analytics_export.par_po_raspisaniyu"),
+        tr("admin.analytics_export.otmecheno_par"),
+        tr("admin.analytics_export.po_qr"),
+        tr("admin.analytics_export.vruchnuyu"),
+        tr("admin.analytics_export.zapolnennost_zhurnala"),
+        tr("admin.analytics_export.testov"),
+        tr("admin.analytics_export.provereno_rabot"),
+        tr("admin.analytics_export.zhdut_proverki"),
       ],
       rows: x.teachers.map((t) => [
         t.name,
@@ -145,17 +145,17 @@ export function analyticsWorkbook(x: AnalyticsExport) {
       ]),
     },
     {
-      name: "Группы риска",
+      name: tr("admin.analytics_export.gruppy_riska"),
       preamble,
       header: [
         "№",
-        "Студент",
+        tr("common.verify_view.student"),
         "ID",
         "Группа",
-        "Проблемная дисциплина",
-        forecast ? "Текущий балл" : "Итог",
-        "Посещаемость, %",
-        "Причина",
+        tr("admin.analytics_export.problemnaya_disciplina"),
+        forecast ? tr("admin.analytics_export.tekuschiy_ball") : tr("admin.analytics_export.itog_2"),
+        tr("admin.analytics_export.poseschaemost"),
+        tr("admin.analytics_export.prichina"),
       ],
       rows: x.risks.map((r, i) => [
         i + 1,
@@ -167,7 +167,7 @@ export function analyticsWorkbook(x: AnalyticsExport) {
         r.attendance,
         riskReason(r),
       ]),
-      footer: [[null, `Всего: ${x.risks.length}`]],
+      footer: [[null, tr("admin.analytics_export.vsego", { count: x.risks.length })]],
       textColumns: [2],
       danger: { columns: [5], below: pass },
       warn: x.risks.flatMap((r, i) =>
@@ -178,7 +178,7 @@ export function analyticsWorkbook(x: AnalyticsExport) {
 
   const filename = `${[
     "Аналитика",
-    x.group === "all" ? "Все_группы" : x.group,
+    x.group === "all" ? tr("admin.analytics_export.vse_gruppy") : x.group,
     almatyDate(new Date().toISOString()),
   ]
     .map(filePart)

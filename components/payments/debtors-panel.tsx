@@ -17,6 +17,8 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { usePaymentsAdmin } from "./use-payments-admin";
 import { MoneyInput, PaymentProgress } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 15;
 
@@ -91,19 +93,19 @@ export function DebtorsPanel({
 
   async function exportExcel() {
     downloadXlsx(
-      `Должники_${academicYearLabel(year)}_${today}`,
-      "Должники",
+      tr("admin.debtors_panel.dolzhniki", { academicYearLabel: academicYearLabel(year), today }),
+      tr("admin.debtors_panel.dolzhniki_2"),
       [
         "ID",
-        "Студент",
+        tr("common.verify_view.student"),
         "Группа",
-        "К оплате, ₸",
-        "Оплачено, ₸",
-        "Остаток, ₸",
-        "Просрочено, ₸",
-        "Дней просрочки",
-        "Следующий платёж",
-        "Сумма платежа, ₸",
+        tr("admin.debtors_panel.k_oplate"),
+        tr("admin.debtors_panel.oplacheno"),
+        tr("admin.debtors_panel.ostatok"),
+        tr("admin.debtors_panel.prosrocheno"),
+        tr("admin.debtors_panel.dney_prosrochki"),
+        tr("admin.debtors_panel.sleduyuschiy_platezh"),
+        tr("admin.debtors_panel.summa_platezha"),
       ],
       filtered.map((r) => [
         r.studentId,
@@ -136,18 +138,18 @@ export function DebtorsPanel({
           <input
             value={query}
             onChange={(e) => reset(setQuery)(e.target.value)}
-            placeholder="ФИО или ID студента"
-            aria-label="Поиск должника"
+            placeholder={tr("admin.debtors_panel.fio_ili_id_studenta")}
+            aria-label={tr("admin.debtors_panel.poisk_dolzhnika")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={group}
           onChange={(e) => reset(setGroup)(e.target.value)}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} min-w-[130px]`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {groups.map((g) => (
             <option key={g}>{g}</option>
           ))}
@@ -156,8 +158,8 @@ export function DebtorsPanel({
           <MoneyInput
             value={minLeft}
             onChange={(e) => reset(setMinLeft)(e.target.value)}
-            placeholder="Остаток от"
-            aria-label="Остаток от, ₸"
+            placeholder={tr("admin.debtors_panel.ostatok_ot")}
+            aria-label={tr("admin.debtors_panel.ostatok_ot_2")}
           />
         </div>
         <label className="flex items-center gap-2 rounded-xl px-2 py-2 text-sm">
@@ -167,7 +169,7 @@ export function DebtorsPanel({
             onChange={(e) => reset(setOverdueOnly)(e.target.checked)}
             className="size-4 accent-[var(--color-blk-accent)]"
           />
-          Только с просрочкой
+          {tr("admin.debtors_panel.tolko_s_prosrochkoy")}
         </label>
         {hasFilters && (
           <button
@@ -182,7 +184,7 @@ export function DebtorsPanel({
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
         <button
@@ -192,19 +194,18 @@ export function DebtorsPanel({
           className={`${secondaryButtonClass} disabled:opacity-50 sm:ml-auto`}
         >
           <FileSpreadsheet className="size-4 text-blk-accent" />
-          Скачать Excel
+          {tr("common.value.txtck0")}
         </button>
       </section>
 
       <p className="px-1 text-sm text-blk-muted">
-        Должников: {filtered.length} · остаток{" "}
+        {tr("admin.debtors_panel.dolzhnikov_ostatok", { count: filtered.length })}{" "}
         <span className="text-blk-text tabular-nums">
           {moneyText(totals.left)}
         </span>
         {totals.overdue > 0 && (
           <>
-            {" "}
-            · просрочено{" "}
+            {" "}{tr("admin.debtors_panel.prosrocheno_2")}{" "}
             <span className="text-[#ff8fae] tabular-nums">
               {moneyText(totals.overdue)}
             </span>
@@ -217,11 +218,11 @@ export function DebtorsPanel({
           <table className="w-full min-w-[780px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-5 font-medium">Студент</th>
-                <th className="py-3.5 pr-4 font-medium">Группа</th>
-                <th className="py-3.5 pr-4 font-medium">Остаток</th>
-                <th className="py-3.5 pr-4 font-medium">Просрочено</th>
-                <th className="py-3.5 pr-5 font-medium">Следующий платёж</th>
+                <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.student")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.ui.ostatok")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.blink_screen.prosrocheno")}</th>
+                <th className="py-3.5 pr-5 font-medium">{tr("admin.debtors_panel.sleduyuschiy_platezh")}</th>
               </tr>
             </thead>
             <tbody>
@@ -259,7 +260,7 @@ export function DebtorsPanel({
                       <span className="text-[#ff8fae]">
                         {moneyText(r.summary.overdueAmount)}
                         <span className="block text-xs">
-                          {r.overdueDays} дн.
+                          {tr("admin.debtors_panel.dn", { overdueDays: r.overdueDays })}
                         </span>
                       </span>
                     ) : (
@@ -275,7 +276,7 @@ export function DebtorsPanel({
                         </span>
                       </>
                     ) : (
-                      <span className="text-blk-muted">без графика</span>
+                      <span className="text-blk-muted">{tr("admin.debtors_panel.bez_grafika")}</span>
                     )}
                   </td>
                 </tr>
@@ -291,12 +292,12 @@ export function DebtorsPanel({
                     ) : !data ? (
                       <span className="inline-flex items-center gap-2">
                         <LoaderCircle className="size-4 animate-spin" />
-                        Считаем остатки…
+                        {tr("admin.debtors_panel.schitaem_ostatki")}
                       </span>
                     ) : rows.length ? (
-                      "Никого не найдено"
+                      tr("admin.debtors_panel.nikogo_ne_naydeno")
                     ) : (
-                      "Должников нет"
+                      tr("admin.debtors_panel.dolzhnikov_net")
                     )}
                   </td>
                 </tr>

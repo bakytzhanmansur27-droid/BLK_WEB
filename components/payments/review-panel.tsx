@@ -20,6 +20,8 @@ import { openReceipt, paymentsApi } from "@/lib/data/payments-api";
 import { useDatabase } from "@/lib/data/provider";
 import { ReviewDialogs, type ReviewAction } from "./review-modals";
 import { fileSizeText, reviewedText } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * «На проверке»: чеки в ожидании, старые сверху — открыть файл,
@@ -62,18 +64,18 @@ export function ReviewPanel({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ФИО или ID студента"
-            aria-label="Поиск чека по студенту"
+            placeholder={tr("admin.debtors_panel.fio_ili_id_studenta")}
+            aria-label={tr("admin.review_panel.poisk_cheka_po_studentu")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={group}
           onChange={(e) => setGroup(e.target.value)}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} min-w-[140px]`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {groups.map((g) => (
             <option key={g}>{g}</option>
           ))}
@@ -86,14 +88,14 @@ export function ReviewPanel({
           ) : !data ? (
             <span className="inline-flex items-center gap-2">
               <LoaderCircle className="size-4 animate-spin" />
-              Загружаем чеки…
+              {tr("admin.review_panel.zagruzhaem_cheki")}
             </span>
           ) : (
             <>
               <Inbox className="size-6 text-blk-accent" />
               {q || group !== "all"
-                ? "Чеки не найдены"
-                : "Чеков на проверке нет"}
+                ? tr("admin.review_panel.cheki_ne_naydeny")
+                : tr("admin.review_panel.chekov_na_proverke_net")}
             </>
           )}
         </section>
@@ -119,8 +121,7 @@ export function ReviewPanel({
                       {studentName}
                     </button>
                     <div className="text-sm text-blk-muted">
-                      {p.studentId} · {studentGroup} · загружен{" "}
-                      {reviewedText(p.createdAt)}
+                      {tr("admin.review_panel.zagruzhen", { studentId: p.studentId, studentGroup, reviewedText: reviewedText(p.createdAt) })}
                     </div>
                   </div>
                   <div className="min-w-[150px]">
@@ -128,12 +129,12 @@ export function ReviewPanel({
                       {moneyText(p.amount)}
                     </div>
                     <div className="text-sm text-blk-muted tabular-nums">
-                      оплачен {dayText(p.paidOn)}
+                      {tr("admin.review_panel.oplachen", { dayText: dayText(p.paidOn) })}
                     </div>
                   </div>
                   {summary && (
                     <div className="min-w-[150px] text-sm">
-                      <div className="text-blk-muted">Остаток по плану</div>
+                      <div className="text-blk-muted">{tr("admin.review_panel.ostatok_po_planu")}</div>
                       <div
                         className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : ""}`}
                       >
@@ -151,7 +152,7 @@ export function ReviewPanel({
                       title={`${p.fileName} · ${fileSizeText(p.sizeBytes)}`}
                     >
                       <ExternalLink className="size-4 text-blk-accent" />
-                      Чек
+                      {tr("admin.review_panel.chek")}
                     </button>
                     <button
                       type="button"
@@ -159,7 +160,7 @@ export function ReviewPanel({
                       className="flex items-center gap-1.5 rounded-xl bg-emerald-300/10 px-3 py-2 text-sm font-medium text-emerald-300 transition-colors hover:bg-emerald-300/20"
                     >
                       <Check className="size-4" />
-                      Подтвердить
+                      {tr("admin.review_modals.podtverdit")}
                     </button>
                     <button
                       type="button"
@@ -167,7 +168,7 @@ export function ReviewPanel({
                       className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
                     >
                       <X className="size-4" />
-                      Отклонить
+                      {tr("admin.review_modals.otklonit")}
                     </button>
                   </div>
                 </li>

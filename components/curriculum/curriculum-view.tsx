@@ -40,6 +40,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { CopyCurriculumModal } from "./copy-curriculum-modal";
 import { CurriculumModal } from "./curriculum-modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 
@@ -76,16 +78,16 @@ export function CurriculumView() {
     try {
       const parsed = parseTable(await readSpreadsheet(file), "curriculum");
       if (!parsed.ok)
-        toast.error("Файл не подходит для импорта", {
+        toast.error(tr("admin.dashboard_main.fayl_ne_podhodit_dlya_importa"), {
           description: parsed.error,
         });
       else setPendingImport({ fileName: file.name, rows: parsed.rows });
     } catch (err) {
-      toast.error("Не удалось прочитать файл", {
+      toast.error(tr("admin.dashboard_main.ne_udalos_prochitat_fayl"), {
         description:
           err instanceof SpreadsheetError
             ? err.message
-            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+            : tr("admin.dashboard_main.povrezhden_ili_eto_ne_tablica", { name: file.name }),
       });
     } finally {
       setReading(false);
@@ -97,18 +99,18 @@ export function CurriculumView() {
     try {
       created = await api.createCurriculumItems(inputs);
     } catch (e) {
-      toastDataError(e, "План не скопирован");
+      toastDataError(e, tr("admin.curriculum_view.plan_ne_skopirovan"));
       return;
     }
     const groups = new Set(created.map((c) => c.group)).size;
-    toast.success(`План ${source} скопирован`, {
-      description: `Дисциплин: ${created.length} · ${peopleLabel("groups", groups)} · ведущих назначьте в плане групп`,
+    toast.success(tr("admin.curriculum_view.plan_skopirovan", { source }), {
+      description: tr("admin.curriculum_view.disciplin_veduschih_naznachte_v_plane", { count: created.length, peopleLabel: peopleLabel("groups", groups) }),
       action: {
-        label: "Отменить",
+        label: tr("admin.students_view.otmenit"),
         onClick: () =>
           api
             .deleteCurriculumItems(created.map((c) => c.id))
-            .catch((e) => toastDataError(e, "Не удалось отменить")),
+            .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_otmenit"))),
       },
     });
     setCopying(false);
@@ -175,32 +177,32 @@ export function CurriculumView() {
     try {
       removed = await api.deleteCurriculumItem(item.id);
     } catch (e) {
-      toastDataError(e, "Не удалось удалить");
+      toastDataError(e, tr("admin.curriculum_view.ne_udalos_udalit"));
       return;
     }
     toast.success(
-      `${subjectName(db, removed.subjectId)} убрана из плана ${removed.group}`,
+      tr("admin.curriculum_view.ubrana_iz_plana", { subjectName: subjectName(db, removed.subjectId), group: removed.group }),
       {
         action: {
-          label: "Отменить",
+          label: tr("admin.students_view.otmenit"),
           onClick: () =>
             api
               .restoreCurriculumItem(removed)
-              .catch((e) => toastDataError(e, "Не удалось восстановить")),
+              .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
         },
       },
     );
   }
 
   async function handleSubmit(values: CurriculumInput) {
-    const label = `${subjectName(db, values.subjectId)} · ${values.group} · ${values.semester} семестр`;
+    const label = tr("admin.curriculum_view.semestr", { subjectName: subjectName(db, values.subjectId), group: values.group, semester: values.semester });
     try {
       if (modal?.mode === "edit") {
         await api.updateCurriculumItem(modal.item.id, values);
-        toast.success("Изменения сохранены", { description: label });
+        toast.success(tr("admin.students_view.izmeneniya_sohraneny"), { description: label });
       } else {
         await api.createCurriculumItem(values);
-        toast.success("Дисциплина добавлена в план", { description: label });
+        toast.success(tr("admin.curriculum_view.disciplina_dobavlena_v_plan"), { description: label });
       }
     } catch (e) {
       if (e instanceof DataError) toast.error(e.message);
@@ -215,11 +217,10 @@ export function CurriculumView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Учебные планы
+            {tr("admin.sidebar.uchebnye_plany")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Групп с планом: {planned} из {db.groups.length} · дисциплин в
-            планах: {rows.length}
+            {tr("admin.curriculum_view.grupp_s_planom_iz_disciplin", { planned, count: db.groups.length, count2: rows.length })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -227,10 +228,10 @@ export function CurriculumView() {
             type="button"
             onClick={() => downloadCurriculumTemplate(db)}
             className={secondaryButtonClass}
-            title="Шаблон Excel для импорта учебного плана"
+            title={tr("admin.curriculum_view.shablon_excel_dlya_importa_uchebnogo")}
           >
             <Download className="size-4 text-blk-accent" />
-            Скачать шаблон
+            {tr("admin.dashboard_main.skachat_shablon")}
           </button>
           <button
             type="button"
@@ -243,7 +244,7 @@ export function CurriculumView() {
             ) : (
               <Upload className="size-4 text-blk-accent" />
             )}
-            Импорт из Excel
+            {tr("admin.curriculum_view.import_iz_excel")}
           </button>
           <input
             ref={fileInputRef}
@@ -258,13 +259,13 @@ export function CurriculumView() {
             disabled={rows.length === 0}
             title={
               rows.length === 0
-                ? "Сначала составьте план хотя бы одной группы"
-                : "Дисциплины, часы и кредиты одной группы — в другие"
+                ? tr("admin.curriculum_view.snachala_sostavte_plan_hotya_by")
+                : tr("admin.curriculum_view.discipliny_chasy_i_kredity_odnoy")
             }
             className={`${secondaryButtonClass} disabled:opacity-50`}
           >
             <CopyPlus className="size-4 text-blk-accent" />
-            Скопировать план из группы
+            {tr("admin.copy_curriculum_modal.skopirovat_plan_iz_gruppy")}
           </button>
           <button
             type="button"
@@ -272,7 +273,7 @@ export function CurriculumView() {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Добавить дисциплину
+            {tr("admin.curriculum_view.dobavit_disciplinu")}
           </button>
         </div>
       </header>
@@ -284,17 +285,17 @@ export function CurriculumView() {
           <input
             value={query}
             onChange={(e) => resetPage(setQuery)(e.target.value)}
-            placeholder="Поиск по дисциплине или преподавателю..."
+            placeholder={tr("admin.curriculum_view.poisk_po_discipline_ili_prepodavatelyu")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={group}
           onChange={(e) => resetPage(setGroup)(e.target.value)}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {db.groups.map((g) => (
             <option key={g.id}>{g.id}</option>
           ))}
@@ -302,13 +303,13 @@ export function CurriculumView() {
         <select
           value={semester}
           onChange={(e) => resetPage(setSemester)(e.target.value)}
-          aria-label="Семестр"
+          aria-label={valueLabel("Семестр")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все семестры</option>
+          <option value="all">{tr("admin.copy_curriculum_modal.vse_semestry")}</option>
           {SEMESTERS.map((s) => (
             <option key={s} value={s}>
-              {s} семестр
+              {tr("admin.copy_curriculum_modal.semestr", { s })}
             </option>
           ))}
         </select>
@@ -324,7 +325,7 @@ export function CurriculumView() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -332,17 +333,17 @@ export function CurriculumView() {
       {/* Итоги выбранного плана */}
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2.5 text-sm">
         <span className="text-blk-muted">
-          {group === "all" ? "Все группы" : group} ·{" "}
-          {semester === "all" ? "все семестры" : `${semester} семестр`}
+          {group === "all" ? tr("admin.students_view.vse_gruppy") : group} ·{" "}
+          {semester === "all" ? tr("admin.curriculum_view.vse_semestry") : tr("admin.curriculum_import.semestr", { semester })}
         </span>
         <span>
-          Дисциплин: <span className="font-medium">{filtered.length}</span>
+          {tr("admin.curriculum_view.disciplin")}{" "}<span className="font-medium">{filtered.length}</span>
         </span>
         <span>
-          Часов: <span className="font-medium tabular-nums">{hours}</span>
+          {tr("admin.curriculum_view.chasov")}{" "}<span className="font-medium tabular-nums">{hours}</span>
         </span>
         <span>
-          Кредитов: <span className="font-medium tabular-nums">{credits}</span>
+          {tr("admin.curriculum_view.kreditov")}{" "}<span className="font-medium tabular-nums">{credits}</span>
         </span>
       </div>
 
@@ -352,16 +353,16 @@ export function CurriculumView() {
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-5 font-medium">Дисциплина</th>
-                <th className="py-3.5 pr-4 font-medium">Группа</th>
-                <th className="py-3.5 pr-4 font-medium">Семестр</th>
-                <th className="py-3.5 pr-4 font-medium">Часы</th>
-                <th className="py-3.5 pr-4 font-medium">Кредиты</th>
-                <th className="py-3.5 pr-4 font-medium">Контроль</th>
+                <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.value.1xeg585")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.1g1iqa1")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.1jlpaeu")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.575955")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.curriculum_view.kontrol")}</th>
                 <th className="py-3.5 pr-4 font-medium">
-                  Ведущий преподаватель
+                  {tr("admin.curriculum_modal.veduschiy_prepodavatel")}
                 </th>
-                <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.students_view.deystviya")}</th>
               </tr>
             </thead>
             <tbody>
@@ -393,14 +394,14 @@ export function CurriculumView() {
                         </span>
                       </div>
                     ) : (
-                      <span className="text-blk-muted">Не назначен</span>
+                      <span className="text-blk-muted">{tr("admin.curriculum_modal.ne_naznachen")}</span>
                     )}
                   </td>
                   <td className="py-3 pr-5">
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"
-                        aria-label={`Редактировать ${c.subject} · ${c.group}`}
+                        aria-label={tr("admin.curriculum_view.redaktirovat", { subject: c.subject, group: c.group })}
                         onClick={() => setModal({ mode: "edit", item: c })}
                         className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
                       >
@@ -408,7 +409,7 @@ export function CurriculumView() {
                       </button>
                       <button
                         type="button"
-                        aria-label={`Удалить ${c.subject} · ${c.group}`}
+                        aria-label={tr("admin.curriculum_view.udalit", { subject: c.subject, group: c.group })}
                         onClick={() => removeItem(c)}
                         className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
                       >
@@ -424,9 +425,9 @@ export function CurriculumView() {
                     colSpan={8}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {hasFilters
-                      ? "В выбранном плане нет дисциплин"
-                      : "Учебные планы пока пусты"}
+                    {valueLabel(hasFilters
+                      ? tr("admin.curriculum_view.v_vybrannom_plane_net_disciplin")
+                      : tr("admin.curriculum_view.uchebnye_plany_poka_pusty"))}
                   </td>
                 </tr>
               )}
@@ -449,10 +450,10 @@ export function CurriculumView() {
           key={modal.mode === "edit" ? modal.item.id : "create"}
           title={
             modal.mode === "edit"
-              ? "Редактировать дисциплину плана"
-              : "Добавить дисциплину в план"
+              ? tr("admin.curriculum_view.redaktirovat_disciplinu_plana")
+              : tr("admin.curriculum_view.dobavit_disciplinu_v_plan")
           }
-          submitLabel={modal.mode === "edit" ? "Сохранить" : "Добавить"}
+          submitLabel={modal.mode === "edit" ? tr("common.avatar_cropper.sohranit") : tr("admin.students_view.dobavit")}
           initial={
             modal.mode === "edit"
               ? {

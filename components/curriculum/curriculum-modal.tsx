@@ -17,6 +17,8 @@ import {
   type CurriculumInput,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   title: string;
@@ -94,7 +96,7 @@ export function CurriculumModal({
     const hours = Number(values.hours);
     const credits = Number(values.credits);
     const next: Errors = {};
-    if (!values.subjectId) next.subjectId = "Выберите дисциплину";
+    if (!values.subjectId) next.subjectId = tr("admin.curriculum_modal.vyberite_disciplinu");
     else if (
       db.curriculum.some(
         (c) =>
@@ -104,11 +106,11 @@ export function CurriculumModal({
           c.subjectId === values.subjectId,
       )
     )
-      next.subjectId = "Уже есть в плане на этот семестр";
+      next.subjectId = tr("admin.curriculum_modal.uzhe_est_v_plane_na");
     if (!Number.isInteger(credits) || credits < 1 || credits > 15)
-      next.credits = "От 1 до 15";
+      next.credits = tr("admin.curriculum_modal.ot_1_do_15");
     if (!Number.isInteger(hours) || hours < 1 || hours > 900)
-      next.hours = "От 1 до 900";
+      next.hours = tr("admin.curriculum_modal.ot_1_do_900");
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -120,7 +122,7 @@ export function CurriculumModal({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
-          <Field label="Группа">
+          <Field label={valueLabel("Группа")}>
             <select
               value={values.group}
               onChange={(e) => update("group", e.target.value)}
@@ -131,7 +133,7 @@ export function CurriculumModal({
               ))}
             </select>
           </Field>
-          <Field label="Семестр">
+          <Field label={valueLabel("Семестр")}>
             <select
               value={values.semester}
               onChange={(e) => update("semester", Number(e.target.value))}
@@ -139,13 +141,13 @@ export function CurriculumModal({
             >
               {SEMESTERS.map((s) => (
                 <option key={s} value={s}>
-                  {s} семестр
+                  {tr("admin.copy_curriculum_modal.semestr", { s })}
                 </option>
               ))}
             </select>
           </Field>
           <div className="col-span-2">
-            <Field label="Дисциплина" error={errors.subjectId}>
+            <Field label={valueLabel("Дисциплина")} error={errors.subjectId}>
               <select
                 autoFocus
                 value={values.subjectId}
@@ -153,7 +155,7 @@ export function CurriculumModal({
                 className={fieldClass}
               >
                 <option value="" disabled>
-                  Выберите дисциплину
+                  {tr("admin.curriculum_modal.vyberite_disciplinu")}
                 </option>
                 {subjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -163,7 +165,7 @@ export function CurriculumModal({
               </select>
             </Field>
           </div>
-          <Field label="Кредиты" error={errors.credits}>
+          <Field label={valueLabel("Кредиты")} error={errors.credits}>
             <input
               type="number"
               inputMode="numeric"
@@ -174,7 +176,7 @@ export function CurriculumModal({
               className={fieldClass}
             />
           </Field>
-          <Field label="Часы" error={errors.hours}>
+          <Field label={valueLabel("Часы")} error={errors.hours}>
             <input
               type="number"
               inputMode="numeric"
@@ -189,7 +191,7 @@ export function CurriculumModal({
             />
           </Field>
           <div className="col-span-2">
-            <Field label="Форма контроля (необязательно)">
+            <Field label={tr("admin.curriculum_modal.forma_kontrolya_neobyazatelno")}>
               <select
                 value={values.control ?? ""}
                 onChange={(e) =>
@@ -200,23 +202,23 @@ export function CurriculumModal({
                 }
                 className={fieldClass}
               >
-                <option value="">Не указана</option>
+                <option value="">{tr("admin.student_modal.ne_ukazana")}</option>
                 {CONTROL_FORMS.map((f) => (
-                  <option key={f}>{f}</option>
+                  <option key={f}>{valueLabel(f)}</option>
                 ))}
               </select>
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Ведущий преподаватель">
+            <Field label={tr("admin.curriculum_modal.veduschiy_prepodavatel")}>
               <select
                 value={values.teacherId ?? ""}
                 onChange={(e) => update("teacherId", e.target.value || null)}
                 className={fieldClass}
               >
-                <option value="">Не назначен</option>
+                <option value="">{tr("admin.curriculum_modal.ne_naznachen")}</option>
                 {leading.length > 0 && (
-                  <optgroup label="Ведут эту дисциплину">
+                  <optgroup label={tr("admin.curriculum_modal.vedut_etu_disciplinu")}>
                     {leading.map((t) => (
                       <option key={t.id} value={t.id}>
                         {shortName(t.name)} · {t.position}
@@ -224,7 +226,7 @@ export function CurriculumModal({
                     ))}
                   </optgroup>
                 )}
-                <optgroup label="Остальные преподаватели">
+                <optgroup label={tr("admin.curriculum_modal.ostalnye_prepodavateli")}>
                   {others.map((t) => (
                     <option key={t.id} value={t.id}>
                       {shortName(t.name)}
@@ -236,8 +238,7 @@ export function CurriculumModal({
             </Field>
           </div>
           <p className="col-span-2 -mt-1 text-xs text-blk-muted">
-            1 кредит = {HOURS_PER_CREDIT} академических часов — часы
-            пересчитываются, пока их не изменили вручную.
+            {tr("admin.curriculum_modal.1_kredit_akademicheskih_chasov_chasy", { HOURS_PER_CREDIT })}
           </p>
         </div>
 

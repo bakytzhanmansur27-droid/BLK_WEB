@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/modal";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { SpecialtyModal } from "./specialty-modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type ModalState = { mode: "create" } | { mode: "edit"; specialty: Specialty };
 
@@ -68,16 +70,16 @@ export function SpecialtiesPanel() {
     try {
       removed = await api.deleteSpecialty(specialty.id);
     } catch (e) {
-      toastDataError(e, "Не удалось удалить специальность");
+      toastDataError(e, tr("admin.specialties_panel.ne_udalos_udalit_specialnost"));
       return;
     }
-    toast.success(`Специальность «${removed.name}» удалена`, {
+    toast.success(tr("admin.specialties_panel.specialnost_udalena", { name: removed.name }), {
       action: {
-        label: "Отменить",
+        label: tr("admin.students_view.otmenit"),
         onClick: () =>
           api
             .restoreSpecialty(removed)
-            .catch((e) => toastDataError(e, "Не удалось восстановить")),
+            .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
       },
     });
   }
@@ -86,15 +88,15 @@ export function SpecialtiesPanel() {
     try {
       if (modal?.mode === "edit") {
         await api.updateSpecialty(modal.specialty.id, values);
-        toast.success("Изменения сохранены", { description: values.name });
+        toast.success(tr("admin.students_view.izmeneniya_sohraneny"), { description: values.name });
       } else {
         await api.createSpecialty(values);
-        toast.success("Специальность добавлена", {
+        toast.success(tr("admin.specialties_panel.specialnost_dobavlena"), {
           description: [values.code, values.name].filter(Boolean).join(" · "),
         });
       }
     } catch (e) {
-      toastDataError(e, "Не удалось сохранить специальность");
+      toastDataError(e, tr("admin.specialties_panel.ne_udalos_sohranit_specialnost"));
       return;
     }
     setModal(null);
@@ -110,16 +112,16 @@ export function SpecialtiesPanel() {
     try {
       const parsed = parseTable(await readSpreadsheet(file), "specialties");
       if (!parsed.ok)
-        toast.error("Файл не подходит для импорта", {
+        toast.error(tr("admin.dashboard_main.fayl_ne_podhodit_dlya_importa"), {
           description: parsed.error,
         });
       else setPendingImport({ fileName: file.name, rows: parsed.rows });
     } catch (err) {
-      toast.error("Не удалось прочитать файл", {
+      toast.error(tr("admin.dashboard_main.ne_udalos_prochitat_fayl"), {
         description:
           err instanceof SpreadsheetError
             ? err.message
-            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+            : tr("admin.dashboard_main.povrezhden_ili_eto_ne_tablica", { name: file.name }),
       });
     } finally {
       setReading(false);
@@ -134,19 +136,19 @@ export function SpecialtiesPanel() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск по коду, названию или кафедре..."
+            placeholder={tr("admin.specialties_panel.poisk_po_kodu_nazvaniyu_ili")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={level}
           onChange={(e) => setLevel(e.target.value as SpecialtyLevel | "all")}
-          aria-label="Уровень"
+          aria-label={valueLabel("Уровень")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все уровни</option>
+          <option value="all">{tr("admin.specialties_panel.vse_urovni")}</option>
           {SPECIALTY_LEVELS.map((l) => (
-            <option key={l}>{l}</option>
+            <option key={l}>{valueLabel(l)}</option>
           ))}
         </select>
         {hasFilters && (
@@ -159,7 +161,7 @@ export function SpecialtiesPanel() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -167,10 +169,10 @@ export function SpecialtiesPanel() {
             type="button"
             onClick={() => downloadSpecialtiesTemplate(db)}
             className={secondaryButtonClass}
-            title="Шаблон Excel для импорта специальностей"
+            title={tr("admin.specialties_panel.shablon_excel_dlya_importa_specialnostey")}
           >
             <Download className="size-4 text-blk-accent" />
-            Шаблон
+            {tr("admin.groups_view.shablon")}
           </button>
           <button
             type="button"
@@ -183,7 +185,7 @@ export function SpecialtiesPanel() {
             ) : (
               <Upload className="size-4 text-blk-accent" />
             )}
-            Импорт из Excel
+            {tr("admin.curriculum_view.import_iz_excel")}
           </button>
           <input
             ref={fileInputRef}
@@ -198,7 +200,7 @@ export function SpecialtiesPanel() {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Добавить специальность
+            {tr("admin.specialties_panel.dobavit_specialnost")}
           </button>
         </div>
       </div>
@@ -208,11 +210,11 @@ export function SpecialtiesPanel() {
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-5 font-medium">Код</th>
-                <th className="py-3.5 pr-4 font-medium">Специальность</th>
-                <th className="py-3.5 pr-4 font-medium">Уровень</th>
-                <th className="py-3.5 pr-4 font-medium">Срок</th>
-                <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
+                <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.value.1w5hvif")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.pcdmrf")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.z0m1aw")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.specialties_panel.srok")}</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.students_view.deystviya")}</th>
               </tr>
             </thead>
             <tbody>
@@ -234,7 +236,7 @@ export function SpecialtiesPanel() {
                   </td>
                   <td className="py-3 pr-4">
                     <span className="rounded-full border border-blk-border bg-[#17171b] px-2.5 py-0.5 text-xs text-[#c9c9cf]">
-                      {s.level}
+                      {valueLabel(s.level)}
                     </span>
                   </td>
                   <td className="py-3 pr-4 text-[#e4e4e9]">
@@ -244,7 +246,7 @@ export function SpecialtiesPanel() {
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"
-                        aria-label={`Редактировать ${s.name}`}
+                        aria-label={tr("admin.students_view.redaktirovat", { name: s.name })}
                         onClick={() => setModal({ mode: "edit", specialty: s })}
                         className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
                       >
@@ -252,7 +254,7 @@ export function SpecialtiesPanel() {
                       </button>
                       <button
                         type="button"
-                        aria-label={`Удалить ${s.name}`}
+                        aria-label={tr("admin.rooms_view.udalit", { name: s.name })}
                         onClick={() => void remove(s)}
                         className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
                       >
@@ -268,9 +270,9 @@ export function SpecialtiesPanel() {
                     colSpan={5}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {db.specialties.length
-                      ? "Специальности не найдены"
-                      : "Специальностей пока нет — добавьте или загрузите из Excel"}
+                    {valueLabel(db.specialties.length
+                      ? tr("admin.specialties_panel.specialnosti_ne_naydeny")
+                      : tr("admin.specialties_panel.specialnostey_poka_net_dobavte_ili"))}
                   </td>
                 </tr>
               )}
@@ -284,10 +286,10 @@ export function SpecialtiesPanel() {
           key={modal.mode === "edit" ? modal.specialty.id : "create"}
           title={
             modal.mode === "edit"
-              ? `Специальность «${modal.specialty.name}»`
-              : "Добавить специальность"
+              ? tr("admin.specialties_panel.specialnost", { name: modal.specialty.name })
+              : tr("admin.specialties_panel.dobavit_specialnost")
           }
-          submitLabel={modal.mode === "edit" ? "Сохранить" : "Добавить"}
+          submitLabel={modal.mode === "edit" ? tr("common.avatar_cropper.sohranit") : tr("admin.students_view.dobavit")}
           initial={modal.mode === "edit" ? modal.specialty : undefined}
           onClose={closeModal}
           onSubmit={handleSubmit}

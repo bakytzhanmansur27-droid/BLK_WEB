@@ -17,15 +17,17 @@ import { PlansPanel } from "./plans-panel";
 import { ReviewPanel } from "./review-panel";
 import { StudentPaymentsModal } from "./student-payments-modal";
 import { usePaymentsTotals } from "./use-payments-admin";
+import { tr, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Tab = "review" | "debtors" | "plans" | "journal";
 
-const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: "review", label: "На проверке", icon: ReceiptText },
-  { id: "debtors", label: "Должники", icon: TriangleAlert },
-  { id: "plans", label: "Планы", icon: ClipboardList },
-  { id: "journal", label: "Журнал", icon: History },
-];
+const TABS: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { id: "review", label: valueLabel("На проверке"), icon: ReceiptText },
+  { id: "debtors", label: tr("admin.debtors_panel.dolzhniki_2"), icon: TriangleAlert },
+  { id: "plans", label: tr("admin.payments_view.plany"), icon: ClipboardList },
+  { id: "journal", label: tr("admin.group_card.zhurnal"), icon: History },
+]));
 const TAB_IDS = TABS.map((t) => t.id);
 
 /**
@@ -61,18 +63,18 @@ export function PaymentsView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Оплата
+            {tr("common.value.l7y8cj")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
             {totals
-              ? `Планов: ${totals.plans} · к оплате ${moneyText(totals.due)} · оплачено ${moneyText(totals.paid)}`
-              : "Учёт оплаты обучения по чекам студентов"}
+              ? tr("admin.payments_view.planov_k_oplate_oplacheno", { plans: totals.plans, moneyText: moneyText(totals.due), moneyText2: moneyText(totals.paid) })
+              : tr("admin.payments_view.uchet_oplaty_obucheniya_po_chekam")}
           </p>
         </div>
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
-          aria-label="Учебный год"
+          aria-label={valueLabel("Учебный год")}
           className={`${selectClass} min-w-[150px]`}
         >
           {years.map((y) => (
@@ -85,7 +87,7 @@ export function PaymentsView() {
 
       <div
         role="tablist"
-        aria-label="Разделы оплаты"
+        aria-label={tr("admin.payments_view.razdely_oplaty")}
         className="mt-6 flex gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
       >
         {TABS.map(({ id, label, icon: Icon }) => {

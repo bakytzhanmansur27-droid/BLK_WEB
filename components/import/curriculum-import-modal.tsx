@@ -26,17 +26,18 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { SkippedList, Stat } from "./import-modal";
 import { downloadCurriculumErrors } from "./templates";
+import { tr } from "@/lib/i18n";
 
 type Filter = "all" | "errors";
 
 /** Статус строки предпросмотра: текст и цвет. */
 function rowStatus(r: CurriculumImportRow) {
-  if (r.errors.length) return { text: "Ошибка", tone: "text-[#ff8fae]" };
+  if (r.errors.length) return { text: tr("admin.curriculum_import_modal.oshibka"), tone: "text-[#ff8fae]" };
   if (r.action === "update")
-    return { text: "Обновится", tone: "text-amber-300" };
+    return { text: tr("admin.curriculum_import_modal.obnovitsya"), tone: "text-amber-300" };
   if (r.action === "same")
-    return { text: "Без изменений", tone: "text-blk-muted" };
-  return { text: "Добавится", tone: "text-emerald-300" };
+    return { text: tr("admin.curriculum_import_modal.bez_izmeneniy"), tone: "text-blk-muted" };
+  return { text: tr("admin.curriculum_import_modal.dobavitsya"), tone: "text-emerald-300" };
 }
 
 /**
@@ -77,16 +78,16 @@ export function CurriculumImportModal({
       const result = await api.importCurriculum(rows);
       setReport(result);
       const parts = [
-        result.inserted && `добавлено ${result.inserted}`,
-        result.updated && `обновлено ${result.updated}`,
-        result.subjects.length && `новых дисциплин ${result.subjects.length}`,
-        result.skipped.length && `пропущено ${result.skipped.length}`,
+        result.inserted && tr("admin.curriculum_import_modal.dobavleno", { inserted: result.inserted }),
+        result.updated && tr("admin.curriculum_import_modal.obnovleno", { updated: result.updated }),
+        result.subjects.length && tr("admin.curriculum_import_modal.novyh_disciplin", { count: result.subjects.length }),
+        result.skipped.length && tr("admin.curriculum_import_modal.propuscheno", { count: result.skipped.length }),
       ].filter(Boolean);
-      toast.success("Импорт учебного плана завершён", {
-        description: parts.join(", ") || "Без изменений",
+      toast.success(tr("admin.curriculum_import_modal.import_uchebnogo_plana_zavershen"), {
+        description: parts.join(", ") || tr("admin.curriculum_import_modal.bez_izmeneniy"),
       });
     } catch (e) {
-      toastDataError(e, "Учебный план не загружен");
+      toastDataError(e, tr("admin.curriculum_import_modal.uchebnyy_plan_ne_zagruzhen"));
     } finally {
       setImporting(false);
     }
@@ -95,29 +96,29 @@ export function CurriculumImportModal({
   if (report)
     return (
       <Modal
-        title="Итоги импорта учебного плана"
+        title={tr("admin.curriculum_import_modal.itogi_importa_uchebnogo_plana")}
         size="lg"
         closeOnBackdrop={false}
         onClose={onClose}
       >
         <div className="grid grid-cols-2 gap-3 px-6 pt-5 sm:grid-cols-4">
           <Stat
-            label="Добавлено"
+            label={tr("admin.import_modal.dobavleno_2")}
             value={report.inserted}
             tone="text-emerald-300"
           />
           <Stat
-            label="Обновлено"
+            label={tr("admin.curriculum_import_modal.obnovleno_2")}
             value={report.updated}
             tone={report.updated ? "text-amber-300" : "text-blk-muted"}
           />
           <Stat
-            label="Новых дисциплин"
+            label={tr("admin.curriculum_import_modal.novyh_disciplin_2")}
             value={report.subjects.length}
             tone={report.subjects.length ? "text-blk-accent" : "text-blk-muted"}
           />
           <Stat
-            label="Пропущено"
+            label={tr("admin.templates.propuscheno")}
             value={report.skipped.length}
             tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
           />
@@ -125,7 +126,7 @@ export function CurriculumImportModal({
         <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
           {report.subjects.length > 0 && (
             <p className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
-              Созданы дисциплины:{" "}
+              {tr("admin.curriculum_import_modal.sozdany_discipliny")}{" "}
               <span className="text-blk-muted">
                 {report.subjects.join(", ")}
               </span>
@@ -141,7 +142,7 @@ export function CurriculumImportModal({
               className={secondaryButtonClass}
             >
               <Download className="size-4 text-blk-accent" />
-              Скачать ошибки .xlsx
+              {tr("admin.import_modal.skachat_oshibki_xlsx")}
             </button>
           )}
           <button
@@ -149,7 +150,7 @@ export function CurriculumImportModal({
             onClick={onClose}
             className={primaryButtonClass}
           >
-            Готово
+            {tr("common.value.1e0jmys")}
           </button>
         </div>
       </Modal>
@@ -157,7 +158,7 @@ export function CurriculumImportModal({
 
   return (
     <Modal
-      title="Импорт учебного плана"
+      title={tr("admin.curriculum_import_modal.import_uchebnogo_plana")}
       size="lg"
       closeOnBackdrop={false}
       onClose={importing ? () => {} : onClose}
@@ -166,7 +167,7 @@ export function CurriculumImportModal({
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
           <span className="truncate">{fileName}</span>
-          <span className="text-blk-muted">· строк: {plan.rows.length}</span>
+          <span className="text-blk-muted">{tr("admin.import_modal.strok_2", { count: plan.rows.length })}</span>
         </div>
         <div className="flex gap-1.5 text-xs">
           {(
@@ -195,19 +196,18 @@ export function CurriculumImportModal({
       <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
-          Добавится: {plan.insert.length}
+          {tr("admin.curriculum_import_modal.dobavitsya_2", { count: plan.insert.length })}
         </span>
         <span
           className={plan.update.length ? "text-amber-300" : "text-blk-muted"}
         >
-          Обновится: {plan.update.length}
+          {tr("admin.curriculum_import_modal.obnovitsya_2", { count: plan.update.length })}
         </span>
-        <span className="text-blk-muted">Без изменений: {plan.same}</span>
+        <span className="text-blk-muted">{tr("admin.curriculum_import_modal.bez_izmeneniy_2", { same: plan.same })}</span>
         <span
           className={`flex items-center gap-1.5 ${plan.skipped ? "text-[#ff8fae]" : "text-blk-muted"}`}
         >
-          <CircleX className="size-4" />С ошибками: {plan.skipped} — будут
-          пропущены
+          <CircleX className="size-4" />{tr("admin.curriculum_import_modal.s_oshibkami_budut_propuscheny", { skipped: plan.skipped })}
         </span>
       </div>
 
@@ -215,13 +215,13 @@ export function CurriculumImportModal({
         <section className="mx-6 mt-3 rounded-xl border border-blk-accent/30 bg-blk-accent/[0.05] px-3.5 py-3 text-sm">
           <span className="flex items-center gap-1.5 font-medium">
             <FolderPlus className="size-4 text-blk-accent" />
-            Будут созданы дисциплины: {plan.newSubjects.length}
+            {tr("admin.curriculum_import_modal.budut_sozdany_discipliny", { count: plan.newSubjects.length })}
           </span>
           <p className="mt-1.5 text-xs">
             {plan.newSubjects.map((s) => s.name).join(", ")}
           </p>
           <p className="mt-1 text-xs text-blk-muted">
-            Их нет в справочнике — появятся с кредитами из первой строки файла.
+            {tr("admin.curriculum_import_modal.ih_net_v_spravochnike_poyavyatsya")}
           </p>
         </section>
       )}
@@ -286,7 +286,7 @@ export function CurriculumImportModal({
                       </span>
                       {r.newSubject && !bad && (
                         <span className="mt-1 inline-flex rounded-full border border-blk-accent/40 bg-blk-accent/10 px-2 py-0.5 text-[11px] text-blk-accent">
-                          будет создана
+                          {tr("admin.curriculum_import_modal.budet_sozdana")}
                         </span>
                       )}
                     </td>
@@ -335,7 +335,7 @@ export function CurriculumImportModal({
             {visible.length === 0 && (
               <tr>
                 <td colSpan={8} className="py-10 text-center text-blk-muted">
-                  Ошибок нет
+                  {tr("admin.curriculum_import_modal.oshibok_net")}
                 </td>
               </tr>
             )}
@@ -344,9 +344,7 @@ export function CurriculumImportModal({
       </div>
 
       <p className="mx-6 mt-3 text-xs text-blk-muted">
-        Строки с ошибками пропускаются, остальные сохраняются. Дисциплина,
-        которая уже есть в плане группы на этот семестр, не дублируется —
-        обновляются кредиты, часы, форма контроля и ведущий.
+        {tr("admin.curriculum_import_modal.stroki_s_oshibkami_propuskayutsya_ostaln")}
       </p>
 
       <div className="mt-4 flex justify-end gap-3 border-t border-blk-border px-6 py-4">
@@ -356,7 +354,7 @@ export function CurriculumImportModal({
           disabled={importing}
           className={`${secondaryButtonClass} disabled:opacity-50`}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -366,10 +364,10 @@ export function CurriculumImportModal({
         >
           {importing && <LoaderCircle className="size-4 animate-spin" />}
           {importing
-            ? "Сохраняем…"
+            ? tr("admin.curriculum_import_modal.sohranyaem")
             : changes === 0
-              ? "Нечего менять"
-              : `Сохранить: ${plan.insert.length + plan.update.length}`}
+              ? tr("admin.curriculum_import_modal.nechego_menyat")
+              : tr("admin.curriculum_import_modal.sohranit", { value: plan.insert.length + plan.update.length })}
         </button>
       </div>
     </Modal>

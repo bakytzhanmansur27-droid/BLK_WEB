@@ -7,15 +7,16 @@ import { Avatar } from "@/components/ui/avatar";
 import { formatClock, formatShortDate } from "@/lib/data";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr, lazyMap } from "@/lib/i18n";
 
 /** Последние входы — столько строк. */
 const LIMIT = 50;
 
-const ROLE_LABEL: Record<string, string> = {
-  admin: "админ",
-  teacher: "преподаватель",
-  student: "студент",
-};
+const ROLE_LABEL: Record<string, string> = lazyMap(() => ({
+  admin: tr("admin.login_journal.admin"),
+  teacher: tr("common.role_gate.prepodavatel"),
+  student: tr("common.role_gate.student"),
+}));
 
 type LoginEvent = {
   id: number;
@@ -45,7 +46,7 @@ export function LoginJournal() {
       .order("created_at", { ascending: false })
       .limit(LIMIT);
     setLoading(false);
-    if (e) return setError("Журнал не загрузился — попробуйте ещё раз");
+    if (e) return setError(tr("admin.login_journal.zhurnal_ne_zagruzilsya_poprobuyte_esche"));
     setError(null);
     setEvents(
       (data ?? []).map((row) => {
@@ -76,16 +77,16 @@ export function LoginJournal() {
     const { error: e } = await createClient().auth.signOut({ scope: "others" });
     setSigningOut(false);
     if (e)
-      toast.error("Не удалось завершить сессии", {
-        description: "Проверьте соединение и попробуйте ещё раз",
+      toast.error(tr("admin.login_journal.ne_udalos_zavershit_sessii"), {
+        description: tr("common.use_sign_out.proverte_soedinenie_i_poprobuyte_esche"),
       });
-    else toast.success("Вы вышли на всех других устройствах");
+    else toast.success(tr("admin.login_journal.vy_vyshli_na_vseh_drugih"));
   }
 
   if (!isSupabaseConfigured)
     return (
       <p className="text-sm text-blk-muted">
-        Журнал входов ведётся с подключённым Supabase.
+        {tr("admin.login_journal.zhurnal_vhodov_vedetsya_s_podklyuchennym")}
       </p>
     );
 
@@ -100,16 +101,16 @@ export function LoginJournal() {
             className="flex items-center gap-1 text-blk-muted hover:text-blk-text"
           >
             <RotateCcw className="size-4" />
-            Повторить
+            {tr("common.role_gate.povtorit")}
           </button>
         </div>
       ) : events === null ? (
         <div className="flex items-center gap-2 text-sm text-blk-muted">
           <LoaderCircle className="size-4 animate-spin text-blk-accent" />
-          Загружаем журнал…
+          {tr("admin.journal_panel.zagruzhaem_zhurnal")}
         </div>
       ) : events.length === 0 ? (
-        <p className="text-sm text-blk-muted">Входов пока не было.</p>
+        <p className="text-sm text-blk-muted">{tr("admin.login_journal.vhodov_poka_ne_bylo")}</p>
       ) : (
         <ul className="max-h-96 divide-y divide-blk-border overflow-y-auto">
           {events.map((e) => (
@@ -143,7 +144,7 @@ export function LoginJournal() {
           className="flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] disabled:opacity-60"
         >
           <RotateCcw className="size-4" />
-          Обновить
+          {tr("admin.login_journal.obnovit")}
         </button>
         <button
           type="button"
@@ -156,7 +157,7 @@ export function LoginJournal() {
           ) : (
             <LogOut className="size-4" />
           )}
-          Выйти на других устройствах
+          {tr("admin.login_journal.vyyti_na_drugih_ustroystvah")}
         </button>
       </div>
     </div>

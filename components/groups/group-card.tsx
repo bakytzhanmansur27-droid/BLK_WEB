@@ -17,15 +17,17 @@ import {
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { GroupJournal } from "./group-journal";
+import { tr, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Tab = "students" | "schedule" | "plan" | "journal";
 
-const tabs: { id: Tab; label: string }[] = [
-  { id: "students", label: "Студенты" },
-  { id: "schedule", label: "Расписание" },
-  { id: "plan", label: "Учебный план" },
-  { id: "journal", label: "Журнал" },
-];
+const tabs: { id: Tab; label: string }[] = lazyList(() => ([
+  { id: "students", label: tr("admin.students_view.studenty") },
+  { id: "schedule", label: tr("admin.templates.raspisanie") },
+  { id: "plan", label: tr("admin.templates.uchebnyy_plan") },
+  { id: "journal", label: tr("admin.group_card.zhurnal") },
+]));
 
 const statusStyles: Record<StudentStatus, string> = {
   Активен: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
@@ -65,29 +67,28 @@ export function GroupCard({
   };
 
   return (
-    <Modal title={`Группа ${group.id}`} size="lg" onClose={onClose}>
+    <Modal title={tr("admin.group_card.gruppa", { id: group.id })} size="lg" onClose={onClose}>
       <div className="flex flex-wrap items-start justify-between gap-4 px-6 pt-5">
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-blk-accent/10 px-2.5 py-1 font-medium text-blk-accent">
-            {group.course} курс
+            {tr("admin.import_modal.kurs", { course: group.course })}
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
             {group.specialty
               ? specialtyLabel(group.specialty)
-              : "Специальность не указана"}
+              : tr("admin.group_card.specialnost_ne_ukazana")}
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
-            Куратор:{" "}
-            {group.curator ? shortName(group.curator.name) : "не назначен"}
+            {tr("admin.group_card.kurator")}{" "}
+            {group.curator ? shortName(group.curator.name) : tr("admin.curriculum_import.ne_naznachen")}
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
-            Посещаемость:{" "}
-            {group.attendance === null ? "—" : `${group.attendance}%`}
+            {tr("admin.group_card.poseschaemost", { value: group.attendance === null ? "—" : `${group.attendance}%` })}
           </span>
         </div>
         <button type="button" onClick={onEdit} className={secondaryButtonClass}>
           <Pencil className="size-4" />
-          Редактировать
+          {tr("admin.group_card.redaktirovat")}
         </button>
       </div>
 
@@ -132,7 +133,7 @@ export function GroupCard({
                     {group.headman?.id === s.id && (
                       <span className="flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
                         <Crown className="size-3" />
-                        Староста
+                        {tr("admin.group_card.starosta")}
                       </span>
                     )}
                   </div>
@@ -144,12 +145,12 @@ export function GroupCard({
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusStyles[s.status]}`}
                 >
                   <span className="size-1.5 rounded-full bg-current" />
-                  {s.status}
+                  {valueLabel(s.status)}
                 </span>
               </li>
             ))}
             {students.length === 0 && (
-              <Empty text="В группе пока нет студентов" />
+              <Empty text={tr("admin.group_card.v_gruppe_poka_net_studentov")} />
             )}
           </ul>
         )}
@@ -178,7 +179,7 @@ export function GroupCard({
                             {l.subject}
                           </div>
                           <div className="truncate text-xs text-blk-muted">
-                            {l.type} · {l.teacher}
+                            {valueLabel(l.type)} · {l.teacher}
                           </div>
                         </div>
                         <span className="shrink-0 rounded-full bg-[#1f1f24] px-2.5 py-0.5 text-xs text-[#c9c9cf]">
@@ -191,7 +192,7 @@ export function GroupCard({
               );
             })}
             {lessons.length === 0 && (
-              <Empty text="В расписании у группы пока нет пар" />
+              <Empty text={tr("admin.group_card.v_raspisanii_u_gruppy_poka")} />
             )}
           </div>
         )}
@@ -203,10 +204,9 @@ export function GroupCard({
               return (
                 <section key={sem}>
                   <h3 className="mb-2 flex items-center justify-between text-xs font-medium text-blk-muted">
-                    {sem} семестр
+                    {tr("admin.group_card.semestr", { sem })}
                     <span className="tabular-nums">
-                      {items.reduce((a, c) => a + c.hours, 0)} ч ·{" "}
-                      {items.reduce((a, c) => a + c.credits, 0)} кр.
+                      {tr("admin.group_card.ch_kr", { reduce: items.reduce((a, c) => a + c.hours, 0), reduce2: items.reduce((a, c) => a + c.credits, 0) })}
                     </span>
                   </h3>
                   <ul className="flex flex-col gap-2">
@@ -226,11 +226,11 @@ export function GroupCard({
                             <div className="truncate text-xs text-blk-muted">
                               {teacher
                                 ? shortName(teacher.name)
-                                : "Преподаватель не назначен"}
+                                : tr("admin.group_card.prepodavatel_ne_naznachen")}
                             </div>
                           </div>
                           <span className="shrink-0 text-xs text-[#c9c9cf] tabular-nums">
-                            {c.hours} ч · {c.credits} кр.
+                            {tr("admin.group_card.ch_kr_2", { hours: c.hours, credits: c.credits })}
                           </span>
                         </li>
                       );
@@ -240,7 +240,7 @@ export function GroupCard({
               );
             })}
             {plan.length === 0 && (
-              <Empty text="Учебный план группы пока пуст — добавьте дисциплины в разделе «Учебные планы»" />
+              <Empty text={tr("admin.group_card.uchebnyy_plan_gruppy_poka_pust")} />
             )}
           </div>
         )}

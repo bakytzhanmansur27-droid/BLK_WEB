@@ -59,6 +59,8 @@ import {
 } from "@/lib/data";
 import { usedSlotCount } from "@/lib/data/api";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 function toInput(i: Institution): InstitutionInput {
   return {
@@ -223,7 +225,7 @@ export function InstitutionView() {
 
   function requestSave() {
     if (hasErrors) {
-      toast.error("Настройки не сохранены", {
+      toast.error(tr("admin.institution_view.nastroyki_ne_sohraneny"), {
         description: Object.values(errors)[0],
       });
       return;
@@ -239,13 +241,13 @@ export function InstitutionView() {
       await api.updateInstitution(draft);
       setDraft(null);
       setConfirm(null);
-      toast.success("Настройки учреждения сохранены", {
+      toast.success(tr("admin.institution_view.nastroyki_uchrezhdeniya_sohraneny"), {
         description: weightsChanged
-          ? `Итоги пересчитаны по новой формуле (${completeGrades})`
+          ? tr("admin.institution_view.itogi_pereschitany_po_novoy_formule", { completeGrades })
           : undefined,
       });
     } catch (e) {
-      toast.error("Настройки не сохранены", {
+      toast.error(tr("admin.institution_view.nastroyki_ne_sohraneny"), {
         description: (e as Error).message,
       });
     } finally {
@@ -257,9 +259,9 @@ export function InstitutionView() {
     setLogoBusy(true);
     try {
       await api.setInstitutionLogo(file);
-      toast.success(file ? "Логотип обновлён" : "Логотип удалён");
+      toast.success(file ? tr("admin.institution_view.logotip_obnovlen") : tr("admin.institution_view.logotip_udalen"));
     } catch (e) {
-      toast.error("Логотип не сохранён", {
+      toast.error(tr("admin.institution_view.logotip_ne_sohranen"), {
         description: (e as Error).message,
       });
     } finally {
@@ -277,7 +279,7 @@ export function InstitutionView() {
     const slots = generateSlots(draft.bell);
     if (!slots) {
       toast.error(
-        "Пары выходят за полночь — уменьшите количество или длительность",
+        tr("admin.institution_view.pary_vyhodyat_za_polnoch_umenshite"),
       );
       return;
     }
@@ -341,19 +343,17 @@ export function InstitutionView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Настройки учреждения
+            {tr("admin.institution_view.nastroyki_uchrezhdeniya")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Название, оформление, звонки, шкала оценок, учебный год, справки и
-            реквизиты для оплаты — для всех кабинетов. Каждое изменение пишется
-            в журнал действий.
+            {tr("admin.institution_view.nazvanie_oformlenie_zvonki_shkala_ocenok")}
           </p>
         </div>
       </header>
 
       <div
         role="tablist"
-        aria-label="Разделы настроек"
+        aria-label={tr("admin.institution_view.razdely_nastroek")}
         className="mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
       >
         {TABS.map(({ id, label, icon: Icon }) => {
@@ -374,7 +374,7 @@ export function InstitutionView() {
               }`}
             >
               <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />
-              {label}
+              {valueLabel(label)}
             </button>
           );
         })}
@@ -410,25 +410,25 @@ export function InstitutionView() {
           {/* Основное */}
           <Section
             icon={Palette}
-            title="Учреждение и оформление"
-            description="Показываются в шапке админки, у преподавателя и на студенческом билете"
+            title={tr("admin.institution_view.uchrezhdenie_i_oformlenie")}
+            description={tr("admin.institution_view.pokazyvayutsya_v_shapke_adminki_u")}
             error={errors.name ?? errors.shortName}
           >
             <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-              <Field label="Название">
+              <Field label={tr("admin.institution_view.nazvanie")}>
                 <input
                   value={draft.name}
                   onChange={(e) => patch({ name: e.target.value })}
-                  placeholder="Например, Алматинский колледж связи"
+                  placeholder={tr("admin.institution_view.naprimer_almatinskiy_kolledzh_svyazi")}
                   maxLength={200}
                   className={fieldClass}
                 />
               </Field>
-              <Field label="Короткое название">
+              <Field label={tr("admin.institution_view.korotkoe_nazvanie")}>
                 <input
                   value={draft.shortName}
                   onChange={(e) => patch({ shortName: e.target.value })}
-                  placeholder="АКС"
+                  placeholder={tr("admin.institution_view.aks")}
                   maxLength={40}
                   className={fieldClass}
                 />
@@ -436,9 +436,9 @@ export function InstitutionView() {
             </div>
 
             <div className="mt-5 flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-[#c9c9cf]">Тип</span>
+              <span className="text-xs font-medium text-[#c9c9cf]">{tr("common.announcement_modal.tip")}</span>
               <Choice
-                label="Тип учреждения"
+                label={tr("admin.institution_view.tip_uchrezhdeniya")}
                 value={draft.kind}
                 onChange={(kind) => patch({ kind })}
                 options={(Object.keys(KIND_LABEL) as InstitutionKind[]).map(
@@ -449,7 +449,7 @@ export function InstitutionView() {
 
             <div className="mt-5 flex flex-col gap-1.5">
               <span className="text-xs font-medium text-[#c9c9cf]">
-                Логотип · PNG, JPEG или WebP до 1 МБ, сохраняется сразу
+                {tr("admin.institution_view.logotip_png_jpeg_ili_webp")}
               </span>
               <div className="flex flex-wrap items-center gap-3">
                 <InstitutionLogo path={db.institution.logoPath} />
@@ -464,7 +464,7 @@ export function InstitutionView() {
                   ) : (
                     <ImagePlus className="size-4 text-blk-accent" />
                   )}
-                  {db.institution.logoPath ? "Заменить" : "Загрузить"}
+                  {valueLabel(db.institution.logoPath ? tr("admin.certificate_template_section.zamenit") : tr("admin.institution_view.zagruzit"))}
                 </button>
                 {db.institution.logoPath && (
                   <button
@@ -474,7 +474,7 @@ export function InstitutionView() {
                     className={`${secondaryButtonClass} disabled:opacity-60`}
                   >
                     <Trash2 className="size-4" />
-                    Убрать
+                    {tr("admin.certificate_template_section.ubrat")}
                   </button>
                 )}
                 <input
@@ -493,11 +493,11 @@ export function InstitutionView() {
 
             <div className="mt-5 flex flex-col gap-1.5">
               <span className="text-xs font-medium text-[#c9c9cf]">
-                Акцентный цвет
+                {tr("admin.institution_view.akcentnyy_cvet")}
               </span>
               <div
                 role="radiogroup"
-                aria-label="Акцентный цвет"
+                aria-label={tr("admin.institution_view.akcentnyy_cvet")}
                 className="flex flex-wrap gap-2"
               >
                 {ACCENT_IDS.map((id) => {
@@ -521,7 +521,7 @@ export function InstitutionView() {
                       >
                         {active && <Check className="size-3 text-[#1a1014]" />}
                       </span>
-                      {ACCENTS[id].label}
+                      {valueLabel(ACCENTS[id].label)}
                     </button>
                   );
                 })}
@@ -532,12 +532,12 @@ export function InstitutionView() {
           {/* Звонки */}
           <Section
             icon={Clock}
-            title="Расписание звонков"
-            description="Время пар — для расписания, журналов, мобилки и QR-отметки (окна открытия, «опоздал», автозакрытие)"
+            title={tr("admin.institution_view.raspisanie_zvonkov")}
+            description={tr("admin.institution_view.vremya_par_dlya_raspisaniya_zhurnalov")}
             error={errors.bell ?? errors.slots}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-blk-muted">Пресеты:</span>
+              <span className="text-xs text-blk-muted">{tr("admin.institution_view.presety")}</span>
               {(Object.keys(BELL_PRESETS) as InstitutionKind[]).map((k) => (
                 <button
                   key={k}
@@ -545,15 +545,13 @@ export function InstitutionView() {
                   onClick={() => applyPreset(k)}
                   className="rounded-full border border-blk-border bg-[#17171b] px-3 py-1 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-text"
                 >
-                  {KIND_LABEL[k]} · {BELL_PRESETS[k].duration} мин, перемена{" "}
-                  {BELL_PRESETS[k].breakMin}, большая{" "}
-                  {BELL_PRESETS[k].longBreak}
+                  {tr("admin.institution_view.min_peremena_bolshaya", { value: KIND_LABEL[k], duration: BELL_PRESETS[k].duration, breakMin: BELL_PRESETS[k].breakMin, longBreak: BELL_PRESETS[k].longBreak })}
                 </button>
               ))}
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <Field label="Начало первой пары">
+              <Field label={tr("admin.institution_view.nachalo_pervoy_pary")}>
                 <input
                   type="time"
                   value={draft.bell.firstStart}
@@ -561,7 +559,7 @@ export function InstitutionView() {
                   className={numberClass}
                 />
               </Field>
-              <Field label="Длительность пары, мин">
+              <Field label={tr("admin.institution_view.dlitelnost_pary_min")}>
                 <input
                   inputMode="numeric"
                   value={show(draft.bell.duration)}
@@ -569,7 +567,7 @@ export function InstitutionView() {
                   className={numberClass}
                 />
               </Field>
-              <Field label="Количество пар">
+              <Field label={tr("admin.institution_view.kolichestvo_par")}>
                 <input
                   inputMode="numeric"
                   value={show(draft.bell.count)}
@@ -577,7 +575,7 @@ export function InstitutionView() {
                   className={numberClass}
                 />
               </Field>
-              <Field label="Перемена, мин">
+              <Field label={tr("admin.institution_view.peremena_min")}>
                 <input
                   inputMode="numeric"
                   value={show(draft.bell.breakMin)}
@@ -585,7 +583,7 @@ export function InstitutionView() {
                   className={numberClass}
                 />
               </Field>
-              <Field label="Большая перемена, мин">
+              <Field label={tr("admin.institution_view.bolshaya_peremena_min")}>
                 <input
                   inputMode="numeric"
                   value={show(draft.bell.longBreak)}
@@ -595,7 +593,7 @@ export function InstitutionView() {
                   className={numberClass}
                 />
               </Field>
-              <Field label="Большая перемена после">
+              <Field label={tr("admin.institution_view.bolshaya_peremena_posle")}>
                 <select
                   value={draft.bell.longBreakAfter}
                   onChange={(e) =>
@@ -603,12 +601,12 @@ export function InstitutionView() {
                   }
                   className={fieldClass}
                 >
-                  <option value={0}>— нет</option>
+                  <option value={0}>{tr("admin.institution_view.net")}</option>
                   {Array.from(
                     { length: Math.max(0, (draft.bell.count || 1) - 1) },
                     (_, i) => (
                       <option key={i} value={i + 1}>
-                        {i + 1}-й пары
+                        {tr("admin.institution_view.y_pary", { value: i + 1 })}
                       </option>
                     ),
                   )}
@@ -622,11 +620,11 @@ export function InstitutionView() {
               className={`${secondaryButtonClass} mt-4 disabled:opacity-50`}
             >
               <Wand2 className="size-4 text-blk-accent" />
-              Сгенерировать пары
+              {tr("admin.institution_view.sgenerirovat_pary")}
             </button>
 
             <div className="mt-5 text-xs font-medium text-[#c9c9cf]">
-              Пары — можно поправить вручную
+              {tr("admin.institution_view.pary_mozhno_popravit_vruchnuyu")}
             </div>
             <ol className="mt-2 flex flex-col">
               {draft.slots.map((s, i) => {
@@ -645,11 +643,11 @@ export function InstitutionView() {
                   <li key={i}>
                     <div className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2">
                       <span className="w-14 text-sm font-medium">
-                        {i + 1} пара
+                        {tr("admin.institution_view.para", { value: i + 1 })}
                       </span>
                       <input
                         type="time"
-                        aria-label={`Начало ${i + 1}-й пары`}
+                        aria-label={tr("admin.institution_view.nachalo_y_pary", { value: i + 1 })}
                         value={s.start}
                         onChange={(e) => setSlot(i, "start", e.target.value)}
                         className="rounded-lg border border-blk-border bg-blk-card px-2 py-1 text-sm tabular-nums outline-none focus:border-blk-accent/60"
@@ -657,22 +655,22 @@ export function InstitutionView() {
                       <span className="text-blk-muted">–</span>
                       <input
                         type="time"
-                        aria-label={`Конец ${i + 1}-й пары`}
+                        aria-label={tr("admin.institution_view.konec_y_pary", { value: i + 1 })}
                         value={s.end}
                         onChange={(e) => setSlot(i, "end", e.target.value)}
                         className="rounded-lg border border-blk-border bg-blk-card px-2 py-1 text-sm tabular-nums outline-none focus:border-blk-accent/60"
                       />
                       <span className="ml-auto text-xs text-blk-muted tabular-nums">
-                        {length !== null && length > 0 ? `${length} мин` : ""}
+                        {length !== null && length > 0 ? tr("admin.institution_view.min", { length }) : ""}
                       </span>
                     </div>
                     {gap !== null && (
                       <div className="py-1 pl-[4.25rem] text-[11px] text-blk-muted">
                         {gap < 0
-                          ? "пересекается со следующей"
+                          ? tr("admin.institution_view.peresekaetsya_so_sleduyuschey")
                           : gap > draft.bell.breakMin
-                            ? `большая перемена ${gap} мин`
-                            : `перемена ${gap} мин`}
+                            ? tr("admin.institution_view.bolshaya_peremena_min_2", { gap })
+                            : tr("admin.institution_view.peremena_min_2", { gap })}
                       </div>
                     )}
                   </li>
@@ -687,7 +685,7 @@ export function InstitutionView() {
                 className={`${secondaryButtonClass} disabled:opacity-50`}
               >
                 <Plus className="size-4" />
-                Добавить пару
+                {tr("admin.institution_view.dobavit_paru")}
               </button>
               <button
                 type="button"
@@ -695,13 +693,13 @@ export function InstitutionView() {
                 disabled={draft.slots.length <= Math.max(1, used)}
                 title={
                   used >= draft.slots.length
-                    ? "На последней паре есть занятия в расписании"
+                    ? tr("admin.institution_view.na_posledney_pare_est_zanyatiya")
                     : undefined
                 }
                 className={`${secondaryButtonClass} disabled:opacity-50`}
               >
                 <Minus className="size-4" />
-                Убрать последнюю
+                {tr("admin.institution_view.ubrat_poslednyuyu")}
               </button>
             </div>
           </Section>
@@ -709,17 +707,17 @@ export function InstitutionView() {
           {/* Шкала */}
           <Section
             icon={Table2}
-            title="Шкала оценок"
-            description="Итог от балла → буква → GPA. Буквы и GPA везде считаются по текущей шкале"
+            title={tr("admin.institution_view.shkala_ocenok")}
+            description={tr("admin.institution_view.itog_ot_balla_bukva_gpa")}
             error={errors.scale ?? errors.thresholds}
           >
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-blk-muted">
-                    <th className="pb-2 font-medium">От балла</th>
-                    <th className="pb-2 font-medium">Диапазон</th>
-                    <th className="pb-2 font-medium">Буква</th>
+                    <th className="pb-2 font-medium">{tr("admin.institution_view.ot_balla")}</th>
+                    <th className="pb-2 font-medium">{tr("admin.institution_view.diapazon")}</th>
+                    <th className="pb-2 font-medium">{tr("admin.institution_view.bukva")}</th>
                     <th className="pb-2 font-medium">GPA</th>
                     <th className="pb-2" />
                   </tr>
@@ -732,7 +730,7 @@ export function InstitutionView() {
                         <td className="py-1.5 pr-2">
                           <input
                             inputMode="numeric"
-                            aria-label={`От балла, строка ${i + 1}`}
+                            aria-label={tr("admin.institution_view.ot_balla_stroka", { value: i + 1 })}
                             value={show(r.min)}
                             onChange={(e) =>
                               setRow(i, { min: num(e.target.value) })
@@ -745,7 +743,7 @@ export function InstitutionView() {
                         </td>
                         <td className="py-1.5 pr-2">
                           <input
-                            aria-label={`Буква, строка ${i + 1}`}
+                            aria-label={tr("admin.institution_view.bukva_stroka", { value: i + 1 })}
                             value={r.letter}
                             maxLength={3}
                             onChange={(e) =>
@@ -757,7 +755,7 @@ export function InstitutionView() {
                         <td className="py-1.5 pr-2">
                           <input
                             inputMode="decimal"
-                            aria-label={`GPA, строка ${i + 1}`}
+                            aria-label={tr("admin.institution_view.gpa_stroka", { value: i + 1 })}
                             value={show(r.points)}
                             onChange={(e) =>
                               setRow(i, { points: num(e.target.value) })
@@ -768,7 +766,7 @@ export function InstitutionView() {
                         <td className="py-1.5 text-right">
                           <button
                             type="button"
-                            aria-label={`Удалить строку ${i + 1}`}
+                            aria-label={tr("admin.institution_view.udalit_stroku", { value: i + 1 })}
                             onClick={() =>
                               patch({
                                 scale: draft.scale.filter((_, k) => k !== i),
@@ -807,7 +805,7 @@ export function InstitutionView() {
                 className={`${secondaryButtonClass} disabled:opacity-50`}
               >
                 <Plus className="size-4" />
-                Добавить строку
+                {tr("admin.institution_view.dobavit_stroku")}
               </button>
               <button
                 type="button"
@@ -815,18 +813,16 @@ export function InstitutionView() {
                 className={secondaryButtonClass}
               >
                 <RotateCcw className="size-4" />
-                Казахстанская шкала (A…F)
+                {tr("admin.institution_view.kazahstanskaya_shkala_a_f")}
               </button>
             </div>
             <div className="mt-5 border-t border-blk-border pt-4">
-              <h3 className="text-sm font-medium">Пороги аналитики</h3>
+              <h3 className="text-sm font-medium">{tr("admin.institution_view.porogi_analitiki")}</h3>
               <p className="mt-0.5 text-xs text-blk-muted">
-                Проходной балл — нижняя граница буквы с GPA больше 0 (сейчас{" "}
-                {draft.scale.filter((r) => r.points > 0).at(-1)?.min ?? "—"}).
-                Ниже него — задолженность.
+                {tr("admin.institution_view.prohodnoy_ball_nizhnyaya_granica_bukvy", { value: draft.scale.filter((r) => r.points > 0).at(-1)?.min ?? "—" })}
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Качество знаний — итог от, баллов">
+                <Field label={tr("admin.institution_view.kachestvo_znaniy_itog_ot_ballov")}>
                   <input
                     inputMode="numeric"
                     value={show(draft.qualityScore)}
@@ -836,7 +832,7 @@ export function InstitutionView() {
                     className={numberClass}
                   />
                 </Field>
-                <Field label="Группа риска — посещаемость ниже, %">
+                <Field label={tr("admin.institution_view.gruppa_riska_poseschaemost_nizhe")}>
                   <input
                     inputMode="numeric"
                     value={show(draft.attendanceMin)}
@@ -848,8 +844,7 @@ export function InstitutionView() {
                 </Field>
               </div>
               <p className="mt-2 text-xs text-blk-muted">
-                Качество — для «Аналитики», отчетов и бейджа «Хорошист»;
-                посещаемость 0 — не учитывать в группах риска.
+                {tr("admin.institution_view.kachestvo_dlya_analitiki_otchetov_i")}
               </p>
             </div>
           </Section>
@@ -857,17 +852,17 @@ export function InstitutionView() {
           {/* Итог */}
           <Section
             icon={Sigma}
-            title="Формула итога"
-            description="Итог дисциплины из РК1, РК2 и экзамена — для ведомости, GPA, калькулятора и подсказок «что нужно на экзамене»"
+            title={tr("admin.institution_view.formula_itoga")}
+            description={tr("admin.institution_view.itog_discipliny_iz_rk1_rk2")}
             error={errors.weights}
           >
             <Choice
-              label="Формула итога"
+              label={tr("admin.institution_view.formula_itoga")}
               value={draft.formula}
               onChange={setFormula}
               options={[
-                { id: "weighted", label: "Доли РК1, РК2 и экзамена" },
-                { id: "admission", label: "Рейтинг допуска + экзамен" },
+                { id: "weighted", label: tr("admin.institution_view.doli_rk1_rk2_i_ekzamena") },
+                { id: "admission", label: tr("admin.institution_view.reyting_dopuska_ekzamen") },
               ]}
             />
             {draft.formula === "weighted" ? (
@@ -890,7 +885,7 @@ export function InstitutionView() {
               </div>
             ) : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Field label="Рейтинг допуска ((РК1 + РК2) / 2), %">
+                <Field label={tr("admin.institution_view.reyting_dopuska_rk1_rk2_2")}>
                   <input
                     inputMode="decimal"
                     value={show(w.rk1 + w.rk2)}
@@ -903,7 +898,7 @@ export function InstitutionView() {
                     className={numberClass}
                   />
                 </Field>
-                <Field label="Экзамен, %">
+                <Field label={tr("admin.institution_view.ekzamen")}>
                   <input
                     inputMode="decimal"
                     value={show(w.exam)}
@@ -921,22 +916,18 @@ export function InstitutionView() {
                   weightSum === 100 ? "text-emerald-300" : "text-amber-300"
                 }
               >
-                Сумма: {Number.isNaN(weightSum) ? "—" : `${weightSum}%`}
+                {tr("admin.institution_view.summa", { value: Number.isNaN(weightSum) ? "—" : `${weightSum}%` })}
               </span>
               {exampleFinal !== null && (
                 <span className="text-blk-muted">
-                  Пример: РК1 {example.rk1}, РК2 {example.rk2}, экзамен{" "}
-                  {example.exam} → итог{" "}
+                  {tr("admin.institution_view.primer_rk1_rk2_ekzamen_itog", { rk1: example.rk1, rk2: example.rk2, exam: example.exam })}{" "}
                   <b className="text-blk-text tabular-nums">{exampleFinal}</b>
                 </span>
               )}
             </div>
             {completeGrades > 0 && (
               <p className="mt-3 text-xs text-blk-muted">
-                Итог хранится в ведомости и считается по текущим долям: после
-                сохранения новых долей пересчитаются {completeGrades} записей с
-                выставленными РК1, РК2 и экзаменом (это попадёт в журнал
-                действий).
+                {tr("admin.institution_view.itog_hranitsya_v_vedomosti_i", { completeGrades })}
               </p>
             )}
           </Section>
@@ -944,14 +935,14 @@ export function InstitutionView() {
           {/* Учебный год */}
           <Section
             icon={CalendarRange}
-            title="Учебный год"
-            description="Семестры и недели рубежных контролей — периоды подсказок в ведомости и «Динамике» студента"
+            title={valueLabel("Учебный год")}
+            description={tr("admin.institution_view.semestry_i_nedeli_rubezhnyh_kontroley")}
             error={errors.year}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               {([0, 1] as const).map((k) => (
                 <div key={k} className="grid grid-cols-2 gap-3">
-                  <Field label={`${k + 1} семестр — начало`}>
+                  <Field label={tr("admin.institution_view.semestr_nachalo", { value: k + 1 })}>
                     <input
                       type="date"
                       value={draft.semesters[k].start}
@@ -959,7 +950,7 @@ export function InstitutionView() {
                       className={fieldClass}
                     />
                   </Field>
-                  <Field label="конец">
+                  <Field label={tr("admin.institution_view.konec")}>
                     <input
                       type="date"
                       value={draft.semesters[k].end}
@@ -969,7 +960,7 @@ export function InstitutionView() {
                   </Field>
                 </div>
               ))}
-              <Field label="Неделя РК1">
+              <Field label={tr("admin.institution_view.nedelya_rk1")}>
                 <input
                   inputMode="numeric"
                   value={show(draft.rk1Week)}
@@ -977,7 +968,7 @@ export function InstitutionView() {
                   className={numberClass}
                 />
               </Field>
-              <Field label="Неделя РК2">
+              <Field label={tr("admin.institution_view.nedelya_rk2")}>
                 <input
                   inputMode="numeric"
                   value={show(draft.rk2Week)}
@@ -987,11 +978,7 @@ export function InstitutionView() {
               </Field>
             </div>
             <p className="mt-3 text-xs text-blk-muted">
-              1 семестр: РК1 — недели 1–{show(draft.rk1Week) || "?"} (до{" "}
-              {rkDate(draft.rk1Week)}), РК2 — недели{" "}
-              {Number.isInteger(draft.rk1Week) ? draft.rk1Week + 1 : "?"}–
-              {show(draft.rk2Week) || "?"} (до {rkDate(draft.rk2Week)}). Во 2
-              семестре недели считаются от его начала.
+              {tr("admin.institution_view.1_semestr_rk1_nedeli_1", { value: show(draft.rk1Week) || "?", rkDate: rkDate(draft.rk1Week), value2: Number.isInteger(draft.rk1Week) ? draft.rk1Week + 1 : "?", value3: show(draft.rk2Week) || "?", rkDate2: rkDate(draft.rk2Week) })}
             </p>
           </Section>
         </div>
@@ -1002,11 +989,11 @@ export function InstitutionView() {
             <span className="text-sm text-blk-muted">
               {dirty
                 ? hasErrors
-                  ? "Есть ошибки — исправьте перед сохранением"
-                  : "Есть несохранённые изменения"
+                  ? tr("admin.institution_view.est_oshibki_ispravte_pered_sohraneniem")
+                  : tr("admin.institution_view.est_nesohranennye_izmeneniya")
                 : db.institution.updatedAt
-                  ? `Сохранено ${formatShortDate(db.institution.updatedAt)}`
-                  : "Значения по умолчанию"}
+                  ? tr("admin.institution_view.sohraneno", { formatShortDate: formatShortDate(db.institution.updatedAt) })
+                  : tr("admin.institution_view.znacheniya_po_umolchaniyu")}
             </span>
             <div className="flex gap-2">
               <button
@@ -1015,7 +1002,7 @@ export function InstitutionView() {
                 disabled={!dirty || saving}
                 className={`${secondaryButtonClass} disabled:opacity-50`}
               >
-                Отменить изменения
+                {tr("admin.certificate_template_section.otmenit_izmeneniya")}
               </button>
               <button
                 type="button"
@@ -1028,33 +1015,28 @@ export function InstitutionView() {
                 ) : (
                   <Save className="size-4" />
                 )}
-                Сохранить
+                {tr("common.avatar_cropper.sohranit")}
               </button>
             </div>
           </div>
         </div>
 
         {confirm !== null && (
-          <Modal title="Пересчитать итоги?" onClose={() => setConfirm(null)}>
+          <Modal title={tr("admin.institution_view.pereschitat_itogi")} onClose={() => setConfirm(null)}>
             <div className="px-6 py-5 text-sm text-[#d4d4da]">
               {weightsChanged ? (
                 <p>
-                  Итог в ведомости считается по текущим долям. После сохранения{" "}
-                  <b className="text-blk-text">{confirm}</b> записей с
-                  выставленными РК1, РК2 и экзаменом получат итог по новой
-                  формуле — у студентов изменятся буквы и GPA. Сами баллы РК и
-                  экзамена не меняются.
+                  {tr("admin.institution_view.itog_v_vedomosti_schitaetsya_po")}{" "}
+                  <b className="text-blk-text">{confirm}</b>{" "}{tr("admin.institution_view.zapisey_s_vystavlennymi_rk1_rk2")}
                 </p>
               ) : null}
               {scaleChanged && (
                 <p className={weightsChanged ? "mt-3" : ""}>
-                  Новая шкала сразу изменит буквы и GPA у {confirm} записей с
-                  итогом.
+                  {tr("admin.institution_view.novaya_shkala_srazu_izmenit_bukvy", { confirm })}
                 </p>
               )}
               <p className="mt-3 text-blk-muted">
-                Пересчёт не считается «новой оценкой» и попадёт в журнал
-                действий одной записью.
+                {tr("admin.institution_view.pereschet_ne_schitaetsya_novoy_ocenkoy")}
               </p>
             </div>
             <div className="flex justify-end gap-3 border-t border-blk-border px-6 py-4">
@@ -1063,7 +1045,7 @@ export function InstitutionView() {
                 onClick={() => setConfirm(null)}
                 className={secondaryButtonClass}
               >
-                Отмена
+                {tr("common.modal.otmena")}
               </button>
               <button
                 type="button"
@@ -1072,7 +1054,7 @@ export function InstitutionView() {
                 className={`${primaryButtonClass} disabled:opacity-80`}
               >
                 {saving && <LoaderCircle className="size-4 animate-spin" />}
-                Сохранить и пересчитать
+                {tr("admin.institution_view.sohranit_i_pereschitat")}
               </button>
             </div>
           </Modal>

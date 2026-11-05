@@ -8,6 +8,7 @@ import { useDatabase } from "@/lib/data/provider";
 import { paymentsApi, type PaymentJournalEntry } from "@/lib/data/payments-api";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { reviewedText } from "./ui";
+import { tr } from "@/lib/i18n";
 
 /** Текст строки журнала: чек или план; код студента — ФИО из базы. */
 function entryText(
@@ -20,11 +21,11 @@ function entryText(
     const text = paymentActivityText(e.action, row);
     return text ? text.replace(id, name(id)) : null;
   }
-  const verb = { INSERT: "задан", UPDATE: "изменён", DELETE: "удалён" }[
+  const verb = { INSERT: tr("admin.journal_panel.zadan"), UPDATE: tr("admin.journal_panel.izmenen"), DELETE: tr("admin.journal_panel.udalen") }[
     e.action as "INSERT" | "UPDATE" | "DELETE"
   ];
   return verb
-    ? `План оплаты ${academicYearLabel(Number(row.academic_year))} — ${name(id)} ${verb}`
+    ? tr("admin.journal_panel.plan_oplaty", { academicYearLabel: academicYearLabel(Number(row.academic_year)), name: name(id), verb })
     : null;
 }
 
@@ -65,20 +66,20 @@ export function JournalPanel({ version }: { version: number }) {
     <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
       {!isSupabaseConfigured ? (
         <p className="px-5 py-14 text-center text-sm text-blk-muted">
-          Журнал действий ведёт база данных — в демо-режиме он пуст.
+          {tr("admin.journal_panel.zhurnal_deystviy_vedet_baza_dannyh")}
         </p>
       ) : failed ? (
         <p className="px-5 py-14 text-center text-sm text-blk-muted">
-          Не удалось загрузить журнал — обновите страницу
+          {tr("admin.journal_panel.ne_udalos_zagruzit_zhurnal_obnovite")}
         </p>
       ) : !entries ? (
         <p className="flex items-center justify-center gap-2 px-5 py-14 text-sm text-blk-muted">
           <LoaderCircle className="size-4 animate-spin" />
-          Загружаем журнал…
+          {tr("admin.journal_panel.zagruzhaem_zhurnal")}
         </p>
       ) : rows.length === 0 ? (
         <p className="px-5 py-14 text-center text-sm text-blk-muted">
-          Действий по оплате пока не было
+          {tr("admin.journal_panel.deystviy_po_oplate_poka_ne")}
         </p>
       ) : (
         <ol>
@@ -93,9 +94,9 @@ export function JournalPanel({ version }: { version: number }) {
                 <div className="text-xs text-blk-muted tabular-nums">
                   {reviewedText(e.createdAt)}
                   {e.actorId
-                    ? ` · ${people[e.actorId] || "администратор"}`
+                    ? ` · ${people[e.actorId] || tr("common.role_gate.administrator")}`
                     : e.table === "payments" && e.action === "INSERT"
-                      ? " · студент"
+                      ? tr("admin.journal_panel.student")
                       : ""}
                 </div>
               </div>

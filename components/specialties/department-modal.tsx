@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/modal";
 import { departmentNameError, normalizeDepartmentName } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 type Props = {
   title: string;
@@ -53,7 +54,7 @@ export function DepartmentModal({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="flex flex-col gap-3 px-6 py-5">
-          <Field label="Название кафедры" error={error ?? undefined}>
+          <Field label={tr("admin.department_modal.nazvanie_kafedry")} error={error ?? undefined}>
             <input
               autoFocus
               value={name}
@@ -61,14 +62,13 @@ export function DepartmentModal({
                 setName(e.target.value);
                 setError(null);
               }}
-              placeholder="Информационные системы"
+              placeholder={tr("admin.department_modal.informacionnye_sistemy")}
               className={fieldClass}
             />
           </Field>
           {renaming && teachersCount > 0 && (
             <p className="text-xs text-blk-muted">
-              Новое название появится у всех преподавателей кафедры (
-              {teachersCount}).
+              {tr("admin.department_modal.novoe_nazvanie_poyavitsya_u_vseh", { teachersCount })}
             </p>
           )}
         </div>

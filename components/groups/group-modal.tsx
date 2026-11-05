@@ -19,6 +19,8 @@ import {
   type GroupInput,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   title: string;
@@ -100,7 +102,7 @@ export function GroupModal({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
-          <Field label="Код группы" error={errors.id}>
+          <Field label={tr("admin.group_modal.kod_gruppy")} error={errors.id}>
             <input
               autoFocus={!isEdit}
               value={values.id}
@@ -109,7 +111,7 @@ export function GroupModal({
               className={`${fieldClass} font-mono`}
             />
           </Field>
-          <Field label="Курс">
+          <Field label={valueLabel("Курс")}>
             <select
               value={values.course}
               onChange={(e) => update("course", Number(e.target.value))}
@@ -117,13 +119,13 @@ export function GroupModal({
             >
               {COURSES.map((c) => (
                 <option key={c} value={c}>
-                  {c} курс
+                  {tr("admin.student_modal.kurs", { c })}
                 </option>
               ))}
             </select>
           </Field>
           <div className="col-span-2">
-            <Field label="Специальность">
+            <Field label={valueLabel("Специальность")}>
               <select
                 autoFocus={isEdit}
                 value={values.specialtyId ?? ""}
@@ -131,9 +133,9 @@ export function GroupModal({
                 className={fieldClass}
               >
                 <option value="">
-                  {db.specialties.length
-                    ? "Не указана"
-                    : "Справочник пуст — раздел «Специальности»"}
+                  {valueLabel(db.specialties.length
+                    ? tr("admin.student_modal.ne_ukazana")
+                    : tr("admin.group_modal.spravochnik_pust_razdel_specialnosti"))}
                 </option>
                 {db.specialties.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -144,7 +146,7 @@ export function GroupModal({
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Форма обучения">
+            <Field label={valueLabel("Форма обучения")}>
               <select
                 value={values.studyForm ?? ""}
                 onChange={(e) =>
@@ -155,23 +157,23 @@ export function GroupModal({
                 }
                 className={fieldClass}
               >
-                <option value="">Не указана</option>
+                <option value="">{tr("admin.student_modal.ne_ukazana")}</option>
                 {STUDY_FORMS.map((f) => (
                   <option key={f} value={f}>
-                    {f}
+                    {valueLabel(f)}
                   </option>
                 ))}
               </select>
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Куратор">
+            <Field label={valueLabel("Куратор")}>
               <select
                 value={values.curatorId ?? ""}
                 onChange={(e) => update("curatorId", e.target.value || null)}
                 className={fieldClass}
               >
-                <option value="">Не назначен</option>
+                <option value="">{tr("admin.curriculum_modal.ne_naznachen")}</option>
                 {curators.map((t) => (
                   <option key={t.id} value={t.id}>
                     {shortName(t.name)}
@@ -182,7 +184,7 @@ export function GroupModal({
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Староста">
+            <Field label={tr("admin.group_card.starosta")}>
               <select
                 value={values.headmanId ?? ""}
                 onChange={(e) => update("headmanId", e.target.value || null)}
@@ -190,9 +192,9 @@ export function GroupModal({
                 className={`${fieldClass} disabled:opacity-60`}
               >
                 <option value="">
-                  {candidates.length === 0
-                    ? "В группе пока нет студентов"
-                    : "Не назначен"}
+                  {valueLabel(candidates.length === 0
+                    ? tr("admin.group_card.v_gruppe_poka_net_studentov")
+                    : tr("admin.curriculum_modal.ne_naznachen"))}
                 </option>
                 {candidates.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -204,8 +206,7 @@ export function GroupModal({
           </div>
           {renaming && (
             <p className="col-span-2 text-xs text-blk-muted">
-              Группа станет «{normalizeGroupCode(values.id)}» во всех разделах:
-              студенты, расписание, журналы, задания, тесты и оценки сохранятся.
+              {tr("admin.group_modal.gruppa_stanet_vo_vseh_razdelah", { normalizeGroupCode: normalizeGroupCode(values.id) })}
             </p>
           )}
         </div>

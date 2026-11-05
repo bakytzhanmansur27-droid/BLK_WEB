@@ -43,6 +43,8 @@ import { almatyDate, compareGroupCodes } from "@/lib/data";
 import { pageSpan, PAGE_SIZE_DEFAULT } from "@/lib/data/pagination";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type JournalStats = Awaited<ReturnType<typeof certificatesApi.journalStats>>;
 
@@ -53,10 +55,10 @@ const REASON_MAX = 500;
 const dangerButtonClass =
   "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60";
 
-const STATUS_LABEL: Record<CertificateStatus, string> = {
-  valid: "Действительна",
-  revoked: "Аннулирована",
-};
+const STATUS_LABEL: Record<CertificateStatus, string> = lazyMap(() => ({
+  valid: tr("common.verify_view.deystvitelna"),
+  revoked: tr("common.verify_view.annulirovana"),
+}));
 
 function RevokeModal({
   certificate,
@@ -75,7 +77,7 @@ function RevokeModal({
     e.preventDefault();
     const text = reason.trim();
     if (text.length < REASON_MIN) {
-      setError("Укажите причину — её увидит студент и журнал действий");
+      setError(tr("admin.certificates_view.ukazhite_prichinu_ee_uvidit_student"));
       return;
     }
     setPending(true);
@@ -90,19 +92,16 @@ function RevokeModal({
 
   return (
     <Modal
-      title={`Аннулировать справку № ${certificate.number}?`}
+      title={tr("admin.certificates_view.annulirovat_spravku", { number: certificate.number })}
       onClose={onClose}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex flex-col gap-4 px-6 py-5 text-sm text-[#d4d4da]">
           <p>
-            Справка студента{" "}
-            <b className="text-blk-text">{certificate.studentName}</b> от{" "}
-            {certificateIssued(certificate.issuedAt)} станет недействительной:
-            проверка по QR-коду покажет «Аннулирована». Отменить аннулирование
-            нельзя — при необходимости студент получит новую справку.
+            {tr("admin.certificates_view.spravka_studenta")}{" "}
+            <b className="text-blk-text">{certificate.studentName}</b>{" "}{tr("admin.certificates_view.ot_stanet_nedeystvitelnoy_proverka_po", { certificateIssued: certificateIssued(certificate.issuedAt) })}
           </p>
-          <Field label="Причина" error={error}>
+          <Field label={tr("admin.analytics_export.prichina")} error={error}>
             <textarea
               autoFocus
               value={reason}
@@ -112,7 +111,7 @@ function RevokeModal({
               }}
               rows={3}
               maxLength={REASON_MAX}
-              placeholder="Например, выдана с ошибкой в данных"
+              placeholder={tr("admin.certificates_view.naprimer_vydana_s_oshibkoy_v")}
               className={`${fieldClass} resize-y`}
             />
           </Field>
@@ -123,7 +122,7 @@ function RevokeModal({
             onClick={onClose}
             className={secondaryButtonClass}
           >
-            Отмена
+            {tr("common.modal.otmena")}
           </button>
           <button
             type="submit"
@@ -135,7 +134,7 @@ function RevokeModal({
             ) : (
               <Ban className="size-4" />
             )}
-            Аннулировать
+            {tr("admin.certificates_view.annulirovat")}
           </button>
         </div>
       </form>
@@ -206,7 +205,7 @@ export function CertificatesView() {
     q !== "" || status !== "all" || group !== "all" || year !== "all";
   const message = isSupabaseConfigured
     ? error
-    : "Справки выдаются только при подключённой базе данных — в демо-режиме журнал пуст.";
+    : tr("admin.certificates_view.spravki_vydayutsya_tolko_pri_podklyuchen");
 
   async function exportExcel() {
     setExporting(true);
@@ -214,17 +213,17 @@ export function CertificatesView() {
       const rows = await certificatesApi.exportRows(filter);
       const today = almatyDate(new Date().toISOString());
       downloadXlsx(
-        `Справки_${today}`,
+        tr("admin.certificates_view.spravki", { today }),
         "Справки",
         [
-          "Номер",
-          "Студент",
-          "ID студента",
+          tr("common.verify_view.nomer"),
+          tr("common.verify_view.student"),
+          tr("admin.certificates_view.id_studenta"),
           "Группа",
-          "Дата выдачи",
+          tr("common.verify_view.data_vydachi"),
           "Статус",
-          "Аннулирована",
-          "Причина",
+          tr("common.verify_view.annulirovana"),
+          tr("admin.analytics_export.prichina"),
         ],
         rows.map((c) => [
           c.number,
@@ -264,12 +263,12 @@ export function CertificatesView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Справки
+            {tr("common.value.1gy7cqr")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
             {stats
-              ? `Выдано: ${stats.issued} · аннулировано: ${stats.revoked}. Шаблон — в «Учреждение» → «Справки».`
-              : "Выданные справки студентов и их статус"}
+              ? tr("admin.certificates_view.vydano_annulirovano_shablon_v_uchrezhden", { issued: stats.issued, revoked: stats.revoked })
+              : tr("admin.certificates_view.vydannye_spravki_studentov_i_ih")}
           </p>
         </div>
         <button
@@ -283,7 +282,7 @@ export function CertificatesView() {
           ) : (
             <FileSpreadsheet className="size-4 text-blk-accent" />
           )}
-          Скачать Excel
+          {tr("common.value.txtck0")}
         </button>
       </header>
 
@@ -293,8 +292,8 @@ export function CertificatesView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск по номеру, ФИО или ID студента..."
-            aria-label="Поиск справок"
+            placeholder={tr("admin.certificates_view.poisk_po_nomeru_fio_ili")}
+            aria-label={tr("admin.certificates_view.poisk_spravok")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
@@ -303,20 +302,20 @@ export function CertificatesView() {
           onChange={(e) =>
             setStatus(e.target.value as CertificateStatus | "all")
           }
-          aria-label="Статус"
+          aria-label={valueLabel("Статус")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все статусы</option>
-          <option value="valid">Действительна</option>
-          <option value="revoked">Аннулирована</option>
+          <option value="all">{tr("admin.students_view.vse_statusy")}</option>
+          <option value="valid">{tr("common.verify_view.deystvitelna")}</option>
+          <option value="revoked">{tr("common.verify_view.annulirovana")}</option>
         </select>
         <select
           value={group}
           onChange={(e) => setGroup(e.target.value)}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} min-w-[140px]`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {groups.map((g) => (
             <option key={g}>{g}</option>
           ))}
@@ -324,10 +323,10 @@ export function CertificatesView() {
         <select
           value={year}
           onChange={(e) => setYear(e.target.value)}
-          aria-label="Год"
+          aria-label={tr("admin.certificates_view.god")}
           className={`${selectClass} min-w-[120px]`}
         >
-          <option value="all">Все годы</option>
+          <option value="all">{tr("admin.certificates_view.vse_gody")}</option>
           {(stats?.years ?? []).map((y) => (
             <option key={y}>{y}</option>
           ))}
@@ -344,7 +343,7 @@ export function CertificatesView() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -357,7 +356,7 @@ export function CertificatesView() {
         ) : !data ? (
           <p className="flex items-center justify-center gap-2 px-5 py-14 text-sm text-blk-muted">
             <LoaderCircle className="size-4 animate-spin" />
-            Загружаем справки…
+            {tr("admin.certificates_view.zagruzhaem_spravki")}
           </p>
         ) : (
           <>
@@ -368,13 +367,13 @@ export function CertificatesView() {
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-blk-border text-xs text-blk-muted">
-                    <th className="py-3.5 pr-4 pl-5 font-medium">Номер</th>
-                    <th className="py-3.5 pr-4 font-medium">Студент</th>
-                    <th className="py-3.5 pr-4 font-medium">Группа</th>
-                    <th className="py-3.5 pr-4 font-medium">Дата выдачи</th>
-                    <th className="py-3.5 pr-4 font-medium">Статус</th>
+                    <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.nomer")}</th>
+                    <th className="py-3.5 pr-4 font-medium">{tr("common.verify_view.student")}</th>
+                    <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
+                    <th className="py-3.5 pr-4 font-medium">{tr("common.verify_view.data_vydachi")}</th>
+                    <th className="py-3.5 pr-4 font-medium">{tr("common.value.rjiojw")}</th>
                     <th className="py-3.5 pr-5 text-right font-medium">
-                      Действия
+                      {tr("admin.students_view.deystviya")}
                     </th>
                   </tr>
                 </thead>
@@ -397,7 +396,7 @@ export function CertificatesView() {
                       <td className="py-3 pr-4">
                         <div className="font-medium">{c.studentName}</div>
                         <div className="text-xs text-blk-muted">
-                          {c.studentId ?? "студент удалён"}
+                          {c.studentId ?? tr("admin.certificates_view.student_udalen")}
                         </div>
                       </td>
                       <td className="py-3 pr-4 text-[#e4e4e9]">
@@ -420,7 +419,7 @@ export function CertificatesView() {
                         <div className="flex justify-end gap-1">
                           <button
                             type="button"
-                            aria-label={`Скачать справку № ${c.number}`}
+                            aria-label={tr("admin.certificates_view.skachat_spravku", { number: c.number })}
                             onClick={() => void download(c)}
                             disabled={!c.storagePath || downloading === c.id}
                             className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent disabled:opacity-40"
@@ -434,12 +433,12 @@ export function CertificatesView() {
                           {c.status === "valid" && (
                             <button
                               type="button"
-                              aria-label={`Аннулировать справку № ${c.number}`}
+                              aria-label={tr("admin.certificates_view.annulirovat_spravku_2", { number: c.number })}
                               onClick={() => setRevoking(c)}
                               className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
                             >
                               <Ban className="size-4" />
-                              Аннулировать
+                              {tr("admin.certificates_view.annulirovat")}
                             </button>
                           )}
                         </div>
@@ -452,9 +451,9 @@ export function CertificatesView() {
                         colSpan={6}
                         className="py-14 text-center text-sm text-blk-muted"
                       >
-                        {hasFilters
-                          ? "Справки не найдены"
-                          : "Справок пока не выдавали"}
+                        {valueLabel(hasFilters
+                          ? tr("admin.certificates_view.spravki_ne_naydeny")
+                          : tr("admin.certificates_view.spravok_poka_ne_vydavali"))}
                       </td>
                     </tr>
                   )}
@@ -478,7 +477,7 @@ export function CertificatesView() {
           onClose={() => setRevoking(null)}
           onRevoked={() => {
             setVersion((v) => v + 1);
-            toast.success(`Справка № ${revoking.number} аннулирована`);
+            toast.success(tr("admin.certificates_view.spravka_annulirovana", { number: revoking.number }));
             setRevoking(null);
           }}
         />

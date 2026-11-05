@@ -30,6 +30,8 @@ import {
   type DraftItem,
 } from "./schedule-editor";
 import { MoneyInput } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Сумма, скидка, комментарий и график из полей формы; ошибка — текстом. */
 export function planInput(
@@ -48,10 +50,10 @@ export function planInput(
     t !== null && !Number.isNaN(t) && !Number.isNaN(d)
       ? Math.round((t - d) * 100) / 100
       : null;
-  if (t === null) return { input: null, error: "Укажите сумму к оплате", due };
+  if (t === null) return { input: null, error: tr("admin.plan_modal.ukazhite_summu_k_oplate"), due };
   if (Number.isNaN(t))
-    return { input: null, error: "Сумма — число, например 600 000", due };
-  if (Number.isNaN(d)) return { input: null, error: "Скидка — число", due };
+    return { input: null, error: tr("admin.plan_modal.summa_chislo_naprimer_600_000"), due };
+  if (Number.isNaN(d)) return { input: null, error: tr("admin.plan_modal.skidka_chislo"), due };
   const input = { total: t, discount: d, comment, schedule: fromDraft(items) };
   return { input, error: tuitionPlanErrors(input), due };
 }
@@ -104,12 +106,12 @@ export function PlanModal({
     void submit(async () => {
       try {
         await paymentsApi.savePlan(student.id, year, input);
-        toast.success(`План оплаты сохранён: ${student.name}`, {
-          description: `${moneyText(input.total - input.discount)} · платежей: ${input.schedule.length}`,
+        toast.success(tr("admin.plan_modal.plan_oplaty_sohranen", { name: student.name }), {
+          description: tr("admin.plan_modal.platezhey", { moneyText: moneyText(input.total - input.discount), count: input.schedule.length }),
         });
         onSaved();
       } catch (err) {
-        toastDataError(err, "План не сохранён");
+        toastDataError(err, tr("admin.plan_modal.plan_ne_sohranen"));
       }
     });
   }
@@ -119,17 +121,17 @@ export function PlanModal({
     setDeleting(true);
     try {
       await paymentsApi.deletePlan(plan.id);
-      toast.success(`План оплаты удалён: ${student.name}`);
+      toast.success(tr("admin.plan_modal.plan_oplaty_udalen", { name: student.name }));
       onSaved();
     } catch (err) {
-      toastDataError(err, "План не удалён");
+      toastDataError(err, tr("admin.plan_modal.plan_ne_udalen"));
       setDeleting(false);
     }
   }
 
   return (
     <Modal
-      title={`${plan ? "План оплаты" : "Задать план оплаты"} · ${academicYearLabel(year)}`}
+      title={`${valueLabel(plan ? tr("admin.plan_modal.plan_oplaty") : tr("admin.plan_modal.zadat_plan_oplaty"))} · ${academicYearLabel(year)}`}
       size="lg"
       closeOnBackdrop={false}
       onClose={onClose}
@@ -144,13 +146,12 @@ export function PlanModal({
             </span>
             {student.funding !== "Платное" && (
               <span className="mt-2 block rounded-xl border border-amber-300/25 bg-amber-300/5 px-3 py-2 text-amber-300">
-                Основа обучения — {student.funding ?? "не указана"}: студент
-                раздел «Оплата» не видит, пока основа не «Платное».
+                {tr("admin.plan_modal.osnova_obucheniya")}{" "}{valueLabel(student.funding ?? tr("admin.analytics_view.ne_ukazana"))}{tr("admin.plan_modal.student_razdel_oplata_ne_vidit")}
               </span>
             )}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Всего к оплате за год">
+            <Field label={tr("admin.plan_modal.vsego_k_oplate_za_god")}>
               <MoneyInput
                 autoFocus
                 value={total}
@@ -161,7 +162,7 @@ export function PlanModal({
                 placeholder="600 000"
               />
             </Field>
-            <Field label="Скидка (необязательно)">
+            <Field label={tr("admin.plan_modal.skidka_neobyazatelno")}>
               <MoneyInput
                 value={discount}
                 onChange={(e) => {
@@ -172,17 +173,17 @@ export function PlanModal({
               />
             </Field>
           </div>
-          <Field label="Комментарий (видит студент)">
+          <Field label={tr("admin.plan_modal.kommentariy_vidit_student")}>
             <input
               value={comment}
               maxLength={PLAN_COMMENT_MAX}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Например, скидка 10% — победитель олимпиады"
+              placeholder={tr("admin.plan_modal.naprimer_skidka_10_pobeditel_olimpiady")}
               className={fieldClass}
             />
           </Field>
           <div>
-            <h3 className="mb-2 text-sm font-medium">График платежей</h3>
+            <h3 className="mb-2 text-sm font-medium">{tr("admin.plan_modal.grafik_platezhey")}</h3>
             <ScheduleEditor
               items={items}
               onChange={(next) => {
@@ -211,12 +212,12 @@ export function PlanModal({
               className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae] disabled:opacity-50"
             >
               <Trash2 className="size-4" />
-              Удалить план
+              {tr("admin.plan_modal.udalit_plan")}
             </button>
           </div>
         )}
         <ModalActions
-          submitLabel="Сохранить"
+          submitLabel={tr("common.avatar_cropper.sohranit")}
           onCancel={onClose}
           pending={pending}
         />

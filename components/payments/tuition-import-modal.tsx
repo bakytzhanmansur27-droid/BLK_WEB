@@ -20,6 +20,7 @@ import {
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { paymentsApi, type ImportResult } from "@/lib/data/payments-api";
+import { tr } from "@/lib/i18n";
 
 type Filter = "all" | "errors";
 
@@ -70,20 +71,20 @@ export function TuitionImportModal({
     try {
       const result = await paymentsApi.importPlans(checked);
       setReport(result);
-      toast.success("Импорт плана оплаты завершён", {
+      toast.success(tr("admin.tuition_import_modal.import_plana_oplaty_zavershen"), {
         description:
           [
-            result.added && `добавлено ${result.added}`,
-            result.updated && `заменено ${result.updated}`,
+            result.added && tr("admin.tuition_import_modal.dobavleno", { added: result.added }),
+            result.updated && tr("admin.tuition_import_modal.zameneno", { updated: result.updated }),
             (result.failed.length || bad) &&
-              `пропущено ${result.failed.length + bad}`,
+              tr("admin.tuition_import_modal.propuscheno", { value: result.failed.length + bad }),
           ]
             .filter(Boolean)
-            .join(", ") || "Без изменений",
+            .join(", ") || tr("admin.curriculum_import_modal.bez_izmeneniy"),
       });
       onDone();
     } catch (e) {
-      toastDataError(e, "План оплаты не загружен");
+      toastDataError(e, tr("admin.tuition_import_modal.plan_oplaty_ne_zagruzhen"));
     } finally {
       setImporting(false);
     }
@@ -105,20 +106,20 @@ export function TuitionImportModal({
       })),
     ].sort((a, b) => a.row - b.row);
     return (
-      <Modal title="Итоги импорта плана оплаты" size="lg" onClose={onClose}>
+      <Modal title={tr("admin.tuition_import_modal.itogi_importa_plana_oplaty")} size="lg" onClose={onClose}>
         <div className="grid grid-cols-3 gap-3 px-6 pt-5">
           <Stat
-            label="Добавлено"
+            label={tr("admin.import_modal.dobavleno_2")}
             value={report.added}
             tone="text-emerald-300"
           />
           <Stat
-            label="Заменено"
+            label={tr("admin.tuition_import_modal.zameneno_2")}
             value={report.updated}
             tone={report.updated ? "text-amber-300" : "text-blk-muted"}
           />
           <Stat
-            label="Пропущено"
+            label={tr("admin.templates.propuscheno")}
             value={skipped.length}
             tone={skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
           />
@@ -134,7 +135,7 @@ export function TuitionImportModal({
             onClick={onClose}
             className={primaryButtonClass}
           >
-            Готово
+            {tr("common.value.1e0jmys")}
           </button>
         </div>
       </Modal>
@@ -143,7 +144,7 @@ export function TuitionImportModal({
 
   return (
     <Modal
-      title="Импорт плана оплаты"
+      title={tr("admin.tuition_import_modal.import_plana_oplaty")}
       size="lg"
       closeOnBackdrop={false}
       onClose={importing ? () => {} : onClose}
@@ -152,7 +153,7 @@ export function TuitionImportModal({
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
           <span className="truncate">{fileName}</span>
-          <span className="text-blk-muted">· строк: {checked.length}</span>
+          <span className="text-blk-muted">{tr("admin.import_modal.strok_2", { count: checked.length })}</span>
         </div>
         <div className="flex gap-1.5 text-xs">
           {(
@@ -181,15 +182,15 @@ export function TuitionImportModal({
       <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
-          Добавится: {inserts}
+          {tr("admin.tuition_import_modal.dobavitsya", { inserts })}
         </span>
         <span className={updates ? "text-amber-300" : "text-blk-muted"}>
-          Заменится: {updates}
+          {tr("admin.tuition_import_modal.zamenitsya", { updates })}
         </span>
         <span
           className={`flex items-center gap-1.5 ${bad ? "text-[#ff8fae]" : "text-blk-muted"}`}
         >
-          <CircleX className="size-4" />С ошибками: {bad} — будут пропущены
+          <CircleX className="size-4" />{tr("admin.tuition_import_modal.s_oshibkami_budut_propuscheny", { bad })}
         </span>
       </div>
 
@@ -225,11 +226,11 @@ export function TuitionImportModal({
                   </td>
                   <td className="py-2.5 pr-3">
                     {isBad ? (
-                      <span className="text-[#ff8fae]">Ошибка</span>
+                      <span className="text-[#ff8fae]">{tr("admin.curriculum_import_modal.oshibka")}</span>
                     ) : r.action === "update" ? (
-                      <span className="text-amber-300">Заменится</span>
+                      <span className="text-amber-300">{tr("admin.tuition_import_modal.zamenitsya_2")}</span>
                     ) : (
-                      <span className="text-emerald-300">Добавится</span>
+                      <span className="text-emerald-300">{tr("admin.curriculum_import_modal.dobavitsya")}</span>
                     )}
                   </td>
                   <td className="py-2.5 pr-3">
@@ -259,7 +260,7 @@ export function TuitionImportModal({
                               `${dayText(s.dueDate)} — ${moneyText(s.amount)}`,
                           )
                           .join("; ")
-                      : "без графика"}
+                      : tr("admin.debtors_panel.bez_grafika")}
                   </td>
                 </tr>
               );
@@ -275,7 +276,7 @@ export function TuitionImportModal({
           disabled={importing}
           className={secondaryButtonClass}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -283,7 +284,7 @@ export function TuitionImportModal({
           disabled={importing || good.length === 0}
           className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
         >
-          {importing ? "Импорт…" : `Импортировать ${good.length}`}
+          {importing ? tr("admin.tuition_import_modal.import") : tr("admin.tuition_import_modal.importirovat", { count: good.length })}
         </button>
       </div>
     </Modal>

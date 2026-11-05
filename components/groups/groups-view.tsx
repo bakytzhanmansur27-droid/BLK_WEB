@@ -45,6 +45,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { GroupCard } from "./group-card";
 import { GroupModal } from "./group-modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 
@@ -103,16 +105,16 @@ export function GroupsView() {
     try {
       removed = await api.deleteGroup(group.id);
     } catch (e) {
-      toastDataError(e, "Не удалось удалить группу");
+      toastDataError(e, tr("admin.groups_view.ne_udalos_udalit_gruppu"));
       return;
     }
-    toast.success(`Группа ${removed.id} удалена`, {
+    toast.success(tr("admin.groups_view.gruppa_udalena", { id: removed.id }), {
       action: {
-        label: "Отменить",
+        label: tr("admin.students_view.otmenit"),
         onClick: () =>
           api
             .restoreGroup(removed)
-            .catch((e) => toastDataError(e, "Не удалось восстановить")),
+            .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
       },
     });
   }
@@ -127,16 +129,16 @@ export function GroupsView() {
     try {
       const parsed = parseTable(await readSpreadsheet(file), "groups");
       if (!parsed.ok)
-        toast.error("Файл не подходит для импорта", {
+        toast.error(tr("admin.dashboard_main.fayl_ne_podhodit_dlya_importa"), {
           description: parsed.error,
         });
       else setPendingImport({ fileName: file.name, rows: parsed.rows });
     } catch (err) {
-      toast.error("Не удалось прочитать файл", {
+      toast.error(tr("admin.dashboard_main.ne_udalos_prochitat_fayl"), {
         description:
           err instanceof SpreadsheetError
             ? err.message
-            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+            : tr("admin.dashboard_main.povrezhden_ili_eto_ne_tablica", { name: file.name }),
       });
     } finally {
       setReading(false);
@@ -151,7 +153,7 @@ export function GroupsView() {
         // Переименовали — карточка остаётся открытой на той же группе
         if (openId === from) setOpenId(values.id);
         toast.success(
-          values.id === from ? "Изменения сохранены" : "Группа переименована",
+          values.id === from ? tr("admin.students_view.izmeneniya_sohraneny") : tr("admin.groups_view.gruppa_pereimenovana"),
           {
             description:
               values.id === from
@@ -162,7 +164,7 @@ export function GroupsView() {
       } else {
         const group = await api.createGroup(values);
         setPage(1);
-        toast.success("Группа создана", {
+        toast.success(tr("admin.groups_view.gruppa_sozdana"), {
           description: groupLine({ ...db, groups: [group] }, group.id),
         });
       }
@@ -179,10 +181,10 @@ export function GroupsView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Группы
+            {tr("admin.templates.gruppy")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Всего групп: {groups.length} · студентов: {totalStudents}
+            {tr("admin.groups_view.vsego_grupp_studentov", { count: groups.length, totalStudents })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -190,10 +192,10 @@ export function GroupsView() {
             type="button"
             onClick={() => downloadGroupsTemplate(db)}
             className={secondaryButtonClass}
-            title="Шаблон Excel для импорта групп"
+            title={tr("admin.groups_view.shablon_excel_dlya_importa_grupp")}
           >
             <Download className="size-4 text-blk-accent" />
-            Шаблон
+            {tr("admin.groups_view.shablon")}
           </button>
           <button
             type="button"
@@ -206,7 +208,7 @@ export function GroupsView() {
             ) : (
               <Upload className="size-4 text-blk-accent" />
             )}
-            Импорт из Excel
+            {tr("admin.curriculum_view.import_iz_excel")}
           </button>
           <input
             ref={fileInputRef}
@@ -221,7 +223,7 @@ export function GroupsView() {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Создать группу
+            {tr("admin.groups_view.sozdat_gruppu")}
           </button>
         </div>
       </header>
@@ -236,7 +238,7 @@ export function GroupsView() {
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="Поиск по коду, специальности или куратору..."
+            placeholder={tr("admin.groups_view.poisk_po_kodu_specialnosti_ili")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
@@ -246,13 +248,13 @@ export function GroupsView() {
             setCourse(e.target.value);
             setPage(1);
           }}
-          aria-label="Курс"
+          aria-label={valueLabel("Курс")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все курсы</option>
+          <option value="all">{tr("admin.groups_view.vse_kursy")}</option>
           {COURSES.map((c) => (
             <option key={c} value={c}>
-              {c} курс
+              {tr("admin.student_modal.kurs", { c })}
             </option>
           ))}
         </select>
@@ -267,7 +269,7 @@ export function GroupsView() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -278,13 +280,13 @@ export function GroupsView() {
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-5 font-medium">Группа</th>
-                <th className="py-3.5 pr-4 font-medium">Курс</th>
-                <th className="py-3.5 pr-4 font-medium">Куратор</th>
-                <th className="py-3.5 pr-4 font-medium">Староста</th>
-                <th className="py-3.5 pr-4 font-medium">Студентов</th>
-                <th className="py-3.5 pr-4 font-medium">Посещаемость</th>
-                <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
+                <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.value.17z28sn")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.2hk1rh")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.1wuqil2")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.group_card.starosta")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.analytics_export.studentov")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.analytics_view.poseschaemost")}</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.students_view.deystviya")}</th>
               </tr>
             </thead>
             <tbody>
@@ -307,7 +309,7 @@ export function GroupsView() {
                         {g.id}
                       </div>
                       <div className="text-xs text-blk-muted">
-                        {g.specialty?.name ?? "Специальность не указана"}
+                        {g.specialty?.name ?? tr("admin.group_card.specialnost_ne_ukazana")}
                       </div>
                     </button>
                   </td>
@@ -321,7 +323,7 @@ export function GroupsView() {
                         </span>
                       </div>
                     ) : (
-                      <span className="text-blk-muted">Не назначен</span>
+                      <span className="text-blk-muted">{tr("admin.curriculum_modal.ne_naznachen")}</span>
                     )}
                   </td>
                   <td className="py-3 pr-4">
@@ -339,7 +341,7 @@ export function GroupsView() {
                   </td>
                   <td className="py-3 pr-4">
                     {g.attendance === null ? (
-                      <span className="text-blk-muted">Нет отметок</span>
+                      <span className="text-blk-muted">{tr("admin.groups_view.net_otmetok")}</span>
                     ) : (
                       <div className="flex items-center gap-3">
                         <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#26262c]">
@@ -358,7 +360,7 @@ export function GroupsView() {
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"
-                        aria-label={`Редактировать ${g.id}`}
+                        aria-label={tr("admin.groups_view.redaktirovat", { id: g.id })}
                         onClick={(e) => {
                           e.stopPropagation();
                           setModal({ mode: "edit", group: g });
@@ -369,7 +371,7 @@ export function GroupsView() {
                       </button>
                       <button
                         type="button"
-                        aria-label={`Удалить ${g.id}`}
+                        aria-label={tr("admin.groups_view.udalit", { id: g.id })}
                         onClick={(e) => {
                           e.stopPropagation();
                           void removeGroup(g);
@@ -388,7 +390,7 @@ export function GroupsView() {
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    Группы не найдены
+                    {tr("admin.groups_view.gruppy_ne_naydeny")}
                   </td>
                 </tr>
               )}
@@ -419,10 +421,10 @@ export function GroupsView() {
           key={modal.mode === "edit" ? modal.group.id : "create"}
           title={
             modal.mode === "edit"
-              ? `Редактировать ${modal.group.id}`
-              : "Создать группу"
+              ? tr("admin.groups_view.redaktirovat", { id: modal.group.id })
+              : tr("admin.groups_view.sozdat_gruppu")
           }
-          submitLabel={modal.mode === "edit" ? "Сохранить" : "Создать"}
+          submitLabel={modal.mode === "edit" ? tr("common.avatar_cropper.sohranit") : tr("admin.groups_view.sozdat")}
           initial={
             modal.mode === "edit"
               ? {

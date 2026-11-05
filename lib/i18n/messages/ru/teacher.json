@@ -316,6 +316,8 @@
   "profile_screen.v_raspisanii_poka_net_vashih": "В расписании пока нет ваших пар",
   "profile_screen.vedomost_rk_i_ekzamen": "Ведомость РК и экзамен",
   "report_export.data_vygruzki": "Дата выгрузки: {formatDateTime}",
+  "report_export.generated": "Сформировано: {value}",
+  "report_export.teacher_label": "Преподаватель: {value}",
   "reports_data.ball": "Балл",
   "reports_data.da": "Да",
   "reports_data.data_testa_limit_min_voprosov": "Дата теста: {formatDateTime} · лимит {timeLimit} мин · вопросов: {questions}",
@@ -525,7 +527,5 @@
   "use_review.rabota_vozvraschena_na_dorabotku": "Работа возвращена на доработку",
   "use_teacher_day.blizhayshaya_para": "{value}. Ближайшая — {nextDayLabel}, {value2} пара {start}–{end} · {subject}, {group}",
   "use_teacher_day.segodnya_par_bolshe_net": "Сегодня пар больше нет",
-  "use_teacher_day.zagruzhaem_raspisanie": "Загружаем расписание…",
-  "report_export.teacher_label": "Преподаватель: {value}",
-  "report_export.generated": "Сформировано: {value}"
+  "use_teacher_day.zagruzhaem_raspisanie": "Загружаем расписание…"
 }

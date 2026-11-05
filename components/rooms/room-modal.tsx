@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/modal";
 import { ROOM_TYPES, type RoomInput, type RoomType } from "@/lib/data";
 import { useRooms } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   title: string;
@@ -61,16 +63,16 @@ export function RoomModal({
     const capacity = Number(values.capacity);
 
     const next: Errors = {};
-    if (!name) next.name = "Укажите номер или название";
+    if (!name) next.name = tr("admin.room_modal.ukazhite_nomer_ili_nazvanie");
     else if (
       rooms.some(
         (r) => r.id !== editId && r.name.toLowerCase() === name.toLowerCase(),
       )
     )
-      next.name = "Такая аудитория уже есть";
-    if (!building) next.building = "Укажите корпус";
+      next.name = tr("admin.room_modal.takaya_auditoriya_uzhe_est");
+    if (!building) next.building = tr("admin.room_modal.ukazhite_korpus");
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 1000)
-      next.capacity = "От 1 до 1000 мест";
+      next.capacity = tr("admin.room_modal.ot_1_do_1000_mest");
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -84,7 +86,7 @@ export function RoomModal({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
-          <Field label="Номер" error={errors.name}>
+          <Field label={tr("common.verify_view.nomer")} error={errors.name}>
             <input
               autoFocus
               value={values.name}
@@ -93,7 +95,7 @@ export function RoomModal({
               className={fieldClass}
             />
           </Field>
-          <Field label="Вместимость, мест" error={errors.capacity}>
+          <Field label={tr("admin.room_modal.vmestimost_mest")} error={errors.capacity}>
             <input
               type="number"
               inputMode="numeric"
@@ -105,7 +107,7 @@ export function RoomModal({
             />
           </Field>
           <div className="col-span-2">
-            <Field label="Корпус" error={errors.building}>
+            <Field label={tr("admin.room_modal.korpus")} error={errors.building}>
               <input
                 list="room-buildings"
                 value={values.building}
@@ -121,14 +123,14 @@ export function RoomModal({
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Тип">
+            <Field label={tr("common.announcement_modal.tip")}>
               <select
                 value={values.type}
                 onChange={(e) => update("type", e.target.value as RoomType)}
                 className={fieldClass}
               >
                 {ROOM_TYPES.map((t) => (
-                  <option key={t}>{t}</option>
+                  <option key={t}>{valueLabel(t)}</option>
                 ))}
               </select>
             </Field>

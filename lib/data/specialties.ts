@@ -17,6 +17,7 @@ import {
   type SpecialtyLevel,
 } from "./types";
 import { tr } from "@/lib/i18n";
+import { matchValue } from "@/lib/i18n/values";
 
 export const SPECIALTY_NAME_MAX = 150;
 export const SPECIALTY_CODE_MAX = 20;
@@ -38,7 +39,7 @@ export function formatDuration(months: number | null): string {
 
 /** «3 г. 10 мес.», «3 года 10 месяцев», «4 года», «46 мес», «3 жыл 10 ай». */
 const DURATION_TEXT =
-  /^(?:(\d+)\s*(?:г|год|года|лет|жыл)\.?)?\s*(?:(\d+)\s*(?:м|мес|месяц|месяца|месяцев|ай)\.?)?$/;
+  /^(?:(\d+)\s*(?:г|год|года|лет|жыл|ж|y|yr|yrs|year|years)\.?)?\s*(?:(\d+)\s*(?:м|мес|месяц|месяца|месяцев|ай|mo|mos|month|months)\.?)?$/;
 
 /**
  * Срок из ячейки или поля в месяцах: «4», «4 года», «3,5», «3 г. 10 мес.»,
@@ -61,6 +62,8 @@ export function parseDuration(raw: string): number | null {
 /** Уровень из ячейки: «Колледж», «бакалавриат», «Бакалавр». */
 export function parseLevel(raw: string): SpecialtyLevel | null {
   const v = raw.trim().toLowerCase();
+  const label = matchValue(raw, SPECIALTY_LEVELS);
+  if (label) return label;
   if (v.startsWith("колледж") || v === "college") return "Колледж";
   if (v.startsWith("бакалавр") || v === "bachelor") return "Бакалавриат";
   return null;

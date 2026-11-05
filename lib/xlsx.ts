@@ -1,4 +1,5 @@
 import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Минимальный генератор .xlsx без зависимостей: листы с жирной строкой
@@ -288,7 +289,17 @@ const sheetName = (name: string) =>
   name.replace(/[[\]:*?/\\]/g, " ").slice(0, 31);
 
 /** Книга .xlsx из нескольких листов: байты файла. */
-export function buildWorkbook(sheets: Sheet[]): Uint8Array {
+/** Заголовок на языке пользователя: «Дата 1», «Группа*» — по основе. */
+function headerLabel(header: string) {
+  const [, base, tail] = /^(.*?)((?: \d+)?\*?)$/.exec(header) ?? ["", header, ""];
+  return valueLabel(base) + tail;
+}
+
+export function buildWorkbook(source: Sheet[]): Uint8Array {
+  const sheets = source.map((s) => ({
+    ...s,
+    header: s.header.map(headerLabel),
+  }));
   const names = sheets.map((s) => escapeXml(sheetName(s.name)));
   const workbook =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +

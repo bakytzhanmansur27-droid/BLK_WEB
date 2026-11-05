@@ -46,6 +46,8 @@ import {
 } from "@/lib/data";
 import { useDataApi, useDataStatus, useDatabase } from "@/lib/data/provider";
 import type { SessionUser } from "@/lib/data/store";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Карточки статистики — считаются по базе. Подпись говорит, что именно
@@ -72,21 +74,21 @@ function computeStats(db: Database): {
   const onLeave = teachers.filter((t) => t.status === "В отпуске").length;
   return [
     {
-      label: "Группы с обучающимися",
+      label: tr("admin.dashboard_main.gruppy_s_obuchayuschimisya"),
       value: activeGroups.length,
-      hint: `есть хотя бы один активный студент · всего групп ${db.groups.length}`,
+      hint: tr("admin.dashboard_main.est_hotya_by_odin_aktivnyy", { count: db.groups.length }),
       icon: ChartNoAxesColumn,
     },
     {
-      label: "Студенты в контингенте",
+      label: tr("admin.dashboard_main.studenty_v_kontingente"),
       value: students.length,
-      hint: `учатся ${active} · в академ. отпуске ${students.length - active} · без отчисленных и архива`,
+      hint: tr("admin.dashboard_main.uchatsya_v_akadem_otpuske_bez", { active, value: students.length - active }),
       icon: Users,
     },
     {
-      label: "Преподаватели в штате",
+      label: tr("admin.dashboard_main.prepodavateli_v_shtate"),
       value: teachers.length,
-      hint: `работают ${teachers.length - onLeave} · в отпуске ${onLeave} · без неактивных и архива`,
+      hint: tr("admin.dashboard_main.rabotayut_v_otpuske_bez_neaktivnyh", { value: teachers.length - onLeave, onLeave }),
       icon: GraduationCap,
     },
   ];
@@ -94,10 +96,10 @@ function computeStats(db: Database): {
 
 const ACCEPTED_EXTENSIONS = [".xlsx", ".csv"];
 
-const KIND_LABEL: Record<ImportKind, string> = {
-  students: "Студенты",
-  teachers: "Преподаватели",
-};
+const KIND_LABEL: Record<ImportKind, string> = lazyMap(() => ({
+  students: tr("admin.students_view.studenty"),
+  teachers: tr("admin.teachers_view.prepodavateli"),
+}));
 
 type PendingImport = { kind: ImportKind; fileName: string; rows: RawRow[] };
 
@@ -132,19 +134,19 @@ function useAccountLabel(): { name: string; role: string } {
   const status = useDataStatus();
   const demo = useDataApi().source === "local";
   const user = status.state === "ready" ? status.user : null;
-  if (!user) return { name: "Администратор", role: demo ? "Демо-режим" : "" };
+  if (!user) return { name: tr("admin.dashboard_main.administrator"), role: demo ? tr("admin.dashboard_main.demo_rezhim") : "" };
   return {
-    name: user.name.trim() || user.email || "Администратор",
+    name: user.name.trim() || user.email || tr("admin.dashboard_main.administrator"),
     role: ROLE_LABEL[user.role],
   };
 }
 
-const ROLE_LABEL: Record<SessionUser["role"], string> = {
-  admin: "Администратор",
+const ROLE_LABEL: Record<SessionUser["role"], string> = lazyMap(() => ({
+  admin: tr("admin.dashboard_main.administrator"),
   teacher: "Преподаватель",
-  student: "Студент",
-  developer: "Разработчик",
-};
+  student: tr("common.verify_view.student"),
+  developer: tr("admin.dashboard_main.razrabotchik"),
+}));
 
 export function DashboardMain() {
   const db = useDatabase();
@@ -194,16 +196,16 @@ export function DashboardMain() {
       SpreadsheetError = xlsx.SpreadsheetError;
       const parsed = parseTable(await xlsx.readSpreadsheet(file), kind);
       if (!parsed.ok)
-        toast.error("Файл не подходит для импорта", {
+        toast.error(tr("admin.dashboard_main.fayl_ne_podhodit_dlya_importa"), {
           description: parsed.error,
         });
       else setPending({ kind, fileName: name, rows: parsed.rows });
     } catch (e) {
-      toast.error("Не удалось прочитать файл", {
+      toast.error(tr("admin.dashboard_main.ne_udalos_prochitat_fayl"), {
         description:
           SpreadsheetError && e instanceof SpreadsheetError
             ? e.message
-            : `«${name}» повреждён или это не таблица .xlsx/.csv`,
+            : tr("admin.dashboard_main.povrezhden_ili_eto_ne_tablica", { name }),
       });
     } finally {
       setUpload(null);
@@ -265,13 +267,13 @@ export function DashboardMain() {
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
               onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              placeholder="Поиск студентов..."
+              placeholder={tr("admin.dashboard_main.poisk_studentov")}
               className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
             />
             {query && (
               <button
                 type="button"
-                aria-label="Очистить поиск"
+                aria-label={tr("admin.dashboard_main.ochistit_poisk")}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setQuery("")}
                 className="text-blk-muted hover:text-blk-text"
@@ -284,7 +286,7 @@ export function DashboardMain() {
           {showSuggestions && (
             <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]">
               <div className="px-4 pt-3 pb-1 text-xs text-blk-muted">
-                Студенты · {matchedStudents.length}
+                {tr("admin.dashboard_main.studenty", { count: matchedStudents.length })}
               </div>
               {matchedStudents.length > 0 ? (
                 <ul className="pb-2">
@@ -308,7 +310,7 @@ export function DashboardMain() {
                 </ul>
               ) : (
                 <p className="px-4 pt-1 pb-3 text-sm text-blk-muted">
-                  Студенты не найдены
+                  {tr("admin.students_view.studenty_ne_naydeny")}
                 </p>
               )}
             </div>
@@ -318,8 +320,8 @@ export function DashboardMain() {
         <div className="mt-6 flex items-center gap-5">
           <Link
             href="/notifications"
-            aria-label="Оповещения"
-            title="Оповещения"
+            aria-label={tr("admin.sidebar.opovescheniya")}
+            title={tr("admin.sidebar.opovescheniya")}
             className="text-blk-accent"
           >
             <Bell className="size-5" />
@@ -340,7 +342,7 @@ export function DashboardMain() {
 
       {/* Greeting */}
       <h1 className="mt-4 text-[44px] leading-[1.15] font-semibold tracking-tight wrap-break-word">
-        Добро пожаловать,
+        {tr("admin.dashboard_main.dobro_pozhalovat")}
         <br />
         {account.name}
       </h1>
@@ -367,32 +369,31 @@ export function DashboardMain() {
 
       {scheduleGaps.length > 0 && (
         <section
-          aria-label="Группы без расписания"
+          aria-label={tr("admin.dashboard_main.gruppy_bez_raspisaniya")}
           className="mt-5 rounded-2xl border border-amber-300/25 bg-amber-300/5 px-5 py-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-medium text-amber-300">
               <CalendarX2 className="size-4" />
-              Нет расписания на ближайшие {SCHEDULE_LOOKAHEAD_DAYS} учебных дня
+              {tr("admin.dashboard_main.net_raspisaniya_na_blizhayshie_uchebnyh", { SCHEDULE_LOOKAHEAD_DAYS })}
             </div>
             <Link
               href="/schedule"
               className="text-sm text-blk-accent/90 transition-colors hover:text-blk-accent hover:underline"
             >
-              Открыть расписание
+              {tr("admin.dashboard_main.otkryt_raspisanie")}
             </Link>
           </div>
           <ul className="mt-2 space-y-1 text-sm text-[#d4d4da]">
             {scheduleGaps.map(({ group, students, next }) => (
               <li key={group}>
-                У группы{" "}
-                <span className="font-medium text-blk-text">{group}</span> нет
-                расписания на ближайшие дни
+                {tr("admin.dashboard_main.u_gruppy")}{" "}
+                <span className="font-medium text-blk-text">{group}</span>{" "}{tr("admin.dashboard_main.net_raspisaniya_na_blizhayshie_dni")}
                 <span className="text-blk-muted">
                   {" · "}
                   {next
-                    ? `ближайшая пара — ${DAYS[next.lesson.day].full.toLowerCase()}`
-                    : "в расписании нет ни одной пары"}
+                    ? tr("admin.dashboard_main.blizhayshaya_para", { toLowerCase: DAYS[next.lesson.day].full.toLowerCase() })
+                    : tr("admin.dashboard_main.v_raspisanii_net_ni_odnoy")}
                   {" · "}
                   {peopleLabel("students", students)}
                 </span>
@@ -406,7 +407,7 @@ export function DashboardMain() {
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
-          aria-label="Кого импортируем"
+          aria-label={tr("admin.dashboard_main.kogo_importiruem")}
           className="flex rounded-xl border border-blk-border bg-blk-card p-1"
         >
           {(Object.keys(KIND_LABEL) as ImportKind[]).map((k) => (
@@ -436,7 +437,7 @@ export function DashboardMain() {
           className="flex items-center gap-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2 text-sm text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text"
         >
           <Download className="size-4 text-blk-accent" />
-          Скачать шаблон
+          {tr("admin.dashboard_main.skachat_shablon")}
         </button>
       </div>
       <input
@@ -450,7 +451,7 @@ export function DashboardMain() {
         role="button"
         tabIndex={upload ? -1 : 0}
         aria-disabled={!!upload}
-        aria-label="Загрузить файл Excel или CSV"
+        aria-label={tr("admin.dashboard_main.zagruzit_fayl_excel_ili_csv")}
         onClick={openFileDialog}
         onKeyDown={handleDropzoneKeyDown}
         onDragEnter={handleDragOver}
@@ -463,14 +464,14 @@ export function DashboardMain() {
             : "border-[#3a3a42] bg-[#141417]"
         } ${upload ? "cursor-default" : "cursor-pointer hover:border-blk-accent/60"}`}
       >
-        <h2 className="text-2xl font-medium">Управление данными</h2>
+        <h2 className="text-2xl font-medium">{tr("admin.dashboard_main.upravlenie_dannymi")}</h2>
 
         {upload ? (
           <div className="mt-5 flex items-center gap-2 text-sm text-[#e4e4e9]">
             <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
             <span className="truncate">{upload}</span>
             <LoaderCircle className="size-4 animate-spin text-blk-muted" />
-            <span className="text-blk-muted">Читаем файл…</span>
+            <span className="text-blk-muted">{tr("admin.dashboard_main.chitaem_fayl")}</span>
           </div>
         ) : (
           <>
@@ -480,16 +481,16 @@ export function DashboardMain() {
                   isDragging ? "-translate-y-0.5" : ""
                 }`}
               />
-              Массовый импорт: {KIND_LABEL[kind].toLowerCase()} (.xlsx / .csv)
+              {tr("admin.dashboard_main.massovyy_import_xlsx_csv", { toLowerCase: KIND_LABEL[kind].toLowerCase() })}
             </span>
             <p
               className={`mt-3 text-sm transition-colors ${
                 isDragging ? "text-blk-accent" : "text-blk-muted"
               }`}
             >
-              {isDragging
-                ? "Отпустите файл для загрузки"
-                : "Перетащите файл по шаблону сюда или выберите на компьютере"}
+              {valueLabel(isDragging
+                ? tr("admin.dashboard_main.otpustite_fayl_dlya_zagruzki")
+                : tr("admin.dashboard_main.peretaschite_fayl_po_shablonu_syuda"))}
             </p>
           </>
         )}
@@ -508,7 +509,7 @@ export function DashboardMain() {
       <section className="mt-8">
         <h2 className="flex items-center gap-3 text-xl font-medium">
           <FileText className="size-5 text-blk-accent" />
-          Последние действия
+          {tr("admin.dashboard_main.poslednie_deystviya")}
         </h2>
         {visibleActivity.length > 0 ? (
           <ul className="mt-4 flex flex-col gap-3">
@@ -532,8 +533,8 @@ export function DashboardMain() {
         ) : (
           <p className="mt-4 text-sm text-blk-muted">
             {trimmedQuery
-              ? `Нет действий по запросу «${trimmedQuery}»`
-              : "Действий пока нет"}
+              ? tr("admin.dashboard_main.net_deystviy_po_zaprosu", { trimmedQuery })
+              : tr("admin.dashboard_main.deystviy_poka_net")}
           </p>
         )}
       </section>

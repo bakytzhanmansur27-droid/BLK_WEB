@@ -35,6 +35,8 @@ import { ApplyGroupModal } from "./apply-group-modal";
 import { PlanModal } from "./plan-modal";
 import { TuitionImportModal } from "./tuition-import-modal";
 import { PaymentProgress } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type PlanKeys = Pick<TuitionPlan, "studentId" | "academicYear">[];
 
@@ -108,7 +110,7 @@ export function PlansPanel({
       );
     } catch (e) {
       toast.error(
-        e instanceof SpreadsheetError ? e.message : "Не удалось прочитать файл",
+        e instanceof SpreadsheetError ? e.message : tr("admin.dashboard_main.ne_udalos_prochitat_fayl"),
       );
     }
   }
@@ -121,18 +123,18 @@ export function PlansPanel({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ФИО или ID студента"
-            aria-label="Поиск студента"
+            placeholder={tr("admin.debtors_panel.fio_ili_id_studenta")}
+            aria-label={tr("admin.plans_panel.poisk_studenta")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={group}
           onChange={(e) => setGroup(e.target.value)}
-          aria-label="Группа"
+          aria-label={valueLabel("Группа")}
           className={`${selectClass} min-w-[130px]`}
         >
-          <option value="all">Все группы</option>
+          <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
           {groups.map((g) => (
             <option key={g}>{g}</option>
           ))}
@@ -140,12 +142,12 @@ export function PlansPanel({
         <select
           value={show}
           onChange={(e) => setShow(e.target.value as PlanShow)}
-          aria-label="Показать"
+          aria-label={tr("admin.plans_panel.pokazat")}
           className={`${selectClass} min-w-[150px]`}
         >
-          <option value="all">Все</option>
-          <option value="noplan">Без плана</option>
-          <option value="debt">С остатком</option>
+          <option value="all">{tr("admin.notifications_view.vse")}</option>
+          <option value="noplan">{tr("admin.plans_panel.bez_plana")}</option>
+          <option value="debt">{tr("admin.plans_panel.s_ostatkom")}</option>
         </select>
         {hasFilters && (
           <button
@@ -158,7 +160,7 @@ export function PlansPanel({
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
         <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
@@ -169,7 +171,7 @@ export function PlansPanel({
             className={`${secondaryButtonClass} disabled:opacity-50`}
           >
             <Users className="size-4 text-blk-accent" />
-            Применить к группе
+            {tr("admin.plans_panel.primenit_k_gruppe")}
           </button>
           <button
             type="button"
@@ -177,7 +179,7 @@ export function PlansPanel({
             className={secondaryButtonClass}
           >
             <Download className="size-4 text-blk-accent" />
-            Шаблон
+            {tr("admin.groups_view.shablon")}
           </button>
           <button
             type="button"
@@ -186,7 +188,7 @@ export function PlansPanel({
             className={`${secondaryButtonClass} disabled:opacity-50`}
           >
             <FileUp className="size-4 text-blk-accent" />
-            Импорт из Excel
+            {tr("admin.curriculum_view.import_iz_excel")}
           </button>
         </div>
       </section>
@@ -204,9 +206,8 @@ export function PlansPanel({
 
       {withoutPlan > 0 && (
         <p className="rounded-2xl border border-amber-300/25 bg-amber-300/5 px-4 py-3 text-sm text-amber-300">
-          Без плана на этот год: {withoutPlan}{" "}
-          {withoutPlan === 1 ? "студент" : "студентов"} на платной основе — они
-          видят «План оплаты ещё не задан».
+          {tr("admin.plans_panel.bez_plana_na_etot_god", { withoutPlan })}{" "}
+          {valueLabel(withoutPlan === 1 ? tr("common.role_gate.student") : tr("admin.import.studentov"))}{" "}{tr("admin.plans_panel.na_platnoy_osnove_oni_vidyat")}
         </p>
       )}
 
@@ -218,13 +219,13 @@ export function PlansPanel({
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-5 font-medium">Студент</th>
-                <th className="py-3.5 pr-4 font-medium">Группа</th>
-                <th className="py-3.5 pr-4 font-medium">К оплате</th>
-                <th className="py-3.5 pr-4 font-medium">Оплачено</th>
-                <th className="py-3.5 pr-4 font-medium">Остаток</th>
-                <th className="py-3.5 pr-4 font-medium">Ближайший платёж</th>
-                <th className="py-3.5 pr-5 text-right font-medium">План</th>
+                <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.student")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.plans_panel.k_oplate")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.ui.oplacheno_2")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.ui.ostatok")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.plans_panel.blizhayshiy_platezh")}</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.plans_panel.plan")}</th>
               </tr>
             </thead>
             <tbody>
@@ -250,7 +251,7 @@ export function PlansPanel({
                       <div className="text-xs text-blk-muted">
                         {s.id}
                         {s.funding !== "Платное" &&
-                          ` · ${s.funding ?? "основа не указана"}`}
+                          ` · ${valueLabel(s.funding ?? tr("admin.plans_panel.osnova_ne_ukazana"))}`}
                       </div>
                     </td>
                     <td className="py-3 pr-4 text-[#e4e4e9]">{s.group}</td>
@@ -260,7 +261,7 @@ export function PlansPanel({
                           {moneyText(summary.due)}
                           {summary.discount > 0 && (
                             <div className="text-xs text-blk-muted">
-                              скидка {moneyText(summary.discount)}
+                              {tr("admin.ui.skidka", { moneyText: moneyText(summary.discount) })}
                             </div>
                           )}
                         </td>
@@ -292,16 +293,16 @@ export function PlansPanel({
                             </span>
                           ) : (
                             <span className="text-blk-muted">
-                              {plan.schedule.length
-                                ? "всё оплачено"
-                                : "без графика"}
+                              {valueLabel(plan.schedule.length
+                                ? tr("admin.plans_panel.vse_oplacheno")
+                                : tr("admin.debtors_panel.bez_grafika"))}
                             </span>
                           )}
                         </td>
                       </>
                     ) : (
                       <td colSpan={4} className="py-3 pr-4 text-blk-muted">
-                        План на этот год не задан
+                        {tr("admin.plans_panel.plan_na_etot_god_ne")}
                       </td>
                     )}
                     <td className="py-3 pr-5 text-right">
@@ -313,14 +314,14 @@ export function PlansPanel({
                             ? "text-blk-muted hover:bg-[#1f1f24] hover:text-blk-accent"
                             : "text-blk-accent hover:bg-blk-accent/10"
                         }`}
-                        aria-label={`${plan ? "Изменить" : "Задать"} план: ${s.name}`}
+                        aria-label={tr("admin.plans_panel.plan_2", { value: valueLabel(plan ? tr("admin.plans_panel.izmenit") : tr("admin.plans_panel.zadat")), name: s.name })}
                       >
                         {plan ? (
                           <Pencil className="size-4" />
                         ) : (
                           <Plus className="size-4" />
                         )}
-                        {plan ? "Изменить" : "Задать"}
+                        {valueLabel(plan ? tr("admin.plans_panel.izmenit") : tr("admin.plans_panel.zadat"))}
                       </button>
                     </td>
                   </tr>
@@ -337,12 +338,12 @@ export function PlansPanel({
                     ) : !data ? (
                       <span className="inline-flex items-center gap-2">
                         <LoaderCircle className="size-4 animate-spin" />
-                        Загружаем планы…
+                        {tr("admin.plans_panel.zagruzhaem_plany")}
                       </span>
                     ) : hasFilters ? (
-                      "Никого не найдено"
+                      tr("admin.debtors_panel.nikogo_ne_naydeno")
                     ) : (
-                      "Студентов на платной основе нет — основа обучения задаётся в карточке студента"
+                      tr("admin.plans_panel.studentov_na_platnoy_osnove_net")
                     )}
                   </td>
                 </tr>

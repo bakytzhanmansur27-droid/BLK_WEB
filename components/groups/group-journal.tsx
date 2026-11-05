@@ -18,6 +18,8 @@ import {
   type AttendanceStatus,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Журнал посещаемости группы для админа: занятие → отметки студентов. */
 export function GroupJournal({ groupId }: { groupId: string }) {
@@ -49,7 +51,7 @@ export function GroupJournal({ groupId }: { groupId: string }) {
   if (!key)
     return (
       <p className="rounded-xl border border-dashed border-blk-border px-4 py-8 text-center text-sm text-blk-muted">
-        Отметок посещаемости пока нет
+        {tr("admin.group_journal.otmetok_poseschaemosti_poka_net")}
       </p>
     );
 
@@ -72,13 +74,13 @@ export function GroupJournal({ groupId }: { groupId: string }) {
   const label = (k: string) => {
     const [d, id] = k.split("|");
     const l = lessons.get(id)!;
-    return `${formatShortDate(d)}, ${DAYS[l.day].short} · ${l.slot + 1} пара · ${subjectName(db, l.subjectId)}`;
+    return tr("admin.group_journal.para", { formatShortDate: formatShortDate(d), short: DAYS[l.day].short, value: l.slot + 1, subjectName: subjectName(db, l.subjectId) });
   };
 
   return (
     <div className="flex flex-col gap-3">
       <select
-        aria-label="Занятие"
+        aria-label={tr("admin.group_journal.zanyatie")}
         value={key}
         onChange={(e) => setPicked(e.target.value)}
         className={`${selectClass} w-full`}
@@ -91,7 +93,7 @@ export function GroupJournal({ groupId }: { groupId: string }) {
       </select>
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
-          {lesson.type} · {slots()[lesson.slot].start}–
+          {valueLabel(lesson.type)} · {slots()[lesson.slot].start}–
           {slots()[lesson.slot].end}
         </span>
         {ATTENDANCE_STATUSES.filter((s) => counts[s] > 0).map((s) => (
@@ -118,14 +120,14 @@ export function GroupJournal({ groupId }: { groupId: string }) {
                     <QrCode className="size-3" />
                   )}
                   {formatClock(r.markedAt)}
-                  {r.method === "qr"
+                  {valueLabel(r.method === "qr"
                     ? status === "absent"
-                      ? " · не отметился по QR"
-                      : " · по QR"
+                      ? tr("admin.group_journal.ne_otmetilsya_po_qr")
+                      : tr("admin.group_journal.po_qr")
                     : r.method === "manual"
-                      ? " · вручную"
-                      : ""}
-                  {r.score !== undefined && ` · оценка ${r.score}`}
+                      ? tr("admin.group_journal.vruchnuyu")
+                      : "")}
+                  {r.score !== undefined && tr("admin.group_journal.ocenka", { score: r.score })}
                 </div>
               </div>
               <span

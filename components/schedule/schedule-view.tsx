@@ -58,6 +58,8 @@ import { toastDataError } from "@/components/ui/data-error-toast";
 import { LessonModal } from "./lesson-modal";
 import { ScheduleImportModal } from "./schedule-import-modal";
 import { ClearScheduleModal, CopyScheduleModal } from "./schedule-tools";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type PendingImport = {
   title: string;
@@ -135,7 +137,7 @@ function LessonCard({
         <span
           className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${style.badge}`}
         >
-          {lesson.type}
+          {valueLabel(lesson.type)}
         </span>
         {showGroup && (
           <span className="rounded-md border border-blk-border px-1.5 py-0.5 text-[11px] text-[#c9c9cf]">
@@ -145,11 +147,11 @@ function LessonCard({
         {conflicts.length > 0 && (
           <span
             title={conflictText}
-            aria-label={`Конфликт: ${conflictText}`}
+            aria-label={tr("admin.schedule_view.konflikt", { conflictText })}
             className="flex items-center gap-1 rounded-md bg-[#ff5c8a]/10 px-1.5 py-0.5 text-[11px] font-medium text-[#ff8fae] transition-opacity group-hover/card:opacity-0"
           >
             <TriangleAlert className="size-3" />
-            {conflicts.length > 1 ? conflicts.length : "Конфликт"}
+            {conflicts.length > 1 ? conflicts.length : tr("admin.schedule_import_modal.konflikt")}
           </span>
         )}
       </div>
@@ -175,7 +177,7 @@ function LessonCard({
       <div className="absolute top-2 right-2 flex gap-0.5 opacity-0 transition group-hover/card:opacity-100 focus-within:opacity-100">
         <button
           type="button"
-          aria-label={`Редактировать занятие ${lesson.subject}`}
+          aria-label={tr("admin.schedule_view.redaktirovat_zanyatie", { subject: lesson.subject })}
           onClick={(e) => {
             e.stopPropagation();
             onEdit();
@@ -186,7 +188,7 @@ function LessonCard({
         </button>
         <button
           type="button"
-          aria-label={`Удалить занятие ${lesson.subject}`}
+          aria-label={tr("admin.schedule_view.udalit_zanyatie", { subject: lesson.subject })}
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
@@ -217,7 +219,7 @@ function AddSlotButton({
       className={`flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-transparent text-xs text-blk-muted transition hover:border-blk-accent/40 hover:bg-blk-accent/5 hover:text-blk-accent focus-visible:border-blk-accent/40 focus-visible:outline-none ${className}`}
     >
       <Plus className="size-3.5" />
-      <span>Добавить</span>
+      <span>{tr("admin.students_view.dobavit")}</span>
     </button>
   );
 }
@@ -230,7 +232,7 @@ function LunchBreak({ className = "" }: { className?: string }) {
       className={`flex items-center justify-center gap-2 border-b border-blk-border bg-[#101013] py-2 text-xs text-blk-muted ${className}`}
     >
       <Coffee className="size-3.5 text-blk-accent/70" />
-      Большой перерыв · {from}–{to}
+      {tr("admin.schedule_view.bolshoy_pereryv", { from, to })}
     </div>
   );
 }
@@ -276,23 +278,23 @@ export function ScheduleView() {
     try {
       const parsed = parseTable(await readSpreadsheet(file), "schedule");
       if (!parsed.ok)
-        toast.error("Файл не подходит для импорта", {
+        toast.error(tr("admin.dashboard_main.fayl_ne_podhodit_dlya_importa"), {
           description: parsed.error,
         });
       else
         setPendingImport({
-          title: "Импорт расписания",
+          title: tr("admin.schedule_view.import_raspisaniya"),
           fileName: file.name,
           rows: parsed.rows,
           source: "import",
           defaultMode: "add",
         });
     } catch (err) {
-      toast.error("Не удалось прочитать файл", {
+      toast.error(tr("admin.dashboard_main.ne_udalos_prochitat_fayl"), {
         description:
           err instanceof SpreadsheetError
             ? err.message
-            : `«${file.name}» повреждён или это не таблица .xlsx/.csv`,
+            : tr("admin.dashboard_main.povrezhden_ili_eto_ne_tablica", { name: file.name }),
       });
     } finally {
       setReading(false);
@@ -325,7 +327,7 @@ export function ScheduleView() {
       // Конфликт, появившийся уже после открытия формы, покажет сама модалка
       if (e instanceof DataError)
         toast.error(
-          editing ? "Изменения не сохранены" : "Занятие не добавлено",
+          editing ? tr("admin.schedule_view.izmeneniya_ne_sohraneny") : tr("admin.schedule_view.zanyatie_ne_dobavleno"),
           {
             description: e.message,
           },
@@ -342,11 +344,11 @@ export function ScheduleView() {
     const description = `${lessonView(db, { ...values, id: "" }).subject} · ${values.group} · ${DAYS[values.day].short}, ${slot.start}–${slot.end}`;
     if (options.confirmConflicts)
       toast.warning(
-        editing ? "Сохранено с конфликтом" : "Занятие добавлено с конфликтом",
+        editing ? tr("admin.schedule_view.sohraneno_s_konfliktom") : tr("admin.schedule_view.zanyatie_dobavleno_s_konfliktom"),
         { description },
       );
     else
-      toast.success(editing ? "Изменения сохранены" : "Занятие добавлено", {
+      toast.success(editing ? tr("admin.students_view.izmeneniya_sohraneny") : tr("admin.schedule_view.zanyatie_dobavleno"), {
         description,
       });
   }
@@ -356,17 +358,17 @@ export function ScheduleView() {
     try {
       removed = await api.deleteLesson(lesson.id);
     } catch (e) {
-      toastDataError(e, "Занятие не удалено");
+      toastDataError(e, tr("admin.schedule_view.zanyatie_ne_udaleno"));
       return;
     }
-    toast.success("Занятие удалено", {
+    toast.success(tr("admin.schedule_view.zanyatie_udaleno"), {
       description: `${lesson.subject} · ${lesson.group}`,
       action: {
-        label: "Отменить",
+        label: tr("admin.students_view.otmenit"),
         onClick: () =>
           api
             .restoreLesson(removed)
-            .catch((e) => toastDataError(e, "Не удалось восстановить")),
+            .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
       },
     });
   }
@@ -377,18 +379,17 @@ export function ScheduleView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Расписание занятий
+            {tr("admin.schedule_view.raspisanie_zanyatiy")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            {showGroup ? "Все группы" : `Группа ${group}`} · {visible.length}{" "}
-            занятий в неделю
+            {showGroup ? tr("admin.students_view.vse_gruppy") : tr("admin.schedule_view.gruppa", { group })}{" "}{tr("admin.schedule_view.zanyatiy_v_nedelyu", { count: visible.length })}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <div
             role="tablist"
-            aria-label="Вид расписания"
+            aria-label={tr("admin.schedule_view.vid_raspisaniya")}
             className="flex rounded-xl border border-blk-border bg-blk-card p-1"
           >
             {(
@@ -412,7 +413,7 @@ export function ScheduleView() {
                 <Icon
                   className={`size-4 ${view === id ? "text-blk-accent" : ""}`}
                 />
-                {label}
+                {valueLabel(label)}
               </button>
             ))}
           </div>
@@ -420,10 +421,10 @@ export function ScheduleView() {
           <select
             value={group}
             onChange={(e) => setGroup(e.target.value)}
-            aria-label="Группа"
+            aria-label={valueLabel("Группа")}
             className={`${selectClass} min-w-[150px]`}
           >
-            <option value="all">Все группы</option>
+            <option value="all">{tr("admin.students_view.vse_gruppy")}</option>
             {db.groups.map((g) => (
               <option key={g.id}>{g.id}</option>
             ))}
@@ -435,7 +436,7 @@ export function ScheduleView() {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Добавить занятие
+            {tr("admin.lesson_modal.dobavit_zanyatie")}
           </button>
         </div>
       </header>
@@ -453,7 +454,7 @@ export function ScheduleView() {
           ) : (
             <Upload className="size-3.5 text-blk-accent" />
           )}
-          Импорт из Excel
+          {tr("admin.curriculum_view.import_iz_excel")}
         </button>
         <input
           ref={fileInputRef}
@@ -466,10 +467,10 @@ export function ScheduleView() {
           type="button"
           onClick={() => downloadSchedule(db, showGroup ? undefined : [group])}
           className={toolClass}
-          title="Тот же формат, что у шаблона: выгрузить → поправить → загрузить"
+          title={tr("admin.schedule_view.tot_zhe_format_chto_u")}
         >
           <FileDown className="size-3.5 text-blk-accent" />
-          {showGroup ? "Скачать расписание" : `Скачать ${group}`}
+          {showGroup ? tr("admin.schedule_view.skachat_raspisanie") : tr("admin.schedule_view.skachat", { group })}
         </button>
         <button
           type="button"
@@ -477,7 +478,7 @@ export function ScheduleView() {
           className={toolClass}
         >
           <Download className="size-3.5 text-blk-accent" />
-          Шаблон
+          {tr("admin.groups_view.shablon")}
         </button>
         {!showGroup && (
           <>
@@ -488,7 +489,7 @@ export function ScheduleView() {
               className={toolClass}
             >
               <Copy className="size-3.5 text-blk-accent" />
-              Копировать в другую группу
+              {tr("admin.schedule_view.kopirovat_v_druguyu_gruppu")}
             </button>
             <button
               type="button"
@@ -497,7 +498,7 @@ export function ScheduleView() {
               className={toolClass}
             >
               <Eraser className="size-3.5 text-[#ff8fae]" />
-              Очистить расписание {group}
+              {tr("admin.schedule_view.ochistit_raspisanie", { group })}
             </button>
           </>
         )}
@@ -513,14 +514,14 @@ export function ScheduleView() {
           }`}
         >
           <TriangleAlert className="size-3.5" />
-          Конфликтов: {conflicts.count}
+          {tr("admin.schedule_view.konfliktov", { count: conflicts.count })}
         </span>
         {LESSON_TYPES.map((t) => (
           <span key={t} className="flex items-center gap-2">
             <span
               className={`h-3 w-[3px] rounded-full ${typeStyles[t].stripe}`}
             />
-            {t}
+            {valueLabel(t)}
           </span>
         ))}
       </div>
@@ -542,12 +543,12 @@ export function ScheduleView() {
                     {d.full}
                     {i === today && (
                       <span className="rounded-full bg-blk-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-blk-accent">
-                        Сегодня
+                        {tr("common.week_schedule.segodnya")}
                       </span>
                     )}
                   </div>
                   <div className="mt-0.5 text-xs text-blk-muted">
-                    {countForDay(i)} занятий
+                    {tr("admin.schedule_view.zanyatiy", { countForDay: countForDay(i) })}
                   </div>
                 </div>
               ))}
@@ -556,7 +557,7 @@ export function ScheduleView() {
                 <Fragment key={slot.start}>
                   <div className="border-b border-blk-border px-3 py-3">
                     <div className="text-xs font-medium text-[#c9c9cf]">
-                      {slotIdx + 1} пара
+                      {tr("admin.institution_view.para", { value: slotIdx + 1 })}
                     </div>
                     <div className="mt-1 text-xs text-blk-muted tabular-nums">
                       {slot.start}
@@ -586,7 +587,7 @@ export function ScheduleView() {
                         {items.length === 0 && (
                           <AddSlotButton
                             onClick={() => openModal(dayIdx, slotIdx)}
-                            label={`Добавить занятие: ${d.full}, ${slotIdx + 1} пара`}
+                            label={tr("admin.schedule_view.dobavit_zanyatie_para", { full: d.full, value: slotIdx + 1 })}
                             className="flex-1 opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100"
                           />
                         )}
@@ -626,7 +627,7 @@ export function ScheduleView() {
                     )}
                   </span>
                   <span className="text-xs text-blk-muted">
-                    {countForDay(i)} занятий
+                    {tr("admin.schedule_view.zanyatiy", { countForDay: countForDay(i) })}
                   </span>
                 </button>
               );
@@ -641,7 +642,7 @@ export function ScheduleView() {
                   <div className="grid grid-cols-[140px_1fr] border-b border-blk-border last:border-0">
                     <div className="border-r border-blk-border px-5 py-4">
                       <div className="text-sm font-medium">
-                        {slotIdx + 1} пара
+                        {tr("admin.institution_view.para", { value: slotIdx + 1 })}
                       </div>
                       <div className="mt-0.5 text-xs text-blk-muted tabular-nums">
                         {slot.start}–{slot.end}
@@ -666,11 +667,11 @@ export function ScheduleView() {
                       ) : (
                         <div className="flex h-full min-h-[72px] items-center justify-between gap-4 rounded-xl px-3">
                           <span className="text-sm text-blk-muted">
-                            Нет занятий
+                            {tr("common.week_schedule.net_zanyatiy")}
                           </span>
                           <AddSlotButton
                             onClick={() => openModal(activeDay, slotIdx)}
-                            label={`Добавить занятие: ${DAYS[activeDay].full}, ${slotIdx + 1} пара`}
+                            label={tr("admin.schedule_view.dobavit_zanyatie_para", { full: DAYS[activeDay].full, value: slotIdx + 1 })}
                             className="px-3 py-2"
                           />
                         </div>
@@ -720,8 +721,8 @@ export function ScheduleView() {
           onPick={(to) => {
             setCopyFrom(null);
             setPendingImport({
-              title: `Копирование расписания ${copyFrom} → ${to}`,
-              fileName: `Расписание ${copyFrom}`,
+              title: tr("admin.schedule_view.kopirovanie_raspisaniya", { copyFrom, to }),
+              fileName: tr("admin.schedule_view.raspisanie", { copyFrom }),
               rows: copyGroupRows(db, copyFrom, to),
               source: "copy",
               defaultMode: "replace",

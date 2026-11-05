@@ -18,6 +18,8 @@ import {
   type ScheduleItem,
 } from "@/lib/data";
 import { MoneyInput } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Строка графика в форме: сумма — как ввели. */
 export type DraftItem = { key: string; dueDate: string; amount: string };
@@ -105,7 +107,7 @@ export function ScheduleEditor({
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-blk-border bg-[#17171b] p-3">
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-[#c9c9cf]">Платежей</span>
+          <span className="text-xs font-medium text-[#c9c9cf]">{tr("admin.schedule_editor.platezhey")}</span>
           <select
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
@@ -120,7 +122,7 @@ export function ScheduleEditor({
         </label>
         <label className="flex min-w-[150px] flex-1 flex-col gap-1.5">
           <span className="text-xs font-medium text-[#c9c9cf]">
-            Первый платёж
+            {tr("admin.schedule_editor.pervyy_platezh")}
           </span>
           <input
             type="date"
@@ -130,7 +132,7 @@ export function ScheduleEditor({
           />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-[#c9c9cf]">Шаг</span>
+          <span className="text-xs font-medium text-[#c9c9cf]">{tr("admin.schedule_editor.shag")}</span>
           <select
             value={step}
             onChange={(e) => setStep(Number(e.target.value))}
@@ -138,7 +140,7 @@ export function ScheduleEditor({
           >
             {STEPS.map(([n, label]) => (
               <option key={n} value={n}>
-                {label}
+                {valueLabel(label)}
               </option>
             ))}
           </select>
@@ -150,15 +152,14 @@ export function ScheduleEditor({
           className={`${secondaryButtonClass} disabled:opacity-50`}
         >
           <WandSparkles className="size-4 text-blk-accent" />
-          Разделить поровну
+          {tr("admin.schedule_editor.razdelit_porovnu")}
         </button>
       </div>
 
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-blk-border px-4 py-5 text-center text-sm text-blk-muted">
           <CalendarPlus className="mx-auto mb-2 size-5 text-blk-accent" />
-          Графика нет — студент увидит только общую сумму. Разделите сумму
-          поровну или добавьте платежи.
+          {tr("admin.schedule_editor.grafika_net_student_uvidit_tolko")}
         </p>
       ) : (
         <ol className="flex flex-col gap-2">
@@ -169,21 +170,21 @@ export function ScheduleEditor({
               </span>
               <input
                 type="date"
-                aria-label={`Дата платежа ${i + 1}`}
+                aria-label={tr("admin.schedule_editor.data_platezha", { value: i + 1 })}
                 value={item.dueDate}
                 onChange={(e) => update(item.key, { dueDate: e.target.value })}
                 className={`${fieldClass} min-w-0 flex-1`}
               />
               <div className="min-w-0 flex-1">
                 <MoneyInput
-                  aria-label={`Сумма платежа ${i + 1}`}
+                  aria-label={tr("admin.schedule_editor.summa_platezha", { value: i + 1 })}
                   value={item.amount}
                   onChange={(e) => update(item.key, { amount: e.target.value })}
                 />
               </div>
               <button
                 type="button"
-                aria-label={`Убрать платёж ${i + 1}`}
+                aria-label={tr("admin.schedule_editor.ubrat_platezh", { value: i + 1 })}
                 onClick={() =>
                   onChange(items.filter((x) => x.key !== item.key))
                 }
@@ -206,14 +207,13 @@ export function ScheduleEditor({
           className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-blk-accent transition-colors hover:bg-blk-accent/10 disabled:opacity-50"
         >
           <Plus className="size-4" />
-          Платёж
+          {tr("admin.schedule_editor.platezh")}
         </button>
         {items.length > 0 && (
           <span
             className={`text-sm tabular-nums ${matches ? "text-emerald-300" : "text-amber-300"}`}
           >
-            Сумма графика {moneyText(sum)}
-            {due !== null && ` из ${moneyText(due)}`}
+            {tr("admin.schedule_editor.summa_grafika", { moneyText: moneyText(sum), value: due !== null && tr("admin.schedule_editor.iz", { moneyText: moneyText(due) }) })}
           </span>
         )}
       </div>

@@ -19,6 +19,7 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { RowsPreview, SkippedList, Stat } from "./import-modal";
 import { downloadGroupErrors } from "./templates";
+import { tr } from "@/lib/i18n";
 
 /**
  * Импорт групп из файла: предпросмотр (validateGroups — дубли, курс,
@@ -47,13 +48,11 @@ export function GroupImportModal({
     try {
       const result = await api.importGroups(rows);
       setReport(result);
-      toast.success("Импорт групп завершён", {
-        description: `Создано: ${peopleLabel("groups", result.added.length)}${
-          result.skipped.length ? `, пропущено ${result.skipped.length}` : ""
-        }`,
+      toast.success(tr("admin.group_import_modal.import_grupp_zavershen"), {
+        description: tr("admin.group_import_modal.sozdano", { peopleLabel: peopleLabel("groups", result.added.length), value: result.skipped.length ? tr("admin.import_modal.propuscheno", { count: result.skipped.length }) : "" }),
       });
     } catch (e) {
-      toastDataError(e, "Группы не созданы");
+      toastDataError(e, tr("admin.group_import_modal.gruppy_ne_sozdany"));
     } finally {
       setImporting(false);
     }
@@ -61,7 +60,7 @@ export function GroupImportModal({
 
   return (
     <Modal
-      title={report ? "Итоги импорта групп" : "Импорт групп"}
+      title={report ? tr("admin.group_import_modal.itogi_importa_grupp") : tr("admin.group_import_modal.import_grupp")}
       size="lg"
       closeOnBackdrop={false}
       onClose={importing ? () => {} : onClose}
@@ -70,12 +69,12 @@ export function GroupImportModal({
         <>
           <div className="grid gap-3 px-6 pt-5 sm:grid-cols-2">
             <Stat
-              label="Создано групп"
+              label={tr("admin.group_import_modal.sozdano_grupp")}
               value={report.added.length}
               tone="text-emerald-300"
             />
             <Stat
-              label="Пропущено"
+              label={tr("admin.templates.propuscheno")}
               value={report.skipped.length}
               tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
             />
@@ -83,7 +82,7 @@ export function GroupImportModal({
           <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
             {report.added.length > 0 && (
               <p className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
-                Созданы:{" "}
+                {tr("admin.group_import_modal.sozdany")}{" "}
                 <span className="text-blk-muted">
                   {report.added.map((a) => a.id).join(", ")}
                 </span>
@@ -93,7 +92,7 @@ export function GroupImportModal({
               <SkippedList
                 items={report.skipped.map((s) => ({
                   row: s.row,
-                  title: s.id || "без названия",
+                  title: s.id || tr("admin.group_import_modal.bez_nazvaniya"),
                   reasons: s.reasons,
                 }))}
               />
@@ -107,7 +106,7 @@ export function GroupImportModal({
                 className={secondaryButtonClass}
               >
                 <Download className="size-4 text-blk-accent" />
-                Скачать ошибки .xlsx
+                {tr("admin.import_modal.skachat_oshibki_xlsx")}
               </button>
             )}
             <button
@@ -115,7 +114,7 @@ export function GroupImportModal({
               onClick={onClose}
               className={primaryButtonClass}
             >
-              Готово
+              {tr("common.value.1e0jmys")}
             </button>
           </div>
         </>
@@ -127,8 +126,7 @@ export function GroupImportModal({
             columns={PREVIEW_COLUMNS.groups}
           />
           <p className="mx-6 mt-3 text-xs text-blk-muted">
-            Группы создаются все вместе: если база не примет хоть одну, не
-            появится ни одной. Студентов добавьте импортом студентов на главной.
+            {tr("admin.group_import_modal.gruppy_sozdayutsya_vse_vmeste_esli")}
           </p>
           <div className="mt-5 flex justify-end gap-3 border-t border-blk-border px-6 py-4">
             <button
@@ -137,7 +135,7 @@ export function GroupImportModal({
               disabled={importing}
               className={`${secondaryButtonClass} disabled:opacity-50`}
             >
-              Отмена
+              {tr("common.modal.otmena")}
             </button>
             <button
               type="button"
@@ -147,8 +145,8 @@ export function GroupImportModal({
             >
               {importing && <LoaderCircle className="size-4 animate-spin" />}
               {importing
-                ? "Создаём группы…"
-                : `Создать ${peopleLabel("groups", ready)}`}
+                ? tr("admin.group_import_modal.sozdaem_gruppy")
+                : tr("admin.group_import_modal.sozdat", { peopleLabel: peopleLabel("groups", ready) })}
             </button>
           </div>
         </>

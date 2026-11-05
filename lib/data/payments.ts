@@ -539,7 +539,15 @@ export function parseTuitionTable(
     if (["сумма", "всего", "всего к оплате", "сумма к оплате"].includes(k))
       return "Сумма";
     if (k === "скидка") return "Скидка";
-    const pair = /^(дата|сумма) (\d{1,2})$/.exec(k);
+    for (const c of ["Студент (ID)", "Учебный год", "Сумма", "Скидка"])
+      if (valueLabel(c).toLowerCase() === k) return c;
+    const number = /^(.*) (\d{1,2})$/.exec(k);
+    const pair =
+      number && number[1] === valueLabel("Дата").toLowerCase()
+        ? ["", "дата", number[2]]
+        : number && number[1] === valueLabel("Сумма").toLowerCase()
+          ? ["", "сумма", number[2]]
+          : /^(дата|сумма) (\d{1,2})$/.exec(k);
     if (pair)
       return `${valueLabel(pair[1] === "дата" ? tr("errors.payments.data_2") : "Сумма")} ${Number(pair[2])}`;
     return null;

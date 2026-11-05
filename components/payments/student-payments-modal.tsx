@@ -43,6 +43,8 @@ import {
   ScheduleStatusBadge,
   SummaryTiles,
 } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Строка истории чеков: суммы, даты, кто проверил, причина, действия. */
 export function PaymentRow({
@@ -64,19 +66,17 @@ export function PaymentRow({
           <PaymentStatusBadge status={p.status} />
           {p.confirmedAmount !== null && p.confirmedAmount !== p.amount && (
             <span className="text-sm text-emerald-300 tabular-nums">
-              засчитано {moneyText(p.confirmedAmount)}
+              {tr("admin.student_payments_modal.zaschitano", { moneyText: moneyText(p.confirmedAmount) })}
             </span>
           )}
         </div>
         <div className="mt-0.5 text-sm text-blk-muted tabular-nums">
-          оплачен {dayText(p.paidOn)} · загружен {reviewedText(p.createdAt)}
-          {p.reviewedAt &&
-            ` · проверен ${reviewedText(p.reviewedAt)}${reviewer ? ` (${reviewer})` : ""}`}
-          {p.annulledAt && ` · аннулирован ${reviewedText(p.annulledAt)}`}
+          {tr("admin.student_payments_modal.oplachen_zagruzhen", { dayText: dayText(p.paidOn), reviewedText: reviewedText(p.createdAt), value: p.reviewedAt &&
+            tr("admin.student_payments_modal.proveren", { reviewedText: reviewedText(p.reviewedAt), value: reviewer ? ` (${reviewer})` : "" }), value2: p.annulledAt && tr("admin.student_payments_modal.annulirovan", { reviewedText: reviewedText(p.annulledAt) }) })}
         </div>
         {(p.rejectReason || p.annulReason) && (
           <div className="mt-1 text-sm text-[#ff8fae]">
-            Причина: {p.annulReason ?? p.rejectReason}
+            {tr("admin.student_payments_modal.prichina", { value: p.annulReason ?? p.rejectReason })}
           </div>
         )}
       </div>
@@ -84,7 +84,7 @@ export function PaymentRow({
         <button
           type="button"
           onClick={() => void openReceipt(p).catch((e) => toastDataError(e))}
-          aria-label={`Открыть чек от ${dayText(p.paidOn)}`}
+          aria-label={tr("admin.student_payments_modal.otkryt_chek_ot", { dayText: dayText(p.paidOn) })}
           className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
         >
           <ExternalLink className="size-4" />
@@ -97,7 +97,7 @@ export function PaymentRow({
               className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-emerald-300 transition-colors hover:bg-emerald-300/10"
             >
               <Check className="size-4" />
-              Подтвердить
+              {tr("admin.review_modals.podtverdit")}
             </button>
             <button
               type="button"
@@ -105,7 +105,7 @@ export function PaymentRow({
               className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
             >
               <X className="size-4" />
-              Отклонить
+              {tr("admin.review_modals.otklonit")}
             </button>
           </>
         )}
@@ -116,7 +116,7 @@ export function PaymentRow({
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
           >
             <Ban className="size-4" />
-            Аннулировать
+            {tr("admin.certificates_view.annulirovat")}
           </button>
         )}
       </div>
@@ -169,7 +169,7 @@ export function StudentPaymentsModal({
           setMessage(
             isSchemaPending(e)
               ? (e as Error).message
-              : "Не удалось загрузить оплату студента",
+              : tr("admin.student_payments_modal.ne_udalos_zagruzit_oplatu_studenta"),
           ),
         ),
     [studentId],
@@ -201,20 +201,20 @@ export function StudentPaymentsModal({
 
   return (
     <>
-      <Modal title={`Оплата · ${name}`} size="lg" onClose={onClose}>
+      <Modal title={tr("admin.student_payments_modal.oplata", { name })} size="lg" onClose={onClose}>
         <div className="flex max-h-[76vh] flex-col gap-4 overflow-y-auto px-6 py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-blk-muted">
               {studentId}
               {student &&
-                ` · ${student.group} · основа обучения: ${student.funding ?? "не указана"}`}
+                tr("admin.student_payments_modal.osnova_obucheniya", { group: student.group, value: valueLabel(student.funding ?? tr("admin.analytics_view.ne_ukazana")) })}
             </p>
             <div className="flex flex-wrap gap-2">
               {data && data.plans.length > 1 && (
                 <select
                   value={planYear}
                   onChange={(e) => setYear(Number(e.target.value))}
-                  aria-label="Учебный год"
+                  aria-label={valueLabel("Учебный год")}
                   className={selectClass}
                 >
                   {data.plans.map((p) => (
@@ -235,7 +235,7 @@ export function StudentPaymentsModal({
                   ) : (
                     <Plus className="size-4 text-blk-accent" />
                   )}
-                  {plan ? "Изменить план" : "Задать план"}
+                  {valueLabel(plan ? tr("admin.student_payments_modal.izmenit_plan") : tr("admin.student_payments_modal.zadat_plan"))}
                 </button>
               )}
             </div>
@@ -246,14 +246,14 @@ export function StudentPaymentsModal({
           ) : !data ? (
             <p className="flex items-center justify-center gap-2 py-8 text-sm text-blk-muted">
               <LoaderCircle className="size-4 animate-spin" />
-              Загружаем…
+              {tr("admin.payment_details_section.zagruzhaem")}
             </p>
           ) : (
             <>
               {summary && plan ? (
                 <section className="flex flex-col gap-3">
                   <h3 className="text-sm font-medium">
-                    План {academicYearLabel(plan.academicYear)}
+                    {tr("admin.student_payments_modal.plan", { academicYearLabel: academicYearLabel(plan.academicYear) })}
                     {plan.comment && (
                       <span className="font-normal text-blk-muted">
                         {" "}
@@ -275,7 +275,7 @@ export function StudentPaymentsModal({
                             {dayText(l.dueDate)} · {moneyText(l.amount)}
                             {l.status !== "paid" && l.covered > 0 && (
                               <span className="block text-blk-muted">
-                                внесено {moneyText(l.covered)}
+                                {tr("admin.student_payments_modal.vneseno", { moneyText: moneyText(l.covered) })}
                               </span>
                             )}
                           </span>
@@ -287,17 +287,17 @@ export function StudentPaymentsModal({
                 </section>
               ) : (
                 <p className="rounded-xl border border-dashed border-blk-border px-4 py-6 text-center text-sm text-blk-muted">
-                  План оплаты не задан
+                  {tr("admin.student_payments_modal.plan_oplaty_ne_zadan")}
                 </p>
               )}
 
               <section className="overflow-hidden rounded-2xl border border-blk-border">
                 <h3 className="border-b border-blk-border px-5 py-3 text-sm font-medium">
-                  Чеки и история
+                  {tr("admin.student_payments_modal.cheki_i_istoriya")}
                 </h3>
                 {data.payments.length === 0 ? (
                   <p className="px-5 py-5 text-sm text-blk-muted">
-                    Чеков пока нет.
+                    {tr("admin.student_payments_modal.chekov_poka_net")}
                   </p>
                 ) : (
                   <ul>

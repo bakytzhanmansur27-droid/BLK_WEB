@@ -25,7 +25,7 @@ import {
   type Subject,
 } from "./types";
 import { tr } from "@/lib/i18n";
-import { valueLabel } from "@/lib/i18n/values";
+import { valueLabel, matchValue } from "@/lib/i18n/values";
 
 export const CREDITS_MIN = 1;
 export const CREDITS_MAX = 15;
@@ -116,6 +116,8 @@ export function parseHours(raw: string): number | null {
 export function parseControl(raw: string): ControlForm | null | undefined {
   const v = norm(raw).toLowerCase().replace(/ё/g, "е");
   if (!v) return null;
+  const label = matchValue(raw, CONTROL_FORMS);
+  if (label) return label;
   if (v.startsWith("экзамен") || v.startsWith("емтихан")) return "Экзамен";
   if (v.startsWith("диф") || v.startsWith("сараланған"))
     return "Дифференцированный зачёт";

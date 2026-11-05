@@ -24,6 +24,8 @@ import {
   type LessonType,
 } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   /** Новая пара: день, слот, группа; редактирование — все поля */
@@ -83,9 +85,9 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
     e.preventDefault();
     if (pending) return;
     const next: Errors = {};
-    if (!values.subjectId) next.subjectId = "Выберите предмет";
-    if (!values.teacherId) next.teacherId = "Выберите преподавателя";
-    if (!values.roomId) next.roomId = "Выберите аудиторию";
+    if (!values.subjectId) next.subjectId = tr("admin.lesson_modal.vyberite_predmet");
+    if (!values.teacherId) next.teacherId = tr("admin.lesson_modal.vyberite_prepodavatelya");
+    if (!values.roomId) next.roomId = tr("admin.lesson_modal.vyberite_auditoriyu");
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -96,18 +98,18 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
     );
   }
 
-  const saveLabel = editId ? "Сохранить" : "Добавить";
+  const saveLabel = editId ? tr("common.avatar_cropper.sohranit") : tr("admin.students_view.dobavit");
 
   return (
     <Modal
-      title={editId ? "Редактировать занятие" : "Добавить занятие"}
+      title={editId ? tr("admin.lesson_modal.redaktirovat_zanyatie") : tr("admin.lesson_modal.dobavit_zanyatie")}
       onClose={onClose}
       closeOnBackdrop={false}
     >
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
           <div className="col-span-2">
-            <Field label="Название предмета" error={errors.subjectId}>
+            <Field label={tr("admin.lesson_modal.nazvanie_predmeta")} error={errors.subjectId}>
               <select
                 autoFocus
                 value={values.subjectId}
@@ -115,7 +117,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
                 className={fieldClass}
               >
                 <option value="" disabled>
-                  Выберите предмет
+                  {tr("admin.lesson_modal.vyberite_predmet")}
                 </option>
                 {db.subjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -125,18 +127,18 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               </select>
             </Field>
           </div>
-          <Field label="Тип занятия">
+          <Field label={valueLabel("Тип занятия")}>
             <select
               value={values.type}
               onChange={(e) => update("type", e.target.value as LessonType)}
               className={fieldClass}
             >
               {LESSON_TYPES.map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t}>{valueLabel(t)}</option>
               ))}
             </select>
           </Field>
-          <Field label="Группа">
+          <Field label={valueLabel("Группа")}>
             <select
               value={values.group}
               onChange={(e) => update("group", e.target.value)}
@@ -147,17 +149,17 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               ))}
             </select>
           </Field>
-          <Field label="Преподаватель" error={errors.teacherId}>
+          <Field label={valueLabel("Преподаватель")} error={errors.teacherId}>
             <select
               value={values.teacherId}
               onChange={(e) => update("teacherId", e.target.value)}
               className={fieldClass}
             >
               <option value="" disabled>
-                Выберите преподавателя
+                {tr("admin.lesson_modal.vyberite_prepodavatelya")}
               </option>
               {matching.length > 0 && (
-                <optgroup label="Ведут дисциплину">
+                <optgroup label={tr("admin.lesson_modal.vedut_disciplinu")}>
                   {matching.map((t) => (
                     <option key={t.id} value={t.id}>
                       {shortName(t.name)}
@@ -166,7 +168,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
                 </optgroup>
               )}
               <optgroup
-                label={matching.length > 0 ? "Остальные" : "Преподаватели"}
+                label={matching.length > 0 ? tr("admin.lesson_modal.ostalnye") : tr("admin.teachers_view.prepodavateli")}
               >
                 {others.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -176,28 +178,28 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               </optgroup>
             </select>
           </Field>
-          <Field label="Аудитория" error={errors.roomId}>
+          <Field label={valueLabel("Аудитория")} error={errors.roomId}>
             <select
               value={values.roomId}
               onChange={(e) => update("roomId", e.target.value)}
               className={fieldClass}
             >
               <option value="" disabled>
-                Выберите аудиторию
+                {tr("admin.lesson_modal.vyberite_auditoriyu")}
               </option>
               {db.rooms.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {formatRoom(r.name)} · {r.capacity} мест
-                  {busyRooms.has(r.id)
-                    ? " · занята"
+                  {tr("admin.lesson_modal.mest", { formatRoom: formatRoom(r.name), capacity: r.capacity })}
+                  {valueLabel(busyRooms.has(r.id)
+                    ? tr("admin.lesson_modal.zanyata")
                     : r.capacity < students
-                      ? " · мало мест"
-                      : ""}
+                      ? tr("admin.lesson_modal.malo_mest")
+                      : "")}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="День недели">
+          <Field label={valueLabel("День недели")}>
             <select
               value={values.day}
               onChange={(e) => update("day", Number(e.target.value))}
@@ -210,7 +212,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               ))}
             </select>
           </Field>
-          <Field label="Время пары">
+          <Field label={tr("admin.lesson_modal.vremya_pary")}>
             <select
               value={values.slot}
               onChange={(e) => update("slot", Number(e.target.value))}
@@ -218,7 +220,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
             >
               {slots().map((s, i) => (
                 <option key={s.start} value={i}>
-                  {i + 1} пара · {s.start}–{s.end}
+                  {tr("admin.lesson_modal.para", { value: i + 1, start: s.start, end: s.end })}
                 </option>
               ))}
             </select>
@@ -229,8 +231,8 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
             <div className="flex items-center gap-2 text-xs text-blk-muted">
               <DoorOpen className="size-3.5 text-blk-accent" />
               {free.length > 0
-                ? `Свободны в ${DAYS[values.day].short.toLowerCase()}, ${values.slot + 1} пара, и вмещают ${values.group} (${students} студ.):`
-                : `В ${DAYS[values.day].short.toLowerCase()}, ${values.slot + 1} пара, нет свободных аудиторий на ${students} студ.`}
+                ? tr("admin.lesson_modal.svobodny_v_para_i_vmeschayut", { toLowerCase: DAYS[values.day].short.toLowerCase(), value: values.slot + 1, group: values.group, students })
+                : tr("admin.lesson_modal.v_para_net_svobodnyh_auditoriy", { toLowerCase: DAYS[values.day].short.toLowerCase(), value: values.slot + 1, students })}
             </div>
             {free.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -246,7 +248,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
                         : "border-blk-border text-[#c9c9cf] hover:border-blk-accent/40 hover:text-blk-text"
                     }`}
                   >
-                    {formatRoom(r.name)} · {r.capacity} мест · {r.type}
+                    {tr("admin.lesson_modal.mest_2", { formatRoom: formatRoom(r.name), capacity: r.capacity, type: valueLabel(r.type) })}
                   </button>
                 ))}
               </div>
@@ -255,7 +257,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               !freeIds.has(values.roomId) &&
               free.length > 0 && (
                 <div className="mt-2 text-xs text-blk-muted">
-                  Выбранная аудитория не подходит — возьмите одну из свободных.
+                  {tr("admin.lesson_modal.vybrannaya_auditoriya_ne_podhodit_vozmit")}
                 </div>
               )}
           </div>
@@ -268,8 +270,8 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
               <div className="flex items-center gap-2 font-medium">
                 <TriangleAlert className="size-4 shrink-0" />
                 {conflicts.length === 1
-                  ? "Конфликт в это время"
-                  : `Конфликтов в это время: ${conflicts.length}`}
+                  ? tr("admin.lesson_modal.konflikt_v_eto_vremya")
+                  : tr("admin.lesson_modal.konfliktov_v_eto_vremya", { count: conflicts.length })}
               </div>
               <ul className="mt-2 flex list-disc flex-col gap-1 pl-9 text-[#ffc2d2]">
                 {conflicts.map((c) => (
@@ -277,15 +279,14 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
                 ))}
               </ul>
               <p className="mt-2 text-[#ff8fae]/80">
-                Сохранить можно, но только осознанно — кнопкой «Всё равно
-                сохранить».
+                {tr("admin.lesson_modal.sohranit_mozhno_no_tolko_osoznanno")}
               </p>
             </div>
           )}
         </div>
 
         <ModalActions
-          submitLabel={conflicts.length > 0 ? "Всё равно сохранить" : saveLabel}
+          submitLabel={conflicts.length > 0 ? tr("admin.lesson_modal.vse_ravno_sohranit") : saveLabel}
           pending={pending}
           onCancel={onClose}
         />

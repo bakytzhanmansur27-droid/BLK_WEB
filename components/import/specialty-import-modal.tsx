@@ -18,6 +18,7 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { RowsPreview, SkippedList, Stat } from "./import-modal";
 import { downloadSpecialtyErrors } from "./templates";
+import { tr } from "@/lib/i18n";
 
 /**
  * Импорт специальностей из файла: предпросмотр (validateSpecialties — код,
@@ -47,13 +48,11 @@ export function SpecialtyImportModal({
     try {
       const result = await api.importSpecialties(rows);
       setReport(result);
-      toast.success("Импорт специальностей завершён", {
-        description: `Добавлено: ${result.added.length}${
-          result.skipped.length ? `, пропущено ${result.skipped.length}` : ""
-        }`,
+      toast.success(tr("admin.specialty_import_modal.import_specialnostey_zavershen"), {
+        description: tr("admin.specialty_import_modal.dobavleno", { count: result.added.length, value: result.skipped.length ? tr("admin.import_modal.propuscheno", { count: result.skipped.length }) : "" }),
       });
     } catch (e) {
-      toastDataError(e, "Специальности не добавлены");
+      toastDataError(e, tr("admin.specialty_import_modal.specialnosti_ne_dobavleny"));
     } finally {
       setImporting(false);
     }
@@ -61,7 +60,7 @@ export function SpecialtyImportModal({
 
   return (
     <Modal
-      title={report ? "Итоги импорта специальностей" : "Импорт специальностей"}
+      title={report ? tr("admin.specialty_import_modal.itogi_importa_specialnostey") : tr("admin.specialty_import_modal.import_specialnostey")}
       size="lg"
       closeOnBackdrop={false}
       onClose={importing ? () => {} : onClose}
@@ -70,12 +69,12 @@ export function SpecialtyImportModal({
         <>
           <div className="grid gap-3 px-6 pt-5 sm:grid-cols-2">
             <Stat
-              label="Добавлено"
+              label={tr("admin.import_modal.dobavleno_2")}
               value={report.added.length}
               tone="text-emerald-300"
             />
             <Stat
-              label="Пропущено"
+              label={tr("admin.templates.propuscheno")}
               value={report.skipped.length}
               tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
             />
@@ -83,7 +82,7 @@ export function SpecialtyImportModal({
           <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
             {report.added.length > 0 && (
               <p className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
-                Добавлены:{" "}
+                {tr("admin.specialty_import_modal.dobavleny")}{" "}
                 <span className="text-blk-muted">
                   {report.added.map((a) => a.name).join(", ")}
                 </span>
@@ -93,7 +92,7 @@ export function SpecialtyImportModal({
               <SkippedList
                 items={report.skipped.map((s) => ({
                   row: s.row,
-                  title: s.name || "без названия",
+                  title: s.name || tr("admin.group_import_modal.bez_nazvaniya"),
                   reasons: s.reasons,
                 }))}
               />
@@ -107,7 +106,7 @@ export function SpecialtyImportModal({
                 className={secondaryButtonClass}
               >
                 <Download className="size-4 text-blk-accent" />
-                Скачать ошибки .xlsx
+                {tr("admin.import_modal.skachat_oshibki_xlsx")}
               </button>
             )}
             <button
@@ -115,7 +114,7 @@ export function SpecialtyImportModal({
               onClick={onClose}
               className={primaryButtonClass}
             >
-              Готово
+              {tr("common.value.1e0jmys")}
             </button>
           </div>
         </>
@@ -127,8 +126,7 @@ export function SpecialtyImportModal({
             columns={PREVIEW_COLUMNS.specialties}
           />
           <p className="mx-6 mt-3 text-xs text-blk-muted">
-            Специальности добавляются все вместе: если база не примет хоть одну,
-            не появится ни одной. Группы привяжите в разделе «Группы».
+            {tr("admin.specialty_import_modal.specialnosti_dobavlyayutsya_vse_vmeste_e")}
           </p>
           <div className="mt-5 flex justify-end gap-3 border-t border-blk-border px-6 py-4">
             <button
@@ -137,7 +135,7 @@ export function SpecialtyImportModal({
               disabled={importing}
               className={`${secondaryButtonClass} disabled:opacity-50`}
             >
-              Отмена
+              {tr("common.modal.otmena")}
             </button>
             <button
               type="button"
@@ -146,7 +144,7 @@ export function SpecialtyImportModal({
               className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {importing && <LoaderCircle className="size-4 animate-spin" />}
-              {importing ? "Добавляем…" : `Добавить: ${ready}`}
+              {importing ? tr("admin.specialty_import_modal.dobavlyaem") : tr("admin.specialty_import_modal.dobavit", { ready })}
             </button>
           </div>
         </>

@@ -29,6 +29,8 @@ import {
 } from "@/lib/data";
 import { openReceipt, paymentsApi } from "@/lib/data/payments-api";
 import { fileSizeText, MoneyInput } from "./ui";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const dangerButtonClass =
   "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60";
@@ -62,7 +64,7 @@ export function ReceiptPreview({ payment }: { payment: PaymentRecord }) {
             // eslint-disable-next-line @next/next/no-img-element -- временная ссылка Storage, не статика
             <img
               src={url}
-              alt={`Чек ${payment.fileName}`}
+              alt={tr("admin.review_modals.chek", { fileName: payment.fileName })}
               onError={() => setFailed(true)}
               className="max-h-[42vh] w-auto object-contain"
             />
@@ -88,7 +90,7 @@ export function ReceiptPreview({ payment }: { payment: PaymentRecord }) {
           className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-blk-accent transition-colors hover:bg-blk-accent/10"
         >
           <ExternalLink className="size-4" />
-          Открыть
+          {tr("admin.review_modals.otkryt")}
         </button>
       </div>
     </div>
@@ -104,11 +106,11 @@ function PaymentFacts({
 }) {
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-      <dt className="text-blk-muted">Студент</dt>
+      <dt className="text-blk-muted">{tr("common.verify_view.student")}</dt>
       <dd className="text-right">{studentName}</dd>
-      <dt className="text-blk-muted">Сумма по чеку</dt>
+      <dt className="text-blk-muted">{tr("admin.review_modals.summa_po_cheku")}</dt>
       <dd className="text-right tabular-nums">{moneyText(payment.amount)}</dd>
-      <dt className="text-blk-muted">Дата оплаты</dt>
+      <dt className="text-blk-muted">{tr("admin.review_modals.data_oplaty")}</dt>
       <dd className="text-right tabular-nums">{dayText(payment.paidOn)}</dd>
     </dl>
   );
@@ -136,30 +138,30 @@ export function ConfirmModal({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (value === null || Number.isNaN(value) || value <= 0) {
-      setError("Сумма — больше 0, например 150 000");
+      setError(tr("admin.review_modals.summa_bolshe_0_naprimer_150"));
       return;
     }
     setPending(true);
     try {
       await paymentsApi.confirm(payment.id, value);
-      toast.success(`Оплата подтверждена: ${moneyText(value)}`, {
+      toast.success(tr("admin.review_modals.oplata_podtverzhdena", { moneyText: moneyText(value) }), {
         description: studentName,
       });
       onDone();
     } catch (err) {
-      toastDataError(err, "Чек не подтверждён");
+      toastDataError(err, tr("admin.review_modals.chek_ne_podtverzhden"));
       setPending(false);
     }
   }
 
   return (
-    <Modal title="Подтвердить оплату" size="lg" onClose={onClose}>
+    <Modal title={tr("admin.review_modals.podtverdit_oplatu")} size="lg" onClose={onClose}>
       <form onSubmit={submit} noValidate>
         <div className="grid gap-5 px-6 py-5 md:grid-cols-[1fr_280px]">
           <ReceiptPreview payment={payment} />
           <div className="flex flex-col gap-4">
             <PaymentFacts payment={payment} studentName={studentName} />
-            <Field label="Засчитать в оплату" error={error}>
+            <Field label={tr("admin.review_modals.zaschitat_v_oplatu")} error={error}>
               <MoneyInput
                 autoFocus
                 value={amount}
@@ -171,13 +173,11 @@ export function ConfirmModal({
             </Field>
             {corrected && (
               <p className="text-sm text-amber-300">
-                Сумма исправлена — в истории останутся обе: заявленная{" "}
-                {moneyText(payment.amount)} и подтверждённая.
+                {tr("admin.review_modals.summa_ispravlena_v_istorii_ostanutsya", { moneyText: moneyText(payment.amount) })}
               </p>
             )}
             <p className="text-sm text-blk-muted">
-              Подтверждённый платёж нельзя изменить — только аннулировать с
-              причиной.
+              {tr("admin.review_modals.podtverzhdennyy_platezh_nelzya_izmenit_t")}
             </p>
           </div>
         </div>
@@ -187,7 +187,7 @@ export function ConfirmModal({
             onClick={onClose}
             className={secondaryButtonClass}
           >
-            Отмена
+            {tr("common.modal.otmena")}
           </button>
           <button
             type="submit"
@@ -199,7 +199,7 @@ export function ConfirmModal({
             ) : (
               <CircleCheck className="size-4" />
             )}
-            Подтвердить
+            {tr("admin.review_modals.podtverdit")}
           </button>
         </div>
       </form>
@@ -230,7 +230,7 @@ export function ReasonModal({
     e.preventDefault();
     const invalid = reasonError(
       reason,
-      reject ? "отклонения" : "аннулирования",
+      reject ? tr("admin.review_modals.otkloneniya") : tr("admin.review_modals.annulirovaniya"),
     );
     if (invalid) {
       setError(invalid);
@@ -240,19 +240,19 @@ export function ReasonModal({
     try {
       if (reject) await paymentsApi.reject(payment.id, reason);
       else await paymentsApi.annul(payment.id, reason);
-      toast.success(reject ? "Чек отклонён" : "Платёж аннулирован", {
-        description: `${studentName} · ${moneyText(payment.amount)} — студент увидит причину`,
+      toast.success(reject ? tr("admin.review_modals.chek_otklonen") : tr("admin.review_modals.platezh_annulirovan"), {
+        description: tr("admin.review_modals.student_uvidit_prichinu", { studentName, moneyText: moneyText(payment.amount) }),
       });
       onDone();
     } catch (err) {
-      toastDataError(err, reject ? "Чек не отклонён" : "Платёж не аннулирован");
+      toastDataError(err, reject ? tr("admin.review_modals.chek_ne_otklonen") : tr("admin.review_modals.platezh_ne_annulirovan"));
       setPending(false);
     }
   }
 
   return (
     <Modal
-      title={reject ? "Отклонить чек" : "Аннулировать платёж"}
+      title={reject ? tr("admin.review_modals.otklonit_chek") : tr("admin.review_modals.annulirovat_platezh")}
       size={reject ? "lg" : "md"}
       onClose={onClose}
     >
@@ -265,13 +265,10 @@ export function ReasonModal({
             <PaymentFacts payment={payment} studentName={studentName} />
             {!reject && (
               <p className="text-sm text-[#d4d4da]">
-                Засчитанные{" "}
-                {moneyText(payment.confirmedAmount ?? payment.amount)}{" "}
-                перестанут учитываться в оплате. Отменить аннулирование нельзя —
-                студент загрузит чек заново.
+                {tr("admin.review_modals.zaschitannye_perestanut_uchityvatsya_v_o", { moneyText: moneyText(payment.confirmedAmount ?? payment.amount) })}
               </p>
             )}
-            <Field label="Причина (увидит студент)" error={error}>
+            <Field label={tr("admin.review_modals.prichina_uvidit_student")} error={error}>
               <textarea
                 autoFocus
                 value={reason}
@@ -283,8 +280,8 @@ export function ReasonModal({
                 }}
                 placeholder={
                   reject
-                    ? "Например, на чеке не видна сумма — загрузите чек целиком"
-                    : "Например, чек оказался чужим"
+                    ? tr("admin.review_modals.naprimer_na_cheke_ne_vidna")
+                    : tr("admin.review_modals.naprimer_chek_okazalsya_chuzhim")
                 }
                 className={`${fieldClass} resize-y`}
               />
@@ -297,7 +294,7 @@ export function ReasonModal({
             onClick={onClose}
             className={secondaryButtonClass}
           >
-            Отмена
+            {tr("common.modal.otmena")}
           </button>
           <button
             type="submit"
@@ -311,7 +308,7 @@ export function ReasonModal({
             ) : (
               <Ban className="size-4" />
             )}
-            {reject ? "Отклонить" : "Аннулировать"}
+            {valueLabel(reject ? tr("admin.review_modals.otklonit") : tr("admin.certificates_view.annulirovat"))}
           </button>
         </div>
       </form>

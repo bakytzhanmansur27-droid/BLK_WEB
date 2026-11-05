@@ -10,6 +10,7 @@ import {
   type ScheduleLineStatus,
   type TuitionSummary,
 } from "@/lib/data";
+import { tr, intlLocale } from "@/lib/i18n";
 
 const BADGE =
   "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
@@ -62,7 +63,7 @@ export function PaymentProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
-      aria-label={`Оплачено ${pct}%`}
+      aria-label={tr("admin.ui.oplacheno", { pct })}
       className={`h-2 overflow-hidden rounded-full bg-[#26262c] ${className}`}
     >
       <div
@@ -83,28 +84,28 @@ export function SummaryTiles({
 }) {
   const tiles = [
     {
-      label: "Всего",
+      label: tr("admin.ui.vsego"),
       value: moneyText(summary.due),
       note: summary.discount
-        ? `скидка ${moneyText(summary.discount)}`
+        ? tr("admin.ui.skidka", { moneyText: moneyText(summary.discount) })
         : undefined,
       tone: "text-blk-text",
     },
     {
-      label: "Оплачено",
+      label: tr("admin.ui.oplacheno_2"),
       value: moneyText(summary.paid),
       note: summary.pending
-        ? `на проверке ${moneyText(summary.pending)}`
+        ? tr("admin.ui.na_proverke", { moneyText: moneyText(summary.pending) })
         : undefined,
       tone: "text-emerald-300",
     },
     {
-      label: "Остаток",
+      label: tr("admin.ui.ostatok"),
       value: moneyText(summary.remaining),
       note: summary.overpaid
-        ? `переплата ${moneyText(summary.overpaid)}`
+        ? tr("admin.ui.pereplata", { moneyText: moneyText(summary.overpaid) })
         : summary.overdueAmount
-          ? `просрочено ${moneyText(summary.overdueAmount)}`
+          ? tr("admin.ui.prosrocheno", { moneyText: moneyText(summary.overdueAmount) })
           : undefined,
       tone: summary.overdueAmount
         ? "text-[#ff8fae]"
@@ -162,13 +163,13 @@ export function MoneyInput(
 /** «14,2 МБ» / «182 КБ» */
 export function fileSizeText(bytes: number) {
   return bytes >= 1024 * 1024
-    ? `${(bytes / 1024 / 1024).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} МБ`
-    : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+    ? tr("admin.ui.mb", { toLocaleString: (bytes / 1024 / 1024).toLocaleString(intlLocale(), { maximumFractionDigits: 1 }) })
+    : tr("admin.ui.kb", { max: Math.max(1, Math.round(bytes / 1024)) });
 }
 
 /** Дата и время по Алматы: «30.10.2026, 14:22» */
 export const reviewedText = (iso: string) =>
-  new Date(iso).toLocaleString("ru-RU", {
+  new Date(iso).toLocaleString(intlLocale(), {
     timeZone: "Asia/Almaty",
     day: "2-digit",
     month: "2-digit",

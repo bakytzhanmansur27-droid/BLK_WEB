@@ -35,13 +35,14 @@ import {
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { downloadErrors } from "./templates";
-import { pluralForm } from "@/lib/i18n";
+import { pluralForm, tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Filter = "all" | "errors";
 
 /** «1 строку», «3 строки», «25 строк». */
 export function rowsLabel(n: number) {
-  return `${n} ${pluralForm(n, "строку", "строки", "строк")}`;
+  return `${n} ${pluralForm(n, tr("admin.import_modal.stroku"), tr("admin.import_modal.stroki"), tr("admin.import_modal.strok"))}`;
 }
 
 /**
@@ -76,7 +77,7 @@ export function ImportModal({
   const checked = report ? [] : (plan?.rows ?? validateImport(db, kind, rows));
   const ready = checked.filter((r) => r.input).length;
   const creating = plan && createGroups ? groupsToCreate(plan) : [];
-  const who = kind === "students" ? "студентов" : "преподавателей";
+  const who = kind === "students" ? tr("admin.import.studentov") : tr("admin.import.prepodavateley");
 
   async function runImport() {
     setImporting(true);
@@ -88,13 +89,11 @@ export function ImportModal({
       );
       setReport(result);
       const groups = result.groups?.length ?? 0;
-      toast.success("Импорт завершён", {
-        description: `Добавлено ${peopleLabel(kind, result.added.length)}${
-          groups ? `, новых групп: ${groups}` : ""
-        }${result.skipped.length ? `, пропущено ${result.skipped.length}` : ""}`,
+      toast.success(tr("admin.import_modal.import_zavershen"), {
+        description: tr("admin.import_modal.dobavleno", { peopleLabel: peopleLabel(kind, result.added.length), value: groups ? tr("admin.import_modal.novyh_grupp", { groups }) : "", value2: result.skipped.length ? tr("admin.import_modal.propuscheno", { count: result.skipped.length }) : "" }),
       });
     } catch (e) {
-      toastDataError(e, "Импорт не выполнен");
+      toastDataError(e, tr("admin.import_modal.import_ne_vypolnen"));
     } finally {
       setImporting(false);
     }
@@ -102,7 +101,7 @@ export function ImportModal({
 
   return (
     <Modal
-      title={report ? "Итоги импорта" : `Импорт ${who}`}
+      title={report ? tr("admin.import_modal.itogi_importa") : tr("admin.import_modal.import", { who: valueLabel(who) })}
       size="lg"
       closeOnBackdrop={false}
       onClose={importing ? () => {} : onClose}
@@ -136,8 +135,7 @@ export function ImportModal({
           </RowsPreview>
 
           <p className="mx-6 mt-3 text-xs text-blk-muted">
-            Каждому добавленному придёт письмо-приглашение: ссылка, чтобы задать
-            пароль и войти в свой кабинет.
+            {tr("admin.import_modal.kazhdomu_dobavlennomu_pridet_pismo_prigl")}
           </p>
 
           <div className="mt-5 flex justify-end gap-3 border-t border-blk-border px-6 py-4">
@@ -147,7 +145,7 @@ export function ImportModal({
               disabled={importing}
               className={`${secondaryButtonClass} disabled:opacity-50`}
             >
-              Отмена
+              {tr("common.modal.otmena")}
             </button>
             <button
               type="button"
@@ -157,10 +155,10 @@ export function ImportModal({
             >
               {importing && <LoaderCircle className="size-4 animate-spin" />}
               {importing
-                ? "Импорт и рассылка приглашений…"
+                ? tr("admin.import_modal.import_i_rassylka_priglasheniy")
                 : creating.length
-                  ? `Создать ${peopleLabel("groups", creating.length)} и импортировать ${rowsLabel(ready)}`
-                  : `Импортировать ${rowsLabel(ready)}`}
+                  ? tr("admin.import_modal.sozdat_i_importirovat", { peopleLabel: peopleLabel("groups", creating.length), rowsLabel: rowsLabel(ready) })
+                  : tr("admin.import_modal.importirovat", { rowsLabel: rowsLabel(ready) })}
             </button>
           </div>
         </>
@@ -201,7 +199,7 @@ function NewGroupsBlock({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="flex items-center gap-1.5 font-medium text-blk-text">
           <FolderPlus className="size-4 text-blk-accent" />
-          Будут созданы новые группы: {creating}
+          {tr("admin.import_modal.budut_sozdany_novye_gruppy", { creating })}
         </span>
         <label className="flex cursor-pointer items-center gap-2 text-xs text-[#e4e4e9]">
           <input
@@ -210,7 +208,7 @@ function NewGroupsBlock({
             onChange={(e) => onEnabledChange(e.target.checked)}
             className="size-4 accent-[var(--color-blk-accent)]"
           />
-          Создать группы, которых нет в системе
+          {tr("admin.import_modal.sozdat_gruppy_kotoryh_net_v")}
         </label>
       </div>
 
@@ -229,13 +227,13 @@ function NewGroupsBlock({
                 <span className="font-medium text-blk-text">{g.id}</span>
                 {g.fileCourses.length > 1 ? (
                   <span className="text-[#ff8fae]">
-                    разные курсы: {g.fileCourses.join(", ")}
+                    {tr("admin.import_modal.raznye_kursy", { join: g.fileCourses.join(", ") })}
                   </span>
                 ) : g.fromFile ? (
-                  <span className="text-blk-muted">{g.course} курс</span>
+                  <span className="text-blk-muted">{tr("admin.import_modal.kurs", { course: g.course })}</span>
                 ) : (
                   <select
-                    aria-label={`Курс группы ${g.id}`}
+                    aria-label={tr("admin.import_modal.kurs_gruppy", { id: g.id })}
                     value={courses[g.key] ?? ""}
                     onChange={(e) =>
                       onCourseChange(
@@ -245,10 +243,10 @@ function NewGroupsBlock({
                     }
                     className={smallSelect}
                   >
-                    <option value="">курс?</option>
+                    <option value="">{tr("admin.import_modal.kurs_2")}</option>
                     {COURSES.map((c) => (
                       <option key={c} value={c}>
-                        {c} курс
+                        {tr("admin.student_modal.kurs", { c })}
                       </option>
                     ))}
                   </select>
@@ -265,11 +263,11 @@ function NewGroupsBlock({
                 className={missing.length ? "text-amber-300" : "text-blk-muted"}
               >
                 {missing.length
-                  ? `В файле не указан курс для ${peopleLabel("groups", missing.length)} — выберите его`
-                  : "Курс выбран для всех групп без курса в файле"}
+                  ? tr("admin.import_modal.v_fayle_ne_ukazan_kurs", { peopleLabel: peopleLabel("groups", missing.length) })
+                  : tr("admin.import_modal.kurs_vybran_dlya_vseh_grupp")}
               </span>
               <select
-                aria-label="Курс для всех групп без курса"
+                aria-label={tr("admin.import_modal.kurs_dlya_vseh_grupp_bez")}
                 value=""
                 onChange={(e) => {
                   const course = Number(e.target.value);
@@ -278,10 +276,10 @@ function NewGroupsBlock({
                 }}
                 className={smallSelect}
               >
-                <option value="">Всем без курса…</option>
+                <option value="">{tr("admin.import_modal.vsem_bez_kursa")}</option>
                 {COURSES.map((c) => (
                   <option key={c} value={c}>
-                    {c} курс
+                    {tr("admin.student_modal.kurs", { c })}
                   </option>
                 ))}
               </select>
@@ -290,8 +288,7 @@ function NewGroupsBlock({
         </>
       ) : (
         <p className="mt-2 text-xs text-blk-muted">
-          Нет в системе: {groups.map((g) => g.id).join(", ")}. Строки с этими
-          группами будут пропущены.
+          {tr("admin.import_modal.net_v_sisteme_stroki_s", { join: groups.map((g) => g.id).join(", ") })}
         </p>
       )}
     </section>
@@ -325,7 +322,7 @@ export function RowsPreview({
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <FileSpreadsheet className="size-4 shrink-0 text-blk-accent" />
           <span className="truncate">{fileName}</span>
-          <span className="text-blk-muted">· строк: {checked.length}</span>
+          <span className="text-blk-muted">{tr("admin.import_modal.strok_2", { count: checked.length })}</span>
         </div>
         <div className="flex gap-1.5 text-xs">
           {(
@@ -354,13 +351,12 @@ export function RowsPreview({
       <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
-          Готовы к импорту: {ready}
+          {tr("admin.import_modal.gotovy_k_importu", { ready })}
         </span>
         <span
           className={`flex items-center gap-1.5 ${withErrors ? "text-[#ff8fae]" : "text-blk-muted"}`}
         >
-          <CircleX className="size-4" />С ошибками: {withErrors} — будут
-          пропущены
+          <CircleX className="size-4" />{tr("admin.import_modal.s_oshibkami_budut_propuscheny", { withErrors })}
         </span>
       </div>
 
@@ -370,13 +366,13 @@ export function RowsPreview({
         <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
-              <th className="py-2.5 pr-3 pl-3.5 font-medium">Строка</th>
+              <th className="py-2.5 pr-3 pl-3.5 font-medium">{tr("admin.import_modal.stroka")}</th>
               {columns.map((c) => (
                 <th key={c} className="py-2.5 pr-3 font-medium">
                   {c}
                 </th>
               ))}
-              <th className="py-2.5 pr-3.5 font-medium">Проверка</th>
+              <th className="py-2.5 pr-3.5 font-medium">{tr("admin.import_modal.proverka")}</th>
             </tr>
           </thead>
           <tbody>
@@ -409,7 +405,7 @@ export function RowsPreview({
                       {bad ? (
                         <span className="flex items-center gap-1 text-[#ff8fae]">
                           <CircleX className="size-3.5" />
-                          Ошибок: {r.errors.length}
+                          {tr("admin.import_modal.oshibok", { count: r.errors.length })}
                         </span>
                       ) : (
                         <span className="flex items-center gap-1 text-emerald-300">
@@ -440,7 +436,7 @@ export function RowsPreview({
                   colSpan={columns.length + 2}
                   className="py-10 text-center text-blk-muted"
                 >
-                  Ошибок нет — все строки готовы к импорту
+                  {tr("admin.import_modal.oshibok_net_vse_stroki_gotovy")}
                 </td>
               </tr>
             )}
@@ -466,12 +462,12 @@ function ImportResult({
     <>
       <div className="grid gap-3 px-6 pt-5 sm:grid-cols-3">
         <Stat
-          label="Добавлено"
+          label={tr("admin.import_modal.dobavleno_2")}
           value={report.added.length}
           tone="text-emerald-300"
         />
         <Stat
-          label="Приглашения отправлены"
+          label={tr("admin.import_modal.priglasheniya_otpravleny")}
           value={
             report.added.filter(
               (a) => a.invite.status !== "error" && a.invite.status !== "demo",
@@ -480,7 +476,7 @@ function ImportResult({
           tone="text-blk-accent"
         />
         <Stat
-          label="Пропущено"
+          label={tr("admin.templates.propuscheno")}
           value={report.skipped.length}
           tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
         />
@@ -490,7 +486,7 @@ function ImportResult({
         <div className="mx-6 mt-3 flex items-start gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
           <FolderPlus className="mt-0.5 size-4 shrink-0 text-blk-accent" />
           <span>
-            Созданы группы ({groups.length}):{" "}
+            {tr("admin.import_modal.sozdany_gruppy", { count: groups.length })}{" "}
             <span className="text-blk-muted">{groups.join(", ")}</span>
           </span>
         </div>
@@ -500,7 +496,7 @@ function ImportResult({
         {report.added.length > 0 && (
           <section>
             <h3 className="mb-2 text-xs font-medium text-blk-muted">
-              Добавлены
+              {tr("admin.import_modal.dobavleny")}
             </h3>
             <ul className="flex flex-col gap-1.5">
               {report.added.map((a) => {
@@ -540,7 +536,7 @@ function ImportResult({
           <SkippedList
             items={report.skipped.map((s) => ({
               row: s.row,
-              title: s.name || s.email || "без имени",
+              title: s.name || s.email || tr("admin.import_modal.bez_imeni"),
               reasons: s.reasons,
             }))}
           />
@@ -555,11 +551,11 @@ function ImportResult({
             className={secondaryButtonClass}
           >
             <Download className="size-4 text-blk-accent" />
-            Скачать ошибки .xlsx
+            {tr("admin.import_modal.skachat_oshibki_xlsx")}
           </button>
         )}
         <button type="button" onClick={onClose} className={primaryButtonClass}>
-          Готово
+          {tr("common.value.1e0jmys")}
         </button>
       </div>
     </>
@@ -574,7 +570,7 @@ export function SkippedList({
 }) {
   return (
     <section>
-      <h3 className="mb-2 text-xs font-medium text-blk-muted">Пропущены</h3>
+      <h3 className="mb-2 text-xs font-medium text-blk-muted">{tr("admin.import_modal.propuscheny")}</h3>
       <ul className="flex flex-col gap-1.5">
         {items.map((s) => (
           <li
@@ -583,7 +579,7 @@ export function SkippedList({
           >
             <div className="truncate">
               <span className="text-blk-muted tabular-nums">
-                Строка {s.row}:
+                {tr("admin.import_modal.stroka_2", { row: s.row })}
               </span>{" "}
               {s.title}
             </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PaymentRecord, TuitionPlan } from "@/lib/data";
 import { isSchemaPending, paymentsApi } from "@/lib/data/payments-api";
 import type { TuitionTotals } from "@/lib/data/payments-list";
+import { tr } from "@/lib/i18n";
 
 export type PaymentsAdminData = {
   plans: TuitionPlan[];
@@ -32,7 +33,7 @@ export function usePaymentsAdmin(version: number) {
         setMessage(
           isSchemaPending(e)
             ? (e as Error).message
-            : "Не удалось загрузить оплату — обновите страницу",
+            : tr("admin.use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite"),
         );
       });
     return () => {
