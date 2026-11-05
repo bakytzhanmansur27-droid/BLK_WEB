@@ -12,6 +12,8 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +49,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  *    удаляется, ответ — текст базы.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireRole(request, "student");
   if (!auth.ok) return auth.response;
   if (!process.env.SUPABASE_SECRET_KEY) {
     logError("api/payments", "SUPABASE_SECRET_KEY не задан");
-    return fail(503, "Загрузка чеков временно недоступна");
+    return fail(503, tr("common.route.zagruzka_chekov_vremenno_nedostupna"));
   }
 
   const body = (await request.json().catch(() => null)) as Body | null;
@@ -64,22 +67,22 @@ export async function POST(request: Request) {
       ? body.fileName.trim().slice(0, 200)
       : "";
   if (!UUID.test(planId) || !fileName)
-    return fail(400, "Не хватает данных чека");
+    return fail(400, tr("common.route.ne_hvataet_dannyh_cheka"));
   const invalid = receiptInputErrors({ amount, paidOn }, almatyToday());
   if (invalid.amount ?? invalid.paidOn)
     return fail(400, (invalid.amount ?? invalid.paidOn)!);
   // Только своя папка: учреждение и uid — из сессии, не из тела
   if (!isOwnReceiptPath(path, auth.institutionId, auth.userId))
-    return fail(403, "Файл чека — только из своей папки");
+    return fail(403, tr("common.route.fayl_cheka_tolko_iz_svoey"));
 
   const { data: studentId, error: idError } =
     await auth.supabase.rpc("current_student_id");
   if (idError) {
     logError("api/payments: student", idError);
-    return fail(500, "Не удалось загрузить чек — попробуйте ещё раз");
+    return fail(500, tr("common.route.ne_udalos_zagruzit_chek_poprobuyte"));
   }
   if (typeof studentId !== "string" || !studentId)
-    return fail(403, "Кабинет студента не привязан к учётной записи");
+    return fail(403, tr("common.route.kabinet_studenta_ne_privyazan_k"));
 
   const admin = createAdminClient();
   const remove = async () => {
@@ -91,17 +94,17 @@ export async function POST(request: Request) {
     .from(BUCKET)
     .download(path);
   if (downloadError || !file)
-    return fail(400, "Файл чека не найден — загрузите его снова");
+    return fail(400, tr("common.route.fayl_cheka_ne_nayden_zagruzite"));
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length === 0 || bytes.length > RECEIPT_MAX_BYTES) {
     await remove();
-    return fail(400, RECEIPT_SIZE_ERROR);
+    return fail(400, RECEIPT_SIZE_ERROR());
   }
   const mimeType = receiptTypeOf(bytes);
   // Расширение в пути — по настоящему типу (иначе ссылка отдаст не тот файл)
   if (!mimeType || !path.endsWith(RECEIPT_EXTENSION[mimeType])) {
     await remove();
-    return fail(400, RECEIPT_TYPE_ERROR);
+    return fail(400, RECEIPT_TYPE_ERROR());
   }
 
   const { data: row, error } = await admin
@@ -130,10 +133,10 @@ export async function POST(request: Request) {
     if (["PGRST205", "PGRST204", "42P01", "42703"].includes(code))
       return fail(
         503,
-        "Функция появится после обновления базы данных — обратитесь к администратору платформы",
+        tr("common.route.funkciya_poyavitsya_posle_obnovleniya_ba"),
       );
     logError("api/payments: insert", error);
-    return fail(500, "Не удалось загрузить чек — попробуйте ещё раз");
+    return fail(500, tr("common.route.ne_udalos_zagruzit_chek_poprobuyte"));
   }
   return NextResponse.json({ payment: row });
 }

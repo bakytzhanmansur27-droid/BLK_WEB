@@ -4,6 +4,7 @@
  * (supabase/migrations/20261008120000_student_profile.sql).
  */
 import { CONTACTS } from "@/lib/contacts";
+import { tr, lazyMap } from "@/lib/i18n";
 
 export type LanguageSetting = "ru" | "kk";
 /**
@@ -23,15 +24,15 @@ export const NOTIFY_KINDS = [
 ] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
-export const NOTIFY_LABEL: Record<NotifyKind, string> = {
-  grades: "Оценки (РК / экзамен)",
-  lessonScores: "Оценки за занятия",
-  assignments: "Задания и проверка работ",
-  tests: "Тесты и разборы",
-  attendance: "Пропуски",
-  deadlines: "Дедлайны (за 24 часа)",
-  submissions: "Новые сдачи работ",
-};
+export const NOTIFY_LABEL: Record<NotifyKind, string> = lazyMap(() => ({
+  grades: tr("errors.profile.ocenki_rk_ekzamen"),
+  lessonScores: tr("errors.profile.ocenki_za_zanyatiya"),
+  assignments: tr("errors.profile.zadaniya_i_proverka_rabot"),
+  tests: tr("errors.profile.testy_i_razbory"),
+  attendance: tr("errors.profile.propuski"),
+  deadlines: tr("errors.profile.dedlayny_za_24_chasa"),
+  submissions: tr("errors.profile.novye_sdachi_rabot"),
+}));
 
 /** Какие типы показывать в настройках роли. */
 export const STUDENT_NOTIFY_KINDS: NotifyKind[] = [
@@ -110,8 +111,8 @@ export function nicknameError(nickname: string): string | null {
   const v = nickname.trim();
   if (!v) return null;
   if (v.length < NICKNAME_MIN || v.length > NICKNAME_MAX)
-    return `Ник — от ${NICKNAME_MIN} до ${NICKNAME_MAX} символов`;
-  if (LINK_RE.test(v)) return "В нике нельзя указывать ссылки";
+    return tr("errors.profile.nik_ot_do_simvolov", { NICKNAME_MIN, NICKNAME_MAX });
+  if (LINK_RE.test(v)) return tr("errors.profile.v_nike_nelzya_ukazyvat_ssylki");
   return null;
 }
 

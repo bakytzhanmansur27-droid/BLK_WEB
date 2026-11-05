@@ -17,15 +17,17 @@ import {
   type SupportTicketStatus,
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const MESSAGE_MIN = 5;
 const MESSAGE_MAX = 2000;
 
-const STATUS: Record<SupportTicketStatus, { label: string; tone: string }> = {
-  new: { label: "Отправлено", tone: "bg-[#26262c] text-[#c9c9cf]" },
-  in_progress: { label: "В работе", tone: "bg-amber-400/10 text-amber-300" },
-  done: { label: "Решено", tone: "bg-emerald-400/10 text-emerald-300" },
-};
+const STATUS: Record<SupportTicketStatus, { label: string; tone: string }> = lazyMap(() => ({
+  new: { label: valueLabel("Отправлено"), tone: "bg-[#26262c] text-[#c9c9cf]" },
+  in_progress: { label: tr("common.report_problem.v_rabote"), tone: "bg-amber-400/10 text-amber-300" },
+  done: { label: tr("common.report_problem.resheno"), tone: "bg-emerald-400/10 text-emerald-300" },
+}));
 
 /** Страница без параметров и хеша: в адресе бывают токены (QR, приглашения). */
 const currentPage = () => window.location.pathname;
@@ -37,7 +39,7 @@ export function browserLabel(ua: string) {
     : /OPR\//.test(ua)
       ? "Opera"
       : /YaBrowser\//.test(ua)
-        ? "Яндекс Браузер"
+        ? tr("common.report_problem.yandeks_brauzer")
         : /SamsungBrowser\//.test(ua)
           ? "Samsung Internet"
           : /CriOS|Chrome\//.test(ua)
@@ -46,7 +48,7 @@ export function browserLabel(ua: string) {
               ? "Firefox"
               : /Safari\//.test(ua)
                 ? "Safari"
-                : "Браузер";
+                : tr("common.report_problem.brauzer");
   const os = /iPhone|iPad|iPod/.test(ua)
     ? "iOS"
     : /Android/.test(ua)
@@ -58,8 +60,8 @@ export function browserLabel(ua: string) {
           : /Linux/.test(ua)
             ? "Linux"
             : "";
-  const standalone = /\bstandalone\b/.test(ua) ? " · приложение" : "";
-  return `${browser}${os ? ` · ${os}` : ""}${standalone}`;
+  const standalone = /\bstandalone\b/.test(ua) ? tr("common.report_problem.prilozhenie") : "";
+  return `${valueLabel(browser)}${os ? ` · ${os}` : ""}${valueLabel(standalone)}`;
 }
 
 function userAgent() {
@@ -140,13 +142,13 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }) {
         userAgent: ua,
         appVersion: APP_VERSION,
       });
-      toast.success("Обращение отправлено", {
-        description: "Ответ придёт в уведомления и появится здесь",
+      toast.success(tr("common.report_problem.obraschenie_otpravleno"), {
+        description: tr("common.report_problem.otvet_pridet_v_uvedomleniya_i"),
       });
       setMessage("");
       setTickets(await api.getMySupportTickets().catch(() => tickets));
     } catch (err) {
-      toast.error("Не отправлено", { description: (err as Error).message });
+      toast.error(tr("common.report_problem.ne_otpravleno"), { description: (err as Error).message });
     } finally {
       setSending(false);
     }
@@ -154,28 +156,27 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Сообщить о проблеме"
+      title={tr("common.report_problem.soobschit_o_probleme")}
       onClose={onClose}
       closeOnBackdrop={false}
     >
       <form onSubmit={submit} className="flex flex-col gap-3 px-6 py-5">
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-[#c9c9cf]">
-            Что случилось?
+            {tr("common.report_problem.chto_sluchilos")}
           </span>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value.slice(0, MESSAGE_MAX))}
             rows={5}
             maxLength={MESSAGE_MAX}
-            placeholder="Например: после сдачи теста не открывается разбор"
+            placeholder={tr("common.report_problem.naprimer_posle_sdachi_testa_ne")}
             className={`${fieldClass} resize-y`}
           />
         </label>
         <p className="text-xs text-blk-muted">
-          Добавится автоматически: страница{" "}
-          <span className="text-[#c9c9cf]">{page}</span>, {browserLabel(ua)},
-          версия {APP_VERSION}. Не пишите пароли и личные данные.
+          {tr("common.report_problem.dobavitsya_avtomaticheski_stranica")}{" "}
+          <span className="text-[#c9c9cf]">{page}</span>{tr("common.report_problem.versiya_ne_pishite_paroli_i", { browserLabel: browserLabel(ua), APP_VERSION })}
         </p>
         <div className="flex justify-end gap-3">
           <button
@@ -183,7 +184,7 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             className={secondaryButtonClass}
           >
-            Закрыть
+            {tr("common.modal.zakryt")}
           </button>
           <button
             type="submit"
@@ -195,19 +196,19 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }) {
             ) : (
               <Send className="size-4" />
             )}
-            Отправить
+            {tr("common.report_problem.otpravit")}
           </button>
         </div>
       </form>
 
       <section className="border-t border-blk-border px-6 py-5">
-        <h3 className="text-sm font-medium">Мои обращения</h3>
+        <h3 className="text-sm font-medium">{tr("common.report_problem.moi_obrascheniya")}</h3>
         {tickets === null ? (
           <div className="mt-3 flex justify-center py-4">
             <LoaderCircle className="size-4 animate-spin text-blk-muted" />
           </div>
         ) : tickets.length === 0 ? (
-          <p className="mt-2 text-sm text-blk-muted">Пока нет обращений</p>
+          <p className="mt-2 text-sm text-blk-muted">{tr("common.report_problem.poka_net_obrascheniy")}</p>
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
             {tickets.map((t) => (
@@ -223,7 +224,7 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }) {
 /** Кнопка с модалкой — для карточек настроек. */
 export function ReportProblemButton({
   className = secondaryButtonClass,
-  label = "Сообщить о проблеме",
+  label = tr("common.report_problem.soobschit_o_probleme"),
 }: {
   className?: string;
   label?: string;

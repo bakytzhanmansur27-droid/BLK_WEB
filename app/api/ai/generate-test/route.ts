@@ -20,6 +20,7 @@ import {
 import { aiUsageStatus, answeredStatus, logAiUsage } from "@/lib/ai/usage";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 /** Ответ Gemini на 30 вопросов — до нескольких десятков секунд. */
 export const maxDuration = 60;
@@ -44,6 +45,7 @@ const OVERLOADED = {
 
 /** GET — подключён ли ИИ (только факт, без ключа). Клиент: getGenerator(). */
 export async function GET(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireRole(request, "teacher");
   if (!auth.ok) return auth.response;
   return NextResponse.json({ available: geminiApiKey() !== null });
@@ -56,6 +58,7 @@ export async function GET(request: Request) {
  * groupId/subjectId — только для проверки прав.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireRole(request, "teacher");
   if (!auth.ok) return auth.response;
 

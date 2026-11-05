@@ -1,13 +1,15 @@
 import { institution, longBreakAfterIndex } from "./institution";
+import { tr, lazyList, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
-export const DAYS = [
-  { short: "Пн", full: "Понедельник" },
-  { short: "Вт", full: "Вторник" },
-  { short: "Ср", full: "Среда" },
-  { short: "Чт", full: "Четверг" },
-  { short: "Пт", full: "Пятница" },
-  { short: "Сб", full: "Суббота" },
-];
+export const DAYS = lazyList(() => ([
+  { short: valueLabel("Пн"), full: tr("errors.calendar.ponedelnik") },
+  { short: tr("errors.calendar.vt"), full: tr("errors.calendar.vtornik") },
+  { short: tr("errors.calendar.sr"), full: tr("errors.calendar.sreda") },
+  { short: tr("errors.calendar.cht"), full: tr("errors.calendar.chetverg") },
+  { short: tr("errors.calendar.pt"), full: tr("errors.calendar.pyatnica") },
+  { short: tr("errors.calendar.sb"), full: tr("errors.calendar.subbota") },
+]));
 
 /** Пары по расписанию звонков учреждения (настройки, по умолчанию 08:30–17:50). */
 export const slots = () => institution().slots;
@@ -111,7 +113,7 @@ export function semesterLabel(t: Term) {
   const year = range
     ? range.from.slice(0, 4)
     : t.year + (t.semester === 2 ? 1 : 0);
-  return `${t.semester} семестр ${year}`;
+  return tr("errors.calendar.semestr", { semester: t.semester, year });
 }
 
 /** Понедельник первой недели текущего семестра (YYYY-MM-DD) — от него считаются недели РК. */
@@ -155,16 +157,16 @@ export function parseIsoDate(iso: string) {
 }
 
 export function formatRoom(room: string) {
-  return /^\d/.test(room) ? `ауд. ${room}` : room;
+  return /^\d/.test(room) ? tr("errors.calendar.aud", { room }) : room;
 }
 
 /** «1 пара», «2 пары», «5 пар». */
 export function pairsLabel(n: number) {
   const m10 = n % 10;
   const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return `${n} пара`;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} пары`;
-  return `${n} пар`;
+  if (m10 === 1 && m100 !== 11) return tr("errors.calendar.para", { n });
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return tr("errors.calendar.pary", { n });
+  return tr("errors.calendar.par", { n });
 }
 
 /** Часовой пояс вуза: им форматируем время (как триггеры БД) — сервер и браузер совпадают. */
@@ -181,7 +183,7 @@ export function almatyMinutes(date: Date) {
 
 /** «12:45» по времени вуза. */
 export function formatClock(iso: string) {
-  return new Date(iso).toLocaleTimeString("ru-RU", {
+  return new Date(iso).toLocaleTimeString(intlLocale(), {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: APP_TIME_ZONE,
@@ -190,7 +192,7 @@ export function formatClock(iso: string) {
 
 /** «27 сент.» по времени вуза. */
 export function formatShortDate(iso: string) {
-  return new Date(iso).toLocaleDateString("ru-RU", {
+  return new Date(iso).toLocaleDateString(intlLocale(), {
     day: "numeric",
     month: "short",
     timeZone: APP_TIME_ZONE,

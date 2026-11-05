@@ -1,3 +1,4 @@
+import type { Locale } from "@/lib/i18n/config";
 /** Ответ POST /api/auth/login (app/api/auth/login/route.ts). */
 export type LoginErrorCode =
   | "invalid_credentials"
@@ -19,5 +20,7 @@ export type LoginResponse =
       access_token: string;
       refresh_token: string;
       role?: "admin" | "teacher" | "student" | "developer" | null;
+      /** Язык профиля; кука уже поставлена ответом */
+      locale?: Locale;
     }
   | { error: string; code: LoginErrorCode; retryAfter?: number };

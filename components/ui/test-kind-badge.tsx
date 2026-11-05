@@ -1,4 +1,5 @@
 import type { TestKind } from "@/lib/data";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Метка типа теста (РК1, РК2, Экзамен, Сессия) — у преподавателя в списке
@@ -17,7 +18,7 @@ export function TestKindBadge({
     <span
       className={`inline-flex shrink-0 items-center rounded-full border border-[#c9c9cf]/30 bg-[#c9c9cf]/10 px-2 py-0.5 font-medium text-[#e4e4e9] ${className}`}
     >
-      {kind}
+      {valueLabel(kind)}
     </span>
   );
 }

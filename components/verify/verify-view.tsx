@@ -2,6 +2,8 @@ import { Clock, SearchX, ShieldCheck, ShieldX } from "lucide-react";
 import Link from "next/link";
 import type { VerifyResult } from "@/lib/certificates/verify";
 import s from "./verify.module.css";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** «2026-10-30» → «30.10.2026» */
 const ruDate = (iso: string) => iso.split("-").reverse().join(".");
@@ -26,7 +28,7 @@ function Result({ result }: { result: VerifyResult }) {
     const Icon = valid ? ShieldCheck : ShieldX;
     return (
       <section
-        aria-label="Результат проверки"
+        aria-label={tr("common.verify_view.rezultat_proverki")}
         className={`${s.card} ${valid ? s.valid : s.revoked}`}
       >
         <div className={s.status}>
@@ -35,30 +37,30 @@ function Result({ result }: { result: VerifyResult }) {
           </span>
           <div>
             <p className={s.statusTitle}>
-              {valid ? "Действительна" : "Аннулирована"}
+              {valueLabel(valid ? tr("common.verify_view.deystvitelna") : tr("common.verify_view.annulirovana"))}
             </p>
             <p className={s.statusText}>
-              {valid
-                ? "Справка выдана учебным заведением и не отозвана."
-                : "Справка отозвана учебным заведением и недействительна."}
+              {valueLabel(valid
+                ? tr("common.verify_view.spravka_vydana_uchebnym_zavedeniem_i")
+                : tr("common.verify_view.spravka_otozvana_uchebnym_zavedeniem_i"))}
             </p>
           </div>
         </div>
         <dl className={s.fields}>
           <div className={s.wide}>
-            <dt>Учреждение</dt>
+            <dt>{tr("common.verify_view.uchrezhdenie")}</dt>
             <dd>{result.institution}</dd>
           </div>
           <div>
-            <dt>Номер</dt>
+            <dt>{tr("common.verify_view.nomer")}</dt>
             <dd>№ {result.number}</dd>
           </div>
           <div>
-            <dt>Дата выдачи</dt>
+            <dt>{tr("common.verify_view.data_vydachi")}</dt>
             <dd>{ruDate(result.issuedAt)}</dd>
           </div>
           <div className={s.wide}>
-            <dt>Студент</dt>
+            <dt>{tr("common.verify_view.student")}</dt>
             <dd>{result.name}</dd>
           </div>
         </dl>
@@ -69,7 +71,7 @@ function Result({ result }: { result: VerifyResult }) {
   const Icon = limited ? Clock : SearchX;
   return (
     <section
-      aria-label="Результат проверки"
+      aria-label={tr("common.verify_view.rezultat_proverki")}
       className={`${s.card} ${limited ? s.limited : s.missing}`}
     >
       <div className={s.status} style={{ borderBottom: 0 }}>
@@ -78,18 +80,18 @@ function Result({ result }: { result: VerifyResult }) {
         </span>
         <div>
           <p className={s.statusTitle}>
-            {result.status === "not_found"
-              ? "Справка не найдена"
+            {valueLabel(result.status === "not_found"
+              ? tr("common.route.spravka_ne_naydena")
               : limited
-                ? "Слишком много проверок"
-                : "Проверка временно недоступна"}
+                ? tr("common.verify_view.slishkom_mnogo_proverok")
+                : tr("common.route.proverka_vremenno_nedostupna"))}
           </p>
           <p className={s.statusText}>
-            {result.status === "not_found"
-              ? "Проверьте код: он напечатан под QR-кодом справки — 20 латинских букв и цифр."
+            {valueLabel(result.status === "not_found"
+              ? tr("common.verify_view.proverte_kod_on_napechatan_pod")
               : limited
-                ? "Подождите минуту и откройте страницу снова."
-                : "Попробуйте позже."}
+                ? tr("common.verify_view.podozhdite_minutu_i_otkroyte_stranicu")
+                : tr("common.verify_view.poprobuyte_pozzhe"))}
           </p>
         </div>
       </div>
@@ -114,20 +116,19 @@ export function VerifyView({
     <div className={`${s.root} ${fontClass}`}>
       <header className={s.header}>
         <Wordmark />
-        <span className={s.kicker}>Проверка документов</span>
+        <span className={s.kicker}>{tr("common.verify_view.proverka_dokumentov")}</span>
       </header>
       <main className={s.main}>
-        <h1 className={s.h1}>Проверка подлинности справки</h1>
+        <h1 className={s.h1}>{tr("common.verify_view.proverka_podlinnosti_spravki")}</h1>
         <p className={s.lead}>
-          Справки из Blvck.App содержат QR-код и код проверки. Здесь видно,
-          выдана ли справка учебным заведением и действует ли она.
+          {tr("common.verify_view.spravki_iz_blvck_app_soderzhat")}
         </p>
 
         {result && <Result result={result} />}
 
         <form action="/verify" method="get" className={s.form}>
           <label htmlFor="verify-code" className={s.label}>
-            {result ? "Проверить другую справку" : "Код проверки со справки"}
+            {valueLabel(result ? tr("common.verify_view.proverit_druguyu_spravku") : tr("common.verify_view.kod_proverki_so_spravki"))}
           </label>
           <input
             id="verify-code"
@@ -138,21 +139,19 @@ export function VerifyView({
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={40}
-            placeholder="Например, 7K3QXW9M2PZR4TB8HC6D"
+            placeholder={tr("common.verify_view.naprimer_7k3qxw9m2pzr4tb8hc6d")}
             className={s.input}
           />
           <button type="submit" className={s.button}>
-            Проверить
+            {tr("common.verify_view.proverit")}
           </button>
         </form>
 
         <p className={s.note}>
-          Для защиты данных фамилия и отчество показываются инициалами. Полные
-          сведения — в самой справке; при сомнениях обратитесь в учебную часть
-          учреждения.
+          {tr("common.verify_view.dlya_zaschity_dannyh_familiya_i")}
         </p>
       </main>
-      <footer className={s.footer}>Blvck.App · проверка справок</footer>
+      <footer className={s.footer}>{tr("common.verify_view.blvck_app_proverka_spravok")}</footer>
     </div>
   );
 }

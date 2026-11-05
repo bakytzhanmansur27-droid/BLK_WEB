@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AuthCard } from "@/components/auth/auth-card";
+import { LoginFooter } from "@/components/auth/login-footer";
 import { BlkLogo } from "@/components/ui/blk-logo";
 
 export const metadata: Metadata = {
@@ -31,9 +32,7 @@ export default function LoginPage() {
         <AuthCard />
       </div>
 
-      <footer className="relative px-6 py-6 text-center text-xs text-[#5c5c66]">
-        © 2026 Blvck.App · Платформа управления учебным процессом
-      </footer>
+      <LoginFooter />
     </main>
   );
 }

@@ -8,6 +8,7 @@ import { disablePush } from "@/lib/push/client";
 import { createClient } from "@/lib/supabase/client";
 import { clearLocalData } from "@/lib/local-data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
 
 /** В демо-режиме blk:data — это сама демо-база, её не трогаем. */
 function clearDeviceData() {
@@ -54,8 +55,8 @@ export function useSignOut() {
       const { error } = await createClient().auth.signOut({ scope: "local" });
       if (error) {
         setPending(false);
-        toast.error("Не удалось выйти", {
-          description: "Проверьте соединение и попробуйте ещё раз",
+        toast.error(tr("common.use_sign_out.ne_udalos_vyyti"), {
+          description: tr("common.use_sign_out.proverte_soedinenie_i_poprobuyte_esche"),
         });
         return;
       }

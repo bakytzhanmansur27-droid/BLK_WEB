@@ -29,6 +29,7 @@ import {
   type InboxItem,
   type InboxKind,
 } from "@/lib/data";
+import { tr } from "@/lib/i18n";
 
 const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
   grade: GraduationCap,
@@ -91,7 +92,7 @@ export function InboxList({
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
         <Inbox className="size-8 text-[#3a3a42]" />
-        <p className="text-sm text-blk-muted">Уведомлений пока нет</p>
+        <p className="text-sm text-blk-muted">{tr("common.inbox_list.uvedomleniy_poka_net")}</p>
       </div>
     );
 
@@ -130,7 +131,7 @@ export function InboxList({
               </span>
               {!item.readAt && (
                 <span
-                  aria-label="Не прочитано"
+                  aria-label={tr("common.inbox_list.ne_prochitano")}
                   className="mt-1.5 size-2 shrink-0 rounded-full bg-blk-accent"
                 />
               )}
@@ -156,7 +157,7 @@ export function InboxList({
 
   const sections: [string, InboxItem[]][] = [
     ["Сегодня", today],
-    ["Ранее", earlier],
+    [tr("common.inbox_list.ranee"), earlier],
   ];
   return (
     <div className="flex flex-col gap-3">

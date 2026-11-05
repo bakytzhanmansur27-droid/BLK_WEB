@@ -14,6 +14,7 @@ import {
   verifyTotp,
   type TotpEnrollment,
 } from "@/lib/auth/mfa";
+import { tr } from "@/lib/i18n";
 
 /** Поле 6-значного кода: цифры, автозаполнение из SMS/ключей iOS. */
 export function TotpCodeForm({
@@ -45,7 +46,7 @@ export function TotpCodeForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <Field label="Код из приложения" error={error ?? undefined}>
+      <Field label={tr("auth.totp.kod_iz_prilozheniya")} error={error ?? undefined}>
         <input
           autoFocus
           inputMode="numeric"
@@ -105,7 +106,7 @@ export function TotpEnroll({
     return (
       <div className="flex items-center justify-center gap-2 py-6 text-sm text-blk-muted">
         <LoaderCircle className="size-4 animate-spin text-blk-accent" />
-        Готовим QR-код…
+        {tr("auth.totp.gotovim_qr_kod")}
       </div>
     );
 
@@ -113,18 +114,17 @@ export function TotpEnroll({
     <div className="flex flex-col gap-5">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-blk-muted">
         <li>
-          Откройте приложение-аутентификатор (Google Authenticator, Microsoft
-          Authenticator, 1Password).
+          {tr("auth.totp.otkroyte_prilozhenie_autentifikator_goog")}
         </li>
-        <li>Отсканируйте QR-код или введите ключ вручную.</li>
-        <li>Введите 6-значный код из приложения.</li>
+        <li>{tr("auth.totp.otskaniruyte_qr_kod_ili_vvedite")}</li>
+        <li>{tr("auth.totp.vvedite_6_znachnyy_kod_iz")}</li>
       </ol>
       <div className="flex flex-col items-center gap-3">
         {/* QR приходит от Supabase Auth как data:image/svg+xml — только картинкой */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={enrollment.qr}
-          alt="QR-код для приложения-аутентификатора"
+          alt={tr("auth.totp.qr_kod_dlya_prilozheniya_autentifikatora")}
           className="size-44 rounded-xl bg-white p-2"
         />
         <button
@@ -132,10 +132,10 @@ export function TotpEnroll({
           onClick={() => {
             void navigator.clipboard
               ?.writeText(enrollment.secret)
-              .then(() => toast.success("Ключ скопирован"));
+              .then(() => toast.success(tr("auth.totp.klyuch_skopirovan")));
           }}
           className="flex max-w-full items-center gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2 font-mono text-xs break-all text-blk-text hover:bg-[#1f1f24]"
-          title="Скопировать ключ"
+          title={tr("auth.totp.skopirovat_klyuch")}
         >
           <Copy className="size-3.5 shrink-0 text-blk-muted" />
           {enrollment.secret}
@@ -143,7 +143,7 @@ export function TotpEnroll({
       </div>
       <TotpCodeForm
         factorId={enrollment.factorId}
-        submitLabel="Подключить"
+        submitLabel={tr("auth.totp.podklyuchit")}
         onVerified={onEnrolled}
       />
     </div>

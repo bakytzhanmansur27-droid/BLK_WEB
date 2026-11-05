@@ -11,6 +11,8 @@ import {
   type LessonType,
   type LessonView,
 } from "@/lib/data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Расписание на неделю — общее для студента (вторая строка — преподаватель)
@@ -63,7 +65,7 @@ export function WeekSchedule({
               <h3 className="font-medium">{d.full}</h3>
               {isToday ? (
                 <span className="rounded-full bg-blk-accent/15 px-2 py-0.5 text-[11px] font-medium text-blk-accent">
-                  Сегодня
+                  {tr("common.week_schedule.segodnya")}
                 </span>
               ) : (
                 <span className="text-xs text-blk-muted">
@@ -85,7 +87,7 @@ export function WeekSchedule({
                       <Clock className="size-3" />
                       {slots()[l.slot].start}–{slots()[l.slot].end}
                     </span>
-                    <span className="text-blk-muted">{l.type}</span>
+                    <span className="text-blk-muted">{valueLabel(l.type)}</span>
                   </div>
                   <div className="mt-1 text-sm font-medium">{l.subject}</div>
                   <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-blk-muted">
@@ -102,7 +104,7 @@ export function WeekSchedule({
               ))}
               {lessons.length === 0 && (
                 <li className="py-6 text-center text-sm text-blk-muted">
-                  Нет занятий
+                  {tr("common.week_schedule.net_zanyatiy")}
                 </li>
               )}
             </ul>
@@ -151,7 +153,7 @@ export function WeekScheduleDays({
               <span
                 className={`text-sm ${active ? "text-[#1a1014]/70" : "text-blk-muted"}`}
               >
-                {weekLessons.filter((l) => l.day === i).length} пар.
+                {tr("common.week_schedule.par", { count: weekLessons.filter((l) => l.day === i).length })}
               </span>
               {i === today && !active && (
                 <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
@@ -165,7 +167,7 @@ export function WeekScheduleDays({
         {DAYS[day].full}
         {day === today && (
           <span className="ml-2 text-sm font-normal text-blk-accent">
-            сегодня
+            {tr("common.week_schedule.segodnya_2")}
           </span>
         )}
       </h2>
@@ -187,7 +189,7 @@ export function WeekScheduleDays({
             <div className="min-w-0 flex-1 border-l border-blk-border pl-3">
               <div className="flex items-center gap-1.5 text-sm text-blk-muted">
                 <span className={`size-1.5 rounded-full ${typeDot[l.type]}`} />
-                {l.type}
+                {valueLabel(l.type)}
               </div>
               <div className="mt-0.5 text-sm font-medium">{l.subject}</div>
               <div className="mt-1 text-sm text-blk-muted">
@@ -198,7 +200,7 @@ export function WeekScheduleDays({
         ))}
         {lessons.length === 0 && (
           <p className="rounded-2xl bg-blk-card px-4 py-8 text-center text-sm text-blk-muted">
-            В этот день занятий нет
+            {tr("common.week_schedule.v_etot_den_zanyatiy_net")}
           </p>
         )}
       </div>

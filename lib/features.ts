@@ -11,8 +11,6 @@ const flags = {
   adminProfileFields: false,
   /** /settings → вкладка «Уведомления» (переключатели ни на что не влияют) */
   adminNotifySettings: false,
-  /** «Қазақша» в настройках мобилки (перевода интерфейса пока нет) */
-  kazakhLanguage: false,
   /** «Недавние выгрузки» в отчётах преподавателя (журнала выгрузок в базе нет) */
   teacherExportHistory: false,
 };

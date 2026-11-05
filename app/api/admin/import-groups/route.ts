@@ -8,12 +8,14 @@ import {
   MAX_IMPORT_ROWS,
   rowsFromBody,
 } from "@/lib/supabase/import-context";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 function dbErrorText(e: { code?: string; message?: string }) {
-  if (e.code === "23505") return "такая группа уже есть — обновите страницу";
+  if (e.code === "23505") return tr("common.route.takaya_gruppa_uzhe_est_obnovite");
   if (e.code === "23503")
-    return "куратор или специальность не найдены — обновите страницу";
-  if (e.code === "23514") return "значение не прошло проверку базы";
+    return tr("common.route.kurator_ili_specialnost_ne_naydeny");
+  if (e.code === "23514") return tr("common.route.znachenie_ne_proshlo_proverku_bazy");
   return errorInfo(e).message;
 }
 
@@ -25,6 +27,7 @@ function dbErrorText(e: { code?: string; message?: string }) {
  * Ответ — GroupImportReport.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireAdmin(request);
   if (!auth.ok) return auth.response;
 
@@ -33,10 +36,10 @@ export async function POST(request: Request) {
   } | null;
   const rows = rowsFromBody(body?.rows);
   if (!rows)
-    return NextResponse.json({ error: "Неверный запрос" }, { status: 400 });
+    return NextResponse.json({ error: tr("common.route.nevernyy_zapros") }, { status: 400 });
   if (!rows.length || rows.length > MAX_IMPORT_ROWS)
     return NextResponse.json(
-      { error: `В файле должно быть от 1 до ${MAX_IMPORT_ROWS} строк` },
+      { error: tr("common.route.v_fayle_dolzhno_byt_ot", { MAX_IMPORT_ROWS }) },
       { status: 400 },
     );
 
@@ -68,7 +71,7 @@ export async function POST(request: Request) {
         const info = logError("api/admin/import-groups", error);
         return NextResponse.json(
           {
-            error: `Группы не созданы: ${dbErrorText(error)}`,
+            error: tr("common.route.gruppy_ne_sozdany", { dbErrorText: dbErrorText(error) }),
             code: info.code ?? null,
           },
           { status: 409 },

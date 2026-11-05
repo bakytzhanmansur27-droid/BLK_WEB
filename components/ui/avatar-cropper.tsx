@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Modal, ModalActions } from "@/components/ui/modal";
 import { AVATAR_SIZE } from "@/lib/data";
+import { tr } from "@/lib/i18n";
 
 /**
  * Выбор и обрезка фото профиля в круг — общие для студента (мобилка) и
@@ -105,7 +106,7 @@ export function AvatarCropper({
       canvas.toBlob(resolve, "image/jpeg", 0.85),
     );
     if (!blob) {
-      toast.error("Не удалось обработать фото");
+      toast.error(tr("common.avatar_cropper.ne_udalos_obrabotat_foto"));
       return;
     }
     setSaving(true);
@@ -117,7 +118,7 @@ export function AvatarCropper({
   }
 
   return (
-    <Modal title="Фото профиля" onClose={onClose} closeOnBackdrop={false}>
+    <Modal title={tr("common.avatar_cropper.foto_profilya")} onClose={onClose} closeOnBackdrop={false}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -160,7 +161,7 @@ export function AvatarCropper({
               }
               onError={() => {
                 toast.error(
-                  "Этот формат фото не поддерживается — выберите JPEG или PNG",
+                  tr("common.avatar_cropper.etot_format_foto_ne_podderzhivaetsya"),
                 );
                 onClose();
               }}
@@ -178,7 +179,7 @@ export function AvatarCropper({
             />
           </div>
           <label className="flex w-full items-center gap-3 text-sm text-blk-muted">
-            Масштаб
+            {tr("common.avatar_cropper.masshtab")}
             <input
               type="range"
               min={1}
@@ -192,11 +193,11 @@ export function AvatarCropper({
             />
           </label>
           <p className="text-sm text-blk-muted">
-            Перетащите фото, чтобы выбрать, что попадёт в круг
+            {tr("common.avatar_cropper.peretaschite_foto_chtoby_vybrat_chto")}
           </p>
         </div>
         <ModalActions
-          submitLabel="Сохранить"
+          submitLabel={tr("common.avatar_cropper.sohranit")}
           onCancel={onClose}
           pending={saving}
         />
@@ -209,11 +210,11 @@ export function AvatarCropper({
 export function checkAvatarFile(f: File | undefined): File | null {
   if (!f) return null;
   if (!f.type.startsWith("image/")) {
-    toast.error("Выберите фото (JPEG, PNG)");
+    toast.error(tr("common.avatar_cropper.vyberite_foto_jpeg_png"));
     return null;
   }
   if (f.size > AVATAR_MAX_FILE_MB * 1024 * 1024) {
-    toast.error(`Фото больше ${AVATAR_MAX_FILE_MB} МБ`);
+    toast.error(tr("common.avatar_cropper.foto_bolshe_mb", { AVATAR_MAX_FILE_MB }));
     return null;
   }
   return f;

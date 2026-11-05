@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Правила пароля — общие для браузера (формы) и сервера (/api/auth/password).
  * Минимальную длину то же самое задать в Supabase → Authentication →
@@ -11,12 +13,12 @@ export const MAX_PASSWORD = 72;
 /** Текст ошибки или null — пароль подходит. */
 export function passwordError(password: string, email?: string | null) {
   if (password.length < MIN_PASSWORD)
-    return `Пароль — не меньше ${MIN_PASSWORD} символов`;
+    return tr("auth.password.parol_ne_menshe_simvolov", { MIN_PASSWORD });
   if (new TextEncoder().encode(password).length > MAX_PASSWORD)
-    return `Пароль — не длиннее ${MAX_PASSWORD} символов`;
+    return tr("auth.password.parol_ne_dlinnee_simvolov", { MAX_PASSWORD });
   const mail = email?.trim().toLowerCase();
   const value = password.trim().toLowerCase();
   if (mail && (value === mail || value === mail.split("@")[0]))
-    return "Пароль не должен совпадать с email";
+    return tr("auth.password.parol_ne_dolzhen_sovpadat_s");
   return null;
 }

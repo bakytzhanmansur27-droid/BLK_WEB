@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { SECTIONS } from "../lib/i18n/config";
+import { valueKey } from "../lib/i18n/values";
 
 const ROOTS = ["app", "components", "lib", "proxy.ts"];
 const SKIP = /(^|[\\/])(node_modules|messages)([\\/]|$)/;
@@ -106,9 +107,14 @@ for (const key of Object.keys(ru))
   if (
     !used.has(key) &&
     !prefixes.some((p) => p && key.startsWith(p)) &&
-    !key.startsWith("emails.")
+    !key.startsWith("emails.") &&
+    !key.startsWith("common.value.")
   )
     errors.push(`не используется: ${key}`);
+// common.value.* ищет valueLabel() по хэшу текста (lib/i18n/values.ts)
+for (const [key, text] of Object.entries(ru))
+  if (key.startsWith("common.value.") && valueKey(text) !== key)
+    errors.push(`нет в ru: значение «${text}» должно лежать под ${valueKey(text)}`);
 
 for (const lang of ["kk", "en"]) {
   const other = dict(lang);

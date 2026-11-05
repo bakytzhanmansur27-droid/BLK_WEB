@@ -11,6 +11,7 @@ import type { DataApi } from "./api";
 import { CURRENT_STUDENT_ID, CURRENT_TEACHER_ID } from "./session";
 import type { DataStatus, DataStore, StatusSource } from "./store";
 import type { Database } from "./types";
+import { tr } from "@/lib/i18n";
 
 type ReadableStore = Pick<
   DataStore,
@@ -47,7 +48,7 @@ function useDataContext() {
   const ctx = useContext(DataContext);
   if (!ctx)
     throw new Error(
-      "DataProvider не найден — оберните приложение в <DataProvider>",
+      tr("errors.provider.dataprovider_ne_nayden_obernite_prilozhe"),
     );
   return ctx;
 }

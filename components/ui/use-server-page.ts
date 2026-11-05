@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Page } from "@/lib/data/pagination";
+import { tr } from "@/lib/i18n";
 
 type Result<T> = {
   load: (page: number) => Promise<Page<T>>;
@@ -39,7 +40,7 @@ export function useServerPage<T>(
       .catch((e: unknown) => {
         if (!alive) return;
         const error =
-          e instanceof Error ? e.message : "Не удалось загрузить список";
+          e instanceof Error ? e.message : tr("common.use_server_page.ne_udalos_zagruzit_spisok");
         setResult((r) => ({
           load,
           page,

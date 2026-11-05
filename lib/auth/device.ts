@@ -1,10 +1,12 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Устройство для журнала входов: «Chrome · Windows», «Safari · iPhone».
  * Только браузер и система — версии, сборки и IP не храним.
  */
 export function deviceLabel(userAgent: string | null | undefined): string {
   const ua = userAgent ?? "";
-  if (!ua.trim()) return "Неизвестное устройство";
+  if (!ua.trim()) return tr("auth.device.neizvestnoe_ustroystvo");
 
   const os = /iPhone|iPod/.test(ua)
     ? "iPhone"
@@ -27,7 +29,7 @@ export function deviceLabel(userAgent: string | null | undefined): string {
     : /OPR\/|Opera/.test(ua)
       ? "Opera"
       : /YaBrowser/.test(ua)
-        ? "Яндекс Браузер"
+        ? tr("auth.device.yandeks_brauzer")
         : /SamsungBrowser/.test(ua)
           ? "Samsung Internet"
           : /Firefox\/|FxiOS/.test(ua)
@@ -39,5 +41,5 @@ export function deviceLabel(userAgent: string | null | undefined): string {
                 : null;
 
   const label = [browser, os].filter(Boolean).join(" · ");
-  return label || "Неизвестное устройство";
+  return label || tr("auth.device.neizvestnoe_ustroystvo");
 }

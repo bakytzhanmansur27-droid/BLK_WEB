@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Ошибки Supabase на сервере: PostgrestError — не `instanceof Error` и при
  * 401 приходит с пустым message, AuthError — Error с code/status. Достаём
@@ -29,11 +31,11 @@ export function errorInfo(e: unknown): ErrorInfo {
   // Неверный секретный ключ: шлюз Supabase отвечает 401 до базы и Auth
   if (status === 401 || /invalid api key/i.test(message))
     message =
-      "Supabase отклонил секретный ключ (401 Invalid API key). Проверьте SUPABASE_SECRET_KEY в .env.local: Project Settings → API Keys → Secret keys, скопируйте ключ этого проекта целиком и перезапустите npm run dev";
+      tr("errors.errors.supabase_otklonil_sekretnyy_klyuch_401");
   else if (code === "42501" || /permission denied/i.test(message))
-    message = `Нет прав в базе: ${message}`;
+    message = tr("errors.errors.net_prav_v_baze", { message });
   else if (!message)
-    message = `Неизвестная ошибка Supabase${status ? ` (HTTP ${status})` : ""}${code ? `, код ${code}` : ""}`;
+    message = tr("errors.errors.neizvestnaya_oshibka_supabase", { value: status ? ` (HTTP ${status})` : "", value2: code ? tr("errors.errors.kod", { code }) : "" });
 
   return { message, code, status };
 }

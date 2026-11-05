@@ -163,6 +163,8 @@ import type {
   SupportTicket,
   SupportTicketInput,
 } from "./types";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 export type MaterialInput = {
   file: File;
@@ -205,12 +207,10 @@ export type AttendanceEntry = {
 };
 
 /** Почему push недоступен без базы. */
-export const PUSH_DEMO_ERROR =
-  "Push работает только с подключённой базой — в демо-режиме уведомления видны в колокольчике";
+export const PUSH_DEMO_ERROR = () => tr("errors.api.push_rabotaet_tolko_s_podklyuchennoy");
 
 /** Почему обращения недоступны без базы. */
-export const SUPPORT_DEMO_ERROR =
-  "В демо-режиме обращения не отправляются — подключите Supabase или напишите на почту поддержки";
+export const SUPPORT_DEMO_ERROR = () => tr("errors.api.v_demo_rezhime_obrascheniya_ne");
 
 /** Подписка браузера на Web Push (PushSubscription.toJSON()). */
 export type PushSubscriptionInput = {
@@ -600,7 +600,7 @@ export type LessonSaveOptions = {
 /** Пару не сохранили из-за конфликтов — их список для предупреждения. */
 export class LessonConflictError extends DataError {
   constructor(readonly conflicts: LessonConflict[]) {
-    super(`Конфликт расписания: ${conflicts.map((c) => c.text).join("; ")}`);
+    super(tr("errors.api.konflikt_raspisaniya", { join: conflicts.map((c) => c.text).join("; ") }));
   }
 }
 
@@ -617,7 +617,7 @@ export function checkLesson(
     input.slot >= slots().length
   )
     throw new DataError(
-      `Такой пары нет в расписании звонков (пар: ${slots().length})`,
+      tr("errors.api.takoy_pary_net_v_raspisanii", { count: slots().length }),
     );
   if (options.confirmConflicts) return;
   const conflicts = lessonConflictDetails(db, input, ignoreId);
@@ -635,7 +635,7 @@ export function checkLessonDayChange(
     db.attendance.some((r) => r.lessonId === lesson.id)
   )
     throw new DataError(
-      "У пары есть отметки посещаемости — день недели менять нельзя",
+      tr("errors.api.u_pary_est_otmetki_poseschaemosti"),
     );
 }
 
@@ -653,9 +653,9 @@ export function checkInstitution(db: Database, input: InstitutionInput) {
 /** Логотип: формат и размер — как ограничения бакета branding. */
 export function checkLogo(file: File) {
   if (!LOGO_TYPES.includes(file.type))
-    throw new DataError("Логотип — PNG, JPEG или WebP");
+    throw new DataError(tr("errors.api.logotip_png_jpeg_ili_webp"));
   if (file.size > LOGO_MAX_BYTES)
-    throw new DataError("Логотип — не больше 1 МБ");
+    throw new DataError(tr("errors.api.logotip_ne_bolshe_1_mb"));
 }
 
 export function assertUniqueEmail(
@@ -668,7 +668,7 @@ export function assertUniqueEmail(
       (x) => x.id !== exceptId && x.email.toLowerCase() === email.toLowerCase(),
     )
   )
-    throw new DataError("Такой email уже используется");
+    throw new DataError(tr("errors.api.takoy_email_uzhe_ispolzuetsya"));
 }
 
 /** Демо: фото преподавателя (data: URL). */
@@ -689,18 +689,18 @@ export function checkGroup(
   const codeError = groupCodeError(db.groups, group.id, currentId);
   if (codeError) throw new DataError(codeError);
   if (group.curatorId && !db.teachers.some((t) => t.id === group.curatorId))
-    throw new DataError("Куратор не найден среди преподавателей");
+    throw new DataError(tr("errors.api.kurator_ne_nayden_sredi_prepodavateley"));
   if (
     group.specialtyId &&
     !db.specialties.some((s) => s.id === group.specialtyId)
   )
-    throw new DataError("Специальность не найдена — обновите страницу");
+    throw new DataError(tr("errors.api.specialnost_ne_naydena_obnovite_stranicu"));
   const roster = currentId ?? group.id;
   if (
     group.headmanId &&
     !db.students.some((s) => s.id === group.headmanId && s.group === roster)
   )
-    throw new DataError(`Староста должен быть студентом группы ${group.id}`);
+    throw new DataError(tr("errors.api.starosta_dolzhen_byt_studentom_gruppy", { id: group.id }));
 }
 
 /** Группы в снимке — в естественном порядке кодов (списки выбора, фильтры). */
@@ -737,26 +737,26 @@ export function checkGroupDelete(db: Database, id: string) {
   const students = db.students.filter((s) => s.group === id).length;
   if (students)
     throw new DataError(
-      `В группе ${students} студентов — сначала переведите их в другую группу`,
+      tr("errors.api.v_gruppe_studentov_snachala_perevedite", { students }),
     );
   const lessons = db.lessons.filter((l) => l.group === id).length;
   if (lessons)
     throw new DataError(
-      `У группы ${lessons} пар в расписании — сначала удалите их`,
+      tr("errors.api.u_gruppy_par_v_raspisanii", { lessons }),
     );
 }
 
 export function checkRoom(db: Database, room: RoomInput, exceptId?: string) {
   const name = room.name.trim().toLowerCase();
   if (db.rooms.some((r) => r.id !== exceptId && r.name.toLowerCase() === name))
-    throw new DataError(`Аудитория ${room.name} уже есть`);
+    throw new DataError(tr("errors.api.auditoriya_uzhe_est", { name: room.name }));
 }
 
 export function checkRoomDelete(db: Database, id: string) {
   const lessons = db.lessons.filter((l) => l.roomId === id).length;
   if (lessons)
     throw new DataError(
-      `В аудитории ${lessons} пар по расписанию — сначала перенесите их`,
+      tr("errors.api.v_auditorii_par_po_raspisaniyu", { lessons }),
     );
 }
 
@@ -775,14 +775,14 @@ export function checkDepartmentDelete(db: Database, id: string) {
   const teachers = db.teachers.filter((t) => t.department === name).length;
   if (name && teachers)
     throw new DataError(
-      `На кафедре «${name}» ${peopleLabel("teachers", teachers)} — сначала переведите их на другую кафедру`,
+      tr("errors.api.na_kafedre_snachala_perevedite_ih", { name, peopleLabel: peopleLabel("teachers", teachers) }),
     );
   const specialties = db.specialties.filter(
     (s) => s.departmentId === id,
   ).length;
   if (specialties)
     throw new DataError(
-      `К кафедре «${name}» привязаны специальности (${specialties}) — сначала смените у них кафедру`,
+      tr("errors.api.k_kafedre_privyazany_specialnosti_snacha", { name, specialties }),
     );
 }
 
@@ -800,7 +800,7 @@ export function checkSpecialtyDelete(db: Database, id: string) {
   const groups = db.groups.filter((g) => g.specialtyId === id).length;
   if (groups)
     throw new DataError(
-      `К специальности привязано ${peopleLabel("groups", groups)} — сначала смените у них специальность`,
+      tr("errors.api.k_specialnosti_privyazano_snachala_smeni", { peopleLabel: peopleLabel("groups", groups) }),
     );
 }
 
@@ -824,7 +824,7 @@ export function checkSpecialty(
 /** Кафедра преподавателя — из справочника или пусто (без кафедры). */
 export function checkTeacherDepartment(db: Database, department?: string) {
   if (department && !db.departments.some((d) => d.name === department))
-    throw new DataError(`Кафедры «${department}» нет в справочнике`);
+    throw new DataError(tr("errors.api.kafedry_net_v_spravochnike", { department }));
 }
 
 /** id новой аудитории — её номер (как у существующих), без повторов. */
@@ -851,46 +851,46 @@ export function checkAssignment(
   now = Date.now(),
 ) {
   const title = input.title.trim();
-  if (!title) throw new DataError("Введите название задания");
+  if (!title) throw new DataError(tr("errors.api.vvedite_nazvanie_zadaniya"));
   if (title.length > ASSIGNMENT_TITLE_MAX)
     throw new DataError(
-      `Название — не длиннее ${ASSIGNMENT_TITLE_MAX} символов`,
+      tr("errors.api.nazvanie_ne_dlinnee_simvolov", { ASSIGNMENT_TITLE_MAX }),
     );
   if (input.description.length > ASSIGNMENT_DESCRIPTION_MAX)
     throw new DataError(
-      `Описание — не длиннее ${ASSIGNMENT_DESCRIPTION_MAX} символов`,
+      tr("errors.api.opisanie_ne_dlinnee_simvolov", { ASSIGNMENT_DESCRIPTION_MAX }),
     );
   const teaches = teacherSubjectsByGroup(db, teacherId).find(
     (g) => g.group === input.group,
   );
-  if (!teaches) throw new DataError("Вы не ведёте занятия у этой группы");
+  if (!teaches) throw new DataError(tr("errors.api.vy_ne_vedete_zanyatiya_u"));
   if (!teaches.subjectIds.includes(input.subjectId))
-    throw new DataError("Вы не ведёте эту дисциплину у выбранной группы");
+    throw new DataError(tr("errors.api.vy_ne_vedete_etu_disciplinu"));
   const deadline = Date.parse(input.deadline);
-  if (Number.isNaN(deadline)) throw new DataError("Укажите дедлайн");
+  if (Number.isNaN(deadline)) throw new DataError(tr("errors.api.ukazhite_dedlayn"));
   if (!existing && deadline <= now)
-    throw new DataError("Дедлайн должен быть в будущем");
+    throw new DataError(tr("errors.api.dedlayn_dolzhen_byt_v_buduschem"));
   if (
     !Number.isInteger(input.maxScore) ||
     input.maxScore < 1 ||
     input.maxScore > 100
   )
-    throw new DataError("Максимальный балл — целое число от 1 до 100");
+    throw new DataError(tr("errors.api.maksimalnyy_ball_celoe_chislo_ot"));
   if (existing) {
     if (existing.teacherId !== teacherId)
-      throw new DataError("Можно менять только свои задания");
+      throw new DataError(tr("errors.api.mozhno_menyat_tolko_svoi_zadaniya"));
     const subs = db.submissions.filter((s) => s.assignmentId === existing.id);
     if (
       subs.length &&
       (existing.group !== input.group || existing.subjectId !== input.subjectId)
     )
       throw new DataError(
-        "По заданию уже есть сданные работы — группу и дисциплину не изменить",
+        tr("errors.api.po_zadaniyu_uzhe_est_sdannye"),
       );
     const top = Math.max(-1, ...subs.map((s) => s.grade ?? -1));
     if (top > input.maxScore)
       throw new DataError(
-        `Уже выставлена оценка ${top} — максимальный балл не может быть меньше`,
+        tr("errors.api.uzhe_vystavlena_ocenka_maksimalnyy_ball", { top }),
       );
   }
 }
@@ -910,14 +910,14 @@ export function checkModule(
   if (error) throw new DataError(error);
   if (existing) {
     if (existing.teacherId !== teacherId)
-      throw new DataError("Модуль не найден");
+      throw new DataError(tr("errors.api.modul_ne_nayden"));
     return;
   }
   const teaches = teacherSubjectsByGroup(db, teacherId).some(
     (t) => t.group === input.group && t.subjectIds.includes(input.subjectId),
   );
   if (!teaches)
-    throw new DataError("Вы не ведёте эту дисциплину у выбранной группы");
+    throw new DataError(tr("errors.api.vy_ne_vedete_etu_disciplinu"));
 }
 
 /** Видео: название и ссылка YouTube; id ролика или ошибка. */
@@ -927,7 +927,7 @@ export function checkModuleVideo(input: ModuleVideoInput): string {
   const id = youtubeId(input.url);
   if (!id)
     throw new DataError(
-      "Нужна ссылка на видео YouTube — например, https://youtu.be/…",
+      tr("errors.api.nuzhna_ssylka_na_video_youtube"),
     );
   return id;
 }
@@ -950,7 +950,7 @@ export function placeInModule(
     teacherId,
     group,
     subjectId,
-    title: DEFAULT_MODULE_TITLE,
+    title: DEFAULT_MODULE_TITLE(),
     description: "",
     checkpoint: null,
     position: nextModulePosition(db, teacherId, group, subjectId),
@@ -980,7 +980,7 @@ export function assignmentModule(
     : undefined;
   if (input.moduleId) {
     if (target?.teacherId !== teacherId)
-      throw new DataError("Задание можно добавить только в свой модуль");
+      throw new DataError(tr("errors.api.zadanie_mozhno_dobavit_tolko_v"));
     return {
       moduleId: target.id,
       group: target.group,
@@ -1027,19 +1027,19 @@ export function checkSolution(
   const assignment = db.assignments.find((a) => a.id === assignmentId);
   const owner = db.modules.find((m) => m.id === assignment?.moduleId);
   if (!assignment || assignment.group !== group || owner?.hidden)
-    throw new DataError("Задание недоступно");
+    throw new DataError(tr("errors.api.zadanie_nedostupno"));
   const existing = db.submissions.find(
     (s) => s.assignmentId === assignmentId && s.studentId === studentId,
   );
   if (existing?.status === "Проверено")
-    throw new DataError("Работа уже оценена — пересдача закрыта");
+    throw new DataError(tr("errors.api.rabota_uzhe_ocenena_peresdacha_zakryta"));
   if ([...input.answer].length > SUBMISSION_ANSWER_MAX)
-    throw new DataError(`Ответ — не длиннее ${SUBMISSION_ANSWER_MAX} символов`);
+    throw new DataError(tr("errors.api.otvet_ne_dlinnee_simvolov", { SUBMISSION_ANSWER_MAX }));
   const hasFile =
     input.file instanceof File ||
     (input.file === "keep" && !!existing?.storagePath);
   if (!hasFile && !input.answer.trim())
-    throw new DataError("Прикрепите файл или напишите ответ");
+    throw new DataError(tr("errors.api.prikrepite_fayl_ili_napishite_otvet"));
   return existing;
 }
 
@@ -1054,11 +1054,11 @@ export function checkReview(
   const max =
     db.assignments.find((a) => a.id === sub?.assignmentId)?.maxScore ?? 100;
   if (!Number.isInteger(review.grade) || review.grade < 0 || review.grade > max)
-    throw new DataError(`Оценка — целое число от 0 до ${max}`);
+    throw new DataError(tr("errors.api.ocenka_celoe_chislo_ot_0", { max }));
 }
 
 /** = текст триггера grades_term (миграция 20261106120000_grade_terms). */
-export const GRADE_TERM_CLOSED = `Ведомость этого семестра закрыта: оценки прошлого семестра можно менять ${GRADE_GRACE_DAYS} дней после начала нового, дальше — через администратора`;
+export const GRADE_TERM_CLOSED = () => tr("errors.api.vedomost_etogo_semestra_zakryta_ocenki", { GRADE_GRACE_DAYS });
 
 /**
  * Ведомость: целые 0–100 или пусто; студенты — этой дисциплины; семестр
@@ -1068,14 +1068,14 @@ export const GRADE_TERM_CLOSED = `Ведомость этого семестра
 export function checkGrades(db: Database, subjectId: string, entries: Grade[]) {
   for (const g of entries) {
     if (g.subjectId !== subjectId)
-      throw new DataError("Оценки разных дисциплин сохраняются отдельно");
+      throw new DataError(tr("errors.api.ocenki_raznyh_disciplin_sohranyayutsya_o"));
     if (!Number.isInteger(g.year) || (g.semester !== 1 && g.semester !== 2))
-      throw new DataError("Не указан семестр ведомости");
+      throw new DataError(tr("errors.api.ne_ukazan_semestr_vedomosti"));
     for (const v of [g.rk1, g.rk2, g.exam])
       if (v !== null && !(Number.isInteger(v) && v >= 0 && v <= 100))
-        throw new DataError("Оценка — целое число от 0 до 100");
+        throw new DataError(tr("errors.api.ocenka_celoe_chislo_ot_0_2"));
     const student = db.students.find((s) => s.id === g.studentId);
-    if (!student) throw new DataError("Студент не найден");
+    if (!student) throw new DataError(tr("errors.api.student_ne_nayden"));
   }
 }
 
@@ -1094,7 +1094,7 @@ export function checkCurriculum(
     )
   )
     throw new DataError(
-      `Дисциплина уже есть в плане ${item.group} на ${item.semester} семестр`,
+      tr("errors.api.disciplina_uzhe_est_v_plane", { group: item.group, semester: item.semester }),
     );
 }
 
@@ -1106,11 +1106,11 @@ export function checkCurriculumBatch(db: Database, inputs: CurriculumInput[]) {
     const key = `${item.group}|${item.subjectId}|${item.semester}`;
     if (seen.has(key))
       throw new DataError(
-        `Дисциплина повторяется в плане ${item.group} на ${item.semester} семестр`,
+        tr("errors.api.disciplina_povtoryaetsya_v_plane_na", { group: item.group, semester: item.semester }),
       );
     seen.add(key);
     if (!db.groups.some((g) => g.id === item.group))
-      throw new DataError(`Группа ${item.group} не найдена`);
+      throw new DataError(tr("errors.api.gruppa_ne_naydena", { group: item.group }));
   }
 }
 
@@ -1121,7 +1121,7 @@ export function checkTeacherArchive(db: Database, ids: string[]) {
     if (lessons) {
       const name = db.teachers.find((t) => t.id === id)?.name ?? id;
       throw new DataError(
-        `У преподавателя ${name} ${lessons} пар в расписании — сначала переназначьте их`,
+        tr("errors.api.u_prepodavatelya_par_v_raspisanii", { name, lessons }),
       );
     }
   }
@@ -1331,7 +1331,7 @@ export function createDataApi(store: DataStore): DataApi {
       autoAbsent = absent.length;
       return logActivity(
         { ...d, attendance: [...d.attendance, ...absent] },
-        `Отметка по QR завершена${auto ? " автоматически" : ""}: ${lesson.group}`,
+        tr("errors.api.otmetka_po_qr_zavershena", { value: valueLabel(auto ? tr("errors.api.avtomaticheski") : ""), group: lesson.group }),
       );
     });
     return {
@@ -1422,11 +1422,11 @@ export function createDataApi(store: DataStore): DataApi {
   function ownOpenQrSession(id: string) {
     closeExpiredQrSessions();
     const session = readQrSessions().find((s) => s.id === id);
-    if (!session) throw new DataError("Сессия отметки не найдена");
+    if (!session) throw new DataError(tr("errors.api.sessiya_otmetki_ne_naydena"));
     if (session.autoClosed)
-      throw new DataError("Пара закончилась — отметка завершена автоматически");
+      throw new DataError(tr("errors.api.para_zakonchilas_otmetka_zavershena_avto"));
     if (session.closedAt)
-      throw new DataError("Отметка на эту пару уже завершена");
+      throw new DataError(tr("errors.api.otmetka_na_etu_paru_uzhe"));
     return session;
   }
 
@@ -1496,7 +1496,7 @@ export function createDataApi(store: DataStore): DataApi {
       const group = patch.group
         ? db().groups.find((g) => g.id === patch.group)
         : undefined;
-      if (patch.group && !group) throw new DataError("Группа не найдена");
+      if (patch.group && !group) throw new DataError(tr("errors.api.gruppa_ne_naydena_2"));
       update((d) => {
         const next: Database = {
           ...d,
@@ -1519,8 +1519,8 @@ export function createDataApi(store: DataStore): DataApi {
         return logActivity(
           next,
           patch.group
-            ? `Переведено в ${patch.group}: ${who}`
-            : `Статус «${patch.status}»: ${who}`,
+            ? tr("errors.api.perevedeno_v", { group: patch.group, who })
+            : tr("errors.api.status", { status: valueLabel(patch.status), who }),
         );
       });
     },
@@ -1536,7 +1536,7 @@ export function createDataApi(store: DataStore): DataApi {
               set.has(s.id) ? { ...s, archivedAt: at } : s,
             ),
           },
-          `В архив: ${peopleLabel("students", ids.length)}`,
+          tr("errors.api.v_arhiv", { peopleLabel: peopleLabel("students", ids.length) }),
         ),
       );
       return archived;
@@ -1551,7 +1551,7 @@ export function createDataApi(store: DataStore): DataApi {
               set.has(s.id) ? { ...s, archivedAt: null } : s,
             ),
           },
-          `Из архива: ${peopleLabel("students", ids.length)}`,
+          tr("errors.api.iz_arhiva", { peopleLabel: peopleLabel("students", ids.length) }),
         ),
       );
     },
@@ -1577,11 +1577,11 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteTeacher(id) {
       const teacher = db().teachers.find((t) => t.id === id);
-      if (!teacher) throw new DataError("Преподаватель не найден");
+      if (!teacher) throw new DataError(tr("errors.api.prepodavatel_ne_nayden"));
       const lessons = db().lessons.filter((l) => l.teacherId === id).length;
       if (lessons > 0)
         throw new DataError(
-          `У преподавателя ${lessons} занятий в расписании — сначала переназначьте их`,
+          tr("errors.api.u_prepodavatelya_zanyatiy_v_raspisanii", { lessons }),
         );
       update((d) => ({
         ...d,
@@ -1606,7 +1606,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateGroup(id, patch) {
       const current = db().groups.find((g) => g.id === id);
-      if (!current) throw new DataError("Группа не найдена");
+      if (!current) throw new DataError(tr("errors.api.gruppa_ne_naydena_2"));
       const next = {
         ...current,
         ...patch,
@@ -1627,7 +1627,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteGroup(id) {
       const group = db().groups.find((g) => g.id === id);
-      if (!group) throw new DataError("Группа не найдена");
+      if (!group) throw new DataError(tr("errors.api.gruppa_ne_naydena_2"));
       checkGroupDelete(db(), id);
       // Учебный план удаляется вместе с группой (как каскад в базе)
       trash.set(
@@ -1669,7 +1669,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateDepartment(id, name) {
       const current = db().departments.find((d) => d.id === id);
-      if (!current) throw new DataError("Кафедра не найдена");
+      if (!current) throw new DataError(tr("errors.api.kafedra_ne_naydena"));
       const next = normalizeDepartmentName(name);
       checkDepartment(db(), next, id);
       // Преподаватели — как каскад ссылки по названию в базе
@@ -1685,7 +1685,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteDepartment(id) {
       const department = db().departments.find((d) => d.id === id);
-      if (!department) throw new DataError("Кафедра не найдена");
+      if (!department) throw new DataError(tr("errors.api.kafedra_ne_naydena"));
       checkDepartmentDelete(db(), id);
       update((d) => ({
         ...d,
@@ -1720,7 +1720,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateSpecialty(id, input) {
       if (!db().specialties.some((s) => s.id === id))
-        throw new DataError("Специальность не найдена");
+        throw new DataError(tr("errors.api.specialnost_ne_naydena"));
       const next = normalizeSpecialty(input);
       checkSpecialty(db(), next, id);
       update((d) => ({
@@ -1732,7 +1732,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteSpecialty(id) {
       const specialty = db().specialties.find((s) => s.id === id);
-      if (!specialty) throw new DataError("Специальность не найдена");
+      if (!specialty) throw new DataError(tr("errors.api.specialnost_ne_naydena"));
       checkSpecialtyDelete(db(), id);
       update((d) => ({
         ...d,
@@ -1768,11 +1768,9 @@ export function createDataApi(store: DataStore): DataApi {
               ...added.map((a) => a.specialty),
             ].sort(compareSpecialties),
           },
-          `Импорт специальностей: добавлено ${added.length}${
-            checked.length > added.length
-              ? `, пропущено ${checked.length - added.length}`
-              : ""
-          }`,
+          tr("errors.api.import_specialnostey_dobavleno", { count: added.length, value: checked.length > added.length
+              ? tr("errors.api.propuscheno", { value: checked.length - added.length })
+              : "" }),
         ),
       );
       return {
@@ -1795,7 +1793,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateRoom(id, patch) {
       const current = db().rooms.find((r) => r.id === id);
-      if (!current) throw new DataError("Аудитория не найдена");
+      if (!current) throw new DataError(tr("errors.api.auditoriya_ne_naydena"));
       checkRoom(db(), { ...current, ...patch }, id);
       update((d) => ({
         ...d,
@@ -1804,7 +1802,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteRoom(id) {
       const room = db().rooms.find((r) => r.id === id);
-      if (!room) throw new DataError("Аудитория не найдена");
+      if (!room) throw new DataError(tr("errors.api.auditoriya_ne_naydena"));
       checkRoomDelete(db(), id);
       update((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== id) }));
       return room;
@@ -1825,7 +1823,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateCurriculumItem(id, patch) {
       const current = db().curriculum.find((c) => c.id === id);
-      if (!current) throw new DataError("Запись учебного плана не найдена");
+      if (!current) throw new DataError(tr("errors.api.zapis_uchebnogo_plana_ne_naydena"));
       checkCurriculum(db(), { ...current, ...patch }, id);
       update((d) => ({
         ...d,
@@ -1836,7 +1834,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteCurriculumItem(id) {
       const item = db().curriculum.find((c) => c.id === id);
-      if (!item) throw new DataError("Запись учебного плана не найдена");
+      if (!item) throw new DataError(tr("errors.api.zapis_uchebnogo_plana_ne_naydena"));
       update((d) => ({
         ...d,
         curriculum: d.curriculum.filter((c) => c.id !== id),
@@ -1893,11 +1891,9 @@ export function createDataApi(store: DataStore): DataApi {
               ...added,
             ],
           },
-          `Импорт учебного плана: добавлено ${report.inserted}, обновлено ${report.updated}${
-            report.subjects.length
-              ? `, новых дисциплин ${report.subjects.length}`
-              : ""
-          }${report.skipped.length ? `, пропущено ${report.skipped.length}` : ""}`,
+          tr("errors.api.import_uchebnogo_plana_dobavleno_obnovle", { inserted: report.inserted, updated: report.updated, value: report.subjects.length
+              ? tr("errors.api.novyh_disciplin", { count: report.subjects.length })
+              : "", value2: report.skipped.length ? tr("errors.api.propuscheno_2", { count: report.skipped.length }) : "" }),
         ),
       );
       return report;
@@ -1915,8 +1911,8 @@ export function createDataApi(store: DataStore): DataApi {
             ),
           },
           patch.department !== undefined
-            ? `${patch.department ? `Кафедра «${patch.department}»` : "Без кафедры"}: ${peopleLabel("teachers", ids.length)}`
-            : `Статус «${patch.status}»: ${peopleLabel("teachers", ids.length)}`,
+            ? `${patch.department ? tr("errors.api.kafedra", { department: patch.department }) : tr("errors.api.bez_kafedry")}: ${peopleLabel("teachers", ids.length)}`
+            : tr("errors.api.status_2", { status: valueLabel(patch.status), peopleLabel: peopleLabel("teachers", ids.length) }),
         ),
       );
     },
@@ -1933,7 +1929,7 @@ export function createDataApi(store: DataStore): DataApi {
               set.has(t.id) ? { ...t, archivedAt: at } : t,
             ),
           },
-          `В архив: ${peopleLabel("teachers", ids.length)}`,
+          tr("errors.api.v_arhiv", { peopleLabel: peopleLabel("teachers", ids.length) }),
         ),
       );
       return archived;
@@ -1948,7 +1944,7 @@ export function createDataApi(store: DataStore): DataApi {
               set.has(t.id) ? { ...t, archivedAt: null } : t,
             ),
           },
-          `Из архива: ${peopleLabel("teachers", ids.length)}`,
+          tr("errors.api.iz_arhiva", { peopleLabel: peopleLabel("teachers", ids.length) }),
         ),
       );
     },
@@ -2073,7 +2069,7 @@ export function createDataApi(store: DataStore): DataApi {
         payload.delete.some((id) => !current.lessons.some((l) => l.id === id))
       )
         throw new DataError(
-          "Расписание изменилось — обновите страницу и повторите",
+          tr("errors.api.raspisanie_izmenilos_obnovite_stranicu_i"),
         );
       const changes = new Map(payload.update.map((u) => [u.id, u]));
       const added: Lesson[] = payload.insert.map(({ ack, ...input }) => {
@@ -2191,12 +2187,12 @@ export function createDataApi(store: DataStore): DataApi {
         logActivity(
           d,
           list === "analytics"
-            ? `Выгрузка аналитики в Excel: в группе риска ${peopleLabel("students", ids.length)}`
+            ? tr("errors.api.vygruzka_analitiki_v_excel_v", { peopleLabel: peopleLabel("students", ids.length) })
             : list === "certificates"
-              ? `Выгрузка справок в Excel: ${ids.length}`
+              ? tr("errors.api.vygruzka_spravok_v_excel", { count: ids.length })
               : list === "payments"
-                ? `Выгрузка должников в Excel: ${peopleLabel("students", ids.length)}`
-                : `Выгрузка в Excel: ${peopleLabel(list, ids.length)}`,
+                ? tr("errors.api.vygruzka_dolzhnikov_v_excel", { peopleLabel: peopleLabel("students", ids.length) })
+                : tr("errors.api.vygruzka_v_excel", { peopleLabel: peopleLabel(list, ids.length) }),
         ),
       );
     },
@@ -2212,7 +2208,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateLesson(id, input, options) {
       const lesson = db().lessons.find((l) => l.id === id);
-      if (!lesson) throw new DataError("Занятие не найдено");
+      if (!lesson) throw new DataError(tr("errors.api.zanyatie_ne_naydeno"));
       checkLessonDayChange(db(), lesson, input);
       checkLesson(db(), input, options, id);
       update((d) => ({
@@ -2222,7 +2218,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteLesson(id) {
       const lesson = db().lessons.find((l) => l.id === id);
-      if (!lesson) throw new DataError("Занятие не найдено");
+      if (!lesson) throw new DataError(tr("errors.api.zanyatie_ne_naydeno"));
       update((d) => ({ ...d, lessons: d.lessons.filter((l) => l.id !== id) }));
       return lesson;
     },
@@ -2259,7 +2255,7 @@ export function createDataApi(store: DataStore): DataApi {
         );
       } catch {
         throw new DataError(
-          "Не удалось сохранить — хранилище браузера недоступно",
+          tr("errors.api.ne_udalos_sohranit_hranilische_brauzera"),
         );
       }
       return next;
@@ -2271,7 +2267,7 @@ export function createDataApi(store: DataStore): DataApi {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () =>
-          reject(new DataError("Не удалось прочитать фото"));
+          reject(new DataError(tr("errors.api.ne_udalos_prochitat_foto")));
         reader.readAsDataURL(image);
       });
       update((d) => ({
@@ -2301,14 +2297,14 @@ export function createDataApi(store: DataStore): DataApi {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () =>
-          reject(new DataError("Не удалось прочитать фото"));
+          reject(new DataError(tr("errors.api.ne_udalos_prochitat_foto")));
         reader.readAsDataURL(image);
       });
       try {
         localStorage.setItem(TEACHER_AVATAR_KEY, dataUrl);
       } catch {
         throw new DataError(
-          "Не удалось сохранить — хранилище браузера недоступно",
+          tr("errors.api.ne_udalos_sohranit_hranilische_brauzera"),
         );
       }
       return dataUrl;
@@ -2338,7 +2334,7 @@ export function createDataApi(store: DataStore): DataApi {
             ...d,
             institution: { ...d.institution, ...input, updatedAt: now() },
           },
-          "Настройки учреждения изменены",
+          tr("errors.api.nastroyki_uchrezhdeniya_izmeneny"),
         ),
       );
     },
@@ -2351,7 +2347,7 @@ export function createDataApi(store: DataStore): DataApi {
             const reader = new FileReader();
             reader.onload = () => resolve(String(reader.result));
             reader.onerror = () =>
-              reject(new DataError("Не удалось прочитать файл"));
+              reject(new DataError(tr("errors.api.ne_udalos_prochitat_fayl")));
             reader.readAsDataURL(file);
           })
         : null;
@@ -2362,15 +2358,15 @@ export function createDataApi(store: DataStore): DataApi {
             institution: { ...d.institution, logoPath, updatedAt: now() },
           },
           logoPath
-            ? "Логотип учреждения обновлён"
-            : "Логотип учреждения удалён",
+            ? tr("errors.api.logotip_uchrezhdeniya_obnovlen")
+            : tr("errors.api.logotip_uchrezhdeniya_udalen"),
         ),
       );
     },
 
     async changePassword() {
       throw new DataError(
-        "В демо-режиме пароля нет — он меняется при входе через Supabase",
+        tr("errors.api.v_demo_rezhime_parolya_net"),
       );
     },
 
@@ -2386,11 +2382,11 @@ export function createDataApi(store: DataStore): DataApi {
             c.teacherId === CURRENT_TEACHER_ID && c.subjectId === subjectId,
         );
       if (!teaches)
-        throw new DataError("Оценки ставит преподаватель этой дисциплины");
+        throw new DataError(tr("errors.api.ocenki_stavit_prepodavatel_etoy_discipli"));
       // Демо-пользователь — преподаватель: как триггер grades_term
       const open = editableTerms(new Date(now()));
       if (entries.some((g) => !open.some((t) => sameTerm(t, g))))
-        throw new DataError(GRADE_TERM_CLOSED);
+        throw new DataError(GRADE_TERM_CLOSED());
       const key = (g: Grade) => `${g.studentId}:${g.subjectId}:${termKey(g)}`;
       const changed = new Set(entries.map(key));
       update((d) => ({
@@ -2433,15 +2429,15 @@ export function createDataApi(store: DataStore): DataApi {
     async openAttendanceSession(lessonId) {
       closeExpiredQrSessions();
       const lesson = db().lessons.find((l) => l.id === lessonId);
-      if (!lesson) throw new DataError("Пара не найдена");
+      if (!lesson) throw new DataError(tr("errors.api.para_ne_naydena"));
       if (lesson.teacherId !== CURRENT_TEACHER_ID)
         throw new DataError(
-          "Отмечать посещаемость может только преподаватель этой пары",
+          tr("errors.api.otmechat_poseschaemost_mozhet_tolko_prep"),
         );
       const today = new Date();
       if (lesson.day !== weekdayIndex(today))
         throw new DataError(
-          "Эта пара не сегодня — отметка по QR доступна только в день занятия",
+          tr("errors.api.eta_para_ne_segodnya_otmetka"),
         );
       const window = qrWindow(lesson.slot, today);
       if (window !== "open") throw new DataError(QR_OPEN_ERRORS[window]);
@@ -2464,7 +2460,7 @@ export function createDataApi(store: DataStore): DataApi {
         secret: crypto.randomUUID().replace(/-/g, ""),
       };
       writeQrSessions([...sessions, session]);
-      update((d) => logActivity(d, `Открыта отметка по QR: ${lesson.group}`));
+      update((d) => logActivity(d, tr("errors.api.otkryta_otmetka_po_qr", { group: lesson.group })));
       return session;
     },
 
@@ -2486,7 +2482,7 @@ export function createDataApi(store: DataStore): DataApi {
     async closeAttendanceSession(sessionId) {
       closeExpiredQrSessions();
       const session = readQrSessions().find((s) => s.id === sessionId);
-      if (!session) throw new DataError("Сессия отметки не найдена");
+      if (!session) throw new DataError(tr("errors.api.sessiya_otmetki_ne_naydena"));
       if (session.closedAt) {
         // Пара закончилась и сессию закрыло само — не ошибка, отдаём итог
         if (session.autoClosed)
@@ -2495,7 +2491,7 @@ export function createDataApi(store: DataStore): DataApi {
             autoAbsent: 0,
             autoClosed: true,
           };
-        throw new DataError("Отметка на эту пару уже завершена");
+        throw new DataError(tr("errors.api.otmetka_na_etu_paru_uzhe"));
       }
       return finishQrSession(session, false);
     },
@@ -2613,13 +2609,13 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async savePushSubscription() {
-      throw new DataError(PUSH_DEMO_ERROR);
+      throw new DataError(PUSH_DEMO_ERROR());
     },
 
     async deletePushSubscription() {},
 
     async createSupportTicket() {
-      throw new DataError(SUPPORT_DEMO_ERROR);
+      throw new DataError(SUPPORT_DEMO_ERROR());
     },
 
     async getMySupportTickets() {
@@ -2641,13 +2637,13 @@ export function createDataApi(store: DataStore): DataApi {
       const assignment = db().assignments.find((a) => a.id === assignmentId);
       if (assignmentId && assignment?.teacherId !== CURRENT_TEACHER_ID)
         throw new DataError(
-          "Материал можно прикрепить только к своему заданию",
+          tr("errors.api.material_mozhno_prikrepit_tolko_k"),
         );
       const target = moduleId
         ? db().modules.find((m) => m.id === moduleId)
         : undefined;
       if (moduleId && target?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Файл можно добавить только в свой модуль");
+        throw new DataError(tr("errors.api.fayl_mozhno_dobavit_tolko_v"));
       await simulateUpload(onProgress);
       const id = crypto.randomUUID();
       const storagePath = materialPath(null, CURRENT_TEACHER_ID, id, file.name);
@@ -2686,7 +2682,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async deleteMaterial(id) {
       const material = db().materials.find((m) => m.id === id);
-      if (!material) throw new DataError("Материал не найден");
+      if (!material) throw new DataError(tr("errors.api.material_ne_nayden"));
       update((d) => ({
         ...d,
         materials: d.materials.filter((m) => m.id !== id),
@@ -2708,11 +2704,11 @@ export function createDataApi(store: DataStore): DataApi {
     async attachMaterial(materialId, assignmentId) {
       const material = db().materials.find((m) => m.id === materialId);
       if (!material || material.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Материал не найден");
+        throw new DataError(tr("errors.api.material_ne_nayden"));
       const assignment = db().assignments.find((a) => a.id === assignmentId);
       if (assignment?.teacherId !== CURRENT_TEACHER_ID)
         throw new DataError(
-          "Материал можно прикрепить только к своему заданию",
+          tr("errors.api.material_mozhno_prikrepit_tolko_k"),
         );
       // Как триггер materials_sync_assignment: группа и дисциплина — из задания
       const copy: Material = {
@@ -2729,7 +2725,7 @@ export function createDataApi(store: DataStore): DataApi {
     async detachMaterial(materialId) {
       const material = db().materials.find((m) => m.id === materialId);
       if (!material || material.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Материал не найден");
+        throw new DataError(tr("errors.api.material_ne_nayden"));
       const shared = sharesFile(db(), material);
       update((d) => ({
         ...d,
@@ -2764,7 +2760,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateModule(id, input) {
       const existing = db().modules.find((m) => m.id === id);
-      if (!existing) throw new DataError("Модуль не найден");
+      if (!existing) throw new DataError(tr("errors.api.modul_ne_nayden"));
       checkModule(db(), CURRENT_TEACHER_ID, input, existing);
       update((d) => ({
         ...d,
@@ -2783,7 +2779,7 @@ export function createDataApi(store: DataStore): DataApi {
     async setModuleHidden(id, hidden) {
       const existing = db().modules.find((m) => m.id === id);
       if (existing?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Модуль не найден");
+        throw new DataError(tr("errors.api.modul_ne_nayden"));
       update((d) => ({
         ...d,
         modules: d.modules.map((m) => (m.id === id ? { ...m, hidden } : m)),
@@ -2792,7 +2788,7 @@ export function createDataApi(store: DataStore): DataApi {
     async moveModule(id, delta) {
       const existing = db().modules.find((m) => m.id === id);
       if (existing?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Модуль не найден");
+        throw new DataError(tr("errors.api.modul_ne_nayden"));
       // Как move_module(): порядок 1…n, соседи меняются местами
       const list = teacherModules(
         db(),
@@ -2819,8 +2815,8 @@ export function createDataApi(store: DataStore): DataApi {
       const d0 = db();
       const source = d0.modules.find((m) => m.id === id);
       if (source?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Модуль не найден");
-      if (group === source.group) throw new DataError("Выберите другую группу");
+        throw new DataError(tr("errors.api.modul_ne_nayden"));
+      if (group === source.group) throw new DataError(tr("errors.api.vyberite_druguyu_gruppu"));
       checkModule(d0, CURRENT_TEACHER_ID, { ...source, group });
       // Как copy_module(): копия скрыта, прошедший срок — через неделю 23:59
       const week = almatyIso(
@@ -2881,7 +2877,7 @@ export function createDataApi(store: DataStore): DataApi {
     async deleteModule(id) {
       const existing = db().modules.find((m) => m.id === id);
       if (existing?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Модуль не найден");
+        throw new DataError(tr("errors.api.modul_ne_nayden"));
       // Как каскад в базе: файлы, видео, задания и их сдачи
       const tasks = new Set(
         db()
@@ -2900,7 +2896,7 @@ export function createDataApi(store: DataStore): DataApi {
     async addModuleVideo(moduleId, input) {
       const target = db().modules.find((m) => m.id === moduleId);
       if (target?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Видео можно добавить только в свой модуль");
+        throw new DataError(tr("errors.api.video_mozhno_dobavit_tolko_v"));
       const video: ModuleVideo = {
         id: crypto.randomUUID(),
         moduleId,
@@ -2915,7 +2911,7 @@ export function createDataApi(store: DataStore): DataApi {
     async deleteModuleVideo(id) {
       const video = db().moduleVideos.find((v) => v.id === id);
       if (video?.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Видео не найдено");
+        throw new DataError(tr("errors.api.video_ne_naydeno"));
       update((d) => ({
         ...d,
         moduleVideos: d.moduleVideos.filter((v) => v.id !== id),
@@ -2944,7 +2940,7 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async updateAssignment(id, input) {
       const existing = db().assignments.find((a) => a.id === id);
-      if (!existing) throw new DataError("Задание не найдено");
+      if (!existing) throw new DataError(tr("errors.api.zadanie_ne_naydeno"));
       checkAssignment(db(), CURRENT_TEACHER_ID, input, existing);
       const placed = assignmentModule(
         db(),
@@ -2985,7 +2981,7 @@ export function createDataApi(store: DataStore): DataApi {
     async deleteAssignment(id) {
       const existing = db().assignments.find((a) => a.id === id);
       if (!existing || existing.teacherId !== CURRENT_TEACHER_ID)
-        throw new DataError("Задание не найдено");
+        throw new DataError(tr("errors.api.zadanie_ne_naydeno"));
       update((d) => ({
         ...d,
         assignments: d.assignments.filter((a) => a.id !== id),
@@ -3068,7 +3064,7 @@ export function createDataApi(store: DataStore): DataApi {
       const url = localFiles.get(storagePath);
       if (!url)
         throw new DataError(
-          "В демо-режиме открываются только файлы, загруженные в этой вкладке",
+          tr("errors.api.v_demo_rezhime_otkryvayutsya_tolko"),
         );
       return url;
     },
@@ -3078,21 +3074,21 @@ export function createDataApi(store: DataStore): DataApi {
     },
     async saveTestDraft(id, input) {
       if (input.questions.length === 0)
-        throw new DataError("В тесте должен быть хотя бы один вопрос");
+        throw new DataError(tr("errors.api.v_teste_dolzhen_byt_hotya"));
       if (id === null) return writeTest(crypto.randomUUID(), input, "Черновик");
       const existing = db().tests.find(
         (t) => t.id === id && t.teacherId === CURRENT_TEACHER_ID,
       );
-      if (!existing) throw new DataError("Черновик не найден");
+      if (!existing) throw new DataError(tr("errors.api.chernovik_ne_nayden"));
       if (existing.status !== "Черновик")
-        throw new DataError("Тест уже опубликован — изменить его нельзя");
+        throw new DataError(tr("errors.api.test_uzhe_opublikovan_izmenit_ego"));
       return writeTest(id, input, "Черновик", existing.startedAt);
     },
     async setTestKind(id, kind) {
       const test = db().tests.find(
         (t) => t.id === id && t.teacherId === CURRENT_TEACHER_ID,
       );
-      if (!test) throw new DataError("Тип теста меняет только автор");
+      if (!test) throw new DataError(tr("errors.api.tip_testa_menyaet_tolko_avtor"));
       update((d) => ({
         ...d,
         tests: d.tests.map((t) => (t.id === id ? { ...t, kind } : t)),
@@ -3101,7 +3097,7 @@ export function createDataApi(store: DataStore): DataApi {
     async publishTestDraft(id) {
       const test = db().tests.find((t) => t.id === id);
       if (!test || test.status !== "Черновик")
-        throw new DataError("Черновик не найден или уже опубликован");
+        throw new DataError(tr("errors.api.chernovik_ne_nayden_ili_uzhe"));
       update((d) => ({
         ...d,
         tests: d.tests.map((t) =>
@@ -3112,7 +3108,7 @@ export function createDataApi(store: DataStore): DataApi {
     async deleteTestDraft(id) {
       const test = db().tests.find((t) => t.id === id);
       if (!test || test.status !== "Черновик")
-        throw new DataError("Черновик не найден или уже опубликован");
+        throw new DataError(tr("errors.api.chernovik_ne_nayden_ili_uzhe"));
       const questionIds = new Set(
         db()
           .testQuestions.filter((q) => q.testId === id)
@@ -3136,13 +3132,13 @@ export function createDataApi(store: DataStore): DataApi {
     async startTest(testId) {
       const test = db().tests.find((t) => t.id === testId);
       if (!test || test.status !== "Активен")
-        throw new DataError("Тест не активен");
+        throw new DataError(tr("errors.api.test_ne_aktiven"));
       if (
         db().testResults.some(
           (r) => r.testId === testId && r.studentId === CURRENT_STUDENT_ID,
         )
       )
-        throw new DataError("Тест уже сдан");
+        throw new DataError(tr("errors.api.test_uzhe_sdan"));
       // Как start_test(): повторный старт — то же время начала
       const attempts = readTestAttempts();
       const key = `${testId}:${CURRENT_STUDENT_ID}`;
@@ -3179,13 +3175,13 @@ export function createDataApi(store: DataStore): DataApi {
     async submitTest(testId, answers, timedOut) {
       const test = db().tests.find((t) => t.id === testId);
       if (!test || test.status !== "Активен")
-        throw new DataError("Тест не активен");
+        throw new DataError(tr("errors.api.test_ne_aktiven"));
       if (
         db().testResults.some(
           (r) => r.testId === testId && r.studentId === CURRENT_STUDENT_ID,
         )
       )
-        throw new DataError("Тест уже сдан");
+        throw new DataError(tr("errors.api.test_uzhe_sdan"));
       const questions = db().testQuestions.filter((q) => q.testId === testId);
       const correct = questions.filter((q) =>
         isCorrectAnswer(

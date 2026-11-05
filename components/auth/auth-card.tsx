@@ -70,6 +70,8 @@ import {
   type Role,
 } from "@/lib/supabase/home";
 import { WelcomeSplash } from "./welcome-splash";
+import { loadBundle, locale, tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Сегодняшние пары, отсортированные по времени. */
 function todayLessons(
@@ -94,17 +96,15 @@ function studentWelcome(db: Database, ids: SessionIds) {
   const group = db.students.find((s) => s.id === ids.studentId)?.group;
   const first = todayLessons(db, (l) => l.group === group)[0];
   return first
-    ? `Добро пожаловать в Blvck.App! Твоя первая пара начинается в ${slots()[first.slot].start}.`
-    : "Добро пожаловать в Blvck.App! Сегодня пар нет — хорошего дня.";
+    ? tr("auth.auth_card.dobro_pozhalovat_v_blvck_app", { start: slots()[first.slot].start })
+    : tr("auth.auth_card.dobro_pozhalovat_v_blvck_app_2");
 }
 
 function teacherWelcome(db: Database, ids: SessionIds) {
   const teacher = db.teachers.find((t) => t.id === ids.teacherId);
   const { firstName } = splitName(teacher?.name ?? "");
   const count = todayLessons(db, (l) => l.teacherId === ids.teacherId).length;
-  return `С возвращением в Blvck.App, ${firstName}! Желаем продуктивного дня. ${
-    count ? `На сегодня у вас ${pairsLabel(count)}.` : "Сегодня пар нет."
-  }`;
+  return tr("auth.auth_card.s_vozvrascheniem_v_blvck_app", { firstName, value: count ? tr("auth.auth_card.na_segodnya_u_vas", { pairsLabel: pairsLabel(count) }) : tr("auth.auth_card.segodnya_par_net") });
 }
 
 type FormValues = {
@@ -123,20 +123,20 @@ const ROLE_META: Record<
     /** Текст приветствия — считается по расписанию в момент входа. */
     welcome: (db: Database, ids: SessionIds) => string;
   }
-> = {
-  student: { label: "Студент", icon: GraduationCap, welcome: studentWelcome },
+> = lazyMap(() => ({
+  student: { label: tr("auth.auth_card.student"), icon: GraduationCap, welcome: studentWelcome },
   teacher: {
-    label: "Преподаватель",
+    label: valueLabel("Преподаватель"),
     icon: Presentation,
     welcome: teacherWelcome,
   },
   admin: {
-    label: "Админ",
+    label: tr("auth.auth_card.admin"),
     icon: ShieldCheck,
     welcome: () =>
-      "Успешный вход в панель управления Blvck.App. Все системы работают штатно.",
+      tr("auth.auth_card.uspeshnyy_vhod_v_panel_upravleniya"),
   },
-};
+}));
 
 /**
  * Демо (без Supabase): кабинет — по введённым данным, как роль аккаунта в
@@ -174,14 +174,14 @@ function identifierIcon(value: string): LucideIcon {
 
 function validateIdentifier(value: string): string | undefined {
   const v = value.trim();
-  if (!v) return "Заполните поле";
+  if (!v) return tr("auth.auth_card.zapolnite_pole");
   if (/^\d+$/.test(v))
-    return v.length === 12 ? undefined : "ИИН должен содержать 12 цифр";
+    return v.length === 12 ? undefined : tr("auth.auth_card.iin_dolzhen_soderzhat_12_cifr");
   if (v.includes("@"))
-    return EMAIL_RE.test(v) ? undefined : "Некорректный email";
+    return EMAIL_RE.test(v) ? undefined : tr("auth.auth_card.nekorrektnyy_email");
   return LOGIN_RE.test(v)
     ? undefined
-    : "Логин: от 3 символов, латиница и цифры";
+    : tr("auth.auth_card.login_ot_3_simvolov_latinica");
 }
 
 const inputClass =
@@ -236,7 +236,7 @@ function PasswordToggle({
     <button
       type="button"
       onClick={onToggle}
-      aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+      aria-label={visible ? tr("auth.accept_invite.skryt_parol") : tr("auth.accept_invite.pokazat_parol")}
       className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-blk-muted transition-colors hover:text-blk-text"
     >
       {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -300,6 +300,7 @@ export function AuthCard() {
     null,
   );
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const localeChanged = useRef(false);
   /** Пользователь уже начал вход — проверка «уже вошли» больше не нужна. */
   const signInStartedRef = useRef(false);
 
@@ -343,18 +344,21 @@ export function AuthCard() {
     const idError = validateIdentifier(values.identifier);
     if (idError) next.identifier = idError;
 
-    if (!values.password) next.password = "Введите пароль";
+    if (!values.password) next.password = tr("auth.auth_card.vvedite_parol");
     return next;
   }
 
   function showWelcome(as: Role, snapshot: Database, ids: SessionIds) {
     setSplash({ role: as, message: ROLE_META[as].welcome(snapshot, ids) });
     perfMark("splash");
+    // Словарь роли — до перехода; другой язык профиля — только с документом
+    const dictionary = loadBundle(as);
+    const target = returnTo() ?? roleHome(as, isPhone());
     timersRef.current.push(
-      setTimeout(
-        () => router.push(returnTo() ?? roleHome(as, isPhone())),
-        SPLASH_MS,
-      ),
+      setTimeout(() => {
+        if (localeChanged.current) window.location.assign(target);
+        else void dictionary.then(() => router.push(target));
+      }, SPLASH_MS),
     );
   }
 
@@ -382,7 +386,7 @@ export function AuthCard() {
       perfMark("captcha");
     } catch {
       setSubmitting(false);
-      toast.error("Не удалось войти", { description: CAPTCHA_ERROR });
+      toast.error(tr("auth.auth_card.ne_udalos_voyti"), { description: CAPTCHA_ERROR() });
       return;
     }
 
@@ -407,20 +411,21 @@ export function AuthCard() {
     if (!result || "error" in result) {
       setSubmitting(false);
       if (result?.code === "invalid_credentials" || result?.code === "invalid")
-        setErrors({ password: "Неверный email или пароль" });
+        setErrors({ password: tr("common.route.nevernyy_email_ili_parol") });
       else if (result?.code === "email_not_confirmed")
         setErrors({ identifier: result.error });
       else
-        toast.error("Не удалось войти", {
-          description: result?.error ?? "Нет соединения — попробуйте ещё раз",
+        toast.error(tr("auth.auth_card.ne_udalos_voyti"), {
+          description: result?.error ?? tr("auth.auth_card.net_soedineniya_poprobuyte_esche_raz"),
         });
       return;
     }
     const { data, error } = await supabase.auth.setSession(result);
+    localeChanged.current = !!result.locale && result.locale !== locale();
     perfMark("setSession");
     if (error || !data.user) {
       setSubmitting(false);
-      toast.error("Не удалось войти", { description: "Попробуйте ещё раз" });
+      toast.error(tr("auth.auth_card.ne_udalos_voyti"), { description: tr("auth.auth_card.poprobuyte_esche_raz") });
       return;
     }
 
@@ -487,13 +492,13 @@ export function AuthCard() {
     };
     if (actual === "teacher" && !ids.teacherId)
       return fail(
-        "Учётная запись не привязана к преподавателю",
-        "Email должен совпадать с указанным в карточке преподавателя",
+        tr("auth.auth_card.uchetnaya_zapis_ne_privyazana_k"),
+        tr("auth.auth_card.email_dolzhen_sovpadat_s_ukazannym"),
       );
     if (actual === "student" && !ids.studentId)
       return fail(
-        "Учётная запись не привязана к студенту",
-        "Email должен совпадать с указанным в карточке студента",
+        tr("auth.auth_card.uchetnaya_zapis_ne_privyazana_k_2"),
+        tr("auth.auth_card.email_dolzhen_sovpadat_s_ukazannym_2"),
       );
 
     // Загрузка не удалась — кабинет сам покажет ошибку с кнопкой «Повторить»
@@ -512,7 +517,7 @@ export function AuthCard() {
     if (remote) {
       const email = values.identifier.trim().toLowerCase();
       if (!EMAIL_RE.test(email)) {
-        setErrors({ identifier: "Для входа укажите email" });
+        setErrors({ identifier: tr("auth.auth_card.dlya_vhoda_ukazhite_email") });
         return;
       }
       void signInRemote(email);
@@ -538,7 +543,7 @@ export function AuthCard() {
     if (!EMAIL_RE.test(email)) {
       setErrors((prev) => ({
         ...prev,
-        identifier: "Укажите email, чтобы восстановить пароль",
+        identifier: tr("auth.auth_card.ukazhite_email_chtoby_vosstanovit_parol"),
       }));
       return;
     }
@@ -548,12 +553,12 @@ export function AuthCard() {
       const error = await requestPasswordReset(email);
       setResetting(false);
       if (error) {
-        toast.error("Письмо не отправлено", { description: error });
+        toast.error(tr("auth.auth_card.pismo_ne_otpravleno"), { description: error });
         return;
       }
     }
-    toast.success("Проверьте почту", {
-      description: `Если ${email} зарегистрирован, на него придёт ссылка для нового пароля`,
+    toast.success(tr("auth.email_link_error.proverte_pochtu"), {
+      description: tr("auth.auth_card.esli_zaregistrirovan_na_nego_pridet", { email }),
     });
   }
 
@@ -562,10 +567,10 @@ export function AuthCard() {
       <div className="w-full max-w-[440px] rounded-3xl border border-zinc-800/50 bg-blk-card/70 p-7 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:p-8">
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
-            С возвращением
+            {tr("auth.auth_card.s_vozvrascheniem")}
           </h1>
           <p className="mt-1.5 text-sm text-blk-muted">
-            Войдите, чтобы продолжить работу в Blvck.App
+            {tr("auth.auth_card.voydite_chtoby_prodolzhit_rabotu_v")}
           </p>
         </div>
 
@@ -577,12 +582,12 @@ export function AuthCard() {
           className="mt-6 flex flex-col gap-4"
         >
           <InputField
-            label="Логин или email"
+            label={tr("auth.auth_card.login_ili_email")}
             icon={IdentifierIcon}
             error={errors.identifier}
             value={values.identifier}
             onChange={(e) => update("identifier", e.target.value)}
-            placeholder="Логин или email"
+            placeholder={tr("auth.auth_card.login_ili_email")}
             // name/id + autocomplete — iOS/Android предлагают сохранённый пароль
             id="username"
             name="username"
@@ -594,7 +599,7 @@ export function AuthCard() {
           />
 
           <InputField
-            label="Пароль"
+            label={tr("auth.auth_card.parol")}
             icon={LockKeyhole}
             error={errors.password}
             type={showPassword ? "text" : "password"}
@@ -620,7 +625,7 @@ export function AuthCard() {
                 onChange={(e) => setRemember(e.target.checked)}
                 className="size-4 cursor-pointer accent-blk-accent"
               />
-              Запомнить меня
+              {tr("auth.auth_card.zapomnit_menya")}
             </label>
             <button
               type="button"
@@ -629,7 +634,7 @@ export function AuthCard() {
               className="flex items-center gap-1.5 text-blk-accent/90 transition-colors hover:text-blk-accent hover:underline disabled:opacity-60"
             >
               {resetting && <LoaderCircle className="size-3.5 animate-spin" />}
-              Забыли пароль?
+              {tr("auth.auth_card.zabyli_parol")}
             </button>
           </div>
 
@@ -641,11 +646,11 @@ export function AuthCard() {
             {submitting ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" />
-                Выполняем вход...
+                {tr("auth.auth_card.vypolnyaem_vhod")}
               </>
             ) : (
               <>
-                Войти в систему
+                {tr("auth.auth_card.voyti_v_sistemu")}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </>
             )}
@@ -653,14 +658,12 @@ export function AuthCard() {
         </form>
 
         <p className="mt-6 text-center text-sm text-blk-muted">
-          Нет аккаунта? Его создаёт администратор — ищите письмо-приглашение на
-          свой email.
+          {tr("auth.auth_card.net_akkaunta_ego_sozdaet_administrator")}
         </p>
 
         {!remote && (
           <p className="mt-4 rounded-lg border border-dashed border-zinc-800/80 px-3 py-2 text-center text-[11px] text-[#6b6b74]">
-            Демо-режим: email студента или преподавателя из демо-данных откроет
-            его кабинет, другой логин — панель администратора
+            {tr("auth.auth_card.demo_rezhim_email_studenta_ili")}
           </p>
         )}
       </div>

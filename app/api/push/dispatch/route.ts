@@ -4,6 +4,8 @@ import { PUSH_SECRET_HEADER } from "@/lib/push/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 /** Рассылка идёт в after(): ответ — сразу, работа — до конца maxDuration. */
 export const maxDuration = 60;
@@ -42,7 +44,7 @@ const configured = () =>
 
 function unavailable() {
   return NextResponse.json(
-    { ok: false, error: "Push не настроен на сервере" },
+    { ok: false, error: tr("common.route.push_ne_nastroen_na_servere") },
     { status: 503 },
   );
 }
@@ -56,6 +58,7 @@ const accepted = () => NextResponse.json({ ok: true }, { status: 202 });
  * Пользователь только «пинает»: в ответе нет данных, рассылается вся очередь.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   if (!isDispatchSecret(request.headers.get(PUSH_SECRET_HEADER))) {
     const auth = await requireRole(request, ["student", "teacher", "admin"]);
     if (!auth.ok) return auth.response;
@@ -69,9 +72,10 @@ export async function POST(request: Request) {
 
 /** GET — Vercel Cron (Authorization: Bearer CRON_SECRET), подстраховка раз в сутки. */
 export async function GET(request: Request) {
+  enterRequestLocale(request);
   const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "");
   if (!isDispatchSecret(bearer))
-    return NextResponse.json({ error: "Нет доступа" }, { status: 401 });
+    return NextResponse.json({ error: tr("common.route.net_dostupa") }, { status: 401 });
   if (!configured()) return unavailable();
   start();
   return accepted();

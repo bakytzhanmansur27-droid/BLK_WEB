@@ -203,7 +203,7 @@ function TestCard({
 
       <label
         className="mt-3 flex items-center gap-2 text-xs text-blk-muted"
-        title={TEST_KIND_HINT}
+        title={TEST_KIND_HINT()}
       >
         Тип
         <select

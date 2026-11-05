@@ -1,3 +1,5 @@
+import { tr, lazyMap } from "@/lib/i18n";
+
 /**
  * Ссылки из писем Supabase Auth: /auth/confirm?token_hash=…&type=… (шаблоны
  * писем с {{ .TokenHash }}). Маршрут app/auth/confirm/route.ts проверяет
@@ -74,33 +76,33 @@ export function linkErrorHref(
   return `${LINK_ERROR_PATH}?${params}`;
 }
 
-export const LINK_ERROR_TITLE: Record<EmailLinkType, string> = {
-  recovery: "Ссылка для сброса пароля не сработала",
-  invite: "Ссылка-приглашение не сработала",
-  magiclink: "Ссылка для входа не сработала",
-  email_change: "Ссылка для смены email не сработала",
-};
-export const LINK_ERROR_TITLE_UNKNOWN = "Ссылка из письма не сработала";
+export const LINK_ERROR_TITLE: Record<EmailLinkType, string> = lazyMap(() => ({
+  recovery: tr("auth.email_link.ssylka_dlya_sbrosa_parolya_ne"),
+  invite: tr("auth.email_link.ssylka_priglashenie_ne_srabotala"),
+  magiclink: tr("auth.email_link.ssylka_dlya_vhoda_ne_srabotala"),
+  email_change: tr("auth.email_link.ssylka_dlya_smeny_email_ne"),
+}));
+export const LINK_ERROR_TITLE_UNKNOWN = () => tr("auth.email_link.ssylka_iz_pisma_ne_srabotala");
 
-const REASON_TEXT: Record<LinkFailure, string> = {
+const REASON_TEXT: Record<LinkFailure, string> = lazyMap(() => ({
   expired:
-    "Срок действия ссылки истёк или она уже была открыта — ссылки из писем одноразовые.",
+    tr("auth.email_link.srok_deystviya_ssylki_istek_ili"),
   invalid:
-    "Ссылка неполная или повреждена — возможно, почтовая программа обрезала её.",
+    tr("auth.email_link.ssylka_nepolnaya_ili_povrezhdena_vozmozh"),
   unavailable:
-    "Сервис временно недоступен. Попробуйте открыть ссылку ещё раз через несколько минут.",
-};
+    tr("auth.email_link.servis_vremenno_nedostupen_poprobuyte_ot"),
+}));
 
 /** Что делать дальше — зависит от типа ссылки. */
-const NEXT_STEP: Record<EmailLinkType | "unknown", string> = {
-  recovery: "Запросите новую ссылку — мы отправим её на ваш email.",
+const NEXT_STEP: Record<EmailLinkType | "unknown", string> = lazyMap(() => ({
+  recovery: tr("auth.email_link.zaprosite_novuyu_ssylku_my_otpravim"),
   invite:
-    "Запросите новую ссылку, чтобы задать пароль, или попросите администратора отправить приглашение повторно.",
-  magiclink: "Запросите новую ссылку — мы отправим её на ваш email.",
+    tr("auth.email_link.zaprosite_novuyu_ssylku_chtoby_zadat"),
+  magiclink: tr("auth.email_link.zaprosite_novuyu_ssylku_my_otpravim"),
   email_change:
-    "Чтобы сменить email, попросите администратора повторить смену — придёт новое письмо.",
-  unknown: "Запросите новую ссылку — мы отправим её на ваш email.",
-};
+    tr("auth.email_link.chtoby_smenit_email_poprosite_administra"),
+  unknown: tr("auth.email_link.zaprosite_novuyu_ssylku_my_otpravim"),
+}));
 
 export function linkErrorText(
   type: EmailLinkType | null,

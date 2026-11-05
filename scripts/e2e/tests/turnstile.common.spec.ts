@@ -63,7 +63,7 @@ test("Turnstile недоступен: понятная ошибка, парол�
   await fillStudentForm(page);
   await page.getByRole("button", { name: "Войти в систему" }).click();
 
-  await expect(page.getByText(CAPTCHA_ERROR)).toBeVisible();
+  await expect(page.getByText(CAPTCHA_ERROR())).toBeVisible();
   // Форма снова доступна — можно повторить
   await expect(
     page.getByRole("button", { name: "Войти в систему" }),

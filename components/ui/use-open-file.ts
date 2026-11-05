@@ -1,6 +1,7 @@
 import { useDataApi } from "@/lib/data/provider";
 import type { FileKind } from "@/lib/data";
 import { toastDataError } from "@/components/ui/data-error-toast";
+import { tr } from "@/lib/i18n";
 
 /** Открыть файл из Storage по временной ссылке (скачивание с исходным именем). */
 export function useOpenFile() {
@@ -20,7 +21,7 @@ export function useOpenFile() {
       else window.location.href = url;
     } catch (e) {
       win?.close();
-      toastDataError(e, "Файл не открыт");
+      toastDataError(e, tr("common.use_open_file.fayl_ne_otkryt"));
     }
   };
 }

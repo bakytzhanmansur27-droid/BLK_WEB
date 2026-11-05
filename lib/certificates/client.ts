@@ -29,6 +29,7 @@ import {
   type CertificateRow,
   type CertificateStatus,
 } from "./list";
+import { tr } from "@/lib/i18n";
 
 export type CertificateTemplate = {
   body: string;
@@ -66,12 +67,12 @@ async function route<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(path, { cache: "no-store", ...init });
   } catch {
-    throw new DataError("Нет соединения с сервером");
+    throw new DataError(tr("errors.supabase.net_soedineniya_s_serverom"));
   }
   const body = (await res.json().catch(() => null)) as
     (T & { error?: string }) | null;
   if (!res.ok || !body)
-    throw new DataError(body?.error ?? `Сервер ответил ${res.status}`);
+    throw new DataError(body?.error ?? tr("errors.payments_api.server_otvetil", { status: res.status }));
   return body as T;
 }
 
@@ -155,13 +156,13 @@ export const certificatesApi = {
         body: JSON.stringify({ template: t, fields }),
       });
     } catch {
-      throw new DataError("Нет соединения с сервером");
+      throw new DataError(tr("errors.supabase.net_soedineniya_s_serverom"));
     }
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as {
         error?: string;
       } | null;
-      throw new DataError(body?.error ?? `Сервер ответил ${res.status}`);
+      throw new DataError(body?.error ?? tr("errors.payments_api.server_otvetil", { status: res.status }));
     }
     return res.blob();
   },
@@ -197,7 +198,7 @@ export const certificatesApi = {
 
   /** Скачать PDF справки (временная ссылка с именем файла). */
   async download(c: Pick<CertificateRecord, "number" | "storagePath">) {
-    if (!c.storagePath) throw new DataError("Файл справки недоступен");
+    if (!c.storagePath) throw new DataError(tr("errors.client.fayl_spravki_nedostupen"));
     const { data, error } = await client()
       .storage.from("certificates")
       .createSignedUrl(c.storagePath, SIGNED_URL_TTL_SEC.download, {
@@ -275,7 +276,7 @@ export const certificatesApi = {
         .eq("id", id)
         .select("id"),
     );
-    if (!updated.length) throw new DataError("Справка не найдена");
+    if (!updated.length) throw new DataError(tr("common.route.spravka_ne_naydena"));
   },
 };
 

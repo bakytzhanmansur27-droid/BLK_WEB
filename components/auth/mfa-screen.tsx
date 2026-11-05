@@ -17,6 +17,8 @@ import {
   safeNext,
   signedInHome,
 } from "@/lib/supabase/home";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type State =
   | { step: "checking" }
@@ -82,29 +84,29 @@ export function MfaScreen() {
       {state.step === "checking" && (
         <div className="flex flex-col items-center gap-3 py-8 text-sm text-blk-muted">
           <LoaderCircle className="size-6 animate-spin text-blk-accent" />
-          Проверяем вход…
+          {tr("auth.change_password.proveryaem_vhod")}
         </div>
       )}
 
       {state.step === "signed-out" && (
         <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <h1 className="text-xl font-semibold">Сначала войдите</h1>
+          <h1 className="text-xl font-semibold">{tr("auth.change_password.snachala_voydite")}</h1>
           <Link href="/login" className={secondaryButtonClass}>
-            Перейти ко входу
+            {tr("auth.accept_invite.pereyti_ko_vhodu")}
           </Link>
         </div>
       )}
 
       {state.step === "error" && (
         <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <h1 className="text-xl font-semibold">Не удалось проверить 2FA</h1>
+          <h1 className="text-xl font-semibold">{tr("auth.mfa_screen.ne_udalos_proverit_2fa")}</h1>
           <p className="text-sm text-blk-muted">{state.message}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
             className={secondaryButtonClass}
           >
-            Повторить
+            {tr("common.role_gate.povtorit")}
           </button>
         </div>
       )}
@@ -116,28 +118,27 @@ export function MfaScreen() {
               <ShieldCheck className="size-5" />
             </div>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-              {state.step === "verify"
-                ? "Код подтверждения"
-                : "Включите двухфакторную защиту"}
+              {valueLabel(state.step === "verify"
+                ? tr("auth.mfa_screen.kod_podtverzhdeniya")
+                : tr("auth.mfa_screen.vklyuchite_dvuhfaktornuyu_zaschitu"))}
             </h1>
             <p className="mt-1 text-sm text-blk-muted">
-              {state.step === "verify"
-                ? "Введите 6-значный код из приложения-аутентификатора."
-                : "Для этой учётной записи вход защищён вторым фактором. Настройка займёт минуту."}
+              {valueLabel(state.step === "verify"
+                ? tr("auth.mfa_screen.vvedite_6_znachnyy_kod_iz")
+                : tr("auth.mfa_screen.dlya_etoy_uchetnoy_zapisi_vhod"))}
             </p>
           </div>
           {state.step === "verify" ? (
             <TotpCodeForm
               factorId={state.factorId}
-              submitLabel="Войти"
+              submitLabel={tr("auth.mfa_screen.voyti")}
               onVerified={continueAfterMfa}
             />
           ) : (
             <TotpEnroll onEnrolled={continueAfterMfa} />
           )}
           <p className="text-xs text-blk-muted">
-            Нет доступа к приложению? Обратитесь к разработчику платформы —
-            сбросить 2FA может только он.
+            {tr("auth.mfa_screen.net_dostupa_k_prilozheniyu_obratites")}
           </p>
           <button
             type="button"
@@ -146,7 +147,7 @@ export function MfaScreen() {
             className={`${secondaryButtonClass} justify-center`}
           >
             <LogOut className="size-4" />
-            Выйти
+            {tr("auth.idle_timeout.vyyti")}
           </button>
         </div>
       )}

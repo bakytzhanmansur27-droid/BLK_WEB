@@ -8,6 +8,8 @@ import { Modal, secondaryButtonClass } from "@/components/ui/modal";
 import { disableTotp, verifiedTotp, type TotpFactor } from "@/lib/auth/mfa";
 import { formatShortDate } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * «Двухфакторная защита» в настройках: статус, подключить, отключить.
@@ -48,22 +50,22 @@ export function TwoFactorRow({
         onClick={() =>
           isSupabaseConfigured
             ? setOpen(true)
-            : toast("Двухфакторная защита работает с Supabase", {
-                description: "В демо-режиме вход без пароля и кода",
+            : toast(tr("auth.two_factor_settings.dvuhfaktornaya_zaschita_rabotaet_s_supab"), {
+                description: tr("auth.two_factor_settings.v_demo_rezhime_vhod_bez"),
               })
         }
         className={className}
       >
         <span className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-blk-accent" />
-          Двухфакторная защита
+          {tr("auth.two_factor_settings.dvuhfaktornaya_zaschita")}
         </span>
         <span
           className={
             factor ? "text-sm text-emerald-300" : "text-sm text-blk-muted"
           }
         >
-          {factor === undefined ? "…" : factor ? "включена" : "выключена"}
+          {valueLabel(factor === undefined ? "…" : factor ? tr("auth.two_factor_settings.vklyuchena") : tr("auth.two_factor_settings.vyklyuchena"))}
         </span>
       </button>
       {open && (
@@ -103,7 +105,7 @@ export function TwoFactorDialog({
   }, []);
   if (factor === undefined)
     return (
-      <Modal title="Двухфакторная защита" onClose={onClose}>
+      <Modal title={tr("auth.two_factor_settings.dvuhfaktornaya_zaschita")} onClose={onClose}>
         <div className="flex justify-center py-6">
           <LoaderCircle className="size-5 animate-spin text-blk-accent" />
         </div>
@@ -137,28 +139,25 @@ function TwoFactorModal({
     setPending(true);
     try {
       await disableTotp(factor.id);
-      toast.success("Двухфакторная защита выключена");
+      toast.success(tr("auth.two_factor_settings.dvuhfaktornaya_zaschita_vyklyuchena"));
       onChanged();
       onClose();
     } catch (e) {
-      toast.error("Не выключено", { description: (e as Error).message });
+      toast.error(tr("auth.two_factor_settings.ne_vyklyucheno"), { description: (e as Error).message });
       setPending(false);
     }
   }
 
   return (
-    <Modal title="Двухфакторная защита" onClose={onClose}>
+    <Modal title={tr("auth.two_factor_settings.dvuhfaktornaya_zaschita")} onClose={onClose}>
       {factor ? (
         <div className="flex flex-col gap-4 text-sm">
           <p className="text-blk-muted">
-            Включена с {formatShortDate(factor.createdAt)}. При входе после
-            пароля нужен код из приложения-аутентификатора.
+            {tr("auth.two_factor_settings.vklyuchena_s_pri_vhode_posle", { formatShortDate: formatShortDate(factor.createdAt) })}
           </p>
           {required ? (
             <p className="text-blk-muted">
-              Для этой учётной записи защита обязательна. Потеряли телефон —
-              обратитесь к разработчику платформы: он сбросит 2FA, и при
-              следующем входе её можно будет настроить заново.
+              {tr("auth.two_factor_settings.dlya_etoy_uchetnoy_zapisi_zaschita")}
             </p>
           ) : (
             <button
@@ -172,14 +171,14 @@ function TwoFactorModal({
               ) : (
                 <ShieldOff className="size-4" />
               )}
-              Выключить
+              {tr("auth.two_factor_settings.vyklyuchit")}
             </button>
           )}
         </div>
       ) : (
         <TotpEnroll
           onEnrolled={() => {
-            toast.success("Двухфакторная защита включена");
+            toast.success(tr("auth.two_factor_settings.dvuhfaktornaya_zaschita_vklyuchena"));
             onChanged();
             onClose();
           }}

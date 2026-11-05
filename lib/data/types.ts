@@ -1,4 +1,5 @@
 import type { Institution } from "./institution";
+import { tr } from "@/lib/i18n";
 export const LESSON_TYPES = ["Лекция", "Практика", "Лабораторная"] as const;
 export type LessonType = (typeof LESSON_TYPES)[number];
 
@@ -19,7 +20,7 @@ export const STUDY_FORMS = [
 ] as const;
 export type StudyForm = (typeof STUDY_FORMS)[number];
 export const studyFormText = (f: StudyForm | null) =>
-  f ? f.toLowerCase() : "не указана";
+  f ? f.toLowerCase() : tr("errors.types.ne_ukazana");
 
 export type Group = {
   /** Код группы — он же первичный ключ: «CS-2401». */
@@ -66,7 +67,7 @@ export type Subject = {
 export const FUNDINGS = ["Грант", "Платное"] as const;
 export type Funding = (typeof FUNDINGS)[number];
 /** Подпись в профиле студента и в транскрипте. */
-export const fundingText = (f: Funding | null) => f ?? "не указана";
+export const fundingText = (f: Funding | null) => f ?? tr("errors.types.ne_ukazana");
 
 export type Student = {
   id: string;

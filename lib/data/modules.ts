@@ -5,6 +5,7 @@
  * модуль по умолчанию — как modules_guard() и default_module().
  */
 import type { Database, Module, ModuleCheckpoint, ModuleInput } from "./types";
+import { tr } from "@/lib/i18n";
 
 export const MODULE_TITLE_MAX = 200;
 export const MODULE_DESCRIPTION_MAX = 2000;
@@ -12,7 +13,7 @@ export const VIDEO_TITLE_MAX = 200;
 /** Текстовый ответ в сдаче (= check submissions_answer_length). */
 export const SUBMISSION_ANSWER_MAX = 5000;
 /** Модуль, куда переносятся прежние задания и файлы группы. */
-export const DEFAULT_MODULE_TITLE = "Материалы курса";
+export const DEFAULT_MODULE_TITLE = () => tr("errors.modules.materialy_kursa");
 
 /** Символы, как char_length() в базе (не UTF-16 единицы). */
 const length = (s: string) => [...s].length;
@@ -25,15 +26,15 @@ export function moduleErrors(
   const title = input.title.trim();
   return {
     title: !title
-      ? "Укажите название модуля"
+      ? tr("errors.modules.ukazhite_nazvanie_modulya")
       : length(title) > MODULE_TITLE_MAX
-        ? `Название — не длиннее ${MODULE_TITLE_MAX} символов`
+        ? tr("errors.modules.nazvanie_ne_dlinnee_simvolov", { MODULE_TITLE_MAX })
         : CONTROL.test(title)
-          ? "В названии есть недопустимые символы"
+          ? tr("errors.modules.v_nazvanii_est_nedopustimye_simvoly")
           : null,
     description:
       length(input.description) > MODULE_DESCRIPTION_MAX
-        ? `Описание — не длиннее ${MODULE_DESCRIPTION_MAX} символов`
+        ? tr("errors.modules.opisanie_ne_dlinnee_simvolov", { MODULE_DESCRIPTION_MAX })
         : null,
   };
 }
@@ -47,10 +48,10 @@ export function moduleError(input: Pick<ModuleInput, "title" | "description">) {
 /** Ошибка названия видео или null. */
 export function videoTitleError(value: string) {
   const title = value.trim();
-  if (!title) return "Укажите название видео";
+  if (!title) return tr("errors.modules.ukazhite_nazvanie_video");
   if (length(title) > VIDEO_TITLE_MAX)
-    return `Название — не длиннее ${VIDEO_TITLE_MAX} символов`;
-  if (CONTROL.test(title)) return "В названии есть недопустимые символы";
+    return tr("errors.modules.nazvanie_ne_dlinnee_simvolov_2", { VIDEO_TITLE_MAX });
+  if (CONTROL.test(title)) return tr("errors.modules.v_nazvanii_est_nedopustimye_simvoly");
   return null;
 }
 

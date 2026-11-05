@@ -6,6 +6,7 @@ import { NOTIFY_LABEL, type NotifyKind } from "@/lib/data";
 import { useMyProfile } from "@/components/student-mobile/my-profile";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { PUSH_HINT, usePushDevice } from "./use-push";
+import { tr } from "@/lib/i18n";
 
 export function Switch({
   checked,
@@ -65,7 +66,7 @@ export function PushSwitch() {
   return (
     <>
       <Switch
-        label="Push на этом устройстве"
+        label={tr("common.notify_switches.push_na_etom_ustroystve")}
         checked={state === "on"}
         muted={!usable}
         busy={busy}
@@ -76,10 +77,8 @@ export function PushSwitch() {
       >
         {state === "ios-install" ? (
           <>
-            На iPhone push приходит только приложению с экрана «Домой»:{" "}
-            <Share className="inline size-4 align-text-bottom" /> Поделиться →
-            На экран «Домой», затем откройте <BlkLogo className="text-sm" /> с
-            экрана
+            {tr("common.notify_switches.na_iphone_push_prihodit_tolko")}{" "}
+            <Share className="inline size-4 align-text-bottom" />{" "}{tr("common.notify_switches.podelitsya_na_ekran_domoy_zatem")}{" "}<BlkLogo className="text-sm" />{" "}{tr("common.notify_switches.s_ekrana")}
           </>
         ) : (
           PUSH_HINT[state]
@@ -106,7 +105,7 @@ export function NotifySwitches({ kinds }: { kinds: NotifyKind[] }) {
         },
       });
     } catch (e) {
-      toast.error("Настройка не сохранена", {
+      toast.error(tr("common.notify_switches.nastroyka_ne_sohranena"), {
         description: (e as Error).message,
       });
     }
@@ -116,7 +115,7 @@ export function NotifySwitches({ kinds }: { kinds: NotifyKind[] }) {
     try {
       await update({ settings: { ...settings, pushHideContent: value } });
     } catch (e) {
-      toast.error("Настройка не сохранена", {
+      toast.error(tr("common.notify_switches.nastroyka_ne_sohranena"), {
         description: (e as Error).message,
       });
     }
@@ -126,12 +125,12 @@ export function NotifySwitches({ kinds }: { kinds: NotifyKind[] }) {
     <>
       <PushSwitch />
       <Switch
-        label="Скрывать содержимое на экране блокировки"
+        label={tr("common.notify_switches.skryvat_soderzhimoe_na_ekrane_blokirovki")}
         checked={settings.pushHideContent}
         onChange={(v) => void setHideContent(v)}
       />
       <p className="px-4 pb-3 text-sm text-blk-muted">
-        Push об оценках — без баллов: «Новая оценка по …»
+        {tr("common.notify_switches.push_ob_ocenkah_bez_ballov")}
       </p>
       {kinds.map((kind) => (
         <Switch
@@ -142,8 +141,7 @@ export function NotifySwitches({ kinds }: { kinds: NotifyKind[] }) {
         />
       ))}
       <p className="px-4 py-3 text-sm text-blk-muted">
-        Объявления от администрации и преподавателей приходят всегда (push —
-        только «Важное» и «Срочное»).
+        {tr("common.notify_switches.obyavleniya_ot_administracii_i_prepodava")}
       </p>
     </>
   );

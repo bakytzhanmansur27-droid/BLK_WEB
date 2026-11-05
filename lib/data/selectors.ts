@@ -38,6 +38,8 @@ import type {
 import { assignIds } from "./codes";
 import { compareGroupCodes } from "./groups";
 import { studentVisibleModules } from "./modules";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 // ─── Справочники ───────────────────────────────────────────────────────────
 
@@ -62,7 +64,7 @@ export function splitName(name: string) {
 }
 
 export function studentName(db: Database, id: string) {
-  return db.students.find((s) => s.id === id)?.name ?? "Неизвестный студент";
+  return db.students.find((s) => s.id === id)?.name ?? tr("errors.selectors.neizvestnyy_student");
 }
 
 // ─── Студенты / преподаватели ──────────────────────────────────────────────
@@ -180,19 +182,19 @@ export function lessonConflictDetails(
       out.push({
         kind: "teacher",
         lessonId: l.id,
-        text: `${v.teacher} в это время ведёт ${v.subject} у ${l.group}, ${room}`,
+        text: tr("errors.selectors.v_eto_vremya_vedet_u", { teacher: v.teacher, subject: v.subject, group: l.group, room }),
       });
     if (l.roomId === input.roomId && l.group !== input.group)
       out.push({
         kind: "room",
         lessonId: l.id,
-        text: `Аудитория ${v.room} занята: ${v.subject} у ${l.group} (${v.teacher})`,
+        text: tr("errors.selectors.auditoriya_zanyata_u", { room: v.room, subject: v.subject, group: l.group, teacher: v.teacher }),
       });
     if (l.group === input.group)
       out.push({
         kind: "group",
         lessonId: l.id,
-        text: `У ${l.group} в это время уже есть пара: ${v.subject}, ${room}`,
+        text: tr("errors.selectors.u_v_eto_vremya_uzhe", { group: l.group, subject: v.subject, room }),
       });
   }
   const room = db.rooms.find((r) => r.id === input.roomId);
@@ -200,7 +202,7 @@ export function lessonConflictDetails(
   if (room && room.capacity < students)
     out.push({
       kind: "capacity",
-      text: `Аудитория ${room.name} мала для ${input.group}: мест ${room.capacity}, студентов ${students}`,
+      text: tr("errors.selectors.auditoriya_mala_dlya_mest_studentov", { name: room.name, group: input.group, capacity: room.capacity, students }),
     });
   return out;
 }
@@ -463,11 +465,11 @@ export type ScoreItem = {
   testId?: string;
 };
 
-export const SCORE_KIND_LABEL: Record<ScoreItem["kind"], string> = {
-  lesson: "Занятие",
-  assignment: "Задание",
-  test: "Тест",
-};
+export const SCORE_KIND_LABEL: Record<ScoreItem["kind"], string> = lazyMap(() => ({
+  lesson: tr("errors.selectors.zanyatie"),
+  assignment: tr("errors.selectors.zadanie"),
+  test: tr("errors.selectors.test"),
+}));
 
 /**
  * Текущие баллы студента по дисциплине: за занятия (журнал пар,
@@ -515,10 +517,10 @@ export function studentScoreItems(
         title:
           a.maxScore === 100
             ? a.title
-            : `${a.title} (${sub.grade} из ${a.maxScore})`,
+            : tr("errors.selectors.iz", { title: a.title, grade: sub.grade, maxScore: a.maxScore }),
         score: Math.round((sub.grade! * 100) / a.maxScore),
         date: almatyDate(sub.submittedAt),
-        detail: `${sub.grade} из ${a.maxScore}`,
+        detail: tr("errors.selectors.iz_2", { grade: sub.grade, maxScore: a.maxScore }),
         comment: sub.feedback || undefined,
       });
   }
@@ -535,7 +537,7 @@ export function studentScoreItems(
         title: t.title,
         score: res.score,
         date: almatyDate(res.submittedAt),
-        detail: `${res.correct} из ${res.total} верно${res.timedOut ? " · время вышло" : ""}`,
+        detail: tr("errors.selectors.iz_verno", { correct: res.correct, total: res.total, value: valueLabel(res.timedOut ? tr("errors.selectors.vremya_vyshlo") : "") }),
       });
   }
   return items
@@ -689,7 +691,7 @@ export function groupLine(
   const group = db.groups.find((g) => g.id === groupId);
   return [
     groupId,
-    group ? `${group.course} курс` : "",
+    group ? tr("errors.selectors.kurs", { course: group.course }) : "",
     groupSpecialty(db, groupId)?.name ?? "",
   ]
     .filter(Boolean)
@@ -796,9 +798,9 @@ export function peopleLabel(
         ? 1
         : 2;
   const words = {
-    students: ["студент", "студента", "студентов"],
-    teachers: ["преподаватель", "преподавателя", "преподавателей"],
-    groups: ["группа", "группы", "групп"],
+    students: [tr("errors.selectors.student"), tr("errors.selectors.studenta"), tr("errors.selectors.studentov")],
+    teachers: [tr("errors.selectors.prepodavatel"), tr("errors.selectors.prepodavatelya"), tr("errors.selectors.prepodavateley")],
+    groups: [tr("errors.selectors.gruppa"), tr("errors.selectors.gruppy"), tr("errors.selectors.grupp")],
   }[list];
   return `${n} ${words[form]}`;
 }
@@ -812,16 +814,16 @@ export function scheduleActivityText(
   deleted: number,
 ) {
   if (source === "clear")
-    return `Расписание ${groups.join(", ")} очищено: удалено ${pairsLabel(deleted)}`;
+    return tr("errors.selectors.raspisanie_ochischeno_udaleno", { join: groups.join(", "), pairsLabel: pairsLabel(deleted) });
   const parts = [
-    inserted ? `добавлено ${pairsLabel(inserted)}` : "",
-    updated ? `изменено ${pairsLabel(updated)}` : "",
-    deleted ? `удалено ${pairsLabel(deleted)}` : "",
+    inserted ? tr("errors.selectors.dobavleno", { pairsLabel: pairsLabel(inserted) }) : "",
+    updated ? tr("errors.selectors.izmeneno", { pairsLabel: pairsLabel(updated) }) : "",
+    deleted ? tr("errors.selectors.udaleno", { pairsLabel: pairsLabel(deleted) }) : "",
   ].filter(Boolean);
-  const what = parts.join(", ") || "без изменений";
+  const what = parts.join(", ") || tr("errors.selectors.bez_izmeneniy");
   return source === "copy"
-    ? `Расписание скопировано в ${groups.join(", ")}: ${what}`
-    : `Импорт расписания из Excel: ${what}`;
+    ? tr("errors.selectors.raspisanie_skopirovano_v", { join: groups.join(", "), what })
+    : tr("errors.selectors.import_raspisaniya_iz_excel", { what });
 }
 
 /**
@@ -834,12 +836,10 @@ export function importActivityText(
   skipped: number,
   groups = 0,
 ) {
-  const tail = skipped ? `, пропущено ${skipped}` : "";
+  const tail = skipped ? tr("errors.selectors.propuscheno", { skipped }) : "";
   if (table === "groups")
-    return `Импорт групп из Excel: добавлено ${peopleLabel("groups", added)}${tail}`;
-  return `Импорт из Excel: добавлено ${peopleLabel(table, added)}${
-    groups ? `, новых групп: ${groups}` : ""
-  }${tail}`;
+    return tr("errors.selectors.import_grupp_iz_excel_dobavleno", { peopleLabel: peopleLabel("groups", added), tail });
+  return tr("errors.selectors.import_iz_excel_dobavleno", { peopleLabel: peopleLabel(table, added), value: groups ? tr("errors.selectors.novyh_grupp", { groups }) : "", tail });
 }
 
 /**

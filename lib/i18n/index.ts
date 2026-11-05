@@ -59,6 +59,9 @@ function lookup(key: string): string | undefined {
   return serverMessage(locale(), key);
 }
 
+/** Перевод по ключу без запасного значения: для необязательных текстов. */
+export const translation = (key: string) => lookup(key);
+
 /** Ключ, которого нет даже в русском словаре, ловит npm run check:i18n. */
 const missing = (key: string) =>
   process.env.NODE_ENV === "production" ? "" : key;

@@ -1,3 +1,5 @@
+import { tr, lazyMap } from "@/lib/i18n";
+
 /**
  * Настройки учреждения — строка своего учреждения (таблица institution_settings,
  * миграции 20261013120000_institution_settings и
@@ -109,10 +111,10 @@ export type Institution = {
 
 export type InstitutionInput = Omit<Institution, "logoPath" | "updatedAt">;
 
-export const KIND_LABEL: Record<InstitutionKind, string> = {
+export const KIND_LABEL: Record<InstitutionKind, string> = lazyMap(() => ({
   college: "Колледж",
-  university: "Университет",
-};
+  university: tr("errors.institution.universitet"),
+}));
 
 /** Пресеты генератора звонков. */
 export const BELL_PRESETS: Record<InstitutionKind, BellParams> = {
@@ -308,9 +310,9 @@ export function institutionErrors(
 ): InstitutionErrors {
   const e: InstitutionErrors = {};
   if (i.name.trim().length > INSTITUTION_NAME_MAX)
-    e.name = `Название — до ${INSTITUTION_NAME_MAX} символов`;
+    e.name = tr("errors.institution.nazvanie_do_simvolov", { INSTITUTION_NAME_MAX });
   if (i.shortName.trim().length > INSTITUTION_SHORT_MAX)
-    e.shortName = `Короткое название — до ${INSTITUTION_SHORT_MAX} символов`;
+    e.shortName = tr("errors.institution.korotkoe_nazvanie_do_simvolov", { INSTITUTION_SHORT_MAX });
 
   const b = i.bell;
   if (
@@ -330,30 +332,30 @@ export function institutionErrors(
     b.longBreakAfter >= Math.max(b.count, 1)
   )
     e.bell =
-      "Проверьте генератор: пара 20–240 мин, перемены 0–180 мин, пар 1–12, большая перемена — после одной из пар";
+      tr("errors.institution.proverte_generator_para_20_240");
 
   if (i.slots.length < 1 || i.slots.length > MAX_SLOTS)
-    e.slots = `Пар — от 1 до ${MAX_SLOTS}`;
+    e.slots = tr("errors.institution.par_ot_1_do", { MAX_SLOTS });
   else if (i.slots.some((s) => !TIME_RE.test(s.start) || !TIME_RE.test(s.end)))
-    e.slots = "Время пары — ЧЧ:ММ";
+    e.slots = tr("errors.institution.vremya_pary_chch_mm");
   else if (i.slots.some((s) => minutesOf(s.start) >= minutesOf(s.end)))
-    e.slots = "Конец пары должен быть позже начала";
+    e.slots = tr("errors.institution.konec_pary_dolzhen_byt_pozzhe");
   else if (
     i.slots.some(
       (s, k) => k > 0 && minutesOf(s.start) < minutesOf(i.slots[k - 1].end),
     )
   )
-    e.slots = "Пары идут по порядку и не пересекаются";
+    e.slots = tr("errors.institution.pary_idut_po_poryadku_i");
   else if (i.slots.length < usedSlots)
-    e.slots = `В расписании есть занятия на ${usedSlots}-й паре — сначала перенесите их`;
+    e.slots = tr("errors.institution.v_raspisanii_est_zanyatiya_na", { usedSlots });
 
   const sc = i.scale;
   if (sc.length < 2 || sc.length > MAX_SCALE_ROWS)
-    e.scale = `В шкале — от 2 до ${MAX_SCALE_ROWS} строк`;
+    e.scale = tr("errors.institution.v_shkale_ot_2_do", { MAX_SCALE_ROWS });
   else if (sc.some((r) => !r.letter.trim() || r.letter.trim().length > 3))
-    e.scale = "Буква — от 1 до 3 символов";
+    e.scale = tr("errors.institution.bukva_ot_1_do_3");
   else if (new Set(sc.map((r) => r.letter.trim())).size !== sc.length)
-    e.scale = "Буквы в шкале не должны повторяться";
+    e.scale = tr("errors.institution.bukvy_v_shkale_ne_dolzhny");
   else if (
     sc.some(
       (r) =>
@@ -365,42 +367,42 @@ export function institutionErrors(
         r.points > 5,
     )
   )
-    e.scale = "Балл — целое 0–100, GPA — от 0 до 5";
+    e.scale = tr("errors.institution.ball_celoe_0_100_gpa");
   else if (sc.some((r, k) => k > 0 && r.min >= sc[k - 1].min))
-    e.scale = "Баллы «от» идут по убыванию без повторов";
+    e.scale = tr("errors.institution.bally_ot_idut_po_ubyvaniyu");
   else if (sc.some((r, k) => k > 0 && r.points > sc[k - 1].points))
-    e.scale = "GPA не может расти при меньшем балле";
+    e.scale = tr("errors.institution.gpa_ne_mozhet_rasti_pri");
   else if (sc.at(-1)!.min !== 0)
-    e.scale = "Последняя строка шкалы — от 0 баллов";
+    e.scale = tr("errors.institution.poslednyaya_stroka_shkaly_ot_0");
 
   if (
     !Number.isInteger(i.qualityScore) ||
     i.qualityScore < 1 ||
     i.qualityScore > 100
   )
-    e.thresholds = "Порог качества — целое от 1 до 100";
+    e.thresholds = tr("errors.institution.porog_kachestva_celoe_ot_1");
   else if (
     !Number.isInteger(i.attendanceMin) ||
     i.attendanceMin < 0 ||
     i.attendanceMin > 100
   )
-    e.thresholds = "Порог посещаемости — целое от 0 до 100%";
+    e.thresholds = tr("errors.institution.porog_poseschaemosti_celoe_ot_0");
 
   const w = i.weights;
   if (![w.rk1, w.rk2, w.exam].every((v) => isHalfStep(v) && v >= 0 && v <= 100))
-    e.weights = "Доли — от 0 до 100% с шагом 0,5";
+    e.weights = tr("errors.institution.doli_ot_0_do_100");
   else if (w.rk1 + w.rk2 + w.exam !== 100)
-    e.weights = `Сумма долей — 100% (сейчас ${w.rk1 + w.rk2 + w.exam}%)`;
+    e.weights = tr("errors.institution.summa_doley_100_seychas", { value: w.rk1 + w.rk2 + w.exam });
   else if (i.formula === "admission" && w.rk1 !== w.rk2)
-    e.weights = "В формуле допуска РК1 и РК2 весят одинаково";
+    e.weights = tr("errors.institution.v_formule_dopuska_rk1_i");
 
   const [s1, s2] = i.semesters;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   if (![s1.start, s1.end, s2.start, s2.end].every((d) => DATE_RE.test(d)))
-    e.year = "Укажите даты обоих семестров";
+    e.year = tr("errors.institution.ukazhite_daty_oboih_semestrov");
   else if (!(s1.start < s1.end && s1.end < s2.start && s2.start < s2.end))
     e.year =
-      "Семестры идут по порядку: начало раньше конца, второй после первого";
+      tr("errors.institution.semestry_idut_po_poryadku_nachalo");
   else if (
     !Number.isInteger(i.rk1Week) ||
     !Number.isInteger(i.rk2Week) ||
@@ -408,7 +410,7 @@ export function institutionErrors(
     i.rk1Week >= i.rk2Week ||
     i.rk2Week > 30
   )
-    e.year = "Неделя РК1 — раньше недели РК2 (1–30)";
+    e.year = tr("errors.institution.nedelya_rk1_ranshe_nedeli_rk2");
   return e;
 }
 

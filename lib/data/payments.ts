@@ -8,6 +8,8 @@
  * payments_submit, payments_guard).
  */
 import { APP_TIME_ZONE } from "./calendar";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 // ─── Лимиты (= функции базы) ────────────────────────────────────────────────
 
@@ -34,12 +36,12 @@ export const PAYMENT_DETAILS_MAX = 1000;
 
 export type PaymentStatus = "pending" | "confirmed" | "rejected" | "annulled";
 
-export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = lazyMap(() => ({
   pending: "На проверке",
-  confirmed: "Подтверждён",
-  rejected: "Отклонён",
-  annulled: "Аннулирован",
-};
+  confirmed: tr("errors.payments.podtverzhden"),
+  rejected: tr("errors.payments.otklonen"),
+  annulled: tr("errors.payments.annulirovan"),
+}));
 
 export type ScheduleItem = { id?: string; dueDate: string; amount: number };
 
@@ -169,35 +171,35 @@ export type TuitionPlanInput = {
 /** Ошибка суммы или графика (= tuition_schedule_error() в базе) или null. */
 export function tuitionPlanErrors(p: TuitionPlanInput): string | null {
   if (!Number.isFinite(p.total) || p.total <= 0 || p.total > MONEY_MAX)
-    return "Сумма к оплате — больше 0 и не больше 100 000 000 ₸";
+    return tr("errors.payments.summa_k_oplate_bolshe_0");
   if (!isMoney(p.total))
-    return "Сумма к оплате — не больше двух знаков после запятой";
+    return tr("errors.payments.summa_k_oplate_ne_bolshe");
   if (
     !Number.isFinite(p.discount) ||
     p.discount < 0 ||
     p.discount > p.total ||
     (p.discount > 0 && !isMoney(p.discount))
   )
-    return "Скидка — от 0 до суммы к оплате";
+    return tr("errors.payments.skidka_ot_0_do_summy");
   if (p.schedule.length > SCHEDULE_MAX)
-    return `Не больше ${SCHEDULE_MAX} платежей в графике`;
+    return tr("errors.payments.ne_bolshe_platezhey_v_grafike", { SCHEDULE_MAX });
   const dates = new Set<string>();
   let sum = 0;
   for (const [i, item] of p.schedule.entries()) {
     const n = i + 1;
-    if (!validIso(item.dueDate)) return `Платёж ${n}: неверная дата`;
+    if (!validIso(item.dueDate)) return tr("errors.payments.platezh_nevernaya_data", { n });
     if (!isMoney(item.amount))
-      return `Платёж ${n}: сумма — больше 0, не больше двух знаков после запятой`;
+      return tr("errors.payments.platezh_summa_bolshe_0_ne", { n });
     if (dates.has(item.dueDate))
-      return `Платёж ${n}: на дату ${dayText(item.dueDate)} уже есть платёж`;
+      return tr("errors.payments.platezh_na_datu_uzhe_est", { n, dayText: dayText(item.dueDate) });
     dates.add(item.dueDate);
     sum += tiyn(item.amount);
   }
   if ((p.comment ?? "").trim().length > PLAN_COMMENT_MAX)
-    return `Комментарий — не длиннее ${PLAN_COMMENT_MAX} символов`;
+    return tr("errors.payments.kommentariy_ne_dlinnee_simvolov", { PLAN_COMMENT_MAX });
   const due = tiyn(p.total) - tiyn(p.discount);
   if (p.schedule.length && sum !== due)
-    return `Сумма платежей графика (${moneyText(tenge(sum))}) должна быть равна сумме к оплате со скидкой (${moneyText(tenge(due))})`;
+    return tr("errors.payments.summa_platezhey_grafika_dolzhna_byt", { moneyText: moneyText(tenge(sum)), moneyText2: moneyText(tenge(due)) });
   return null;
 }
 
@@ -234,11 +236,11 @@ export const sortSchedule = <T extends ScheduleItem>(items: T[]) =>
 /** paid — закрыт, pending — ждёт оплаты (может быть частично), overdue — срок прошёл. */
 export type ScheduleLineStatus = "paid" | "pending" | "overdue";
 
-export const SCHEDULE_STATUS_LABEL: Record<ScheduleLineStatus, string> = {
-  paid: "Оплачен",
-  pending: "Ожидает",
-  overdue: "Просрочен",
-};
+export const SCHEDULE_STATUS_LABEL: Record<ScheduleLineStatus, string> = lazyMap(() => ({
+  paid: tr("errors.payments.oplachen"),
+  pending: tr("errors.payments.ozhidaet"),
+  overdue: tr("errors.payments.prosrochen"),
+}));
 
 export type ScheduleLine = ScheduleItem & {
   /** Сколько закрыто подтверждёнными (FIFO) */
@@ -338,17 +340,17 @@ export function tuitionSummary(
 /** «через 3 дня», «завтра», «сегодня», «5 дней назад». */
 export function dueInText(dueDate: string, today: string) {
   const n = daysBetween(today, dueDate);
-  if (n === 0) return "сегодня";
-  if (n === 1) return "завтра";
-  if (n === -1) return "вчера";
+  if (n === 0) return tr("errors.payments.segodnya");
+  if (n === 1) return tr("errors.payments.zavtra");
+  if (n === -1) return tr("errors.payments.vchera");
   const abs = Math.abs(n);
   const word =
     abs % 10 === 1 && abs % 100 !== 11
-      ? "день"
+      ? tr("errors.payments.den")
       : [2, 3, 4].includes(abs % 10) && ![12, 13, 14].includes(abs % 100)
-        ? "дня"
-        : "дней";
-  return n > 0 ? `через ${abs} ${word}` : `${abs} ${word} назад`;
+        ? tr("errors.payments.dnya")
+        : tr("errors.payments.dney");
+  return n > 0 ? tr("errors.payments.cherez", { abs, word: valueLabel(word) }) : tr("errors.payments.nazad", { abs, word: valueLabel(word) });
 }
 
 /** План на учебный год: этот год, иначе последний. */
@@ -450,8 +452,8 @@ export function receiptTypeOf(bytes: Uint8Array): ReceiptType | null {
   return null;
 }
 
-export const RECEIPT_TYPE_ERROR = "Чек — PDF, JPEG или PNG";
-export const RECEIPT_SIZE_ERROR = `Файл чека — не больше ${RECEIPT_MAX_MB} МБ`;
+export const RECEIPT_TYPE_ERROR = () => tr("errors.payments.chek_pdf_jpeg_ili_png");
+export const RECEIPT_SIZE_ERROR = () => tr("errors.payments.fayl_cheka_ne_bolshe_mb", { RECEIPT_MAX_MB });
 
 /** Путь файла чека: {institution_id}/{uid студента}/{uuid}.{ext}. */
 export const receiptPath = (
@@ -477,27 +479,27 @@ export function receiptInputErrors(
   today: string,
 ): Partial<Record<"amount" | "paidOn", string>> {
   const errors: Partial<Record<"amount" | "paidOn", string>> = {};
-  if (input.amount === null) errors.amount = "Укажите сумму";
+  if (input.amount === null) errors.amount = tr("errors.payments.ukazhite_summu");
   else if (!isMoney(input.amount))
-    errors.amount = "Сумма — больше 0, не больше двух знаков после запятой";
-  if (!input.paidOn) errors.paidOn = "Укажите дату оплаты";
+    errors.amount = tr("errors.payments.summa_bolshe_0_ne_bolshe");
+  if (!input.paidOn) errors.paidOn = tr("errors.payments.ukazhite_datu_oplaty");
   else if (!validIso(input.paidOn) || input.paidOn < "2000-01-01")
-    errors.paidOn = "Неверная дата оплаты";
+    errors.paidOn = tr("errors.payments.nevernaya_data_oplaty");
   else if (input.paidOn > today)
-    errors.paidOn = "Дата оплаты не может быть в будущем";
+    errors.paidOn = tr("errors.payments.data_oplaty_ne_mozhet_byt");
   return errors;
 }
 
 /** Причина отклонения / аннулирования: 3–500 символов. */
 export const reasonError = (reason: string, what: string) =>
   reason.trim().length < REASON_MIN || reason.trim().length > REASON_MAX
-    ? `Укажите причину ${what} (от ${REASON_MIN} до ${REASON_MAX} символов)`
+    ? tr("errors.payments.ukazhite_prichinu_ot_do_simvolov", { what, REASON_MIN, REASON_MAX })
     : null;
 
 /** Имя файла при скачивании: «Чек_2026-10-01.pdf». */
 export const receiptDownloadName = (
   p: Pick<PaymentRecord, "paidOn" | "mimeType">,
-) => `Чек_${p.paidOn}${RECEIPT_EXTENSION[p.mimeType]}`;
+) => tr("errors.payments.chek", { paidOn: p.paidOn, value: RECEIPT_EXTENSION[p.mimeType] });
 
 // ─── Импорт из Excel ────────────────────────────────────────────────────────
 
@@ -528,18 +530,18 @@ export function parseTuitionTable(
   table: string[][],
 ): { ok: true; rows: TuitionRawRow[] } | { ok: false; error: string } {
   const headerIndex = table.findIndex((r) => r.some((c) => c.trim()));
-  if (headerIndex < 0) return { ok: false, error: "Файл пустой" };
+  if (headerIndex < 0) return { ok: false, error: tr("errors.payments.fayl_pustoy") };
   const canonical = (h: string) => {
     const k = headerKey(h);
     if (["студент (id)", "студент", "id", "id студента"].includes(k))
       return "Студент (ID)";
-    if (["учебный год", "год"].includes(k)) return "Учебный год";
+    if (["учебный год", tr("errors.payments.god")].includes(k)) return "Учебный год";
     if (["сумма", "всего", "всего к оплате", "сумма к оплате"].includes(k))
       return "Сумма";
     if (k === "скидка") return "Скидка";
     const pair = /^(дата|сумма) (\d{1,2})$/.exec(k);
     if (pair)
-      return `${pair[1] === "дата" ? "Дата" : "Сумма"} ${Number(pair[2])}`;
+      return `${valueLabel(pair[1] === "дата" ? tr("errors.payments.data_2") : "Сумма")} ${Number(pair[2])}`;
     return null;
   };
   const columns = table[headerIndex].map(canonical);
@@ -549,7 +551,7 @@ export function parseTuitionTable(
   if (missing.length)
     return {
       ok: false,
-      error: `В файле нет колонок: ${missing.join(", ")} — скачайте шаблон`,
+      error: tr("errors.payments.v_fayle_net_kolonok_skachayte", { join: missing.join(", ") }),
     };
   const rows: TuitionRawRow[] = [];
   for (let i = headerIndex + 1; i < table.length; i++) {
@@ -561,7 +563,7 @@ export function parseTuitionTable(
     });
     rows.push({ row: i + 1, values });
   }
-  if (!rows.length) return { ok: false, error: "В файле нет строк с данными" };
+  if (!rows.length) return { ok: false, error: tr("errors.payments.v_fayle_net_strok_s") };
   return { ok: true, rows };
 }
 
@@ -614,26 +616,26 @@ export function planTuitionImport(
     const student = idRaw
       ? ctx.students.find((s) => lower(s.id) === lower(idRaw))
       : undefined;
-    if (!idRaw) errors.push("Не указан ID студента");
-    else if (!student) errors.push(`Студента «${idRaw}» нет в системе`);
-    else if (student.archived) errors.push("Студент в архиве");
+    if (!idRaw) errors.push(tr("errors.payments.ne_ukazan_id_studenta"));
+    else if (!student) errors.push(tr("errors.payments.studenta_net_v_sisteme", { idRaw }));
+    else if (student.archived) errors.push(tr("errors.payments.student_v_arhive"));
     else if (student.funding !== "Платное")
-      errors.push("Студент обучается не на платной основе — план не нужен");
+      errors.push(tr("errors.payments.student_obuchaetsya_ne_na_platnoy"));
 
     const yearRaw = v["Учебный год"] ?? "";
     const year = parseAcademicYear(yearRaw);
-    if (!yearRaw.trim()) errors.push("Не указан учебный год");
+    if (!yearRaw.trim()) errors.push(tr("errors.payments.ne_ukazan_uchebnyy_god"));
     else if (year === null)
-      errors.push(`Учебный год «${yearRaw}» — например, 2026 или 2026–2027`);
+      errors.push(tr("errors.payments.uchebnyy_god_naprimer_2026_ili", { yearRaw }));
 
     const total = parseMoney(v["Сумма"]);
-    if (total === null) errors.push("Не указана сумма");
+    if (total === null) errors.push(tr("errors.payments.ne_ukazana_summa"));
     else if (Number.isNaN(total))
-      errors.push(`Сумма «${v["Сумма"]}» — не число`);
+      errors.push(tr("errors.payments.summa_ne_chislo", { value: v["Сумма"] }));
     const discountRaw = parseMoney(v["Скидка"]);
     const discount = discountRaw === null ? 0 : discountRaw;
     if (Number.isNaN(discount))
-      errors.push(`Скидка «${v["Скидка"]}» — не число`);
+      errors.push(tr("errors.payments.skidka_ne_chislo", { value: v["Скидка"] }));
 
     const schedule: ScheduleItem[] = [];
     const pairs = Object.keys(v)
@@ -652,12 +654,12 @@ export function planTuitionImport(
       if (!dateRaw && !amountRaw) continue;
       const date = parsePaymentDate(dateRaw);
       const amount = parseMoney(amountRaw);
-      if (date === null) errors.push(`Платёж ${n}: не указана дата`);
+      if (date === null) errors.push(tr("errors.payments.platezh_ne_ukazana_data", { n }));
       else if (date === "")
-        errors.push(`Платёж ${n}: дата «${dateRaw}» — ДД.ММ.ГГГГ`);
-      if (amount === null) errors.push(`Платёж ${n}: не указана сумма`);
+        errors.push(tr("errors.payments.platezh_data_dd_mm_gggg", { n, dateRaw }));
+      if (amount === null) errors.push(tr("errors.payments.platezh_ne_ukazana_summa", { n }));
       else if (Number.isNaN(amount))
-        errors.push(`Платёж ${n}: сумма «${amountRaw}» — не число`);
+        errors.push(tr("errors.payments.platezh_summa_ne_chislo", { n, amountRaw }));
       if (date && amount !== null && !Number.isNaN(amount))
         schedule.push({ dueDate: date, amount });
     }
@@ -675,7 +677,7 @@ export function planTuitionImport(
     if (key) {
       const first = seen.get(key);
       if (first !== undefined)
-        errors.push(`Повтор: этот студент и год уже в строке ${first}`);
+        errors.push(tr("errors.payments.povtor_etot_student_i_god", { first }));
       else seen.set(key, raw.row);
     }
 

@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Каркас вкладки веб-кабинета, пока грузится её код (next/dynamic):
  * вкладки монтируются при первом открытии, дальше остаются под `hidden`.
@@ -10,7 +12,7 @@ export function TabSkeleton() {
       className="flex flex-col gap-3 rounded-2xl border border-blk-border bg-blk-card p-6"
     >
       <span className="sr-only" role="status">
-        Загрузка раздела…
+        {tr("common.tab_skeleton.zagruzka_razdela")}
       </span>
       <div className={`h-6 w-48 ${block}`} />
       {[0, 1, 2, 3].map((i) => (

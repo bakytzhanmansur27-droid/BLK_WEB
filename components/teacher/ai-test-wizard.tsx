@@ -899,7 +899,7 @@ export function AiTestWizard({
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as TestKind)}
-                title={TEST_KIND_HINT}
+                title={TEST_KIND_HINT()}
                 className={fieldClass}
               >
                 {TEST_KINDS.map((k) => (
@@ -920,7 +920,7 @@ export function AiTestWizard({
           </div>
           {kind !== "Обычный" && (
             <p className="mx-6 mt-1.5 text-xs text-blk-muted">
-              {TEST_KIND_HINT}
+              {TEST_KIND_HINT()}
             </p>
           )}
 

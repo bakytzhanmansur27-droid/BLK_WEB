@@ -22,6 +22,8 @@ import {
 import type { AppStatus } from "@/lib/dev/types";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { sameOriginPath } from "@/lib/supabase/home";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const POLL_MS = 30_000;
 
@@ -104,11 +106,11 @@ export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
           <screen.Icon className="size-6" />
         </span>
         <h1 className="mt-4 text-xl font-semibold">
-          {finished ? screen.done : screen.title}
+          {valueLabel(finished ? screen.done : screen.title)}
         </h1>
         <p className="mt-2 text-sm whitespace-pre-line text-blk-muted">
           {finished
-            ? "Открываем приложение…"
+            ? tr("common.maintenance_screen.otkryvaem_prilozhenie")
             : (kind === "maintenance" && status?.message) || screen.text}
         </p>
         <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
@@ -123,7 +125,7 @@ export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
             ) : (
               <RefreshCw className="size-4" />
             )}
-            Проверить снова
+            {tr("common.maintenance_screen.proverit_snova")}
           </button>
           {status ? (
             <button
@@ -133,14 +135,14 @@ export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
               className={`${secondaryButtonClass} justify-center`}
             >
               <LogOut className="size-4" />
-              Выйти
+              {tr("common.maintenance_screen.vyyti")}
             </button>
           ) : (
             <Link
               href="/login"
               className={`${secondaryButtonClass} justify-center`}
             >
-              Войти
+              {tr("common.maintenance_screen.voyti")}
             </Link>
           )}
         </div>
@@ -149,7 +151,7 @@ export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
             href="/dev#maintenance"
             className="mt-4 text-sm text-blk-accent hover:underline"
           >
-            Панель разработчика
+            {tr("common.maintenance_screen.panel_razrabotchika")}
           </Link>
         )}
       </section>

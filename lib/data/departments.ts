@@ -7,6 +7,7 @@
  * departments_name_format и индекс departments_name_ci_key в базе.
  */
 import { normalizeCode, sameCode } from "./codes";
+import { tr } from "@/lib/i18n";
 
 export const DEPARTMENT_NAME_MAX = 100;
 
@@ -33,16 +34,16 @@ export function departmentNameError(
   exceptId?: string,
 ): string | null {
   const name = normalizeDepartmentName(value);
-  if (!name) return "Укажите название кафедры";
+  if (!name) return tr("admin.departments.ukazhite_nazvanie_kafedry");
   // Символы, как char_length() в базе (не UTF-16 единицы)
   if ([...name].length > DEPARTMENT_NAME_MAX)
-    return `Название кафедры — не длиннее ${DEPARTMENT_NAME_MAX} символов`;
+    return tr("admin.departments.nazvanie_kafedry_ne_dlinnee_simvolov", { DEPARTMENT_NAME_MAX });
   if (/[\u0000-\u001f\u007f]/.test(name))
-    return "В названии кафедры есть недопустимые символы";
+    return tr("admin.departments.v_nazvanii_kafedry_est_nedopustimye");
   const taken = departments.find(
     (d) => d.id !== exceptId && sameCode(d.name, name),
   );
-  return taken ? `Кафедра «${taken.name}» уже есть` : null;
+  return taken ? tr("admin.departments.kafedra_uzhe_est", { name: taken.name }) : null;
 }
 
 /** Сравнение названий для списков выбора. */

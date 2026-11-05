@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { tr } from "@/lib/i18n";
 
 /** Полноэкранное приветствие после входа; перенаправление делает родитель. */
 export function WelcomeSplash({
@@ -60,7 +61,7 @@ export function WelcomeSplash({
           />
         </div>
         <p className="mt-3 text-xs text-blk-muted">
-          Перенаправление в панель «{roleLabel}»...
+          {tr("auth.welcome_splash.perenapravlenie_v_panel", { roleLabel })}
         </p>
       </div>
     </div>

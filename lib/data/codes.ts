@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Коды справочников и людей — свободный текст: группа «ИС 2-23 (каз)»,
  * студент «ST-24001» или «2024/017», преподаватель «T-013».
@@ -34,14 +36,14 @@ export function codeError(
   exceptId?: string,
 ): string | null {
   const code = normalizeCode(value);
-  if (!code) return `${label} не указан`;
+  if (!code) return tr("errors.codes.ne_ukazan", { label });
   // Символы, как char_length() в базе (не UTF-16 единицы)
   if ([...code].length > CODE_MAX)
-    return `${label} «${code}» — не длиннее ${CODE_MAX} символов`;
+    return tr("errors.codes.ne_dlinnee_simvolov", { label, code, CODE_MAX });
   if (/[\u0000-\u001f\u007f]/.test(code))
-    return `${label} «${code}» — недопустимые символы`;
+    return tr("errors.codes.nedopustimye_simvoly", { label, code });
   const busy = taken.find((x) => x.id !== exceptId && sameCode(x.id, code));
-  return busy ? `${label} ${busy.id} уже занят` : null;
+  return busy ? tr("errors.codes.uzhe_zanyat", { label, id: busy.id }) : null;
 }
 
 // ─── Автонумерация ──────────────────────────────────────────────────────────

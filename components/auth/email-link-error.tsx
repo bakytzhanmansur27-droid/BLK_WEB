@@ -19,6 +19,7 @@ import {
 } from "@/lib/auth/email-link";
 import { requestPasswordReset } from "@/lib/auth/reset";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,7 +46,7 @@ export function EmailLinkError({
     e.preventDefault();
     if (sending) return;
     const value = email.trim().toLowerCase();
-    if (!EMAIL_RE.test(value)) return setError("Укажите email");
+    if (!EMAIL_RE.test(value)) return setError(tr("auth.email_link_error.ukazhite_email"));
     setError(null);
     setSending(true);
     const failed = await requestPasswordReset(value);
@@ -60,13 +61,12 @@ export function EmailLinkError({
         <div className="flex size-12 items-center justify-center rounded-full bg-emerald-300/10 text-emerald-300">
           <CircleCheck className="size-6" />
         </div>
-        <h1 className="text-xl font-semibold">Проверьте почту</h1>
+        <h1 className="text-xl font-semibold">{tr("auth.email_link_error.proverte_pochtu")}</h1>
         <p className="text-sm text-blk-muted">
-          Если {email.trim().toLowerCase()} зарегистрирован, на него придёт
-          новая ссылка. Её можно открыть на любом устройстве.
+          {tr("auth.email_link_error.esli_zaregistrirovan_na_nego_pridet", { toLowerCase: email.trim().toLowerCase() })}
         </p>
         <Link href="/login" className={secondaryButtonClass}>
-          Ко входу
+          {tr("auth.email_link_error.ko_vhodu")}
         </Link>
       </div>
     );
@@ -77,7 +77,7 @@ export function EmailLinkError({
         <MailWarning className="size-6" />
       </div>
       <h1 className="text-xl font-semibold">
-        {type ? LINK_ERROR_TITLE[type] : LINK_ERROR_TITLE_UNKNOWN}
+        {type ? LINK_ERROR_TITLE[type] : LINK_ERROR_TITLE_UNKNOWN()}
       </h1>
       <p className="text-sm text-blk-muted">{linkErrorText(type, failure)}</p>
 
@@ -107,7 +107,7 @@ export function EmailLinkError({
             className={`${primaryButtonClass} justify-center disabled:cursor-wait disabled:opacity-80`}
           >
             {sending && <LoaderCircle className="size-4 animate-spin" />}
-            Отправить ссылку
+            {tr("auth.email_link_error.otpravit_ssylku")}
           </button>
         </form>
       ) : (
@@ -118,11 +118,11 @@ export function EmailLinkError({
               onClick={() => setStep("form")}
               className={primaryButtonClass}
             >
-              Запросить новую ссылку
+              {tr("auth.email_link_error.zaprosit_novuyu_ssylku")}
             </button>
           )}
           <Link href="/login" className={secondaryButtonClass}>
-            Ко входу
+            {tr("auth.email_link_error.ko_vhodu")}
           </Link>
         </div>
       )}

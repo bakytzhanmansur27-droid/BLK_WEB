@@ -19,6 +19,8 @@ import {
   type NotificationType,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const TITLE_MAX = 80;
 const MESSAGE_MAX = 500;
@@ -46,8 +48,8 @@ export function AnnouncementModal({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (sending) return;
     const next = {
-      title: title.trim() ? undefined : "Введите заголовок",
-      message: message.trim() ? undefined : "Введите текст объявления",
+      title: title.trim() ? undefined : tr("common.announcement_modal.vvedite_zagolovok"),
+      message: message.trim() ? undefined : tr("common.announcement_modal.vvedite_tekst_obyavleniya"),
     };
     setErrors(next);
     if (next.title || next.message || !group) return;
@@ -59,29 +61,28 @@ export function AnnouncementModal({ onClose }: { onClose: () => void }) {
         type,
         recipient,
       });
-      toast.success("Объявление отправлено", {
-        description: `Группа ${group} · ${recipientCount(db, recipient)} студ.`,
+      toast.success(tr("common.announcement_modal.obyavlenie_otpravleno"), {
+        description: tr("common.announcement_modal.gruppa_stud", { group, recipientCount: recipientCount(db, recipient) }),
       });
       onClose();
     } catch (err) {
       setSending(false);
       if (err instanceof DataError)
-        toast.error("Объявление не отправлено", { description: err.message });
+        toast.error(tr("common.announcement_modal.obyavlenie_ne_otpravleno"), { description: err.message });
       else throw err;
     }
   }
 
   return (
-    <Modal title="Объявление группе" onClose={onClose}>
+    <Modal title={tr("common.announcement_modal.obyavlenie_gruppe")} onClose={onClose}>
       <form onSubmit={submit} noValidate>
         <fieldset disabled={sending} className="flex flex-col gap-4 px-6 py-5">
           {groups.length === 0 ? (
             <p className="text-sm text-blk-muted">
-              У вас пока нет групп — объявления можно отправлять только своим
-              группам.
+              {tr("common.announcement_modal.u_vas_poka_net_grupp")}
             </p>
           ) : (
-            <Field label="Группа">
+            <Field label={valueLabel("Группа")}>
               <select
                 value={group}
                 onChange={(e) => setGroup(e.target.value)}
@@ -95,15 +96,15 @@ export function AnnouncementModal({ onClose }: { onClose: () => void }) {
               </select>
               <span className="flex items-center gap-1.5 text-xs text-blk-muted">
                 <Users className="size-3.5" />
-                Получат: {recipientCount(db, recipient)}
+                {tr("common.announcement_modal.poluchat", { recipientCount: recipientCount(db, recipient) })}
               </span>
             </Field>
           )}
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-[#c9c9cf]">Тип</span>
+            <span className="text-xs font-medium text-[#c9c9cf]">{tr("common.announcement_modal.tip")}</span>
             <div
               role="radiogroup"
-              aria-label="Тип объявления"
+              aria-label={tr("common.announcement_modal.tip_obyavleniya")}
               className="grid grid-cols-3 gap-2"
             >
               {NOTIFICATION_TYPES.map((t) => (
@@ -119,21 +120,21 @@ export function AnnouncementModal({ onClose }: { onClose: () => void }) {
                       : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:text-blk-text"
                   }`}
                 >
-                  {t}
+                  {valueLabel(t)}
                 </button>
               ))}
             </div>
           </div>
-          <Field label="Заголовок" error={errors.title}>
+          <Field label={tr("common.announcement_modal.zagolovok")} error={errors.title}>
             <input
               value={title}
               maxLength={TITLE_MAX}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Например: Пара переносится"
+              placeholder={tr("common.announcement_modal.naprimer_para_perenositsya")}
               className={fieldClass}
             />
           </Field>
-          <Field label="Текст" error={errors.message}>
+          <Field label={tr("common.announcement_modal.tekst")} error={errors.message}>
             <textarea
               value={message}
               maxLength={MESSAGE_MAX}
@@ -147,7 +148,7 @@ export function AnnouncementModal({ onClose }: { onClose: () => void }) {
           </Field>
         </fieldset>
         <ModalActions
-          submitLabel="Отправить"
+          submitLabel={tr("common.report_problem.otpravit")}
           onCancel={onClose}
           pending={sending}
         />

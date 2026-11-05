@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Cloudflare Turnstile (невидимая CAPTCHA) перед запросами Supabase Auth,
  * которые она защищает: вход (/api/auth/login), проверка текущего пароля
@@ -16,19 +18,16 @@ const TURNSTILE_SCRIPT = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explici
 /** Невидимый режим отвечает за 1–2 с; запас — на «Managed» с галочкой. */
 const TOKEN_TIMEOUT_MS = 60_000;
 
-export const CAPTCHA_ERROR =
-  "Не удалось пройти проверку безопасности — обновите страницу и попробуйте ещё раз";
+export const CAPTCHA_ERROR = () => tr("auth.turnstile.ne_udalos_proyti_proverku_bezopasnosti");
 
 /**
  * Supabase требует CAPTCHA, а ключа сайта нет — токена не будет ни у одной
  * попытки, обновление страницы не поможет (`captchaNotConfigured()`).
  */
-export const CAPTCHA_SETUP_ERROR =
-  "Вход временно недоступен: не настроена проверка безопасности. Сообщите администратору";
+export const CAPTCHA_SETUP_ERROR = () => tr("auth.turnstile.vhod_vremenno_nedostupen_ne_nastroena");
 
 /** Для лога сервера: что не так и где чинить (без значений ключей). */
-export const CAPTCHA_SETUP_LOG =
-  "Supabase требует CAPTCHA (Authentication → Attack Protection), а NEXT_PUBLIC_TURNSTILE_SITE_KEY не задан — задайте ключ сайта Turnstile (и хост в виджете Cloudflare) или выключите CAPTCHA в Supabase";
+export const CAPTCHA_SETUP_LOG = () => tr("auth.turnstile.supabase_trebuet_captcha_authentication");
 
 /** Публичный ключ сайта; читается при вызове (тесты CSP меняют env). */
 export function turnstileSiteKey() {
@@ -40,7 +39,7 @@ export type TurnstileAction = "login" | "password" | "reset";
 
 export class CaptchaError extends Error {
   constructor() {
-    super(CAPTCHA_ERROR);
+    super(CAPTCHA_ERROR());
     this.name = "CaptchaError";
   }
 }

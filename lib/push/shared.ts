@@ -4,6 +4,7 @@
  * показ и клик — public/sw.js.
  */
 import { isPhoneUserAgent, roleHome, type Role } from "@/lib/supabase/home";
+import { tr } from "@/lib/i18n";
 
 /** Публичный VAPID-ключ (base64url). Пусто — push не настроен. */
 export const VAPID_PUBLIC_KEY =
@@ -52,12 +53,12 @@ export function lockScreenText(item: {
   if (item.kind === "submission_reviewed" && /доработк/i.test(item.title))
     return {
       title: item.subject
-        ? `Работа на доработке: ${item.subject}`
-        : "Работа на доработке",
+        ? tr("errors.shared.rabota_na_dorabotke", { subject: item.subject })
+        : tr("errors.inbox.rabota_na_dorabotke"),
       body: "",
     };
   return {
-    title: item.subject ? `Новая оценка по ${item.subject}` : "Новая оценка",
+    title: item.subject ? tr("errors.shared.novaya_ocenka_po", { subject: item.subject }) : tr("errors.shared.novaya_ocenka"),
     body: "",
   };
 }

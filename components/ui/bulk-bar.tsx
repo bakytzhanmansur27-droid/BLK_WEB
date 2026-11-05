@@ -3,6 +3,7 @@
 import { Archive, ArchiveRestore, FileSpreadsheet } from "lucide-react";
 import type { ReactNode } from "react";
 import { buildWorkbook, XLSX_MIME, type Cell, type Sheet } from "@/lib/xlsx";
+import { tr } from "@/lib/i18n";
 
 /** Скачать книгу .xlsx: «students-2026-10-01.xlsx». */
 export function downloadWorkbook(fileBase: string, sheets: Sheet[]) {
@@ -62,7 +63,7 @@ export function BulkBar({
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blk-accent/30 bg-blk-accent/5 px-4 py-2.5 text-sm">
       <span>
-        Выбрано: <span className="font-medium">{count}</span>
+        {tr("common.bulk_bar.vybrano")}{" "}<span className="font-medium">{count}</span>
       </span>
       <div className="flex flex-wrap items-center gap-2">
         {children}
@@ -73,7 +74,7 @@ export function BulkBar({
           className={bulkButtonClass}
         >
           <FileSpreadsheet className="size-4 text-blk-accent" />
-          Экспорт .xlsx
+          {tr("common.bulk_bar.eksport_xlsx")}
         </button>
         {archived ? (
           <button
@@ -83,7 +84,7 @@ export function BulkBar({
             className={bulkButtonClass}
           >
             <ArchiveRestore className="size-4 text-emerald-300" />
-            Восстановить
+            {tr("common.bulk_bar.vosstanovit")}
           </button>
         ) : (
           <button
@@ -92,7 +93,7 @@ export function BulkBar({
             disabled={busy}
             className="flex items-center gap-1.5 rounded-lg border border-[#ff5c8a]/30 px-3 py-1.5 text-[#ff8fae] transition-colors hover:bg-[#ff5c8a]/10 disabled:pointer-events-none disabled:opacity-50"
           >
-            <Archive className="size-4" />В архив
+            <Archive className="size-4" />{tr("common.bulk_bar.v_arhiv")}
           </button>
         )}
         <button
@@ -100,7 +101,7 @@ export function BulkBar({
           onClick={onClear}
           className="rounded-lg px-3 py-1.5 text-blk-muted transition-colors hover:text-blk-text"
         >
-          Снять выделение
+          {tr("common.bulk_bar.snyat_vydelenie")}
         </button>
       </div>
     </div>
@@ -129,7 +130,7 @@ export function ArchiveToggle({
       }`}
     >
       <Archive className="size-4" />
-      Показать архив
+      {tr("common.bulk_bar.pokazat_arhiv")}
       <span className="text-xs text-blk-muted tabular-nums">{count}</span>
     </button>
   );

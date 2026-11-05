@@ -3,6 +3,7 @@ import "server-only";
 import type { ImportKind, InviteResult } from "@/lib/data/import";
 import type { AdminClient } from "./admin";
 import { errorInfo, logError } from "./errors";
+import { tr } from "@/lib/i18n";
 
 type AuthError = { code?: string; status?: number; message?: string };
 
@@ -14,9 +15,9 @@ export function inviteErrorText(e: unknown) {
     err.status === 429 ||
     /rate limit/i.test(err.message ?? "")
   )
-    return "лимит писем Supabase исчерпан — подключите свой SMTP (Authentication → Emails) или повторите позже";
+    return tr("errors.invite.limit_pisem_supabase_ischerpan_podklyuch");
   if (/invalid.*email|email.*invalid/i.test(err.message ?? ""))
-    return "Supabase не принял этот email";
+    return tr("errors.invite.supabase_ne_prinyal_etot_email");
   return errorInfo(e).message;
 }
 
@@ -38,8 +39,7 @@ async function findUserId(admin: AdminClient, email: string) {
 }
 
 /** Аккаунт уже принадлежит другому учреждению (или это разработчик платформы). */
-export const FOREIGN_ACCOUNT =
-  "этот email уже используется в другом учреждении — укажите другой";
+export const FOREIGN_ACCOUNT = () => tr("errors.invite.etot_email_uzhe_ispolzuetsya_v");
 
 /**
  * Профиль ↔ запись + учреждение и роль (админа не понижаем), имя — если
@@ -63,7 +63,7 @@ async function link(
     profile?.role === "developer" ||
     (profile?.institution_id && profile.institution_id !== institutionId)
   )
-    throw new Error(FOREIGN_ACCOUNT);
+    throw new Error(FOREIGN_ACCOUNT());
 
   // Аккаунт привязан ровно к одной записи
   const unlink = await admin
@@ -128,7 +128,7 @@ export async function invitePeople(
         id,
         email: "",
         status: "error",
-        message: "запись не найдена",
+        message: tr("errors.invite.zapis_ne_naydena"),
       });
       continue;
     }

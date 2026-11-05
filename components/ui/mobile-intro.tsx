@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useDataStatus } from "@/lib/data/provider";
 import { APP_BACKGROUND, INTRO_GO_ATTR, INTRO_PLAY_ATTR } from "@/lib/pwa";
+import { tr } from "@/lib/i18n";
 
 const LETTERS = [..."Blvck"];
 /** Кроссфейд заставки и приложения (мс) — то же, что --blk-intro-leave. */
@@ -252,7 +253,7 @@ function IntroOverlay({ onDone }: { onDone: () => void }) {
     <div
       ref={overlayRef}
       role="status"
-      aria-label="Blvck.App — загрузка"
+      aria-label={tr("common.mobile_intro.blvck_app_zagruzka")}
       className="blk-intro"
       data-state={leaving ? "leave" : played ? "wait" : "in"}
     >

@@ -105,7 +105,7 @@ export function GroupModal({
               autoFocus={!isEdit}
               value={values.id}
               onChange={(e) => update("id", e.target.value)}
-              placeholder={GROUP_CODE_PLACEHOLDER}
+              placeholder={GROUP_CODE_PLACEHOLDER()}
               className={`${fieldClass} font-mono`}
             />
           </Field>

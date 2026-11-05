@@ -1,5 +1,7 @@
 "use client";
 
+import { LanguageList } from "@/components/ui/language-switch";
+import { tr } from "@/lib/i18n";
 import {
   Bell,
   Info,
@@ -22,11 +24,9 @@ import {
   APP_VERSION,
   STUDENT_NOTIFY_KINDS,
   SUPPORT_EMAIL,
-  type AppSettings,
   type NotifyKind,
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
-import { FEATURES } from "@/lib/features";
 import { useMyProfile } from "./my-profile";
 
 const PASSWORD_MIN = 8;
@@ -133,19 +133,9 @@ export function SettingsScreen({
   notifyKinds?: NotifyKind[];
   email?: string;
 } = {}) {
-  const { profile, settings, update } = useMyProfile();
+  const { profile } = useMyProfile();
   const { signOut, pending: signingOut } = useSignOut();
   const [passwordOpen, setPasswordOpen] = useState(false);
-
-  async function save(next: AppSettings) {
-    try {
-      await update({ settings: next });
-    } catch (e) {
-      toast.error("Настройка не сохранена", {
-        description: (e as Error).message,
-      });
-    }
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -187,33 +177,8 @@ export function SettingsScreen({
         <NotifySwitches kinds={notifyKinds} />
       </Group>
 
-      <Group icon={Languages} title="Язык">
-        <div role="radiogroup" aria-label="Язык">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={settings.language === "ru"}
-            onClick={() => void save({ ...settings, language: "ru" })}
-            className="flex w-full items-center justify-between px-4 py-3 text-sm"
-          >
-            Русский
-            {settings.language === "ru" && (
-              <span className="text-sm text-blk-accent">выбран</span>
-            )}
-          </button>
-          {/* Перевода интерфейса пока нет — скрыто (FEATURES.kazakhLanguage) */}
-          {FEATURES.kazakhLanguage && (
-            <div
-              aria-disabled
-              className="flex w-full items-center justify-between border-t border-blk-border px-4 py-3 text-sm text-blk-muted"
-            >
-              Қазақша
-              <span className="rounded-full bg-[#26262c] px-2 py-0.5 text-sm">
-                скоро
-              </span>
-            </div>
-          )}
-        </div>
+      <Group icon={Languages} title={tr("common.language.title")}>
+        <LanguageList />
       </Group>
 
       <Group icon={Info} title="О приложении">

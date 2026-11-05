@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { reportError } from "@/lib/sentry/bridge";
+import { tr } from "@/lib/i18n";
 
 /**
  * Экран «Что-то пошло не так» вместо белой страницы Next при падении
@@ -47,12 +48,10 @@ export function ErrorScreen({
         }}
       >
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
-          Что-то пошло не так
+          {tr("common.error_screen.chto_to_poshlo_ne_tak")}
         </h1>
         <p style={{ margin: "8px 0 20px", fontSize: 14, color: "#8a8a93" }}>
-          Мы уже знаем об ошибке. Попробуйте ещё раз — введённые данные на
-          других экранах не потеряются.
-          {error.digest ? ` Код: ${error.digest}` : ""}
+          {tr("common.error_screen.my_uzhe_znaem_ob_oshibke", { value: error.digest ? tr("common.error_screen.kod", { digest: error.digest }) : "" })}
         </p>
         <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
           <button
@@ -69,7 +68,7 @@ export function ErrorScreen({
               cursor: "pointer",
             }}
           >
-            Попробовать снова
+            {tr("common.error_screen.poprobovat_snova")}
           </button>
           <button
             type="button"
@@ -84,7 +83,7 @@ export function ErrorScreen({
               cursor: "pointer",
             }}
           >
-            Перезагрузить
+            {tr("common.error_screen.perezagruzit")}
           </button>
         </div>
       </div>

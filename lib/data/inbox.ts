@@ -20,6 +20,8 @@ import type {
   InboxTarget,
   Notification,
 } from "./types";
+import { tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Сколько последних уведомлений держим в снимке (в базе — 90 дней). */
 export const INBOX_LIMIT = 200;
@@ -67,7 +69,7 @@ export const unreadCount = (items: InboxItem[]) =>
 
 /** «12.10, 23:59» по времени вуза — как notify_when() в базе. */
 export function notifyWhen(iso: string) {
-  const date = new Date(iso).toLocaleDateString("ru-RU", {
+  const date = new Date(iso).toLocaleDateString(intlLocale(), {
     day: "2-digit",
     month: "2-digit",
     timeZone: APP_TIME_ZONE,
@@ -280,8 +282,8 @@ export function demoInbox(
         feed.notify({
           owner: me,
           kind: "grade",
-          title: `Новая оценка: ${subjectName(after, g.subjectId)}`,
-          body: `${GRADE_PART_LABEL[part]} — ${value}${final === null ? "" : ` · итог ${final}`}`,
+          title: tr("errors.inbox.novaya_ocenka", { subjectName: subjectName(after, g.subjectId) }),
+          body: `${GRADE_PART_LABEL[part]} — ${value}${final === null ? "" : tr("errors.inbox.itog", { final })}`,
           target: "grades",
           ref: { subjectId: g.subjectId },
           key,
@@ -307,7 +309,7 @@ export function demoInbox(
       const lesson = after.lessons.find((l) => l.id === r.lessonId);
       if (!lesson) continue;
       const subject = subjectName(after, lesson.subjectId);
-      const when = `${r.date.slice(8, 10)}.${r.date.slice(5, 7)}, ${lesson.slot + 1}-я пара`;
+      const when = tr("errors.inbox.ya_para", { slice: r.date.slice(8, 10), slice2: r.date.slice(5, 7), value: lesson.slot + 1 });
       const ref = {
         subjectId: lesson.subjectId,
         lessonId: r.lessonId,
@@ -321,8 +323,8 @@ export function demoInbox(
           feed.notify({
             owner: me,
             kind: "lesson_score",
-            title: `Оценка за занятие: ${subject}`,
-            body: `${r.score} баллов · ${when}`,
+            title: tr("errors.inbox.ocenka_za_zanyatie", { subject }),
+            body: tr("errors.inbox.ballov", { score: r.score, when }),
             target: "grades",
             ref,
             key: scoreKey,
@@ -335,7 +337,7 @@ export function demoInbox(
         feed.notify({
           owner: me,
           kind: "absent",
-          title: "Отмечено отсутствие",
+          title: tr("errors.inbox.otmecheno_otsutstvie"),
           body: `${subject} · ${when}`,
           target: "attendance",
           ref,
@@ -360,8 +362,8 @@ export function demoInbox(
       feed.notify({
         owner: me,
         kind: "assignment_new",
-        title: `Новое задание: ${subjectName(after, a.subjectId)}`,
-        body: `${a.title} · сдать до ${notifyWhen(a.deadline)}`,
+        title: tr("errors.inbox.novoe_zadanie", { subjectName: subjectName(after, a.subjectId) }),
+        body: tr("errors.inbox.sdat_do", { title: a.title, notifyWhen: notifyWhen(a.deadline) }),
         target: "assignments",
         ref: { assignmentId: a.id, subjectId: a.subjectId },
         key: `assignment:${a.id}`,
@@ -381,8 +383,8 @@ export function demoInbox(
       feed.notify({
         owner: me,
         kind: "submission_reviewed",
-        title: `${graded ? "Работа проверена" : "Работа на доработке"}: ${subjectName(after, a.subjectId)}`,
-        body: `${a.title} · ${graded ? `${s.grade} из ${a.maxScore}` : s.feedback.slice(0, 200)}`,
+        title: `${valueLabel(graded ? tr("errors.inbox.rabota_proverena") : tr("errors.inbox.rabota_na_dorabotke"))}: ${subjectName(after, a.subjectId)}`,
+        body: `${a.title} · ${graded ? tr("errors.selectors.iz_2", { grade: s.grade, maxScore: a.maxScore }) : s.feedback.slice(0, 200)}`,
         target: "assignments",
         ref: { assignmentId: a.id, subjectId: a.subjectId },
         key: `review:${s.id}`,
@@ -403,8 +405,8 @@ export function demoInbox(
         feed.notify({
           owner: me,
           kind: "test_published",
-          title: `Новый тест: ${subject}`,
-          body: `${t.title} · ${t.timeLimit} мин`,
+          title: tr("errors.inbox.novyy_test", { subject }),
+          body: tr("errors.inbox.min", { title: t.title, timeLimit: t.timeLimit }),
           target: "test",
           ref,
           key: `test:${t.id}`,
@@ -421,7 +423,7 @@ export function demoInbox(
         feed.notify({
           owner: me,
           kind: "test_review",
-          title: "Разбор теста открыт",
+          title: tr("errors.inbox.razbor_testa_otkryt"),
           body: `${t.title} · ${subject}`,
           target: "test-review",
           ref,
@@ -446,10 +448,10 @@ export function demoInbox(
     feed.notify({
       owner: teacher,
       kind: "submission_new",
-      title: `Новые работы: ${a.title}`,
+      title: tr("errors.inbox.novye_raboty", { title: a.title }),
       body:
         waiting > 1
-          ? `Ждут проверки: ${waiting} · последняя — ${name}`
+          ? tr("errors.inbox.zhdut_proverki_poslednyaya", { waiting, name })
           : `${name} · ${a.group}`,
       target: "review",
       ref: { assignmentId: a.id, subjectId: a.subjectId },
@@ -508,8 +510,8 @@ function demoDeadlines(
     feed.notify({
       owner,
       kind: "deadline",
-      title: `Сдать до ${notifyWhen(a.deadline)}: ${subjectName(db, a.subjectId)}`,
-      body: `${a.title} — работа ещё не сдана`,
+      title: tr("errors.inbox.sdat_do_2", { notifyWhen: notifyWhen(a.deadline), subjectName: subjectName(db, a.subjectId) }),
+      body: tr("errors.inbox.rabota_esche_ne_sdana", { title: a.title }),
       target: "assignments",
       ref: { assignmentId: a.id, subjectId: a.subjectId },
       key: `deadline:${a.id}`,

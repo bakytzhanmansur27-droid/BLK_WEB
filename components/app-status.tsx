@@ -22,6 +22,7 @@ import {
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { createClient } from "@/lib/supabase/client";
+import { tr } from "@/lib/i18n";
 
 /** Куда вернуть после технических работ (страница, на которой застал режим). */
 export const MAINTENANCE_RETURN_KEY = "blk:maintenance-return";
@@ -206,7 +207,7 @@ function StatusBanners({
           className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#ff5c8a]/40 bg-[#1a0f13]/95 px-3.5 py-1.5 text-xs font-medium text-[#ff8fae] shadow-lg shadow-black/40 backdrop-blur"
         >
           <Wrench className="size-3.5" />
-          Режим обслуживания включён — пользователи видят заглушку
+          {tr("common.app_status.rezhim_obsluzhivaniya_vklyuchen_polzovat")}
         </Link>
       )}
       {notice && (
@@ -217,8 +218,7 @@ function StatusBanners({
           <CalendarClock className="mt-0.5 size-4 shrink-0 text-amber-300" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-medium text-blk-text">
-              Плановые технические работы {formatShortDate(notice)} в{" "}
-              {formatClock(notice)}
+              {tr("common.app_status.planovye_tehnicheskie_raboty_v", { formatShortDate: formatShortDate(notice), formatClock: formatClock(notice) })}
             </p>
             {status.notice_text && (
               <p className="mt-0.5 text-blk-muted">{status.notice_text}</p>
@@ -226,7 +226,7 @@ function StatusBanners({
           </div>
           <button
             type="button"
-            aria-label="Скрыть"
+            aria-label={tr("common.app_status.skryt")}
             onClick={() => {
               writeSession(NOTICE_DISMISSED_KEY, notice);
               setDismissed(notice);

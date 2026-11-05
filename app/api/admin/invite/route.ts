@@ -7,12 +7,15 @@ import {
 } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import { invitePeople } from "@/lib/supabase/invite";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 /**
  * POST { kind: "students" | "teachers", ids: string[] } — пригласить
  * (или пригласить повторно) людей по их записям. Только для админа.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireAdmin(request);
   if (!auth.ok) return auth.response;
 
@@ -30,7 +33,7 @@ export async function POST(request: Request) {
     !ids.every((id) => typeof id === "string")
   )
     return NextResponse.json(
-      { error: "Неверный запрос: нужны kind и список ids" },
+      { error: tr("common.route.nevernyy_zapros_nuzhny_kind_i") },
       { status: 400 },
     );
 

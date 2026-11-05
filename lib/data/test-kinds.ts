@@ -1,6 +1,7 @@
 import { almatyDate, inTerm, termRange, type Term } from "./calendar";
 import type { GradePart } from "./grading";
 import type { Database, TestKind } from "./types";
+import { tr } from "@/lib/i18n";
 
 /** Колонка ведомости для результата теста: сессия — как экзамен. */
 export const TEST_KIND_PART: Record<TestKind, GradePart | null> = {
@@ -12,8 +13,7 @@ export const TEST_KIND_PART: Record<TestKind, GradePart | null> = {
 };
 
 /** Пояснение к выбору типа в конструкторе и мастере ИИ. */
-export const TEST_KIND_HINT =
-  "РК1, РК2, экзамен и сессия — результат появится в ведомости подсказкой с «Подставить» (сессия — в колонке «Экзамен»). Оценку ставите вы.";
+export const TEST_KIND_HINT = () => tr("errors.test_kinds.rk1_rk2_ekzamen_i_sessiya");
 
 /**
  * Тест — в семестре ведомости: по дате начала (Алматы). Для семестра без

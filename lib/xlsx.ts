@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /**
  * Минимальный генератор .xlsx без зависимостей: листы с жирной строкой
  * заголовков (закреплена, с автофильтром), шириной колонок по содержимому,
@@ -353,14 +355,14 @@ export async function unzip(bytes: Uint8Array) {
       end = i;
       break;
     }
-  if (end < 0) throw new SpreadsheetError("Файл повреждён или это не .xlsx");
+  if (end < 0) throw new SpreadsheetError(tr("errors.xlsx.fayl_povrezhden_ili_eto_ne"));
   const count = view.getUint16(end + 10, true);
   let pos = view.getUint32(end + 16, true);
   const decoder = new TextDecoder();
   const files = new Map<string, () => Promise<Uint8Array>>();
   for (let n = 0; n < count; n++) {
     if (view.getUint32(pos, true) !== 0x02014b50)
-      throw new SpreadsheetError("Файл повреждён или это не .xlsx");
+      throw new SpreadsheetError(tr("errors.xlsx.fayl_povrezhden_ili_eto_ne"));
     const method = view.getUint16(pos + 10, true);
     const size = view.getUint32(pos + 20, true);
     const nameLen = view.getUint16(pos + 28, true);
@@ -377,7 +379,7 @@ export async function unzip(bytes: Uint8Array) {
     files.set(name, async () => {
       if (method === 0) return data;
       if (method === 8) return inflateRaw(data);
-      throw new SpreadsheetError("Неподдерживаемое сжатие в .xlsx");
+      throw new SpreadsheetError(tr("errors.xlsx.nepodderzhivaemoe_szhatie_v_xlsx"));
     });
     pos += 46 + nameLen + extraLen + commentLen;
   }
@@ -425,7 +427,7 @@ export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
     return get ? new TextDecoder().decode(await get()) : null;
   };
   const workbook = await read("xl/workbook.xml");
-  if (!workbook) throw new SpreadsheetError("Это не книга Excel (.xlsx)");
+  if (!workbook) throw new SpreadsheetError(tr("errors.xlsx.eto_ne_kniga_excel_xlsx"));
   const rid = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(workbook)?.[1];
   const rels = (await read("xl/_rels/workbook.xml.rels")) ?? "";
   const target = rid
@@ -442,7 +444,7 @@ export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
       : `xl/${target}`
     : "xl/worksheets/sheet1.xml";
   const sheet = await read(sheetPath);
-  if (!sheet) throw new SpreadsheetError("В книге нет листов");
+  if (!sheet) throw new SpreadsheetError(tr("errors.xlsx.v_knige_net_listov"));
 
   const shared = [
     ...((await read("xl/sharedStrings.xml")) ?? "").matchAll(
@@ -531,7 +533,7 @@ export async function readSpreadsheet(file: {
   }
   if (name.endsWith(".xls"))
     throw new SpreadsheetError(
-      "Старый формат .xls не поддерживается — сохраните файл как .xlsx или .csv",
+      tr("errors.xlsx.staryy_format_xls_ne_podderzhivaetsya"),
     );
-  throw new SpreadsheetError("Загрузите файл .xlsx или .csv");
+  throw new SpreadsheetError(tr("errors.xlsx.zagruzite_fayl_xlsx_ili_csv"));
 }

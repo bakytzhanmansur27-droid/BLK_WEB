@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 /** Файлы в Storage: пути объектов и проверки. */
 
 export function fileExtension(name: string) {
@@ -101,6 +103,6 @@ export type OnProgress = (percent: number) => void;
 
 /** «842 КБ», «5,2 МБ» */
 export function formatSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} МБ`;
+  if (bytes < 1024 * 1024) return tr("errors.files.kb", { max: Math.max(1, Math.round(bytes / 1024)) });
+  return tr("errors.files.mb", { replace: (bytes / 1024 / 1024).toFixed(1).replace(".", ",") });
 }

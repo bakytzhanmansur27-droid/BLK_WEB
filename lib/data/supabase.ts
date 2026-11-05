@@ -144,6 +144,8 @@ import {
   MAINTENANCE_TITLE,
   SUSPENDED_TITLE,
 } from "@/lib/dev/maintenance";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type TableKey = keyof Rows;
 type Order = [column: string, ascending: boolean][];
@@ -505,30 +507,30 @@ export function toDataError(
   if (isMfaError(err)) {
     if (typeof window !== "undefined")
       window.dispatchEvent(new Event(MAINTENANCE_EVENT));
-    return new DataError("Подтвердите вход кодом двухфакторной аутентификации");
+    return new DataError(tr("common.route.podtverdite_vhod_kodom_dvuhfaktornoy_aut"));
   }
   // Таблицы или колонки нет: код выкатили раньше миграции базы
   if (["PGRST205", "PGRST204", "42P01", "42703"].includes(code))
     return new SchemaPendingError();
-  if (code === "23505") return new DataError("Такая запись уже существует");
+  if (code === "23505") return new DataError(tr("errors.supabase.takaya_zapis_uzhe_suschestvuet"));
   if (code === "23503")
     return new DataError("Запись связана с другими данными");
   if (code === "42501" || code === "PGRST301" || code === "PGRST303")
-    return new DataError("Недостаточно прав для этого действия");
+    return new DataError(tr("errors.supabase.nedostatochno_prav_dlya_etogo_deystviya"));
   if (/row-level security/i.test(message) || String(err.statusCode) === "403")
-    return new DataError("Недостаточно прав для этого действия");
+    return new DataError(tr("errors.supabase.nedostatochno_prav_dlya_etogo_deystviya"));
   if (String(err.statusCode) === "404" || /not found/i.test(message))
     return new DataError("Файл не найден в хранилище");
   if (String(err.statusCode) === "413" || /maximum allowed size/i.test(message))
-    return new DataError("Файл больше допустимого размера");
+    return new DataError(tr("errors.supabase.fayl_bolshe_dopustimogo_razmera"));
   // raise exception из триггеров — сообщение уже на русском
-  if (code === "P0001" && message) return new DataError(message);
+  if (code === "P0001" && message) return new DataError(valueLabel(message));
   if (e instanceof TypeError || /fetch|network/i.test(message))
-    return new DataError("Нет соединения с сервером Supabase");
+    return new DataError(tr("errors.supabase.net_soedineniya_s_serverom_supabase"));
   return new DataError(
     message
-      ? `Ошибка базы данных: ${message}`
-      : "Неизвестная ошибка базы данных",
+      ? tr("errors.supabase.oshibka_bazy_dannyh", { message })
+      : tr("errors.supabase.neizvestnaya_oshibka_bazy_dannyh"),
   );
 }
 
@@ -540,7 +542,7 @@ export function toDataError(
 export class SchemaPendingError extends DataError {
   constructor() {
     super(
-      "Функция появится после обновления базы данных — обратитесь к администратору платформы",
+      tr("common.route.funkciya_poyavitsya_posle_obnovleniya_ba"),
     );
   }
 }
@@ -557,7 +559,7 @@ async function run<T>(
   return data as T;
 }
 
-const NOT_FOUND = "Запись не найдена или недостаточно прав";
+const NOT_FOUND = () => tr("errors.supabase.zapis_ne_naydena_ili_nedostatochno");
 
 /** Ответ mark_attendance_qr / mark_attendance_code. */
 type QrMarkRow = {
@@ -1110,7 +1112,7 @@ export function createSupabaseData(
       setRows(await fetchRows([...keys, "audit"]));
     } catch {
       throw new DataError(
-        "Изменения сохранены, но список не обновился — обновите страницу",
+        tr("errors.supabase.izmeneniya_sohraneny_no_spisok_ne"),
       );
     }
     emit();
@@ -1164,7 +1166,7 @@ export function createSupabaseData(
 
   function requireUser(): SessionUser {
     const user = currentUser();
-    if (!user) throw new DataError("Сессия истекла — войдите снова");
+    if (!user) throw new DataError(tr("errors.route_auth.sessiya_istekla_voydite_snova"));
     return user;
   }
 
@@ -1172,20 +1174,20 @@ export function createSupabaseData(
 
   function requireTeacher() {
     const id = requireUser().teacherId;
-    if (!id) throw new DataError("Учётная запись не привязана к преподавателю");
+    if (!id) throw new DataError(tr("errors.supabase.uchetnaya_zapis_ne_privyazana_k"));
     return id;
   }
 
   /** Учреждение вошедшего — ключ строки institution_settings. */
   function requireInstitution() {
     const id = requireUser().institutionId;
-    if (!id) throw new DataError("Учётная запись не привязана к учреждению");
+    if (!id) throw new DataError(tr("errors.supabase.uchetnaya_zapis_ne_privyazana_k_2"));
     return id;
   }
 
   function requireStudent() {
     const id = requireUser().studentId;
-    if (!id) throw new DataError("Учётная запись не привязана к студенту");
+    if (!id) throw new DataError(tr("errors.supabase.uchetnaya_zapis_ne_privyazana_k_3"));
     return id;
   }
 
@@ -1202,7 +1204,7 @@ export function createSupabaseData(
   ) {
     // Тип — по расширению (бакет принимает только FILE_TYPES)
     const contentType = storageContentType(kind, file.name);
-    if (!contentType) throw new DataError("Такой тип файла загрузить нельзя");
+    if (!contentType) throw new DataError(tr("errors.supabase.takoy_tip_fayla_zagruzit_nelzya"));
     const { data, error } = await client()
       .storage.from(BUCKETS[kind])
       .createSignedUploadUrl(path);
@@ -1226,7 +1228,7 @@ export function createSupabaseData(
         reject(toDataError(body));
       };
       xhr.onerror = () =>
-        reject(new DataError("Нет соединения с сервером Supabase"));
+        reject(new DataError(tr("errors.supabase.net_soedineniya_s_serverom_supabase")));
       const body = new FormData();
       body.append("cacheControl", "3600");
       body.append("", new File([file], file.name, { type: contentType }));
@@ -1287,7 +1289,7 @@ export function createSupabaseData(
     const table = client().from("student_private");
     if (iin)
       await run(table.upsert({ student_id: id, iin }), {
-        "23505": "Студент с таким ИИН уже есть",
+        "23505": tr("errors.supabase.student_s_takim_iin_uzhe"),
       });
     else await run(table.delete().eq("student_id", id));
   }
@@ -1301,7 +1303,7 @@ export function createSupabaseData(
         .eq("id", id)
         .select("id"),
     );
-    if (!updated?.length) throw new DataError("Тип теста меняет только автор");
+    if (!updated?.length) throw new DataError(tr("errors.api.tip_testa_menyaet_tolko_avtor"));
   }
 
   /** Основа обучения — в student_funding: не указана — строку удалить. */
@@ -1399,18 +1401,18 @@ export function createSupabaseData(
         body: JSON.stringify(body),
       });
     } catch {
-      throw new DataError("Нет соединения с сервером");
+      throw new DataError(tr("errors.supabase.net_soedineniya_s_serverom"));
     }
     const data = (await res.json().catch(() => null)) as
       (T & { error?: string }) | null;
     if (!res.ok || !data)
-      throw new DataError(data?.error ?? `Ошибка сервера (${res.status})`);
+      throw new DataError(data?.error ?? tr("errors.supabase.oshibka_servera", { status: res.status }));
     return data;
   }
 
-  const EMAIL_TAKEN = { "23505": "Такой email уже используется" };
+  const EMAIL_TAKEN = { "23505": tr("errors.api.takoy_email_uzhe_ispolzuetsya") };
   const SPECIALTY_TAKEN = {
-    "23505": "Такая специальность (код или название) уже есть",
+    "23505": tr("errors.supabase.takaya_specialnost_kod_ili_nazvanie"),
   };
   function lessonRow(input: LessonInput) {
     return {
@@ -1494,7 +1496,7 @@ export function createSupabaseData(
           client().from("students").update(row).eq("id", id).select("id"),
           EMAIL_TAKEN,
         );
-        if (!updated?.length) throw new DataError(NOT_FOUND);
+        if (!updated?.length) throw new DataError(NOT_FOUND());
       }
       // Перевод в другую группу снимает старосту (триггер в базе)
       await refresh(
@@ -1536,7 +1538,7 @@ export function createSupabaseData(
       const deleted = await run(
         client().from("students").delete().in("id", ids).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       for (const row of (students ?? []) as { id: string }[])
         trash.set(`student:${row.id}`, {
           students: [row],
@@ -1617,7 +1619,7 @@ export function createSupabaseData(
       const updated = await run(
         client().from("students").update(row).in("id", ids).select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       // Перевод снимает старосту (триггер), курс берётся из группы
       await refresh(["students", "groups"]);
     },
@@ -1631,7 +1633,7 @@ export function createSupabaseData(
           .in("id", ids)
           .select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["students"]);
       return archived;
     },
@@ -1680,7 +1682,7 @@ export function createSupabaseData(
           client().from("teachers").update(row).eq("id", id).select("id"),
           EMAIL_TAKEN,
         );
-        if (!updated?.length) throw new DataError(NOT_FOUND);
+        if (!updated?.length) throw new DataError(NOT_FOUND());
       }
       const before = db().teachers.find((t) => t.id === id)?.phone ?? "";
       if (patch.phone !== undefined && patch.phone.trim() !== before)
@@ -1691,11 +1693,11 @@ export function createSupabaseData(
 
     async deleteTeacher(id) {
       const teacher = db().teachers.find((t) => t.id === id);
-      if (!teacher) throw new DataError("Преподаватель не найден");
+      if (!teacher) throw new DataError(tr("errors.api.prepodavatel_ne_nayden"));
       const lessons = db().lessons.filter((l) => l.teacherId === id).length;
       if (lessons > 0)
         throw new DataError(
-          `У преподавателя ${lessons} занятий в расписании — сначала переназначьте их`,
+          tr("errors.api.u_prepodavatelya_zanyatiy_v_raspisanii", { lessons }),
         );
       const [raw, personal, links, curriculum] = await Promise.all([
         run(client().from("teachers").select("*").eq("id", id)),
@@ -1712,10 +1714,10 @@ export function createSupabaseData(
         client().from("teachers").delete().eq("id", id).select("id"),
         {
           "23503":
-            "Преподаватель указан в заданиях или тестах — сначала переназначьте их",
+            tr("errors.supabase.prepodavatel_ukazan_v_zadaniyah_ili"),
         },
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       trash.set(`teacher:${id}`, {
         teachers: raw ?? [],
         teacher_private: personal ?? [],
@@ -1784,7 +1786,7 @@ export function createSupabaseData(
       const updated = await run(
         client().from("teachers").update(row).in("id", ids).select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["teachers"]);
     },
 
@@ -1798,7 +1800,7 @@ export function createSupabaseData(
           .in("id", ids)
           .select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["teachers"]);
       return archived;
     },
@@ -1827,7 +1829,7 @@ export function createSupabaseData(
     async importSchedule(payload) {
       const result = await run<ScheduleImportReport>(
         client().rpc("import_schedule", scheduleImportArgs(payload)),
-        { P0002: "Расписание изменилось — обновите страницу и повторите" },
+        { P0002: tr("errors.api.raspisanie_izmenilos_obnovite_stranicu_i") },
       );
       await refresh([
         "lessons",
@@ -1867,7 +1869,7 @@ export function createSupabaseData(
       const group = { ...input, id: normalizeGroupCode(input.id) };
       checkGroup(db(), group);
       await run(client().from("groups").insert(groupRow(group)), {
-        "23505": `Группа ${group.id} уже существует`,
+        "23505": tr("errors.groups.gruppa_uzhe_suschestvuet", { id: group.id }),
       });
       await refresh(["groups"]);
       return db().groups.find((g) => g.id === group.id) ?? group;
@@ -1875,7 +1877,7 @@ export function createSupabaseData(
 
     async updateGroup(id, patch) {
       const current = db().groups.find((g) => g.id === id);
-      if (!current) throw new DataError("Группа не найдена");
+      if (!current) throw new DataError(tr("errors.api.gruppa_ne_naydena_2"));
       const nextId = normalizeGroupCode(patch.id ?? id);
       checkGroup(db(), { ...current, ...patch, id: nextId }, id);
       // Код — только если поменялся: переименование каскадом меняет ссылки
@@ -1889,9 +1891,9 @@ export function createSupabaseData(
       if (!Object.keys(row).length) return;
       const updated = await run(
         client().from("groups").update(row).eq("id", id).select("id"),
-        { "23505": `Группа ${nextId} уже существует` },
+        { "23505": tr("errors.supabase.gruppa_uzhe_suschestvuet", { nextId }) },
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       // Курс студентов берётся из группы; при переименовании код сменился
       // во всех таблицах со ссылкой на группу
       await refresh(
@@ -1912,7 +1914,7 @@ export function createSupabaseData(
 
     async deleteGroup(id) {
       const group = db().groups.find((g) => g.id === id);
-      if (!group) throw new DataError("Группа не найдена");
+      if (!group) throw new DataError(tr("errors.api.gruppa_ne_naydena_2"));
       checkGroupDelete(db(), id);
       // Учебный план удалится каскадом — сохраняем для отмены
       const curriculum = await run(
@@ -1920,9 +1922,9 @@ export function createSupabaseData(
       );
       const deleted = await run(
         client().from("groups").delete().eq("id", id).select("id"),
-        { "23503": "Группа связана с другими данными — удалить нельзя" },
+        { "23503": tr("errors.supabase.gruppa_svyazana_s_drugimi_dannymi") },
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       trash.set(`group:${id}`, { curriculum: curriculum ?? [] });
       await refresh(["groups", "curriculum"]);
       return group;
@@ -1945,7 +1947,7 @@ export function createSupabaseData(
           .insert({ name: value })
           .select("id")
           .single(),
-        { "23505": `Кафедра «${value}» уже есть` },
+        { "23505": tr("errors.supabase.kafedra_uzhe_est", { value }) },
       );
       const id = (row as unknown as { id: string }).id;
       await refresh(["departments"]);
@@ -1954,7 +1956,7 @@ export function createSupabaseData(
 
     async updateDepartment(id, name) {
       const current = db().departments.find((d) => d.id === id);
-      if (!current) throw new DataError("Кафедра не найдена");
+      if (!current) throw new DataError(tr("errors.api.kafedra_ne_naydena"));
       const value = normalizeDepartmentName(name);
       checkDepartment(db(), value, id);
       if (value === current.name) return;
@@ -1964,25 +1966,25 @@ export function createSupabaseData(
           .update({ name: value })
           .eq("id", id)
           .select("id"),
-        { "23505": `Кафедра «${value}» уже есть` },
+        { "23505": tr("errors.supabase.kafedra_uzhe_est", { value }) },
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       // Название у преподавателей сменилось каскадом
       await refresh(["departments", "teachers"]);
     },
 
     async deleteDepartment(id) {
       const department = db().departments.find((d) => d.id === id);
-      if (!department) throw new DataError("Кафедра не найдена");
+      if (!department) throw new DataError(tr("errors.api.kafedra_ne_naydena"));
       checkDepartmentDelete(db(), id);
       const deleted = await run(
         client().from("departments").delete().eq("id", id).select("id"),
         {
           "23503":
-            "К кафедре привязаны преподаватели или специальности — сначала смените у них кафедру",
+            tr("errors.supabase.k_kafedre_privyazany_prepodavateli_ili"),
         },
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       await refresh(["departments"]);
       return department;
     },
@@ -2015,7 +2017,7 @@ export function createSupabaseData(
 
     async updateSpecialty(id, input) {
       if (!db().specialties.some((s) => s.id === id))
-        throw new DataError("Специальность не найдена");
+        throw new DataError(tr("errors.api.specialnost_ne_naydena"));
       const value = normalizeSpecialty(input);
       checkSpecialty(db(), value, id);
       const updated = await run(
@@ -2026,22 +2028,22 @@ export function createSupabaseData(
           .select("id"),
         SPECIALTY_TAKEN,
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["specialties"]);
     },
 
     async deleteSpecialty(id) {
       const specialty = db().specialties.find((s) => s.id === id);
-      if (!specialty) throw new DataError("Специальность не найдена");
+      if (!specialty) throw new DataError(tr("errors.api.specialnost_ne_naydena"));
       checkSpecialtyDelete(db(), id);
       const deleted = await run(
         client().from("specialties").delete().eq("id", id).select("id"),
         {
           "23503":
-            "К специальности привязаны группы — сначала смените у них специальность",
+            tr("errors.supabase.k_specialnosti_privyazany_gruppy_snachal"),
         },
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       await refresh(["specialties"]);
       return specialty;
     },
@@ -2067,7 +2069,7 @@ export function createSupabaseData(
             .insert(valid.map((r) => specialtyToDb(r.input!))),
           {
             ...SPECIALTY_TAKEN,
-            "23503": "Кафедра не найдена — обновите страницу и повторите",
+            "23503": tr("errors.supabase.kafedra_ne_naydena_obnovite_stranicu"),
           },
         );
       await refresh(["specialties"]);
@@ -2098,29 +2100,29 @@ export function createSupabaseData(
 
     async updateRoom(id, patch) {
       const current = db().rooms.find((r) => r.id === id);
-      if (!current) throw new DataError("Аудитория не найдена");
+      if (!current) throw new DataError(tr("errors.api.auditoriya_ne_naydena"));
       checkRoom(db(), { ...current, ...patch }, id);
       const row = roomRow(patch);
       if (!Object.keys(row).length) return;
       const updated = await run(
         client().from("rooms").update(row).eq("id", id).select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["rooms"]);
     },
 
     async deleteRoom(id) {
       const room = db().rooms.find((r) => r.id === id);
-      if (!room) throw new DataError("Аудитория не найдена");
+      if (!room) throw new DataError(tr("errors.api.auditoriya_ne_naydena"));
       checkRoomDelete(db(), id);
       const deleted = await run(
         client().from("rooms").delete().eq("id", id).select("id"),
         {
           "23503":
-            "В аудитории есть пары по расписанию — сначала перенесите их",
+            tr("errors.supabase.v_auditorii_est_pary_po"),
         },
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       await refresh(["rooms"]);
       return room;
     },
@@ -2144,7 +2146,7 @@ export function createSupabaseData(
           .select("id")
           .single(),
         {
-          "23505": `Дисциплина уже есть в плане ${input.group} на ${input.semester} семестр`,
+          "23505": tr("errors.api.disciplina_uzhe_est_v_plane", { group: input.group, semester: input.semester }),
         },
       );
       const id = (row as unknown as { id: string }).id;
@@ -2154,25 +2156,25 @@ export function createSupabaseData(
 
     async updateCurriculumItem(id, patch) {
       const current = db().curriculum.find((c) => c.id === id);
-      if (!current) throw new DataError("Запись учебного плана не найдена");
+      if (!current) throw new DataError(tr("errors.api.zapis_uchebnogo_plana_ne_naydena"));
       checkCurriculum(db(), { ...current, ...patch }, id);
       const row = curriculumRow(patch, current);
       if (!Object.keys(row).length) return;
       const updated = await run(
         client().from("curriculum").update(row).eq("id", id).select("id"),
-        { "23505": "Такая дисциплина уже есть в плане на этот семестр" },
+        { "23505": tr("errors.supabase.takaya_disciplina_uzhe_est_v") },
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["curriculum"]);
     },
 
     async deleteCurriculumItem(id) {
       const item = db().curriculum.find((c) => c.id === id);
-      if (!item) throw new DataError("Запись учебного плана не найдена");
+      if (!item) throw new DataError(tr("errors.api.zapis_uchebnogo_plana_ne_naydena"));
       const deleted = await run(
         client().from("curriculum").delete().eq("id", id).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       await refresh(["curriculum"]);
       return item;
     },
@@ -2197,7 +2199,7 @@ export function createSupabaseData(
           .select("id"),
         {
           "23505":
-            "План изменился: часть дисциплин уже есть — обновите страницу",
+            tr("errors.supabase.plan_izmenilsya_chast_disciplin_uzhe"),
         },
       );
       const ids = new Set(
@@ -2219,7 +2221,7 @@ export function createSupabaseData(
       const report = curriculumReport(plan);
       const TAKEN = {
         "23505":
-          "Дисциплина уже есть в плане группы на этот семестр — обновите страницу",
+          tr("errors.supabase.disciplina_uzhe_est_v_plane"),
       };
       // Строку, которую не приняла база, — в пропущенные, остальные пишем
       const failed = (r: CurriculumImportRow, e: unknown) => {
@@ -2243,7 +2245,7 @@ export function createSupabaseData(
             ),
           {
             "23505":
-              "Справочник дисциплин изменился — обновите страницу и повторите",
+              tr("errors.supabase.spravochnik_disciplin_izmenilsya_obnovit"),
           },
         );
 
@@ -2282,7 +2284,7 @@ export function createSupabaseData(
                   .eq("id", r.itemId!)
                   .select("id"),
               );
-              if (!updated?.length) throw new DataError(NOT_FOUND);
+              if (!updated?.length) throw new DataError(NOT_FOUND());
             } catch (err) {
               failed(r, err);
               report.updated -= 1;
@@ -2314,7 +2316,7 @@ export function createSupabaseData(
 
     async updateLesson(id, input, options = {}) {
       const lesson = db().lessons.find((l) => l.id === id);
-      if (!lesson) throw new DataError("Занятие не найдено");
+      if (!lesson) throw new DataError(tr("errors.api.zanyatie_ne_naydeno"));
       checkLessonDayChange(db(), lesson, input);
       checkLesson(db(), input, options, id);
       const updated = await run(
@@ -2327,13 +2329,13 @@ export function createSupabaseData(
           .eq("id", id)
           .select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["lessons"]);
     },
 
     async deleteLesson(id) {
       const lesson = db().lessons.find((l) => l.id === id);
-      if (!lesson) throw new DataError("Занятие не найдено");
+      if (!lesson) throw new DataError(tr("errors.api.zanyatie_ne_naydeno"));
       const attendance = await selectAll(
         "attendance",
         "*",
@@ -2343,7 +2345,7 @@ export function createSupabaseData(
       const deleted = await run(
         client().from("lessons").delete().eq("id", id).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       trash.set(`lesson:${id}`, { attendance });
       await refresh(["lessons", "attendance"]);
       return lesson;
@@ -2483,7 +2485,7 @@ export function createSupabaseData(
           .select("updated_at")
           .single(),
         {
-          PGRST116: "Изменять настройки учреждения может только администратор",
+          PGRST116: tr("errors.supabase.izmenyat_nastroyki_uchrezhdeniya_mozhet"),
         },
       );
       // Итоги могли пересчитаться — перечитываем и ведомость
@@ -2518,7 +2520,7 @@ export function createSupabaseData(
             .single(),
           {
             PGRST116:
-              "Изменять настройки учреждения может только администратор",
+              tr("errors.supabase.izmenyat_nastroyki_uchrezhdeniya_mozhet"),
           },
         );
       } catch (e) {
@@ -2563,7 +2565,7 @@ export function createSupabaseData(
                   "institution_id,student_id,subject_id,academic_year,semester",
               },
             ),
-          { "42501": "Оценки ставит преподаватель этой дисциплины у группы" },
+          { "42501": tr("errors.supabase.ocenki_stavit_prepodavatel_etoy_discipli") },
         );
       await refresh(["grades"]);
     },
@@ -2826,11 +2828,11 @@ export function createSupabaseData(
 
     async deleteMaterial(id) {
       const material = db().materials.find((m) => m.id === id);
-      if (!material) throw new DataError("Материал не найден");
+      if (!material) throw new DataError(tr("errors.api.material_ne_nayden"));
       const deleted = await run(
         client().from("materials").delete().eq("id", id).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       pendingRemovals.set(
         id,
         setTimeout(() => {
@@ -2866,7 +2868,7 @@ export function createSupabaseData(
 
     async attachMaterial(materialId, assignmentId) {
       const material = db().materials.find((m) => m.id === materialId);
-      if (!material) throw new DataError(NOT_FOUND);
+      if (!material) throw new DataError(NOT_FOUND());
       // Новая запись на тот же файл; группу и дисциплину подставит
       // триггер materials_sync_assignment
       await run(
@@ -2884,12 +2886,12 @@ export function createSupabaseData(
 
     async detachMaterial(materialId) {
       const material = db().materials.find((m) => m.id === materialId);
-      if (!material) throw new DataError(NOT_FOUND);
+      if (!material) throw new DataError(NOT_FOUND());
       const query = sharesFile(db(), material)
         ? client().from("materials").delete()
         : client().from("materials").update({ assignment_id: null });
       const done = await run(query.eq("id", materialId).select("id"));
-      if (!done?.length) throw new DataError(NOT_FOUND);
+      if (!done?.length) throw new DataError(NOT_FOUND());
       await refresh(["materials"]);
     },
 
@@ -2908,7 +2910,7 @@ export function createSupabaseData(
           })
           .select(COLUMNS.modules)
           .single(),
-        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+        { "42501": tr("errors.api.vy_ne_vedete_etu_disciplinu") },
       );
       await refresh(["modules"]);
       return mapModule(row);
@@ -2917,7 +2919,7 @@ export function createSupabaseData(
     async updateModule(id, input) {
       const teacherId = requireTeacher();
       const existing = db().modules.find((m) => m.id === id);
-      if (!existing) throw new DataError(NOT_FOUND);
+      if (!existing) throw new DataError(NOT_FOUND());
       checkModule(db(), teacherId, input, existing);
       const updated = await run(
         client()
@@ -2926,7 +2928,7 @@ export function createSupabaseData(
           .eq("id", id)
           .select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["modules"]);
     },
 
@@ -2935,7 +2937,7 @@ export function createSupabaseData(
       const updated = await run(
         client().from("modules").update({ hidden }).eq("id", id).select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["modules"]);
     },
 
@@ -2949,11 +2951,11 @@ export function createSupabaseData(
       requireTeacher();
       const copyId = await run<string>(
         client().rpc("copy_module", { p_module: id, p_group: group }),
-        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+        { "42501": tr("errors.api.vy_ne_vedete_etu_disciplinu") },
       );
       await refresh(["modules", "moduleVideos", "materials", "assignments"]);
       const copy = db().modules.find((m) => m.id === copyId);
-      if (!copy) throw new DataError(NOT_FOUND);
+      if (!copy) throw new DataError(NOT_FOUND());
       return copy;
     },
 
@@ -3001,7 +3003,7 @@ export function createSupabaseData(
       const deleted = await run(
         client().from("modules").delete().eq("id", id).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       if (orphaned.length)
         void client().storage.from(BUCKETS.material).remove(orphaned);
       await refresh([
@@ -3037,7 +3039,7 @@ export function createSupabaseData(
       const deleted = await run(
         client().from("module_videos").delete().eq("id", id).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       await refresh(["moduleVideos"]);
     },
 
@@ -3050,7 +3052,7 @@ export function createSupabaseData(
           .insert({ ...assignmentRow(input), teacher_id: teacherId })
           .select(COLUMNS.assignments)
           .single(),
-        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+        { "42501": tr("errors.api.vy_ne_vedete_etu_disciplinu") },
       );
       await refresh(["assignments", "modules"]);
       return mapAssignment(row);
@@ -3059,7 +3061,7 @@ export function createSupabaseData(
     async updateAssignment(id, input) {
       const teacherId = requireTeacher();
       const existing = db().assignments.find((a) => a.id === id);
-      if (!existing) throw new DataError(NOT_FOUND);
+      if (!existing) throw new DataError(NOT_FOUND());
       checkAssignment(db(), teacherId, input, existing);
       const updated = await run(
         client()
@@ -3067,9 +3069,9 @@ export function createSupabaseData(
           .update(assignmentRow(input))
           .eq("id", id)
           .select("id"),
-        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+        { "42501": tr("errors.api.vy_ne_vedete_etu_disciplinu") },
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["assignments", "materials", "modules"]);
     },
 
@@ -3093,7 +3095,7 @@ export function createSupabaseData(
       const deleted = await run(
         client().from("assignments").delete().eq("id", id).select("id"),
       );
-      if (!deleted?.length) throw new DataError(NOT_FOUND);
+      if (!deleted?.length) throw new DataError(NOT_FOUND());
       await refresh(["assignments", "submissions", "materials"]);
     },
 
@@ -3182,7 +3184,7 @@ export function createSupabaseData(
           .eq("id", id)
           .select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["submissions"]);
     },
 
@@ -3196,7 +3198,7 @@ export function createSupabaseData(
         const e = toDataError(error);
         throw e.message === "Файл не найден в хранилище"
           ? new DataError(
-              "Файла нет в хранилище: у демо-записей из seed есть только метаданные",
+              tr("errors.supabase.fayla_net_v_hranilische_u"),
             )
           : e;
       }
@@ -3213,7 +3215,7 @@ export function createSupabaseData(
           p_time_limit: input.timeLimit,
           p_questions: input.questions,
         }),
-        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+        { "42501": tr("errors.api.vy_ne_vedete_etu_disciplinu") },
       );
       // Тип — отдельной записью: publish_test его не принимает, а «Обычный»
       // (по умолчанию в базе) не пишем вовсе — так тест публикуется и до
@@ -3221,7 +3223,7 @@ export function createSupabaseData(
       if (input.kind !== "Обычный") await writeTestKind(id, input.kind);
       await refresh(["tests", "testQuestions", "testKeys"]);
       const test = db().tests.find((t) => t.id === id);
-      if (!test) throw new DataError(NOT_FOUND);
+      if (!test) throw new DataError(NOT_FOUND());
       return test;
     },
 
@@ -3235,7 +3237,7 @@ export function createSupabaseData(
           p_time_limit: input.timeLimit,
           p_questions: input.questions,
         }),
-        { "42501": "Вы не ведёте эту дисциплину у выбранной группы" },
+        { "42501": tr("errors.api.vy_ne_vedete_etu_disciplinu") },
       );
       const before = id
         ? (db().tests.find((t) => t.id === id)?.kind ?? "Обычный")
@@ -3243,7 +3245,7 @@ export function createSupabaseData(
       if (input.kind !== before) await writeTestKind(testId, input.kind);
       await refresh(["tests", "testQuestions", "testKeys"]);
       const test = db().tests.find((t) => t.id === testId);
-      if (!test) throw new DataError(NOT_FOUND);
+      if (!test) throw new DataError(NOT_FOUND());
       return test;
     },
 
@@ -3270,7 +3272,7 @@ export function createSupabaseData(
           .eq("id", id)
           .select("id"),
       );
-      if (!updated?.length) throw new DataError(NOT_FOUND);
+      if (!updated?.length) throw new DataError(NOT_FOUND());
       await refresh(["tests"]);
     },
 
@@ -3299,7 +3301,7 @@ export function createSupabaseData(
           p_answers: answers,
           p_timed_out: timedOut,
         }),
-        { "23505": "Тест уже сдан" },
+        { "23505": tr("errors.api.test_uzhe_sdan") },
       );
       await refresh(["testResults"]);
       return mapTestResult(row);
@@ -3350,7 +3352,7 @@ export function createSupabaseData(
 
     async resetDemoData() {
       throw new DataError(
-        "Данные хранятся в Supabase — сброс из интерфейса отключён. Перезалейте supabase/seed.sql",
+        tr("errors.supabase.dannye_hranyatsya_v_supabase_sbros"),
       );
     },
   };

@@ -15,10 +15,12 @@ import {
 import { logError } from "@/lib/supabase/errors";
 import { SITE_URL } from "@/lib/supabase/env";
 import { requireRole } from "@/lib/supabase/route-auth";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const SAMPLE_CODE = "ОБРАЗЕЦ";
+const SAMPLE_CODE = () => tr("common.route.obrazec");
 
 const text = (v: unknown, max: number) =>
   typeof v === "string" && v.length <= max ? v : null;
@@ -63,6 +65,7 @@ function fieldsOf(v: unknown): CertificateFields | null {
  * читаются под его сессией и только из папки своего учреждения.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireRole(request, "admin");
   if (!auth.ok) return auth.response;
 
@@ -85,14 +88,14 @@ export async function POST(request: Request) {
     template.signerPosition === null ||
     !fields
   )
-    return NextResponse.json({ error: "Неверный запрос" }, { status: 400 });
+    return NextResponse.json({ error: tr("common.route.nevernyy_zapros") }, { status: 400 });
   const invalid = templateError(template.body);
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
   const own = `${auth.institutionId}/`;
   for (const path of [template.stampPath, template.signaturePath])
     if (path && !path.startsWith(own))
       return NextResponse.json(
-        { error: "Печать и подпись — только из файлов своего учреждения" },
+        { error: tr("common.route.pechat_i_podpis_tolko_iz") },
         { status: 403 },
       );
 
@@ -111,7 +114,7 @@ export async function POST(request: Request) {
         (settings?.logo_path as string | null) ?? null,
       ),
     ]);
-    const link = verifyLink(SAMPLE_CODE, SITE_URL);
+    const link = verifyLink(SAMPLE_CODE(), SITE_URL);
     const pdf = await buildCertificatePdf({
       institution: fields.institution,
       logo: imageOf(logo),
@@ -122,7 +125,7 @@ export async function POST(request: Request) {
       signerPosition: template.signerPosition.trim(),
       stamp: pngOnly(stamp),
       signature: pngOnly(signature),
-      verify: { ...link, code: SAMPLE_CODE },
+      verify: { ...link, code: SAMPLE_CODE() },
       issuedAt: new Date(),
       sample: true,
       fonts: await certificateFonts(),
@@ -136,7 +139,7 @@ export async function POST(request: Request) {
   } catch (error) {
     logError("api/admin/certificates/preview", error);
     return NextResponse.json(
-      { error: "Не удалось собрать предпросмотр — попробуйте ещё раз" },
+      { error: tr("common.route.ne_udalos_sobrat_predprosmotr_poprobuyte") },
       { status: 500 },
     );
   }

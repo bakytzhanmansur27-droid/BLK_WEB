@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { clientIp, verifyCertificate } from "@/lib/certificates/verify";
 import { sameSite } from "@/lib/supabase/route-auth";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +15,10 @@ const HEADERS = { "Cache-Control": "no-store" };
  * С чужого сайта (Origin) — 403: это не открытый API.
  */
 export async function GET(request: Request) {
+  enterRequestLocale(request);
   if (!sameSite(request))
     return NextResponse.json(
-      { error: "Запрос с чужого сайта отклонён" },
+      { error: tr("common.route.zapros_s_chuzhogo_sayta_otklonen") },
       { status: 403, headers: HEADERS },
     );
   const code = new URL(request.url).searchParams.get("code") ?? "";
@@ -26,14 +29,14 @@ export async function GET(request: Request) {
       return NextResponse.json(result, { headers: HEADERS });
     case "not_found":
       return NextResponse.json(
-        { status: "not_found", error: "Справка не найдена" },
+        { status: "not_found", error: tr("common.route.spravka_ne_naydena") },
         { status: 404, headers: HEADERS },
       );
     case "rate_limited":
       return NextResponse.json(
         {
           status: "rate_limited",
-          error: "Слишком много проверок — попробуйте через минуту",
+          error: tr("common.route.slishkom_mnogo_proverok_poprobuyte_chere"),
         },
         {
           status: 429,
@@ -42,7 +45,7 @@ export async function GET(request: Request) {
       );
     default:
       return NextResponse.json(
-        { status: "unavailable", error: "Проверка временно недоступна" },
+        { status: "unavailable", error: tr("common.route.proverka_vremenno_nedostupna") },
         { status: 503, headers: HEADERS },
       );
   }

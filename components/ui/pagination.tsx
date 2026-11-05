@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { pageNumbers } from "@/lib/data/pagination";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const arrowClass =
   "rounded-lg p-2 text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] disabled:pointer-events-none disabled:opacity-40";
@@ -25,10 +27,10 @@ export function Pagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-blk-border px-5 py-3.5 text-sm">
       <span className="flex items-center gap-2 text-blk-muted tabular-nums">
-        {total === 0 ? "0 из 0" : `${rangeStart}–${rangeEnd} из ${total}`}
+        {total === 0 ? tr("common.pagination.0_iz_0") : tr("common.pagination.iz", { rangeStart, rangeEnd, total })}
         {loading && (
           <LoaderCircle
-            aria-label="Загрузка"
+            aria-label={valueLabel("Загрузка")}
             className="size-3.5 animate-spin"
           />
         )}
@@ -36,7 +38,7 @@ export function Pagination({
       <div className="flex items-center gap-1">
         <button
           type="button"
-          aria-label="Предыдущая страница"
+          aria-label={tr("common.pagination.predyduschaya_stranica")}
           onClick={() => onPageChange(page - 1)}
           disabled={page === 1}
           className={arrowClass}
@@ -66,7 +68,7 @@ export function Pagination({
         )}
         <button
           type="button"
-          aria-label="Следующая страница"
+          aria-label={tr("common.pagination.sleduyuschaya_stranica")}
           onClick={() => onPageChange(page + 1)}
           disabled={page === totalPages}
           className={arrowClass}

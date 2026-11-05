@@ -15,6 +15,8 @@ import { MIN_PASSWORD, passwordError } from "@/lib/auth/password";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isPhoneUserAgent, signedInHome } from "@/lib/supabase/home";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type State =
   | { step: "checking" }
@@ -60,10 +62,10 @@ export function ChangePassword() {
     e.preventDefault();
     if (saving) return;
     if (state.step !== "form") return;
-    if (!current) return setError("Введите временный пароль");
+    if (!current) return setError(tr("auth.change_password.vvedite_vremennyy_parol"));
     const invalid = passwordError(password, state.email);
     if (invalid) return setError(invalid);
-    if (password !== confirm) return setError("Пароли не совпадают");
+    if (password !== confirm) return setError(tr("auth.accept_invite.paroli_ne_sovpadayut"));
     setError(null);
     setSaving(true);
     const failed = await changePasswordRequest(current, password);
@@ -73,8 +75,8 @@ export function ChangePassword() {
       return;
     }
     const supabase = createClient();
-    toast.success("Пароль сохранён", {
-      description: "Добро пожаловать в Blvck.App",
+    toast.success(tr("auth.accept_invite.parol_sohranen"), {
+      description: tr("auth.accept_invite.dobro_pozhalovat_v_blvck_app"),
     });
     const home =
       (await signedInHome(supabase, isPhoneUserAgent(navigator.userAgent))) ??
@@ -88,19 +90,18 @@ export function ChangePassword() {
       {state.step === "checking" && (
         <div className="flex flex-col items-center gap-3 py-8 text-sm text-blk-muted">
           <LoaderCircle className="size-6 animate-spin text-blk-accent" />
-          Проверяем вход…
+          {tr("auth.change_password.proveryaem_vhod")}
         </div>
       )}
 
       {state.step === "signed-out" && (
         <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <h1 className="text-xl font-semibold">Сначала войдите</h1>
+          <h1 className="text-xl font-semibold">{tr("auth.change_password.snachala_voydite")}</h1>
           <p className="text-sm text-blk-muted">
-            Войдите с временным паролем, который вам передали, — затем здесь
-            можно будет задать свой.
+            {tr("auth.change_password.voydite_s_vremennym_parolem_kotoryy")}
           </p>
           <Link href="/login" className={secondaryButtonClass}>
-            Перейти ко входу
+            {tr("auth.accept_invite.pereyti_ko_vhodu")}
           </Link>
         </div>
       )}
@@ -116,14 +117,13 @@ export function ChangePassword() {
               <KeyRound className="size-5" />
             </div>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-              Смените временный пароль
+              {tr("auth.change_password.smenite_vremennyy_parol")}
             </h1>
             <p className="mt-1 text-sm text-blk-muted">
-              Вы вошли как {state.email} с временным паролем. Придумайте свой —
-              временный после этого перестанет работать.
+              {tr("auth.change_password.vy_voshli_kak_s_vremennym", { email: state.email })}
             </p>
           </div>
-          <Field label="Временный пароль">
+          <Field label={tr("auth.change_password.vremennyy_parol")}>
             <input
               autoFocus
               type={show ? "text" : "password"}
@@ -133,19 +133,19 @@ export function ChangePassword() {
               className={fieldClass}
             />
           </Field>
-          <Field label="Новый пароль">
+          <Field label={valueLabel("Новый пароль")}>
             <div className="relative">
               <input
                 type={show ? "text" : "password"}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={`Не меньше ${MIN_PASSWORD} символов`}
+                placeholder={tr("auth.accept_invite.ne_menshe_simvolov", { MIN_PASSWORD })}
                 className={`${fieldClass} pr-11`}
               />
               <button
                 type="button"
-                aria-label={show ? "Скрыть пароль" : "Показать пароль"}
+                aria-label={show ? tr("auth.accept_invite.skryt_parol") : tr("auth.accept_invite.pokazat_parol")}
                 onClick={() => setShow((v) => !v)}
                 className="absolute top-1/2 right-3 -translate-y-1/2 text-blk-muted hover:text-blk-text"
               >
@@ -157,7 +157,7 @@ export function ChangePassword() {
               </button>
             </div>
           </Field>
-          <Field label="Повторите пароль" error={error ?? undefined}>
+          <Field label={tr("auth.accept_invite.povtorite_parol")} error={error ?? undefined}>
             <input
               type={show ? "text" : "password"}
               autoComplete="new-password"
@@ -172,7 +172,7 @@ export function ChangePassword() {
             className={`${primaryButtonClass} justify-center disabled:cursor-wait disabled:opacity-80`}
           >
             {saving && <LoaderCircle className="size-4 animate-spin" />}
-            Сохранить и продолжить
+            {tr("auth.change_password.sohranit_i_prodolzhit")}
           </button>
         </form>
       )}

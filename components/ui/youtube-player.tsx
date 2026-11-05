@@ -3,6 +3,7 @@
 import { Play } from "lucide-react";
 import { useState } from "react";
 import { youtubeEmbedUrl, youtubeThumbnail } from "@/lib/data/modules";
+import { tr } from "@/lib/i18n";
 
 /**
  * Видео YouTube в модуле: сначала только превью (картинка с i.ytimg.com, без
@@ -31,7 +32,7 @@ export function YoutubePlayer({
         <button
           type="button"
           onClick={() => setPlaying(true)}
-          aria-label={`Смотреть видео «${title}»`}
+          aria-label={tr("common.youtube_player.smotret_video", { title })}
           className="group absolute inset-0 size-full"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- внешнее превью, без оптимизатора Next */}

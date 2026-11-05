@@ -29,11 +29,13 @@ import {
   type AdminSession,
 } from "@/lib/supabase/import-context";
 import { invitePeople } from "@/lib/supabase/invite";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 function dbErrorText(e: { code?: string; message?: string }) {
-  if (e.code === "23505") return "такой email, ИИН или ID уже есть в базе";
-  if (e.code === "23503") return "группа или дисциплина не найдена";
-  if (e.code === "23514") return "значение не прошло проверку базы";
+  if (e.code === "23505") return tr("common.route.takoy_email_iin_ili_id");
+  if (e.code === "23503") return tr("common.route.gruppa_ili_disciplina_ne_naydena");
+  if (e.code === "23514") return tr("common.route.znachenie_ne_proshlo_proverku_bazy");
   return errorInfo(e).message;
 }
 
@@ -143,7 +145,7 @@ async function writeTeachers(
       if (links.error)
         out.notes.set(
           r.id,
-          `дисциплины не сохранены: ${dbErrorText(links.error)}`,
+          tr("common.route.discipliny_ne_sohraneny", { dbErrorText: dbErrorText(links.error) }),
         );
     }
     if (error) {
@@ -162,6 +164,7 @@ async function writeTeachers(
  * и их курс, если в файле пусто. Ответ — отчёт ImportReport.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireAdmin(request);
   if (!auth.ok) return auth.response;
 
@@ -173,10 +176,10 @@ export async function POST(request: Request) {
   const kind = body?.kind;
   const rows = rowsFromBody(body?.rows);
   if ((kind !== "students" && kind !== "teachers") || !rows)
-    return NextResponse.json({ error: "Неверный запрос" }, { status: 400 });
+    return NextResponse.json({ error: tr("common.route.nevernyy_zapros") }, { status: 400 });
   if (!rows.length || rows.length > MAX_IMPORT_ROWS)
     return NextResponse.json(
-      { error: `В файле должно быть от 1 до ${MAX_IMPORT_ROWS} строк` },
+      { error: tr("common.route.v_fayle_dolzhno_byt_ot", { MAX_IMPORT_ROWS }) },
       { status: 400 },
     );
 
@@ -226,7 +229,7 @@ export async function POST(request: Request) {
         row: row.row,
         name: row.input!.name,
         email: row.input!.email,
-        reasons: [`База не приняла строку: ${reason}`],
+        reasons: [tr("common.route.baza_ne_prinyala_stroku", { reason })],
       });
     const inserted = written.inserted;
     if (plan) report.groups = written.groups;
@@ -258,7 +261,7 @@ export async function POST(request: Request) {
         id: r.id,
         email: r.input!.email,
         status: "error",
-        message: inviteFailure ?? "приглашение не отправлено",
+        message: inviteFailure ?? tr("common.route.priglashenie_ne_otpravleno"),
       },
     }));
     report.skipped.sort((a, b) => a.row - b.row);

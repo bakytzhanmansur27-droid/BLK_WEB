@@ -20,6 +20,14 @@ import {
   stepTimer,
   type StepTimer,
 } from "@/lib/perf/server-timing";
+import { tr } from "@/lib/i18n";
+import {
+  DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  LOCALE_COOKIE_MAX_AGE,
+  readLocale,
+} from "@/lib/i18n/config";
+import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +46,7 @@ const fail = (
   );
 
 /** Одинаковый ответ на «нет такого email» и «неверный пароль». */
-const INVALID = "Неверный email или пароль";
+const INVALID = () => tr("common.route.nevernyy_email_ili_parol");
 
 /** Адрес клиента: на Vercel первый в x-forwarded-for ставит платформа. */
 function clientIp(request: Request) {
@@ -68,6 +76,7 @@ const minutes = (sec: number) => Math.max(1, Math.ceil(sec / 60));
  * в Attack Protection; иначе он игнорируется.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const timer = stepTimer();
   const response = await login(request, timer);
   // Только по запросу панели #perf (форма входа с #perf в адресе)
@@ -78,9 +87,9 @@ export async function POST(request: Request) {
 
 async function login(request: Request, timer: StepTimer) {
   if (!sameSite(request))
-    return fail(403, "Запрос с чужого сайта отклонён", "invalid");
+    return fail(403, tr("common.route.zapros_s_chuzhogo_sayta_otklonen"), "invalid");
   if (!isSupabaseConfigured)
-    return fail(503, "Вход недоступен: Supabase не настроен", "unavailable");
+    return fail(503, tr("common.route.vhod_nedostupen_supabase_ne_nastroen"), "unavailable");
 
   const body = (await timer.step("parse", () =>
     request.json().catch(() => null),
@@ -97,7 +106,7 @@ async function login(request: Request, timer: StepTimer) {
     body.email.length > 320 ||
     body.password.length > 1000
   )
-    return fail(400, INVALID, "invalid");
+    return fail(400, INVALID(), "invalid");
   const email = body.email.trim().toLowerCase();
 
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -106,7 +115,7 @@ async function login(request: Request, timer: StepTimer) {
       "auth/login",
       "SUPABASE_SECRET_KEY не задан — вход без лимита попыток",
     );
-    return fail(503, "Вход временно недоступен", "unavailable");
+    return fail(503, tr("common.route.vhod_vremenno_nedostupen"), "unavailable");
   }
   const admin = createAdminClient();
   const ip = clientIp(request);
@@ -141,7 +150,7 @@ async function login(request: Request, timer: StepTimer) {
   else if (typeof wait === "number" && wait > 0)
     return fail(
       429,
-      `Слишком много попыток входа — попробуйте через ${minutes(wait)} мин`,
+      tr("common.route.slishkom_mnogo_popytok_vhoda_poprobuyte", { minutes: minutes(wait) }),
       "rate_limited",
       wait,
     );
@@ -171,6 +180,11 @@ async function login(request: Request, timer: StepTimer) {
   );
   // Не дождавшийся результата запрос не должен падать необработанным
   profileByEmail.catch(() => undefined);
+  // Отдельно: до миграции колонки locale роль должна читаться как раньше
+  const savedLocale = Promise.resolve(
+    admin.from("profiles").select("locale").eq("email", email).limit(2),
+  ).then(({ data: rows }) => (rows?.length === 1 ? rows[0].locale : null));
+  savedLocale.catch(() => undefined);
 
   const { data, error } = await signIn;
 
@@ -178,22 +192,22 @@ async function login(request: Request, timer: StepTimer) {
     // CAPTCHA проверяется до пароля — неудачей входа не считается
     if (isCaptchaFailure(error)) {
       if (captchaNotConfigured()) {
-        logError("auth/login", CAPTCHA_SETUP_LOG);
-        return fail(503, CAPTCHA_SETUP_ERROR, "unavailable");
+        logError("auth/login", CAPTCHA_SETUP_LOG());
+        return fail(503, CAPTCHA_SETUP_ERROR(), "unavailable");
       }
-      return fail(400, CAPTCHA_ERROR, "captcha_failed");
+      return fail(400, CAPTCHA_ERROR(), "captcha_failed");
     }
     // Supabase Auth отвечает так только при верном пароле — email не раскрыт
     if (error?.code === "email_not_confirmed")
       return fail(
         400,
-        "Email не подтверждён — проверьте почту",
+        tr("common.route.email_ne_podtverzhden_proverte_pochtu"),
         "email_not_confirmed",
       );
     if (error?.status === 429 || error?.code === "over_request_rate_limit")
       return fail(
         429,
-        "Слишком много попыток входа — попробуйте позже",
+        tr("common.route.slishkom_mnogo_popytok_vhoda_poprobuyte_2"),
         "rate_limited",
         60,
       );
@@ -201,7 +215,7 @@ async function login(request: Request, timer: StepTimer) {
       logError("auth/login", { code: error.code, status: error.status });
       return fail(
         503,
-        "Вход временно недоступен — попробуйте позже",
+        tr("common.route.vhod_vremenno_nedostupen_poprobuyte_pozz"),
         "unavailable",
       );
     }
@@ -210,7 +224,7 @@ async function login(request: Request, timer: StepTimer) {
     after(async () => {
       await record(false);
     });
-    return fail(400, INVALID, "invalid_credentials");
+    return fail(400, INVALID(), "invalid_credentials");
   }
 
   const profiles = await profileByEmail;
@@ -227,15 +241,30 @@ async function login(request: Request, timer: StepTimer) {
   // Удача (сброс счётчика) и журнал входов админа учреждения (время и
   // устройство, без IP) — после ответа: вход их не ждёт
   const userAgent = request.headers.get("user-agent");
+  const saved = await savedLocale.catch(() => null);
+  const chosen = requestLocale(request);
+  // Выбор на экране входа у того, кто ещё не выбирал, переносится в профиль
+  const keepChosen = saved === DEFAULT_LOCALE && chosen !== DEFAULT_LOCALE;
+  const locale = keepChosen ? chosen : readLocale(saved ?? chosen);
   after(async () => {
     await Promise.all([
       record(true),
       recordLogin(admin, data.user.id, userAgent, profile?.institution_id),
+      keepChosen
+        ? admin.from("profiles").update({ locale }).eq("id", data.user.id)
+        : null,
     ]);
   });
-  return NextResponse.json<LoginResponse>({
+  const response = NextResponse.json<LoginResponse>({
     access_token: data.session.access_token,
     refresh_token: data.session.refresh_token,
     role: profile?.role ?? null,
+    locale,
   });
+  response.cookies.set(LOCALE_COOKIE, locale, {
+    path: "/",
+    maxAge: LOCALE_COOKIE_MAX_AGE,
+    sameSite: "lax",
+  });
+  return response;
 }

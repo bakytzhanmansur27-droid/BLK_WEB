@@ -19,6 +19,7 @@ import {
   syncPush,
 } from "@/lib/push/client";
 import { INBOX_LINK_PREFIX, VAPID_PUBLIC_KEY } from "@/lib/push/shared";
+import { tr, lazyMap } from "@/lib/i18n";
 
 /**
  * Состояние «Push на этом устройстве»: on / off — можно переключать;
@@ -35,20 +36,20 @@ export type PushState =
   | "off"
   | "on";
 
-export const PUSH_HINT: Partial<Record<PushState, string>> = {
-  demo: PUSH_DEMO_ERROR,
+export const PUSH_HINT: Partial<Record<PushState, string>> = lazyMap(() => ({
+  demo: PUSH_DEMO_ERROR(),
   "no-server":
-    "Push пока не настроен на сервере — уведомления видны в колокольчике",
-  unsupported: "Этот браузер не поддерживает push-уведомления",
+    tr("common.use_push.push_poka_ne_nastroen_na"),
+  unsupported: tr("common.use_push.etot_brauzer_ne_podderzhivaet_push"),
   "ios-old":
-    "Push на iPhone и iPad работает с iOS 16.4 — на этой версии не поддерживается",
+    tr("common.use_push.push_na_iphone_i_ipad"),
   "ios-install":
-    "На iPhone push приходит только приложению с экрана «Домой»: Поделиться → На экран «Домой», затем откройте BLK. с экрана",
+    tr("common.use_push.na_iphone_push_prihodit_tolko"),
   denied:
-    "Уведомления запрещены для сайта в настройках браузера — разрешите их там и включите снова",
-  on: "Уведомления приходят на это устройство, даже когда приложение закрыто",
-  off: "Включите, чтобы уведомления приходили, даже когда приложение закрыто",
-};
+    tr("common.use_push.uvedomleniya_zaprescheny_dlya_sayta_v"),
+  on: tr("common.use_push.uvedomleniya_prihodyat_na_eto_ustroystvo"),
+  off: tr("common.use_push.vklyuchite_chtoby_uvedomleniya_prihodili"),
+}));
 
 /**
  * При открытии кабинета (вызывает useInbox): service worker и подписка этого
@@ -101,7 +102,7 @@ export function usePushDevice() {
         setState("off");
       } else if (await enablePush(api)) {
         setState("on");
-        toast.success("Push включён на этом устройстве");
+        toast.success(tr("common.use_push.push_vklyuchen_na_etom_ustroystve"));
       } else if (Notification.permission === "denied") {
         setState("denied");
         toast.error(PUSH_HINT.denied);
@@ -109,8 +110,8 @@ export function usePushDevice() {
     } catch (e) {
       toast.error(
         state === "on"
-          ? "Не удалось выключить push"
-          : "Не удалось включить push",
+          ? tr("common.use_push.ne_udalos_vyklyuchit_push")
+          : tr("common.use_push.ne_udalos_vklyuchit_push"),
         { description: (e as Error).message },
       );
     } finally {

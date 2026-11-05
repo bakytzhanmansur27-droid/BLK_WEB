@@ -11,6 +11,7 @@ import {
 } from "@/lib/data";
 import { useDataApi, useDatabase, useSessionIds } from "@/lib/data/provider";
 import { usePushSync } from "./use-push";
+import { tr } from "@/lib/i18n";
 
 export type InboxRole = "student" | "teacher";
 
@@ -76,7 +77,7 @@ export function useInbox(role: InboxRole): Inbox {
   const markRead = useCallback(
     (ids: string[] | null) => {
       api.markInboxRead(ids).catch((e: Error) =>
-        toast.error("Не удалось отметить прочитанным", {
+        toast.error(tr("common.use_inbox.ne_udalos_otmetit_prochitannym"), {
           description: e.message,
         }),
       );

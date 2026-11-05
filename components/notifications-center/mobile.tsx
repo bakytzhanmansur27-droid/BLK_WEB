@@ -6,6 +6,7 @@ import { InboxList } from "./inbox-list";
 import { badgeLabel } from "./notification-bell";
 import type { Inbox } from "./use-inbox";
 import { useInboxLink } from "./use-push";
+import { tr } from "@/lib/i18n";
 
 /** Колокольчик в шапке мобилки (/m/student, /m/teacher). */
 export function MobileBellButton({
@@ -19,7 +20,7 @@ export function MobileBellButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label={unread ? `Уведомления: ${unread} новых` : "Уведомления"}
+      aria-label={unread ? tr("common.notification_bell.uvedomleniya_novyh", { unread }) : tr("common.notification_bell.uvedomleniya")}
       className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl border border-blk-border bg-blk-card text-[#c9c9cf]"
     >
       <Bell className="size-5" />
@@ -63,7 +64,7 @@ export function NotificationsScreen({
           className="flex items-center gap-1.5 self-end rounded-xl px-3 py-2 text-sm text-blk-accent"
         >
           <CheckCheck className="size-4" />
-          Прочитать все
+          {tr("common.notification_bell.prochitat_vse")}
         </button>
       )}
       <div className="rounded-2xl bg-blk-card p-1.5">

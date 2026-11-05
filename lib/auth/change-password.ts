@@ -1,4 +1,5 @@
 import { CaptchaError, captchaToken } from "./turnstile";
+import { tr } from "@/lib/i18n";
 
 /**
  * Смена пароля через сервер (POST /api/auth/password): проверка текущего,
@@ -25,9 +26,9 @@ export async function changePasswordRequest(
     const body = (await res.json().catch(() => null)) as {
       error?: string;
     } | null;
-    return body?.error ?? "Пароль не изменён — попробуйте ещё раз";
+    return body?.error ?? tr("common.route.parol_ne_izmenen_poprobuyte_esche");
   } catch (e) {
     if (e instanceof CaptchaError) return e.message;
-    return "Нет соединения с сервером";
+    return tr("auth.change_password.net_soedineniya_s_serverom");
   }
 }

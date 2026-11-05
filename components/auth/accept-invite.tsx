@@ -24,6 +24,8 @@ import { reportError } from "@/lib/sentry/bridge";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isPhoneUserAgent, signedInHome } from "@/lib/supabase/home";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Приглашение — задать первый пароль; сброс — новый. */
 type Flow = "invite" | "recovery";
@@ -161,7 +163,7 @@ export function AcceptInvite() {
     if (state.step !== "form") return;
     const invalid = passwordError(password, state.email);
     if (invalid) return setError(invalid);
-    if (password !== confirm) return setError("Пароли не совпадают");
+    if (password !== confirm) return setError(tr("auth.accept_invite.paroli_ne_sovpadayut"));
     setError(null);
     setSaving(true);
     const supabase = createClient();
@@ -179,10 +181,10 @@ export function AcceptInvite() {
       setSaving(false);
       setError(
         error.code === "weak_password"
-          ? "Слишком простой пароль — добавьте цифры и буквы разного регистра"
+          ? tr("common.route.slishkom_prostoy_parol_dobavte_cifry")
           : error.code === "same_password"
-            ? "Этот пароль уже установлен — придумайте новый"
-            : "Не удалось сохранить пароль — попробуйте ещё раз",
+            ? tr("auth.accept_invite.etot_parol_uzhe_ustanovlen_pridumayte")
+            : tr("auth.accept_invite.ne_udalos_sohranit_parol_poprobuyte"),
       );
       return;
     }
@@ -194,8 +196,8 @@ export function AcceptInvite() {
     } catch {
       // Кабинет сам покажет ошибку загрузки с кнопкой «Повторить»
     }
-    toast.success("Пароль сохранён", {
-      description: "Добро пожаловать в Blvck.App",
+    toast.success(tr("auth.accept_invite.parol_sohranen"), {
+      description: tr("auth.accept_invite.dobro_pozhalovat_v_blvck_app"),
     });
     router.replace(home);
   }
@@ -205,7 +207,7 @@ export function AcceptInvite() {
       {state.step === "checking" && (
         <div className="flex flex-col items-center gap-3 py-8 text-sm text-blk-muted">
           <LoaderCircle className="size-6 animate-spin text-blk-accent" />
-          Проверяем ссылку из письма…
+          {tr("auth.accept_invite.proveryaem_ssylku_iz_pisma")}
         </div>
       )}
 
@@ -218,12 +220,12 @@ export function AcceptInvite() {
           <div className="flex size-12 items-center justify-center rounded-full bg-[#ff5c8a]/10 text-[#ff8fae]">
             <MailWarning className="size-6" />
           </div>
-          <h1 className="text-xl font-semibold">Ссылки из писем недоступны</h1>
+          <h1 className="text-xl font-semibold">{tr("auth.accept_invite.ssylki_iz_pisem_nedostupny")}</h1>
           <p className="text-sm text-blk-muted">
-            Supabase не подключён — в демо-режиме письма не отправляются.
+            {tr("auth.accept_invite.supabase_ne_podklyuchen_v_demo")}
           </p>
           <Link href="/login" className={secondaryButtonClass}>
-            Перейти ко входу
+            {tr("auth.accept_invite.pereyti_ko_vhodu")}
           </Link>
         </div>
       )}
@@ -239,17 +241,17 @@ export function AcceptInvite() {
               <KeyRound className="size-5" />
             </div>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-              {state.flow === "recovery"
-                ? "Задайте новый пароль"
-                : "Задайте пароль"}
+              {valueLabel(state.flow === "recovery"
+                ? tr("auth.accept_invite.zadayte_novyy_parol")
+                : tr("auth.accept_invite.zadayte_parol"))}
             </h1>
             <p className="mt-1 text-sm text-blk-muted">
               {state.flow === "recovery"
-                ? `Придумайте новый пароль для ${state.email} — старый перестанет действовать.`
-                : `Аккаунт ${state.email} создан администратором. Придумайте пароль — с ним вы будете входить в свой кабинет.`}
+                ? tr("auth.accept_invite.pridumayte_novyy_parol_dlya_staryy", { email: state.email })
+                : tr("auth.accept_invite.akkaunt_sozdan_administratorom_pridumayt", { email: state.email })}
             </p>
           </div>
-          <Field label="Новый пароль">
+          <Field label={valueLabel("Новый пароль")}>
             <div className="relative">
               <input
                 autoFocus
@@ -257,12 +259,12 @@ export function AcceptInvite() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={`Не меньше ${MIN_PASSWORD} символов`}
+                placeholder={tr("auth.accept_invite.ne_menshe_simvolov", { MIN_PASSWORD })}
                 className={`${fieldClass} pr-11`}
               />
               <button
                 type="button"
-                aria-label={show ? "Скрыть пароль" : "Показать пароль"}
+                aria-label={show ? tr("auth.accept_invite.skryt_parol") : tr("auth.accept_invite.pokazat_parol")}
                 onClick={() => setShow((v) => !v)}
                 className="absolute top-1/2 right-3 -translate-y-1/2 text-blk-muted hover:text-blk-text"
               >
@@ -274,7 +276,7 @@ export function AcceptInvite() {
               </button>
             </div>
           </Field>
-          <Field label="Повторите пароль" error={error ?? undefined}>
+          <Field label={tr("auth.accept_invite.povtorite_parol")} error={error ?? undefined}>
             <input
               type={show ? "text" : "password"}
               autoComplete="new-password"
@@ -289,7 +291,7 @@ export function AcceptInvite() {
             className={`${primaryButtonClass} justify-center disabled:cursor-wait disabled:opacity-80`}
           >
             {saving && <LoaderCircle className="size-4 animate-spin" />}
-            Сохранить и войти
+            {tr("auth.accept_invite.sohranit_i_voyti")}
           </button>
         </form>
       )}

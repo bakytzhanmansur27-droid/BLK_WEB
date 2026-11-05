@@ -1,21 +1,26 @@
 import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { cookies } from "next/headers";
 import { LOCALE_COOKIE, type Locale, readLocale } from "./config";
 
 const storage = new AsyncLocalStorage<Locale>();
 globalThis.__blkRequestLocale = () => storage.getStore();
 
 /** Язык запроса — из куки. */
-export async function requestLocale(): Promise<Locale> {
-  return readLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+export function requestLocale(request: Request): Locale {
+  const cookies = request.headers.get("cookie") ?? "";
+  const found = cookies
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${LOCALE_COOKIE}=`));
+  return readLocale(found?.slice(LOCALE_COOKIE.length + 1));
 }
 
 /**
- * Обработчик запроса: tr() дальше отвечает на языке пользователя. Глобальная
- * переменная здесь не подошла бы: параллельные запросы её перезаписывают.
+ * Первая строка обработчика: дальше tr() отвечает на языке пользователя.
+ * Синхронно: после await контекст не дошёл бы до вызывающей функции.
+ * Глобальная переменная не подошла бы — параллельные запросы её перезапишут.
  */
-export async function enterRequestLocale() {
-  storage.enterWith(await requestLocale());
+export function enterRequestLocale(request: Request) {
+  storage.enterWith(requestLocale(request));
 }

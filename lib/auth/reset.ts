@@ -8,6 +8,7 @@ import {
   captchaToken,
   isCaptchaFailure,
 } from "./turnstile";
+import { tr } from "@/lib/i18n";
 
 /**
  * Письмо «Сбросить пароль» (Supabase resetPasswordForEmail) — «Забыли
@@ -23,7 +24,7 @@ export async function requestPasswordReset(
   try {
     captcha = await captchaToken("reset");
   } catch {
-    return CAPTCHA_ERROR;
+    return CAPTCHA_ERROR();
   }
   const { error } = await createClient().auth.resetPasswordForEmail(email, {
     redirectTo: `${SITE_URL}${ACCEPT_PATH}`,
@@ -31,9 +32,9 @@ export async function requestPasswordReset(
   });
   if (!error) return null;
   if (isCaptchaFailure(error))
-    return captchaNotConfigured() ? CAPTCHA_SETUP_ERROR : CAPTCHA_ERROR;
+    return captchaNotConfigured() ? CAPTCHA_SETUP_ERROR() : CAPTCHA_ERROR();
   return error.status === 429 ||
     /rate limit|security purposes/i.test(error.message)
-    ? "Слишком часто — попробуйте через минуту"
-    : "Попробуйте позже";
+    ? tr("auth.reset.slishkom_chasto_poprobuyte_cherez_minutu")
+    : tr("auth.reset.poprobuyte_pozzhe");
 }

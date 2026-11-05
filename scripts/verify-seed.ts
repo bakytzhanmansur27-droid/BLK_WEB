@@ -2498,7 +2498,7 @@ async function main() {
          on conflict (institution_id, student_id, subject_id, academic_year, semester)
          do update set rk1 = excluded.rk1`,
       );
-    const closed = (r: string) => r.includes(GRADE_TERM_CLOSED);
+    const closed = (r: string) => r.includes(GRADE_TERM_CLOSED());
     const has = (terms: Term[], year: number, semester: number) =>
       terms.some((t) => sameTerm(t, { year, semester }));
     await pg.exec("begin");

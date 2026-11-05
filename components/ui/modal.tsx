@@ -2,6 +2,7 @@
 
 import { LoaderCircle, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { tr } from "@/lib/i18n";
 
 const fieldBase =
   "rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm text-blk-text outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60";
@@ -64,7 +65,7 @@ export function ModalActions({
   return (
     <div className="flex justify-end gap-3 border-t border-blk-border px-6 py-4">
       <button type="button" onClick={onCancel} className={secondaryButtonClass}>
-        Отмена
+        {tr("common.modal.otmena")}
       </button>
       <button
         type="submit"
@@ -168,7 +169,7 @@ export function Modal({
           </h2>
           <button
             type="button"
-            aria-label="Закрыть"
+            aria-label={tr("common.modal.zakryt")}
             onClick={onClose}
             className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
           >

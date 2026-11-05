@@ -6,13 +6,14 @@ import { toast } from "sonner";
 import { inviteText, type ImportKind, type InviteResult } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
 import { toastDataError } from "./data-error-toast";
+import { tr } from "@/lib/i18n";
 
 /** Итог приглашения — тостом нужного цвета. */
 export function toastInvite(result: InviteResult | undefined) {
   if (!result) return;
   const text = inviteText(result);
   if (result.status === "error")
-    toast.warning("Запись сохранена, но письмо не ушло", { description: text });
+    toast.warning(tr("common.invite_button.zapis_sohranena_no_pismo_ne"), { description: text });
   else if (result.status === "demo") toast(text);
   else toast.success(text);
 }
@@ -25,7 +26,7 @@ export function useInvite() {
       const [result] = await api.invitePeople(kind, [id]);
       toastInvite(result);
     } catch (e) {
-      toastDataError(e, "Приглашение не отправлено");
+      toastDataError(e, tr("common.invite_button.priglashenie_ne_otpravleno"));
     }
   };
 }
@@ -45,7 +46,7 @@ export function ResendInvite({
   return (
     <div className="mx-6 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3 text-xs text-blk-muted">
       <span>
-        Аккаунт: письмо со ссылкой для входа уходит на{" "}
+        {tr("common.invite_button.akkaunt_pismo_so_ssylkoy_dlya")}{" "}
         <span className="text-[#e4e4e9]">{email}</span>
       </span>
       <button
@@ -63,7 +64,7 @@ export function ResendInvite({
         ) : (
           <MailPlus className="size-4 text-blk-accent" />
         )}
-        Отправить приглашение повторно
+        {tr("common.invite_button.otpravit_priglashenie_povtorno")}
       </button>
     </div>
   );

@@ -31,21 +31,22 @@ import { institution } from "./institution";
 import { enrolledStudents, subjectName, workingTeachers } from "./selectors";
 import type { Database, Lesson, Student } from "./types";
 import { compareGroupCodes } from "./groups";
+import { tr, lazyMap } from "@/lib/i18n";
 
 export type AnalyticsMode = "final" | "current";
 export type AnalyticsPeriod = "semester" | "rk1" | "rk2" | "recent";
 
-export const ANALYTICS_MODE_LABEL: Record<AnalyticsMode, string> = {
-  final: "Итоговые",
-  current: "Текущие",
-};
+export const ANALYTICS_MODE_LABEL: Record<AnalyticsMode, string> = lazyMap(() => ({
+  final: tr("admin.analytics.itogovye"),
+  current: tr("admin.analytics.tekuschie"),
+}));
 
-export const ANALYTICS_PERIOD_LABEL: Record<AnalyticsPeriod, string> = {
-  semester: "Весь семестр",
-  rk1: "До РК1",
-  rk2: "РК1 — РК2",
-  recent: "Последние 4 недели",
-};
+export const ANALYTICS_PERIOD_LABEL: Record<AnalyticsPeriod, string> = lazyMap(() => ({
+  semester: tr("admin.analytics.ves_semestr"),
+  rk1: tr("admin.analytics.do_rk1"),
+  rk2: tr("admin.analytics.rk1_rk2"),
+  recent: tr("admin.analytics.poslednie_4_nedeli"),
+}));
 
 /** Меньше отмеченных пар — посещаемость студента не делает его «в риске». */
 export const RISK_MIN_MARKED = 3;

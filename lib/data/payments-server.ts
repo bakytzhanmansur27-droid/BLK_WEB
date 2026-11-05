@@ -9,6 +9,7 @@ import {
   type TuitionSummary,
 } from "./payments";
 import { mapPlan, PLAN_COLUMNS, type PlanRow } from "./payments-list";
+import { tr } from "@/lib/i18n";
 
 /** Функции или таблицы ещё нет в базе: код выкатили раньше миграции. */
 export const isSchemaPendingError = (e: unknown) =>
@@ -16,8 +17,7 @@ export const isSchemaPendingError = (e: unknown) =>
     (e as { code?: string } | null)?.code ?? "",
   );
 
-export const SCHEMA_PENDING =
-  "Функция появится после обновления базы данных — обратитесь к администратору платформы";
+export const SCHEMA_PENDING = () => tr("errors.payments_server.funkciya_poyavitsya_posle_obnovleniya_ba");
 
 type PlanWithPayments = PlanRow & {
   payments?: {

@@ -29,6 +29,7 @@ import {
 import { blinkWithGemini } from "@/lib/blink/server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
+import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
 
 /** Короткий ответ: бюджет Gemini — 25 с (BLINK_CALL). */
 export const maxDuration = 30;
@@ -103,6 +104,7 @@ function parseHistory(raw: unknown): BlinkTurn[] | null {
  * вопрос, история диалога с ИИ, роль, язык, названия дисциплин и разделы.
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireRole(request, ["student", "teacher"]);
   if (!auth.ok) return auth.response;
   const role = auth.role === "student" ? "student" : "teacher";
@@ -133,13 +135,7 @@ export async function POST(request: Request) {
     return error(400, "Неверный запрос", "invalid");
   const question = body.question.trim();
 
-  const { data: profile } = await auth.supabase
-    .from("profiles")
-    .select("settings")
-    .eq("id", auth.userId)
-    .maybeSingle();
-  const settings = profile?.settings as { language?: unknown } | null;
-  const language = settings?.language === "kk" ? "kk" : "ru";
+  const language = requestLocale(request);
   const lang = detectLanguage(question, language);
 
   // R6 — до всего остального: длинное сообщение не тратит лимит

@@ -69,6 +69,7 @@ import {
   isSupabaseConfigured,
   SUPABASE_PUBLISHABLE_KEY,
 } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
 
 export type ApplyResult = {
   applied: number;
@@ -135,12 +136,12 @@ async function getPage<T>(url: string): Promise<Page<T>> {
   try {
     res = await fetch(url, { cache: "no-store" });
   } catch {
-    throw new DataError("Нет соединения с сервером");
+    throw new DataError(tr("errors.supabase.net_soedineniya_s_serverom"));
   }
   const body = (await res.json().catch(() => null)) as
     (Page<T> & { error?: string }) | null;
   if (!res.ok || !body)
-    throw new DataError(body?.error ?? `Сервер ответил ${res.status}`);
+    throw new DataError(body?.error ?? tr("errors.payments_api.server_otvetil", { status: res.status }));
   return body;
 }
 
@@ -177,7 +178,7 @@ async function uploadReceipt(
       reject(toDataError(body));
     };
     xhr.onerror = () =>
-      reject(new DataError("Нет соединения с сервером Supabase"));
+      reject(new DataError(tr("errors.supabase.net_soedineniya_s_serverom_supabase")));
     const body = new FormData();
     body.append("cacheControl", "3600");
     body.append("", new File([file], file.name, { type }));
@@ -188,10 +189,10 @@ async function uploadReceipt(
 
 /** Тип файла по первым байтам; не PDF/JPEG/PNG или больше 5 МБ — ошибка. */
 async function checkReceiptFile(file: File): Promise<ReceiptType> {
-  if (file.size > RECEIPT_MAX_BYTES) throw new DataError(RECEIPT_SIZE_ERROR);
+  if (file.size > RECEIPT_MAX_BYTES) throw new DataError(RECEIPT_SIZE_ERROR());
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const type = receiptTypeOf(head);
-  if (!type) throw new DataError(RECEIPT_TYPE_ERROR);
+  if (!type) throw new DataError(RECEIPT_TYPE_ERROR());
   return type;
 }
 
@@ -245,7 +246,7 @@ const supabaseApi = {
       supabase.auth.getUser(),
       run<string>(supabase.rpc("current_institution")),
     ]);
-    if (!user.user) throw new DataError("Сессия истекла — войдите снова");
+    if (!user.user) throw new DataError(tr("errors.route_auth.sessiya_istekla_voydite_snova"));
     const path = receiptPath(
       institution,
       user.user.id,
@@ -268,14 +269,14 @@ const supabaseApi = {
         }),
       });
     } catch {
-      throw new DataError("Нет соединения с сервером");
+      throw new DataError(tr("errors.supabase.net_soedineniya_s_serverom"));
     }
     const body = (await res.json().catch(() => null)) as {
       payment?: PaymentRow;
       error?: string;
     } | null;
     if (!res.ok || !body?.payment)
-      throw new DataError(body?.error ?? `Сервер ответил ${res.status}`);
+      throw new DataError(body?.error ?? tr("errors.payments_api.server_otvetil", { status: res.status }));
     return mapPayment(body.payment);
   },
 
@@ -394,7 +395,7 @@ const supabaseApi = {
     const value = text.trim();
     if (value.length > PAYMENT_DETAILS_MAX)
       throw new DataError(
-        `Реквизиты — не длиннее ${PAYMENT_DETAILS_MAX} символов`,
+        tr("errors.payments_api.rekvizity_ne_dlinnee_simvolov", { PAYMENT_DETAILS_MAX }),
       );
     const institution = await run<string>(client().rpc("current_institution"));
     const rows = await run<{ institution_id: string }[]>(
@@ -405,7 +406,7 @@ const supabaseApi = {
         .select("institution_id"),
     );
     if (!rows.length)
-      throw new DataError("Изменять реквизиты может только администратор");
+      throw new DataError(tr("errors.payments_api.izmenyat_rekvizity_mozhet_tolko_administ"));
   },
 
   async pendingCount(): Promise<number> {
@@ -442,11 +443,11 @@ const supabaseApi = {
     ).catch((e: unknown) => {
       if ((e as DataError).message === "Запись связана с другими данными")
         throw new DataError(
-          "По плану уже есть чеки — удалить его нельзя, измените сумму или график",
+          tr("errors.payments_api.po_planu_uzhe_est_cheki"),
         );
       throw e;
     });
-    if (!deleted.length) throw new DataError("План не найден");
+    if (!deleted.length) throw new DataError(tr("errors.payments_api.plan_ne_nayden"));
   },
 
   async applyToGroup(
@@ -503,13 +504,13 @@ const supabaseApi = {
   },
 
   async reject(id: string, reason: string) {
-    const invalid = reasonError(reason, "отклонения");
+    const invalid = reasonError(reason, tr("errors.payments_api.otkloneniya"));
     if (invalid) throw new DataError(invalid);
     await updateOne(id, { status: "rejected", reject_reason: reason.trim() });
   },
 
   async annul(id: string, reason: string) {
-    const invalid = reasonError(reason, "аннулирования");
+    const invalid = reasonError(reason, tr("errors.payments_api.annulirovaniya"));
     if (invalid) throw new DataError(invalid);
     await updateOne(id, { status: "annulled", annul_reason: reason.trim() });
   },
@@ -564,7 +565,7 @@ async function updateOne(id: string, patch: Record<string, unknown>) {
   const updated = await run<{ id: string }[]>(
     client().from("payments").update(patch).eq("id", id).select("id"),
   );
-  if (!updated.length) throw new DataError("Чек не найден");
+  if (!updated.length) throw new DataError(tr("errors.payments_api.chek_ne_nayden"));
 }
 
 // ─── Демо (localStorage) ────────────────────────────────────────────────────
@@ -629,7 +630,7 @@ async function demoSeed(): Promise<DemoStore> {
         planId: plan.id,
         amount,
         paidOn,
-        fileName: `Чек ${paidOn}.pdf`,
+        fileName: tr("errors.payments_api.chek_pdf", { paidOn }),
         sizeBytes: 182_000,
         mimeType: "application/pdf",
         storagePath: `demo/${s.id}/${paidOn}.pdf`,
@@ -655,7 +656,7 @@ async function demoSeed(): Promise<DemoStore> {
       );
     if (i % 3 === 1)
       receipt(50_000, first.dueDate, "rejected", {
-        rejectReason: "На чеке не видна сумма — загрузите чек целиком",
+        rejectReason: tr("errors.payments_api.na_cheke_ne_vidna_summa"),
       });
   });
   return { v: DEMO_VERSION, plans, payments };
@@ -692,7 +693,7 @@ const demoStudentId = async () =>
 async function demoUpdate(id: string, fn: (p: PaymentRecord) => PaymentRecord) {
   const s = await demoLoad();
   const p = s.payments.find((x) => x.id === id);
-  if (!p) throw new DataError("Чек не найден");
+  if (!p) throw new DataError(tr("errors.payments_api.chek_ne_nayden"));
   const next = fn(p);
   s.payments = s.payments.map((x) => (x.id === id ? next : x));
   demoSave(s);
@@ -750,18 +751,18 @@ const demoApi: typeof supabaseApi = {
     if (
       !s.plans.some((p) => p.id === input.planId && p.studentId === studentId)
     )
-      throw new DataError("План оплаты не найден");
+      throw new DataError(tr("errors.payments_api.plan_oplaty_ne_nayden"));
     const mine = s.payments.filter((p) => p.studentId === studentId);
     if (
       mine.filter((p) => p.status === "pending").length >= PAYMENT_PENDING_MAX
     )
       throw new DataError(
-        `Не больше ${PAYMENT_PENDING_MAX} чеков на проверке — дождитесь решения учебной части`,
+        tr("errors.payments_api.ne_bolshe_chekov_na_proverke", { PAYMENT_PENDING_MAX }),
       );
     const dayAgo = new Date(Date.now() - 864e5).toISOString();
     if (mine.filter((p) => p.createdAt > dayAgo).length >= PAYMENT_DAILY_MAX)
       throw new DataError(
-        `Не больше ${PAYMENT_DAILY_MAX} чеков в сутки — попробуйте завтра`,
+        tr("errors.payments_api.ne_bolshe_chekov_v_sutki", { PAYMENT_DAILY_MAX }),
       );
     onProgress?.(100);
     const id = crypto.randomUUID();
@@ -795,7 +796,7 @@ const demoApi: typeof supabaseApi = {
     const url = demoFiles.get(p.storagePath);
     if (!url)
       throw new DataError(
-        "В демо-режиме файл чека хранится только до перезагрузки страницы",
+        tr("errors.payments_api.v_demo_rezhime_fayl_cheka"),
       );
     return url;
   },
@@ -936,7 +937,7 @@ const demoApi: typeof supabaseApi = {
     const value = text.trim();
     if (value.length > PAYMENT_DETAILS_MAX)
       throw new DataError(
-        `Реквизиты — не длиннее ${PAYMENT_DETAILS_MAX} символов`,
+        tr("errors.payments_api.rekvizity_ne_dlinnee_simvolov", { PAYMENT_DETAILS_MAX }),
       );
     const s = await demoLoad();
     s.details = value;
@@ -961,7 +962,7 @@ const demoApi: typeof supabaseApi = {
     const s = await demoLoad();
     if (s.payments.some((p) => p.planId === id))
       throw new DataError(
-        "По плану уже есть чеки — удалить его нельзя, измените сумму или график",
+        tr("errors.payments_api.po_planu_uzhe_est_cheki"),
       );
     s.plans = s.plans.filter((p) => p.id !== id);
     demoSave(s);
@@ -1023,7 +1024,7 @@ const demoApi: typeof supabaseApi = {
   async confirm(id, amount) {
     await demoUpdate(id, (p) => {
       if (p.status !== "pending")
-        throw new DataError("Чек уже проверен — изменить нельзя");
+        throw new DataError(tr("errors.payments_api.chek_uzhe_proveren_izmenit_nelzya"));
       return {
         ...p,
         status: "confirmed",
@@ -1034,11 +1035,11 @@ const demoApi: typeof supabaseApi = {
   },
 
   async reject(id, reason) {
-    const invalid = reasonError(reason, "отклонения");
+    const invalid = reasonError(reason, tr("errors.payments_api.otkloneniya"));
     if (invalid) throw new DataError(invalid);
     await demoUpdate(id, (p) => {
       if (p.status !== "pending")
-        throw new DataError("Чек уже проверен — изменить нельзя");
+        throw new DataError(tr("errors.payments_api.chek_uzhe_proveren_izmenit_nelzya"));
       return {
         ...p,
         status: "rejected",
@@ -1049,11 +1050,11 @@ const demoApi: typeof supabaseApi = {
   },
 
   async annul(id, reason) {
-    const invalid = reasonError(reason, "аннулирования");
+    const invalid = reasonError(reason, tr("errors.payments_api.annulirovaniya"));
     if (invalid) throw new DataError(invalid);
     await demoUpdate(id, (p) => {
       if (p.status !== "confirmed")
-        throw new DataError("Аннулировать можно только подтверждённый платёж");
+        throw new DataError(tr("errors.payments_api.annulirovat_mozhno_tolko_podtverzhdennyy"));
       return {
         ...p,
         status: "annulled",

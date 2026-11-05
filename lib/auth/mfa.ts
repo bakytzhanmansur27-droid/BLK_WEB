@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { tr } from "@/lib/i18n";
 
 /**
  * Двухфакторная аутентификация (TOTP, Supabase MFA) из браузера: настройка,
@@ -65,7 +66,7 @@ export async function verifyTotp(
 ): Promise<string | null> {
   const clean = code.replace(/\s+/g, "");
   if (!new RegExp(`^\\d{${TOTP_DIGITS}}$`).test(clean))
-    return `Код — ${TOTP_DIGITS} цифр из приложения-аутентификатора`;
+    return tr("auth.mfa.kod_cifr_iz_prilozheniya_autentifikatora", { TOTP_DIGITS });
   const { error } = await createClient().auth.mfa.challengeAndVerify({
     factorId,
     code: clean,
@@ -85,18 +86,18 @@ function mfaErrorText(
   switch (error?.code) {
     case "mfa_verification_failed":
     case "mfa_verification_rejected":
-      return "Неверный код — проверьте, что время на телефоне точное";
+      return tr("auth.mfa.nevernyy_kod_proverte_chto_vremya");
     case "mfa_challenge_expired":
-      return "Код устарел — введите новый";
+      return tr("auth.mfa.kod_ustarel_vvedite_novyy");
     case "over_request_rate_limit":
     case "too_many_requests":
-      return "Слишком много попыток — подождите минуту";
+      return tr("auth.mfa.slishkom_mnogo_popytok_podozhdite_minutu");
     case "insufficient_aal":
-      return "Сначала подтвердите вход кодом";
+      return tr("auth.mfa.snachala_podtverdite_vhod_kodom");
     case "mfa_totp_enroll_not_enabled":
     case "mfa_totp_verify_not_enabled":
-      return "Двухфакторная аутентификация выключена в настройках Supabase";
+      return tr("auth.mfa.dvuhfaktornaya_autentifikaciya_vyklyuche");
   }
-  if (error?.status === 429) return "Слишком много попыток — подождите минуту";
-  return "Не получилось — попробуйте ещё раз";
+  if (error?.status === 429) return tr("auth.mfa.slishkom_mnogo_popytok_podozhdite_minutu");
+  return tr("auth.mfa.ne_poluchilos_poprobuyte_esche_raz");
 }

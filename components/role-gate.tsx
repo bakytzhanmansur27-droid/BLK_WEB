@@ -22,21 +22,23 @@ import {
   isPhoneUserAgent,
   loginHref,
 } from "@/lib/supabase/home";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Role = Exclude<SessionUser["role"], "developer">;
 
-const DENIED: Record<Role, string> = {
-  admin: "Раздел доступен только администраторам.",
-  teacher: "Кабинет доступен только преподавателям.",
-  student: "Кабинет доступен только студентам.",
-};
+const DENIED: Record<Role, string> = lazyMap(() => ({
+  admin: tr("common.role_gate.razdel_dostupen_tolko_administratoram"),
+  teacher: tr("common.role_gate.kabinet_dostupen_tolko_prepodavatelyam"),
+  student: tr("common.role_gate.kabinet_dostupen_tolko_studentam"),
+}));
 
-const ROLE_LABEL: Record<SessionUser["role"], string> = {
-  admin: "администратор",
-  teacher: "преподаватель",
-  student: "студент",
-  developer: "разработчик платформы",
-};
+const ROLE_LABEL: Record<SessionUser["role"], string> = lazyMap(() => ({
+  admin: tr("common.role_gate.administrator"),
+  teacher: tr("common.role_gate.prepodavatel"),
+  student: tr("common.role_gate.student"),
+  developer: tr("common.role_gate.razrabotchik_platformy"),
+}));
 
 /**
  * Админка: страницы, которым хватает ядра снимка (status.partial — пока
@@ -128,7 +130,7 @@ export function RoleGate({
         <GateMessage
           icon={CloudOff}
           tone="danger"
-          title="Не удалось загрузить данные"
+          title={tr("common.role_gate.ne_udalos_zagruzit_dannye")}
           text={status.message}
         >
           <button
@@ -137,7 +139,7 @@ export function RoleGate({
             className={primaryButtonClass}
           >
             <RotateCcw className="size-4" />
-            Повторить
+            {tr("common.role_gate.povtorit")}
           </button>
         </GateMessage>
       );
@@ -170,13 +172,11 @@ export function RoleGate({
         <GateMessage
           icon={ShieldAlert}
           tone="danger"
-          title="Нет доступа"
+          title={tr("common.route.net_dostupa")}
           text={
             unlinked
-              ? `${user?.email}: учётная запись не привязана к записи ${
-                  role === "teacher" ? "преподавателя" : "студента"
-                }. Email должен совпадать с указанным в базе.`
-              : `${user?.email ?? "Эта учётная запись"} — ${
+              ? tr("common.role_gate.uchetnaya_zapis_ne_privyazana_k", { email: user?.email, value: valueLabel(role === "teacher" ? tr("common.role_gate.prepodavatelya") : tr("common.role_gate.studenta")) })
+              : `${user?.email ?? tr("common.role_gate.eta_uchetnaya_zapis")} — ${
                   ROLE_LABEL[user?.role ?? "student"]
                 }. ${DENIED[role]}`
           }
@@ -199,7 +199,7 @@ function SignOutButton() {
       className={`${secondaryButtonClass} disabled:cursor-wait disabled:opacity-80`}
     >
       <LogOut className="size-4" />
-      Выйти и сменить аккаунт
+      {tr("common.role_gate.vyyti_i_smenit_akkaunt")}
     </button>
   );
 }
@@ -251,7 +251,7 @@ function LoadingSkeleton() {
       className="flex min-h-screen min-w-0 flex-1 flex-col bg-blk-bg px-6 py-7 text-blk-text sm:px-8"
     >
       <span className="sr-only" role="status">
-        Загрузка данных…
+        {tr("common.role_gate.zagruzka_dannyh")}
       </span>
       <div className={`h-11 w-full max-w-[520px] rounded-xl ${block}`} />
       <div className={`mt-6 h-9 w-72 ${block}`} />

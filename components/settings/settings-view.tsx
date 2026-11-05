@@ -30,6 +30,8 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import { ReportProblemButton } from "@/components/support/report-problem";
+import { LanguageRow } from "@/components/ui/language-switch";
+import { tr } from "@/lib/i18n";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { LoginJournal } from "./login-journal";
 
@@ -678,6 +680,10 @@ export function SettingsView() {
               </Card>
             </>
           )}
+
+          <Card title={tr("common.language.title")}>
+            <LanguageRow className="justify-start" />
+          </Card>
 
           <Card
             title="Поддержка"

@@ -5,9 +5,10 @@
  * Из кода ничего не вычисляется: курс и программа — отдельные поля.
  */
 import { CODE_MAX, normalizeCode, sameCode } from "./codes";
+import { tr } from "@/lib/i18n";
 
 export const GROUP_CODE_MAX = CODE_MAX;
-export const GROUP_CODE_PLACEHOLDER = "Например: ПО-21";
+export const GROUP_CODE_PLACEHOLDER = () => tr("errors.groups.naprimer_po_21");
 
 /** Как код хранит база: без пробелов по краям и двойных пробелов. */
 export const normalizeGroupCode = normalizeCode;
@@ -34,16 +35,16 @@ export function groupCodeError(
   exceptId?: string,
 ): string | null {
   const code = normalizeGroupCode(value);
-  if (!code) return "Укажите код группы";
+  if (!code) return tr("errors.groups.ukazhite_kod_gruppy");
   // Символы, как char_length() в базе (не UTF-16 единицы)
   if ([...code].length > GROUP_CODE_MAX)
-    return `Код группы — не длиннее ${GROUP_CODE_MAX} символов`;
+    return tr("errors.groups.kod_gruppy_ne_dlinnee_simvolov", { GROUP_CODE_MAX });
   if (/[\u0000-\u001f\u007f]/.test(code))
-    return "В коде группы есть недопустимые символы";
+    return tr("errors.groups.v_kode_gruppy_est_nedopustimye");
   const taken = groups.find(
     (g) => g.id !== exceptId && sameGroupCode(g.id, code),
   );
-  if (taken) return `Группа ${taken.id} уже существует`;
+  if (taken) return tr("errors.groups.gruppa_uzhe_suschestvuet", { id: taken.id });
   return null;
 }
 

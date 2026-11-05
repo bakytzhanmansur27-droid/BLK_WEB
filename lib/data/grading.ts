@@ -1,4 +1,5 @@
 import { institution, weightedFinal } from "./institution";
+import { tr } from "@/lib/i18n";
 
 /**
  * Шкала букв из настроек учреждения (по умолчанию — казахстанская A…F).
@@ -37,8 +38,8 @@ export function finalFormulaLabel() {
   const { weights: w, formula } = institution();
   const pct = (v: number) => `${String(v).replace(".", ",")}%`;
   return formula === "admission"
-    ? `Итог = ${pct(w.rk1 + w.rk2)} рейтинга допуска ((РК1 + РК2) / 2) + ${pct(w.exam)} экзамен`
-    : `Итог = ${pct(w.rk1)} РК1 + ${pct(w.rk2)} РК2 + ${pct(w.exam)} экзамен`;
+    ? tr("errors.grading.itog_reytinga_dopuska_rk1_rk2", { pct: pct(w.rk1 + w.rk2), pct2: pct(w.exam) })
+    : tr("errors.grading.itog_rk1_rk2_ekzamen", { pct: pct(w.rk1), pct2: pct(w.rk2), pct3: pct(w.exam) });
 }
 
 /**

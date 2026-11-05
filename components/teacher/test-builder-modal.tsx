@@ -232,7 +232,7 @@ export function TestBuilderModal({
                 ))}
               </select>
             </Field>
-            <p className="mt-1.5 text-xs text-blk-muted">{TEST_KIND_HINT}</p>
+            <p className="mt-1.5 text-xs text-blk-muted">{TEST_KIND_HINT()}</p>
           </div>
         </div>
 

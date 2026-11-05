@@ -1,6 +1,7 @@
 import { SITE_URL } from "../supabase/env";
 import { almatyIso, almatyMinutes, slots, toMinutes } from "./calendar";
 import type { AttendanceRecord, AttendanceStatus } from "./types";
+import { tr, lazyMap } from "@/lib/i18n";
 
 /**
  * Посещаемость по QR — общие правила для приложения (localStorage) и базы
@@ -38,16 +39,16 @@ export function qrWindow(slot: number, now: Date | number): QrWindow {
 export function qrButtonHint(
   slot: number,
   state: Exclude<QrWindow, "open"> | "otherDay",
-  dayLabel = "в день пары",
+  dayLabel = tr("errors.attendance.v_den_pary"),
 ) {
   const { start, end } = slots()[slot];
-  if (state === "after") return "Пара уже закончилась";
+  if (state === "after") return tr("errors.attendance.para_uzhe_zakonchilas");
   if (state === "before") {
     const from = toMinutes(start) - QR_OPEN_BEFORE_MIN;
     const pad = (n: number) => String(n).padStart(2, "0");
-    return `Пара ещё не началась · доступно сегодня ${pad(Math.floor(from / 60))}:${pad(from % 60)}–${end}`;
+    return tr("errors.attendance.para_esche_ne_nachalas_dostupno", { pad: pad(Math.floor(from / 60)), pad2: pad(from % 60), end });
   }
-  return `Доступно во время пары · ${dayLabel} ${start}–${end}`;
+  return tr("errors.attendance.dostupno_vo_vremya_pary", { dayLabel, start, end });
 }
 
 /** Подробная подсказка (title) — те же тексты, что у open_attendance_session. */
@@ -68,12 +69,12 @@ export const ATTENDANCE_STATUSES = [
   "excused",
 ] as const satisfies readonly AttendanceStatus[];
 
-export const ATTENDANCE_STATUS_LABEL: Record<AttendanceStatus, string> = {
-  present: "Присутствовал",
-  late: "Опоздал",
-  absent: "Отсутствовал",
-  excused: "Уваж. причина",
-};
+export const ATTENDANCE_STATUS_LABEL: Record<AttendanceStatus, string> = lazyMap(() => ({
+  present: tr("errors.attendance.prisutstvoval"),
+  late: tr("errors.attendance.opozdal"),
+  absent: tr("errors.attendance.otsutstvoval"),
+  excused: tr("errors.attendance.uvazh_prichina"),
+}));
 
 /** Тексты ошибок отметки — те же, что raise exception в mark_attendance_qr. */
 export const QR_ERRORS = {

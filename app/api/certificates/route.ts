@@ -7,6 +7,8 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
+import { tr } from "@/lib/i18n";
+import { enterRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,21 +32,22 @@ const fail = (status: number, error: string) =>
  * Ответ — { certificate } (без кода проверки и данных — их видно в PDF).
  */
 export async function POST(request: Request) {
+  enterRequestLocale(request);
   const auth = await requireRole(request, "student");
   if (!auth.ok) return auth.response;
   if (!process.env.SUPABASE_SECRET_KEY) {
     logError("api/certificates", "SUPABASE_SECRET_KEY не задан");
-    return fail(503, "Справки временно недоступны");
+    return fail(503, tr("common.route.spravki_vremenno_nedostupny"));
   }
 
   const { data: studentId, error: idError } =
     await auth.supabase.rpc("current_student_id");
   if (idError) {
     logError("api/certificates: student", idError);
-    return fail(500, "Не удалось получить справку — попробуйте ещё раз");
+    return fail(500, tr("common.route.ne_udalos_poluchit_spravku_poprobuyte"));
   }
   if (typeof studentId !== "string" || !studentId)
-    return fail(403, "Кабинет студента не привязан к учётной записи");
+    return fail(403, tr("common.route.kabinet_studenta_ne_privyazan_k"));
 
   const { data: row, error } = await auth.supabase
     .from("certificates")
@@ -60,10 +63,10 @@ export async function POST(request: Request) {
     if (["PGRST205", "PGRST204", "42P01", "42703"].includes(code))
       return fail(
         503,
-        "Функция появится после обновления базы данных — обратитесь к администратору платформы",
+        tr("common.route.funkciya_poyavitsya_posle_obnovleniya_ba"),
       );
     logError("api/certificates: insert", error);
-    return fail(500, "Не удалось получить справку — попробуйте ещё раз");
+    return fail(500, tr("common.route.ne_udalos_poluchit_spravku_poprobuyte"));
   }
   const issued = row as unknown as IssuedCertificate & Record<string, unknown>;
 
@@ -101,7 +104,7 @@ export async function POST(request: Request) {
       .delete()
       .eq("id", issued.id);
     if (rollback) logError("api/certificates: rollback", rollback);
-    return fail(500, "Не удалось сформировать справку — попробуйте ещё раз");
+    return fail(500, tr("common.route.ne_udalos_sformirovat_spravku_poprobuyte"));
   }
 
   return NextResponse.json({

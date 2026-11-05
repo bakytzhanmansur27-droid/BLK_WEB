@@ -19,6 +19,7 @@ import {
   type InboxItem,
 } from "@/lib/data";
 import { ReportProblemModal } from "@/components/support/report-problem";
+import { LanguageList } from "@/components/ui/language-switch";
 import { TwoFactorDialog } from "@/components/auth/two-factor-settings";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { AnnouncementModal } from "./announcement-modal";
@@ -26,6 +27,8 @@ import { InboxList } from "./inbox-list";
 import { NotifySwitches } from "./notify-switches";
 import { useInbox, type InboxRole } from "./use-inbox";
 import { useInboxLink } from "./use-push";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** «9+» — бейдж не растягивается. */
 export const badgeLabel = (n: number) => (n > 9 ? "9+" : String(n));
@@ -88,8 +91,8 @@ export function NotificationBell({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={unread ? `Уведомления: ${unread} новых` : "Уведомления"}
-        title="Уведомления"
+        aria-label={unread ? tr("common.notification_bell.uvedomleniya_novyh", { unread }) : tr("common.notification_bell.uvedomleniya")}
+        title={tr("common.notification_bell.uvedomleniya")}
         onClick={() => {
           setOpen((v) => !v);
           setView("list");
@@ -107,14 +110,14 @@ export function NotificationBell({
       {open && (
         <div
           role="dialog"
-          aria-label="Уведомления"
+          aria-label={tr("common.notification_bell.uvedomleniya")}
           className="absolute top-full right-0 z-40 mt-2 flex max-h-[min(70vh,560px)] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]"
         >
           <div className="flex items-center gap-2 border-b border-blk-border px-4 py-3">
             {view === "settings" && (
               <button
                 type="button"
-                aria-label="Назад к уведомлениям"
+                aria-label={tr("common.notification_bell.nazad_k_uvedomleniyam")}
                 onClick={() => setView("list")}
                 className="-ml-1 rounded-lg p-1 text-blk-muted hover:text-blk-text"
               >
@@ -122,7 +125,7 @@ export function NotificationBell({
               </button>
             )}
             <h2 className="flex-1 text-sm font-medium">
-              {view === "list" ? "Уведомления" : "Что присылать"}
+              {valueLabel(view === "list" ? tr("common.notification_bell.uvedomleniya") : tr("common.notification_bell.chto_prisylat"))}
             </h2>
             {view === "list" && (
               <>
@@ -133,13 +136,13 @@ export function NotificationBell({
                     className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-blk-accent hover:bg-blk-accent/10"
                   >
                     <CheckCheck className="size-3.5" />
-                    Прочитать все
+                    {tr("common.notification_bell.prochitat_vse")}
                   </button>
                 )}
                 <button
                   type="button"
-                  aria-label="Настройки уведомлений"
-                  title="Настройки уведомлений"
+                  aria-label={tr("common.notification_bell.nastroyki_uvedomleniy")}
+                  title={tr("common.notification_bell.nastroyki_uvedomleniy")}
                   onClick={() => setView("settings")}
                   className="rounded-lg p-1.5 text-blk-muted hover:text-blk-text"
                 >
@@ -162,6 +165,10 @@ export function NotificationBell({
                         : TEACHER_NOTIFY_KINDS
                     }
                   />
+                  <p className="mt-3 px-4 pb-1 text-xs text-blk-muted">
+                    {tr("common.language.title")}
+                  </p>
+                  <LanguageList />
                 </div>
               </MyProfileProvider>
             )}
@@ -179,7 +186,7 @@ export function NotificationBell({
                   className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#17171b] hover:text-blk-accent"
                 >
                   <ShieldCheck className="size-4" />
-                  Двухфакторная защита
+                  {tr("common.notification_bell.dvuhfaktornaya_zaschita")}
                 </button>
               )}
               <button
@@ -191,7 +198,7 @@ export function NotificationBell({
                 className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#17171b] hover:text-blk-accent"
               >
                 <LifeBuoy className="size-4" />
-                Сообщить о проблеме
+                {tr("common.report_problem.soobschit_o_probleme")}
               </button>
             </div>
           )}
@@ -207,7 +214,7 @@ export function NotificationBell({
                 className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#17171b] hover:text-blk-accent"
               >
                 <Megaphone className="size-4" />
-                Объявление группе
+                {tr("common.announcement_modal.obyavlenie_gruppe")}
               </button>
             </div>
           )}

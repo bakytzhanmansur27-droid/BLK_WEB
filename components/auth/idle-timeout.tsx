@@ -10,6 +10,7 @@ import {
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { idleState } from "@/lib/auth/idle";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
 
 /** Последнее действие — общее для всех вкладок (ключ blk:* стирает «Выйти»). */
 const ACTIVITY_KEY = "blk:last-activity";
@@ -101,7 +102,7 @@ export function IdleTimeout() {
   const seconds = Math.max(0, Math.ceil(leftMs / 1000));
   return (
     <Modal
-      title="Сессия скоро завершится"
+      title={tr("auth.idle_timeout.sessiya_skoro_zavershitsya")}
       onClose={() => {
         lastRef.current = 0;
         markActive();
@@ -112,9 +113,9 @@ export function IdleTimeout() {
       <div className="flex flex-col gap-4 text-sm">
         <p className="flex items-center gap-2 text-blk-muted">
           <Clock className="size-4 text-amber-300" />
-          Вы не работали 29 минут. Выход через{" "}
+          {tr("auth.idle_timeout.vy_ne_rabotali_29_minut")}{" "}
           <span className="font-medium text-blk-text tabular-nums">
-            {seconds} с
+            {tr("auth.idle_timeout.s", { seconds })}
           </span>
         </p>
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
@@ -127,7 +128,7 @@ export function IdleTimeout() {
             }}
             className={`${primaryButtonClass} justify-center`}
           >
-            Продолжить работу
+            {tr("auth.idle_timeout.prodolzhit_rabotu")}
           </button>
           <button
             type="button"
@@ -138,7 +139,7 @@ export function IdleTimeout() {
             className={`${secondaryButtonClass} justify-center`}
           >
             <LogOut className="size-4" />
-            Выйти
+            {tr("auth.idle_timeout.vyyti")}
           </button>
         </div>
       </div>
