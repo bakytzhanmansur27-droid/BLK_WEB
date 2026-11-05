@@ -301,6 +301,15 @@ export function AuthCard() {
   );
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const localeChanged = useRef(false);
+
+  // Первому экрану хватает малого словаря; остальное — редкие сообщения —
+  // после загрузки страницы, не отнимая канал у первого экрана
+  useEffect(() => {
+    const load = () => void loadBundle("base");
+    if (document.readyState === "complete") load();
+    else window.addEventListener("load", load, { once: true });
+    return () => window.removeEventListener("load", load);
+  }, []);
   /** Пользователь уже начал вход — проверка «уже вошли» больше не нужна. */
   const signInStartedRef = useRef(false);
 

@@ -104,10 +104,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             src={dictionaryUrl(lang, firstBundle(pathname))}
           />
         )}
-        {/* Вход: сообщения ошибок и остальное — без блокировки первого экрана */}
-        {pathname === "/login" && (
-          <script nonce={nonce} src={dictionaryUrl(lang, "base")} async />
-        )}
         {/* Фон с первого кадра — как у системной заставки, без белой вспышки */}
         <style
           dangerouslySetInnerHTML={{
