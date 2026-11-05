@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { bundleLoaded } from "@/lib/i18n";
 import {
   primaryButtonClass,
   secondaryButtonClass,
@@ -91,12 +92,19 @@ export function RoleGate({
         status.user !== null &&
         status.user.role !== role));
 
+  // Пришли без перезагрузки из другого раздела: словаря этой роли ещё нет
+  const dictionary = bundleLoaded(role);
+  useEffect(() => {
+    if (!dictionary) window.location.reload();
+  }, [dictionary]);
+
   useEffect(() => {
     if (local) return;
     const target = redirectTarget(status, role);
     if (target) window.location.replace(target);
   }, [local, status, role]);
 
+  if (!dictionary) return <LoadingSkeleton />;
   if (local)
     return (
       <>

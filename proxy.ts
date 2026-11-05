@@ -4,7 +4,7 @@ import {
   createNonce,
   NONCE_HEADER,
 } from "@/lib/security/csp";
-import { isIndexablePath, LANG_HEADER } from "@/lib/supabase/home";
+import { isIndexablePath, LANG_HEADER, PATH_HEADER } from "@/lib/supabase/home";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /**
@@ -24,6 +24,7 @@ export async function proxy(request: NextRequest) {
     [NONCE_HEADER]: nonce,
     "content-security-policy": csp,
     [LANG_HEADER]: pathname === "/kk" ? "kk" : "ru",
+    [PATH_HEADER]: pathname,
   });
   response.headers.set("Content-Security-Policy", csp);
   // Индексируется только лендинг: кабинеты, вход, /auth/*, API — noindex
@@ -34,7 +35,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Всё, кроме статики, картинок и service worker'а
-    "/((?!_next/static|_next/image|favicon.ico|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|webmanifest)$).*)",
+    // Всё, кроме статики, словарей, картинок и service worker'а
+    "/((?!_next/static|_next/image|i18n/|favicon.ico|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|webmanifest)$).*)",
   ],
 };

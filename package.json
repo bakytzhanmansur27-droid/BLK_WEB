@@ -14,6 +14,7 @@
     "blink:eval": "tsx scripts/blink-eval.ts",
     "test:headers": "tsx --test --test-timeout=900000 scripts/headers.test.ts",
     "check:secrets": "node scripts/bundle-secrets.mjs",
+    "check:i18n": "tsx scripts/check-i18n.ts",
     "load:check": "tsx scripts/load/check-local.ts",
     "load:snapshot": "tsx scripts/load/gen-snapshot.ts",
     "load:seed": "tsx scripts/load/seed-staging.ts",

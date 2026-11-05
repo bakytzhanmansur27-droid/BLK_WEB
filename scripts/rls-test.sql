@@ -2841,7 +2841,7 @@ declare
     'current_student_id', 'current_teacher_id', 'institution_suspended',
     'is_admin', 'is_developer', 'mfa_ok', 'announcement_stats',
     'close_expired_attendance_sessions', 'notify_deadlines',
-    'create_support_ticket', 'update_my_profile', 'take_ai_quota',
+    'create_support_ticket', 'update_my_profile', 'set_my_locale', 'take_ai_quota',
     'save_push_subscription', 'certificates_configured', 'payment_receipt_upload_ok',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
@@ -3241,6 +3241,19 @@ begin
     update public.profiles set must_change_password = false where id = u_a1;
     select must_change_password::text into v from public.profiles where id = u_a1;
     res := res || pg_temp.res('must_change_password: снимает только сервер (секретный ключ, после смены пароля)', v = 'false', v);
+
+    -- Язык интерфейса: свой — только set_my_locale, неизвестный — отказ
+    r := pg_temp.run(a1, 'update public.profiles set locale = ''kk'' where id = auth.uid()');
+    res := res || pg_temp.res('locale: напрямую не меняется', r like 'error:%' or r = 'ok:0', r);
+    r := pg_temp.run(a1, 'select public.set_my_locale(''xx'')');
+    res := res || pg_temp.res('locale: неизвестный язык — отказ', r like 'error:%', r);
+    perform pg_temp.login(a1);
+    perform public.set_my_locale('kk');
+    reset role;
+    perform pg_temp.clear_claims();
+    select locale into v from public.profiles where id = u_a1;
+    res := res || pg_temp.res('locale: set_my_locale меняет свой', v = 'kk', v);
+    update public.profiles set locale = 'ru' where id = u_a1;
 
     -- -------------------------------------------------------------------------
     -- Журнал входов: только админ своего учреждения

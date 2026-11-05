@@ -55,6 +55,16 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
       {
+        // Словари: в имени файла — хэш содержимого
+        source: "/i18n/:file",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
         // Service worker push-уведомлений: браузер всегда берёт свежую версию
         source: "/sw.js",
         headers: [

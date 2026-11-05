@@ -60,6 +60,8 @@ export const isLandingPath = (pathname: string) =>
 
 /** Заголовок запроса с языком страницы (proxy.ts → <html lang> в app/layout.tsx). */
 export const LANG_HEADER = "x-blk-lang";
+/** Заголовок запроса с адресом страницы: какой словарь нужен (app/layout.tsx). */
+export const PATH_HEADER = "x-blk-path";
 
 /** Индексируемые адреса: лендинг и файлы для роботов. */
 export const isIndexablePath = (pathname: string) =>

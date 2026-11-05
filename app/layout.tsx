@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AppStatusProvider } from "@/components/app-status";
 import { InstitutionSync } from "@/components/institution-sync";
+import { I18nScope } from "@/components/i18n-scope";
 import { Toaster } from "@/components/toaster";
 import { BackForwardGuard } from "@/components/ui/back-forward-guard";
 import { accentBootScript } from "@/lib/data/institution";
@@ -19,7 +20,14 @@ import {
   SUPABASE_URL,
 } from "@/lib/supabase/env";
 import { snapshotPrefetchScript } from "@/lib/data/snapshot-prefetch";
-import { LANG_HEADER } from "@/lib/supabase/home";
+import { LOCALE_COOKIE, readLocale } from "@/lib/i18n/config";
+import { dictionaryUrl } from "@/lib/i18n/catalog";
+import {
+  isLandingPath,
+  LANG_HEADER,
+  PATH_HEADER,
+  sectionRole,
+} from "@/lib/supabase/home";
 import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
 import "./globals.css";
 
@@ -69,8 +77,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // nonce CSP этого запроса (proxy.ts): без него boot-скрипты не выполнятся
   const requestHeaders = await headers();
   const nonce = requestHeaders.get(NONCE_HEADER) ?? undefined;
-  // Язык документа: казахский лендинг (/kk) — kk, остальное — ru (proxy.ts)
-  const lang = requestHeaders.get(LANG_HEADER) === "kk" ? "kk" : "ru";
+  const pathname = requestHeaders.get(PATH_HEADER) ?? "";
+  // Язык лендинга — его адрес (proxy.ts), остальных страниц — выбор пользователя
+  const landing = isLandingPath(pathname);
+  const lang = landing
+    ? readLocale(requestHeaders.get(LANG_HEADER))
+    : readLocale((await cookies()).get(LOCALE_COOKIE)?.value);
   return (
     <html
       lang={lang}
@@ -79,6 +91,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
+        {/* Словарь: только язык и роль страницы, раньше кода приложения.
+            У лендинга свои тексты (components/landing/content.ts) */}
+        {!landing && (
+          <script
+            nonce={nonce}
+            src={dictionaryUrl(lang, sectionRole(pathname) ?? "base")}
+          />
+        )}
         {/* Фон с первого кадра — как у системной заставки, без белой вспышки */}
         <style
           dangerouslySetInnerHTML={{
@@ -108,6 +128,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         )}
       </head>
       <body className="min-h-full flex flex-col">
+        <I18nScope locale={lang}>
         <DataProvider>
           {/* Раньше children: настройки учреждения нужны им при рендере */}
           <InstitutionSync />
@@ -122,6 +143,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </DataProvider>
         <Toaster />
         <BackForwardGuard />
+        </I18nScope>
       </body>
     </html>
   );
