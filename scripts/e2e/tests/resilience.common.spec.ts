@@ -82,7 +82,7 @@ test("медленная сеть: сразу скелетон, затем да�
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).toHaveCSS(
     "background-color",
-    /^rgb((10, 10, 12|7, 7, 11))$/,
+    /^rgb\((10, 10, 12|7, 7, 11)\)$/,
   );
   expect(Date.now() - started).toBeLessThan(10_000);
   await expect(page.getByText(/GPA|Обзор/).first()).toBeVisible({
