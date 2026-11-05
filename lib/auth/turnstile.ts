@@ -27,7 +27,7 @@ export const CAPTCHA_ERROR = () => tr("auth.turnstile.ne_udalos_proyti_proverku_
 export const CAPTCHA_SETUP_ERROR = () => tr("auth.turnstile.vhod_vremenno_nedostupen_ne_nastroena");
 
 /** Для лога сервера: что не так и где чинить (без значений ключей). */
-export const CAPTCHA_SETUP_LOG = () => tr("auth.turnstile.supabase_trebuet_captcha_authentication");
+export const CAPTCHA_SETUP_LOG = () => "Supabase требует CAPTCHA (Authentication → Attack Protection), а NEXT_PUBLIC_TURNSTILE_SITE_KEY не задан — задайте ключ сайта Turnstile (и хост в виджете Cloudflare) или выключите CAPTCHA в Supabase";
 
 /** Публичный ключ сайта; читается при вызове (тесты CSP меняют env). */
 export function turnstileSiteKey() {

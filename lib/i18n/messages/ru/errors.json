@@ -135,7 +135,6 @@
   "errors.kod": ", код {code}",
   "errors.neizvestnaya_oshibka_supabase": "Неизвестная ошибка Supabase{value}{value2}",
   "errors.net_prav_v_baze": "Нет прав в базе: {message}",
-  "errors.supabase_otklonil_sekretnyy_klyuch_401": "Supabase отклонил секретный ключ (401 Invalid API key). Проверьте SUPABASE_SECRET_KEY в .env.local: Project Settings → API Keys → Secret keys, скопируйте ключ этого проекта целиком и перезапустите npm run dev",
   "files.kb": "{max} КБ",
   "files.mb": "{replace} МБ",
   "grading.itog_reytinga_dopuska_rk1_rk2": "Итог = {pct} рейтинга допуска ((РК1 + РК2) / 2) + {pct2} экзамен",

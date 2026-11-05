@@ -135,7 +135,6 @@
   "errors.kod": ", код {code}",
   "errors.neizvestnaya_oshibka_supabase": "Supabase белгісіз қатесі{value}{value2}",
   "errors.net_prav_v_baze": "Базада құқық жоқ: {message}",
-  "errors.supabase_otklonil_sekretnyy_klyuch_401": "Supabase құпия кілтті қабылдамады (401 Invalid API key). .env.local ішіндегі SUPABASE_SECRET_KEY мәнін тексеріңіз: Project Settings → API Keys → Secret keys, осы жобаның кілтін толық көшіріп, npm run dev қайта іске қосыңыз",
   "files.kb": "{max} КБ",
   "files.mb": "{replace} МБ",
   "grading.itog_reytinga_dopuska_rk1_rk2": "Қорытынды = {pct} рұқсат рейтингі ((АБ1 + АБ2) / 2) + {pct2} емтихан",

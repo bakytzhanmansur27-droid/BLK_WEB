@@ -135,7 +135,6 @@
   "errors.kod": ", code {code}",
   "errors.neizvestnaya_oshibka_supabase": "Unknown Supabase error{value}{value2}",
   "errors.net_prav_v_baze": "No permission in the database: {message}",
-  "errors.supabase_otklonil_sekretnyy_klyuch_401": "Supabase rejected the secret key (401 Invalid API key). Check SUPABASE_SECRET_KEY in .env.local: Project Settings → API Keys → Secret keys, copy this project's whole key and restart npm run dev",
   "files.kb": "{max} KB",
   "files.mb": "{replace} MB",
   "grading.itog_reytinga_dopuska_rk1_rk2": "Final = {pct} admission rating ((RC1 + RC2) / 2) + {pct2} exam",

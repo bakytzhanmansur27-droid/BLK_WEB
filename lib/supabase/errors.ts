@@ -31,7 +31,7 @@ export function errorInfo(e: unknown): ErrorInfo {
   // Неверный секретный ключ: шлюз Supabase отвечает 401 до базы и Auth
   if (status === 401 || /invalid api key/i.test(message))
     message =
-      tr("errors.errors.supabase_otklonil_sekretnyy_klyuch_401");
+      "Supabase отклонил секретный ключ (401 Invalid API key). Проверьте SUPABASE_SECRET_KEY в .env.local: Project Settings → API Keys → Secret keys, скопируйте ключ этого проекта целиком и перезапустите npm run dev";
   else if (code === "42501" || /permission denied/i.test(message))
     message = tr("errors.errors.net_prav_v_baze", { message });
   else if (!message)
