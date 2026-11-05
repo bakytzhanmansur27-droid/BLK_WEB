@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   CERTIFICATE_COLUMNS,
-  filterCertificates,
+  certificateRange,
   mapCertificate,
   parseCertificateFilter,
   type CertificateRow,
@@ -35,15 +35,14 @@ export async function GET(request: Request) {
   try {
     const page = await fetchPage<CertificateRow>(
       (from, to) =>
-        filterCertificates(
+        certificateRange(
           auth.supabase
             .from("certificates")
             .select(CERTIFICATE_COLUMNS, { count: "exact" }),
           filter,
-        )
-          .order("issued_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, to),
+          from,
+          to,
+        ),
       pageRequest,
     );
     return NextResponse.json({ ...page, rows: page.rows.map(mapCertificate) });

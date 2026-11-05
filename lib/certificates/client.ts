@@ -5,7 +5,13 @@
  * Права проверяет база (RLS, миграция 20261111120100_certificates).
  */
 import { DataError } from "@/lib/data/api";
+import { almatyDate } from "@/lib/data/calendar";
 import { SIGNED_URL_TTL_SEC } from "@/lib/data/files";
+import {
+  PAGE_SIZE_DEFAULT,
+  readAllPages,
+  type Page,
+} from "@/lib/data/pagination";
 import { SchemaPendingError, toDataError } from "@/lib/data/supabase";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -14,6 +20,15 @@ import {
   CERTIFICATE_ASSET_TYPE,
   type CertificateFields,
 } from "./template";
+import {
+  CERTIFICATE_COLUMNS,
+  certificateRange,
+  mapCertificate,
+  type CertificateFilter,
+  type CertificateRecord,
+  type CertificateRow,
+  type CertificateStatus,
+} from "./list";
 
 export type CertificateTemplate = {
   body: string;
@@ -24,49 +39,7 @@ export type CertificateTemplate = {
   updatedAt: string | null;
 };
 
-export type CertificateStatus = "valid" | "revoked";
-
-export type CertificateRecord = {
-  id: string;
-  number: string;
-  issuedAt: string;
-  status: CertificateStatus;
-  studentId: string | null;
-  studentName: string;
-  group: string | null;
-  storagePath: string | null;
-  revokedAt: string | null;
-  revokeReason: string | null;
-};
-
-type CertificateRow = {
-  id: string;
-  number: string;
-  issued_at: string;
-  status: CertificateStatus;
-  student_id: string | null;
-  student_name: string;
-  group_id: string | null;
-  storage_path: string | null;
-  revoked_at: string | null;
-  revoke_reason: string | null;
-};
-
-const CERTIFICATE_COLUMNS =
-  "id, number, issued_at, status, student_id, student_name, group_id, storage_path, revoked_at, revoke_reason";
-
-const mapCertificate = (r: CertificateRow): CertificateRecord => ({
-  id: r.id,
-  number: r.number,
-  issuedAt: r.issued_at,
-  status: r.status,
-  studentId: r.student_id,
-  studentName: r.student_name,
-  group: r.group_id,
-  storagePath: r.storage_path,
-  revokedAt: r.revoked_at,
-  revokeReason: r.revoke_reason,
-});
+export type { CertificateRecord, CertificateStatus };
 
 /** Ошибка базы → DataError: тексты триггеров справок — как есть (по-русски). */
 function dataError(e: unknown) {
@@ -201,7 +174,7 @@ export const certificatesApi = {
     );
   },
 
-  /** Свои справки (RLS) или — админу — все справки учреждения, новые сверху. */
+  /** Свои справки (RLS): студенту, не больше 10 в день. Админу — page(). */
   async list(): Promise<CertificateRecord[]> {
     const rows = await run<CertificateRow[]>(
       client()
@@ -238,6 +211,62 @@ export const certificatesApi = {
   },
 
   // ---------- Админ: журнал
+  /** Страница журнала: поиск и фильтры — на сервере. */
+  page(filter: CertificateFilter, page: number) {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE_DEFAULT),
+    });
+    if (filter.query) params.set("q", filter.query);
+    if (filter.status) params.set("status", filter.status);
+    if (filter.group) params.set("group", filter.group);
+    if (filter.year) params.set("year", String(filter.year));
+    return route<Page<CertificateRecord>>(`/api/admin/certificates?${params}`);
+  },
+
+  /** Всё, что подходит под фильтры, — пакетами: для «Скачать Excel». */
+  async exportRows(filter: CertificateFilter): Promise<CertificateRecord[]> {
+    const rows = await readAllPages<CertificateRow>((from, to) =>
+      certificateRange(
+        client().from("certificates").select(CERTIFICATE_COLUMNS),
+        filter,
+        from,
+        to,
+      ),
+    ).catch((e: unknown) => {
+      throw dataError(e);
+    });
+    return rows.map(mapCertificate);
+  },
+
+  /** Шапка журнала: выдано, аннулировано, годы выдачи (новые первыми). */
+  async journalStats() {
+    const head = () =>
+      client()
+        .from("certificates")
+        .select("id", { count: "exact", head: true });
+    const [all, revoked, first] = await Promise.all([
+      head(),
+      head().eq("status", "revoked"),
+      client()
+        .from("certificates")
+        .select("issued_at")
+        .order("issued_at")
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    const error = all.error ?? revoked.error ?? first.error;
+    if (error) throw dataError(error);
+    const yearOf = (d: Date) => Number(almatyDate(d.toISOString()).slice(0, 4));
+    const last = yearOf(new Date());
+    const from = first.data ? yearOf(new Date(first.data.issued_at)) : last;
+    return {
+      issued: all.count ?? 0,
+      revoked: revoked.count ?? 0,
+      years: Array.from({ length: last - from + 1 }, (_, i) => last - i),
+    };
+  },
+
   async revoke(id: string, reason: string) {
     const updated = await run<{ id: string }[]>(
       client()

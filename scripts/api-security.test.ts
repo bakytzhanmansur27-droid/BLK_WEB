@@ -251,6 +251,13 @@ const ROUTES: RouteCase[] = [
     needsSession: true,
   },
   {
+    path: "admin/certificates",
+    method: "GET",
+    allowed: ADMIN,
+    denied: TEACHER,
+    needsSession: true,
+  },
+  {
     path: "admin/payments/receipts",
     method: "GET",
     allowed: ADMIN,

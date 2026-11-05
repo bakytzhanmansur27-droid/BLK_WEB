@@ -75,20 +75,30 @@ export function parseCertificateFilter(
   return { query, status, group: params.get("group") || null, year };
 }
 
-/** Часть цепочки PostgREST, которой достаточно фильтрам журнала. */
-type Filterable<Q> = {
-  eq(column: string, value: string): Q;
-  gte(column: string, value: string): Q;
-  lt(column: string, value: string): Q;
-  or(filters: string): Q;
+/** Часть цепочки PostgREST, которой достаточно журналу. */
+type Query = {
+  eq(column: string, value: string): Query;
+  gte(column: string, value: string): Query;
+  lt(column: string, value: string): Query;
+  or(filters: string): Query;
+  order(column: string, options: { ascending: boolean }): Query;
+  range(
+    from: number,
+    to: number,
+  ): PromiseLike<{ data: unknown; error: unknown; count?: number | null }>;
 };
 
-/** Фильтры журнала в запрос; год выдачи — по Алматы (UTC+5). */
-export function filterCertificates<Q extends Filterable<Q>>(
-  query: Q,
+/**
+ * Строки журнала from…to запроса select: фильтры (год выдачи — по Алматы,
+ * UTC+5) и однозначный порядок, новые сверху.
+ */
+export function certificateRange(
+  select: unknown,
   f: CertificateFilter,
-): Q {
-  let q = query;
+  from: number,
+  to: number,
+) {
+  let q = select as Query;
   if (f.status) q = q.eq("status", f.status);
   if (f.group) q = q.eq("group_id", f.group);
   if (f.year)
@@ -97,5 +107,8 @@ export function filterCertificates<Q extends Filterable<Q>>(
       .lt("issued_at", `${f.year + 1}-01-01T00:00:00+05:00`);
   if (f.query)
     q = q.or(containsFilter(["number", "student_name", "student_id"], f.query));
-  return q;
+  return q
+    .order("issued_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
 }

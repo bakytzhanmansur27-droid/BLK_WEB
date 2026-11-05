@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import {
-  useDeferredValue,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -27,21 +27,25 @@ import {
   selectClass,
 } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
+import { useDebounced } from "@/components/ui/use-debounced";
+import { useServerPage } from "@/components/ui/use-server-page";
 import {
   CertificateStatusBadge,
   certificateIssued,
 } from "@/components/student/certificates-panel";
 import {
   certificatesApi,
-  isSchemaPending,
   type CertificateRecord,
   type CertificateStatus,
 } from "@/lib/certificates/client";
+import type { CertificateFilter } from "@/lib/certificates/list";
 import { almatyDate, compareGroupCodes } from "@/lib/data";
-import { useDataApi } from "@/lib/data/provider";
+import { pageSpan, PAGE_SIZE_DEFAULT } from "@/lib/data/pagination";
+import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-const PAGE_SIZE = 15;
+type JournalStats = Awaited<ReturnType<typeof certificatesApi.journalStats>>;
+
 /** = certificates_revoked в базе */
 const REASON_MIN = 3;
 const REASON_MAX = 500;
@@ -61,7 +65,7 @@ function RevokeModal({
 }: {
   certificate: CertificateRecord;
   onClose: () => void;
-  onRevoked: (reason: string) => void;
+  onRevoked: () => void;
 }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
@@ -77,7 +81,7 @@ function RevokeModal({
     setPending(true);
     try {
       await certificatesApi.revoke(certificate.id, text);
-      onRevoked(text);
+      onRevoked();
     } catch (err) {
       toastDataError(err);
       setPending(false);
@@ -146,115 +150,101 @@ function RevokeModal({
  */
 export function CertificatesView() {
   const api = useDataApi();
-  const [list, setList] = useState<CertificateRecord[] | null>(null);
-  const [message, setMessage] = useState<string | null>(
-    isSupabaseConfigured
-      ? null
-      : "Справки выдаются только при подключённой базе данных — в демо-режиме журнал пуст.",
-  );
+  const db = useDatabase();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CertificateStatus | "all">("all");
   const [group, setGroup] = useState("all");
   const [year, setYear] = useState("all");
-  const [page, setPage] = useState(1);
+  const [version, setVersion] = useState(0);
+  const [stats, setStats] = useState<JournalStats | null>(null);
   const [revoking, setRevoking] = useState<CertificateRecord | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const q = useDebounced(query).trim();
+  const filter: CertificateFilter = useMemo(
+    () => ({
+      query: q,
+      status: status === "all" ? null : status,
+      group: group === "all" ? null : group,
+      year: year === "all" ? null : Number(year),
+    }),
+    [q, status, group, year],
+  );
+  const load = useCallback(
+    (page: number) =>
+      isSupabaseConfigured
+        ? certificatesApi.page(filter, page)
+        : Promise.resolve({
+            rows: [],
+            total: 0,
+            page: 1,
+            pageSize: PAGE_SIZE_DEFAULT,
+          }),
+    [filter],
+  );
+  const { data, error, loading, setPage } = useServerPage<CertificateRecord>(
+    load,
+    version,
+  );
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let alive = true;
     certificatesApi
-      .list()
-      .then((rows) => alive && setList(rows))
-      .catch((e) => {
-        if (!alive) return;
-        setMessage(
-          isSchemaPending(e)
-            ? (e as Error).message
-            : "Не удалось загрузить справки — обновите страницу",
-        );
-      });
+      .journalStats()
+      .then((s) => alive && setStats(s))
+      .catch(() => alive && setStats(null));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [version]);
 
-  const rows = useMemo(() => list ?? [], [list]);
-  const groups = useMemo(
-    () =>
-      [...new Set(rows.map((c) => c.group).filter(Boolean) as string[])].sort(
-        compareGroupCodes,
-      ),
-    [rows],
-  );
-  const years = useMemo(
-    () =>
-      [...new Set(rows.map((c) => almatyDate(c.issuedAt).slice(0, 4)))].sort(
-        (a, b) => b.localeCompare(a),
-      ),
-    [rows],
-  );
-
-  // Фильтр — по отложенному значению: ввод не ждёт пересчёта таблицы
-  const q = useDeferredValue(query).trim().toLowerCase();
-  const filtered = rows.filter(
-    (c) =>
-      (status === "all" || c.status === status) &&
-      (group === "all" || c.group === group) &&
-      (year === "all" || almatyDate(c.issuedAt).startsWith(year)) &&
-      (!q ||
-        c.number.toLowerCase().includes(q) ||
-        c.studentName.toLowerCase().includes(q) ||
-        (c.studentId ?? "").toLowerCase().includes(q)),
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const pageRows = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+  const pageRows = data?.rows ?? [];
+  const groups = db.groups.map((g) => g.id).sort(compareGroupCodes);
   const hasFilters =
     q !== "" || status !== "all" || group !== "all" || year !== "all";
-  const revokedCount = rows.filter((c) => c.status === "revoked").length;
-
-  const resetPage =
-    <T,>(set: (v: T) => void) =>
-    (v: T) => {
-      set(v);
-      setPage(1);
-    };
+  const message = isSupabaseConfigured
+    ? error
+    : "Справки выдаются только при подключённой базе данных — в демо-режиме журнал пуст.";
 
   async function exportExcel() {
-    const today = almatyDate(new Date().toISOString());
-    downloadXlsx(
-      `Справки_${today}`,
-      "Справки",
-      [
-        "Номер",
-        "Студент",
-        "ID студента",
-        "Группа",
-        "Дата выдачи",
-        "Статус",
-        "Аннулирована",
-        "Причина",
-      ],
-      filtered.map((c) => [
-        c.number,
-        c.studentName,
-        c.studentId ?? "",
-        c.group ?? "",
-        certificateIssued(c.issuedAt),
-        STATUS_LABEL[c.status],
-        c.revokedAt ? certificateIssued(c.revokedAt) : "",
-        c.revokeReason ?? "",
-      ]),
-    );
+    setExporting(true);
     try {
+      const rows = await certificatesApi.exportRows(filter);
+      const today = almatyDate(new Date().toISOString());
+      downloadXlsx(
+        `Справки_${today}`,
+        "Справки",
+        [
+          "Номер",
+          "Студент",
+          "ID студента",
+          "Группа",
+          "Дата выдачи",
+          "Статус",
+          "Аннулирована",
+          "Причина",
+        ],
+        rows.map((c) => [
+          c.number,
+          c.studentName,
+          c.studentId ?? "",
+          c.group ?? "",
+          certificateIssued(c.issuedAt),
+          STATUS_LABEL[c.status],
+          c.revokedAt ? certificateIssued(c.revokedAt) : "",
+          c.revokeReason ?? "",
+        ]),
+      );
       await api.logExport(
         "certificates",
-        filtered.map((c) => c.id),
+        rows.map((c) => c.id),
       );
     } catch (e) {
       toastDataError(e);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -277,18 +267,22 @@ export function CertificatesView() {
             Справки
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            {list
-              ? `Выдано: ${rows.length} · аннулировано: ${revokedCount}. Шаблон — в «Учреждение» → «Справки».`
+            {stats
+              ? `Выдано: ${stats.issued} · аннулировано: ${stats.revoked}. Шаблон — в «Учреждение» → «Справки».`
               : "Выданные справки студентов и их статус"}
           </p>
         </div>
         <button
           type="button"
           onClick={() => void exportExcel()}
-          disabled={!filtered.length}
+          disabled={!data?.total || exporting}
           className={`${secondaryButtonClass} disabled:opacity-50`}
         >
-          <FileSpreadsheet className="size-4 text-blk-accent" />
+          {exporting ? (
+            <LoaderCircle className="size-4 animate-spin text-blk-accent" />
+          ) : (
+            <FileSpreadsheet className="size-4 text-blk-accent" />
+          )}
           Скачать Excel
         </button>
       </header>
@@ -298,7 +292,7 @@ export function CertificatesView() {
           <Search className="size-4 text-blk-muted" />
           <input
             value={query}
-            onChange={(e) => resetPage(setQuery)(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder="Поиск по номеру, ФИО или ID студента..."
             aria-label="Поиск справок"
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
@@ -307,7 +301,7 @@ export function CertificatesView() {
         <select
           value={status}
           onChange={(e) =>
-            resetPage(setStatus)(e.target.value as CertificateStatus | "all")
+            setStatus(e.target.value as CertificateStatus | "all")
           }
           aria-label="Статус"
           className={`${selectClass} min-w-[160px]`}
@@ -318,7 +312,7 @@ export function CertificatesView() {
         </select>
         <select
           value={group}
-          onChange={(e) => resetPage(setGroup)(e.target.value)}
+          onChange={(e) => setGroup(e.target.value)}
           aria-label="Группа"
           className={`${selectClass} min-w-[140px]`}
         >
@@ -329,12 +323,12 @@ export function CertificatesView() {
         </select>
         <select
           value={year}
-          onChange={(e) => resetPage(setYear)(e.target.value)}
+          onChange={(e) => setYear(e.target.value)}
           aria-label="Год"
           className={`${selectClass} min-w-[120px]`}
         >
           <option value="all">Все годы</option>
-          {years.map((y) => (
+          {(stats?.years ?? []).map((y) => (
             <option key={y}>{y}</option>
           ))}
         </select>
@@ -346,7 +340,6 @@ export function CertificatesView() {
               setStatus("all");
               setGroup("all");
               setYear("all");
-              setPage(1);
             }}
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
@@ -361,14 +354,17 @@ export function CertificatesView() {
           <p className="px-5 py-14 text-center text-sm text-blk-muted">
             {message}
           </p>
-        ) : !list ? (
+        ) : !data ? (
           <p className="flex items-center justify-center gap-2 px-5 py-14 text-sm text-blk-muted">
             <LoaderCircle className="size-4 animate-spin" />
             Загружаем справки…
           </p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div
+              aria-busy={loading}
+              className={`overflow-x-auto transition-opacity ${loading ? "opacity-60" : ""}`}
+            >
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-blk-border text-xs text-blk-muted">
@@ -456,7 +452,7 @@ export function CertificatesView() {
                         colSpan={6}
                         className="py-14 text-center text-sm text-blk-muted"
                       >
-                        {rows.length
+                        {hasFilters
                           ? "Справки не найдены"
                           : "Справок пока не выдавали"}
                       </td>
@@ -466,11 +462,10 @@ export function CertificatesView() {
               </table>
             </div>
             <Pagination
-              page={currentPage}
-              totalPages={totalPages}
-              rangeStart={pageStart + 1}
-              rangeEnd={pageStart + pageRows.length}
-              total={filtered.length}
+              {...pageSpan(data)}
+              page={data.page}
+              total={data.total}
+              loading={loading}
               onPageChange={setPage}
             />
           </>
@@ -481,20 +476,8 @@ export function CertificatesView() {
         <RevokeModal
           certificate={revoking}
           onClose={() => setRevoking(null)}
-          onRevoked={(reason) => {
-            const at = new Date().toISOString();
-            setList((l) =>
-              (l ?? []).map((c) =>
-                c.id === revoking.id
-                  ? {
-                      ...c,
-                      status: "revoked",
-                      revokedAt: at,
-                      revokeReason: reason,
-                    }
-                  : c,
-              ),
-            );
+          onRevoked={() => {
+            setVersion((v) => v + 1);
             toast.success(`Справка № ${revoking.number} аннулирована`);
             setRevoking(null);
           }}
