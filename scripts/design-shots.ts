@@ -4,6 +4,8 @@
  *
  *   npx tsx scripts/design-shots.ts --base http://127.0.0.1:3210 --label after
  *   --widths 360,390,430 --locales ru,kk,en --web 1440
+ *   --states — Главная: длинные названия, нет пар, нет данных; лёгкий режим,
+ *        другой акцент учреждения
  *   --overflow — только проверка вёрстки, без файлов: горизонтальная прокрутка
  *        и наложение подписей острова
  *
@@ -90,9 +92,86 @@ async function layoutProblems(page: Page) {
   });
 }
 
+type Demo = {
+  students: { name: string; id: string }[];
+  subjects: { name: string }[];
+  lessons: unknown[];
+  assignments: unknown[];
+  grades: unknown[];
+  institution?: { accent: string };
+};
+
+/** Правка демо-базы (localStorage) перед показом. */
+const STATES: Record<string, (d: Demo) => void> = {
+  long: (d) => {
+    for (const st of d.students)
+      st.name = "Қасымжомарт-Тоқаевич Нұрсұлтанбекұлы Әбдірахманов";
+    for (const sub of d.subjects)
+      sub.name =
+        "Ақпараттық-коммуникациялық технологиялар және бағдарламалық қамтамасыз ету";
+  },
+  empty: (d) => {
+    d.lessons = [];
+    d.assignments = [];
+    d.grades = [];
+  },
+  lilac: (d) => {
+    if (d.institution) d.institution.accent = "lilac";
+  },
+};
+
+async function shootStates(page: Page, name: string, locale: string) {
+  await page.goto(`${base}/m/student`);
+  await settle(page);
+  const edit = STATES[name];
+  if (edit) {
+    await page.evaluate(
+      ([fn]) => {
+        const data = JSON.parse(localStorage.getItem("blk:data") ?? "{}");
+        const db = data.db ?? data;
+        new Function("d", `(${fn})(d)`)(db);
+        localStorage.setItem("blk:data", JSON.stringify(data));
+      },
+      [edit.toString()],
+    );
+    await page.reload();
+    await settle(page);
+  }
+  console.log(name, await layoutProblems(page));
+  await page.screenshot({
+    path: join(OUT, `state-${name}-${locale}.png`),
+  });
+}
+
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
+  if (args.includes("--states")) {
+    for (const [name, reducedMotion] of [
+      ["long", "no-preference"],
+      ["empty", "no-preference"],
+      ["lilac", "no-preference"],
+      ["lite", "reduce"],
+    ] as const) {
+      const context = await browser.newContext({
+        viewport: { width: 360, height: 780 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+        reducedMotion,
+      });
+      await context.addCookies([
+        { name: "blk_locale", value: "kk", url: base },
+      ]);
+      await context.addInitScript(() =>
+        sessionStorage.setItem("blk:intro-seen", "1"),
+      );
+      await shootStates(await context.newPage(), name, "kk");
+      await context.close();
+    }
+    await browser.close();
+    return;
+  }
   let bad = 0;
   const report = (where: string, problems: string[]) => {
     if (!problems.length) return;

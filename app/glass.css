@@ -159,9 +159,10 @@
   --blk-surface-soft: rgba(40, 40, 47, 0.94);
   --blk-surface-2: rgba(56, 56, 65, 0.94);
   --g-fill: linear-gradient(rgba(32, 32, 39, 0.94), rgba(32, 32, 39, 0.94));
-  --g-fill-island: linear-gradient(
-    rgba(32, 32, 39, 0.97),
-    rgba(32, 32, 39, 0.97)
+  --g-fill-island: linear-gradient(#202027, #202027);
+  --g-fill-danger: linear-gradient(
+    color-mix(in srgb, #ff7896 12%, #202027),
+    color-mix(in srgb, #ff7896 12%, #202027)
   );
   --g-fill-neon: linear-gradient(
     color-mix(in srgb, var(--g-neon) 12%, rgb(32 32 39 / 0.96)),
