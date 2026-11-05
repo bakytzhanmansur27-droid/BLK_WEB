@@ -208,24 +208,20 @@ html:has([data-glass]) {
   transform: translateZ(0);
   background:
     radial-gradient(
-      190px 190px at -6% 16%,
-      color-mix(in srgb, var(--g-glow) 17%, transparent),
-      transparent 100%
+      250px 250px at 10% 18%,
+      color-mix(in srgb, var(--g-glow) 20%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(250px 250px at 92% 54%, var(--g-silver), transparent 72%),
+    radial-gradient(
+      230px 230px at 15% 76%,
+      color-mix(in srgb, var(--g-glow) 13%, transparent),
+      transparent 72%
     ),
     radial-gradient(
-      200px 200px at 106% 53%,
-      var(--g-silver),
-      transparent 100%
-    ),
-    radial-gradient(
-      180px 180px at 8% 76%,
-      color-mix(in srgb, var(--g-glow) 11%, transparent),
-      transparent 100%
-    ),
-    radial-gradient(
-      190px 170px at 74% 104%,
+      220px 200px at 72% 96%,
       var(--g-silver-soft),
-      transparent 100%
+      transparent 72%
     ),
     #07070b;
 }
@@ -234,24 +230,24 @@ html:has([data-glass]) {
   .g-aurora {
     background:
       radial-gradient(
-        440px 380px at 8% 8%,
-        color-mix(in srgb, var(--g-glow) 15%, transparent),
-        transparent 100%
+        520px 440px at 10% 14%,
+        color-mix(in srgb, var(--g-glow) 17%, transparent),
+        transparent 72%
       ),
       radial-gradient(
-        460px 400px at 100% 50%,
+        520px 460px at 90% 50%,
         var(--g-silver),
-        transparent 100%
+        transparent 72%
       ),
       radial-gradient(
-        480px 320px at 32% 104%,
-        color-mix(in srgb, var(--g-glow) 10%, transparent),
-        transparent 100%
+        560px 360px at 33% 96%,
+        color-mix(in srgb, var(--g-glow) 12%, transparent),
+        transparent 72%
       ),
       radial-gradient(
-        380px 260px at 78% 106%,
+        440px 280px at 70% 98%,
         var(--g-silver-soft),
-        transparent 100%
+        transparent 72%
       ),
       #07070b;
   }
@@ -562,4 +558,24 @@ html:has([data-glass]) {
 /* Основа кабинета прозрачна: под ней фон зоны */
 [data-glass] .g-transparent {
   background-color: transparent;
+}
+
+/* ─── Главная мобилки ───────────────────────────────────────────────────── */
+
+.g-tile {
+  box-sizing: border-box;
+  height: 104px;
+  min-width: 0;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: var(--g-radius-card);
+  color: var(--color-blk-text);
+  text-align: left;
+}
+
+.g-tile-danger {
+  color: var(--g-danger);
+  font-weight: 500;
 }

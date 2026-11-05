@@ -25,6 +25,7 @@ import {
   ALL_SUBJECTS,
   countNewGrades,
   gradeEvents,
+  isOverdue,
   studentTestResults,
   useCurrentStudent,
   useStudentId,
@@ -249,13 +250,16 @@ function MobileShell() {
   const { results: termResults } = useCurrentStudent(gradesTerm);
   const subject = termResults.find((r) => r.subjectId === subjectId) ?? null;
   const pending = assignments.filter((a) => a.status === "Не сдано").length;
-  const urgent = pendingByUrgency(assignments, now)[0] ?? null;
+  const overdue = pendingByUrgency(assignments, now).filter((a) =>
+    isOverdue(a, now),
+  ).length;
   const newGrades = countNewGrades(
     gradeEvents(db, studentId),
     settings.gradesSeenAt,
     now,
   );
   const passed = studentTestResults(db, studentId);
+  const passedCount = passed.reduce((n, g) => n + g.tests.length, 0);
   const testRunning = !!session.test && session.status === "running";
   const parent = ISLAND_SCREENS.includes(screen)
     ? islandFrom
@@ -437,10 +441,16 @@ function MobileShell() {
               now={now}
               session={session}
               markedAt={markedAt}
-              urgent={urgent}
+              overdue={overdue}
+              pending={pending}
+              newGrades={newGrades}
+              passed={passedCount}
               onTest={openTest}
+              onTests={() => openList()}
               onSchedule={() => go("schedule")}
+              onGrades={() => go("grades")}
               onStudy={() => go("study")}
+              onProfile={() => go("profile")}
               preloadBlink={loadBlink}
             />
           </div>

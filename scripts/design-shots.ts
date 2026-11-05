@@ -29,7 +29,7 @@ const overflowOnly = args.includes("--overflow");
 const OUT = join(__dirname, "..", "docs", "design", "screens", label);
 
 /** Экраны мобилки: как открыть с Главной (подпись кнопки — любой язык, индекс) */
-const MOBILE: { name: string; hash?: string; open?: string }[] = [
+const MOBILE: { name: string; hash?: string; open?: string; via?: string }[] = [
   { name: "home" },
   { name: "grades", hash: "grades" },
   { name: "study", hash: "study" },
@@ -39,7 +39,7 @@ const MOBILE: { name: string; hash?: string; open?: string }[] = [
   { name: "settings", open: "settings" },
   { name: "notifications", open: "notifications" },
   { name: "payment", open: "payment" },
-  { name: "certificates", open: "certificates" },
+  { name: "certificates", open: "certificates", via: "profile" },
   { name: "blink", hash: "blink" },
 ];
 
@@ -115,9 +115,10 @@ async function main() {
       );
       const page = await context.newPage();
       for (const s of MOBILE) {
+        await page.goto("about:blank");
         await page.goto(`${base}/m/student${s.hash ? `#${s.hash}` : ""}`);
-        await page.reload();
         await settle(page);
+        if (s.via) await page.locator(`[data-open="${s.via}"]`).first().click();
         if (s.open) {
           const button = page.locator(`[data-open="${s.open}"]`).first();
           if (!(await button.count())) {
@@ -144,8 +145,8 @@ async function main() {
       await context.addCookies(cookies);
       const page = await context.newPage();
       for (const tab of WEB_TABS) {
+        await page.goto("about:blank");
         await page.goto(`${base}/student${tab ? `#${tab}` : ""}`);
-        await page.reload();
         await settle(page);
         report(`${locale} web ${width} ${tab}`, await layoutProblems(page));
         if (!overflowOnly)

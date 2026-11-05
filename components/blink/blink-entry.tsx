@@ -5,6 +5,7 @@ import { useRef, type ReactNode } from "react";
 import type { BlinkRole } from "@/lib/blink/types";
 import { usePreloadWhenVisible } from "@/components/ui/lazy-screens";
 import { useOnline } from "@/components/student-mobile/use-online";
+import { NeonRim } from "@/components/glass/glass";
 import { closeBlink, openBlink } from "./use-blink-open";
 import { tr, lazyMap } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
@@ -39,6 +40,39 @@ export function BlinkEntry({
         <div className="truncate text-sm text-blk-muted">{hint}</div>
       </div>
       <Sparkles className="size-4 shrink-0 text-blk-accent" />
+    </button>
+  );
+}
+
+/** Карточка Blink в сетке Главной студента: неон, как у главных блоков. */
+export function BlinkTile({
+  preload,
+}: {
+  /** Загрузка кода экрана чата (тот же import(), что у next/dynamic) */
+  preload: () => Promise<unknown>;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  usePreloadWhenVisible(ref, preload);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={openBlink}
+      onPointerDown={() => void preload().catch(() => {})}
+      className="g-tile g-neon g-pressable"
+    >
+      <NeonRim />
+      <Sparkles
+        className="size-6 text-(--g-accent-faint)"
+        strokeWidth={1.8}
+        aria-hidden
+      />
+      <span className="flex min-w-0 flex-col gap-px">
+        <span className="truncate text-base font-semibold">Blink AI</span>
+        <span className="truncate text-xs text-[#c3c5d0]">
+          {tr("common.blink_entry.vash_assistent")}
+        </span>
+      </span>
     </button>
   );
 }
