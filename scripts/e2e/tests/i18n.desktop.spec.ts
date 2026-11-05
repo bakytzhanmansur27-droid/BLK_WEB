@@ -51,3 +51,20 @@ test("Excel: заголовки на языке пользователя", async
   expect(header).toContain("Group");
   expect(header.join(" ")).not.toMatch(/[А-Яа-яЁё]/);
 });
+
+// Chromium не знает kk-KZ: через Intl здесь было «M11 5, Thu»
+for (const [locale, date] of [
+  ["ru", /^[А-ЯЁ][а-яё]+, \d{1,2} [а-яё]+$/],
+  ["kk", /^\d{1,2} [а-яәіңғүұқөһ]+, [а-яәіңғүұқөһ]+$/],
+  ["en", /^[A-Z][a-z]+ \d{1,2} [A-Z][a-z]+$/],
+] as const)
+  test(`дата в шапке преподавателя на ${locale}`, async ({ page }) => {
+    await login(page, "teacher");
+    await setLocale(page, locale);
+    await page.goto("/teacher");
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    const text = page.locator("header h1 + p");
+    await expect(text).not.toHaveText(/кабинет|cabinet|кабинеті/i);
+    const shown = (await text.innerText()).replace(/^./, (c) => c.toUpperCase());
+    expect(locale === "kk" ? shown.toLowerCase() : shown).toMatch(date);
+  });
