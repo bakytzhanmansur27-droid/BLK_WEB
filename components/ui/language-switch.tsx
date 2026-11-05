@@ -4,6 +4,8 @@ import { useState } from "react";
 import { type Locale, LOCALE_NAMES, LOCALES, locale, tr } from "@/lib/i18n";
 import { saveLocale } from "@/lib/i18n/client";
 
+const SYSTEM_FONT = { fontFamily: "system-ui, sans-serif" };
+
 /** Список языков для настроек: Русский / Қазақша / English. */
 export function LanguageList() {
   const current = locale();
@@ -53,6 +55,9 @@ export function LanguageRow({ className = "" }: { className?: string }) {
           type="button"
           lang={id}
           aria-pressed={id === current}
+          // «Қ» — в подмножестве cyrillic-ext: на другом языке не грузим ради
+          // одной подписи лишний файл шрифта и не сдвигаем экран при подмене
+          style={id === "kk" && current !== "kk" ? SYSTEM_FONT : undefined}
           onClick={() => id !== current && void saveLocale(id)}
           className={`rounded-lg px-2.5 py-1 text-xs transition-colors ${
             id === current
