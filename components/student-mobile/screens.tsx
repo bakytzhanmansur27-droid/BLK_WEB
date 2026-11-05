@@ -436,6 +436,7 @@ export function ProfileScreen({
     <div className="flex flex-col gap-4">
       <button
         type="button"
+        data-open="edit"
         onClick={() => onOpen("edit")}
         className="flex items-center gap-3 rounded-2xl bg-blk-card p-3.5 text-left"
       >
@@ -482,6 +483,7 @@ export function ProfileScreen({
 
       <button
         type="button"
+        data-open="tests-list"
         onClick={onTests}
         className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-(--blk-surface)"
       >
@@ -501,6 +503,7 @@ export function ProfileScreen({
       <div className="divide-y divide-blk-border rounded-2xl bg-blk-card">
         <button
           type="button"
+          data-open="certificates"
           onClick={() => onOpen("certificates")}
           className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
         >
