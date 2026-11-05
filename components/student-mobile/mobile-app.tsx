@@ -1,16 +1,14 @@
 "use client";
 
 import {
-  BookOpen,
-  ChevronLeft,
-  GraduationCap,
-  House,
+  Bell,
+  CreditCard,
+  Headphones,
   ScanQrCode,
-  UserRound,
-  Wifi,
-  WifiOff,
+  Settings,
 } from "lucide-react";
-import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
+import { Island, IslandButton, IslandQr } from "@/components/glass/island";
+import { ScreenHeader } from "@/components/glass/screen-header";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import {
   formatClock,
@@ -20,13 +18,8 @@ import {
 } from "@/lib/data";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
-import {
-  MobileBellButton,
-  NotificationsScreen,
-} from "@/components/notifications-center/mobile";
+import { NotificationsScreen } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
-import { Avatar } from "@/components/ui/avatar";
-import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useNow } from "@/components/ui/use-now";
 import {
   ALL_SUBJECTS,
@@ -50,6 +43,7 @@ import {
   ScheduleScreen,
   type ProfileSection,
 } from "./screens";
+import { HomeHeader } from "./home-header";
 import { pendingByUrgency } from "./pending";
 import { MyProfileProvider, useMyProfile } from "./my-profile";
 import { useKeyboardOpen } from "./use-keyboard-open";
@@ -72,6 +66,7 @@ const loadSettings = () => import("./settings-screen");
 const loadCertificates = () =>
   import("@/components/student/certificates-panel");
 const loadTuition = () => import("@/components/student/tuition-panel");
+const loadSupport = () => import("@/components/support/report-problem");
 const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
 // Blink — свой экран (#blink): код — когда карточка на Главной видна (BlinkEntry)
@@ -100,6 +95,10 @@ const CertificatesPanel = dynamic(() =>
   loadCertificates().then((m) => m.CertificatesPanel),
 );
 const TuitionPanel = dynamic(() => loadTuition().then((m) => m.TuitionPanel));
+const ReportProblemModal = dynamic(
+  () => loadSupport().then((m) => m.ReportProblemModal),
+  { ssr: false },
+);
 const QrScanner = dynamic(() => loadScanner().then((m) => m.QrScanner), {
   ssr: false,
 });
@@ -125,12 +124,13 @@ const PRELOAD = [
   loadTranscript,
   loadCertificates,
   loadTuition,
+  loadSupport,
 ];
 
-// Навигация: Главная · Оценки · [QR] · Учёба · Профиль.
-// Не в навигации: «Расписание» — ссылкой «Всё расписание» с главной,
-// «Калькулятор GPA», экран предмета и транскрипт — из «Оценок», ИУП — из «Учёбы»,
-// edit / settings / справки — из «Профиля».
+// Главная — карточки разделов: Blink, Расписание, Оценки, Тесты, Учёба, Профиль.
+// Нижний остров: Настройки · Уведомления · [QR] · Оплата · Поддержка.
+// Глубже: «Калькулятор GPA», экран предмета и транскрипт — из «Оценок»,
+// ИУП — из «Учёбы», edit и справки — из «Профиля».
 type Screen =
   | "home"
   | "grades"
@@ -185,18 +185,21 @@ const TITLES: Record<Screen, string> = lazyMap(() => ({
   payment: valueLabel("Оплата"),
 }));
 
+/** Экраны острова: «Назад» ведёт туда, откуда их открыли. */
+const ISLAND_SCREENS: Screen[] = ["settings", "notifications", "payment"];
+
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = {
+  grades: "home",
+  study: "home",
+  profile: "home",
   gpa: "grades",
   subject: "grades",
   edit: "profile",
-  settings: "profile",
   certificates: "profile",
-  payment: "profile",
   schedule: "home",
   tests: "home",
   test: "home",
-  notifications: "home",
   plan: "study",
   transcript: "grades",
 };
@@ -211,7 +214,7 @@ export function MobileStudentApp() {
 
 function MobileShell() {
   const now = useNow();
-  const { profile, settings } = useMyProfile();
+  const { settings } = useMyProfile();
   const db = useDatabase();
   const studentId = useStudentId();
   const keyboardOpen = useKeyboardOpen();
@@ -225,6 +228,7 @@ function MobileShell() {
   const { assignments, submit } = useAssignments();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [markedAt, setMarkedAt] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState<string | null>(null);
   // «Мои тесты» и разбор: фильтр дисциплины, открытый тест, откуда пришли («Назад»)
@@ -232,6 +236,7 @@ function MobileShell() {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [listFrom, setListFrom] = useState<Screen>("home");
   const [reviewFrom, setReviewFrom] = useState<Screen>("home");
+  const [islandFrom, setIslandFrom] = useState<Screen>("home");
   // Семестр «Оценок» и экрана предмета; undefined — текущий
   const [gradesTerm, setGradesTerm] = useState<Term | undefined>();
   const paneRef = useRef<HTMLElement>(null);
@@ -243,7 +248,6 @@ function MobileShell() {
   const { student, gpa, results } = useCurrentStudent();
   const { results: termResults } = useCurrentStudent(gradesTerm);
   const subject = termResults.find((r) => r.subjectId === subjectId) ?? null;
-  const firstName = student.name.split(" ")[0];
   const pending = assignments.filter((a) => a.status === "Не сдано").length;
   const urgent = pendingByUrgency(assignments, now)[0] ?? null;
   const newGrades = countNewGrades(
@@ -253,8 +257,9 @@ function MobileShell() {
   );
   const passed = studentTestResults(db, studentId);
   const testRunning = !!session.test && session.status === "running";
-  const parent =
-    screen === "tests"
+  const parent = ISLAND_SCREENS.includes(screen)
+    ? islandFrom
+    : screen === "tests"
       ? listFrom
       : screen === "test"
         ? reviewFrom
@@ -291,6 +296,12 @@ function MobileShell() {
   const handleMarked = useCallback((result: QrMarkResult) => {
     setMarkedAt(`${result.subject} · ${formatClock(result.markedAt)}`);
   }, []);
+
+  /** Экран острова; «Назад» ведёт туда, откуда его открыли. */
+  function openIsland(next: Screen) {
+    if (!ISLAND_SCREENS.includes(screen)) setIslandFrom(screen);
+    go(next);
+  }
 
   /** Список «Мои тесты»; «Назад» ведёт туда, откуда его открыли. */
   function openList(filter = testsFilter) {
@@ -344,7 +355,7 @@ function MobileShell() {
         go("profile");
         break;
       case "payment":
-        go("payment");
+        openIsland("payment");
         break;
       default:
         go("home");
@@ -387,54 +398,31 @@ function MobileShell() {
     <>
       <div
         hidden={blinkOpen}
-        className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
+        className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col text-blk-text"
       >
-        {/* Header */}
-        <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            <Avatar seed={student.id} name={student.name} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-base font-semibold">
-                {tr("student.mobile_app.privet", { value: profile?.nickname ?? firstName })}
-              </div>
-              <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-                <span className="min-w-0 truncate">
-                  {tr("student.mobile_app.kurs", { group: student.group, course: student.course })}
-                </span>
-                <span
-                  className={`flex shrink-0 items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
-                >
-                  {online ? (
-                    <Wifi className="size-3" />
-                  ) : (
-                    <WifiOff className="size-3" />
-                  )}
-                  {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
-                </span>
-              </div>
+        <header>
+          {screen === "home" ? (
+            <div className="pt-[max(1.75rem,env(safe-area-inset-top))]">
+              <h1 className="sr-only">{TITLES.home}</h1>
+              <HomeHeader
+                id={student.id}
+                name={student.name}
+                group={student.group}
+                course={student.course}
+                gpa={gpa}
+                online={online}
+                onProfile={() => go("profile")}
+                onGrades={() => go("grades")}
+              />
             </div>
-            <MobileBellButton
-              unread={inbox.unread}
-              onClick={() => go("notifications")}
+          ) : (
+            <ScreenHeader
+              title={TITLES[screen]}
+              onBack={parent ? () => go(parent) : undefined}
             />
-            <button
-              type="button"
-              onClick={() => go("grades")}
-              className="flex flex-col items-center rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5"
-              aria-label={
-                gpa === null ? `GPA ${valueLabel(GPA_PENDING())}` : `GPA ${gpa.toFixed(2)}`
-              }
-            >
-              <span className="text-base leading-none font-bold text-blk-accent">
-                {gpa === null ? "—" : gpa.toFixed(2)}
-              </span>
-              <span className="mt-0.5 text-sm text-blk-muted uppercase">
-                GPA
-              </span>
-            </button>
-          </div>
+          )}
           {!online && (
-            <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+            <div className="mx-4 mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
               {tr("student.mobile_app.net_soedineniya_pokazany_poslednie_sohra")}
             </div>
           )}
@@ -442,24 +430,8 @@ function MobileShell() {
 
         <main
           ref={paneRef}
-          className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
+          className={`flex-1 pt-4 ${screen === "home" ? "px-5" : "px-4"} ${keyboardOpen ? "pb-6" : "pb-[calc(8.25rem+env(safe-area-inset-bottom))]"}`}
         >
-          <h1 className="sr-only">{TITLES[screen]}</h1>
-          {parent && (
-            <button
-              type="button"
-              onClick={() => go(parent)}
-              className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
-            >
-              <ChevronLeft className="size-4" />
-              {TITLES[parent]}
-            </button>
-          )}
-          {screen !== "home" && screen !== "subject" && (
-            <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
-              {TITLES[screen]}
-            </div>
-          )}
           <div hidden={screen !== "home"}>
             <HomeScreen
               now={now}
@@ -535,7 +507,7 @@ function MobileShell() {
               inbox={inbox}
               now={now}
               onOpen={openNotification}
-              onShow={() => go("notifications")}
+              onShow={() => openIsland("notifications")}
             />
           </div>
           <div hidden={screen !== "schedule"}>
@@ -543,7 +515,11 @@ function MobileShell() {
           </div>
           <div hidden={screen !== "profile"}>
             <ProfileScreen
-              onOpen={go}
+              onOpen={(section) =>
+                ISLAND_SCREENS.includes(section)
+                  ? openIsland(section)
+                  : go(section)
+              }
               onGrades={() => go("grades")}
               onTests={() => openList()}
             />
@@ -567,59 +543,55 @@ function MobileShell() {
           </div>
         </main>
 
-        {/* Bottom navigation */}
-        {/* Пока открыта клавиатура — навигация и кнопка QR скрыты, чтобы не
-          закрывать поле ввода */}
-        <nav
-          aria-label={tr("student.testing_tab.navigaciya")}
+        {/* Пока открыта клавиатура — остров скрыт, чтобы не закрывать поле ввода */}
+        <Island
+          label={tr("student.testing_tab.navigaciya")}
           hidden={keyboardOpen}
-          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
         >
-          <div className="flex items-end px-2">
-            <NavButton
-              icon={House}
-              label={tr("student.mobile_app.glavnaya")}
-              active={navScreen === "home" || navScreen === "schedule"}
-              onClick={() => go("home")}
-            />
-            <NavButton
-              icon={GraduationCap}
-              label={tr("student.mobile_app.ocenki")}
-              active={
-                navScreen === "grades" ||
-                navScreen === "gpa" ||
-                navScreen === "subject" ||
-                navScreen === "transcript"
-              }
-              badge={newGrades}
-              onClick={() => go("grades")}
-            />
-            <NavCenterButton
-              icon={ScanQrCode}
-              label={tr("student.mobile_app.qr_skaner_poseschaemosti")}
-              onClick={() => setScannerOpen(true)}
-            />
-            <NavButton
-              icon={BookOpen}
-              label={tr("student.mobile_app.ucheba")}
-              active={navScreen === "study" || navScreen === "plan"}
-              badge={pending}
-              onClick={() => go("study")}
-            />
-            <NavButton
-              icon={UserRound}
-              label={tr("student.mobile_app.profil")}
-              active={
-                navScreen === "profile" ||
-                navScreen === "edit" ||
-                navScreen === "settings" ||
-                navScreen === "certificates" ||
-                navScreen === "payment"
-              }
-              onClick={() => go("profile")}
-            />
-          </div>
-        </nav>
+          <IslandButton
+            icon={Settings}
+            data-open="settings"
+            label={tr("student.screens.nastroyki")}
+            active={navScreen === "settings"}
+            onClick={() => openIsland("settings")}
+          />
+          <IslandButton
+            icon={Bell}
+            data-open="notifications"
+            label={tr("common.notification_bell.uvedomleniya")}
+            ariaLabel={
+              inbox.unread
+                ? tr("common.notification_bell.uvedomleniya_novyh", {
+                    unread: inbox.unread,
+                  })
+                : undefined
+            }
+            active={navScreen === "notifications"}
+            dot={inbox.unread > 0}
+            onClick={() => openIsland("notifications")}
+          />
+          <IslandQr
+            icon={ScanQrCode}
+            ariaLabel={tr("student.mobile_app.qr_skaner_poseschaemosti")}
+            onClick={() => setScannerOpen(true)}
+          />
+          <IslandButton
+            icon={CreditCard}
+            data-open="payment"
+            label={valueLabel("Оплата")}
+            active={navScreen === "payment"}
+            onClick={() => openIsland("payment")}
+          />
+          <IslandButton
+            icon={Headphones}
+            label={tr("student.mobile_app.podderzhka")}
+            active={supportOpen}
+            onClick={() => setSupportOpen(true)}
+          />
+        </Island>
+        {supportOpen && (
+          <ReportProblemModal onClose={() => setSupportOpen(false)} />
+        )}
 
         {scannerOpen && (
           <QrScanner

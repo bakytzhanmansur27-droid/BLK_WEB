@@ -54,7 +54,12 @@ function useAvatarUrl(seed: string, photo?: string | null) {
   return path && loaded?.path === path ? loaded.url : null;
 }
 
-const sizeClass = { sm: "size-9 text-xs", lg: "size-20 text-2xl" };
+const sizeClass = {
+  sm: "size-9 text-xs",
+  /** Шапка Главной мобилки */
+  md: "size-[52px] text-[19px]",
+  lg: "size-20 text-2xl",
+};
 
 /**
  * Круглый аватар: фото студента, если он его загрузил, иначе инициалы
@@ -65,12 +70,15 @@ export function Avatar({
   name,
   size = "sm",
   photo,
+  glass = false,
 }: {
   seed: string;
   name: string;
   size?: keyof typeof sizeClass;
   /** Путь к фото, если он известен вызывающему (своё фото преподавателя); null — инициалы */
   photo?: string | null;
+  /** Инициалы на стекле (кабинет студента), а не на цветном градиенте */
+  glass?: boolean;
 }) {
   const url = useAvatarUrl(seed, photo);
   const [broken, setBroken] = useState<string | null>(null);
@@ -87,7 +95,7 @@ export function Avatar({
     );
   return (
     <div
-      className={`flex ${sizeClass[size]} shrink-0 items-center justify-center rounded-full bg-linear-to-br font-semibold text-[#1a1014] ${avatarGradient(seed)}`}
+      className={`flex ${sizeClass[size]} shrink-0 items-center justify-center rounded-full font-semibold ${glass ? "g-surface text-[#eceef5]" : `bg-linear-to-br text-[#1a1014] ${avatarGradient(seed)}`}`}
     >
       {initials(name)}
     </div>
