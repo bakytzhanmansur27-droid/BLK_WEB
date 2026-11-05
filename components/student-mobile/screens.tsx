@@ -439,7 +439,7 @@ export function ProfileScreen({
         onClick={() => onOpen("edit")}
         className="flex items-center gap-3 rounded-2xl bg-blk-card p-3.5 text-left"
       >
-        <Avatar seed={student.id} name={student.name} />
+        <Avatar seed={student.id} name={student.name} glass />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">
             {profile?.nickname ?? student.name}
@@ -472,7 +472,7 @@ export function ProfileScreen({
             key={s.label}
             type="button"
             onClick={onGrades}
-            className="rounded-2xl bg-blk-card px-3 py-3 text-center active:bg-(--blk-surface)"
+            className="rounded-2xl bg-blk-card px-2 py-3 text-center active:bg-(--blk-surface)"
           >
             <div className="text-lg font-semibold">{s.value}</div>
             <div className="text-sm text-blk-muted">{s.label}</div>
