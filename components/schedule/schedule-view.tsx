@@ -155,7 +155,7 @@ function LessonCard({
           </span>
         )}
       </div>
-      <div className="mt-1.5 text-[13px] leading-snug font-medium">
+      <div className="mt-1.5 text-[13px] leading-snug font-medium [overflow-wrap:anywhere]">
         {lesson.subject}
       </div>
       <div className="mt-2 flex flex-col gap-1 text-[11px] text-blk-muted">

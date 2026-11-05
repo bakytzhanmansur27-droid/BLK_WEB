@@ -267,7 +267,7 @@ export function ModulesSection() {
             </span>
           </div>
           {scope && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex min-w-0 max-w-full flex-wrap gap-2">
               <select
                 aria-label={tr("teacher.gradebook_section.gruppa_i_disciplina")}
                 value={scope.key}

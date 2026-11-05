@@ -325,7 +325,7 @@ export function GradebookSection() {
             </span>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap gap-2">
           {terms.length > 1 && (
             <select
               aria-label={valueLabel("Семестр")}

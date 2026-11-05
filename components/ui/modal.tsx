@@ -10,7 +10,7 @@ const fieldBase =
 export const fieldClass = `w-full ${fieldBase}`;
 
 /** Компактный select для панелей фильтров: ширина по содержимому. */
-export const selectClass = `w-auto ${fieldBase}`;
+export const selectClass = `w-auto max-w-full ${fieldBase}`;
 
 export const primaryButtonClass =
   "flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-[#1a1014] shadow-[0_8px_24px_-10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] transition-colors hover:bg-(--blk-accent-hover)";

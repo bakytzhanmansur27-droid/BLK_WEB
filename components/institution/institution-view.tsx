@@ -407,7 +407,7 @@ export function InstitutionView() {
         aria-labelledby="tab-main"
         hidden={tab === "certificates" || tab === "payment"}
       >
-        <div className="mt-6 grid max-w-4xl gap-6">
+        <div className="mt-6 grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
           {/* Основное */}
           <Section
             icon={Palette}
@@ -643,7 +643,7 @@ export function InstitutionView() {
                     : null;
                 return (
                   <li key={i}>
-                    <div className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2">
                       <span className="w-14 text-sm font-medium">
                         {tr("admin.institution_view.para", { value: i + 1 })}
                       </span>
@@ -986,8 +986,8 @@ export function InstitutionView() {
         </div>
 
         {/* Сохранение */}
-        <div className="fixed right-0 bottom-0 left-60 z-20 border-t border-blk-border bg-[#0e0e11]/95 px-8 py-3 backdrop-blur">
-          <div className="flex max-w-4xl items-center justify-between gap-4">
+        <div className="fixed right-0 bottom-0 left-14 z-20 border-t border-blk-border bg-[#0e0e11]/95 px-4 py-3 backdrop-blur md:left-60 md:px-8">
+          <div className="flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <span className="text-sm text-blk-muted">
               {dirty
                 ? hasErrors
