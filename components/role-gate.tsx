@@ -218,7 +218,7 @@ function GateMessage({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen min-w-0 flex-1 items-center justify-center bg-blk-bg px-6 py-7 text-blk-text sm:px-8">
+    <main className="g-transparent flex min-h-screen min-w-0 flex-1 items-center justify-center bg-blk-bg px-6 py-7 text-blk-text sm:px-8">
       <div
         role={tone === "danger" ? "alert" : "status"}
         className="flex w-full max-w-md flex-col items-center rounded-2xl border border-blk-border bg-blk-card px-8 py-10 text-center motion-safe:animate-[blk-fade-in_0.3s_ease-out]"
@@ -250,7 +250,7 @@ function LoadingSkeleton() {
   return (
     <main
       aria-busy="true"
-      className="flex min-h-screen min-w-0 flex-1 flex-col bg-blk-bg px-6 py-7 text-blk-text sm:px-8"
+      className="g-transparent flex min-h-screen min-w-0 flex-1 flex-col bg-blk-bg px-6 py-7 text-blk-text sm:px-8"
     >
       <span className="sr-only" role="status">
         {tr("common.role_gate.zagruzka_dannyh")}

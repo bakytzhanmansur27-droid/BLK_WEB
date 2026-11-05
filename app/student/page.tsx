@@ -5,7 +5,7 @@ export const generateMetadata = () => pageMetadata("common.titles.kabinet_studen
 
 export default function StudentPage() {
   return (
-    <div className="flex min-h-screen flex-1 bg-blk-bg text-blk-text">
+    <div className="flex min-h-screen flex-1 text-blk-text">
       <StudentPortal />
     </div>
   );

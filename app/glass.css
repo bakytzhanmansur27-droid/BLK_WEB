@@ -594,3 +594,60 @@ html:has([data-glass]) {
     var(--g-edge),
     var(--g-shadow-sm);
 }
+
+/* ─── Веб-кабинет ───────────────────────────────────────────────────────── */
+
+@media (min-width: 768px) {
+  [data-glass] {
+    --radius-2xl: 1.625rem;
+  }
+}
+
+.g-tabs {
+  height: 64px;
+  align-items: center;
+  scrollbar-width: none;
+}
+
+.g-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.g-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-blk-muted);
+  transition:
+    color var(--g-fast) var(--g-ease),
+    background-color var(--g-fast) var(--g-ease);
+}
+
+.g-tab:hover {
+  color: var(--color-blk-text);
+}
+
+.g-tab-on,
+.g-tab-on:hover {
+  color: var(--g-accent-faint);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--g-neon) 24%, transparent),
+    rgba(255, 255, 255, 0.07)
+  );
+  box-shadow:
+    inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.5),
+    0 0 14px color-mix(in srgb, var(--g-glow) 20%, transparent);
+}
+
+[data-glass-lite] .g-tab-on {
+  background: color-mix(in srgb, var(--g-neon) 18%, rgb(32 32 39));
+  box-shadow: none;
+}

@@ -43,7 +43,7 @@ test("техработы: кабинет → «Идут технические �
     await expect(page.getByText("Идут технические работы")).toBeHidden({
       timeout: 2_000,
     });
-    await expect(page.getByText(/Привет,|Обзор/).first()).toBeVisible({
+    await expect(page.getByText(/GPA|Обзор/).first()).toBeVisible({
       timeout: 5_000,
     });
   }).toPass({ timeout: 60_000 });
@@ -64,7 +64,7 @@ test("база недоступна: экран ошибки с «Повтори
   await expectDarkAndNotBlank(page);
   await page.unroute(`${origin}/rest/**`);
   await page.getByRole("button", { name: "Повторить" }).click();
-  await expect(page.getByText(/Привет,|Обзор/).first()).toBeVisible({
+  await expect(page.getByText(/GPA|Обзор/).first()).toBeVisible({
     timeout: 30_000,
   });
 });
@@ -85,7 +85,7 @@ test("медленная сеть: сразу скелетон, затем да�
     "rgb(10, 10, 12)",
   );
   expect(Date.now() - started).toBeLessThan(10_000);
-  await expect(page.getByText(/Привет,|Обзор/).first()).toBeVisible({
+  await expect(page.getByText(/GPA|Обзор/).first()).toBeVisible({
     timeout: 45_000,
   });
 });

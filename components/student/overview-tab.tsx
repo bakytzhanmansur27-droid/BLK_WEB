@@ -3,15 +3,10 @@
 import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import {
   ArrowRight,
-  CalendarClock,
   CircleCheck,
-  Clock,
   CircleAlert,
-  FileClock,
-  MapPin,
   Play,
   Timer,
-  User,
 } from "lucide-react";
 import {
   ATTENDANCE_STATUS_LABEL,
@@ -23,7 +18,11 @@ import {
   isPresentStatus,
   slots,
 } from "@/lib/data";
+import { Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Chip, Glass, GlassLabel } from "@/components/glass/glass";
 import { primaryButtonClass } from "@/components/ui/modal";
+import { STUDENT_MOBILE_HOME } from "@/lib/supabase/home";
 import { splitDeadlines, useCurrentStudent, type Assignment } from "./data";
 import { formatTimer, type TestSession } from "./use-test-session";
 import { tr } from "@/lib/i18n";
@@ -46,26 +45,28 @@ function TestBanner({
   // Тестов у группы сейчас нет — баннер не показываем
   if (!test) return null;
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] via-[#16141a] to-[#121215] p-6 shadow-[0_16px_50px_-20px_color-mix(in_srgb,var(--color-blk-accent)_45%,transparent)] sm:p-7">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 -right-10 size-72 rounded-full bg-blk-accent/20 blur-3xl"
-      />
+    <Glass
+      as="section"
+      neon
+      blur
+      className="rounded-[var(--g-radius-hero)] px-8 py-[26px]"
+    >
       <div className="relative flex flex-wrap items-center justify-between gap-6">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full border border-blk-accent/40 bg-blk-accent/10 px-2.5 py-1 text-xs font-medium text-blk-accent">
-            {status === "finished" ? (
-              <CircleCheck className="size-3.5" />
-            ) : (
-              <span className="relative flex size-2">
-                <span className="absolute inset-0 animate-ping rounded-full bg-blk-accent opacity-75" />
-                <span className="relative size-2 rounded-full bg-blk-accent" />
-              </span>
-            )}
-            {valueLabel(status === "finished" ? tr("student.screens.test_zavershen") : tr("student.screens.aktivnyy_test"))} ·{" "}
-            {test.subject}
-          </span>
-          <h2 className="mt-4 text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <GlassLabel className="flex items-center gap-2">
+              {status === "finished" ? (
+                <CircleCheck className="size-3.5" />
+              ) : (
+                <span className="g-dot" />
+              )}
+              {valueLabel(status === "finished" ? tr("student.screens.test_zavershen") : tr("student.screens.aktivnyy_test"))}
+            </GlassLabel>
+            <span className="text-xs text-(--g-accent-soft)">
+              {test.subject}
+            </span>
+          </div>
+          <h2 className="mt-3 text-[30px] leading-[1.12] font-bold tracking-[-0.025em]">
             {test.title}
           </h2>
           {test.kind !== "Обычный" && (
@@ -82,9 +83,9 @@ function TestBanner({
           {status === "finished" && result ? (
             <div className="text-right">
               <div className="text-xs text-blk-muted">{tr("student.overview_tab.rezultat")}</div>
-              <div className="text-4xl font-semibold tabular-nums">
+              <div className="text-[44px] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
                 {result.score}
-                <span className="text-base font-normal text-blk-muted">
+                <span className="text-xl font-medium tracking-normal text-blk-muted">
                   {" "}
                   / 100
                 </span>
@@ -130,7 +131,27 @@ function TestBanner({
           </button>
         </div>
       </div>
-    </section>
+    </Glass>
+  );
+}
+
+/** Вход в Blink: экран чата — в мобилке (#blink). */
+function BlinkCard() {
+  return (
+    <Link
+      href={`${STUDENT_MOBILE_HOME}#blink`}
+      className="g-surface g-pressable flex min-h-[88px] items-center gap-3.5 rounded-[var(--g-radius-card)] px-5"
+    >
+      <span className="g-primary flex size-[46px] shrink-0 items-center justify-center rounded-[15px] text-(--g-on-accent)">
+        <Sparkles className="size-[22px]" strokeWidth={1.8} aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-col gap-[3px]">
+        <span className="text-[15px] font-semibold">Blink AI</span>
+        <span className="truncate text-[13px] text-blk-muted">
+          {tr("common.blink_entry.vash_assistent")}
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -139,43 +160,35 @@ function NextLessonCard({ now }: { now: Date | null }) {
   const next = now ? findNextLesson(lessons, now) : null;
 
   return (
-    <section className="flex flex-col rounded-2xl border border-blk-border bg-blk-card p-5">
-      <div className="flex items-center gap-2 text-sm text-blk-muted">
-        <CalendarClock className="size-4 text-blk-accent" />
+    <section className="flex flex-col gap-3 rounded-2xl border border-blk-border bg-blk-card px-[26px] py-[22px]">
+      <GlassLabel>
         {valueLabel(next?.live ? tr("student.overview_tab.seychas_idet") : tr("student.screens.sleduyuschaya_para"))}
-      </div>
+      </GlassLabel>
       {!now ? (
-        <div className="mt-4 h-24 animate-pulse rounded-xl bg-(--blk-surface)" />
+        <div className="h-24 animate-pulse rounded-xl bg-(--blk-surface)" />
       ) : next ? (
         <>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="rounded-md bg-blk-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-blk-accent">
+          <div className="flex items-center gap-2">
+            <Chip className="px-2.5! py-1! text-xs!">
               {valueLabel(next.lesson.type)}
-            </span>
-            <span className="text-xs text-blk-muted">
+            </Chip>
+            <span className="text-[13px] text-blk-muted">
               {dayLabel(next.daysAhead, next.lesson.day)}
             </span>
           </div>
-          <h3 className="mt-2 text-lg leading-snug font-semibold">
+          <h3 className="text-2xl leading-[1.15] font-bold tracking-[-0.02em] wrap-break-word">
             {next.lesson.subject}
           </h3>
-          <div className="mt-auto flex flex-col gap-1.5 pt-4 text-sm text-[#c9c9cf]">
-            <span className="flex items-center gap-2">
-              <Clock className="size-4 text-blk-accent" />
+          <div className="mt-auto flex flex-col gap-[9px] pt-2 text-sm text-[#cfd1dc]">
+            <span>
               {tr("student.overview_tab.para", { value: next.lesson.slot + 1, start: slots()[next.lesson.slot].start, end: slots()[next.lesson.slot].end })}
             </span>
-            <span className="flex items-center gap-2">
-              <MapPin className="size-4 text-blk-accent" />
-              {formatRoom(next.lesson.room)}
-            </span>
-            <span className="flex items-center gap-2">
-              <User className="size-4 text-blk-accent" />
-              {next.lesson.teacher}
-            </span>
+            <span>{formatRoom(next.lesson.room)}</span>
+            <span className="text-blk-muted">{next.lesson.teacher}</span>
           </div>
         </>
       ) : (
-        <p className="mt-4 text-sm text-blk-muted">
+        <p className="text-sm text-blk-muted">
           {tr("student.screens.na_etoy_nedele_par_bolshe")}
         </p>
       )}
@@ -194,16 +207,34 @@ function AttendanceCard() {
     .slice(0, 3);
 
   return (
-    <section className="rounded-2xl border border-blk-border bg-blk-card p-5">
-      <div className="text-sm text-blk-muted">{tr("student.screens.poseschaemost")}</div>
-      <div className="mt-3 flex items-center gap-4">
-        <div
-          className="relative flex size-20 shrink-0 items-center justify-center rounded-full"
-          style={{
-            background: `conic-gradient(var(--color-blk-accent) ${percent}%, var(--blk-track) ${percent}% 100%)`,
-          }}
-        >
-          <div className="flex size-[66px] items-center justify-center rounded-full bg-blk-card text-xl font-bold">
+    <section className="rounded-2xl border border-blk-border bg-blk-card px-[26px] py-[22px]">
+      <GlassLabel>{tr("student.screens.poseschaemost")}</GlassLabel>
+      <div className="mt-3.5 flex items-center gap-[18px]">
+        <div className="relative size-[84px] shrink-0">
+          <svg viewBox="0 0 84 84" className="size-full -rotate-90" aria-hidden>
+            <circle
+              cx="42"
+              cy="42"
+              r="37"
+              fill="none"
+              strokeWidth="5"
+              className="stroke-(--blk-track)"
+            />
+            {total > 0 && (
+              <circle
+                cx="42"
+                cy="42"
+                r="37"
+                fill="none"
+                strokeWidth="5"
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${percent} 100`}
+                className="stroke-(--g-neon)"
+              />
+            )}
+          </svg>
+          <div className="absolute inset-0 flex items-center justify-center text-xl font-bold">
             {total ? `${percent}%` : "—"}
           </div>
         </div>
@@ -263,9 +294,9 @@ function AttendanceCard() {
                 <span className="truncate text-[#c9c9cf]">{g.subject}</span>
                 <span className="text-blk-muted tabular-nums">{p}%</span>
               </div>
-              <div className="mt-1 h-1 overflow-hidden rounded-full bg-(--blk-track)">
-                <div
-                  className={`h-full rounded-full ${p < 80 ? "bg-amber-300" : "bg-blk-accent"}`}
+              <div className="g-bar mt-1.5">
+                <i
+                  className={p < 80 ? "bg-amber-300! bg-none!" : ""}
                   style={{ width: `${p}%` }}
                 />
               </div>
@@ -294,17 +325,15 @@ export function OverviewTab({
   const { upcoming, overdue } = splitDeadlines(assignments, now);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-5 lg:grid-cols-3">
       <div className="lg:col-span-3">
         <TestBanner session={session} onOpen={onOpenTest} />
       </div>
       <NextLessonCard now={now} />
       <AttendanceCard />
-      <section className="flex flex-col rounded-2xl border border-blk-border bg-blk-card p-5">
-        <div className="flex items-center gap-2 text-sm text-blk-muted">
-          <FileClock className="size-4 text-blk-accent" />
-          {tr("student.overview_tab.blizhayshie_dedlayny")}
-        </div>
+      <div className="flex flex-col gap-5">
+      <section className="flex flex-1 flex-col rounded-2xl border border-blk-border bg-blk-card px-[26px] py-[22px]">
+        <GlassLabel>{tr("student.overview_tab.blizhayshie_dedlayny")}</GlassLabel>
         {!now ? (
           <div className="mt-3 h-16 animate-pulse rounded-xl bg-(--blk-surface)" />
         ) : upcoming.length > 0 ? (
@@ -361,12 +390,14 @@ export function OverviewTab({
         <button
           type="button"
           onClick={() => onOpenAssignments()}
-          className="mt-auto flex items-center justify-center gap-1 pt-4 text-xs text-blk-accent/90 transition-colors hover:text-blk-accent"
+          className="mt-auto flex items-center gap-1 pt-4 text-[13px] text-(--g-accent-soft) transition-opacity hover:opacity-80"
         >
           {tr("student.overview_tab.vse_zadaniya")}
           <ArrowRight className="size-3.5" />
         </button>
       </section>
+      <BlinkCard />
+      </div>
     </div>
   );
 }

@@ -2,8 +2,9 @@
 
 import { Award, CircleAlert, LogOut, QrCode } from "lucide-react";
 import { useCallback, useState } from "react";
+import { Glass } from "@/components/glass/glass";
+import { useOnline } from "@/components/student-mobile/use-online";
 import { Avatar } from "@/components/ui/avatar";
-import { BlkLogo } from "@/components/ui/blk-logo";
 import { NotificationBell } from "@/components/notifications-center/notification-bell";
 import { fundingText, maxGpa, semesterLabel, type InboxItem } from "@/lib/data";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -15,15 +16,15 @@ import { GPA_PENDING } from "./subject-progress";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
+const RING_R = 33;
+const RING_C = 2 * Math.PI * RING_R;
+
 /** gpa = null — оценок ещё нет: пустое кольцо и «—», а не 0.00. */
 function GpaRing({ gpa }: { gpa: number | null }) {
-  const pct = ((gpa ?? 0) / maxGpa()) * 100;
+  const pct = (gpa ?? 0) / maxGpa();
   return (
     <div
-      className="relative flex size-[92px] shrink-0 items-center justify-center rounded-full"
-      style={{
-        background: `conic-gradient(var(--color-blk-accent) ${pct}%, var(--blk-track) ${pct}% 100%)`,
-      }}
+      className="relative size-[76px] shrink-0"
       role="img"
       aria-label={
         gpa === null
@@ -31,11 +32,34 @@ function GpaRing({ gpa }: { gpa: number | null }) {
           : tr("student.student_header.gpa_iz", { toFixed: gpa.toFixed(2), toFixed2: maxGpa().toFixed(2) })
       }
     >
-      <div className="flex size-[78px] flex-col items-center justify-center rounded-full bg-blk-card">
-        <span className="text-2xl leading-none font-bold tracking-tight">
+      <svg viewBox="0 0 76 76" className="size-full -rotate-90" aria-hidden>
+        <circle
+          cx="38"
+          cy="38"
+          r={RING_R}
+          fill="none"
+          strokeWidth="5"
+          className="stroke-(--blk-track)"
+        />
+        {gpa !== null && (
+          <circle
+            cx="38"
+            cy="38"
+            r={RING_R}
+            fill="none"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeDasharray={RING_C}
+            strokeDashoffset={RING_C * (1 - pct)}
+            className="stroke-(--g-neon)"
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-xl leading-none font-bold">
           {gpa === null ? "—" : gpa.toFixed(2)}
         </span>
-        <span className="mt-1 text-[10px] text-blk-muted">
+        <span className="mt-[3px] text-[10px] text-blk-muted">
           {tr("student.student_header.iz", { toFixed: maxGpa().toFixed(2) })}
         </span>
       </div>
@@ -56,18 +80,34 @@ export function StudentHeader({
   const [idOpen, setIdOpen] = useState(false);
   const { signOut, pending: signingOut } = useSignOut();
   const closeId = useCallback(() => setIdOpen(false), []);
+  const online = useOnline();
 
   return (
-    <header className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
-      <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-5">
-        <BlkLogo className="pr-2 text-3xl max-sm:hidden" />
-        <Avatar seed={student.id} name={student.name} />
+    <header className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+      {/* z-20: панель колокольчика — над вкладками (blur создаёт свой слой) */}
+      <Glass
+        blur
+        className="z-20 flex min-h-[104px] items-center gap-[18px] rounded-[1.75rem] px-6 py-4"
+      >
+        <Avatar seed={student.id} name={student.name} size="web" glass />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="truncate text-[22px] font-semibold tracking-[-0.015em]">
             {student.name}
           </h1>
           {/* «SE-2402 · 1 курс · Программная инженерия» — без пустых «·» */}
-          <p className="mt-1 truncate text-sm text-[#c9c9cf]">{groupLine}</p>
+          <p className="mt-1 flex items-center gap-2.5 text-sm text-blk-muted">
+            <span className="min-w-0 truncate">{groupLine}</span>
+            <span
+              className={`flex shrink-0 items-center gap-1.5 ${online ? "text-(--g-online)" : "text-amber-300"}`}
+            >
+              <span className="g-online-dot" />
+              {valueLabel(
+                online
+                  ? tr("common.blink_entry.onlayn")
+                  : tr("common.blink_entry.ne_v_seti"),
+              )}
+            </span>
+          </p>
           <p className="mt-0.5 truncate text-xs text-blk-muted">
             {tr("student.screens.osnova_obucheniya")}{" "}
             <span className={student.funding ? "text-[#c9c9cf]" : ""}>
@@ -86,15 +126,18 @@ export function StudentHeader({
           disabled={signingOut}
           aria-label={tr("common.maintenance_screen.vyyti")}
           title={tr("common.maintenance_screen.vyyti")}
-          className="rounded-xl border border-blk-border p-2.5 text-blk-muted transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae] disabled:cursor-wait disabled:opacity-80"
+          className="g-surface flex size-11 items-center justify-center rounded-full text-[#cfd1dc] transition-colors hover:text-[#ff8fae] disabled:cursor-wait disabled:opacity-80"
         >
-          <LogOut className="size-4" />
+          <LogOut className="size-[19px]" />
         </button>
-      </div>
+      </Glass>
 
-      <div className="flex items-center gap-4 rounded-2xl border border-blk-border bg-blk-card p-4 pr-6">
+      <Glass
+        neon
+        className="flex min-h-[104px] items-center gap-[18px] rounded-[1.75rem] px-[22px] py-3 lg:w-[340px]"
+      >
         <GpaRing gpa={gpa} />
-        <div>
+        <div className="min-w-0">
           <div className="text-xs text-blk-muted">{tr("student.student_header.gpa_za_semestr")}</div>
           {gpa === null ? (
             <div className="mt-1 max-w-44 text-xs text-[#c9c9cf]">
@@ -103,16 +146,14 @@ export function StudentHeader({
           ) : (
             standing && (
               <div
-                className={`mt-1 flex items-center gap-1.5 text-sm font-medium ${
-                  standing.tone === "debt" ? "text-[#ff8fae]" : ""
+                className={`mt-1 flex items-center gap-1.5 text-base font-semibold ${
+                  standing.tone === "debt" ? "text-[#ff8fae]" : "text-(--g-online)"
                 }`}
               >
                 {standing.tone === "debt" ? (
                   <CircleAlert className="size-4" />
                 ) : (
-                  <Award
-                    className={`size-4 ${standing.tone === "excellent" ? "text-blk-accent" : "text-emerald-300"}`}
-                  />
+                  <Award className="size-4" />
                 )}
                 {valueLabel(standing.label)}
               </div>
@@ -122,7 +163,7 @@ export function StudentHeader({
             {semesterLabel(term)}
           </div>
         </div>
-      </div>
+      </Glass>
 
       {/* Пропуск с QR для турникета — до пилота скрыт (FEATURES.studentIdQr):
           остаётся карточка с ФИО и номером */}
@@ -140,8 +181,8 @@ export function StudentHeader({
           </span>
         </button>
       ) : (
-        <div className="w-full self-center lg:w-[290px]">
-          <IdCard />
+        <div className="w-full lg:w-[300px]">
+          <IdCard fill />
         </div>
       )}
 

@@ -23,24 +23,23 @@ test("студент (телефон): вход → Главная → оцен�
   page,
 }) => {
   test.setTimeout(300_000);
-  const nav = page.getByRole("navigation", { name: "Навигация" });
 
   await test.step("вход → мобилка студента", async () => {
     await login(page, "student");
     await expect(page).toHaveURL(/\/m\/student/);
-    await expect(page.getByText("Привет,")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^GPA/ })).toBeVisible();
     await expectDarkAndNotBlank(page);
   });
 
   await test.step("Главная: пары и тест", async () => {
-    await expect(page.getByText("Ближайшие пары")).toBeVisible();
+    await expect(page.getByText("Следующая пара")).toBeVisible();
     await expect(
       page.getByText(E2E.testTitle).filter({ visible: true }).first(),
     ).toBeVisible();
   });
 
   await test.step("Оценки → предмет: РК1", async () => {
-    await nav.getByRole("button", { name: "Оценки" }).click();
+    await page.getByRole("button", { name: /^Оценки/ }).click();
     await page
       .getByRole("button", { name: /Базы данных/ })
       .first()
@@ -63,7 +62,7 @@ test("студент (телефон): вход → Главная → оцен�
   });
 
   await test.step("Учёба: предмет → модуль → сдача PDF", async () => {
-    await nav.getByRole("button", { name: "Учёба" }).click();
+    await page.getByRole("button", { name: /^Учёба/ }).click();
     // Задания сида — в модуле «Материалы курса» (перенос / default_module)
     const subject = page
       .getByRole("button", { name: /Алгоритмы/ })
@@ -85,11 +84,7 @@ test("студент (телефон): вход → Главная → оцен�
       buffer: tinyPdf("Lab report"),
     });
     await form.getByRole("button", { name: "Сдать" }).click();
-    // Сдано: бейдж «Учёба» — только эссе; в задании — файл
-    await expect(nav.getByRole("button", { name: "Учёба" })).toContainText(
-      "1",
-      { timeout: 30_000 },
-    );
+    // Сдано: в задании — файл, на карточке «Учёба» — только эссе
     await expect(
       page.getByText("отчёт.pdf").filter({ visible: true }),
     ).toBeVisible();
@@ -98,10 +93,17 @@ test("студент (телефон): вход → Главная → оцен�
         .getByRole("button", { name: "Изменить сдачу" })
         .filter({ visible: true }),
     ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Назад" })
+      .filter({ visible: true })
+      .click();
+    await expect(page.getByRole("button", { name: /^Учёба/ })).toContainText(
+      ": 1",
+      { timeout: 30_000 },
+    );
   });
 
   await test.step("тест: старт, ответы, сдача", async () => {
-    await nav.getByRole("button", { name: "Главная" }).click();
     await page.getByRole("button", { name: new RegExp(E2E.testTitle) }).click();
     const heading = page
       .getByRole("radiogroup")
@@ -181,7 +183,7 @@ test("студент (телефон): вход → Главная → оцен�
 
   await test.step("выход", async () => {
     await page.goto("/m/student");
-    await nav.getByRole("button", { name: "Профиль" }).click();
+    await page.getByRole("button", { name: /^Профиль/ }).first().click();
     await page.getByRole("button", { name: "Выйти" }).click();
     await expectSignedOut(page);
     // После выхода история Blink с устройства удалена

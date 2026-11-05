@@ -138,10 +138,7 @@ test("студент: фото профиля — после закрытия о
   await page.goto("/m/student");
   await makeTall(page);
   const openEditor = async () => {
-    await page
-      .getByRole("navigation", { name: "Навигация" })
-      .getByRole("button", { name: "Профиль" })
-      .click();
+    await page.getByRole("button", { name: /^Профиль/ }).first().click();
     await page
       .getByRole("button", { name: /Фото и ник|Изменить/ })
       .first()

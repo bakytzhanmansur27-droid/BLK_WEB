@@ -175,7 +175,7 @@ export function StudentPortal() {
   ).length;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
+    <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-5 px-6 py-7 sm:px-8">
       <MobileVersionBanner href={STUDENT_MOBILE_HOME} />
       <StudentHeader
         onSettings={() => switchTab("settings")}
@@ -193,7 +193,7 @@ export function StudentPortal() {
         ref={tabsRef}
         role="tablist"
         aria-label={tr("student.student_portal.razdely_kabineta")}
-        className="flex scroll-mt-4 gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
+        className="g-surface g-blur g-tabs flex scroll-mt-4 gap-1 overflow-x-auto rounded-[1.75rem] px-3"
       >
         {tabs.map(({ id, label, icon: Icon }) => {
           const active = hashTab === id;
@@ -206,13 +206,9 @@ export function StudentPortal() {
               aria-selected={active}
               aria-controls={`panel-${id}`}
               onClick={() => switchTab(id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition-colors ${
-                active
-                  ? "bg-(--blk-surface-2) text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:bg-(--blk-surface) hover:text-blk-text"
-              }`}
+              className={`g-tab ${active ? "g-tab-on" : ""}`}
             >
-              <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />
+              <Icon className="size-[17px]" strokeWidth={1.7} />
               {label}
               {id === "assignments" && pendingCount > 0 && (
                 <span className="rounded-full bg-blk-accent/15 px-1.5 text-[11px] font-medium text-blk-accent">
@@ -234,6 +230,7 @@ export function StudentPortal() {
       <div
         id="panel-overview"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-overview"
         hidden={tab !== "overview"}
       >
@@ -254,6 +251,7 @@ export function StudentPortal() {
       <div
         id="panel-schedule"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-schedule"
         hidden={tab !== "schedule"}
       >
@@ -262,6 +260,7 @@ export function StudentPortal() {
       <div
         id="panel-plan"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-plan"
         hidden={tab !== "plan"}
       >
@@ -270,6 +269,7 @@ export function StudentPortal() {
       <div
         id="panel-grades"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-grades"
         hidden={tab !== "grades"}
       >
@@ -278,6 +278,7 @@ export function StudentPortal() {
       <div
         id="panel-transcript"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-transcript"
         hidden={tab !== "transcript"}
       >
@@ -286,6 +287,7 @@ export function StudentPortal() {
       <div
         id="panel-assignments"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-assignments"
         hidden={tab !== "assignments"}
       >
@@ -300,6 +302,7 @@ export function StudentPortal() {
       <div
         id="panel-testing"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-testing"
         hidden={tab !== "testing"}
       >
@@ -308,6 +311,7 @@ export function StudentPortal() {
       <div
         id="panel-certificates"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-certificates"
         hidden={tab !== "certificates"}
       >
@@ -317,6 +321,7 @@ export function StudentPortal() {
         <div
           id="panel-payment"
           role="tabpanel"
+          data-screen
           aria-labelledby="tab-payment"
           hidden={tab !== "payment"}
         >
@@ -326,6 +331,7 @@ export function StudentPortal() {
       <div
         id="panel-settings"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-settings"
         hidden={tab !== "settings"}
       >
@@ -335,6 +341,7 @@ export function StudentPortal() {
         <div
           id="panel-deanery"
           role="tabpanel"
+          data-screen
           aria-labelledby="tab-deanery"
           hidden={tab !== "deanery"}
         >

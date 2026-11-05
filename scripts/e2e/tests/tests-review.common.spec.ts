@@ -151,10 +151,7 @@ test("пройденные тесты: создание → сдача → за�
   await test.step("список сдачи: «Мои тесты» / «Пройденные тесты» → разбор → «К списку тестов»", async () => {
     await page.goto(phone ? "/m/student" : "/student");
     if (phone) {
-      await page
-        .getByRole("navigation", { name: "Навигация" })
-        .getByRole("button", { name: "Профиль" })
-        .click();
+      await page.getByRole("button", { name: /^Профиль/ }).first().click();
       await page
         .getByRole("button", { name: /Мои тесты/ })
         .filter({ visible: true })

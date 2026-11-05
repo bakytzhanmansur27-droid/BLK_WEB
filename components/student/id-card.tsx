@@ -17,14 +17,21 @@ const QRCodeSVG = dynamic(
   { ssr: false },
 );
 
-export function IdCard({ large = false }: { large?: boolean }) {
+export function IdCard({
+  large = false,
+  fill = false,
+}: {
+  large?: boolean;
+  /** Высота родителя: билет в шапке веб-кабинета */
+  fill?: boolean;
+}) {
   const { student } = useCurrentStudent();
   const qr = large ? 168 : 60;
   return (
     <div
       className={`relative isolate transform-gpu overflow-hidden rounded-2xl border border-blk-border bg-blk-card ${
         large ? "p-6" : "p-3.5"
-      }`}
+      } ${fill ? "flex h-full min-h-[104px] flex-col justify-between rounded-[1.75rem] px-[22px] py-[18px]" : ""}`}
     >
       <div
         aria-hidden

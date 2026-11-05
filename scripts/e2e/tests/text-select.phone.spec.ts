@@ -33,9 +33,6 @@ async function swipeLeft(page: Page) {
   await cdp.detach();
 }
 
-const navButton = (page: Page, name: string) =>
-  page.getByRole("navigation").getByRole("button", { name });
-
 test("студент: выделяется только нужное, текст виден читалкам", async ({
   page,
 }) => {
@@ -43,7 +40,7 @@ test("студент: выделяется только нужное, текст
   expect(
     await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
   ).toBe(true);
-  await navButton(page, "Профиль").click();
+  await page.getByRole("button", { name: /^Профиль/ }).first().click();
 
   const email = page
     .getByText(E2E_EMAIL.student, { exact: true })
@@ -76,11 +73,11 @@ test("свайп между экранами и нажатия работают 
   const grades = page
     .getByRole("button", { name: /Все тесты/ })
     .filter({ visible: true });
-  await expect(navButton(page, "Главная")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Оценки/ })).toBeVisible();
   await expect(grades).toHaveCount(0);
   await swipeLeft(page);
   await expect(grades).toBeVisible();
-  await navButton(page, "Главная").click();
+  await page.getByRole("button", { name: "Назад" }).click();
   await expect(grades).toHaveCount(0);
 });
 

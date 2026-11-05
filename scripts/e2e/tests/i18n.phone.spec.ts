@@ -85,7 +85,7 @@ test("кука прошлого пользователя не меняет яз�
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page.getByRole("button", { name: "Главная" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Оценки/ })).toBeVisible();
   expect(await accountLocale("student")).toBe("ru");
 });
 

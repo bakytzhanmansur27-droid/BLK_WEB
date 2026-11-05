@@ -182,7 +182,6 @@ function HomeTile({
       danger={danger}
       data-open={open}
       onClick={onClick}
-      aria-label={title}
       className="g-tile g-pressable"
     >
       <Icon className="size-6 text-[#eceef5]" strokeWidth={1.7} aria-hidden />

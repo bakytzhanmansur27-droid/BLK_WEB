@@ -58,6 +58,8 @@ const sizeClass = {
   sm: "size-9 text-xs",
   /** Шапка Главной мобилки */
   md: "size-[52px] text-[19px]",
+  /** Шапка веб-кабинета студента */
+  web: "size-[60px] text-[22px]",
   lg: "size-20 text-2xl",
 };
 
