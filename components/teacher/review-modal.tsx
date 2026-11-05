@@ -13,6 +13,7 @@ import {
 import type { ReviewInput } from "@/lib/data";
 import { formatSize, type SubmissionView } from "./assignments-data";
 import { useOpenFile } from "@/components/ui/use-open-file";
+import { tr } from "@/lib/i18n";
 
 export type ReviewResult = ReviewInput;
 
@@ -40,7 +41,7 @@ export function ReviewModal({
     const n = Number(grade);
     const max = submission.maxScore;
     if (grade === "" || !Number.isInteger(n) || n < 0 || n > max) {
-      setErrors({ grade: `Оценка — целое число от 0 до ${max}` });
+      setErrors({ grade: tr("teacher.review_modal.ocenka_celoe_chislo_ot_0", { max }) });
       return;
     }
     void submit(() =>
@@ -50,7 +51,7 @@ export function ReviewModal({
 
   function sendBack() {
     if (!comment.trim()) {
-      setErrors({ comment: "Напишите, что нужно исправить" });
+      setErrors({ comment: tr("teacher.review_modal.napishite_chto_nuzhno_ispravit") });
       return;
     }
     void submit(() =>
@@ -59,7 +60,7 @@ export function ReviewModal({
   }
 
   return (
-    <Modal title="Проверка работы" onClose={onClose}>
+    <Modal title={tr("teacher.review_modal.proverka_raboty")} onClose={onClose}>
       <form onSubmit={accept} noValidate>
         <div className="flex flex-col gap-4 px-6 py-5">
           <div className="rounded-xl border border-blk-border bg-[#17171b] p-4">
@@ -72,7 +73,7 @@ export function ReviewModal({
                 <FileText className="size-4 shrink-0 text-blk-accent" />
                 <button
                   type="button"
-                  title="Скачать работу"
+                  title={tr("teacher.review_modal.skachat_rabotu")}
                   onClick={() =>
                     openFile(
                       "submission",
@@ -90,9 +91,9 @@ export function ReviewModal({
               </div>
             )}
             {submission.answer && (
-              <div role="group" aria-label="Ответ студента" className="mt-3">
+              <div role="group" aria-label={tr("teacher.review_modal.otvet_studenta")} className="mt-3">
                 <div className="mb-1 text-xs text-blk-muted">
-                  Ответ студента
+                  {tr("teacher.review_modal.otvet_studenta")}
                 </div>
                 <p className="max-h-56 overflow-y-auto rounded-lg border border-blk-border bg-[#131316] px-3 py-2 text-sm whitespace-pre-wrap text-[#e4e4e9]">
                   {submission.answer}
@@ -100,15 +101,15 @@ export function ReviewModal({
               </div>
             )}
             <div className="mt-1 text-xs text-blk-muted">
-              Сдано {submission.submittedAt}
+              {tr("teacher.review_modal.sdano", { submittedAt: submission.submittedAt })}
               {submission.late && (
-                <span className="ml-2 text-amber-300">· с опозданием</span>
+                <span className="ml-2 text-amber-300">{tr("teacher.review_modal.s_opozdaniem")}</span>
               )}
             </div>
           </div>
 
           <Field
-            label={`Оценка (0–${submission.maxScore})`}
+            label={tr("teacher.review_modal.ocenka_0", { maxScore: submission.maxScore })}
             error={errors.grade}
           >
             <input
@@ -119,11 +120,11 @@ export function ReviewModal({
                 setGrade(e.target.value.replace(/\D/g, "").slice(0, 3));
                 setErrors({});
               }}
-              placeholder="Например, 85"
+              placeholder={tr("teacher.review_modal.naprimer_85")}
               className={`${fieldClass} w-32`}
             />
           </Field>
-          <Field label="Комментарий студенту" error={errors.comment}>
+          <Field label={tr("teacher.review_modal.kommentariy_studentu")} error={errors.comment}>
             <textarea
               rows={3}
               value={comment}
@@ -131,7 +132,7 @@ export function ReviewModal({
                 setComment(e.target.value);
                 setErrors({});
               }}
-              placeholder="Что получилось хорошо, что улучшить"
+              placeholder={tr("teacher.review_modal.chto_poluchilos_horosho_chto_uluchshit")}
               className={`${fieldClass} resize-none`}
             />
           </Field>
@@ -145,7 +146,7 @@ export function ReviewModal({
             className={`${secondaryButtonClass} disabled:cursor-wait disabled:opacity-80`}
           >
             <Undo2 className="size-4" />
-            На доработку
+            {tr("teacher.review_modal.na_dorabotku")}
           </button>
           <button
             type="submit"
@@ -153,7 +154,7 @@ export function ReviewModal({
             className={`${primaryButtonClass} disabled:cursor-wait disabled:opacity-80`}
           >
             <Check className="size-4" />
-            Принять с оценкой
+            {tr("teacher.review_modal.prinyat_s_ocenkoy")}
           </button>
         </div>
       </form>

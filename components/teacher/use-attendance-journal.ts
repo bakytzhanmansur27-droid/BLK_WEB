@@ -16,6 +16,7 @@ import {
   type AttendanceStatus,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 export type JournalEntry = {
   attendance: AttendanceStatus | null;
@@ -95,7 +96,7 @@ export function useAttendanceJournal(
   // QR — только в день пары и во время неё (за 10 мин до начала — можно)
   const qrState = now ? qrWindow(lesson.slot, now) : null;
   const qrHint = !day.isToday
-    ? "Отметка по QR — только в день пары"
+    ? tr("teacher.use_attendance_journal.otmetka_po_qr_tolko_v")
     : qrState && qrState !== "open"
       ? QR_OPEN_ERRORS[qrState]
       : null;
@@ -148,14 +149,14 @@ export function useAttendanceJournal(
   async function save() {
     const unmarked = students.length - markedCount;
     if (unmarked > 0) {
-      toast.error("Журнал не сохранен", {
-        description: `Отметьте посещаемость ещё ${unmarked} студент(ов)`,
+      toast.error(tr("teacher.use_attendance_journal.zhurnal_ne_sohranen"), {
+        description: tr("teacher.use_attendance_journal.otmette_poseschaemost_esche_student_ov", { unmarked }),
       });
       return;
     }
     if (students.some((s) => !isValidJournalGrade(entry(s.id).grade))) {
-      toast.error("Журнал не сохранен", {
-        description: `Оценка — целое число от 0 до ${JOURNAL_GRADE_MAX}`,
+      toast.error(tr("teacher.use_attendance_journal.zhurnal_ne_sohranen"), {
+        description: tr("teacher.use_attendance_journal.ocenka_celoe_chislo_ot_0", { JOURNAL_GRADE_MAX }),
       });
       return;
     }
@@ -178,7 +179,7 @@ export function useAttendanceJournal(
         }),
       );
     } catch (e) {
-      toast.error("Журнал не сохранен", {
+      toast.error(tr("teacher.use_attendance_journal.zhurnal_ne_sohranen"), {
         description: (e as Error).message,
       });
       return;
@@ -186,8 +187,8 @@ export function useAttendanceJournal(
     // Черновик сохранен — дальше журнал показывает данные из базы
     discardDraft();
     const graded = students.filter((s) => entry(s.id).grade !== "").length;
-    toast.success("Журнал сохранен", {
-      description: `${lesson.group} · присутствовали ${presentCount} из ${students.length} · оценок: ${graded}`,
+    toast.success(tr("teacher.use_attendance_journal.zhurnal_sohranen"), {
+      description: tr("teacher.use_attendance_journal.prisutstvovali_iz_ocenok", { group: lesson.group, presentCount, count: students.length, graded }),
     });
   }
 

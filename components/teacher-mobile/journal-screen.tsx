@@ -28,16 +28,18 @@ import {
   slots,
   type AttendanceStatus,
 } from "@/lib/data";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Journal = NonNullable<ReturnType<typeof useAttendanceJournal>>;
 
 /** Короткие подписи под палец; полные — в aria-label */
-const SHORT: Record<AttendanceStatus, { label: string; icon: LucideIcon }> = {
-  present: { label: "Был", icon: Check },
-  late: { label: "Опоздал", icon: Clock },
-  absent: { label: "Нет", icon: X },
-  excused: { label: "Уваж.", icon: ShieldCheck },
-};
+const SHORT: Record<AttendanceStatus, { label: string; icon: LucideIcon }> = lazyMap(() => ({
+  present: { label: tr("teacher.journal_screen.byl"), icon: Check },
+  late: { label: tr("teacher.journal_screen.opozdal"), icon: Clock },
+  absent: { label: tr("teacher.reports_data.net"), icon: X },
+  excused: { label: tr("teacher.journal_screen.uvazh"), icon: ShieldCheck },
+}));
 
 export function JournalScreen({
   journal: j,
@@ -52,7 +54,7 @@ export function JournalScreen({
   if (!j) {
     return (
       <p className="rounded-2xl bg-blk-card px-4 py-10 text-center text-sm text-blk-muted">
-        В расписании нет ваших пар — журнал пуст
+        {tr("teacher.journal_screen.v_raspisanii_net_vashih_par")}
       </p>
     );
   }
@@ -63,13 +65,13 @@ export function JournalScreen({
   return (
     <div className="flex flex-col gap-4">
       <p className="-mt-2 px-1 text-sm text-blk-muted">
-        {j.day.isToday ? "Сегодня" : j.day.label} · будущие пары отмечать нельзя
+        {j.day.isToday ? tr("common.week_schedule.segodnya") : j.day.label}{" "}{tr("teacher.journal_screen.buduschie_pary_otmechat_nelzya")}
       </p>
 
       {/* Выбор пары дня */}
       <div
         role="tablist"
-        aria-label="Пара"
+        aria-label={tr("teacher.journal_screen.para")}
         data-no-swipe
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
       >
@@ -88,7 +90,7 @@ export function JournalScreen({
                   : "border-blk-border bg-blk-card text-[#c9c9cf]"
               }`}
             >
-              {l.slot + 1} пара · {l.group}
+              {tr("teacher.journal_screen.para_2", { value: l.slot + 1, group: l.group })}
               {j.hasRecords(l.id) && (
                 <Check className="size-4 text-emerald-300" />
               )}
@@ -100,11 +102,11 @@ export function JournalScreen({
       <section className="rounded-2xl border border-blk-border bg-blk-card p-4">
         <div className="text-base font-semibold">{lesson.subject}</div>
         <div className="mt-0.5 text-sm text-blk-muted">
-          {lesson.type} · {slot.start}–{slot.end} · {formatRoom(lesson.room)}
+          {valueLabel(lesson.type)} · {slot.start}–{slot.end} · {formatRoom(lesson.room)}
         </div>
         <div className="mt-3 flex items-center justify-between gap-3">
           <span className="text-sm text-[#c9c9cf]">
-            Присутствуют{" "}
+            {tr("teacher.journal_screen.prisutstvuyut")}{" "}
             <span className="font-semibold text-blk-text tabular-nums">
               {j.presentCount}/{students.length}
             </span>
@@ -115,7 +117,7 @@ export function JournalScreen({
             className="flex h-10 items-center gap-1.5 rounded-xl bg-blk-accent/10 px-3 text-sm font-medium text-blk-accent active:scale-[0.98]"
           >
             <CheckCheck className="size-4" />
-            Все пришли
+            {tr("teacher.journal_screen.vse_prishli")}
           </button>
         </div>
       </section>
@@ -137,13 +139,13 @@ export function JournalScreen({
                   {qrScanned(record) && (
                     <div className="flex items-center gap-1 text-sm text-blk-muted tabular-nums">
                       <QrCode className="size-3.5" />
-                      по QR в {formatClock(record.markedAt)}
+                      {tr("teacher.journal_screen.po_qr_v", { formatClock: formatClock(record.markedAt) })}
                     </div>
                   )}
                 </div>
                 <input
                   inputMode="numeric"
-                  aria-label={`Балл за занятие: ${s.name}`}
+                  aria-label={tr("teacher.journal_screen.ball_za_zanyatie", { name: s.name })}
                   aria-invalid={gradeInvalid}
                   value={grade}
                   disabled={attendance !== null && !isPresentStatus(attendance)}
@@ -152,7 +154,7 @@ export function JournalScreen({
                       grade: e.target.value.replace(/[^\d]/g, "").slice(0, 3),
                     })
                   }
-                  placeholder="Балл"
+                  placeholder={tr("teacher.reports_data.ball")}
                   className={`h-11 w-[4.5rem] shrink-0 rounded-xl border bg-[#17171b] px-2 text-center tabular-nums outline-none placeholder:text-blk-muted focus:border-blk-accent/60 disabled:opacity-40 ${
                     gradeInvalid
                       ? "border-[#ff5c8a]/60 text-[#ff8fae]"
@@ -162,7 +164,7 @@ export function JournalScreen({
               </div>
               <div
                 role="radiogroup"
-                aria-label={`Посещаемость: ${s.name}`}
+                aria-label={tr("teacher.journal_screen.poseschaemost", { name: s.name })}
                 className="mt-2.5 grid grid-cols-4 gap-1.5"
               >
                 {ATTENDANCE_STATUSES.map((v) => {
@@ -207,15 +209,15 @@ export function JournalScreen({
             {j.isDirty ? (
               <>
                 <Save className="size-4" />
-                Сохранить · отмечено {j.markedCount}/{students.length}
+                {tr("teacher.journal_screen.sohranit_otmecheno", { markedCount: j.markedCount, count: students.length })}
               </>
             ) : j.savedAt ? (
               <>
                 <CircleCheck className="size-4" />
-                Сохранено в {formatClock(j.savedAt)}
+                {tr("teacher.journal_screen.sohraneno_v", { formatClock: formatClock(j.savedAt) })}
               </>
             ) : (
-              `Баллы 0–${JOURNAL_GRADE_MAX}, у отсутствующих не ставятся`
+              tr("teacher.journal_screen.bally_0_u_otsutstvuyuschih_ne", { JOURNAL_GRADE_MAX })
             )}
           </button>
         </div>

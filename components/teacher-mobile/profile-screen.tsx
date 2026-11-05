@@ -24,13 +24,14 @@ import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { useCurrentTeacher, useTeacherGroups } from "@/components/teacher/data";
 import { ROLE_HOME } from "@/lib/supabase/home";
+import { tr, lazyList } from "@/lib/i18n";
 
 /** Что есть только в полной версии — ссылки на вкладки (/teacher#…). */
-const FULL_ONLY: { tab: string; label: string; icon: LucideIcon }[] = [
-  { tab: "gradebook", label: "Ведомость РК и экзамен", icon: BookCheck },
-  { tab: "assignments", label: "Модули: задания, файлы, видео", icon: Layers },
-  { tab: "tests", label: "Тесты", icon: ClipboardList },
-];
+const FULL_ONLY: { tab: string; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { tab: "gradebook", label: tr("teacher.profile_screen.vedomost_rk_i_ekzamen"), icon: BookCheck },
+  { tab: "assignments", label: tr("teacher.profile_screen.moduli_zadaniya_fayly_video"), icon: Layers },
+  { tab: "tests", label: tr("teacher.profile_screen.testy"), icon: ClipboardList },
+]));
 
 export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
   const { signOut, pending: signingOut } = useSignOut();
@@ -43,11 +44,11 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       {photoOpen && (
-        <Modal title="Фото профиля" onClose={() => setPhotoOpen(false)}>
+        <Modal title={tr("common.avatar_cropper.foto_profilya")} onClose={() => setPhotoOpen(false)}>
           <div className="px-6 py-5">
             <TeacherPhotoEditor id={id} name={name} />
             <p className="mt-4 text-center text-sm text-blk-muted">
-              Остальные данные профиля меняет администратор
+              {tr("teacher.profile_screen.ostalnye_dannye_profilya_menyaet_adminis")}
             </p>
           </div>
         </Modal>
@@ -56,7 +57,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
         <button
           type="button"
           onClick={() => setPhotoOpen(true)}
-          aria-label="Изменить фото профиля"
+          aria-label={tr("teacher.profile_screen.izmenit_foto_profilya")}
           className="relative shrink-0 rounded-full"
         >
           <Avatar seed={id} name={name} size="lg" photo={photo} />
@@ -79,7 +80,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
 
       <section>
         <h2 className="px-1 text-sm font-medium text-blk-muted">
-          Мои группы и предметы
+          {tr("teacher.profile_screen.moi_gruppy_i_predmety")}
         </h2>
         <ul className="mt-2 flex flex-col gap-2">
           {groups.map((g) => (
@@ -87,7 +88,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-semibold">{g.id}</span>
                 <span className="text-sm text-blk-muted tabular-nums">
-                  {g.course} курс · {g.students.length} студ.
+                  {tr("teacher.profile_screen.kurs_stud", { course: g.course, count: g.students.length })}
                 </span>
               </div>
               <div className="mt-0.5 text-sm text-[#c9c9cf]">{g.subject}</div>
@@ -99,14 +100,14 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
                   />
                 </div>
                 <span className="tabular-nums">
-                  посещаемость {g.attendance}%
+                  {tr("teacher.profile_screen.poseschaemost", { attendance: g.attendance })}
                 </span>
               </div>
             </li>
           ))}
           {groups.length === 0 && (
             <li className="rounded-2xl bg-blk-card px-4 py-6 text-center text-sm text-blk-muted">
-              В расписании пока нет ваших пар
+              {tr("teacher.profile_screen.v_raspisanii_poka_net_vashih")}
             </li>
           )}
         </ul>
@@ -114,7 +115,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
 
       <section>
         <h2 className="px-1 text-sm font-medium text-blk-muted">
-          В полной версии
+          {tr("teacher.profile_screen.v_polnoy_versii")}
         </h2>
         <div className="mt-2 divide-y divide-blk-border rounded-2xl bg-blk-card">
           {FULL_ONLY.map(({ tab, label, icon: Icon }) => (
@@ -138,7 +139,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
           className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
         >
           <Settings className="size-4 text-blk-accent" />
-          <span className="flex-1">Настройки</span>
+          <span className="flex-1">{tr("teacher.profile_screen.nastroyki")}</span>
           <ChevronRight className="size-4 text-blk-muted" />
         </button>
         <Link
@@ -146,7 +147,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
           className="flex items-center gap-3 px-4 py-3.5 text-sm"
         >
           <Monitor className="size-4 text-blk-accent" />
-          <span className="flex-1">Открыть полную версию</span>
+          <span className="flex-1">{tr("teacher.profile_screen.otkryt_polnuyu_versiyu")}</span>
           <ExternalLink className="size-4 text-blk-muted" />
         </Link>
       </div>
@@ -163,7 +164,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
         disabled={signingOut}
         className="flex items-center justify-between rounded-2xl bg-blk-card px-4 py-3.5 text-sm text-[#ff8fae] disabled:opacity-80"
       >
-        Выйти
+        {tr("common.maintenance_screen.vyyti")}
         <LogOut className="size-4" />
       </button>
     </div>

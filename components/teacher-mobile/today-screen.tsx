@@ -29,6 +29,8 @@ import type { TodayLesson } from "@/components/teacher/data";
 import { BlinkEntry } from "@/components/blink/blink-entry";
 import { plural } from "./format";
 import type { TeacherDay } from "./use-teacher-day";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 export function TodayScreen({
   now,
@@ -68,7 +70,7 @@ export function TodayScreen({
       />
 
       <BlinkEntry
-        hint="Пары, пропуски, проверка, успеваемость"
+        hint={tr("teacher.today_screen.pary_propuski_proverka_uspevaemost")}
         preload={preloadBlink}
       />
 
@@ -81,10 +83,10 @@ export function TodayScreen({
           <ClipboardCheck className="size-5 shrink-0 text-amber-300" />
           <span className="min-w-0 flex-1 text-sm">
             <span className="font-semibold text-amber-200">
-              {toReview} {plural(toReview, "работа", "работы", "работ")}
+              {toReview} {plural(toReview, tr("teacher.today_screen.rabota"), tr("teacher.today_screen.raboty"), tr("teacher.today_screen.rabot"))}
             </span>{" "}
             <span className="text-[#c9c9cf]">
-              {plural(toReview, "ждёт", "ждут", "ждут")} проверки
+              {plural(toReview, tr("teacher.today_screen.zhdet"), tr("teacher.today_screen.zhdut"), tr("teacher.today_screen.zhdut"))}{" "}{tr("teacher.today_screen.proverki")}
             </span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-blk-muted" />
@@ -104,8 +106,8 @@ export function TodayScreen({
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">
               {past.marked
-                ? `${past.absent} ${plural(past.absent, "студент отсутствовал", "студента отсутствовали", "студентов отсутствовали")} на прошлой паре`
-                : "Прошлая пара не отмечена"}
+                ? tr("teacher.today_screen.na_proshloy_pare", { absent: past.absent, plural: plural(past.absent, tr("teacher.today_screen.student_otsutstvoval"), tr("teacher.today_screen.studenta_otsutstvovali"), tr("teacher.today_screen.studentov_otsutstvovali")) })
+                : tr("teacher.today_screen.proshlaya_para_ne_otmechena")}
             </span>
             <span className="block truncate text-sm text-blk-muted">
               {past.lesson.subject} · {past.lesson.group} ·{" "}
@@ -123,8 +125,8 @@ export function TodayScreen({
         <h2 className="flex items-center gap-2 px-1 text-sm font-medium text-blk-muted">
           <CalendarClock className="size-4 text-blk-accent" />
           {!planDay || planDay.isToday
-            ? "Пары сегодня"
-            : `Пары · ${planDay.label}`}
+            ? tr("teacher.today_screen.pary_segodnya")
+            : tr("teacher.today_screen.pary", { label: planDay.label })}
           <span className="ml-auto tabular-nums">
             {planDay?.lessons.length ?? 0}
           </span>
@@ -159,7 +161,7 @@ export function TodayScreen({
                       {l.subject}
                     </div>
                     <div className="truncate text-sm text-blk-muted">
-                      {l.group} · {l.type} · {formatRoom(l.room)}
+                      {l.group} · {valueLabel(l.type)} · {formatRoom(l.room)}
                     </div>
                   </div>
                   {status === "done" ? (
@@ -175,7 +177,7 @@ export function TodayScreen({
           })}
           {!planDay && (
             <li className="rounded-2xl bg-blk-card px-4 py-8 text-center text-sm text-blk-muted">
-              В расписании нет ваших пар
+              {tr("teacher.current_lesson.v_raspisanii_net_vashih_par")}
             </li>
           )}
         </ol>
@@ -184,7 +186,7 @@ export function TodayScreen({
           onClick={onSchedule}
           className="mt-1 flex w-full items-center justify-center gap-1 py-1.5 text-sm text-blk-accent"
         >
-          Вся неделя
+          {tr("teacher.today_screen.vsya_nedelya")}
           <ArrowRight className="size-3.5" />
         </button>
       </section>
@@ -216,7 +218,7 @@ function NextLessonCard({
         <div className="h-44 animate-pulse rounded-2xl bg-[#17171b]" />
       ) : !next ? (
         <p className="relative flex items-center gap-2 text-sm text-blk-muted">
-          <Moon className="size-4 text-blk-accent" />В расписании нет ваших пар
+          <Moon className="size-4 text-blk-accent" />{tr("teacher.current_lesson.v_raspisanii_net_vashih_par")}
         </p>
       ) : (
         <LessonBody
@@ -269,12 +271,12 @@ function LessonBody({
             <span className="size-1.5 animate-pulse rounded-full bg-blk-accent" />
           )}
           {next.live
-            ? "Идёт сейчас"
+            ? tr("common.blink_screen.idet_seychas")
             : isToday
-              ? "Следующая пара"
-              : `Следующая · ${nextDayLabel(next)}`}
+              ? tr("teacher.current_lesson.sleduyuschaya_para_2")
+              : tr("teacher.today_screen.sleduyuschaya", { nextDayLabel: nextDayLabel(next) })}
         </span>
-        <span className="text-sm text-blk-muted">{lesson.type}</span>
+        <span className="text-sm text-blk-muted">{valueLabel(lesson.type)}</span>
       </div>
       <h2 className="mt-3 text-[22px] leading-tight font-semibold">
         {lesson.subject}
@@ -287,7 +289,7 @@ function LessonBody({
         <div className="rounded-2xl bg-[#0f0f12]/70 px-3.5 py-3">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <MapPin className="size-3.5" />
-            Кабинет
+            {tr("common.blink_screen.kabinet")}
           </div>
           <div className="mt-0.5 truncate text-2xl font-semibold">
             {lesson.room}
@@ -296,7 +298,7 @@ function LessonBody({
         <div className="rounded-2xl bg-[#0f0f12]/70 px-3.5 py-3">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <Clock className="size-3.5" />
-            {lesson.slot + 1} пара
+            {tr("teacher.today_screen.para", { value: lesson.slot + 1 })}
           </div>
           <div className="mt-0.5 text-2xl font-semibold tabular-nums">
             {slot.start}
@@ -311,8 +313,8 @@ function LessonBody({
         {next.live && nowMin !== null ? (
           <>
             <div className="flex justify-between text-sm text-blk-muted">
-              <span>Прошло {formatDuration(nowMin - start)}</span>
-              <span>До конца {formatDuration(end - nowMin)}</span>
+              <span>{tr("teacher.current_lesson.proshlo", { formatDuration: formatDuration(nowMin - start) })}</span>
+              <span>{tr("teacher.current_lesson.do_konca", { formatDuration: formatDuration(end - nowMin) })}</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
               <div
@@ -323,7 +325,7 @@ function LessonBody({
           </>
         ) : isToday && nowMin !== null ? (
           <p className="text-sm text-blk-muted">
-            Начало через{" "}
+            {tr("teacher.current_lesson.nachalo_cherez")}{" "}
             <span className="font-semibold text-blk-text">
               {formatDuration(start - nowMin)}
             </span>
@@ -331,7 +333,7 @@ function LessonBody({
         ) : (
           <p className="flex items-center gap-2 text-sm text-blk-muted">
             <Moon className="size-4 text-blk-accent" />
-            {todayCount > 0 ? "Пары на сегодня завершены" : "Сегодня пар нет"}
+            {valueLabel(todayCount > 0 ? tr("teacher.today_screen.pary_na_segodnya_zaversheny") : tr("teacher.current_lesson.segodnya_par_net"))}
           </p>
         )}
       </div>
@@ -343,7 +345,7 @@ function LessonBody({
           className="flex h-12 items-center justify-center gap-2 rounded-xl border border-blk-border bg-[#17171b] text-sm font-medium active:scale-[0.98]"
         >
           <NotebookPen className="size-4" />
-          Журнал
+          {tr("teacher.today_screen.zhurnal")}
         </button>
         <button
           type="button"
@@ -355,7 +357,7 @@ function LessonBody({
           }`}
         >
           <QrCode className="size-4" />
-          QR-отметка
+          {tr("teacher.today_screen.qr_otmetka")}
         </button>
       </div>
     </div>

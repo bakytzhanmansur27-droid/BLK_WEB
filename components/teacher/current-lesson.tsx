@@ -20,18 +20,20 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** «1 ч 20 мин» */
 export function formatDuration(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m} мин`;
-  return m === 0 ? `${h} ч` : `${h} ч ${m} мин`;
+  if (h === 0) return tr("teacher.current_lesson.min", { m });
+  return m === 0 ? tr("teacher.current_lesson.ch", { h }) : tr("teacher.current_lesson.ch_min", { h, m });
 }
 
 /** День ближайшей пары не сегодня: «завтра», «пятница». */
 export function nextDayLabel(next: NextLesson<TodayLesson>) {
-  if (next.daysAhead === 1) return "завтра";
+  if (next.daysAhead === 1) return tr("teacher.data.zavtra");
   return DAYS[next.lesson.day].full.toLowerCase();
 }
 
@@ -54,7 +56,7 @@ export function CurrentLesson({
     return (
       <section className="flex h-full flex-col justify-center rounded-2xl border border-blk-border bg-blk-card p-6">
         <div className="flex items-center gap-2 text-sm text-blk-muted">
-          <Moon className="size-4 text-blk-accent" />В расписании нет ваших пар
+          <Moon className="size-4 text-blk-accent" />{tr("teacher.current_lesson.v_raspisanii_net_vashih_par")}
         </div>
       </section>
     );
@@ -74,7 +76,7 @@ export function CurrentLesson({
   const qrState =
     isToday && nowMin !== null ? qrWindow(lesson.slot, nowMin) : null;
   const qrHint = !isToday
-    ? "Отметка по QR — в день пары"
+    ? tr("teacher.current_lesson.otmetka_po_qr_v_den")
     : qrState && qrState !== "open"
       ? QR_OPEN_ERRORS[qrState]
       : null;
@@ -108,10 +110,10 @@ export function CurrentLesson({
               </span>
             )}
             {dayOver
-              ? `Следующая пара · ${nextDayLabel(next)}`
+              ? tr("teacher.current_lesson.sleduyuschaya_para", { nextDayLabel: nextDayLabel(next) })
               : isLive
-                ? "Идёт сейчас"
-                : "Следующая пара"}
+                ? tr("common.blink_screen.idet_seychas")
+                : tr("teacher.current_lesson.sleduyuschaya_para_2")}
           </span>
 
           <h2 className="mt-4 text-[26px] leading-tight font-semibold tracking-tight">
@@ -120,11 +122,11 @@ export function CurrentLesson({
           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#c9c9cf]">
             <span className="flex items-center gap-1.5">
               <Clock className="size-4 text-blk-accent" />
-              {lesson.slot + 1} пара · {slot.start}–{slot.end}
+              {tr("teacher.current_lesson.para", { value: lesson.slot + 1, start: slot.start, end: slot.end })}
             </span>
             <span className="flex items-center gap-1.5">
               <Users className="size-4 text-blk-accent" />
-              {lesson.group} · {lesson.type}
+              {lesson.group} · {valueLabel(lesson.type)}
             </span>
           </div>
         </div>
@@ -132,7 +134,7 @@ export function CurrentLesson({
         <div className="rounded-2xl border border-blk-border bg-[#0f0f12]/70 px-5 py-3 text-center">
           <div className="flex items-center justify-center gap-1 text-xs text-blk-muted">
             <MapPin className="size-3.5" />
-            Аудитория
+            {tr("common.value.19p6wt1")}
           </div>
           <div className="mt-0.5 text-4xl font-semibold tracking-tight">
             {lesson.room}
@@ -145,8 +147,8 @@ export function CurrentLesson({
           {isLive && nowMin !== null ? (
             <>
               <div className="flex justify-between text-xs text-blk-muted">
-                <span>Прошло {formatDuration(nowMin - start)}</span>
-                <span>До конца {formatDuration(end - nowMin)}</span>
+                <span>{tr("teacher.current_lesson.proshlo", { formatDuration: formatDuration(nowMin - start) })}</span>
+                <span>{tr("teacher.current_lesson.do_konca", { formatDuration: formatDuration(end - nowMin) })}</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
                 <div
@@ -159,13 +161,13 @@ export function CurrentLesson({
             <p className="flex items-center gap-2 text-sm text-blk-muted">
               <Moon className="size-4 text-blk-accent" />
               {todayCount > 0
-                ? `Пары на сегодня завершены · ${todayCount}/${todayCount}`
-                : "Сегодня пар нет"}
+                ? tr("teacher.current_lesson.pary_na_segodnya_zaversheny", { todayCount })
+                : tr("teacher.current_lesson.segodnya_par_net")}
             </p>
           ) : (
             nowMin !== null && (
               <p className="text-sm text-blk-muted">
-                Начало через{" "}
+                {tr("teacher.current_lesson.nachalo_cherez")}{" "}
                 <span className="font-medium text-blk-text">
                   {formatDuration(start - nowMin)}
                 </span>
@@ -180,7 +182,7 @@ export function CurrentLesson({
             className={secondaryButtonClass}
           >
             <ClipboardCheck className="size-4" />
-            Открыть журнал
+            {tr("teacher.current_lesson.otkryt_zhurnal")}
           </button>
           <button
             type="button"
@@ -190,7 +192,7 @@ export function CurrentLesson({
             className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             <QrCode className="size-4" />
-            Отметить посещаемость
+            {tr("teacher.current_lesson.otmetit_poseschaemost")}
           </button>
         </div>
       </div>

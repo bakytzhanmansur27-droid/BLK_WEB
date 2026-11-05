@@ -1,5 +1,5 @@
 import { institution, longBreakAfterIndex } from "./institution";
-import { tr, lazyList, intlLocale } from "@/lib/i18n";
+import { tr, lazyList, intlLocale, pluralForm } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 export const DAYS = lazyList(() => ([
@@ -162,11 +162,12 @@ export function formatRoom(room: string) {
 
 /** «1 пара», «2 пары», «5 пар». */
 export function pairsLabel(n: number) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return tr("errors.calendar.para", { n });
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return tr("errors.calendar.pary", { n });
-  return tr("errors.calendar.par", { n });
+  return pluralForm(
+    n,
+    tr("errors.calendar.para", { n }),
+    tr("errors.calendar.pary", { n }),
+    tr("errors.calendar.par", { n }),
+  );
 }
 
 /** Часовой пояс вуза: им форматируем время (как триггеры БД) — сервер и браузер совпадают. */

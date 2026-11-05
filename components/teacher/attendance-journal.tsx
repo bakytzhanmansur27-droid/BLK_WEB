@@ -20,6 +20,8 @@ import {
   isPresentStatus,
   slots,
 } from "@/lib/data";
+import { tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 export function AttendanceJournal({
   day,
@@ -40,7 +42,7 @@ export function AttendanceJournal({
   if (!j) {
     return (
       <section className="rounded-2xl border border-blk-border bg-blk-card px-6 py-12 text-center text-sm text-blk-muted">
-        В расписании нет ваших пар — журнал пуст
+        {tr("teacher.journal_screen.v_raspisanii_net_vashih_par")}
       </section>
     );
   }
@@ -59,12 +61,12 @@ export function AttendanceJournal({
         <div className="flex items-center gap-3">
           <NotebookPen className="size-5 text-blk-accent" />
           <h2 className="text-lg font-medium">
-            {j.day.isToday ? "Журнал за сегодня" : `Журнал · ${j.day.label}`}
+            {j.day.isToday ? tr("teacher.attendance_journal.zhurnal_za_segodnya") : tr("teacher.attendance_journal.zhurnal", { label: j.day.label })}
           </h2>
         </div>
         <div
           role="tablist"
-          aria-label="Пара"
+          aria-label={tr("teacher.journal_screen.para")}
           className="flex flex-wrap gap-1.5"
         >
           {lessons.map((l) => {
@@ -82,7 +84,7 @@ export function AttendanceJournal({
                     : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
                 }`}
               >
-                {l.slot + 1} пара · {l.group}
+                {tr("teacher.journal_screen.para_2", { value: l.slot + 1, group: l.group })}
                 {j.hasRecords(l.id) && (
                   <Check className="size-3 text-emerald-300" />
                 )}
@@ -95,10 +97,10 @@ export function AttendanceJournal({
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-4 text-sm">
         <div className="text-[#c9c9cf]">
           <span className="text-blk-muted">
-            {lesson.type} · {slots()[lesson.slot].start}–
+            {valueLabel(lesson.type)} · {slots()[lesson.slot].start}–
             {slots()[lesson.slot].end} ·{" "}
           </span>
-          Присутствуют{" "}
+          {tr("teacher.journal_screen.prisutstvuyut")}{" "}
           <span className="font-medium text-blk-text tabular-nums">
             {j.presentCount}/{students.length}
           </span>
@@ -110,7 +112,7 @@ export function AttendanceJournal({
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-blk-accent transition-colors hover:bg-blk-accent/10"
           >
             <CheckCheck className="size-4" />
-            Отметить всех присутствующими
+            {tr("teacher.attendance_journal.otmetit_vseh_prisutstvuyuschimi")}
           </button>
           {qrLabel && <span className="text-xs text-blk-muted">{qrLabel}</span>}
           <button
@@ -121,7 +123,7 @@ export function AttendanceJournal({
             className="flex items-center gap-1.5 rounded-lg bg-blk-accent px-3 py-1.5 text-xs font-medium text-[#1a1014] shadow-[0_6px_18px_-8px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition-colors hover:bg-(--blk-accent-hover) disabled:cursor-not-allowed disabled:opacity-50"
           >
             <QrCode className="size-4" />
-            Отметить посещаемость
+            {tr("teacher.current_lesson.otmetit_poseschaemost")}
           </button>
         </div>
       </div>
@@ -143,7 +145,7 @@ export function AttendanceJournal({
                 {s.name}
                 {qrScanned(byStudent.get(s.id)) && (
                   <span
-                    title={`Отметка по QR в ${formatClock(byStudent.get(s.id)!.markedAt)}`}
+                    title={tr("teacher.attendance_journal.otmetka_po_qr_v", { formatClock: formatClock(byStudent.get(s.id)!.markedAt) })}
                     className="flex items-center gap-0.5 text-[11px] font-normal text-blk-muted tabular-nums"
                   >
                     <QrCode className="size-3" />
@@ -154,7 +156,7 @@ export function AttendanceJournal({
 
               <div
                 role="radiogroup"
-                aria-label={`Посещаемость: ${s.name}`}
+                aria-label={tr("teacher.journal_screen.poseschaemost", { name: s.name })}
                 className="flex flex-wrap rounded-lg border border-blk-border bg-[#0f0f12] p-0.5"
               >
                 {ATTENDANCE_STATUSES.map((v) => (
@@ -178,7 +180,7 @@ export function AttendanceJournal({
 
               <input
                 inputMode="numeric"
-                aria-label={`Оценка: ${s.name}`}
+                aria-label={tr("teacher.attendance_journal.ocenka", { name: s.name })}
                 aria-invalid={gradeInvalid}
                 value={grade}
                 disabled={attendance !== null && !isPresentStatus(attendance)}
@@ -188,7 +190,7 @@ export function AttendanceJournal({
                   })
                 }
                 placeholder="—"
-                title={`Оценка 0–${JOURNAL_GRADE_MAX}`}
+                title={tr("teacher.attendance_journal.ocenka_0", { JOURNAL_GRADE_MAX })}
                 className={`w-16 rounded-lg border bg-[#17171b] px-2 py-1.5 text-center text-sm tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 disabled:cursor-not-allowed disabled:opacity-40 ${
                   gradeInvalid
                     ? "border-[#ff5c8a]/60 text-[#ff8fae]"
@@ -203,10 +205,10 @@ export function AttendanceJournal({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blk-border px-6 py-4">
         <span className="text-xs text-blk-muted">
           {j.isDirty
-            ? `Есть несохраненные изменения · отмечено ${j.markedCount}/${students.length}`
+            ? tr("teacher.attendance_journal.est_nesohranennye_izmeneniya_otmecheno", { markedCount: j.markedCount, count: students.length })
             : j.savedAt
-              ? `Сохранено в ${new Date(j.savedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`
-              : `Оценки по шкале 0–${JOURNAL_GRADE_MAX}, у отсутствующих не ставятся`}
+              ? tr("teacher.attendance_journal.sohraneno_v", { toLocaleTimeString: new Date(j.savedAt).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) })
+              : tr("teacher.attendance_journal.ocenki_po_shkale_0_u", { JOURNAL_GRADE_MAX })}
         </span>
         <button
           type="button"
@@ -215,7 +217,7 @@ export function AttendanceJournal({
           className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`}
         >
           <Save className="size-4" />
-          Сохранить журнал
+          {tr("teacher.attendance_journal.sohranit_zhurnal")}
         </button>
       </div>
 

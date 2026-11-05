@@ -42,15 +42,17 @@ import {
   type TestStatus,
   type TestSummary,
 } from "./tests-data";
+import { tr, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Filter = "all" | TestStatus;
 
-const filters: { id: Filter; label: string }[] = [
-  { id: "all", label: "Все" },
-  { id: "Активен", label: "Активные" },
-  { id: "Завершен", label: "Завершенные" },
-  { id: "Черновик", label: "Черновики" },
-];
+const filters: { id: Filter; label: string }[] = lazyList(() => ([
+  { id: "all", label: tr("teacher.tests_section.vse") },
+  { id: "Активен", label: tr("teacher.tests_section.aktivnye") },
+  { id: "Завершен", label: tr("teacher.tests_section.zavershennye") },
+  { id: "Черновик", label: tr("teacher.tests_section.chernoviki") },
+]));
 
 function scoreColor(score: number) {
   if (score >= 80) return { text: "text-emerald-300", bar: "bg-emerald-300" };
@@ -75,7 +77,7 @@ function DraftCard({
       <div className="flex items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-blk-border bg-[#1f1f24] px-2 py-0.5 text-[11px] font-medium text-[#c9c9cf]">
           <FilePen className="size-3" />
-          Черновик
+          {tr("common.value.1v4hc4s")}
         </span>
         <TestKindBadge kind={test.kind} />
         <span className="ml-auto text-[11px] text-blk-muted">{test.date}</span>
@@ -95,17 +97,17 @@ function DraftCard({
         </span>
         <span className="flex items-center gap-1">
           <FileQuestionMark className="size-3.5 text-blk-accent" />
-          {test.questions} вопр.
+          {tr("teacher.tests_section.vopr", { questions: test.questions })}
         </span>
         <span className="flex items-center gap-1">
           <Timer className="size-3.5 text-blk-accent" />
-          {test.timeLimit} мин
+          {tr("teacher.tests_section.min", { timeLimit: test.timeLimit })}
         </span>
       </div>
 
       <div className="mt-auto pt-4">
         <p className="text-xs text-blk-muted">
-          Студенты не видят тест, пока он не опубликован
+          {tr("teacher.tests_section.studenty_ne_vidyat_test_poka")}
         </p>
         <button
           type="button"
@@ -113,7 +115,7 @@ function DraftCard({
           className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-accent/40 bg-blk-accent/10 py-2 text-xs font-medium text-blk-accent transition-colors hover:bg-blk-accent/20"
         >
           <Rocket className="size-3.5" />
-          Опубликовать
+          {tr("teacher.tests_section.opublikovat")}
         </button>
         <div className="mt-2 flex gap-2">
           <button
@@ -122,13 +124,13 @@ function DraftCard({
             className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent"
           >
             <FilePen className="size-3.5" />
-            Открыть
+            {tr("teacher.tests_section.otkryt")}
           </button>
           <button
             type="button"
             onClick={onDelete}
-            aria-label={`Удалить черновик «${test.title}»`}
-            title="Удалить черновик"
+            aria-label={tr("teacher.tests_section.udalit_chernovik", { title: test.title })}
+            title={tr("teacher.tests_section.udalit_chernovik_2")}
             className="flex items-center justify-center rounded-lg border border-blk-border px-3 text-[#c9c9cf] transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae]"
           >
             <Trash2 className="size-3.5" />
@@ -173,7 +175,7 @@ function TestCard({
           ) : (
             <CheckCheck className="size-3" />
           )}
-          {test.status}
+          {valueLabel(test.status)}
         </span>
         <TestKindBadge kind={test.kind} />
         <span className="ml-auto text-[11px] text-blk-muted">{test.date}</span>
@@ -193,11 +195,11 @@ function TestCard({
         </span>
         <span className="flex items-center gap-1">
           <FileQuestionMark className="size-3.5 text-blk-accent" />
-          {test.questions} вопр.
+          {tr("teacher.tests_section.vopr", { questions: test.questions })}
         </span>
         <span className="flex items-center gap-1">
           <Timer className="size-3.5 text-blk-accent" />
-          {test.timeLimit} мин
+          {tr("teacher.tests_section.min", { timeLimit: test.timeLimit })}
         </span>
       </div>
 
@@ -205,15 +207,15 @@ function TestCard({
         className="mt-3 flex items-center gap-2 text-xs text-blk-muted"
         title={TEST_KIND_HINT()}
       >
-        Тип
+        {tr("common.announcement_modal.tip")}
         <select
-          aria-label={`Тип теста «${test.title}»`}
+          aria-label={tr("teacher.tests_section.tip_testa", { title: test.title })}
           value={test.kind}
           onChange={(e) => onKind(e.target.value as TestKind)}
           className="rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs text-[#e4e4e9] outline-none focus:border-blk-accent/60"
         >
           {TEST_KINDS.map((k) => (
-            <option key={k}>{k}</option>
+            <option key={k}>{valueLabel(k)}</option>
           ))}
         </select>
       </label>
@@ -221,7 +223,7 @@ function TestCard({
       <div className="mt-auto pt-4">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-[11px] text-blk-muted">Средний балл</div>
+            <div className="text-[11px] text-blk-muted">{tr("teacher.reports_data.sredniy_ball")}</div>
             <div
               className={`text-2xl font-semibold tabular-nums ${color?.text ?? "text-blk-muted"}`}
             >
@@ -235,7 +237,7 @@ function TestCard({
             </div>
           </div>
           <div className="text-right text-[11px] text-blk-muted">
-            Сдали
+            {tr("teacher.reports_data.sdali")}
             <div className="text-sm font-medium text-blk-text tabular-nums">
               {test.submitted}/{test.total}
             </div>
@@ -254,7 +256,7 @@ function TestCard({
             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae]"
           >
             <CircleStop className="size-3.5" />
-            Завершить сессию
+            {tr("teacher.tests_section.zavershit_sessiyu")}
           </button>
         )}
         {test.submitted > 0 && (
@@ -264,7 +266,7 @@ function TestCard({
             className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent"
           >
             <FileSpreadsheet className="size-3.5" />
-            Скачать Excel
+            {tr("common.value.txtck0")}
           </button>
         )}
       </div>
@@ -297,8 +299,8 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
     timeLimit: number;
   }) {
     setFilter("all");
-    toast.success(`Тестовая сессия запущена для группы ${test.group}`, {
-      description: `«${test.title}» · ${test.questions} вопр. · ${test.timeLimit} мин`,
+    toast.success(tr("teacher.tests_section.testovaya_sessiya_zapuschena_dlya_gruppy", { group: test.group }), {
+      description: tr("teacher.tests_section.vopr_min", { title: test.title, questions: test.questions, timeLimit: test.timeLimit }),
     });
   }
 
@@ -312,7 +314,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
         await api.publishTestDraft(testId);
       } else await api.publishTest(input);
     } catch (e) {
-      toastDataError(e, "Тест не опубликован");
+      toastDataError(e, tr("teacher.test_builder_modal.test_ne_opublikovan"));
       return;
     }
     setBuilder(null);
@@ -323,23 +325,23 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
     try {
       await api.saveTestDraft(builder?.testId ?? null, testInputOf(db, draft));
     } catch (e) {
-      toastDataError(e, "Черновик не сохранён");
+      toastDataError(e, tr("teacher.ai_test_wizard.chernovik_ne_sohranen"));
       return;
     }
     setBuilder(null);
     setFilter("Черновик");
-    toast.success("Черновик сохранён", {
-      description: "Студенты увидят тест после публикации",
+    toast.success(tr("teacher.tests_section.chernovik_sohranen"), {
+      description: tr("teacher.tests_section.studenty_uvidyat_test_posle_publikacii"),
     });
   }
 
   function handleAiSaved(test: Test) {
     setAiOpen(false);
     setFilter("Черновик");
-    toast.success("Черновик теста сохранён", {
-      description: `«${test.title}» — проверьте и опубликуйте`,
+    toast.success(tr("teacher.tests_section.chernovik_testa_sohranen"), {
+      description: tr("teacher.tests_section.proverte_i_opublikuyte", { title: test.title }),
       action: {
-        label: "Открыть",
+        label: tr("teacher.tests_section.otkryt"),
         onClick: () => setBuilder({ testId: test.id }),
       },
     });
@@ -348,39 +350,39 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
   async function publishDraft(test: TestSummary) {
     if (
       !window.confirm(
-        `Опубликовать «${test.title}» и запустить сессию для группы ${test.group}?`,
+        tr("teacher.tests_section.opublikovat_i_zapustit_sessiyu_dlya", { title: test.title, group: test.group }),
       )
     )
       return;
     try {
       await api.publishTestDraft(test.id);
     } catch (e) {
-      toastDataError(e, "Тест не опубликован");
+      toastDataError(e, tr("teacher.test_builder_modal.test_ne_opublikovan"));
       return;
     }
     published(test);
   }
 
   async function deleteDraft(test: TestSummary) {
-    if (!window.confirm(`Удалить черновик «${test.title}»?`)) return;
+    if (!window.confirm(tr("teacher.tests_section.udalit_chernovik_3", { title: test.title }))) return;
     try {
       await api.deleteTestDraft(test.id);
     } catch (e) {
-      toastDataError(e, "Черновик не удалён");
+      toastDataError(e, tr("teacher.tests_section.chernovik_ne_udalen"));
       return;
     }
-    toast.success("Черновик удалён", { description: test.title });
+    toast.success(tr("teacher.tests_section.chernovik_udalen"), { description: test.title });
   }
 
   async function finishTest(test: TestSummary) {
     try {
       await api.finishTest(test.id);
     } catch (e) {
-      toastDataError(e, "Сессия не завершена");
+      toastDataError(e, tr("teacher.tests_section.sessiya_ne_zavershena"));
       return;
     }
-    toast.success("Сессия завершена", {
-      description: `${test.title} · сдали ${test.submitted} из ${test.total}`,
+    toast.success(tr("teacher.tests_section.sessiya_zavershena"), {
+      description: tr("teacher.tests_section.sdali_iz", { title: test.title, submitted: test.submitted, total: test.total }),
     });
   }
 
@@ -388,22 +390,22 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
     try {
       await api.setTestKind(test.id, kind);
     } catch (e) {
-      toastDataError(e, "Тип теста не изменён");
+      toastDataError(e, tr("teacher.tests_section.tip_testa_ne_izmenen"));
       return;
     }
-    toast.success(`Тип теста: ${kind}`, {
+    toast.success(tr("teacher.tests_section.tip_testa_2", { kind: valueLabel(kind) }), {
       description:
         kind === "Обычный"
           ? test.title
-          : `${test.title} — результат появится в ведомости подсказкой`,
+          : tr("teacher.tests_section.rezultat_poyavitsya_v_vedomosti_podskazk", { title: test.title }),
     });
   }
 
   function exportResults(test: TestSummary) {
     const report = testReport(db, test.id);
     if (!report) return;
-    toast.success("Результаты теста выгружены", {
-      description: `Файл ${exportExcel(report)} сохранен`,
+    toast.success(tr("teacher.tests_section.rezultaty_testa_vygruzheny"), {
+      description: tr("teacher.tests_section.fayl_sohranen", { exportExcel: exportExcel(report) }),
     });
   }
 
@@ -412,7 +414,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
         <div className="flex items-center gap-3">
           <ClipboardList className="size-5 text-blk-accent" />
-          <h2 className="text-lg font-medium">Тесты и рубежный контроль</h2>
+          <h2 className="text-lg font-medium">{tr("teacher.tests_section.testy_i_rubezhnyy_kontrol")}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex gap-1.5">
@@ -441,7 +443,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
             className={secondaryButtonClass}
           >
             <Sparkles className="size-4 text-blk-accent" />
-            Создать с ИИ
+            {tr("teacher.tests_section.sozdat_s_ii")}
           </button>
           <button
             type="button"
@@ -449,7 +451,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Создать тест
+            {tr("teacher.tests_section.sozdat_test")}
           </button>
         </div>
       </div>
@@ -478,7 +480,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
         </ul>
       ) : (
         <p className="px-6 py-12 text-center text-sm text-blk-muted">
-          Тестов в этой категории пока нет
+          {tr("teacher.tests_section.testov_v_etoy_kategorii_poka")}
         </p>
       )}
 

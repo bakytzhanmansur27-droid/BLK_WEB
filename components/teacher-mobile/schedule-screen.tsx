@@ -2,6 +2,7 @@
 
 import { WeekScheduleDays } from "@/components/ui/week-schedule";
 import { useTeacherWeek } from "@/components/teacher/data";
+import { tr } from "@/lib/i18n";
 
 /** «Расписание» мобилки: свои пары на неделю по всем группам («Вся неделя» на «Сегодня»). */
 export function ScheduleScreen({ now }: { now: Date | null }) {
@@ -12,7 +13,7 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
       <WeekScheduleDays
         lessons={lessons}
         now={now}
-        secondary={(l) => `Группа ${l.group}`}
+        secondary={(l) => tr("teacher.schedule_screen.gruppa", { group: l.group })}
       />
     </div>
   );

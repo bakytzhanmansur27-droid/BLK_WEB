@@ -38,7 +38,7 @@ import type {
 import { assignIds } from "./codes";
 import { compareGroupCodes } from "./groups";
 import { studentVisibleModules } from "./modules";
-import { tr, lazyMap } from "@/lib/i18n";
+import { tr, lazyMap, pluralForm } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 // ─── Справочники ───────────────────────────────────────────────────────────
@@ -789,20 +789,12 @@ export function peopleLabel(
   list: "students" | "teachers" | "groups",
   n: number,
 ) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  const form =
-    m10 === 1 && m100 !== 11
-      ? 0
-      : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)
-        ? 1
-        : 2;
   const words = {
     students: [tr("errors.selectors.student"), tr("errors.selectors.studenta"), tr("errors.selectors.studentov")],
     teachers: [tr("errors.selectors.prepodavatel"), tr("errors.selectors.prepodavatelya"), tr("errors.selectors.prepodavateley")],
     groups: [tr("errors.selectors.gruppa"), tr("errors.selectors.gruppy"), tr("errors.selectors.grupp")],
   }[list];
-  return `${n} ${words[form]}`;
+  return `${n} ${pluralForm(n, words[0], words[1], words[2])}`;
 }
 
 /** Импорт, копирование и очистка расписания — в ленте «Последние действия». */

@@ -49,6 +49,8 @@ import { TeacherHeader } from "./teacher-header";
 import { useNow } from "@/components/ui/use-now";
 import { MobileVersionBanner } from "@/components/ui/mobile-banner";
 import { TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
+import { tr, lazyMap, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Tab =
   | "overview"
@@ -59,15 +61,15 @@ type Tab =
   | "assignments"
   | "reports";
 
-const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: "overview", label: "Обзор", icon: LayoutDashboard },
-  { id: "schedule", label: "Расписание", icon: CalendarDays },
-  { id: "journal", label: "Журнал", icon: NotebookPen },
-  { id: "gradebook", label: "Ведомость", icon: BookCheck },
-  { id: "tests", label: "Тесты", icon: ClipboardList },
-  { id: "assignments", label: "Модули", icon: Layers },
-  { id: "reports", label: "Отчеты", icon: ChartColumn },
-];
+const tabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
+  { id: "overview", label: tr("teacher.teacher_dashboard.obzor"), icon: LayoutDashboard },
+  { id: "schedule", label: tr("teacher.teacher_mobile_app.raspisanie"), icon: CalendarDays },
+  { id: "journal", label: tr("teacher.today_screen.zhurnal"), icon: NotebookPen },
+  { id: "gradebook", label: tr("teacher.reports_data.vedomost"), icon: BookCheck },
+  { id: "tests", label: tr("teacher.profile_screen.testy"), icon: ClipboardList },
+  { id: "assignments", label: tr("teacher.modules_section.moduli"), icon: Layers },
+  { id: "reports", label: tr("teacher.teacher_dashboard.otchety"), icon: ChartColumn },
+]));
 
 const TAB_IDS = tabs.map((t) => t.id);
 
@@ -107,12 +109,11 @@ const ReportsSection = dynamic(
   { loading },
 );
 
-const statusBadge: Record<LessonStatus, { label: string; className: string }> =
-  {
-    done: { label: "Завершена", className: "text-blk-muted" },
-    live: { label: "Идёт", className: "text-blk-accent" },
-    upcoming: { label: "Предстоит", className: "text-[#c9c9cf]" },
-  };
+const statusBadge: Record<LessonStatus, { label: string; className: string }> = lazyMap(() => ({
+    done: { label: tr("teacher.teacher_dashboard.zavershena"), className: "text-blk-muted" },
+    live: { label: tr("teacher.teacher_dashboard.idet"), className: "text-blk-accent" },
+    upcoming: { label: tr("teacher.teacher_dashboard.predstoit"), className: "text-[#c9c9cf]" },
+  }));
 
 function TodaySchedule({
   day,
@@ -129,7 +130,7 @@ function TodaySchedule({
       <div className="flex items-center gap-3 border-b border-blk-border px-5 py-4">
         <CalendarClock className="size-5 text-blk-accent" />
         <h2 className="text-lg font-medium">
-          {!day || day.isToday ? "Пары сегодня" : `Пары · ${day.label}`}
+          {!day || day.isToday ? tr("teacher.today_screen.pary_segodnya") : tr("teacher.today_screen.pary", { label: day.label })}
         </h2>
         <span className="ml-auto rounded-full bg-[#1f1f24] px-2 py-0.5 text-xs text-blk-muted">
           {lessons.length}
@@ -164,7 +165,7 @@ function TodaySchedule({
                     {l.subject}
                   </div>
                   <div className="mt-0.5 truncate text-xs text-blk-muted">
-                    {l.type} · {l.group}
+                    {valueLabel(l.type)} · {l.group}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 text-xs text-blk-muted">
                     <MapPin className="size-3" />
@@ -207,7 +208,7 @@ function GroupsList({
     <section className="rounded-2xl border border-blk-border bg-blk-card">
       <div className="flex items-center gap-3 border-b border-blk-border px-5 py-4">
         <Users className="size-5 text-blk-accent" />
-        <h2 className="text-lg font-medium">Мои группы</h2>
+        <h2 className="text-lg font-medium">{tr("teacher.teacher_dashboard.moi_gruppy")}</h2>
       </div>
       <ul className="grid gap-3 p-4 md:grid-cols-2">
         {groups.map((g) => {
@@ -222,20 +223,20 @@ function GroupsList({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-semibold">{g.id}</span>
                 <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 text-[11px] font-medium text-blk-accent">
-                  {g.course} курс
+                  {tr("teacher.teacher_dashboard.kurs", { course: g.course })}
                 </span>
               </div>
               <div className="mt-1 text-xs text-blk-muted">{g.subject}</div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <div className="text-blk-muted">Студентов</div>
+                  <div className="text-blk-muted">{tr("teacher.reports_data.studentov")}</div>
                   <div className="mt-0.5 text-sm font-medium">
                     {g.students.length}
                   </div>
                 </div>
                 <div>
                   <div className="text-blk-muted">
-                    {!day || day.isToday ? "Пар сегодня" : `Пар · ${day.label}`}
+                    {!day || day.isToday ? tr("teacher.teacher_dashboard.par_segodnya") : tr("teacher.teacher_dashboard.par", { label: day.label })}
                   </div>
                   <div className="mt-0.5 text-sm font-medium">
                     {lessonsToday}
@@ -245,7 +246,7 @@ function GroupsList({
               <div className="mt-3">
                 <div className="flex justify-between text-xs">
                   <span className="text-blk-muted">
-                    Посещаемость на ваших парах
+                    {tr("teacher.teacher_dashboard.poseschaemost_na_vashih_parah")}
                   </span>
                   <span className="tabular-nums">{g.attendance}%</span>
                 </div>
@@ -262,7 +263,7 @@ function GroupsList({
                   onClick={() => onOpenJournal(g.id)}
                   className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent"
                 >
-                  Открыть журнал
+                  {tr("teacher.current_lesson.otkryt_zhurnal")}
                   <ChevronRight className="size-3.5" />
                 </button>
               )}
@@ -346,7 +347,7 @@ export function TeacherDashboard() {
       <div
         ref={tabsRef}
         role="tablist"
-        aria-label="Разделы кабинета"
+        aria-label={tr("teacher.teacher_dashboard.razdely_kabineta")}
         className="flex scroll-mt-4 gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
       >
         {tabs.map(({ id, label, icon: Icon }) => {

@@ -18,6 +18,7 @@ import {
   type Student,
 } from "@/lib/data";
 import { useDatabase, useSessionIds } from "@/lib/data/provider";
+import { tr, intlLocale, pluralForm } from "@/lib/i18n";
 
 /** Занятие в кабинете преподавателя — занятие из общего расписания с названиями. */
 export type TodayLesson = LessonView;
@@ -82,12 +83,12 @@ export function teacherWorkDay(
   if (!day) return null;
   const label =
     day.daysAhead === 0
-      ? "сегодня"
+      ? tr("common.week_schedule.segodnya_2")
       : day.daysAhead === 1
-        ? "завтра"
+        ? tr("teacher.data.zavtra")
         : day.daysAhead === -1
-          ? "вчера"
-          : day.date.toLocaleDateString("ru-RU", {
+          ? tr("teacher.data.vchera")
+          : day.date.toLocaleDateString(intlLocale(), {
               weekday: "long",
               day: "numeric",
               month: "long",
@@ -173,11 +174,12 @@ export function useCurrentTeacher() {
 }
 
 function groupsLabel(n: number) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return `${n} группа`;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} группы`;
-  return `${n} групп`;
+  return pluralForm(
+    n,
+    tr("teacher.data.gruppa", { n }),
+    tr("teacher.data.gruppy", { n }),
+    tr("teacher.data.grupp", { n }),
+  );
 }
 
 /**
@@ -189,7 +191,7 @@ export function useTeacherWeek() {
   const groups = new Set(lessons.map((l) => l.group)).size;
   return {
     lessons,
-    summary: `${pairsLabel(lessons.length)} в неделю · ${groupsLabel(groups)}`,
+    summary: tr("teacher.data.v_nedelyu", { pairsLabel: pairsLabel(lessons.length), groupsLabel: groupsLabel(groups) }),
   };
 }
 

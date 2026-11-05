@@ -51,6 +51,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { useNow } from "@/components/ui/use-now";
 import { analyticsWorkbook, riskReason } from "./analytics-export";
 import { BarList, ChartEmpty, ColumnChart, WeeklyLineChart } from "./charts";
+import { pluralForm } from "@/lib/i18n";
 
 const PAGE_SIZE = 10;
 
@@ -65,15 +66,7 @@ const shortDate = (iso: string) =>
 
 /** «12 оценок», «1 студент» */
 function plural(n: number, forms: [string, string, string]) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  const i =
-    m10 === 1 && m100 !== 11
-      ? 0
-      : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)
-        ? 1
-        : 2;
-  return `${n} ${forms[i]}`;
+  return `${n} ${pluralForm(n, ...forms)}`;
 }
 
 function Section({

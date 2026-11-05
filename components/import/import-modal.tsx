@@ -35,16 +35,13 @@ import {
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { downloadErrors } from "./templates";
+import { pluralForm } from "@/lib/i18n";
 
 type Filter = "all" | "errors";
 
 /** «1 строку», «3 строки», «25 строк». */
 export function rowsLabel(n: number) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return `${n} строку`;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} строки`;
-  return `${n} строк`;
+  return `${n} ${pluralForm(n, "строку", "строки", "строк")}`;
 }
 
 /**

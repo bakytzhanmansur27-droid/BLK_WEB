@@ -66,6 +66,8 @@ import {
 import { ReviewModal, type ReviewResult } from "./review-modal";
 import { ReviewQueue } from "./review-queue";
 import { useReviewSubmission } from "./use-review";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Куда загружается файл: модуль или «Общее» дисциплины. */
 type UploadTarget = { moduleId: string } | { common: true };
@@ -150,9 +152,9 @@ export function ModulesSection() {
             prev.map((u) => (u.id === id ? { ...u, progress } : u)),
           ),
       );
-      toast.success("Файл загружен", { description: file.name });
+      toast.success(tr("teacher.modules_section.fayl_zagruzhen"), { description: file.name });
     } catch (e) {
-      toastDataError(e, `Файл «${file.name}» не загружен`);
+      toastDataError(e, tr("teacher.modules_section.fayl_ne_zagruzhen", { name: file.name }));
     } finally {
       setUploads((prev) => prev.filter((u) => u.id !== id));
     }
@@ -165,14 +167,14 @@ export function ModulesSection() {
     if (!target) return;
     for (const file of files) {
       if (!ACCEPTED_MATERIALS.includes(fileExtension(file.name))) {
-        toast.error("Неподдерживаемый формат", {
-          description: `«${file.name}»: допустимы PDF, Word, PowerPoint, Excel, ZIP, TXT`,
+        toast.error(tr("teacher.assignment_modal.nepodderzhivaemyy_format"), {
+          description: tr("teacher.assignment_modal.dopustimy_pdf_word_powerpoint_excel", { name: file.name }),
         });
         continue;
       }
       if (file.size > MAX_MATERIAL_MB * 1024 * 1024) {
-        toast.error("Файл слишком большой", {
-          description: `«${file.name}» больше ${MAX_MATERIAL_MB} МБ`,
+        toast.error(tr("teacher.assignment_modal.fayl_slishkom_bolshoy"), {
+          description: tr("teacher.assignment_modal.bolshe_mb", { name: file.name, MAX_MATERIAL_MB }),
         });
         continue;
       }
@@ -185,17 +187,17 @@ export function ModulesSection() {
     try {
       removed = await api.deleteMaterial(m.id);
     } catch (e) {
-      toastDataError(e, "Файл не удалён");
+      toastDataError(e, tr("teacher.modules_section.fayl_ne_udalen"));
       return;
     }
-    toast.success("Файл удалён", {
+    toast.success(tr("teacher.modules_section.fayl_udalen"), {
       description: m.name,
       action: {
-        label: "Отменить",
+        label: tr("teacher.modules_section.otmenit"),
         onClick: () =>
           api
             .restoreMaterial(removed)
-            .catch((e) => toastDataError(e, "Не удалось восстановить")),
+            .catch((e) => toastDataError(e, tr("teacher.modules_section.ne_udalos_vosstanovit"))),
       },
     });
   }
@@ -203,9 +205,9 @@ export function ModulesSection() {
   async function removeVideo(id: string, title: string) {
     try {
       await api.deleteModuleVideo(id);
-      toast.success("Видео удалено", { description: title });
+      toast.success(tr("teacher.modules_section.video_udaleno"), { description: title });
     } catch (e) {
-      toastDataError(e, "Видео не удалено");
+      toastDataError(e, tr("teacher.modules_section.video_ne_udaleno"));
     }
   }
 
@@ -213,20 +215,20 @@ export function ModulesSection() {
     try {
       await api.moveModule(m.id, delta);
     } catch (e) {
-      toastDataError(e, "Порядок не изменён");
+      toastDataError(e, tr("teacher.modules_section.poryadok_ne_izmenen"));
     }
   }
 
   async function toggleHidden(m: Module) {
     try {
       await api.setModuleHidden(m.id, !m.hidden);
-      toast.success(m.hidden ? "Модуль открыт студентам" : "Модуль скрыт", {
+      toast.success(m.hidden ? tr("teacher.modules_section.modul_otkryt_studentam") : tr("teacher.modules_section.modul_skryt"), {
         description: m.hidden
-          ? `${m.title} · студенты ${m.group} его видят`
-          : `${m.title} · студенты его не видят`,
+          ? tr("teacher.modules_section.studenty_ego_vidyat", { title: m.title, group: m.group })
+          : tr("teacher.modules_section.studenty_ego_ne_vidyat", { title: m.title }),
       });
     } catch (e) {
-      toastDataError(e, "Модуль не изменён");
+      toastDataError(e, tr("teacher.modules_section.modul_ne_izmenen"));
     }
   }
 
@@ -251,7 +253,7 @@ export function ModulesSection() {
         multiple
         accept={ACCEPTED_MATERIALS.join(",")}
         onChange={handleFiles}
-        aria-label="Выбрать файлы"
+        aria-label={tr("teacher.modules_section.vybrat_fayly")}
         className="hidden"
       />
 
@@ -259,7 +261,7 @@ export function ModulesSection() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
           <div className="flex items-center gap-3">
             <Layers className="size-5 text-blk-accent" />
-            <h2 className="text-lg font-medium">Модули</h2>
+            <h2 className="text-lg font-medium">{tr("teacher.modules_section.moduli")}</h2>
             <span className="rounded-full bg-[#1f1f24] px-2 py-0.5 text-xs text-blk-muted">
               {views.length}
             </span>
@@ -267,7 +269,7 @@ export function ModulesSection() {
           {scope && (
             <div className="flex flex-wrap gap-2">
               <select
-                aria-label="Группа и дисциплина"
+                aria-label={tr("teacher.gradebook_section.gruppa_i_disciplina")}
                 value={scope.key}
                 onChange={(e) => setPicked(e.target.value)}
                 className={`${selectClass} max-w-full py-2`}
@@ -284,7 +286,7 @@ export function ModulesSection() {
                 className={primaryButtonClass}
               >
                 <Plus className="size-4" />
-                Модуль
+                {tr("teacher.assignment_modal.modul")}
               </button>
             </div>
           )}
@@ -293,14 +295,12 @@ export function ModulesSection() {
         <div className="flex flex-col gap-4 p-5">
           {!scope && (
             <p className="rounded-xl border border-dashed border-blk-border px-4 py-10 text-center text-sm text-blk-muted">
-              У вас пока нет групп: модули ведутся для группы, у которой вы
-              ведёте занятия по расписанию или учебному плану.
+              {tr("teacher.modules_section.u_vas_poka_net_grupp")}
             </p>
           )}
           {scope && views.length === 0 && (
             <p className="rounded-xl border border-dashed border-blk-border px-4 py-10 text-center text-sm text-blk-muted">
-              У {scope.group} по этой дисциплине модулей пока нет — нажмите
-              «Модуль», чтобы добавить первый.
+              {tr("teacher.modules_section.u_po_etoy_discipline_moduley", { group: scope.group })}
             </p>
           )}
           {views.map((view, i) => (
@@ -459,13 +459,13 @@ function ModuleCard({
           <div className="mt-1 flex flex-wrap gap-1.5">
             {m.checkpoint && (
               <span className="rounded-full border border-blk-accent/30 bg-blk-accent/10 px-2 py-0.5 text-xs text-blk-accent">
-                {m.checkpoint}
+                {valueLabel(m.checkpoint)}
               </span>
             )}
             {m.hidden && (
               <span className="flex items-center gap-1 rounded-full border border-blk-border px-2 py-0.5 text-xs text-blk-muted">
                 <EyeOff className="size-3" />
-                Скрыт от студентов
+                {tr("common.blink_screen.skryt_ot_studentov")}
               </span>
             )}
           </div>
@@ -473,8 +473,8 @@ function ModuleCard({
         <div className="flex flex-wrap items-center">
           <button
             type="button"
-            aria-label={`Выше: ${m.title}`}
-            title="Выше"
+            aria-label={tr("teacher.modules_section.vyshe", { title: m.title })}
+            title={tr("teacher.modules_section.vyshe_2")}
             disabled={first}
             onClick={() => onMove(-1)}
             className={iconButton}
@@ -483,8 +483,8 @@ function ModuleCard({
           </button>
           <button
             type="button"
-            aria-label={`Ниже: ${m.title}`}
-            title="Ниже"
+            aria-label={tr("teacher.modules_section.nizhe", { title: m.title })}
+            title={tr("teacher.modules_section.nizhe_2")}
             disabled={last}
             onClick={() => onMove(1)}
             className={iconButton}
@@ -493,8 +493,8 @@ function ModuleCard({
           </button>
           <button
             type="button"
-            aria-label={`${m.hidden ? "Открыть студентам" : "Скрыть"}: ${m.title}`}
-            title={m.hidden ? "Открыть студентам" : "Скрыть от студентов"}
+            aria-label={`${valueLabel(m.hidden ? tr("teacher.modules_section.otkryt_studentam") : tr("common.app_status.skryt"))}: ${m.title}`}
+            title={m.hidden ? tr("teacher.modules_section.otkryt_studentam") : tr("teacher.modules_section.skryt_ot_studentov")}
             onClick={onToggleHidden}
             className={iconButton}
           >
@@ -506,8 +506,8 @@ function ModuleCard({
           </button>
           <button
             type="button"
-            aria-label={`Копировать в другую группу: ${m.title}`}
-            title="Копировать в другую группу"
+            aria-label={tr("teacher.modules_section.kopirovat_v_druguyu_gruppu", { title: m.title })}
+            title={tr("teacher.modules_section.kopirovat_v_druguyu_gruppu_2")}
             onClick={onCopy}
             className={iconButton}
           >
@@ -515,8 +515,8 @@ function ModuleCard({
           </button>
           <button
             type="button"
-            aria-label={`Изменить модуль: ${m.title}`}
-            title="Изменить"
+            aria-label={tr("teacher.modules_section.izmenit_modul", { title: m.title })}
+            title={tr("teacher.review_queue.izmenit")}
             onClick={onEdit}
             className={iconButton}
           >
@@ -524,8 +524,8 @@ function ModuleCard({
           </button>
           <button
             type="button"
-            aria-label={`Удалить модуль: ${m.title}`}
-            title="Удалить"
+            aria-label={tr("teacher.modules_section.udalit_modul", { title: m.title })}
+            title={tr("teacher.teacher_photo.udalit")}
             onClick={onDelete}
             className={dangerIconButton}
           >
@@ -557,7 +557,7 @@ function ModuleCard({
                     <CalendarClock className="size-3.5" />
                     {v.deadline}
                   </span>
-                  ·<span>макс. {a.maxScore}</span>
+                  ·<span>{tr("teacher.modules_section.maks", { maxScore: a.maxScore })}</span>
                   {v.files.length > 0 && (
                     <>
                       ·
@@ -571,7 +571,7 @@ function ModuleCard({
                     <>
                       ·
                       <span className={closed ? "" : "text-emerald-300"}>
-                        {closed ? "Дедлайн прошёл" : "Активно"}
+                        {valueLabel(closed ? tr("teacher.modules_section.dedlayn_proshel") : tr("teacher.modules_section.aktivno"))}
                       </span>
                     </>
                   )}
@@ -580,22 +580,22 @@ function ModuleCard({
               <button
                 type="button"
                 onClick={() => onRoster(a)}
-                aria-label={`Работы по заданию: ${a.title}`}
+                aria-label={tr("teacher.modules_section.raboty_po_zadaniyu", { title: a.title })}
                 className="flex items-center gap-1.5 rounded-lg border border-blk-border px-3 py-1.5 text-sm tabular-nums transition-colors hover:border-blk-accent/40"
               >
                 <Users className="size-3.5 text-blk-muted" />
-                Сдали <span className="font-semibold">{v.submitted}</span>
-                <span className="text-blk-muted">из {v.students}</span>
+                {tr("teacher.reports_data.sdali")}{" "}<span className="font-semibold">{v.submitted}</span>
+                <span className="text-blk-muted">{tr("teacher.modules_section.iz", { students: v.students })}</span>
                 {v.toReview > 0 && (
                   <span className="ml-1 text-xs text-amber-300">
-                    {v.toReview} на проверке
+                    {tr("teacher.modules_section.na_proverke", { toReview: v.toReview })}
                   </span>
                 )}
               </button>
               <div className="flex">
                 <button
                   type="button"
-                  aria-label={`Редактировать задание: ${a.title}`}
+                  aria-label={tr("teacher.modules_section.redaktirovat_zadanie", { title: a.title })}
                   onClick={() => onEditAssignment(a)}
                   className={iconButton}
                 >
@@ -603,7 +603,7 @@ function ModuleCard({
                 </button>
                 <button
                   type="button"
-                  aria-label={`Удалить задание: ${a.title}`}
+                  aria-label={tr("teacher.modules_section.udalit_zadanie", { title: a.title })}
                   onClick={() => onRemoveAssignment(v)}
                   className={dangerIconButton}
                 >
@@ -624,7 +624,7 @@ function ModuleCard({
               <Icon className="size-4 shrink-0 text-blk-accent" />
               <button
                 type="button"
-                title="Скачать"
+                title={tr("teacher.modules_section.skachat")}
                 onClick={() => openFile("material", f.storagePath, f.name)}
                 className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
               >
@@ -635,7 +635,7 @@ function ModuleCard({
               </span>
               <button
                 type="button"
-                aria-label={`Удалить ${f.name}`}
+                aria-label={tr("teacher.modules_section.udalit", { name: f.name })}
                 onClick={() => onRemoveFile(f)}
                 className={dangerIconButton}
               >
@@ -666,7 +666,7 @@ function ModuleCard({
               <span className="shrink-0 text-xs text-blk-muted">YouTube</span>
               <button
                 type="button"
-                aria-label={`Удалить видео ${v.title}`}
+                aria-label={tr("teacher.modules_section.udalit_video", { title: v.title })}
                 onClick={() => onRemoveVideo(v.id, v.title)}
                 className={dangerIconButton}
               >
@@ -683,7 +683,7 @@ function ModuleCard({
 
         {empty && (
           <p className="rounded-xl border border-dashed border-blk-border px-4 py-4 text-center text-sm text-blk-muted">
-            Модуль пуст — добавьте файл, видео или задание
+            {tr("teacher.modules_section.modul_pust_dobavte_fayl_video")}
           </p>
         )}
       </div>
@@ -691,15 +691,15 @@ function ModuleCard({
       <footer className="flex flex-wrap gap-2 px-4 py-4">
         <button type="button" onClick={onAddFile} className={addButton}>
           <Upload className="size-4" />
-          Файл
+          {tr("teacher.review_queue.fayl")}
         </button>
         <button type="button" onClick={onAddVideo} className={addButton}>
           <CirclePlay className="size-4" />
-          Видео YouTube
+          {tr("teacher.module_video_modal.video_youtube")}
         </button>
         <button type="button" onClick={onAddAssignment} className={addButton}>
           <Plus className="size-4" />
-          Задание
+          {tr("teacher.modules_section.zadanie")}
         </button>
       </footer>
     </article>
@@ -745,20 +745,20 @@ function CommonBlock({
   const openFile = useOpenFile();
   return (
     <article
-      aria-label="Общее"
+      aria-label={tr("teacher.modules_section.obschee")}
       className="rounded-2xl border border-blk-border bg-[#141417] p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FolderOpen className="size-4 text-blk-accent" />
-          <h3 className="font-medium">Общее</h3>
+          <h3 className="font-medium">{tr("teacher.modules_section.obschee")}</h3>
           <span className="text-xs text-blk-muted">
-            для всех ваших групп · {subject}
+            {tr("teacher.modules_section.dlya_vseh_vashih_grupp", { subject })}
           </span>
         </div>
         <button type="button" onClick={onAdd} className={addButton}>
           <Upload className="size-4" />
-          Файл
+          {tr("teacher.review_queue.fayl")}
         </button>
       </div>
       <div className="mt-3 flex flex-col gap-2">
@@ -772,7 +772,7 @@ function CommonBlock({
               <Icon className="size-4 shrink-0 text-blk-accent" />
               <button
                 type="button"
-                title="Скачать"
+                title={tr("teacher.modules_section.skachat")}
                 onClick={() => openFile("material", f.storagePath, f.name)}
                 className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
               >
@@ -783,7 +783,7 @@ function CommonBlock({
               </span>
               <button
                 type="button"
-                aria-label={`Удалить ${f.name}`}
+                aria-label={tr("teacher.modules_section.udalit", { name: f.name })}
                 onClick={() => onRemove(f)}
                 className={dangerIconButton}
               >
@@ -797,7 +797,7 @@ function CommonBlock({
         ))}
         {!files.length && !uploads.length && (
           <p className="text-sm text-blk-muted">
-            Силлабус, правила курса — то, что нужно всем группам
+            {tr("teacher.modules_section.sillabus_pravila_kursa_to_chto")}
           </p>
         )}
       </div>
@@ -819,9 +819,9 @@ function DeleteModule({
   const [pending, submit] = usePendingSubmit();
   const works = view.assignments.reduce((n, a) => n + a.all, 0);
   const parts = [
-    view.files.length && `файлов: ${view.files.length}`,
-    view.videos.length && `видео: ${view.videos.length}`,
-    view.assignments.length && `заданий: ${view.assignments.length}`,
+    view.files.length && tr("teacher.modules_section.faylov", { count: view.files.length }),
+    view.videos.length && tr("teacher.modules_section.video", { count: view.videos.length }),
+    view.assignments.length && tr("teacher.modules_section.zadaniy", { count: view.assignments.length }),
   ].filter(Boolean);
 
   function remove() {
@@ -829,31 +829,30 @@ function DeleteModule({
       try {
         await api.deleteModule(view.module.id);
       } catch (e) {
-        toastDataError(e, "Модуль не удалён");
+        toastDataError(e, tr("teacher.modules_section.modul_ne_udalen"));
         return;
       }
-      toast.success("Модуль удалён", { description: view.module.title });
+      toast.success(tr("teacher.modules_section.modul_udalen"), { description: view.module.title });
       onClose();
     });
   }
 
   return (
-    <Modal title="Удалить модуль?" onClose={onClose}>
+    <Modal title={tr("teacher.modules_section.udalit_modul_2")} onClose={onClose}>
       <div className="flex flex-col gap-3 px-6 py-5 text-sm">
         <p>
           «{view.module.title}» · {view.module.group}
         </p>
         <p className="text-blk-muted">
           {parts.length
-            ? `Вместе с модулем удалится всё внутри — ${parts.join(", ")}.`
-            : "Модуль пуст."}
+            ? tr("teacher.modules_section.vmeste_s_modulem_udalitsya_vse", { join: parts.join(", ") })
+            : tr("teacher.modules_section.modul_pust")}
         </p>
         {works > 0 && (
           <p className="flex gap-2 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3 py-2.5 text-[#ff8fae]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              Сдано работ: {works}. Они удалятся вместе с файлами и оценками —
-              восстановить будет нельзя.
+              {tr("teacher.modules_section.sdano_rabot_oni_udalyatsya_vmeste", { works })}
             </span>
           </p>
         )}
@@ -864,7 +863,7 @@ function DeleteModule({
           onClick={onClose}
           className={secondaryButtonClass}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -873,7 +872,7 @@ function DeleteModule({
           className={dangerButton}
         >
           <Trash2 className="size-4" />
-          Удалить
+          {tr("teacher.teacher_photo.udalit")}
         </button>
       </div>
     </Modal>
@@ -900,10 +899,10 @@ function DeleteAssignment({
       try {
         await api.deleteAssignment(a.id);
       } catch (e) {
-        toastDataError(e, "Задание не удалено");
+        toastDataError(e, tr("teacher.modules_section.zadanie_ne_udaleno"));
         return;
       }
-      toast.success("Задание удалено", {
+      toast.success(tr("teacher.modules_section.zadanie_udaleno"), {
         description: `${a.title} · ${a.group}`,
       });
       onClose();
@@ -911,7 +910,7 @@ function DeleteAssignment({
   }
 
   return (
-    <Modal title="Удалить задание?" onClose={onClose}>
+    <Modal title={tr("teacher.modules_section.udalit_zadanie_2")} onClose={onClose}>
       <div className="flex flex-col gap-3 px-6 py-5 text-sm">
         <p>
           «{a.title}» · {a.group} · {subjectName(db, a.subjectId)}
@@ -920,19 +919,18 @@ function DeleteAssignment({
           <p className="flex gap-2 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3 py-2.5 text-[#ff8fae]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              Уже сдано работ: {view.all}
-              {graded > 0 && <>, из них оценено {graded}</>}. Они удалятся
-              вместе с файлами и оценками — восстановить будет нельзя.
+              {tr("teacher.modules_section.uzhe_sdano_rabot", { all: view.all })}
+              {graded > 0 && <>{tr("teacher.modules_section.iz_nih_oceneno", { graded })}</>}{tr("teacher.modules_section.oni_udalyatsya_vmeste_s_faylami")}
             </span>
           </p>
         ) : (
           <p className="text-blk-muted">
-            Сданных работ нет. Задание исчезнет у студентов группы.
+            {tr("teacher.modules_section.sdannyh_rabot_net_zadanie_ischeznet")}
           </p>
         )}
         {view.files.length > 0 && (
           <p className="text-xs text-blk-muted">
-            Файлы задания ({view.files.length}) останутся в модуле.
+            {tr("teacher.modules_section.fayly_zadaniya_ostanutsya_v_module", { count: view.files.length })}
           </p>
         )}
       </div>
@@ -942,7 +940,7 @@ function DeleteAssignment({
           onClick={onClose}
           className={secondaryButtonClass}
         >
-          Отмена
+          {tr("common.modal.otmena")}
         </button>
         <button
           type="button"
@@ -951,7 +949,7 @@ function DeleteAssignment({
           className={dangerButton}
         >
           <Trash2 className="size-4" />
-          Удалить
+          {tr("teacher.teacher_photo.udalit")}
         </button>
       </div>
     </Modal>

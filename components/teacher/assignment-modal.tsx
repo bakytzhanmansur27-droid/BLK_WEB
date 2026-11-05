@@ -33,6 +33,8 @@ import {
   MAX_MATERIAL_MB,
 } from "./assignments-data";
 import { useTeacherId } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Values = {
   moduleId: string;
@@ -130,12 +132,12 @@ export function AssignmentModal({
     const ok: File[] = [];
     for (const file of Array.from(e.target.files ?? [])) {
       if (!ACCEPTED_MATERIALS.includes(fileExtension(file.name)))
-        toast.error("Неподдерживаемый формат", {
-          description: `«${file.name}»: допустимы PDF, Word, PowerPoint, Excel, ZIP, TXT`,
+        toast.error(tr("teacher.assignment_modal.nepodderzhivaemyy_format"), {
+          description: tr("teacher.assignment_modal.dopustimy_pdf_word_powerpoint_excel", { name: file.name }),
         });
       else if (file.size > MAX_MATERIAL_MB * 1024 * 1024)
-        toast.error("Файл слишком большой", {
-          description: `«${file.name}» больше ${MAX_MATERIAL_MB} МБ`,
+        toast.error(tr("teacher.assignment_modal.fayl_slishkom_bolshoy"), {
+          description: tr("teacher.assignment_modal.bolshe_mb", { name: file.name, MAX_MATERIAL_MB }),
         });
       else ok.push(file);
     }
@@ -146,23 +148,23 @@ export function AssignmentModal({
   function validate(now: number): AssignmentInput | null {
     const next: Errors = {};
     const title = values.title.trim();
-    if (!title) next.title = "Введите название";
+    if (!title) next.title = tr("teacher.assignment_modal.vvedite_nazvanie");
     else if (title.length > ASSIGNMENT_TITLE_MAX)
-      next.title = `Не длиннее ${ASSIGNMENT_TITLE_MAX} символов`;
+      next.title = tr("teacher.assignment_modal.ne_dlinnee_simvolov", { ASSIGNMENT_TITLE_MAX });
     if (values.description.length > ASSIGNMENT_DESCRIPTION_MAX)
-      next.description = `Не длиннее ${ASSIGNMENT_DESCRIPTION_MAX} символов`;
+      next.description = tr("teacher.assignment_modal.ne_dlinnee_simvolov_2", { ASSIGNMENT_DESCRIPTION_MAX });
     const deadline =
       values.date && values.time ? almatyIso(values.date, values.time) : "";
     if (!deadline || Number.isNaN(Date.parse(deadline)))
-      next.date = "Укажите дату и время";
+      next.date = tr("teacher.assignment_modal.ukazhite_datu_i_vremya");
     else if (
       Date.parse(deadline) <= now &&
       (!assignment || Date.parse(deadline) !== Date.parse(assignment.deadline))
     )
-      next.date = "Дедлайн должен быть в будущем";
+      next.date = tr("teacher.assignment_modal.dedlayn_dolzhen_byt_v_buduschem");
     const max = Number(values.maxScore);
     if (!Number.isInteger(max) || max < 1 || max > 100)
-      next.maxScore = "Целое число от 1 до 100";
+      next.maxScore = tr("teacher.assignment_modal.celoe_chislo_ot_1_do");
     setErrors(next);
     if (Object.keys(next).length) return null;
     return {
@@ -198,7 +200,7 @@ export function AssignmentModal({
           id = (await api.createAssignment(input)).id;
         }
       } catch (err) {
-        toastDataError(err, "Задание не сохранено");
+        toastDataError(err, tr("teacher.assignment_modal.zadanie_ne_sohraneno"));
         return;
       }
 
@@ -226,7 +228,7 @@ export function AssignmentModal({
             },
             (p) =>
               setProgress(
-                `Загрузка ${i + 1} из ${files.length} · ${Math.round(p)}%`,
+                tr("teacher.assignment_modal.zagruzka_iz", { value: i + 1, count: files.length, round: Math.round(p) }),
               ),
           );
         } catch {
@@ -237,16 +239,16 @@ export function AssignmentModal({
 
       const what = `${target.group} · ${subjectName(db, target.subjectId)}`;
       if (failed.length)
-        toast.error("Задание сохранено, но не все файлы прикреплены", {
+        toast.error(tr("teacher.assignment_modal.zadanie_sohraneno_no_ne_vse"), {
           description: failed.join(", "),
         });
       else
-        toast.success(assignment ? "Задание изменено" : "Задание создано", {
+        toast.success(assignment ? tr("teacher.assignment_modal.zadanie_izmeneno") : tr("teacher.assignment_modal.zadanie_sozdano"), {
           description: assignment
             ? `${input.title} · ${what}`
             : target.hidden
-              ? `${input.title} · ${what} — модуль скрыт, студенты увидят задание, когда вы его откроете`
-              : `${input.title} · ${what} — студенты группы уже видят его`,
+              ? tr("teacher.assignment_modal.modul_skryt_studenty_uvidyat_zadanie", { title: input.title, what })
+              : tr("teacher.assignment_modal.studenty_gruppy_uzhe_vidyat_ego", { title: input.title, what }),
         });
       onClose();
     });
@@ -254,7 +256,7 @@ export function AssignmentModal({
 
   return (
     <Modal
-      title={assignment ? "Редактировать задание" : "Новое задание"}
+      title={assignment ? tr("teacher.assignment_modal.redaktirovat_zadanie") : tr("teacher.assignment_modal.novoe_zadanie")}
       onClose={onClose}
       size="lg"
       closeOnBackdrop={false}
@@ -266,7 +268,7 @@ export function AssignmentModal({
           </p>
           {assignment && siblings.length > 1 ? (
             <div className="sm:col-span-2">
-              <Field label="Модуль">
+              <Field label={tr("teacher.assignment_modal.modul")}>
                 <select
                   value={values.moduleId}
                   onChange={(e) => set("moduleId", e.target.value)}
@@ -282,36 +284,36 @@ export function AssignmentModal({
             </div>
           ) : (
             <p className="-mt-2 text-sm sm:col-span-2">
-              Модуль: <span className="font-medium">{target.title}</span>
+              {tr("teacher.assignment_modal.modul_2")}{" "}<span className="font-medium">{target.title}</span>
             </p>
           )}
 
           <div className="sm:col-span-2">
-            <Field label="Название" error={errors.title}>
+            <Field label={tr("teacher.assignment_modal.nazvanie")} error={errors.title}>
               <input
                 autoFocus={!assignment}
                 value={values.title}
                 maxLength={ASSIGNMENT_TITLE_MAX}
                 onChange={(e) => set("title", e.target.value)}
-                placeholder="Лабораторная №5: графы"
+                placeholder={tr("teacher.assignment_modal.laboratornaya_5_grafy")}
                 className={fieldClass}
               />
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <Field label="Описание" error={errors.description}>
+            <Field label={tr("teacher.assignment_modal.opisanie")} error={errors.description}>
               <textarea
                 rows={4}
                 value={values.description}
                 maxLength={ASSIGNMENT_DESCRIPTION_MAX}
                 onChange={(e) => set("description", e.target.value)}
-                placeholder="Что нужно сделать, формат сдачи, критерии оценки"
+                placeholder={tr("teacher.assignment_modal.chto_nuzhno_sdelat_format_sdachi")}
                 className={`${fieldClass} resize-y`}
               />
             </Field>
           </div>
 
-          <Field label="Дедлайн — дата" error={errors.date}>
+          <Field label={tr("teacher.assignment_modal.dedlayn_data")} error={errors.date}>
             <input
               type="date"
               value={values.date}
@@ -320,7 +322,7 @@ export function AssignmentModal({
             />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Время (Алматы)">
+            <Field label={tr("teacher.assignment_modal.vremya_almaty")}>
               <input
                 type="time"
                 value={values.time}
@@ -328,7 +330,7 @@ export function AssignmentModal({
                 className={fieldClass}
               />
             </Field>
-            <Field label="Макс. балл" error={errors.maxScore}>
+            <Field label={tr("teacher.assignment_modal.maks_ball")} error={errors.maxScore}>
               <input
                 inputMode="numeric"
                 value={values.maxScore}
@@ -342,7 +344,7 @@ export function AssignmentModal({
 
           <div className="flex flex-col gap-2 sm:col-span-2">
             <span className="text-xs font-medium text-[#c9c9cf]">
-              Файлы задания (методичка, условие)
+              {tr("teacher.assignment_modal.fayly_zadaniya_metodichka_uslovie")}
             </span>
             <input
               ref={inputRef}
@@ -350,7 +352,7 @@ export function AssignmentModal({
               multiple
               accept={ACCEPTED_MATERIALS.join(",")}
               onChange={addFiles}
-              aria-label="Загрузить файлы задания"
+              aria-label={tr("teacher.assignment_modal.zagruzit_fayly_zadaniya")}
               className="hidden"
             />
             <button
@@ -359,9 +361,9 @@ export function AssignmentModal({
               className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#3a3a42] bg-[#141417] px-4 py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:text-blk-text"
             >
               <Upload className="size-4 text-blk-accent" />
-              Загрузить с компьютера
+              {tr("teacher.assignment_modal.zagruzit_s_kompyutera")}
               <span className="text-xs text-blk-muted">
-                · до {MAX_MATERIAL_MB} МБ
+                {tr("teacher.assignment_modal.do_mb", { MAX_MATERIAL_MB })}
               </span>
             </button>
             {files.length > 0 && (
@@ -374,11 +376,11 @@ export function AssignmentModal({
                     <Paperclip className="size-4 shrink-0 text-blk-accent" />
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
                     <span className="text-xs text-blk-muted">
-                      {formatSize(f.size)} · новый
+                      {tr("teacher.assignment_modal.novyy", { formatSize: formatSize(f.size) })}
                     </span>
                     <button
                       type="button"
-                      aria-label={`Убрать ${f.name}`}
+                      aria-label={tr("teacher.assignment_modal.ubrat", { name: f.name })}
                       onClick={() =>
                         setFiles((prev) => prev.filter((_, j) => j !== i))
                       }
@@ -393,7 +395,7 @@ export function AssignmentModal({
             {library.length > 0 && (
               <fieldset className="rounded-xl border border-blk-border p-3">
                 <legend className="px-1 text-xs text-blk-muted">
-                  или выберите из загруженных материалов
+                  {tr("teacher.assignment_modal.ili_vyberite_iz_zagruzhennyh_materialov")}
                 </legend>
                 <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto">
                   {library.map((m) => (
@@ -416,7 +418,7 @@ export function AssignmentModal({
                           {m.name}
                         </span>
                         <span className="shrink-0 text-xs text-blk-muted">
-                          {m.category} · {m.group ?? "все группы"}
+                          {valueLabel(m.category)} · {m.group ?? tr("teacher.assignment_modal.vse_gruppy")}
                         </span>
                       </label>
                     </li>
@@ -430,7 +432,7 @@ export function AssignmentModal({
           )}
         </div>
         <ModalActions
-          submitLabel={assignment ? "Сохранить" : "Создать задание"}
+          submitLabel={assignment ? tr("common.avatar_cropper.sohranit") : tr("teacher.assignment_modal.sozdat_zadanie")}
           onCancel={onClose}
           pending={pending}
         />

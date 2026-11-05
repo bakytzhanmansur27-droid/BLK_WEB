@@ -38,6 +38,8 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useWakeLock } from "@/components/ui/use-wake-lock";
 import type { TodayLesson } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const noop = () => () => {};
 const RING_R = 16;
@@ -96,7 +98,7 @@ export function AttendanceQrScreen({
       (s) => active && setSession(s),
       (e: Error) => {
         if (!active) return;
-        toast.error("Отметку не удалось начать", { description: e.message });
+        toast.error(tr("teacher.attendance_qr_screen.otmetku_ne_udalos_nachat"), { description: e.message });
         onClose();
       },
     );
@@ -123,7 +125,7 @@ export function AttendanceQrScreen({
         },
         (e: Error) => {
           if (!active || Date.now() >= endsAt) return;
-          toast.error("QR не обновился", { description: e.message });
+          toast.error(tr("teacher.attendance_qr_screen.qr_ne_obnovilsya"), { description: e.message });
           timer = setTimeout(load, 3000);
         },
       );
@@ -142,18 +144,16 @@ export function AttendanceQrScreen({
       const sum = await api.closeAttendanceSession(session.id);
       toast.success(
         sum.autoClosed
-          ? "Пара закончилась — отметка завершена автоматически"
-          : "Отметка завершена",
+          ? tr("common.value.1wgsl61")
+          : tr("teacher.attendance_qr_screen.otmetka_zavershena"),
         {
-          description: `${lessonGroup}: присутствовали ${sum.present}${
-            sum.late ? `, опоздали ${sum.late}` : ""
-          }, отсутствовали ${sum.absent}${sum.excused ? `, уваж. ${sum.excused}` : ""}`,
+          description: tr("teacher.attendance_qr_screen.prisutstvovali_otsutstvovali", { lessonGroup, present: sum.present, value: sum.late ? tr("teacher.attendance_qr_screen.opozdali", { late: sum.late }) : "", absent: sum.absent, value2: sum.excused ? tr("teacher.attendance_qr_screen.uvazh", { excused: sum.excused }) : "" }),
         },
       );
       onFinished();
     } catch (e) {
       setFinishing(false);
-      toast.error("Отметка не завершена", {
+      toast.error(tr("teacher.attendance_qr_screen.otmetka_ne_zavershena"), {
         description: (e as Error).message,
       });
     }
@@ -219,7 +219,7 @@ export function AttendanceQrScreen({
         },
       ]);
     } catch (e) {
-      toast.error("Статус не изменён", { description: (e as Error).message });
+      toast.error(tr("teacher.attendance_qr_screen.status_ne_izmenen"), { description: (e as Error).message });
     }
   }
 
@@ -239,15 +239,15 @@ export function AttendanceQrScreen({
               <>
                 {r.method === "qr" && <QrCode className="size-3" />}
                 {formatClock(r.markedAt)}
-                {r.method === "manual" && " · вручную"}
+                {r.method === "manual" && tr("teacher.attendance_qr_screen.vruchnuyu")}
               </>
             ) : (
-              "Ожидаем"
+              tr("teacher.attendance_qr_screen.ozhidaem")
             )}
           </div>
         </div>
         <select
-          aria-label={`Статус: ${s.name}`}
+          aria-label={tr("teacher.attendance_qr_screen.status", { name: s.name })}
           value={status ?? ""}
           onChange={(e) =>
             void setStatus(s.id, e.target.value as AttendanceStatus)
@@ -269,7 +269,7 @@ export function AttendanceQrScreen({
 
   return (
     <Modal
-      title={`Отметка посещаемости · ${lesson.group}`}
+      title={tr("teacher.attendance_qr_screen.otmetka_poseschaemosti", { group: lesson.group })}
       onClose={onClose}
       size="full"
       closeOnBackdrop={false}
@@ -284,11 +284,11 @@ export function AttendanceQrScreen({
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-blk-muted">
               <span className="flex items-center gap-1.5">
                 <Users className="size-4 text-blk-accent" />
-                {lesson.group} · {lesson.type}
+                {lesson.group} · {valueLabel(lesson.type)}
               </span>
               <span className="flex items-center gap-1.5">
                 <Clock className="size-4 text-blk-accent" />
-                {lesson.slot + 1} пара · {slot.start}–{slot.end}
+                {tr("teacher.current_lesson.para", { value: lesson.slot + 1, start: slot.start, end: slot.end })}
               </span>
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4 text-blk-accent" />
@@ -327,7 +327,7 @@ export function AttendanceQrScreen({
           {/* Запасной код — если у студента не сканирует камера */}
           <div className="mt-4 text-center">
             <div className="text-xs text-blk-muted">
-              Не сканируется? Код для ввода вручную
+              {tr("teacher.attendance_qr_screen.ne_skaniruetsya_kod_dlya_vvoda")}
             </div>
             <div className="mt-1 font-mono text-4xl font-semibold tracking-[0.2em] tabular-nums">
               {token ? (
@@ -369,13 +369,13 @@ export function AttendanceQrScreen({
             </svg>
             <div className="text-xs">
               <div className="text-[#e4e4e9]">
-                Код обновится через{" "}
+                {tr("teacher.attendance_qr_screen.kod_obnovitsya_cherez")}{" "}
                 <span className="font-semibold text-blk-accent tabular-nums">
-                  {secondsLeft} сек
+                  {tr("teacher.attendance_qr_screen.sek", { secondsLeft })}
                 </span>
               </div>
               <div className="text-xs text-blk-muted">
-                Отсканируйте камерой телефона или в приложении
+                {tr("teacher.attendance_qr_screen.otskaniruyte_kameroy_telefona_ili_v")}
               </div>
             </div>
           </div>
@@ -384,12 +384,11 @@ export function AttendanceQrScreen({
         {/* Live */}
         <div className="flex min-w-0 flex-col">
           <div className="rounded-2xl border border-blk-border bg-[#17171b] p-5">
-            <div className="text-sm text-blk-muted">Отметились</div>
+            <div className="text-sm text-blk-muted">{tr("teacher.attendance_qr_screen.otmetilis")}</div>
             <div className="mt-1 text-5xl font-semibold tabular-nums">
               {marked.length}
               <span className="text-2xl font-normal text-blk-muted">
-                {" "}
-                из {students.length}
+                {" "}{tr("teacher.attendance_qr_screen.iz", { count: students.length })}
               </span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#26262c]">
@@ -402,7 +401,7 @@ export function AttendanceQrScreen({
               {others.length === 0 ? (
                 <>
                   <CircleCheck className="size-3.5 text-emerald-300" />
-                  Все студенты отметились
+                  {tr("teacher.attendance_qr_screen.vse_studenty_otmetilis")}
                 </>
               ) : (
                 <>
@@ -410,8 +409,7 @@ export function AttendanceQrScreen({
                     <span className="absolute inset-0 animate-ping rounded-full bg-blk-accent opacity-75" />
                     <span className="relative size-2 rounded-full bg-blk-accent" />
                   </span>
-                  Ожидаем сканирования · позже {slot.start} + 15 мин — «Опоздал»
-                  · в {slot.end} отметка завершится сама
+                  {tr("teacher.attendance_qr_screen.ozhidaem_skanirovaniya_pozzhe_15_min", { start: slot.start, end: slot.end })}
                 </>
               )}
             </div>
@@ -421,7 +419,7 @@ export function AttendanceQrScreen({
             {marked.map(row)}
             {others.length > 0 && marked.length > 0 && (
               <li className="px-1 pt-2 text-xs text-blk-muted">
-                Ещё не отметились: {others.length}
+                {tr("teacher.attendance_qr_screen.esche_ne_otmetilis", { count: others.length })}
               </li>
             )}
             {others.map(row)}
@@ -439,7 +437,7 @@ export function AttendanceQrScreen({
                 ) : (
                   <Maximize className="size-4" />
                 )}
-                {fullscreen ? "Обычный режим" : "На весь экран"}
+                {valueLabel(fullscreen ? tr("teacher.attendance_qr_screen.obychnyy_rezhim") : tr("teacher.attendance_qr_screen.na_ves_ekran"))}
               </button>
             )}
             <button
@@ -447,7 +445,7 @@ export function AttendanceQrScreen({
               onClick={onClose}
               className={secondaryButtonClass}
             >
-              Свернуть
+              {tr("teacher.attendance_qr_screen.svernut")}
             </button>
             <button
               type="button"
@@ -460,7 +458,7 @@ export function AttendanceQrScreen({
               ) : (
                 <CircleCheck className="size-4" />
               )}
-              Завершить
+              {tr("teacher.attendance_qr_screen.zavershit")}
             </button>
           </div>
         </div>

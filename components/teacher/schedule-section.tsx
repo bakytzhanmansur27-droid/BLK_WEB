@@ -3,6 +3,7 @@
 import { Users } from "lucide-react";
 import { WeekSchedule } from "@/components/ui/week-schedule";
 import { useTeacherWeek } from "./data";
+import { tr } from "@/lib/i18n";
 
 /** Вкладка «Расписание» (/teacher#schedule): свои пары на неделю по всем группам. */
 export function ScheduleSection({ now }: { now: Date | null }) {
@@ -14,7 +15,7 @@ export function ScheduleSection({ now }: { now: Date | null }) {
       <WeekSchedule
         lessons={lessons}
         now={now}
-        secondary={(l) => `Группа ${l.group}`}
+        secondary={(l) => tr("teacher.schedule_screen.gruppa", { group: l.group })}
         secondaryIcon={Users}
       />
     </div>

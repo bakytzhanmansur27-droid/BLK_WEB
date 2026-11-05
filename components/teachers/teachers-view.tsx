@@ -37,6 +37,8 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { TeacherModal } from "./teacher-modal";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 /** Пар в неделю, при которых шкала нагрузки заполнена полностью. */
@@ -152,7 +154,7 @@ export function TeachersView() {
     const before = new Map<string, string[]>();
     for (const t of targets)
       before.set(t[key], [...(before.get(t[key]) ?? []), t.id]);
-    void act("Не удалось изменить", async () => {
+    void act(tr("admin.students_view.ne_udalos_izmenit"), async () => {
       await api.updateTeachers(
         targets.map((t) => t.id),
         patch,
@@ -160,11 +162,11 @@ export function TeachersView() {
       const who = peopleLabel("teachers", targets.length);
       toast.success(
         key === "department"
-          ? `${patch.department ? `Кафедра «${patch.department}»` : "Без кафедры"}: ${who}`
-          : `Статус «${patch.status}»: ${who}`,
+          ? `${patch.department ? tr("admin.teachers_view.kafedra", { department: patch.department }) : tr("admin.teacher_modal.bez_kafedry")}: ${who}`
+          : tr("admin.students_view.status", { status: valueLabel(patch.status), who }),
         {
           action: {
-            label: "Отменить",
+            label: tr("admin.students_view.otmenit"),
             onClick: async () => {
               try {
                 for (const [value, ids] of before)
@@ -175,7 +177,7 @@ export function TeachersView() {
                       : { status: value as TeacherStatus },
                   );
               } catch (e) {
-                toastDataError(e, "Не удалось отменить");
+                toastDataError(e, tr("admin.students_view.ne_udalos_otmenit"));
               }
             },
           },
@@ -186,21 +188,21 @@ export function TeachersView() {
 
   function archiveTeachers(ids: string[]) {
     if (!ids.length) return;
-    void act("Нельзя перенести в архив", async () => {
+    void act(tr("admin.teachers_view.nelzya_perenesti_v_arhiv"), async () => {
       const done = await api.archiveTeachers(ids);
       forget(ids);
       toast.success(
         done.length === 1
-          ? `${done[0].name} — в архиве`
-          : `В архив: ${peopleLabel("teachers", done.length)}`,
+          ? tr("admin.students_view.v_arhive", { name: done[0].name })
+          : tr("admin.students_view.v_arhiv", { peopleLabel: peopleLabel("teachers", done.length) }),
         {
-          description: "Журналы, оценки и материалы сохранены",
+          description: tr("admin.teachers_view.zhurnaly_ocenki_i_materialy_sohraneny"),
           action: {
-            label: "Отменить",
+            label: tr("admin.students_view.otmenit"),
             onClick: () =>
               api
                 .unarchiveTeachers(ids)
-                .catch((e) => toastDataError(e, "Не удалось восстановить")),
+                .catch((e) => toastDataError(e, tr("admin.students_view.ne_udalos_vosstanovit"))),
           },
         },
       );
@@ -209,10 +211,10 @@ export function TeachersView() {
 
   function restoreTeachers(ids: string[]) {
     if (!ids.length) return;
-    void act("Не удалось восстановить", async () => {
+    void act(tr("admin.students_view.ne_udalos_vosstanovit"), async () => {
       await api.unarchiveTeachers(ids);
       forget(ids);
-      toast.success(`Восстановлено: ${peopleLabel("teachers", ids.length)}`);
+      toast.success(tr("admin.students_view.vosstanovleno", { peopleLabel: peopleLabel("teachers", ids.length) }));
     });
   }
 
@@ -220,7 +222,7 @@ export function TeachersView() {
     if (!rows.length) return;
     downloadXlsx(
       "teachers",
-      archived ? "Архив преподавателей" : "Преподаватели",
+      archived ? tr("admin.teachers_view.arhiv_prepodavateley") : tr("admin.teachers_view.prepodavateli"),
       EXPORT_HEADER,
       rows.map((t) => [
         t.id,
@@ -235,7 +237,7 @@ export function TeachersView() {
         t.archivedAt ? formatShortDate(t.archivedAt) : "",
       ]),
     );
-    toast.success("Экспорт в Excel", {
+    toast.success(tr("admin.students_view.eksport_v_excel"), {
       description: `${peopleLabel("teachers", rows.length)} · .xlsx`,
     });
     api
@@ -244,7 +246,7 @@ export function TeachersView() {
         rows.map((t) => t.id),
       )
       .catch((e) =>
-        toastDataError(e, "Файл скачан, но выгрузка не записана в журнал"),
+        toastDataError(e, tr("admin.students_view.fayl_skachan_no_vygruzka_ne")),
       );
   }
 
@@ -270,13 +272,13 @@ export function TeachersView() {
     try {
       if (modal?.mode === "edit") {
         await api.updateTeacher(modal.teacher.id, input);
-        toast.success("Изменения сохранены", {
+        toast.success(tr("admin.students_view.izmeneniya_sohraneny"), {
           description: `${name} · ${position}`,
         });
       } else {
         const teacher = await api.createTeacher(input);
         setPage(1);
-        toast.success("Преподаватель добавлен", {
+        toast.success(tr("admin.teachers_view.prepodavatel_dobavlen"), {
           description: `${name} · ${department}`,
         });
         // Аккаунт и письмо-приглашение; ошибка письма не отменяет запись
@@ -300,11 +302,10 @@ export function TeachersView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            Преподаватели
+            {tr("admin.teachers_view.prepodavateli")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
-            Всего: {teachers.length} · Активных: {activeCount}
-            {archivedCount > 0 && ` · в архиве: ${archivedCount}`}
+            {tr("admin.teachers_view.vsego_aktivnyh", { count: teachers.length, activeCount, value: archivedCount > 0 && tr("admin.students_view.v_arhive_2", { archivedCount }) })}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -315,7 +316,7 @@ export function TeachersView() {
             className="flex items-center gap-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2.5 text-sm text-[#e4e4e9] transition-colors hover:border-blk-accent/40 hover:text-blk-text disabled:pointer-events-none disabled:opacity-50"
           >
             <FileSpreadsheet className="size-4 text-blk-accent" />
-            Экспорт
+            {tr("admin.students_view.eksport")}
           </button>
           <button
             type="button"
@@ -323,7 +324,7 @@ export function TeachersView() {
             className={primaryButtonClass}
           >
             <Plus className="size-4" strokeWidth={2.5} />
-            Добавить преподавателя
+            {tr("admin.teachers_view.dobavit_prepodavatelya")}
           </button>
         </div>
       </header>
@@ -335,33 +336,33 @@ export function TeachersView() {
           <input
             value={query}
             onChange={(e) => withPageReset(setQuery)(e.target.value)}
-            placeholder="Поиск по ФИО, email или дисциплине..."
+            placeholder={tr("admin.teachers_view.poisk_po_fio_email_ili")}
             className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
           />
         </label>
         <select
           value={department}
           onChange={(e) => withPageReset(setDepartment)(e.target.value)}
-          aria-label="Кафедра"
+          aria-label={valueLabel("Кафедра")}
           className={`${selectClass} min-w-[200px]`}
         >
-          <option value="all">Все кафедры</option>
+          <option value="all">{tr("admin.teachers_view.vse_kafedry")}</option>
           {db.departments.map((d) => (
             <option key={d.id}>{d.name}</option>
           ))}
-          <option value="">Без кафедры</option>
+          <option value="">{tr("admin.teacher_modal.bez_kafedry")}</option>
         </select>
         <select
           value={status}
           onChange={(e) =>
             withPageReset(setStatus)(e.target.value as TeacherStatus | "all")
           }
-          aria-label="Статус"
+          aria-label={valueLabel("Статус")}
           className={`${selectClass} min-w-[160px]`}
         >
-          <option value="all">Все статусы</option>
+          <option value="all">{tr("admin.students_view.vse_statusy")}</option>
           {TEACHER_STATUSES.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s}>{valueLabel(s)}</option>
           ))}
         </select>
         <ArchiveToggle
@@ -385,7 +386,7 @@ export function TeachersView() {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm text-blk-muted transition-colors hover:text-blk-text"
           >
             <X className="size-4" />
-            Сбросить
+            {tr("admin.students_view.sbrosit")}
           </button>
         )}
       </section>
@@ -409,14 +410,14 @@ export function TeachersView() {
                 onChange={(e) =>
                   bulkUpdate({ status: e.target.value as TeacherStatus })
                 }
-                aria-label="Сменить статус"
+                aria-label={tr("admin.students_view.smenit_status")}
                 className={bulkSelectClass}
               >
                 <option value="" disabled>
-                  Сменить статус…
+                  {tr("admin.students_view.smenit_status_2")}
                 </option>
                 {TEACHER_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s}>{valueLabel(s)}</option>
                 ))}
               </select>
               <select
@@ -428,16 +429,16 @@ export function TeachersView() {
                       e.target.value === NO_DEPARTMENT ? "" : e.target.value,
                   })
                 }
-                aria-label="Сменить кафедру"
+                aria-label={tr("admin.teachers_view.smenit_kafedru")}
                 className={bulkSelectClass}
               >
                 <option value="" disabled>
-                  Сменить кафедру…
+                  {tr("admin.teachers_view.smenit_kafedru_2")}
                 </option>
                 {db.departments.map((d) => (
                   <option key={d.id}>{d.name}</option>
                 ))}
-                <option value={NO_DEPARTMENT}>Без кафедры</option>
+                <option value={NO_DEPARTMENT}>{tr("admin.teacher_modal.bez_kafedry")}</option>
               </select>
             </>
           )}
@@ -453,7 +454,7 @@ export function TeachersView() {
                 <th className="w-12 py-3.5 pl-5">
                   <input
                     type="checkbox"
-                    aria-label="Выбрать всех на странице"
+                    aria-label={tr("admin.students_view.vybrat_vseh_na_stranice")}
                     checked={allOnPageSelected}
                     ref={(el) => {
                       if (el)
@@ -465,12 +466,12 @@ export function TeachersView() {
                     className="size-4 cursor-pointer accent-blk-accent"
                   />
                 </th>
-                <th className="py-3.5 pr-4 font-medium">Преподаватель</th>
-                <th className="py-3.5 pr-4 font-medium">Кафедра и должность</th>
-                <th className="py-3.5 pr-4 font-medium">Дисциплины</th>
-                <th className="py-3.5 pr-4 font-medium">Нагрузка</th>
-                <th className="py-3.5 pr-4 font-medium">Статус</th>
-                <th className="py-3.5 pr-5 text-right font-medium">Действия</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.ls9ua4")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.teachers_view.kafedra_i_dolzhnost")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.1lgx8ec")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("admin.teachers_view.nagruzka")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.rjiojw")}</th>
+                <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.students_view.deystviya")}</th>
               </tr>
             </thead>
             <tbody>
@@ -489,7 +490,7 @@ export function TeachersView() {
                     <td className="py-3 pl-5">
                       <input
                         type="checkbox"
-                        aria-label={`Выбрать ${t.name}`}
+                        aria-label={tr("admin.students_view.vybrat", { name: t.name })}
                         checked={isSelected}
                         onChange={() => toggleOne(t.id)}
                         className="size-4 cursor-pointer accent-blk-accent"
@@ -520,7 +521,7 @@ export function TeachersView() {
                           t.department ? "text-[#e4e4e9]" : "text-blk-muted"
                         }
                       >
-                        {t.department || "Без кафедры"}
+                        {t.department || tr("admin.teacher_modal.bez_kafedry")}
                       </div>
                       <div className="text-xs text-blk-muted">{t.position}</div>
                     </td>
@@ -547,7 +548,7 @@ export function TeachersView() {
                     <td className="py-3 pr-4">
                       <div className="flex w-28 flex-col gap-1.5">
                         <span className="text-xs text-[#e4e4e9] tabular-nums">
-                          {load} пар / нед
+                          {tr("admin.teachers_view.par_ned", { load })}
                         </span>
                         <div className="h-1 overflow-hidden rounded-full bg-[#26262c]">
                           <div
@@ -564,11 +565,11 @@ export function TeachersView() {
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${statusStyles[t.status]}`}
                       >
                         <span className="size-1.5 rounded-full bg-current" />
-                        {t.status}
+                        {valueLabel(t.status)}
                       </span>
                       {t.archivedAt && (
                         <div className="mt-1 text-[11px] text-blk-muted">
-                          в архиве с {formatShortDate(t.archivedAt)}
+                          {tr("admin.students_view.v_arhive_s", { formatShortDate: formatShortDate(t.archivedAt) })}
                         </div>
                       )}
                     </td>
@@ -577,8 +578,8 @@ export function TeachersView() {
                         {archived ? (
                           <button
                             type="button"
-                            aria-label={`Восстановить ${t.name}`}
-                            title="Восстановить"
+                            aria-label={tr("admin.students_view.vosstanovit", { name: t.name })}
+                            title={tr("common.bulk_bar.vosstanovit")}
                             disabled={busy}
                             onClick={() => restoreTeachers([t.id])}
                             className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-emerald-400/10 hover:text-emerald-300"
@@ -589,7 +590,7 @@ export function TeachersView() {
                           <>
                             <button
                               type="button"
-                              aria-label={`Редактировать ${t.name}`}
+                              aria-label={tr("admin.students_view.redaktirovat", { name: t.name })}
                               onClick={() =>
                                 setModal({ mode: "edit", teacher: t })
                               }
@@ -599,8 +600,8 @@ export function TeachersView() {
                             </button>
                             <button
                               type="button"
-                              aria-label={`В архив ${t.name}`}
-                              title="В архив"
+                              aria-label={tr("admin.students_view.v_arhiv_2", { name: t.name })}
+                              title={tr("common.bulk_bar.v_arhiv")}
                               disabled={busy}
                               onClick={() => archiveTeachers([t.id])}
                               className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
@@ -620,9 +621,9 @@ export function TeachersView() {
                     colSpan={7}
                     className="py-14 text-center text-sm text-blk-muted"
                   >
-                    {archived
-                      ? "В архиве никого нет"
-                      : "Преподаватели не найдены"}
+                    {valueLabel(archived
+                      ? tr("admin.students_view.v_arhive_nikogo_net")
+                      : tr("admin.teachers_view.prepodavateli_ne_naydeny"))}
                   </td>
                 </tr>
               )}
@@ -645,10 +646,10 @@ export function TeachersView() {
           key={modal.mode === "edit" ? modal.teacher.id : "create"}
           title={
             modal.mode === "edit"
-              ? "Редактировать преподавателя"
-              : "Добавить преподавателя"
+              ? tr("admin.teachers_view.redaktirovat_prepodavatelya")
+              : tr("admin.teachers_view.dobavit_prepodavatelya")
           }
-          submitLabel={modal.mode === "edit" ? "Сохранить" : "Добавить"}
+          submitLabel={modal.mode === "edit" ? tr("common.avatar_cropper.sohranit") : tr("admin.students_view.dobavit")}
           initial={modal.mode === "edit" ? modal.teacher : undefined}
           takenEmails={takenEmails}
           editId={modal.mode === "edit" ? modal.teacher.id : undefined}

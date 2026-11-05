@@ -8,7 +8,7 @@
  * payments_submit, payments_guard).
  */
 import { APP_TIME_ZONE } from "./calendar";
-import { tr, lazyMap } from "@/lib/i18n";
+import { tr, lazyMap, pluralForm } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 // ─── Лимиты (= функции базы) ────────────────────────────────────────────────
@@ -344,13 +344,13 @@ export function dueInText(dueDate: string, today: string) {
   if (n === 1) return tr("errors.payments.zavtra");
   if (n === -1) return tr("errors.payments.vchera");
   const abs = Math.abs(n);
-  const word =
-    abs % 10 === 1 && abs % 100 !== 11
-      ? tr("errors.payments.den")
-      : [2, 3, 4].includes(abs % 10) && ![12, 13, 14].includes(abs % 100)
-        ? tr("errors.payments.dnya")
-        : tr("errors.payments.dney");
-  return n > 0 ? tr("errors.payments.cherez", { abs, word: valueLabel(word) }) : tr("errors.payments.nazad", { abs, word: valueLabel(word) });
+  const word = pluralForm(
+    abs,
+    tr("errors.payments.den"),
+    tr("errors.payments.dnya"),
+    tr("errors.payments.dney"),
+  );
+  return n > 0 ? tr("errors.payments.cherez", { abs, word }) : tr("errors.payments.nazad", { abs, word });
 }
 
 /** План на учебный год: этот год, иначе последний. */

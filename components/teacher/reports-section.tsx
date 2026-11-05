@@ -28,6 +28,8 @@ import {
   type ReportKind as Kind,
   type ReportScope,
 } from "./reports-data";
+import { tr, lazyList, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 type Format = "pdf" | "excel";
 
 type ReportCard = {
@@ -38,29 +40,29 @@ type ReportCard = {
   allowAllGroups: boolean;
 };
 
-const cards: ReportCard[] = [
+const cards: ReportCard[] = lazyList(() => ([
   {
     kind: "performance",
-    title: "Ведомость успеваемости",
-    description: "РК1, РК2, экзамен и итоговая оценка по каждому студенту",
+    title: tr("teacher.reports_data.vedomost_uspevaemosti"),
+    description: tr("teacher.reports_section.rk1_rk2_ekzamen_i_itogovaya"),
     icon: Trophy,
     allowAllGroups: false,
   },
   {
     kind: "attendance",
-    title: "Журнал посещаемости за месяц",
-    description: "Посещения и пропуски на ваших парах",
+    title: tr("teacher.reports_section.zhurnal_poseschaemosti_za_mesyac"),
+    description: tr("teacher.reports_section.posescheniya_i_propuski_na_vashih"),
     icon: CalendarCheck,
     allowAllGroups: false,
   },
   {
     kind: "session",
-    title: "Итоговый отчет сессии",
-    description: "Средний балл, успеваемость, качество знаний и посещаемость",
+    title: tr("teacher.reports_data.itogovyy_otchet_sessii"),
+    description: tr("teacher.reports_section.sredniy_ball_uspevaemost_kachestvo_znani"),
     icon: FileText,
     allowAllGroups: true,
   },
-];
+]));
 
 type ExportRecord = {
   id: string;
@@ -88,36 +90,36 @@ function preview(
     const rows = performance(ctx, scope);
     const finals = rows.flatMap((r) => (r.final === null ? [] : [r.final]));
     return [
-      { label: "Средний итог", value: avg(finals) },
+      { label: tr("teacher.reports_section.sredniy_itog"), value: avg(finals) },
       {
-        label: "Оценки A/B",
+        label: tr("teacher.reports_section.ocenki_a_b"),
         value: String(finals.filter((f) => f >= qualityScore()).length),
       },
-      { label: "Студентов", value: String(rows.length) },
+      { label: tr("teacher.reports_data.studentov"), value: String(rows.length) },
     ];
   }
   if (kind === "attendance") {
     const rows = attendance(ctx, scope);
     return [
       {
-        label: "Посещаемость",
+        label: tr("teacher.reports_data.poseschaemost_2"),
         value: percent(avg(rows.map((r) => r.percent))),
       },
       {
-        label: "Пропусков",
+        label: tr("teacher.reports_section.propuskov"),
         value: String(rows.reduce((a, r) => a + r.missed, 0)),
       },
       {
-        label: "Без пропусков",
+        label: tr("teacher.reports_section.bez_propuskov"),
         value: String(rows.filter((r) => r.missed === 0).length),
       },
     ];
   }
   const rows = sessionSummary(ctx, scopesOf(ctx, scope.group));
   return [
-    { label: "Средний балл", value: avg(rows.map((r) => r.avg)) },
-    { label: "Успеваемость", value: percent(avg(rows.map((r) => r.passRate))) },
-    { label: "Качество", value: percent(avg(rows.map((r) => r.quality))) },
+    { label: tr("teacher.reports_data.sredniy_ball"), value: avg(rows.map((r) => r.avg)) },
+    { label: tr("teacher.reports_section.uspevaemost"), value: percent(avg(rows.map((r) => r.passRate))) },
+    { label: tr("teacher.reports_section.kachestvo"), value: percent(avg(rows.map((r) => r.quality))) },
   ];
 }
 
@@ -165,12 +167,12 @@ export function ReportsSection() {
             title: card.title,
             group:
               scope.group === "all"
-                ? "Все группы"
+                ? tr("teacher.ai_test_wizard.vse_gruppy")
                 : card.kind === "session"
                   ? scope.group
                   : `${scope.group} · ${subjectName(db, scope.subjectId)}`,
             format,
-            time: new Date().toLocaleTimeString("ru-RU", {
+            time: new Date().toLocaleTimeString(intlLocale(), {
               hour: "2-digit",
               minute: "2-digit",
             }),
@@ -178,11 +180,11 @@ export function ReportsSection() {
           ...prev,
         ].slice(0, 6),
       );
-    toast.success(`${card.title} сформирован`, {
+    toast.success(tr("teacher.reports_section.sformirovan", { title: card.title }), {
       description:
         format === "excel"
-          ? `Файл ${filename} сохранен`
-          : "В окне печати выберите «Сохранить как PDF»",
+          ? tr("teacher.reports_section.fayl_sohranen", { filename })
+          : tr("teacher.reports_section.v_okne_pechati_vyberite_sohranit"),
     });
   }
 
@@ -218,7 +220,7 @@ export function ReportsSection() {
 
               <label className="mt-4 flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-[#c9c9cf]">
-                  Группа
+                  {tr("common.value.17z28sn")}
                 </span>
                 <select
                   value={scope.group}
@@ -235,7 +237,7 @@ export function ReportsSection() {
                   className={fieldClass}
                 >
                   {card.allowAllGroups && (
-                    <option value="all">Все группы</option>
+                    <option value="all">{tr("teacher.ai_test_wizard.vse_gruppy")}</option>
                   )}
                   {scopes.map((g) => (
                     <option key={g.group}>{g.group}</option>
@@ -246,7 +248,7 @@ export function ReportsSection() {
               {subjectIds.length > 1 ? (
                 <label className="mt-3 flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-[#c9c9cf]">
-                    Дисциплина
+                    {tr("common.value.1xeg585")}
                   </span>
                   <select
                     value={scope.subjectId}
@@ -290,10 +292,10 @@ export function ReportsSection() {
               <div className="mt-auto grid grid-cols-2 gap-2 pt-5">
                 {(
                   [
-                    { format: "pdf", label: "Скачать PDF", icon: FileText },
+                    { format: "pdf", label: valueLabel("Скачать PDF"), icon: FileText },
                     {
                       format: "excel",
-                      label: "Скачать Excel",
+                      label: valueLabel("Скачать Excel"),
                       icon: FileSpreadsheet,
                     },
                   ] as const
@@ -310,7 +312,7 @@ export function ReportsSection() {
                     }`}
                   >
                     <BtnIcon className="size-4" />
-                    {label}
+                    {valueLabel(label)}
                   </button>
                 ))}
               </div>
@@ -326,7 +328,7 @@ export function ReportsSection() {
         <section className="rounded-2xl border border-blk-border bg-blk-card">
           <div className="flex items-center gap-3 border-b border-blk-border px-6 py-4">
             <History className="size-5 text-blk-accent" />
-            <h2 className="text-lg font-medium">Недавние выгрузки</h2>
+            <h2 className="text-lg font-medium">{tr("teacher.reports_section.nedavnie_vygruzki")}</h2>
           </div>
           {history.length > 0 ? (
             <ul className="divide-y divide-blk-border">
@@ -355,7 +357,7 @@ export function ReportsSection() {
             </ul>
           ) : (
             <p className="px-6 py-10 text-center text-sm text-blk-muted">
-              Здесь появятся отчеты, выгруженные в этой сессии
+              {tr("teacher.reports_section.zdes_poyavyatsya_otchety_vygruzhennye_v")}
             </p>
           )}
         </section>

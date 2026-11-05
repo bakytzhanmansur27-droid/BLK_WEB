@@ -11,12 +11,14 @@ import type { InboxItem } from "@/lib/data";
 import { useCurrentTeacher } from "./data";
 import { useTeacherPhoto } from "./teacher-photo";
 import { TeacherProfileModal } from "./teacher-profile-modal";
+import { tr, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 function greeting(hour: number) {
-  if (hour < 5) return "Доброй ночи";
-  if (hour < 12) return "Доброе утро";
-  if (hour < 18) return "Добрый день";
-  return "Добрый вечер";
+  if (hour < 5) return tr("teacher.teacher_header.dobroy_nochi");
+  if (hour < 12) return tr("teacher.teacher_header.dobroe_utro");
+  if (hour < 18) return tr("teacher.teacher_header.dobryy_den");
+  return tr("teacher.teacher_header.dobryy_vecher");
 }
 
 export function TeacherHeader({
@@ -51,7 +53,7 @@ export function TeacherHeader({
     };
   }, [open]);
 
-  const dateLabel = now?.toLocaleDateString("ru-RU", {
+  const dateLabel = now?.toLocaleDateString(intlLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -67,10 +69,10 @@ export function TeacherHeader({
         />
         <div className="border-l border-blk-border pl-5">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
-            {now ? greeting(now.getHours()) : "Здравствуйте"}, {firstName}
+            {valueLabel(now ? greeting(now.getHours()) : tr("teacher.teacher_header.zdravstvuyte"))}, {firstName}
           </h1>
           <p className="mt-0.5 text-sm text-blk-muted first-letter:uppercase">
-            {dateLabel ?? "Кабинет преподавателя"}
+            {dateLabel ?? tr("teacher.teacher_header.kabinet_prepodavatelya")}
           </p>
         </div>
       </div>
@@ -105,7 +107,7 @@ export function TeacherHeader({
                 <div className="text-xs text-blk-muted">{teacher?.email}</div>
                 {teacher?.department && (
                   <div className="mt-1 text-xs text-blk-muted">
-                    Кафедра: {teacher.department}
+                    {tr("teacher.teacher_header.kafedra", { department: teacher.department })}
                   </div>
                 )}
               </div>
@@ -119,7 +121,7 @@ export function TeacherHeader({
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
               >
                 <UserRound className="size-4 text-blk-accent" />
-                Профиль
+                {tr("teacher.teacher_mobile_app.profil")}
               </button>
               <button
                 type="button"
@@ -129,7 +131,7 @@ export function TeacherHeader({
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae] disabled:cursor-wait disabled:opacity-80"
               >
                 <LogOut className="size-4" />
-                Выйти
+                {tr("common.maintenance_screen.vyyti")}
               </button>
             </div>
           )}

@@ -18,6 +18,8 @@ import {
 } from "@/components/teacher/review-modal";
 import { useReviewSubmission } from "@/components/teacher/use-review";
 import { useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const FILTERS: SubmissionStatus[] = [
   "На проверке",
@@ -54,7 +56,7 @@ export function ReviewScreen() {
     <div className="flex flex-col gap-4">
       <div
         role="tablist"
-        aria-label="Статус"
+        aria-label={valueLabel("Статус")}
         data-no-swipe
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
       >
@@ -71,7 +73,7 @@ export function ReviewScreen() {
                 : "border-blk-border bg-blk-card text-[#c9c9cf]"
             }`}
           >
-            {f}
+            {valueLabel(f)}
             <span className="tabular-nums opacity-70">{countOf(f)}</span>
           </button>
         ))}
@@ -116,7 +118,7 @@ export function ReviewScreen() {
             {s.answer && (
               <div
                 role="group"
-                aria-label={`Ответ студента: ${s.student}`}
+                aria-label={tr("teacher.review_screen.otvet_studenta", { student: s.student })}
                 className="mt-3 flex gap-2.5 rounded-xl bg-[#17171b] px-3 py-3 text-sm"
               >
                 <MessageSquareText className="mt-0.5 size-4 shrink-0 text-blk-accent" />
@@ -126,9 +128,9 @@ export function ReviewScreen() {
               </div>
             )}
             <div className="mt-2 text-sm text-blk-muted">
-              Сдано {s.submittedAt}
+              {tr("teacher.review_modal.sdano", { submittedAt: s.submittedAt })}
               {s.late && (
-                <span className="text-amber-300"> · с опозданием</span>
+                <span className="text-amber-300">{" "}{tr("teacher.review_modal.s_opozdaniem")}</span>
               )}
             </div>
             {s.comment && s.status !== "На проверке" && (
@@ -146,16 +148,16 @@ export function ReviewScreen() {
                   : "border border-blk-border text-[#c9c9cf]"
               }`}
             >
-              {s.status === "На проверке" ? "Проверить" : "Изменить оценку"}
+              {valueLabel(s.status === "На проверке" ? tr("common.verify_view.proverit") : tr("teacher.review_screen.izmenit_ocenku"))}
             </button>
           </li>
         ))}
         {visible.length === 0 && (
           <li className="flex flex-col items-center gap-2 rounded-2xl bg-blk-card px-4 py-10 text-center text-sm text-blk-muted">
             <Inbox className="size-6" />
-            {filter === "На проверке"
-              ? "Все работы проверены"
-              : "Здесь пока пусто"}
+            {valueLabel(filter === "На проверке"
+              ? tr("teacher.review_screen.vse_raboty_provereny")
+              : tr("teacher.review_screen.zdes_poka_pusto"))}
           </li>
         )}
       </ul>
@@ -164,7 +166,7 @@ export function ReviewScreen() {
         href="/teacher#assignments"
         className="flex items-center justify-between rounded-2xl bg-blk-card px-4 py-3.5 text-sm"
       >
-        Модули и задания — в полной версии
+        {tr("teacher.review_screen.moduli_i_zadaniya_v_polnoy")}
         <ExternalLink className="size-4 text-blk-muted" />
       </Link>
 

@@ -18,6 +18,7 @@ import {
   type Module,
 } from "@/lib/data";
 import { useDataApi } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
 
 /** «+ Видео YouTube»: ссылка и название, предпросмотр по нажатию. */
 export function ModuleVideoModal({
@@ -37,7 +38,7 @@ export function ModuleVideoModal({
   function save(e: FormEvent) {
     e.preventDefault();
     const next = {
-      url: id ? undefined : "Вставьте ссылку на видео YouTube",
+      url: id ? undefined : tr("teacher.module_video_modal.vstavte_ssylku_na_video_youtube"),
       title: videoTitleError(title) ?? undefined,
     };
     setErrors(next);
@@ -45,21 +46,21 @@ export function ModuleVideoModal({
     void submit(async () => {
       try {
         await api.addModuleVideo(target.id, { url, title });
-        toast.success("Видео добавлено", {
+        toast.success(tr("teacher.module_video_modal.video_dobavleno"), {
           description: `${title.trim()} · ${target.title}`,
         });
         onClose();
       } catch (err) {
-        toastDataError(err, "Видео не добавлено");
+        toastDataError(err, tr("teacher.module_video_modal.video_ne_dobavleno"));
       }
     });
   }
 
   return (
-    <Modal title="Видео YouTube" onClose={onClose} closeOnBackdrop={false}>
+    <Modal title={tr("teacher.module_video_modal.video_youtube")} onClose={onClose} closeOnBackdrop={false}>
       <form onSubmit={save} noValidate>
         <div className="flex flex-col gap-4 px-6 py-5">
-          <Field label="Ссылка на видео" error={errors.url}>
+          <Field label={tr("teacher.module_video_modal.ssylka_na_video")} error={errors.url}>
             <input
               autoFocus
               inputMode="url"
@@ -72,7 +73,7 @@ export function ModuleVideoModal({
               className={fieldClass}
             />
           </Field>
-          <Field label="Название" error={errors.title}>
+          <Field label={tr("teacher.assignment_modal.nazvanie")} error={errors.title}>
             <input
               value={title}
               maxLength={VIDEO_TITLE_MAX}
@@ -80,20 +81,19 @@ export function ModuleVideoModal({
                 setTitle(e.target.value);
                 setErrors({});
               }}
-              placeholder="Лекция 3. Сортировки"
+              placeholder={tr("teacher.module_video_modal.lekciya_3_sortirovki")}
               className={fieldClass}
             />
           </Field>
           {id && (
-            <YoutubePlayer key={id} youtubeId={id} title={title || "Видео"} />
+            <YoutubePlayer key={id} youtubeId={id} title={title || tr("teacher.module_video_modal.video")} />
           )}
           <p className="text-xs text-blk-muted">
-            Только YouTube. Студенты смотрят видео без рекламных cookies
-            (youtube-nocookie), плеер загружается по нажатию.
+            {tr("teacher.module_video_modal.tolko_youtube_studenty_smotryat_video")}
           </p>
         </div>
         <ModalActions
-          submitLabel="Добавить видео"
+          submitLabel={tr("teacher.module_video_modal.dobavit_video")}
           onCancel={onClose}
           pending={pending}
         />

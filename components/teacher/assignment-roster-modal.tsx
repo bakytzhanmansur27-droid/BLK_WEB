@@ -6,13 +6,15 @@ import { Modal } from "@/components/ui/modal";
 import type { Assignment } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { assignmentRoster, type RosterState } from "./modules-data";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
-const STATE_LABEL: Record<RosterState, string> = {
-  submitted: "Сдал",
-  returned: "На доработке",
-  missing: "Не сдал",
-  graded: "Оценено",
-};
+const STATE_LABEL: Record<RosterState, string> = lazyMap(() => ({
+  submitted: tr("teacher.assignment_roster_modal.sdal"),
+  returned: valueLabel("На доработке"),
+  missing: tr("teacher.assignment_roster_modal.ne_sdal"),
+  graded: valueLabel("Оценено"),
+}));
 
 const STATE_STYLE: Record<RosterState, string> = {
   submitted: "border-amber-400/20 bg-amber-400/10 text-amber-300",
@@ -41,11 +43,11 @@ export function AssignmentRosterModal({
     <Modal title={assignment.title} onClose={onClose} size="lg">
       <div className="flex flex-col gap-4 px-6 py-5">
         <p className="text-sm">
-          Сдали <span className="font-semibold tabular-nums">{submitted}</span>
-          <span className="text-blk-muted"> из {total}</span>
+          {tr("teacher.reports_data.sdali")}{" "}<span className="font-semibold tabular-nums">{submitted}</span>
+          <span className="text-blk-muted">{" "}{tr("teacher.assignment_roster_modal.iz", { total })}</span>
           <span className="text-blk-muted"> · {assignment.group}</span>
         </p>
-        <ul className="flex flex-col gap-1.5" aria-label="Студенты группы">
+        <ul className="flex flex-col gap-1.5" aria-label={tr("teacher.assignment_roster_modal.studenty_gruppy")}>
           {rows.map((r) => (
             <li
               key={r.studentId}
@@ -59,21 +61,21 @@ export function AssignmentRosterModal({
                     <>
                       <span className="tabular-nums">{r.submittedAt}</span>
                       {r.late && (
-                        <span className="text-amber-300">· с опозданием</span>
+                        <span className="text-amber-300">{tr("teacher.review_modal.s_opozdaniem")}</span>
                       )}
                       {r.submission?.fileName && (
                         <span className="flex items-center gap-1">
-                          · <FileText className="size-3.5" /> файл
+                          · <FileText className="size-3.5" />{" "}{tr("common.blink_screen.fayl")}
                         </span>
                       )}
                       {r.submission?.answer && (
                         <span className="flex items-center gap-1">
-                          · <MessageSquareText className="size-3.5" /> текст
+                          · <MessageSquareText className="size-3.5" />{" "}{tr("teacher.assignment_roster_modal.tekst")}
                         </span>
                       )}
                     </>
                   ) : (
-                    <span>работа не сдана</span>
+                    <span>{tr("teacher.assignment_roster_modal.rabota_ne_sdana")}</span>
                   )}
                 </div>
               </div>
@@ -88,7 +90,7 @@ export function AssignmentRosterModal({
                 <button
                   type="button"
                   onClick={() => onReview(r.submission!.id)}
-                  aria-label={`${r.state === "submitted" ? "Проверить" : "Открыть"} работу: ${r.name}`}
+                  aria-label={tr("teacher.assignment_roster_modal.rabotu", { value: valueLabel(r.state === "submitted" ? tr("common.verify_view.proverit") : tr("teacher.tests_section.otkryt")), name: r.name })}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                     r.state === "submitted"
                       ? "bg-blk-accent text-[#1a1014] hover:bg-(--blk-accent-hover)"
@@ -96,14 +98,14 @@ export function AssignmentRosterModal({
                   }`}
                 >
                   <ClipboardCheck className="size-3.5" />
-                  {r.state === "submitted" ? "Проверить" : "Открыть"}
+                  {valueLabel(r.state === "submitted" ? tr("common.verify_view.proverit") : tr("teacher.tests_section.otkryt"))}
                 </button>
               )}
             </li>
           ))}
           {rows.length === 0 && (
             <li className="rounded-xl border border-dashed border-blk-border px-4 py-8 text-center text-sm text-blk-muted">
-              В группе нет активных студентов
+              {tr("teacher.assignment_roster_modal.v_gruppe_net_aktivnyh_studentov")}
             </li>
           )}
         </ul>

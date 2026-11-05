@@ -65,6 +65,8 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useTeacherId } from "./data";
 import { MAX_TIME } from "./tests-data";
+import { tr, lazyList, intlLocale } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Step = "source" | "params" | "loading" | "preview";
 
@@ -79,19 +81,19 @@ type EditableQuestion = {
 
 type QuestionErrors = Partial<Record<"text" | "options" | "correct", string>>;
 
-const STEPS: { id: Step; label: string }[] = [
-  { id: "source", label: "Материал" },
-  { id: "params", label: "Параметры" },
-  { id: "preview", label: "Вопросы" },
-];
+const STEPS: { id: Step; label: string }[] = lazyList(() => ([
+  { id: "source", label: tr("teacher.ai_test_wizard.material") },
+  { id: "params", label: tr("teacher.ai_test_wizard.parametry") },
+  { id: "preview", label: tr("teacher.ai_test_wizard.voprosy") },
+]));
 
-const LOADING_LINES = [
-  "Читаю материал…",
-  "Выделяю ключевые понятия…",
-  "Составляю вопросы…",
-  "Подбираю варианты ответов…",
-  "Проверяю правильные ответы…",
-];
+const LOADING_LINES = lazyList(() => ([
+  tr("teacher.ai_test_wizard.chitayu_material"),
+  tr("teacher.ai_test_wizard.vydelyayu_klyuchevye_ponyatiya"),
+  tr("teacher.ai_test_wizard.sostavlyayu_voprosy"),
+  tr("teacher.ai_test_wizard.podbirayu_varianty_otvetov"),
+  tr("teacher.ai_test_wizard.proveryayu_pravilnye_otvety"),
+]));
 
 const EMPTY_OPTIONS = 4;
 
@@ -110,15 +112,15 @@ const toGenerated = (q: EditableQuestion): GeneratedQuestion => ({
 
 function questionErrors(q: EditableQuestion): QuestionErrors {
   const e: QuestionErrors = {};
-  if (!q.text.trim()) e.text = "Введите текст вопроса";
+  if (!q.text.trim()) e.text = tr("teacher.tests_data.vvedite_tekst_voprosa");
   if (q.options.some((o) => !o.trim()))
-    e.options = "Заполните все варианты ответа";
+    e.options = tr("teacher.tests_data.zapolnite_vse_varianty_otveta");
   else if (
     new Set(q.options.map((o) => o.trim().toLowerCase())).size <
     q.options.length
   )
-    e.options = "Варианты ответа повторяются";
-  if (q.correct === null) e.correct = "Отметьте правильный ответ";
+    e.options = tr("teacher.ai_test_wizard.varianty_otveta_povtoryayutsya");
+  if (q.correct === null) e.correct = tr("teacher.ai_test_wizard.otmette_pravilnyy_otvet");
   return e;
 }
 
@@ -127,10 +129,8 @@ function DemoBanner({ fallback }: { fallback: boolean }) {
     <div className="mx-6 mt-5 flex items-start gap-2.5 rounded-xl border border-amber-300/25 bg-amber-300/5 px-3.5 py-2.5 text-xs text-amber-200/90">
       <Info className="mt-px size-4 shrink-0 text-amber-300" />
       <span>
-        <span className="font-medium text-amber-300">Демо-режим:</span>{" "}
-        {fallback ? "ИИ был недоступен, поэтому" : "ИИ не подключён, поэтому"}{" "}
-        вопросы составляются из текста материала автоматически — проверьте их
-        перед сохранением.
+        <span className="font-medium text-amber-300">{tr("teacher.ai_test_wizard.demo_rezhim")}</span>{" "}
+        {valueLabel(fallback ? tr("teacher.ai_test_wizard.ii_byl_nedostupen_poetomu") : tr("teacher.ai_test_wizard.ii_ne_podklyuchen_poetomu"))}{" "}{tr("teacher.ai_test_wizard.voprosy_sostavlyayutsya_iz_teksta_materi")}
       </span>
     </div>
   );
@@ -241,7 +241,7 @@ function Generating({
         {LOADING_LINES[line]}
       </p>
       <p className="mt-1 text-xs text-blk-muted">
-        Готовлю {count} вопр. — обычно это занимает несколько секунд
+        {tr("teacher.ai_test_wizard.gotovlyu_vopr_obychno_eto_zanimaet", { count })}
       </p>
       <div className="mt-4 h-1 w-56 overflow-hidden rounded-full bg-[#26262c]">
         <div className="h-full w-1/3 rounded-full bg-blk-accent motion-safe:animate-[blk-ai-bar_1.4s_ease-in-out_infinite]" />
@@ -267,7 +267,7 @@ function Generating({
         onClick={onCancel}
         className={`${secondaryButtonClass} mt-6`}
       >
-        Отмена
+        {tr("common.modal.otmena")}
       </button>
     </div>
   );
@@ -380,7 +380,7 @@ export function AiTestWizard({
       setSourceError(
         e instanceof ExtractTextError
           ? e.message
-          : "Не удалось прочитать файл — вставьте текст вручную",
+          : tr("teacher.ai_test_wizard.ne_udalos_prochitat_fayl_vstavte"),
       );
     } finally {
       if (run === extractRun.current) setExtracting(false);
@@ -413,7 +413,7 @@ export function AiTestWizard({
       setSourceError(
         e instanceof DataError
           ? e.message
-          : "Не удалось скачать файл материала",
+          : tr("teacher.ai_test_wizard.ne_udalos_skachat_fayl_materiala"),
       );
     }
   }
@@ -456,15 +456,15 @@ export function AiTestWizard({
         toast.error(e.message);
         return;
       }
-      toast.error("Тест не сгенерирован", {
+      toast.error(tr("teacher.ai_test_wizard.test_ne_sgenerirovan"), {
         description:
           e instanceof GenerateTestError
             ? e.message
-            : "Что-то пошло не так — попробуйте ещё раз",
+            : tr("teacher.ai_test_wizard.chto_to_poshlo_ne_tak"),
         action:
           using.kind === "ai" && canFallbackToDemo(e)
             ? {
-                label: "Сгенерировать в демо-режиме",
+                label: tr("teacher.ai_test_wizard.sgenerirovat_v_demo_rezhime"),
                 onClick: () => void generate(demoEngine),
               }
             : undefined,
@@ -498,13 +498,13 @@ export function AiTestWizard({
       patchQuestion(target.id, { ...next, regenerating: false });
     } catch (e) {
       patchQuestion(target.id, { regenerating: false });
-      toast.error("Вопрос не перегенерирован", {
+      toast.error(tr("teacher.ai_test_wizard.vopros_ne_peregenerirovan"), {
         description:
-          e instanceof GenerateTestError ? e.message : "Попробуйте ещё раз",
+          e instanceof GenerateTestError ? e.message : tr("teacher.ai_test_wizard.poprobuyte_esche_raz"),
         action:
           using.kind === "ai" && canFallbackToDemo(e)
             ? {
-                label: "Заменить в демо-режиме",
+                label: tr("teacher.ai_test_wizard.zamenit_v_demo_rezhime"),
                 onClick: () => void regenerate(index, demoEngine),
               }
             : undefined,
@@ -533,10 +533,10 @@ export function AiTestWizard({
 
   const time = Number(timeLimit);
   const titleError =
-    checked && !title.trim() ? "Введите название теста" : undefined;
+    checked && !title.trim() ? tr("teacher.tests_data.vvedite_nazvanie_testa") : undefined;
   const timeError =
     checked && (!Number.isInteger(time) || time < 1 || time > MAX_TIME)
-      ? `От 1 до ${MAX_TIME} минут`
+      ? tr("teacher.tests_data.ot_1_do_minut", { MAX_TIME })
       : undefined;
 
   function save() {
@@ -551,12 +551,12 @@ export function AiTestWizard({
       !questions.length ||
       !pair
     ) {
-      toast.error("Черновик не сохранён", {
+      toast.error(tr("teacher.ai_test_wizard.chernovik_ne_sohranen"), {
         description: !questions.length
-          ? "Добавьте хотя бы один вопрос"
+          ? tr("teacher.ai_test_wizard.dobavte_hotya_by_odin_vopros")
           : bad.length
-            ? `Проверьте вопросы с ошибками: ${bad.length}`
-            : "Проверьте название и лимит времени",
+            ? tr("teacher.ai_test_wizard.proverte_voprosy_s_oshibkami", { count: bad.length })
+            : tr("teacher.ai_test_wizard.proverte_nazvanie_i_limit_vremeni"),
       });
       return;
     }
@@ -576,7 +576,7 @@ export function AiTestWizard({
           })),
         });
       } catch (e) {
-        toastDataError(e, "Черновик не сохранён");
+        toastDataError(e, tr("teacher.ai_test_wizard.chernovik_ne_sohranen"));
         return;
       }
       onSaved(test);
@@ -588,7 +588,7 @@ export function AiTestWizard({
       (step === "preview" && questions.length > 0) || step === "loading";
     if (
       !hasWork ||
-      window.confirm("Закрыть? Сгенерированные вопросы не сохранятся.")
+      window.confirm(tr("teacher.ai_test_wizard.zakryt_sgenerirovannye_voprosy_ne_sohran"))
     ) {
       generateRun.current++;
       onClose();
@@ -601,7 +601,7 @@ export function AiTestWizard({
 
   return (
     <Modal
-      title="Создать тест с ИИ"
+      title={tr("teacher.ai_test_wizard.sozdat_test_s_ii")}
       onClose={requestClose}
       size="lg"
       closeOnBackdrop={false}
@@ -615,8 +615,8 @@ export function AiTestWizard({
             <div className="flex gap-1.5">
               {(
                 [
-                  { id: "materials", label: "Мои материалы", icon: FolderOpen },
-                  { id: "text", label: "Вставить текст", icon: ClipboardPaste },
+                  { id: "materials", label: valueLabel("Мои материалы"), icon: FolderOpen },
+                  { id: "text", label: valueLabel("Вставить текст"), icon: ClipboardPaste },
                 ] as const
               ).map((t) => (
                 <button
@@ -631,7 +631,7 @@ export function AiTestWizard({
                   }`}
                 >
                   <t.icon className="size-3.5" />
-                  {t.label}
+                  {valueLabel(t.label)}
                 </button>
               ))}
             </div>
@@ -647,7 +647,7 @@ export function AiTestWizard({
                         type="button"
                         disabled={!ok || extracting}
                         onClick={() => pickMaterial(m.id)}
-                        title={ok ? undefined : "Нужен PDF, DOCX или TXT"}
+                        title={ok ? undefined : tr("teacher.ai_test_wizard.nuzhen_pdf_docx_ili_txt")}
                         className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed ${
                           active
                             ? "border-blk-accent/50 bg-blk-accent/5"
@@ -662,7 +662,7 @@ export function AiTestWizard({
                             {m.name}
                           </span>
                           <span className="block truncate text-xs text-blk-muted">
-                            {m.category} · {m.group ?? "Все группы"}
+                            {valueLabel(m.category)} · {m.group ?? tr("teacher.ai_test_wizard.vse_gruppy")}
                             {m.subjectId
                               ? ` · ${subjectName(db, m.subjectId)}`
                               : ""}{" "}
@@ -673,7 +673,7 @@ export function AiTestWizard({
                           <LoaderCircle className="size-4 shrink-0 animate-spin text-blk-accent" />
                         ) : !ok ? (
                           <span className="shrink-0 text-[11px] text-blk-muted uppercase">
-                            {extensionOf(m.name).slice(1) || "файл"}
+                            {extensionOf(m.name).slice(1) || tr("common.blink_screen.fayl")}
                           </span>
                         ) : null}
                       </button>
@@ -682,8 +682,7 @@ export function AiTestWizard({
                 })}
                 {materials.length === 0 && (
                   <li className="rounded-xl border border-dashed border-[#3a3a42] px-4 py-6 text-center text-sm text-blk-muted">
-                    Материалов пока нет — загрузите их во вкладке «Задания &
-                    Файлы» или вставьте текст
+                    {tr("teacher.ai_test_wizard.materialov_poka_net_zagruzite_ih")}
                   </li>
                 )}
               </ul>
@@ -702,9 +701,9 @@ export function AiTestWizard({
                   ) : (
                     <FileUp className="size-3.5" />
                   )}
-                  Файл с компьютера
+                  {tr("teacher.ai_test_wizard.fayl_s_kompyutera")}
                 </button>
-                PDF, DOCX или TXT — файл никуда не загружается
+                {tr("teacher.ai_test_wizard.pdf_docx_ili_txt_fayl")}
                 <input
                   ref={fileRef}
                   type="file"
@@ -733,8 +732,8 @@ export function AiTestWizard({
                 <Field
                   label={
                     sourceName
-                      ? `Текст из «${sourceName}» — можно поправить`
-                      : "Текст материала"
+                      ? tr("teacher.ai_test_wizard.tekst_iz_mozhno_popravit", { sourceName })
+                      : tr("teacher.ai_test_wizard.tekst_materiala")
                   }
                 >
                   <textarea
@@ -744,7 +743,7 @@ export function AiTestWizard({
                       setSourceText(e.target.value);
                       setSourceError(null);
                     }}
-                    placeholder="Вставьте текст лекции, конспекта или главы учебника"
+                    placeholder={tr("teacher.ai_test_wizard.vstavte_tekst_lekcii_konspekta_ili")}
                     className={`${fieldClass} resize-y font-normal leading-relaxed`}
                   />
                 </Field>
@@ -755,20 +754,19 @@ export function AiTestWizard({
                       : "text-blk-muted"
                   }`}
                 >
-                  {chars.toLocaleString("ru-RU")} симв.
-                  {chars < MIN_SOURCE_CHARS &&
-                    ` · нужно хотя бы ${MIN_SOURCE_CHARS}`}
+                  {tr("teacher.ai_test_wizard.simv", { toLocaleString: chars.toLocaleString(intlLocale()), value: chars < MIN_SOURCE_CHARS &&
+                    tr("teacher.ai_test_wizard.nuzhno_hotya_by", { MIN_SOURCE_CHARS }) })}
                 </p>
               </div>
             )}
           </div>
-          <Footer info={sourceName ? `Источник: ${sourceName}` : undefined}>
+          <Footer info={sourceName ? tr("teacher.ai_test_wizard.istochnik", { sourceName }) : undefined}>
             <button
               type="button"
               onClick={requestClose}
               className={secondaryButtonClass}
             >
-              Отмена
+              {tr("common.modal.otmena")}
             </button>
             <button
               type="button"
@@ -776,7 +774,7 @@ export function AiTestWizard({
               onClick={() => setStep("params")}
               className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
             >
-              Далее
+              {tr("teacher.ai_test_wizard.dalee")}
             </button>
           </Footer>
         </>
@@ -786,7 +784,7 @@ export function AiTestWizard({
         <>
           <div className="grid gap-5 px-6 pt-5 pb-6 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Field label="Группа и дисциплина">
+              <Field label={tr("teacher.gradebook_section.gruppa_i_disciplina")}>
                 <select
                   value={pairKey}
                   onChange={(e) => setPairKey(e.target.value)}
@@ -802,7 +800,7 @@ export function AiTestWizard({
             </div>
             <div className="sm:col-span-2">
               <div className="flex items-center justify-between text-xs font-medium text-[#c9c9cf]">
-                <label htmlFor="ai-count">Количество вопросов</label>
+                <label htmlFor="ai-count">{tr("teacher.ai_test_wizard.kolichestvo_voprosov")}</label>
                 <span className="text-sm font-semibold text-blk-accent tabular-nums">
                   {count}
                 </span>
@@ -823,29 +821,29 @@ export function AiTestWizard({
             </div>
             <div className="sm:col-span-2">
               <span className="text-xs font-medium text-[#c9c9cf]">
-                Сложность
+                {tr("teacher.ai_test_wizard.slozhnost")}
               </span>
               <div className="mt-1.5">
                 <Segmented
-                  label="Сложность"
+                  label={tr("teacher.ai_test_wizard.slozhnost")}
                   value={difficulty}
                   options={DIFFICULTIES}
                   onChange={setDifficulty}
                 />
               </div>
             </div>
-            <Field label="Тип вопросов">
+            <Field label={tr("teacher.ai_test_wizard.tip_voprosov")}>
               <select disabled className={`${fieldClass} disabled:opacity-70`}>
-                <option>Один правильный ответ</option>
+                <option>{tr("teacher.ai_test_wizard.odin_pravilnyy_otvet")}</option>
               </select>
             </Field>
             <div>
               <span className="text-xs font-medium text-[#c9c9cf]">
-                Язык теста
+                {tr("teacher.ai_test_wizard.yazyk_testa")}
               </span>
               <div className="mt-1.5">
                 <Segmented
-                  label="Язык теста"
+                  label={tr("teacher.ai_test_wizard.yazyk_testa")}
                   value={language}
                   options={TEST_LANGUAGES}
                   onChange={setLanguage}
@@ -853,20 +851,19 @@ export function AiTestWizard({
               </div>
               {language === "kk" && engine?.kind === "demo" && (
                 <p className="mt-1.5 text-xs text-blk-muted">
-                  В демо-режиме на казахском — только формулировки вопросов,
-                  ответы — на языке материала
+                  {tr("teacher.ai_test_wizard.v_demo_rezhime_na_kazahskom")}
                 </p>
               )}
             </div>
           </div>
-          <Footer info={`${chars.toLocaleString("ru-RU")} симв. материала`}>
+          <Footer info={tr("teacher.ai_test_wizard.simv_materiala", { toLocaleString: chars.toLocaleString(intlLocale()) })}>
             <button
               type="button"
               onClick={() => setStep("source")}
               className={secondaryButtonClass}
             >
               <ArrowLeft className="size-4" />
-              Назад
+              {tr("common.blink_entry.nazad")}
             </button>
             <button
               type="button"
@@ -875,7 +872,7 @@ export function AiTestWizard({
               className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <Sparkles className="size-4" />
-              {cooldown > 0 ? `Подождите ${cooldown} с` : "Сгенерировать"}
+              {cooldown > 0 ? tr("teacher.ai_test_wizard.podozhdite_s", { cooldown }) : tr("teacher.ai_test_wizard.sgenerirovat")}
             </button>
           </Footer>
         </>
@@ -888,14 +885,14 @@ export function AiTestWizard({
       {step === "preview" && (
         <>
           <div className="grid gap-4 px-6 pt-5 sm:grid-cols-[1fr_9rem_8rem]">
-            <Field label="Название теста" error={titleError}>
+            <Field label={tr("teacher.ai_test_wizard.nazvanie_testa")} error={titleError}>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className={fieldClass}
               />
             </Field>
-            <Field label="Тип теста">
+            <Field label={tr("teacher.ai_test_wizard.tip_testa")}>
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as TestKind)}
@@ -903,11 +900,11 @@ export function AiTestWizard({
                 className={fieldClass}
               >
                 {TEST_KINDS.map((k) => (
-                  <option key={k}>{k}</option>
+                  <option key={k}>{valueLabel(k)}</option>
                 ))}
               </select>
             </Field>
-            <Field label="Лимит, мин" error={timeError}>
+            <Field label={tr("teacher.ai_test_wizard.limit_min")} error={timeError}>
               <input
                 inputMode="numeric"
                 value={timeLimit}
@@ -933,11 +930,11 @@ export function AiTestWizard({
           <div className="px-6 pt-5 pb-5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">
-                Вопросы{" "}
+                {tr("teacher.ai_test_wizard.voprosy")}{" "}
                 <span className="text-blk-muted">· {questions.length}</span>
               </h3>
               <span className="text-xs text-blk-muted">
-                {pair?.label} · правильный ответ — кружок слева
+                {tr("teacher.ai_test_wizard.pravilnyy_otvet_kruzhok_sleva", { label: pair?.label })}
               </span>
             </div>
 
@@ -968,8 +965,8 @@ export function AiTestWizard({
                           onChange={(e) =>
                             patchQuestion(q.id, { text: e.target.value })
                           }
-                          placeholder="Текст вопроса"
-                          aria-label={`Текст вопроса ${qi + 1}`}
+                          placeholder={tr("teacher.ai_test_wizard.tekst_voprosa")}
+                          aria-label={tr("teacher.ai_test_wizard.tekst_voprosa_2", { value: qi + 1 })}
                           className={`${fieldClass} resize-none bg-[#101013]`}
                         />
                         {qe.text && (
@@ -981,8 +978,8 @@ export function AiTestWizard({
                       <div className="mt-1.5 flex shrink-0">
                         <button
                           type="button"
-                          title="Перегенерировать вопрос"
-                          aria-label={`Перегенерировать вопрос ${qi + 1}`}
+                          title={tr("teacher.ai_test_wizard.peregenerirovat_vopros")}
+                          aria-label={tr("teacher.ai_test_wizard.peregenerirovat_vopros_2", { value: qi + 1 })}
                           disabled={q.regenerating}
                           onClick={() => regenerate(qi)}
                           className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-blk-accent/10 hover:text-blk-accent disabled:pointer-events-none"
@@ -993,8 +990,8 @@ export function AiTestWizard({
                         </button>
                         <button
                           type="button"
-                          title="Удалить вопрос"
-                          aria-label={`Удалить вопрос ${qi + 1}`}
+                          title={tr("teacher.ai_test_wizard.udalit_vopros")}
+                          aria-label={tr("teacher.ai_test_wizard.udalit_vopros_2", { value: qi + 1 })}
                           disabled={q.regenerating}
                           onClick={() =>
                             setQuestions((qs) =>
@@ -1010,7 +1007,7 @@ export function AiTestWizard({
 
                     <ul
                       role="radiogroup"
-                      aria-label={`Правильный ответ на вопрос ${qi + 1}`}
+                      aria-label={tr("teacher.ai_test_wizard.pravilnyy_otvet_na_vopros", { value: qi + 1 })}
                       className="mt-3 flex flex-col gap-2 pl-9"
                     >
                       {q.options.map((o, oi) => {
@@ -1021,8 +1018,8 @@ export function AiTestWizard({
                               type="button"
                               role="radio"
                               aria-checked={right}
-                              aria-label={`Вариант ${oi + 1} правильный`}
-                              title="Правильный ответ"
+                              aria-label={tr("teacher.ai_test_wizard.variant_pravilnyy", { value: oi + 1 })}
+                              title={tr("teacher.ai_test_wizard.pravilnyy_otvet")}
                               disabled={q.regenerating}
                               onClick={() =>
                                 patchQuestion(q.id, { correct: oi })
@@ -1047,8 +1044,8 @@ export function AiTestWizard({
                                   ),
                                 })
                               }
-                              placeholder={`Вариант ${oi + 1}`}
-                              aria-label={`Вопрос ${qi + 1}, вариант ${oi + 1}`}
+                              placeholder={tr("teacher.ai_test_wizard.variant", { value: oi + 1 })}
+                              aria-label={tr("teacher.ai_test_wizard.vopros_variant", { value: qi + 1, value2: oi + 1 })}
                               className={`w-full rounded-lg border bg-[#101013] px-3 py-2 text-sm outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
                                 right
                                   ? "border-blk-accent/40"
@@ -1075,19 +1072,19 @@ export function AiTestWizard({
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#3a3a42] py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:bg-blk-accent/5 hover:text-blk-accent"
             >
               <Plus className="size-4" />
-              Добавить вопрос вручную
+              {tr("teacher.ai_test_wizard.dobavit_vopros_vruchnuyu")}
             </button>
           </div>
 
           <Footer
-            info={`${questions.length} вопр. · с ответом ${correctTotal}/${questions.length} · ${timeLimit || "—"} мин`}
+            info={tr("teacher.ai_test_wizard.vopr_s_otvetom_min", { count: questions.length, correctTotal, value: timeLimit || "—" })}
           >
             <button
               type="button"
               onClick={() => {
                 if (
                   window.confirm(
-                    "Сгенерировать заново? Правки в вопросах пропадут.",
+                    tr("teacher.ai_test_wizard.sgenerirovat_zanovo_pravki_v_voprosah"),
                   )
                 )
                   void generate();
@@ -1096,7 +1093,7 @@ export function AiTestWizard({
               className={`${secondaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <RefreshCw className="size-4" />
-              {cooldown > 0 ? `Заново через ${cooldown} с` : "Заново"}
+              {cooldown > 0 ? tr("teacher.ai_test_wizard.zanovo_cherez_s", { cooldown }) : tr("teacher.ai_test_wizard.zanovo")}
             </button>
             <button
               type="button"
@@ -1109,7 +1106,7 @@ export function AiTestWizard({
               ) : (
                 <FilePen className="size-4" />
               )}
-              Сохранить как черновик теста
+              {tr("teacher.ai_test_wizard.sohranit_kak_chernovik_testa")}
             </button>
           </Footer>
         </>

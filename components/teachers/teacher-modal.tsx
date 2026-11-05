@@ -17,6 +17,8 @@ import {
   type TeacherStatus,
 } from "@/lib/data";
 import { useDatabase, useSubjects } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Props = {
   title: string;
@@ -85,14 +87,14 @@ export function TeacherModal({
     const phone = values.phone.trim();
 
     const next: Errors = {};
-    if (name.split(" ").length < 2) next.name = "Укажите фамилию и имя";
-    if (!EMAIL_RE.test(email)) next.email = "Некорректный email";
+    if (name.split(" ").length < 2) next.name = tr("admin.student_modal.ukazhite_familiyu_i_imya");
+    if (!EMAIL_RE.test(email)) next.email = tr("admin.student_modal.nekorrektnyy_email");
     else if (takenEmails.includes(email))
-      next.email = "Преподаватель с таким email уже есть";
+      next.email = tr("admin.teacher_modal.prepodavatel_s_takim_email_uzhe");
     if (phone && phone.replace(/\D/g, "").length < 10)
-      next.phone = "Номер слишком короткий";
+      next.phone = tr("admin.teacher_modal.nomer_slishkom_korotkiy");
     if (values.subjectIds.length === 0)
-      next.subjectIds = "Выберите хотя бы одну дисциплину";
+      next.subjectIds = tr("admin.teacher_modal.vyberite_hotya_by_odnu_disciplinu");
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -105,12 +107,12 @@ export function TeacherModal({
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 py-5">
           <div className="col-span-2">
-            <Field label="ФИО" error={errors.name}>
+            <Field label={valueLabel("ФИО")} error={errors.name}>
               <input
                 autoFocus
                 value={values.name}
                 onChange={(e) => update("name", e.target.value)}
-                placeholder="Фамилия Имя Отчество"
+                placeholder={tr("admin.student_modal.familiya_imya_otchestvo")}
                 className={fieldClass}
               />
             </Field>
@@ -124,7 +126,7 @@ export function TeacherModal({
               className={fieldClass}
             />
           </Field>
-          <Field label="Телефон" error={errors.phone}>
+          <Field label={valueLabel("Телефон")} error={errors.phone}>
             <input
               type="tel"
               value={values.phone}
@@ -133,19 +135,19 @@ export function TeacherModal({
               className={fieldClass}
             />
           </Field>
-          <Field label="Кафедра">
+          <Field label={valueLabel("Кафедра")}>
             <select
               value={values.department}
               onChange={(e) => update("department", e.target.value)}
               className={fieldClass}
             >
-              <option value="">Без кафедры</option>
+              <option value="">{tr("admin.teacher_modal.bez_kafedry")}</option>
               {departments.map((d) => (
                 <option key={d.id}>{d.name}</option>
               ))}
             </select>
           </Field>
-          <Field label="Должность">
+          <Field label={valueLabel("Должность")}>
             <select
               value={values.position}
               onChange={(e) => update("position", e.target.value)}
@@ -159,7 +161,7 @@ export function TeacherModal({
 
           <fieldset className="col-span-2 flex flex-col gap-1.5">
             <legend className="mb-1.5 text-xs font-medium text-[#c9c9cf]">
-              Дисциплины
+              {tr("common.value.1lgx8ec")}
               {values.subjectIds.length > 0 && (
                 <span className="ml-1.5 text-blk-muted">
                   · {values.subjectIds.length}
@@ -195,7 +197,7 @@ export function TeacherModal({
           </fieldset>
 
           <div className="col-span-2">
-            <Field label="Статус">
+            <Field label={valueLabel("Статус")}>
               <select
                 value={values.status}
                 onChange={(e) =>
@@ -204,7 +206,7 @@ export function TeacherModal({
                 className={fieldClass}
               >
                 {TEACHER_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s}>{valueLabel(s)}</option>
                 ))}
               </select>
             </Field>
@@ -215,8 +217,7 @@ export function TeacherModal({
           <ResendInvite kind="teachers" id={editId} email={values.email} />
         ) : (
           <p className="mx-6 mb-5 text-xs text-blk-muted">
-            После сохранения на email придёт приглашение: ссылка, чтобы задать
-            пароль и войти в кабинет.
+            {tr("admin.student_modal.posle_sohraneniya_na_email_pridet")}
           </p>
         )}
 

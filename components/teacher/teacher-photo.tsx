@@ -7,6 +7,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { AvatarCropper, checkAvatarFile } from "@/components/ui/avatar-cropper";
 import { secondaryButtonClass } from "@/components/ui/modal";
 import { useDataApi } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Фото профиля преподавателя (миграция 20261109120000_teacher_avatar).
@@ -71,9 +73,9 @@ export function TeacherPhotoEditor({ id, name }: { id: string; name: string }) {
     try {
       set(await api.uploadTeacherAvatar(image));
       setFile(null);
-      toast.success("Фото обновлено");
+      toast.success(tr("teacher.teacher_photo.foto_obnovleno"));
     } catch (e) {
-      toast.error("Фото не сохранено", { description: (e as Error).message });
+      toast.error(tr("teacher.teacher_photo.foto_ne_sohraneno"), { description: (e as Error).message });
     }
   }
 
@@ -82,9 +84,9 @@ export function TeacherPhotoEditor({ id, name }: { id: string; name: string }) {
     try {
       await api.removeTeacherAvatar();
       set(null);
-      toast.success("Фото удалено");
+      toast.success(tr("teacher.teacher_photo.foto_udaleno"));
     } catch (e) {
-      toast.error("Фото не удалено", { description: (e as Error).message });
+      toast.error(tr("teacher.teacher_photo.foto_ne_udaleno"), { description: (e as Error).message });
     } finally {
       setRemoving(false);
     }
@@ -100,7 +102,7 @@ export function TeacherPhotoEditor({ id, name }: { id: string; name: string }) {
           className={secondaryButtonClass}
         >
           <Camera className="size-4" />
-          {path ? "Сменить фото" : "Загрузить фото"}
+          {valueLabel(path ? tr("teacher.teacher_photo.smenit_foto") : tr("teacher.teacher_photo.zagruzit_foto"))}
         </button>
         {path && (
           <button
@@ -110,7 +112,7 @@ export function TeacherPhotoEditor({ id, name }: { id: string; name: string }) {
             className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-[#ff8fae] disabled:opacity-50"
           >
             <Trash2 className="size-4" />
-            Удалить
+            {tr("teacher.teacher_photo.udalit")}
           </button>
         )}
       </div>
@@ -118,7 +120,7 @@ export function TeacherPhotoEditor({ id, name }: { id: string; name: string }) {
         ref={inputRef}
         type="file"
         accept="image/*"
-        aria-label="Фото профиля"
+        aria-label={tr("common.avatar_cropper.foto_profilya")}
         hidden
         onChange={(e) => {
           const ok = checkAvatarFile(e.target.files?.[0]);

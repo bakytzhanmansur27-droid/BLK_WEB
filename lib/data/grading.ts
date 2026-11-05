@@ -1,5 +1,6 @@
 import { institution, weightedFinal } from "./institution";
-import { tr } from "@/lib/i18n";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Шкала букв из настроек учреждения (по умолчанию — казахстанская A…F).
@@ -67,11 +68,11 @@ export function gradeFinal(g: {
 export const GRADE_PARTS = ["rk1", "rk2", "exam"] as const;
 export type GradePart = (typeof GRADE_PARTS)[number];
 
-export const GRADE_PART_LABEL: Record<GradePart, string> = {
-  rk1: "РК1",
-  rk2: "РК2",
-  exam: "Экзамен",
-};
+export const GRADE_PART_LABEL: Record<GradePart, string> = lazyMap(() => ({
+  rk1: valueLabel("РК1"),
+  rk2: valueLabel("РК2"),
+  exam: valueLabel("Экзамен"),
+}));
 
 /**
  * Период, за который подсказывается средний балл (недели от начала текущего

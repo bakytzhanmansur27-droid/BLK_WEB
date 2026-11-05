@@ -18,6 +18,8 @@ import {
   useTeacherId,
   type TodayLesson,
 } from "@/components/teacher/data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * День преподавателя для мобилки — те же селекторы, что у веб-кабинета
@@ -46,13 +48,13 @@ export function useTeacherDay(now: Date | null) {
 
   /** Почему QR сейчас недоступен и когда будет — для подсказки */
   function qrUnavailable(): string {
-    if (!now) return "Загружаем расписание…";
+    if (!now) return tr("teacher.use_teacher_day.zagruzhaem_raspisanie");
     const upcoming = today.find((l) => qrWindow(l.slot, now) === "before");
     if (upcoming)
       return `${qrButtonHint(upcoming.slot, "before")} · ${upcoming.subject}, ${upcoming.group}`;
-    if (!next) return "В расписании нет ваших пар";
+    if (!next) return tr("teacher.current_lesson.v_raspisanii_net_vashih_par");
     const slot = slots()[next.lesson.slot];
-    return `${today.length ? "Сегодня пар больше нет" : "Сегодня пар нет"}. Ближайшая — ${nextDayLabel(next)}, ${next.lesson.slot + 1} пара ${slot.start}–${slot.end} · ${next.lesson.subject}, ${next.lesson.group}`;
+    return tr("teacher.use_teacher_day.blizhayshaya_para", { value: valueLabel(today.length ? tr("teacher.use_teacher_day.segodnya_par_bolshe_net") : tr("teacher.current_lesson.segodnya_par_net")), nextDayLabel: nextDayLabel(next), value2: next.lesson.slot + 1, start: slot.start, end: slot.end, subject: next.lesson.subject, group: next.lesson.group });
   }
 
   return {

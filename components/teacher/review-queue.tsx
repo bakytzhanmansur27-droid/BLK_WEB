@@ -14,6 +14,8 @@ import {
 import { useTeacherId } from "./data";
 import { ReviewModal, type ReviewResult } from "./review-modal";
 import { useReviewSubmission } from "./use-review";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 const statusStyles: Record<SubmissionStatus, string> = {
   "На проверке": "border-amber-400/20 bg-amber-400/10 text-amber-300",
@@ -57,7 +59,7 @@ export function ReviewQueue() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
           <div className="flex items-center gap-3">
             <Inbox className="size-5 text-blk-accent" />
-            <h2 className="text-lg font-medium">На проверке</h2>
+            <h2 className="text-lg font-medium">{tr("common.value.11grkxv")}</h2>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {statusFilters.map((f) => (
@@ -72,7 +74,7 @@ export function ReviewQueue() {
                     : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
                 }`}
               >
-                {f === "all" ? "Все" : f}{" "}
+                {valueLabel(f === "all" ? tr("teacher.tests_section.vse") : f)}{" "}
                 <span className="text-blk-muted tabular-nums">
                   {countOf(f)}
                 </span>
@@ -85,13 +87,13 @@ export function ReviewQueue() {
           <table className="w-full min-w-[920px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
-                <th className="py-3.5 pr-4 pl-6 font-medium">Студент</th>
-                <th className="py-3.5 pr-4 font-medium">Группа</th>
-                <th className="py-3.5 pr-4 font-medium">Файл</th>
-                <th className="py-3.5 pr-4 font-medium">Дата сдачи</th>
-                <th className="py-3.5 pr-4 font-medium">Статус</th>
-                <th className="py-3.5 pr-4 font-medium">Оценка</th>
-                <th className="py-3.5 pr-6 text-right font-medium">Действие</th>
+                <th className="py-3.5 pr-4 pl-6 font-medium">{tr("common.verify_view.student")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("teacher.review_queue.fayl")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("teacher.review_queue.data_sdachi")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.value.rjiojw")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("teacher.reports_data.ocenka")}</th>
+                <th className="py-3.5 pr-6 text-right font-medium">{tr("teacher.review_queue.deystvie")}</th>
               </tr>
             </thead>
             <tbody>
@@ -122,11 +124,11 @@ export function ReviewQueue() {
                         <Icon className="size-4 shrink-0 text-blk-accent" />
                         <div className="min-w-0">
                           <div className="max-w-[180px] truncate text-[#e4e4e9]">
-                            {s.file ?? "Текстовый ответ"}
+                            {s.file ?? tr("teacher.review_queue.tekstovyy_otvet")}
                           </div>
                           <div className="text-xs text-blk-muted">
                             {s.size === null
-                              ? `${s.answer.length} симв.`
+                              ? tr("teacher.review_queue.simv", { count: s.answer.length })
                               : formatSize(s.size)}
                           </div>
                         </div>
@@ -138,7 +140,7 @@ export function ReviewQueue() {
                       </div>
                       {s.late && (
                         <div className="text-xs text-amber-300">
-                          с опозданием
+                          {tr("teacher.review_queue.s_opozdaniem")}
                         </div>
                       )}
                     </td>
@@ -147,7 +149,7 @@ export function ReviewQueue() {
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${statusStyles[s.status]}`}
                       >
                         <span className="size-1.5 rounded-full bg-current" />
-                        {s.status}
+                        {valueLabel(s.status)}
                       </span>
                     </td>
                     <td className="py-3 pr-4">
@@ -174,7 +176,7 @@ export function ReviewQueue() {
                         }`}
                       >
                         <ClipboardCheck className="size-3.5" />
-                        {pending ? "Проверить" : "Изменить"}
+                        {valueLabel(pending ? tr("common.verify_view.proverit") : tr("teacher.review_queue.izmenit"))}
                       </button>
                     </td>
                   </tr>
@@ -186,7 +188,7 @@ export function ReviewQueue() {
                     colSpan={7}
                     className="py-12 text-center text-sm text-blk-muted"
                   >
-                    Работ с таким статусом нет
+                    {tr("teacher.review_queue.rabot_s_takim_statusom_net")}
                   </td>
                 </tr>
               )}

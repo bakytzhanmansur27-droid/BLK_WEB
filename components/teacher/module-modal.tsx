@@ -20,6 +20,8 @@ import {
   type ModuleCheckpoint,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Новый модуль группы × дисциплины или правка своего: название, описание,
@@ -62,24 +64,24 @@ export function ModuleModal({
       try {
         if (existing) {
           await api.updateModule(existing.id, input);
-          toast.success("Модуль сохранён", { description: title.trim() });
+          toast.success(tr("teacher.module_modal.modul_sohranen"), { description: title.trim() });
         } else {
           const created = await api.createModule(input);
-          toast.success("Модуль создан", {
-            description: `${created.title} · ${group} — добавьте файлы, видео и задания`,
+          toast.success(tr("teacher.module_modal.modul_sozdan"), {
+            description: tr("teacher.module_modal.dobavte_fayly_video_i_zadaniya", { title: created.title, group }),
           });
           onCreated?.(created);
         }
         onClose();
       } catch (err) {
-        toastDataError(err, "Модуль не сохранён");
+        toastDataError(err, tr("teacher.module_modal.modul_ne_sohranen"));
       }
     });
   }
 
   return (
     <Modal
-      title={existing ? "Изменить модуль" : "Новый модуль"}
+      title={existing ? tr("teacher.module_modal.izmenit_modul") : tr("teacher.module_modal.novyy_modul")}
       onClose={onClose}
       closeOnBackdrop={false}
     >
@@ -88,7 +90,7 @@ export function ModuleModal({
           <p className="text-xs text-blk-muted">
             {group} · {subjectName(db, subjectId)}
           </p>
-          <Field label="Название" error={errors.title ?? undefined}>
+          <Field label={tr("teacher.assignment_modal.nazvanie")} error={errors.title ?? undefined}>
             <input
               autoFocus
               value={title}
@@ -97,11 +99,11 @@ export function ModuleModal({
                 setTitle(e.target.value);
                 setErrors({});
               }}
-              placeholder="Модуль 1. Введение"
+              placeholder={tr("teacher.module_modal.modul_1_vvedenie")}
               className={fieldClass}
             />
           </Field>
-          <Field label="Описание" error={errors.description ?? undefined}>
+          <Field label={tr("teacher.assignment_modal.opisanie")} error={errors.description ?? undefined}>
             <textarea
               rows={3}
               value={description}
@@ -110,11 +112,11 @@ export function ModuleModal({
                 setDescription(e.target.value);
                 setErrors({});
               }}
-              placeholder="Темы модуля, что прочитать и посмотреть"
+              placeholder={tr("teacher.module_modal.temy_modulya_chto_prochitat_i")}
               className={`${fieldClass} resize-y`}
             />
           </Field>
-          <Field label="Контрольная точка">
+          <Field label={tr("teacher.module_modal.kontrolnaya_tochka")}>
             <select
               value={checkpoint ?? ""}
               onChange={(e) =>
@@ -124,21 +126,20 @@ export function ModuleModal({
               }
               className={fieldClass}
             >
-              <option value="">— без контрольной точки</option>
+              <option value="">{tr("teacher.module_modal.bez_kontrolnoy_tochki")}</option>
               {MODULE_CHECKPOINTS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {valueLabel(c)}
                 </option>
               ))}
             </select>
           </Field>
           <p className="-mt-2 text-xs text-blk-muted">
-            Баллы за задания модуля с контрольной точкой — подсказка к этой
-            колонке в ведомости; оценку ставите вы.
+            {tr("teacher.module_modal.bally_za_zadaniya_modulya_s")}
           </p>
         </div>
         <ModalActions
-          submitLabel={existing ? "Сохранить" : "Создать модуль"}
+          submitLabel={existing ? tr("common.avatar_cropper.sohranit") : tr("teacher.module_modal.sozdat_modul")}
           onCancel={onClose}
           pending={pending}
         />

@@ -44,6 +44,8 @@ import { useInbox } from "@/components/notifications-center/use-inbox";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { AfterFullLoad } from "@/components/ui/after-full-load";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
+import { tr, lazyMap } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 // Экраны, которых нет на «Сегодня», — по требованию (components/ui/lazy-screens.ts)
 const loadJournal = () => import("./journal-screen");
@@ -102,15 +104,15 @@ type Screen =
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["today", "journal", "review", "profile"];
 
-const TITLES: Record<Screen, string> = {
-  today: "Сегодня",
-  journal: "Журнал",
-  review: "Проверка",
-  profile: "Профиль",
-  settings: "Настройки",
-  notifications: "Уведомления",
-  schedule: "Расписание",
-};
+const TITLES: Record<Screen, string> = lazyMap(() => ({
+  today: tr("common.week_schedule.segodnya"),
+  journal: tr("teacher.today_screen.zhurnal"),
+  review: tr("teacher.teacher_mobile_app.proverka"),
+  profile: tr("teacher.teacher_mobile_app.profil"),
+  settings: tr("teacher.profile_screen.nastroyki"),
+  notifications: tr("common.notification_bell.uvedomleniya"),
+  schedule: tr("teacher.teacher_mobile_app.raspisanie"),
+}));
 
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = {
@@ -275,10 +277,10 @@ function MobileShell() {
             <Avatar seed={teacher?.id ?? ""} name={name} photo={photo} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-base font-semibold">
-                {firstName ? `Здравствуйте, ${firstName}` : lastName}
+                {firstName ? tr("teacher.teacher_mobile_app.zdravstvuyte", { firstName }) : lastName}
               </div>
               <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-                Преподаватель ·
+                {tr("teacher.teacher_mobile_app.prepodavatel")}
                 <span
                   className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
                 >
@@ -287,7 +289,7 @@ function MobileShell() {
                   ) : (
                     <WifiOff className="size-3" />
                   )}
-                  {online ? "онлайн" : "не в сети"}
+                  {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
                 </span>
               </div>
             </div>
@@ -298,7 +300,7 @@ function MobileShell() {
           </div>
           {!online && (
             <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
-              Нет соединения — показаны последние сохраненные данные
+              {tr("teacher.teacher_mobile_app.net_soedineniya_pokazany_poslednie_sohra")}
             </div>
           )}
         </header>
@@ -370,7 +372,7 @@ function MobileShell() {
               className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card text-sm text-[#c9c9cf]"
             >
               <Megaphone className="size-4 text-blk-accent" />
-              Объявление группе
+              {tr("common.announcement_modal.obyavlenie_gruppe")}
             </button>
           </div>
           <div hidden={screen !== "settings"}>
@@ -385,38 +387,38 @@ function MobileShell() {
 
         {/* Пока открыта клавиатура — навигация скрыта, чтобы не закрывать поле */}
         <nav
-          aria-label="Навигация"
+          aria-label={tr("teacher.teacher_mobile_app.navigaciya")}
           hidden={keyboardOpen}
           className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
         >
           <div className="flex items-end px-2">
             <NavButton
               icon={CalendarDays}
-              label="Сегодня"
+              label={tr("common.week_schedule.segodnya")}
               active={screen === "today"}
               onClick={() => go("today")}
             />
             <NavButton
               icon={NotebookPen}
-              label="Журнал"
+              label={tr("teacher.today_screen.zhurnal")}
               active={screen === "journal"}
               onClick={() => go("journal")}
             />
             <NavCenterButton
               icon={QrCode}
-              label="QR-отметка посещаемости"
+              label={tr("teacher.teacher_mobile_app.qr_otmetka_poseschaemosti")}
               onClick={openQr}
             />
             <NavButton
               icon={ClipboardCheck}
-              label="Проверка"
+              label={tr("teacher.teacher_mobile_app.proverka")}
               active={screen === "review"}
               badge={day.toReview}
               onClick={() => go("review")}
             />
             <NavButton
               icon={UserRound}
-              label="Профиль"
+              label={tr("teacher.teacher_mobile_app.profil")}
               active={screen === "profile" || screen === "settings"}
               onClick={() => go("profile")}
             />
@@ -434,19 +436,18 @@ function MobileShell() {
         )}
         {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
         {qrHint && (
-          <Modal title="QR-отметка" onClose={closeHint}>
+          <Modal title={tr("teacher.today_screen.qr_otmetka")} onClose={closeHint}>
             <div className="flex flex-col gap-4 px-6 py-5">
               <p className="text-sm leading-relaxed text-[#c9c9cf]">{qrHint}</p>
               <p className="text-sm text-blk-muted">
-                QR можно открыть за {QR_OPEN_BEFORE_MIN} минут до начала пары и
-                до её конца.
+                {tr("teacher.teacher_mobile_app.qr_mozhno_otkryt_za_minut", { QR_OPEN_BEFORE_MIN })}
               </p>
               <button
                 type="button"
                 onClick={closeHint}
                 className={`${primaryButtonClass} h-12 justify-center`}
               >
-                Понятно
+                {tr("teacher.teacher_mobile_app.ponyatno")}
               </button>
             </div>
           </Modal>

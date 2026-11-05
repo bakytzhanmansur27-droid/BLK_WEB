@@ -39,6 +39,8 @@ import {
   type QuestionDraft,
   type TestDraft,
 } from "./tests-data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 export type { TestDraft } from "./tests-data";
 
@@ -123,7 +125,7 @@ export function TestBuilderModal({
   function requestClose() {
     if (
       !dirty ||
-      window.confirm("Закрыть конструктор? Несохранённые изменения пропадут.")
+      window.confirm(tr("teacher.test_builder_modal.zakryt_konstruktor_nesohranennye_izmenen"))
     )
       onClose();
   }
@@ -135,11 +137,11 @@ export function TestBuilderModal({
     if (hasErrors(next)) {
       const bad = Object.keys(next.questions).length;
       toast.error(
-        action === "publish" ? "Тест не опубликован" : "Черновик не сохранён",
+        action === "publish" ? tr("teacher.test_builder_modal.test_ne_opublikovan") : tr("teacher.ai_test_wizard.chernovik_ne_sohranen"),
         {
           description: bad
-            ? `Проверьте вопросы с ошибками: ${bad}`
-            : "Проверьте название и лимит времени",
+            ? tr("teacher.test_builder_modal.proverte_voprosy_s_oshibkami", { bad })
+            : tr("teacher.ai_test_wizard.proverte_nazvanie_i_limit_vremeni"),
         },
       );
       return;
@@ -163,7 +165,7 @@ export function TestBuilderModal({
 
   return (
     <Modal
-      title={initial ? "Черновик теста" : "Конструктор теста"}
+      title={initial ? tr("teacher.test_builder_modal.chernovik_testa") : tr("teacher.test_builder_modal.konstruktor_testa")}
       onClose={requestClose}
       size="lg"
       closeOnBackdrop={false}
@@ -171,17 +173,17 @@ export function TestBuilderModal({
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-2 gap-4 px-6 pt-5">
           <div className="col-span-2">
-            <Field label="Название теста" error={errors.title}>
+            <Field label={tr("teacher.ai_test_wizard.nazvanie_testa")} error={errors.title}>
               <input
                 autoFocus
                 value={draft.title}
                 onChange={(e) => commit({ ...draft, title: e.target.value })}
-                placeholder="Рубежный контроль №2: графы"
+                placeholder={tr("teacher.test_builder_modal.rubezhnyy_kontrol_2_grafy")}
                 className={fieldClass}
               />
             </Field>
           </div>
-          <Field label="Дисциплина">
+          <Field label={valueLabel("Дисциплина")}>
             <select
               value={draft.subject}
               onChange={(e) => commit({ ...draft, subject: e.target.value })}
@@ -193,7 +195,7 @@ export function TestBuilderModal({
             </select>
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Группа">
+            <Field label={valueLabel("Группа")}>
               <select
                 value={draft.group}
                 onChange={(e) => commit({ ...draft, group: e.target.value })}
@@ -204,7 +206,7 @@ export function TestBuilderModal({
                 ))}
               </select>
             </Field>
-            <Field label="Лимит, мин" error={errors.timeLimit}>
+            <Field label={tr("teacher.ai_test_wizard.limit_min")} error={errors.timeLimit}>
               <input
                 inputMode="numeric"
                 value={draft.timeLimit}
@@ -219,7 +221,7 @@ export function TestBuilderModal({
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Тип теста">
+            <Field label={tr("teacher.ai_test_wizard.tip_testa")}>
               <select
                 value={draft.kind}
                 onChange={(e) =>
@@ -228,7 +230,7 @@ export function TestBuilderModal({
                 className={fieldClass}
               >
                 {TEST_KINDS.map((k) => (
-                  <option key={k}>{k}</option>
+                  <option key={k}>{valueLabel(k)}</option>
                 ))}
               </select>
             </Field>
@@ -240,11 +242,11 @@ export function TestBuilderModal({
         <div className="px-6 pt-6 pb-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">
-              Вопросы{" "}
+              {tr("teacher.ai_test_wizard.voprosy")}{" "}
               <span className="text-blk-muted">· {draft.questions.length}</span>
             </h3>
             <span className="text-xs text-blk-muted">
-              С правильным ответом: {correctTotal}/{draft.questions.length}
+              {tr("teacher.test_builder_modal.s_pravilnym_otvetom", { correctTotal, count: draft.questions.length })}
             </span>
           </div>
 
@@ -276,8 +278,8 @@ export function TestBuilderModal({
                             text: e.target.value,
                           }))
                         }
-                        placeholder="Текст вопроса"
-                        aria-label={`Текст вопроса ${qi + 1}`}
+                        placeholder={tr("teacher.ai_test_wizard.tekst_voprosa")}
+                        aria-label={tr("teacher.ai_test_wizard.tekst_voprosa_2", { value: qi + 1 })}
                         className={`${fieldClass} resize-none bg-[#101013]`}
                       />
                       {qe.text && (
@@ -286,7 +288,7 @@ export function TestBuilderModal({
                     </div>
                     <button
                       type="button"
-                      aria-label={`Удалить вопрос ${qi + 1}`}
+                      aria-label={tr("teacher.ai_test_wizard.udalit_vopros_2", { value: qi + 1 })}
                       disabled={draft.questions.length === 1}
                       onClick={() =>
                         commit({
@@ -309,8 +311,8 @@ export function TestBuilderModal({
                           type="button"
                           role="checkbox"
                           aria-checked={o.correct}
-                          aria-label={`Вариант ${oi + 1} правильный`}
-                          title="Правильный ответ"
+                          aria-label={tr("teacher.ai_test_wizard.variant_pravilnyy", { value: oi + 1 })}
+                          title={tr("teacher.ai_test_wizard.pravilnyy_otvet")}
                           onClick={() =>
                             updateOption(q.id, o.id, { correct: !o.correct })
                           }
@@ -329,8 +331,8 @@ export function TestBuilderModal({
                           onChange={(e) =>
                             updateOption(q.id, o.id, { text: e.target.value })
                           }
-                          placeholder={`Вариант ${oi + 1}`}
-                          aria-label={`Вопрос ${qi + 1}, вариант ${oi + 1}`}
+                          placeholder={tr("teacher.ai_test_wizard.variant", { value: oi + 1 })}
+                          aria-label={tr("teacher.ai_test_wizard.vopros_variant", { value: qi + 1, value2: oi + 1 })}
                           className={`w-full rounded-lg border bg-[#101013] px-3 py-2 text-sm outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
                             o.correct
                               ? "border-blk-accent/40"
@@ -339,7 +341,7 @@ export function TestBuilderModal({
                         />
                         <button
                           type="button"
-                          aria-label={`Удалить вариант ${oi + 1}`}
+                          aria-label={tr("teacher.test_builder_modal.udalit_variant", { value: oi + 1 })}
                           disabled={q.options.length <= MIN_OPTIONS}
                           onClick={() =>
                             updateQuestion(q.id, (x) => ({
@@ -368,7 +370,7 @@ export function TestBuilderModal({
                       className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-blk-accent/90 transition-colors hover:text-blk-accent disabled:pointer-events-none disabled:opacity-40"
                     >
                       <Plus className="size-3.5" />
-                      Вариант ответа
+                      {tr("teacher.test_builder_modal.variant_otveta")}
                     </button>
                     {(qe.options || qe.correct) && (
                       <span className="text-xs text-[#ff5c8a]">
@@ -387,14 +389,13 @@ export function TestBuilderModal({
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#3a3a42] py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:bg-blk-accent/5 hover:text-blk-accent"
           >
             <Plus className="size-4" />
-            Добавить вопрос
+            {tr("teacher.test_builder_modal.dobavit_vopros")}
           </button>
         </div>
 
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-blk-border bg-blk-card px-6 py-4">
           <span className="text-xs text-blk-muted">
-            {draft.questions.length} вопр. · {draft.timeLimit || "—"} мин ·{" "}
-            {draft.group}
+            {tr("teacher.test_builder_modal.vopr_min", { count: draft.questions.length, value: draft.timeLimit || "—", group: draft.group })}
           </span>
           <div className="flex gap-3">
             <button
@@ -402,7 +403,7 @@ export function TestBuilderModal({
               onClick={requestClose}
               className={secondaryButtonClass}
             >
-              Отмена
+              {tr("common.modal.otmena")}
             </button>
             <button
               type="button"
@@ -415,7 +416,7 @@ export function TestBuilderModal({
               ) : (
                 <FilePen className="size-4" />
               )}
-              Сохранить черновик
+              {tr("teacher.test_builder_modal.sohranit_chernovik")}
             </button>
             <button
               type="submit"
@@ -427,7 +428,7 @@ export function TestBuilderModal({
               ) : (
                 <Rocket className="size-4" />
               )}
-              Опубликовать и запустить сессию
+              {tr("teacher.test_builder_modal.opublikovat_i_zapustit_sessiyu")}
             </button>
           </div>
         </div>

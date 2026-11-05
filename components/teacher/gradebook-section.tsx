@@ -36,6 +36,8 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { useNow } from "@/components/ui/use-now";
 import { useTeacherId } from "./data";
+import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Колонка ведомости → контрольная точка модулей (у экзамена — нет). */
 const CHECKPOINT_OF: Partial<Record<GradePart, ModuleCheckpoint>> = {
@@ -60,7 +62,7 @@ const periodText = (term: Term) =>
       return [
         p,
         p === "exam"
-          ? "весь семестр"
+          ? tr("teacher.gradebook_section.ves_semestr")
           : `${formatShortDate(from)} – ${formatShortDate(to)}`,
       ];
     }),
@@ -90,24 +92,24 @@ function cellHints(
   const hints: (Hint | null)[] = [
     quiz && {
       key: "test",
-      label: quiz.tests.length > 1 ? `тесты (${quiz.tests.length})` : "тест",
+      label: quiz.tests.length > 1 ? tr("teacher.gradebook_section.testy", { count: quiz.tests.length }) : tr("teacher.gradebook_section.test"),
       value: quiz.score,
-      title: `Результат теста с типом ${GRADE_PART_LABEL[part]}: ${quiz.tests
+      title: tr("teacher.gradebook_section.rezultat_testa_s_tipom", { value: GRADE_PART_LABEL[part], join: quiz.tests
         .map((t) => `«${t.title}» — ${t.score}`)
-        .join(", ")}${quiz.tests.length > 1 ? " (среднее)" : ""}`,
+        .join(", "), value2: valueLabel(quiz.tests.length > 1 ? tr("teacher.gradebook_section.srednee") : "") }),
     },
     tasks && {
       key: "tasks",
-      label: `задания ${checkpoint}`,
+      label: tr("teacher.gradebook_section.zadaniya", { checkpoint: valueLabel(checkpoint) }),
       value: tasks.score,
-      title: `Задания модулей ${checkpoint}: оценено или срок прошёл — ${tasks.counted} из ${tasks.total}; не сданное после срока — 0`,
+      title: tr("teacher.gradebook_section.zadaniya_moduley_oceneno_ili_srok", { checkpoint: valueLabel(checkpoint), counted: tasks.counted, total: tasks.total }),
     },
     average !== null
       ? {
           key: "average",
-          label: "ср. за период",
+          label: tr("teacher.gradebook_section.sr_za_period"),
           value: average,
-          title: `Средний балл за занятия, задания и тесты за период ${GRADE_PART_LABEL[part]}`,
+          title: tr("teacher.gradebook_section.sredniy_ball_za_zanyatiya_zadaniya", { value: GRADE_PART_LABEL[part] }),
         }
       : null,
   ];
@@ -136,11 +138,11 @@ function CellHints({
     String(h.value) !== value && (
       <button
         type="button"
-        aria-label={`Подставить ${h.label} ${h.value}: ${student}`}
+        aria-label={tr("teacher.gradebook_section.podstavit", { label: h.label, value: h.value, student })}
         onClick={() => onPick(h.value)}
         className="block w-full text-blk-accent hover:underline"
       >
-        Подставить
+        {tr("teacher.gradebook_section.podstavit_2")}
       </button>
     );
   return (
@@ -153,8 +155,8 @@ function CellHints({
           <button
             type="button"
             aria-expanded={open}
-            aria-label={`Другие подсказки (${rest.length}): ${student}`}
-            title="Другие подсказки"
+            aria-label={tr("teacher.gradebook_section.drugie_podskazki", { count: rest.length, student })}
+            title={tr("teacher.gradebook_section.drugie_podskazki_2")}
             onClick={onToggle}
             className="rounded text-blk-muted transition-colors hover:text-blk-accent"
           >
@@ -225,7 +227,7 @@ export function GradebookSection() {
   if (!pair)
     return (
       <section className="rounded-2xl border border-blk-border bg-blk-card px-6 py-12 text-center text-sm text-blk-muted">
-        У вас нет дисциплин в расписании — ведомость пуста
+        {tr("teacher.gradebook_section.u_vas_net_disciplin_v")}
       </section>
     );
 
@@ -275,8 +277,8 @@ export function GradebookSection() {
 
   async function save() {
     if (invalid) {
-      toast.error("Ведомость не сохранена", {
-        description: "Оценка — целое число от 0 до 100",
+      toast.error(tr("teacher.gradebook_section.vedomost_ne_sohranena"), {
+        description: tr("teacher.gradebook_section.ocenka_celoe_chislo_ot_0"),
       });
       return;
     }
@@ -299,11 +301,11 @@ export function GradebookSection() {
         delete next[key];
         return next;
       });
-      toast.success("Ведомость сохранена", {
-        description: `${semesterLabel(term)} · ${group} · ${subjectName(db, subjectId)} · студентов: ${changed.length}`,
+      toast.success(tr("teacher.gradebook_section.vedomost_sohranena"), {
+        description: tr("teacher.gradebook_section.studentov", { semesterLabel: semesterLabel(term), group, subjectName: subjectName(db, subjectId), count: changed.length }),
       });
     } catch (e) {
-      toast.error("Ведомость не сохранена", {
+      toast.error(tr("teacher.gradebook_section.vedomost_ne_sohranena"), {
         description: (e as Error).message,
       });
     } finally {
@@ -316,7 +318,7 @@ export function GradebookSection() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
         <div className="flex items-center gap-3">
           <BookCheck className="size-5 text-blk-accent" />
-          <h2 className="text-lg font-medium">Ведомость</h2>
+          <h2 className="text-lg font-medium">{tr("teacher.reports_data.vedomost")}</h2>
           {terms.length === 1 && (
             <span className="text-sm text-blk-muted">
               {semesterLabel(term)}
@@ -326,7 +328,7 @@ export function GradebookSection() {
         <div className="flex flex-wrap gap-2">
           {terms.length > 1 && (
             <select
-              aria-label="Семестр"
+              aria-label={valueLabel("Семестр")}
               value={termKey(term)}
               onChange={(e) => setPickedTerm(e.target.value)}
               className={selectClass}
@@ -334,13 +336,13 @@ export function GradebookSection() {
               {terms.map((t, i) => (
                 <option key={termKey(t)} value={termKey(t)}>
                   {semesterLabel(t)}
-                  {i > 0 && ` · открыт до ${formatShortDate(graceLastDay())}`}
+                  {i > 0 && tr("teacher.gradebook_section.otkryt_do", { formatShortDate: formatShortDate(graceLastDay()) })}
                 </option>
               ))}
             </select>
           )}
           <select
-            aria-label="Группа и дисциплина"
+            aria-label={tr("teacher.gradebook_section.gruppa_i_disciplina")}
             value={pair}
             onChange={(e) => setPicked(e.target.value)}
             className={selectClass}
@@ -359,14 +361,13 @@ export function GradebookSection() {
 
       <p className="flex items-center gap-1.5 px-6 pt-4 text-xs text-blk-muted">
         <span className="truncate">
-          Под клеткой — подсказка; «Подставить» только заполняет поле, оценку
-          решаете вы. {finalFormulaLabel()}.
+          {tr("teacher.gradebook_section.pod_kletkoy_podskazka_podstavit_tolko", { finalFormulaLabel: finalFormulaLabel() })}
         </span>
         <span
           tabIndex={0}
           role="img"
-          aria-label="Как считаются подсказки"
-          title={`Подсказка по приоритету: результат теста этого типа (РК1, РК2; «Экзамен» и «Сессия» — в колонку «Экзамен») → задания модулей с контрольной точкой (РК1, РК2) → средний балл за занятия, задания и тесты за период колонки (РК1: ${periodText(term).rk1}; РК2: ${periodText(term).rk2}; экзамен: ${periodText(term).exam}). Остальные — по стрелке рядом. Подсказки с нулём не показываются.${terms.length > 1 ? ` Прошлый семестр открыт для правок по ${formatShortDate(graceLastDay())} включительно — дальше через администратора.` : ""}`}
+          aria-label={tr("teacher.gradebook_section.kak_schitayutsya_podskazki")}
+          title={tr("teacher.gradebook_section.podskazka_po_prioritetu_rezultat_testa", { rk1: periodText(term).rk1, rk2: periodText(term).rk2, exam: periodText(term).exam, value: terms.length > 1 ? tr("teacher.gradebook_section.proshlyy_semestr_otkryt_dlya_pravok", { formatShortDate: formatShortDate(graceLastDay()) }) : "" })}
           className="shrink-0 cursor-help text-blk-muted outline-none hover:text-blk-accent focus-visible:text-blk-accent"
         >
           <Info className="size-3.5" />
@@ -377,13 +378,13 @@ export function GradebookSection() {
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="text-xs text-blk-muted">
-              <th className="px-3 py-2 font-medium">Студент</th>
+              <th className="px-3 py-2 font-medium">{tr("common.verify_view.student")}</th>
               {GRADE_PARTS.map((p) => (
                 <th key={p} className="px-2 py-2 text-center font-medium">
                   {GRADE_PART_LABEL[p]}
                 </th>
               ))}
-              <th className="px-3 py-2 text-center font-medium">Итог</th>
+              <th className="px-3 py-2 text-center font-medium">{tr("teacher.reports_data.itog")}</th>
             </tr>
           </thead>
           <tbody>
@@ -490,8 +491,8 @@ export function GradebookSection() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blk-border px-6 py-4">
         <span className="text-xs text-blk-muted">
           {changed.length
-            ? `Несохранённые изменения: ${changed.length} студент(ов)`
-            : "Пустая клетка — оценка ещё не выставлена"}
+            ? tr("teacher.gradebook_section.nesohranennye_izmeneniya_student_ov", { count: changed.length })
+            : tr("teacher.gradebook_section.pustaya_kletka_ocenka_esche_ne")}
         </span>
         <button
           type="button"
@@ -500,7 +501,7 @@ export function GradebookSection() {
           className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`}
         >
           <Save className="size-4" />
-          Сохранить ведомость
+          {tr("teacher.gradebook_section.sohranit_vedomost")}
         </button>
       </div>
     </section>

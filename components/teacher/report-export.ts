@@ -5,6 +5,7 @@ import {
   type ReportCell,
   type ReportTable,
 } from "./reports-data";
+import { tr, intlLocale, locale } from "@/lib/i18n";
 
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -45,7 +46,7 @@ export function reportWorkbook(report: ReportTable) {
         ...(name ? [{ text: name }] : []),
         { text: report.title, title: true },
         ...report.meta.map((text) => ({ text })),
-        { text: `Дата выгрузки: ${formatDateTime(new Date().toISOString())}` },
+        { text: tr("teacher.report_export.data_vygruzki", { formatDateTime: formatDateTime(new Date().toISOString()) }) },
       ],
       header: report.head,
       rows: report.rows,
@@ -86,8 +87,8 @@ export function exportPdf(
   filename: string,
   teacherName: string,
 ) {
-  const generated = new Date().toLocaleString("ru-RU");
-  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
+  const generated = new Date().toLocaleString(intlLocale());
+  const html = `<!doctype html><html lang="${locale()}"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 <style>
   @page { size: A4; margin: 18mm 16mm; }
   body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12px; }
@@ -109,7 +110,7 @@ export function exportPdf(
 <table><thead><tr>${report.head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
 <tbody>${report.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody>
 <tfoot>${report.footer.map((r) => `<tr>${report.head.map((_, i) => `<td>${r[i] === null || r[i] === undefined ? "" : escapeHtml(r[i])}</td>`).join("")}</tr>`).join("")}</tfoot></table>
-<div class="foot"><span>Преподаватель: ${escapeHtml(teacherName)}</span><span>Сформировано: ${escapeHtml(generated)}</span></div>
+<div class="foot"><span>${tr("teacher.report_export.teacher_label", { value: escapeHtml(teacherName) })}</span><span>${tr("teacher.report_export.generated", { value: escapeHtml(generated) })}</span></div>
 </body></html>`;
   printHtml(html);
 }

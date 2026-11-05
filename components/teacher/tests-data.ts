@@ -11,6 +11,7 @@ import {
   type TestKind,
   type TestStatus,
 } from "@/lib/data";
+import { tr } from "@/lib/i18n";
 
 export type { TestStatus } from "@/lib/data";
 
@@ -75,18 +76,18 @@ export function newQuestion(): QuestionDraft {
 
 export function validateDraft(draft: TestDraft): DraftErrors {
   const errors: DraftErrors = { questions: {} };
-  if (!draft.title.trim()) errors.title = "Введите название теста";
+  if (!draft.title.trim()) errors.title = tr("teacher.tests_data.vvedite_nazvanie_testa");
   const time = Number(draft.timeLimit);
   if (!Number.isInteger(time) || time < 1 || time > MAX_TIME)
-    errors.timeLimit = `От 1 до ${MAX_TIME} минут`;
+    errors.timeLimit = tr("teacher.tests_data.ot_1_do_minut", { MAX_TIME });
 
   for (const q of draft.questions) {
     const qe: QuestionErrors = {};
-    if (!q.text.trim()) qe.text = "Введите текст вопроса";
+    if (!q.text.trim()) qe.text = tr("teacher.tests_data.vvedite_tekst_voprosa");
     if (q.options.some((o) => !o.text.trim()))
-      qe.options = "Заполните все варианты ответа";
+      qe.options = tr("teacher.tests_data.zapolnite_vse_varianty_otveta");
     if (!q.options.some((o) => o.correct))
-      qe.correct = "Отметьте хотя бы один правильный ответ";
+      qe.correct = tr("teacher.tests_data.otmette_hotya_by_odin_pravilnyy");
     if (Object.keys(qe).length > 0) errors.questions[q.id] = qe;
   }
   return errors;
@@ -132,7 +133,7 @@ export function draftFromTest(db: Database, testId: string): TestDraft | null {
 /** Конструктор → запись в базу. */
 export function testInputOf(db: Database, draft: TestDraft): TestInput {
   const subjectId = db.subjects.find((s) => s.name === draft.subject)?.id;
-  if (!subjectId) throw new DataError("Выберите дисциплину");
+  if (!subjectId) throw new DataError(tr("teacher.tests_data.vyberite_disciplinu"));
   return {
     title: draft.title.trim(),
     subjectId,
@@ -150,7 +151,7 @@ export function testInputOf(db: Database, draft: TestDraft): TestInput {
 /** «Сегодня, 09:10» или «26 сент.». now = null на сервере. */
 function testDate(iso: string, now: Date | null) {
   return now && daysAgo(iso, now) === 0
-    ? `Сегодня, ${formatClock(iso)}`
+    ? tr("teacher.tests_data.segodnya", { formatClock: formatClock(iso) })
     : formatShortDate(iso);
 }
 
