@@ -30,13 +30,14 @@
 
   /* Токены приложения внутри зоны */
   --color-blk-bg: #07070b;
-  --color-blk-card: rgba(255, 255, 255, 0.05);
-  --color-blk-border: rgba(255, 255, 255, 0.13);
+  --color-blk-card: var(--g-scrim);
+  --color-blk-border: rgba(255, 255, 255, 0.11);
   --color-blk-text: #f5f5f8;
   --color-blk-muted: #a6a8b3;
-  --blk-surface: rgba(255, 255, 255, 0.07);
-  --blk-surface-soft: rgba(255, 255, 255, 0.045);
-  --blk-surface-2: rgba(255, 255, 255, 0.11);
+  /* Вложенные блоки: лёгкая светлая подложка, без своего blur */
+  --blk-surface: rgba(255, 255, 255, 0.05);
+  --blk-surface-soft: rgba(255, 255, 255, 0.035);
+  --blk-surface-2: rgba(255, 255, 255, 0.09);
   --blk-track: rgba(255, 255, 255, 0.1);
 
   /* Радиусы */
@@ -48,24 +49,29 @@
   --g-radius-card: 1.625rem;
   --g-radius-tile: 1.125rem;
 
-  /* Материал */
+  /*
+   * Материал. Стекло прозрачное, цветной фон просвечивает; --g-scrim — лёгкое
+   * затемнение под текстом: контраст не ниже AA, карточка плотной не становится.
+   */
+  --g-scrim: rgba(6, 6, 10, 0.14);
+  --g-scrim-island: rgba(6, 6, 10, 0.26);
   --g-fill: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(255, 255, 255, 0.08) 100%
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.02) 50%,
+    rgba(255, 255, 255, 0.05) 100%
   );
   --g-fill-island: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.05) 50%,
-    rgba(255, 255, 255, 0.09) 100%
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0.07) 100%
   );
   --g-fill-neon: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--g-neon) 11%, transparent) 0%,
-    rgba(255, 255, 255, 0.04) 45%,
-    rgba(255, 255, 255, 0.07) 100%
+    color-mix(in srgb, var(--g-glow) 22%, transparent) 0%,
+    color-mix(in srgb, var(--g-neon) 7%, transparent) 42%,
+    rgba(255, 255, 255, 0.04) 100%
   );
   --g-fill-danger: linear-gradient(
     145deg,
@@ -89,27 +95,32 @@
     rgba(24, 24, 31, 0.94) 55%,
     rgba(30, 30, 38, 0.94) 100%
   );
-  --g-backdrop: blur(22px) saturate(1.8);
+  --g-backdrop: blur(28px) saturate(1.9);
+  /* Только насыщенность: один слой под сеткой карточек вместо шести с blur */
+  --g-backdrop-saturate: saturate(1.9);
   --g-backdrop-header: blur(14px) saturate(1.6);
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.42), rgba(7, 7, 11, 0));
   --g-backdrop-island: blur(24px) saturate(1.9);
 
   /* Кромка и тени */
+  /* Толщина: яркая кромка сверху-слева, мягкая снизу-справа, подсветка по краю */
   --g-edge:
-    inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.5),
-    inset -1px -1px 1px -0.5px rgba(255, 255, 255, 0.2);
+    inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.55),
+    inset -1px -1px 1px -0.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 18px rgba(255, 255, 255, 0.035);
   --g-edge-island:
     inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.6),
-    inset -1px -1px 1px -0.5px rgba(255, 255, 255, 0.25);
+    inset -1px -1px 1px -0.5px rgba(255, 255, 255, 0.25),
+    inset 0 0 20px rgba(255, 255, 255, 0.04);
   --g-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
   --g-shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.3);
   --g-shadow-island: 0 16px 40px rgba(0, 0, 0, 0.5);
   --g-neon-shadow:
-    0 0 20px color-mix(in srgb, var(--g-glow) 26%, transparent),
+    0 0 22px color-mix(in srgb, var(--g-glow) 30%, transparent),
     0 14px 34px rgba(0, 0, 0, 0.4),
-    inset 0 0 28px color-mix(in srgb, var(--g-glow) 10%, transparent);
+    inset 0 0 28px color-mix(in srgb, var(--g-glow) 11%, transparent);
   --g-neon-shadow-sm:
-    0 0 14px color-mix(in srgb, var(--g-glow) 28%, transparent),
+    0 0 14px color-mix(in srgb, var(--g-glow) 32%, transparent),
     inset 0 0 14px color-mix(in srgb, var(--g-glow) 12%, transparent);
   --g-neon-shadow-qr:
     0 0 18px color-mix(in srgb, var(--g-glow) 40%, transparent),
@@ -159,6 +170,7 @@
 
 [data-glass-lite] [data-glass] {
   --g-backdrop: none;
+  --g-backdrop-saturate: none;
   --g-backdrop-header: none;
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
   --g-backdrop-island: none;
@@ -260,8 +272,8 @@ html:has([data-glass]) {
 /* Поверхность без backdrop-filter: на размытом фоне выглядит так же */
 .g-surface {
   position: relative;
-  background: var(--g-fill);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--g-fill), var(--g-scrim);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
     var(--g-edge),
     var(--g-shadow);
@@ -273,9 +285,16 @@ html:has([data-glass]) {
   backdrop-filter: var(--g-backdrop);
 }
 
+/* Сетка карточек: цвет фона ярче под всеми сразу, одним слоем и без blur */
+.g-saturate {
+  border-radius: var(--g-radius-card);
+  -webkit-backdrop-filter: var(--g-backdrop-saturate);
+  backdrop-filter: var(--g-backdrop-saturate);
+}
+
 .g-neon {
   position: relative;
-  background: var(--g-fill-neon);
+  background: var(--g-fill-neon), var(--g-scrim);
   border: 0;
   box-shadow: var(--g-neon-shadow);
 }
@@ -285,7 +304,7 @@ html:has([data-glass]) {
 }
 
 .g-danger-tint {
-  background: var(--g-fill-danger);
+  background: var(--g-fill-danger), var(--g-scrim);
   border-color: var(--g-danger-rim);
 }
 
@@ -357,8 +376,8 @@ html:has([data-glass]) {
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--g-accent-faint), var(--g-neon));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--g-glow) 70%, transparent);
+  background: linear-gradient(90deg, var(--g-accent-faint), var(--g-glow));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--g-glow) 75%, transparent);
   transition: width var(--g-enter) var(--g-ease);
 }
 
@@ -499,7 +518,7 @@ html:has([data-glass]) {
   align-items: end;
   height: 88px;
   padding: 0 6px 22px;
-  background: var(--g-fill-island);
+  background: var(--g-fill-island), var(--g-scrim-island);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     var(--g-edge-island),

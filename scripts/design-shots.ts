@@ -158,7 +158,8 @@ async function shootStates(page: Page, name: string, locale: string) {
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch();
+  // Полный Chromium: headless shell не размывает текст под backdrop-filter
+  const browser = await chromium.launch({ channel: "chromium" });
   if (args.includes("--island")) {
     let wrong = 0;
     for (const locale of locales)
