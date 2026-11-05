@@ -1,27 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { type BrowserContext, expect, test } from "@playwright/test";
 import { E2E_EMAIL } from "../config";
-import { accounts } from "../helpers";
+import { accountLocale, accounts, setAccountLocale } from "../helpers";
 
 /**
- * Базовый сценарий на казахском: экран входа, вход, Главная, смена языка.
- * Нужна миграция 20261117120000_locale: без неё выбор живёт только в куке.
+ * Язык: вход, Главная, смена и сохранение в профиль и куку, выход.
+ * Аккаунт студента общий со всеми сценариями: язык возвращается запросом в
+ * базу, а не кнопкой — кнопка не дождалась бы записи.
  */
-test.afterEach(async ({ page }) => {
-  // Аккаунт общий для сценариев: возвращаем русский
-  await page.getByRole("radio", { name: "Русский" }).click().catch(() => {});
-});
+test.beforeEach(() => setAccountLocale("student", "ru"));
+test.afterEach(() => setAccountLocale("student", "ru"));
+
+const cookie = async (context: BrowserContext) =>
+  (await context.cookies()).find((c) => c.name === "blk_locale")?.value;
 
 test("вход и Главная на казахском, смена языка сохраняется", async ({
   page,
   context,
 }) => {
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+
   await page.goto("/login");
-  await page.getByRole("radio", { name: "Қазақша" }).click();
+  await page.getByRole("button", { name: "Қазақша" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "kk");
   await expect(page.getByRole("button", { name: "Жүйеге кіру" })).toBeVisible();
-  expect((await context.cookies()).some((c) => c.name === "blk_locale")).toBe(
-    true,
-  );
+  expect(await cookie(context)).toBe("kk");
 
   await page.getByLabel("Логин немесе email").fill(E2E_EMAIL.student);
   await page
@@ -31,6 +34,8 @@ test("вход и Главная на казахском, смена языка 
   await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
   await expect(page.getByRole("button", { name: "Басты бет" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "kk");
+  // Выбор на экране входа дошёл до профиля
+  await expect.poll(() => accountLocale("student")).toBe("kk");
 
   // Перезагрузка: язык не теряется, адрес тот же
   const address = page.url();
@@ -43,4 +48,53 @@ test("вход и Главная на казахском, смена языка 
   await page.getByRole("radio", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
+  expect(await cookie(context)).toBe("en");
+  expect(await accountLocale("student")).toBe("en");
+
+  // Выход: экран входа остаётся на выбранном языке
+  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/login/);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(crashes).toEqual([]);
+});
+
+test("без куки язык приходит из профиля", async ({ page, context }) => {
+  await setAccountLocale("student", "kk");
+  await page.goto("/login");
+  await page.getByLabel("Логин или email").fill(E2E_EMAIL.student);
+  await page.getByLabel("Пароль", { exact: true }).fill(accounts().password);
+  await page.getByRole("button", { name: "Войти в систему" }).click();
+  await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
+  await expect(page.locator("html")).toHaveAttribute("lang", "kk");
+  await expect(page.getByRole("button", { name: "Басты бет" })).toBeVisible();
+  expect(await cookie(context)).toBe("kk");
+});
+
+test("кука прошлого пользователя не меняет язык в чужом профиле", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/login");
+  await context.addCookies([
+    { name: "blk_locale", value: "en", url: new URL(page.url()).origin },
+  ]);
+  await page.reload();
+  await page.getByLabel("Login or email").fill(E2E_EMAIL.student);
+  await page.getByLabel("Password", { exact: true }).fill(accounts().password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByRole("button", { name: "Главная" })).toBeVisible();
+  expect(await accountLocale("student")).toBe("ru");
+});
+
+test("ошибка входа — на языке экрана", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Қазақша" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "kk");
+  await page.getByLabel("Логин немесе email").fill(E2E_EMAIL.student);
+  await page.getByLabel("Құпиясөз", { exact: true }).fill("wrong-password-1");
+  await page.getByRole("button", { name: "Жүйеге кіру" }).click();
+  await expect(page.getByText("Email немесе құпиясөз қате")).toBeVisible();
 });

@@ -560,6 +560,14 @@ export async function seedE2E(log: (s: string) => void = console.log) {
       .update({ nickname: null, settings: {} })
       .eq("id", uids.student),
   );
+  // Язык — по умолчанию: сценарий мог оставить другой (kk, en). Без куки вход
+  // взял бы его из профиля, и следующие сценарии открылись бы не на русском
+  await db
+    .from("profiles")
+    .update({ locale: "ru" })
+    .in("id", Object.values(uids));
+  for (const id of Object.values(uids))
+    await db.auth.admin.updateUserById(id, { user_metadata: { locale: "ru" } });
   // Inbox мог наполниться триггерами при привязке
   await must(
     "очистка inbox",

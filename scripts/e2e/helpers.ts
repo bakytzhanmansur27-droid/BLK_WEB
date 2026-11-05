@@ -27,6 +27,25 @@ export function adminDb(): SupabaseClient {
   });
 }
 
+/** Язык аккаунта напрямую: подготовка и уборка сценариев перевода. */
+export async function setAccountLocale(role: E2ERole, locale: string) {
+  const { error } = await adminDb()
+    .from("profiles")
+    .update({ locale })
+    .eq("email", E2E_EMAIL[role]);
+  if (error) throw new Error(error.message);
+}
+
+export async function accountLocale(role: E2ERole): Promise<string> {
+  const { data, error } = await adminDb()
+    .from("profiles")
+    .select("locale")
+    .eq("email", E2E_EMAIL[role])
+    .single();
+  if (error) throw new Error(error.message);
+  return data.locale as string;
+}
+
 export const supabaseOrigin = () => new URL(e2eTarget().supabaseUrl).origin;
 
 /**
