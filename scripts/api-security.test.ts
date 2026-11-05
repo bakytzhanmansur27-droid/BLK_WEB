@@ -892,6 +892,179 @@ describe("справки: выдача студенту", () => {
   });
 });
 
+describe("списки админа: страницы на сервере", () => {
+  const get = async (path: string, query = "", session: Session = ADMIN) => {
+    h.setSession(session);
+    return h.respond(
+      await handler(path, "GET")(h.request("GET", `/api/${path}${query}`)),
+    );
+  };
+  type Listed = {
+    rows: { student: { id: string } }[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+  const PLANS = "admin/payments/plans";
+  const planRows = Array.from({ length: 1523 }, (_, i) => ({
+    student_id: `ST-${i}`,
+    student_name: "Студент",
+    group_id: "CS-1",
+    funding: "paid",
+    plan_id: null,
+  }));
+
+  it("планы: страница не больше pageSize, count — всего строк", async () => {
+    h.rpc("tuition_plan_rows", () => ({ data: planRows, error: null }));
+    const r = await get(PLANS, "?year=2026");
+    const body = r.json as unknown as Listed;
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(body.rows.length, 50);
+    assert.equal(body.total, 1523);
+    assert.equal(body.pageSize, 50);
+  });
+
+  it("планы: 1500+ строк — страницы доходят до конца", async () => {
+    h.rpc("tuition_plan_rows", () => ({ data: planRows, error: null }));
+    const seen = new Set<string>();
+    for (let page = 1; page <= 8; page++) {
+      const r = await get(PLANS, `?year=2026&page=${page}&pageSize=200`);
+      const body = r.json as unknown as Listed;
+      assert.ok(body.rows.length <= 200);
+      for (const row of body.rows) seen.add(row.student.id);
+    }
+    assert.equal(seen.size, 1523);
+  });
+
+  it("планы: страница за концом — последняя непустая", async () => {
+    h.rpc("tuition_plan_rows", () => ({ data: planRows, error: null }));
+    const r = await get(PLANS, "?year=2026&page=99");
+    const body = r.json as unknown as Listed;
+    assert.deepEqual([body.page, body.rows.length], [31, 23]);
+  });
+
+  it("планы: фильтры — в базе, порядок однозначный, под сессией админа", async () => {
+    h.rpc("tuition_plan_rows", () => ({ data: planRows, error: null }));
+    await get(PLANS, "?year=2026&q=Иван&group=CS-1&show=debt");
+    const call = h.calls.find((c) => c.name === "tuition_plan_rows")!;
+    assert.equal(call.client, "session");
+    assert.deepEqual(call.args, {
+      p_year: 2026,
+      p_query: "Иван",
+      p_group: "CS-1",
+      p_show: "debt",
+    });
+    assert.deepEqual(
+      call.filters!.filter(([f]) => f === "order").map(([, c]) => c),
+      ["group_id", "student_name", "student_id"],
+    );
+    untouched();
+  });
+
+  for (const path of [PLANS, "admin/payments/receipts", "admin/certificates"])
+    for (const query of [
+      "?year=2026&pageSize=201",
+      "?year=2026&page=0",
+      "?year=2026&page=abc",
+      "?year=2026&pageSize=-1",
+    ])
+      it(`${path}${query} — 400, в базу не ходим`, async () => {
+        const r = await get(path, query);
+        assert.equal(r.status, 400, JSON.stringify(r.json));
+        assert.ok(
+          !h.calls.some(
+            (c) =>
+              c.kind === "rpc" || (c.kind === "from" && c.name !== "profiles"),
+          ),
+        );
+      });
+
+  it("планы: неверный год и показ — 400", async () => {
+    assert.equal((await get(PLANS)).status, 400);
+    assert.equal((await get(PLANS, "?year=2026&show=evil")).status, 400);
+  });
+
+  it("планы: миграция не применена — понятный текст, не 500", async () => {
+    h.rpc("tuition_plan_rows", () => ({
+      data: null,
+      error: { code: "PGRST202", message: "not found" },
+    }));
+    const r = await get(PLANS, "?year=2026");
+    assert.equal(r.status, 503);
+    assert.match(String(r.json.error), /обновления базы данных/);
+  });
+
+  it("чеки: только на проверке, старые сверху; поиск и группа — в запросе", async () => {
+    h.table(
+      "payments",
+      Array.from({ length: 1200 }, (_, i) => ({
+        id: `p-${i}`,
+        status: i % 2 ? "pending" : "confirmed",
+        plan_id: "plan-1",
+        amount: 100,
+        confirmed_amount: null,
+        students: { full_name: "Студент", group_id: "CS-1" },
+      })),
+    );
+    const r = await get(
+      "admin/payments/receipts",
+      '?q=a"b&group=CS-1&pageSize=200',
+    );
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const filters = h.calls.find((c) => c.name === "payments")!.filters!;
+    assert.deepEqual(
+      filters.find(([f]) => f === "eq"),
+      ["eq", "status", "pending"],
+    );
+    assert.ok(
+      filters.some(([f, c]) => f === "eq" && c === "students.group_id"),
+    );
+    assert.deepEqual(
+      filters.find(([f]) => f === "or"),
+      ["or", "students", 'full_name.ilike."*a\\"b*",id.ilike."*a\\"b*"'],
+    );
+  });
+
+  it("чеки: count и размер страницы по pending", async () => {
+    h.table(
+      "payments",
+      Array.from({ length: 1500 }, (_, i) => ({
+        id: `p-${i}`,
+        status: "pending",
+        plan_id: "plan-1",
+        amount: 100,
+        confirmed_amount: null,
+        students: { full_name: `Студент ${i}`, group_id: "CS-1" },
+      })),
+    );
+    const r = await get("admin/payments/receipts", "?page=8&pageSize=200");
+    const body = r.json as unknown as Listed;
+    assert.deepEqual([body.total, body.rows.length], [1500, 100]);
+  });
+
+  it("справки: фильтры в запросе, чужой статус — 400", async () => {
+    h.table(
+      "certificates",
+      Array.from({ length: 1100 }, (_, i) => ({
+        id: `c-${i}`,
+        status: "valid",
+        group_id: "CS-1",
+      })),
+    );
+    const r = await get(
+      "admin/certificates",
+      "?status=valid&year=2026&group=CS-1&q=7",
+    );
+    const body = r.json as unknown as Listed;
+    assert.deepEqual([r.status, body.total, body.rows.length], [200, 1100, 50]);
+    const filters = h.calls.find((c) => c.name === "certificates")!.filters!;
+    assert.ok(filters.some(([f, c]) => f === "gte" && c === "issued_at"));
+    assert.ok(filters.some(([f, c]) => f === "lt" && c === "issued_at"));
+    assert.ok(filters.some(([f]) => f === "or"));
+    assert.equal((await get("admin/certificates", "?status=evil")).status, 400);
+  });
+});
+
 describe("оплата: чек студента (POST /api/payments)", () => {
   const PLAN = "44444444-4444-4444-8444-444444444444";
   const FILE = "55555555-5555-4555-8555-555555555555";

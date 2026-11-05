@@ -4479,6 +4479,151 @@ end;
 $$;
 
 -- =============================================================================
+-- Постраничные списки оплаты (миграция 20261116120000_payments_pagination):
+-- 1500+ строк: страницы доходят до конца без дублей (одинаковые ФИО — порядок
+-- по id), фильтры, итоги года = сумма по планам; студенту, преподавателю и
+-- админу другого учреждения чужого не видно, анониму функция закрыта.
+-- Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm2 constant text := 'pages.adm2@rls.test';
+  u_adm2 constant uuid := 'c0000000-0000-4000-8000-0000000000f2';
+  grp constant text := 'RLS-PAGES';
+  i2 uuid := gen_random_uuid();
+  adm text;
+  v_inst uuid;
+  v_sid text;
+  v_suid uuid;
+  v_plan uuid;
+  v_pay uuid;
+  v_today date := (now() at time zone 'Asia/Almaty')::date;
+  g_err text;
+  g_pages text;
+  g_last text;
+  g_noplan text;
+  g_debt text;
+  g_search text;
+  g_like text;
+  g_totals text;
+  g_without text;
+  g_years text;
+  g_stu text;
+  g_tea text;
+  g_adm2 text;
+  g_totals_stu text;
+  g_anon text;
+begin
+  select s.id, s.profile_id, s.institution_id into v_sid, v_suid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_sid is null or adm is null then
+    perform pg_temp.check('payment_pages', 'страницы оплаты', null, 'нет тестовых аккаунтов — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    update public.students set status = 'active', archived_at = null
+     where institution_id = v_inst and id = v_sid;
+    insert into public.institutions (id, name) values (i2, 'rls-test: страницы');
+    insert into public.institution_settings (institution_id, name) values (i2, 'rls-test 2');
+    insert into auth.users (id, email) values (u_adm2, adm2);
+    update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
+
+    -- 1500 студентов с планом (ФИО одинаковые), 5 без плана, архивный и грант
+    insert into public.groups (institution_id, id, course, program) values (v_inst, grp, 1, 'rls-test');
+    insert into public.students (institution_id, id, full_name, email, group_id)
+    select v_inst, 'PG-' || lpad(n::text, 4, '0'), 'Постраничный Студент', 'pg' || n || '@rls.test', grp
+      from generate_series(1, 1507) n;
+    update public.students set archived_at = now() where institution_id = v_inst and id = 'PG-1506';
+    insert into public.student_funding (institution_id, student_id, funding)
+    select v_inst, id, case when id = 'PG-1507' then 'grant' else 'paid' end
+      from public.students where institution_id = v_inst and group_id = grp;
+    insert into public.tuition_plans (institution_id, student_id, academic_year, total, discount)
+    select v_inst, 'PG-' || lpad(n::text, 4, '0'), 2099, 100000, case when n = 1 then 100000 else 0 end
+      from generate_series(1, 1500) n;
+
+    -- Подтверждённый чек: исправленная сумма идёт в итоги
+    insert into public.student_funding (institution_id, student_id, funding)
+    values (v_inst, v_sid, 'paid')
+    on conflict (institution_id, student_id) do update set funding = excluded.funding;
+    insert into public.tuition_plans (institution_id, student_id, academic_year, total)
+    values (v_inst, v_sid, 2099, 300000) returning id into v_plan;
+    insert into storage.objects (bucket_id, name, owner)
+    values ('payment-receipts', v_inst || '/' || v_suid || '/pages.pdf', v_suid);
+    insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
+    values (v_inst, v_sid, v_plan, 150000, v_today, v_inst || '/' || v_suid || '/pages.pdf', 'чек.pdf', 1000, 'application/pdf')
+    returning id into v_pay;
+    perform pg_temp.login(adm);
+    update public.payments set status = 'confirmed', confirmed_amount = 140000 where id = v_pay;
+    reset role;
+    perform pg_temp.clear_claims();
+
+    g_pages := pg_temp.val(adm, format(
+      'select count(distinct r.student_id) || ''/'' || count(*) || ''/'' || max(r.n)
+         from (select t.*, count(*) over (partition by p) n
+                 from generate_series(0, 30) p,
+                 lateral (select x.* from public.tuition_plan_rows(2099, '''', %L) x
+                           order by x.group_id, x.student_name, x.student_id
+                           limit 50 offset p * 50) t) r', grp));
+    g_last := pg_temp.val(adm, format(
+      'select string_agg(x.student_id, '','' order by x.student_id)
+         from (select * from public.tuition_plan_rows(2099, '''', %L)
+                order by group_id, student_name, student_id limit 50 offset 1500) x', grp));
+    g_noplan := pg_temp.val(adm, format('select count(*) from public.tuition_plan_rows(2099, '''', %L, ''noplan'')', grp));
+    g_debt := pg_temp.val(adm, format('select count(*) from public.tuition_plan_rows(2099, '''', %L, ''debt'')', grp));
+    g_search := pg_temp.val(adm, format('select count(*) from public.tuition_plan_rows(2099, ''pg-0007'', %L)', grp));
+    g_like := pg_temp.val(adm, format('select count(*) from public.tuition_plan_rows(2099, ''%%'', %L)', grp));
+    g_totals := pg_temp.val(adm,
+      'select (r ->> ''plans'') || ''|'' || (r ->> ''due'')::numeric::bigint || ''|'' || (r ->> ''paid'')::numeric::bigint
+         from public.tuition_year_totals(2099) r');
+    g_without := pg_temp.val(adm,
+      'select ((select (r ->> ''without_plan'')::int from public.tuition_year_totals(2099) r)
+               = (select count(*) from public.tuition_plan_rows(2099, '''', null, ''noplan'')))::text');
+    g_years := pg_temp.val(adm, 'select (public.tuition_year_totals(2099) -> ''years'') @> ''[2099]''::jsonb');
+
+    g_stu := pg_temp.val(stu, 'select count(*) from public.tuition_plan_rows(2099)');
+    g_tea := pg_temp.val(tea, 'select count(*) from public.tuition_plan_rows(2099)');
+    g_adm2 := pg_temp.val(adm2, 'select count(*) from public.tuition_plan_rows(2099)');
+    g_totals_stu := pg_temp.val(stu, 'select public.tuition_year_totals(2099)');
+    g_anon := pg_temp.run(null, 'select public.tuition_plan_rows(2099)');
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then g_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('payment_pages', 'сценарии выполнились без ошибок', g_err is null, g_err);
+  perform pg_temp.check('payment_pages', '1505 строк: страницы по 50 без дублей и пропусков', g_pages = '1505/1505/50', g_pages);
+  perform pg_temp.check('payment_pages', 'одинаковые ФИО: порядок по id, последняя страница полна',
+    g_last = 'PG-1501,PG-1502,PG-1503,PG-1504,PG-1505', g_last);
+  perform pg_temp.check('payment_pages', '«Без плана»: только платная основа и не в архиве', g_noplan = '5', g_noplan);
+  perform pg_temp.check('payment_pages', '«С остатком»: полностью покрытый скидкой не считается', g_debt = '1499', g_debt);
+  perform pg_temp.check('payment_pages', 'поиск по ID без учёта регистра', g_search = '1', g_search);
+  perform pg_temp.check('payment_pages', 'символ % в поиске — буквально', g_like = '0', g_like);
+  perform pg_temp.check('payment_pages', 'итоги года: планы, к оплате, исправленная сумма чека',
+    g_totals = '1501|150200000|140000', g_totals);
+  perform pg_temp.check('payment_pages', 'итоги: «без плана» = строкам списка', g_without = 'true', g_without);
+  perform pg_temp.check('payment_pages', 'итоги: годы с планами', g_years = 'true', g_years);
+  perform pg_temp.check('payment_pages', 'студенту строки не отдаются', g_stu = '0', g_stu);
+  perform pg_temp.check('payment_pages', 'преподавателю строки не отдаются', g_tea = '0', g_tea);
+  perform pg_temp.check('payment_pages', 'админ другого учреждения чужого не видит', g_adm2 = '0', g_adm2);
+  perform pg_temp.check('payment_pages', 'итоги студенту не отдаются', g_totals_stu = 'null', g_totals_stu);
+  perform pg_temp.check('payment_pages', 'анониму функция закрыта', pg_temp.denied(g_anon), g_anon);
+end;
+$$;
+
+-- =============================================================================
 -- Реквизиты для оплаты (миграция 20261113120000_payment_details):
 -- institution_settings.payment_details — студент читает реквизиты своего
 -- учреждения, чужого — нет; меняет только админ своего учреждения
