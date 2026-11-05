@@ -15,10 +15,10 @@ import {
   type RiskRow,
   type StudentSummary,
   type TeacherActivity,
+  formatDateTime,
 } from "@/lib/data";
 import { buildWorkbook, XLSX_MIME, type Cell } from "@/lib/xlsx";
 import { download, filePart } from "@/components/teacher/report-export";
-import { formatDateTime } from "@/components/teacher/reports-data";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 

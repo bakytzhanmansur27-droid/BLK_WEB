@@ -23,21 +23,13 @@ import {
   CERTIFICATE_DAILY_LIMIT,
   CERTIFICATES_NOT_CONFIGURED,
 } from "@/lib/certificates/template";
-import { almatyDate } from "@/lib/data";
+import { almatyDate, formatDateTime } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { tr, intlLocale } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 /** «30.10.2026, 14:22» по Алматы */
-export const certificateIssued = (iso: string) =>
-  new Date(iso).toLocaleString(intlLocale(), {
-    timeZone: "Asia/Almaty",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export const certificateIssued = formatDateTime;
 
 export function CertificateStatusBadge({
   status,

@@ -1,19 +1,20 @@
 import {
   activeTerm,
-  APP_TIME_ZONE,
   currentSemester,
   gradeFinal,
   groupRoster,
   letter,
-  parseIsoDate,
   passScore,
   qualityScore,
   subjectName,
   teacherSubjectsByGroup,
   sameTerm,
   type Database,
+  formatDateTime,
+  formatNumericDate,
+  formatShortDate,
 } from "@/lib/data";
-import { tr, intlLocale, pluralForm } from "@/lib/i18n";
+import { tr, pluralForm } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 /** Отчеты строятся по данным преподавателя: его дисциплины и его пары. */
@@ -143,43 +144,19 @@ export function sessionsHeld(ctx: ReportContext, scope: ReportScope) {
   ).size;
 }
 
-const fullDate = (iso: string) =>
-  parseIsoDate(iso).toLocaleDateString(intlLocale(), {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-
 /** Период, за который есть записи журнала по паре: «31 авг. — 26 сент.» */
 export function reportPeriod(ctx: ReportContext, scope: ReportScope) {
   const dates = attendanceRecords(ctx, scope)
     .map((r) => r.date)
     .sort();
   if (!dates.length) return tr("common.teacher_reports_data.otmetok_poka_net");
-  const fmt = (iso: string) =>
-    parseIsoDate(iso).toLocaleDateString(intlLocale(), {
-      day: "numeric",
-      month: "short",
-    });
-  return `${fmt(dates[0])} — ${fmt(dates[dates.length - 1])}`;
+  return `${formatShortDate(dates[0])} — ${formatShortDate(dates[dates.length - 1])}`;
 }
 
 /** «1 семестр (31.08.2026 — 27.12.2026)» — по настройкам учреждения. Не в рендере: зависит от даты. */
 function semesterPeriod() {
   const s = currentSemester();
-  return tr("common.teacher_reports_data.semestr", { index: s.index, fullDate: fullDate(s.start), fullDate2: fullDate(s.end) });
-}
-
-/** «08.10.2026, 14:35» по времени вуза. */
-export function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString(intlLocale(), {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: APP_TIME_ZONE,
-  });
+  return tr("common.teacher_reports_data.semestr", { index: s.index, fullDate: formatNumericDate(s.start), fullDate2: formatNumericDate(s.end) });
 }
 
 function average(values: number[]) {

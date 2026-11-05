@@ -9,7 +9,7 @@
  * уведомления — только им.
  */
 import { attendanceStatus } from "./attendance";
-import { almatyDate, APP_TIME_ZONE, formatClock, sameTerm } from "./calendar";
+import { almatyDate, formatClock, formatDayMonth, sameTerm } from "./calendar";
 import { GRADE_PARTS, GRADE_PART_LABEL, gradeFinal } from "./grading";
 import type { AppSettings, NotifyKind } from "./profile";
 import type {
@@ -20,7 +20,7 @@ import type {
   InboxTarget,
   Notification,
 } from "./types";
-import { tr, intlLocale } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 /** Сколько последних уведомлений держим в снимке (в базе — 90 дней). */
@@ -69,12 +69,7 @@ export const unreadCount = (items: InboxItem[]) =>
 
 /** «12.10, 23:59» по времени вуза — как notify_when() в базе. */
 export function notifyWhen(iso: string) {
-  const date = new Date(iso).toLocaleDateString(intlLocale(), {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: APP_TIME_ZONE,
-  });
-  return `${date}, ${formatClock(iso)}`;
+  return `${formatDayMonth(iso)}, ${formatClock(iso)}`;
 }
 
 /** Через сколько дней после даты пары журнал больше не уведомляет. */

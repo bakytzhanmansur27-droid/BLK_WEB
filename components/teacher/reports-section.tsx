@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { fieldClass } from "@/components/ui/modal";
-import { qualityScore, subjectName } from "@/lib/data";
+import { qualityScore, subjectName, formatClock } from "@/lib/data";
 import { useDatabase } from "@/lib/data/provider";
 import { FEATURES } from "@/lib/features";
 import { useCurrentTeacher } from "./data";
@@ -28,7 +28,7 @@ import {
   type ReportKind as Kind,
   type ReportScope,
 } from "./reports-data";
-import { tr, lazyList, intlLocale } from "@/lib/i18n";
+import { tr, lazyList } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 type Format = "pdf" | "excel";
 
@@ -172,10 +172,7 @@ export function ReportsSection() {
                   ? scope.group
                   : `${scope.group} · ${subjectName(db, scope.subjectId)}`,
             format,
-            time: new Date().toLocaleTimeString(intlLocale(), {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
+            time: formatClock(new Date().toISOString()),
           },
           ...prev,
         ].slice(0, 6),

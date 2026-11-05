@@ -9,6 +9,7 @@ import {
   type PaymentStatus,
   type ScheduleLineStatus,
   type TuitionSummary,
+  formatDateTime,
 } from "@/lib/data";
 import { tr, intlLocale } from "@/lib/i18n";
 
@@ -172,12 +173,4 @@ export function fileSizeText(bytes: number) {
 }
 
 /** Дата и время по Алматы: «30.10.2026, 14:22» */
-export const reviewedText = (iso: string) =>
-  new Date(iso).toLocaleString(intlLocale(), {
-    timeZone: "Asia/Almaty",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export const reviewedText = formatDateTime;

@@ -16,9 +16,10 @@ import {
   type Database,
   type LessonView,
   type Student,
+  formatLongDate,
 } from "@/lib/data";
 import { useDatabase, useSessionIds } from "@/lib/data/provider";
-import { tr, intlLocale, pluralForm } from "@/lib/i18n";
+import { tr, pluralForm } from "@/lib/i18n";
 
 /** Занятие в кабинете преподавателя — занятие из общего расписания с названиями. */
 export type TodayLesson = LessonView;
@@ -88,11 +89,7 @@ export function teacherWorkDay(
         ? tr("common.teacher_data.zavtra")
         : day.daysAhead === -1
           ? tr("common.teacher_data.vchera")
-          : day.date.toLocaleDateString(intlLocale(), {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            });
+          : formatLongDate(isoDate(day.date));
   return {
     lessons: day.lessons,
     date: day.date,

@@ -42,6 +42,7 @@ import {
   useDevQuery,
   type Tone,
 } from "./ui";
+import { formatShortDateYear } from "@/lib/data";
 
 /** Договор истекает в ближайшие N дней — жёлтый. */
 const CONTRACT_WARN_DAYS = 30;
@@ -51,14 +52,6 @@ const STATUS_TONE: Record<InstitutionStatus, Tone> = {
   active: "good",
   suspended: "bad",
 };
-
-function formatDate(iso: string) {
-  return parseIsoDate(iso).toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 /** Хранилище занято на ≥ 80 % — жёлтый, квота исчерпана — красный. */
 function storageTone(used: number, quotaMb: number): Tone {
@@ -203,7 +196,7 @@ export function InstitutionsSection() {
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   <Badge tone={contractTone(i.contract_until, now)}>
                     {i.contract_until
-                      ? `Договор до ${formatDate(i.contract_until)}`
+                      ? `Договор до ${formatShortDateYear(i.contract_until)}`
                       : "Договор без срока"}
                   </Badge>
                   <Badge tone={storageTone(i.storage_used, i.storage_quota_mb)}>

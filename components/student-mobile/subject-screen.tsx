@@ -32,10 +32,12 @@ import {
   type ScoreItem,
   type SubjectResult,
   type Term,
+  formatLongDate,
+  formatMonthName,
 } from "@/lib/data";
 import { letterColor } from "@/components/student/subject-progress";
 import { Modal } from "@/components/ui/modal";
-import { tr, intlLocale } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 const KIND_ICON: Record<ScoreItem["kind"], LucideIcon> = {
@@ -594,9 +596,7 @@ function feedGroup(date: string, now: Date | null) {
     if (week === isoDate(addDays(parseIsoDate(thisWeek), -7)))
       return tr("student.subject_screen.proshlaya_nedelya");
   }
-  const month = parseIsoDate(date).toLocaleDateString(intlLocale(), {
-    month: "long",
-  });
+  const month = formatMonthName(date);
   return month.charAt(0).toUpperCase() + month.slice(1);
 }
 
@@ -689,11 +689,7 @@ function GradeFeed({
               <div className="min-w-0">
                 <div className="text-base font-medium">{open.title}</div>
                 <div className="mt-0.5 text-sm text-blk-muted">
-                  {parseIsoDate(open.date).toLocaleDateString(intlLocale(), {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                  })}
+                  {formatLongDate(open.date)}
                 </div>
               </div>
               <div className="text-right">

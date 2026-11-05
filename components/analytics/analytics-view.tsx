@@ -26,7 +26,6 @@ import {
   currentSemester,
   hasFinals,
   NO_SPECIALTY,
-  parseIsoDate,
   passScore,
   qualityScore,
   riskRows,
@@ -43,6 +42,7 @@ import {
   type AnalyticsPeriod,
   type RiskRow,
   type TeacherActivity,
+  formatNumericDate,
 } from "@/lib/data";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -51,19 +51,12 @@ import { Pagination } from "@/components/ui/pagination";
 import { useNow } from "@/components/ui/use-now";
 import { analyticsWorkbook, riskReason } from "./analytics-export";
 import { BarList, ChartEmpty, ColumnChart, WeeklyLineChart } from "./charts";
-import { pluralForm, tr, intlLocale } from "@/lib/i18n";
+import { pluralForm, tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 const PAGE_SIZE = 10;
 
 const card = "rounded-2xl border border-blk-border bg-blk-card";
-
-const shortDate = (iso: string) =>
-  parseIsoDate(iso).toLocaleDateString(intlLocale(), {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
 
 /** «12 оценок», «1 студент» */
 function plural(n: number, forms: [string, string, string]) {
@@ -519,7 +512,7 @@ function Analytics({ now }: { now: Date }) {
   const range = base.range;
   const rangeText = range.empty
     ? tr("admin.analytics_view.period_esche_ne_nachalsya")
-    : `${shortDate(range.from)} — ${shortDate(range.to)}`;
+    : `${formatNumericDate(range.from)} — ${formatNumericDate(range.to)}`;
   const isDefault =
     filter.period === "semester" &&
     filter.group === "all" &&
@@ -557,7 +550,7 @@ function Analytics({ now }: { now: Date }) {
         ? tr("admin.analytics_view.ne_ukazana")
         : (db.specialties.find((s) => s.id === specialty)?.name ?? "—");
   const filterText = [
-    `Семестр: ${filter.semester} (${shortDate(semesters[filter.semester - 1].start)} — ${shortDate(semesters[filter.semester - 1].end)})`,
+    `Семестр: ${filter.semester} (${formatNumericDate(semesters[filter.semester - 1].start)} — ${formatNumericDate(semesters[filter.semester - 1].end)})`,
     `Период: ${ANALYTICS_PERIOD_LABEL[filter.period]}, ${rangeText}`,
     `Специальность: ${specialtyText}`,
     `Группа: ${filter.group === "all" ? tr("admin.analytics_view.vse") : filter.group}`,

@@ -20,7 +20,7 @@ import {
   isPresentStatus,
   slots,
 } from "@/lib/data";
-import { tr, intlLocale } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 export function AttendanceJournal({
@@ -207,7 +207,7 @@ export function AttendanceJournal({
           {j.isDirty
             ? tr("teacher.attendance_journal.est_nesohranennye_izmeneniya_otmecheno", { markedCount: j.markedCount, count: students.length })
             : j.savedAt
-              ? tr("teacher.attendance_journal.sohraneno_v", { toLocaleTimeString: new Date(j.savedAt).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) })
+              ? tr("teacher.attendance_journal.sohraneno_v", { toLocaleTimeString: formatClock(j.savedAt) })
               : tr("teacher.attendance_journal.ocenki_po_shkale_0_u", { JOURNAL_GRADE_MAX })}
         </span>
         <button

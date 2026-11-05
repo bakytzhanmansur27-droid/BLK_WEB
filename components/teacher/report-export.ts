@@ -1,11 +1,10 @@
-import { almatyDate, institution, passScore } from "@/lib/data";
+import { almatyDate, institution, passScore, formatDateTime } from "@/lib/data";
 import { buildWorkbook, XLSX_MIME } from "@/lib/xlsx";
 import {
-  formatDateTime,
   type ReportCell,
   type ReportTable,
 } from "./reports-data";
-import { tr, intlLocale, locale } from "@/lib/i18n";
+import { tr, locale } from "@/lib/i18n";
 
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -87,7 +86,7 @@ export function exportPdf(
   filename: string,
   teacherName: string,
 ) {
-  const generated = new Date().toLocaleString(intlLocale());
+  const generated = formatDateTime(new Date().toISOString());
   const html = `<!doctype html><html lang="${locale()}"><head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
 <style>
   @page { size: A4; margin: 18mm 16mm; }

@@ -10,8 +10,9 @@ import { NotificationBell } from "@/components/notifications-center/notification
 import type { InboxItem } from "@/lib/data";
 import { useCurrentTeacher } from "./data";
 import { useTeacherPhoto } from "./teacher-photo";
-import { tr, intlLocale } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
+import { formatLongDate } from "@/lib/data";
 
 function greeting(hour: number) {
   if (hour < 5) return tr("teacher.teacher_header.dobroy_nochi");
@@ -54,11 +55,7 @@ export function TeacherHeader({
     };
   }, [open]);
 
-  const dateLabel = now?.toLocaleDateString(intlLocale(), {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const dateLabel = now && formatLongDate(now.toISOString());
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">

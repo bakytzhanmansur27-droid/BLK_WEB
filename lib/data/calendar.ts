@@ -197,6 +197,52 @@ const KK_MONTHS = [
   "жел.",
 ];
 
+const KK_MONTHS_LONG = [
+  "қаңтар",
+  "ақпан",
+  "наурыз",
+  "сәуір",
+  "мамыр",
+  "маусым",
+  "шілде",
+  "тамыз",
+  "қыркүйек",
+  "қазан",
+  "қараша",
+  "желтоқсан",
+];
+
+/** getUTCDay(): 0 — воскресенье. */
+const KK_WEEKDAYS = [
+  "жексенбі",
+  "дүйсенбі",
+  "сейсенбі",
+  "сәрсенбі",
+  "бейсенбі",
+  "жұма",
+  "сенбі",
+];
+
+/*
+ * Даты на экране и в выгрузках — только форматтеры этого файла. Node знает
+ * kk-KZ, а браузеры нет («M11 5, Thu»), поэтому Intl с этой локалью не
+ * вызывается: названия для kk — таблицы выше, числа — как у ru-RU. Проверка —
+ * scripts/dates.test.ts. iso — время или дата без времени (2026-10-05).
+ */
+
+/** Поля даты по времени вуза (UTC+5, как almatyMinutes). */
+function almatyFields(iso: string) {
+  const at = new Date(new Date(iso).getTime() + 5 * 3_600_000);
+  return {
+    year: at.getUTCFullYear(),
+    month: at.getUTCMonth(),
+    day: at.getUTCDate(),
+    weekday: at.getUTCDay(),
+  };
+}
+
+const numericLocale = () => (locale() === "kk" ? "ru-RU" : intlLocale());
+
 /** «12:45» по времени вуза. */
 export function formatClock(iso: string) {
   // ЧЧ:ММ одинаково на всех языках; kk-KZ у Node и браузеров расходится
@@ -210,20 +256,80 @@ export function formatClock(iso: string) {
 /** «27 сент.» по времени вуза. */
 export function formatShortDate(iso: string) {
   if (locale() === "kk") {
-    // Сокращения kk-KZ у Node и браузеров разные — без этого сервер и браузер
-    // разойдутся при гидратации
-    const [day, month] = new Date(iso)
-      .toLocaleDateString("ru-RU", {
-        day: "numeric",
-        month: "numeric",
-        timeZone: APP_TIME_ZONE,
-      })
-      .split(".");
-    return `${Number(day)} ${KK_MONTHS[Number(month) - 1]}`;
+    const { day, month } = almatyFields(iso);
+    return `${day} ${KK_MONTHS[month]}`;
   }
   return new Date(iso).toLocaleDateString(intlLocale(), {
     day: "numeric",
     month: "short",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
+/** «5 нояб. 2026 г.» по времени вуза. */
+export function formatShortDateYear(iso: string) {
+  if (locale() === "kk") {
+    const { day, month, year } = almatyFields(iso);
+    return `${day} ${KK_MONTHS[month]} ${year}`;
+  }
+  return new Date(iso).toLocaleDateString(intlLocale(), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
+/** «05.11» по времени вуза. */
+export function formatDayMonth(iso: string) {
+  return new Date(iso).toLocaleDateString(numericLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
+/** «05.11.2026» по времени вуза. */
+export function formatNumericDate(iso: string) {
+  return new Date(iso).toLocaleDateString(numericLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
+/** «05.11.2026, 14:35» по времени вуза. */
+export function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString(numericLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
+/** «четверг, 5 ноября» по времени вуза. */
+export function formatLongDate(iso: string) {
+  if (locale() === "kk") {
+    const { day, month, weekday } = almatyFields(iso);
+    return `${day} ${KK_MONTHS_LONG[month]}, ${KK_WEEKDAYS[weekday]}`;
+  }
+  return new Date(iso).toLocaleDateString(intlLocale(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: APP_TIME_ZONE,
+  });
+}
+
+/** «ноябрь» по времени вуза. */
+export function formatMonthName(iso: string) {
+  if (locale() === "kk") return KK_MONTHS_LONG[almatyFields(iso).month];
+  return new Date(iso).toLocaleDateString(intlLocale(), {
+    month: "long",
     timeZone: APP_TIME_ZONE,
   });
 }

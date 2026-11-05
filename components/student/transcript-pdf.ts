@@ -8,6 +8,8 @@ import {
   type Funding,
   type Specialty,
   type Transcript,
+  formatDateTime,
+  formatNumericDate,
 } from "@/lib/data";
 import { SUPABASE_URL } from "@/lib/supabase/env";
 import {
@@ -15,7 +17,7 @@ import {
   filePart,
   printHtml,
 } from "@/components/teacher/report-export";
-import { intlLocale, locale, tr } from "@/lib/i18n";
+import { locale, tr } from "@/lib/i18n";
 
 /** Шапка документа: кто и откуда. */
 export type TranscriptOwner = {
@@ -52,15 +54,8 @@ export function transcriptHtml(
   const inst = institution();
   const logo = logoUrl(inst.logoPath, SUPABASE_URL);
   const instName = inst.name.trim();
-  const generated = now.toLocaleString(intlLocale(), {
-    timeZone: "Asia/Almaty",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const date = now.toLocaleDateString(intlLocale(), { timeZone: "Asia/Almaty" });
+  const generated = formatDateTime(now.toISOString());
+  const date = formatNumericDate(now.toISOString());
   const specialty = owner.specialty
     ? [owner.specialty.code, owner.specialty.name].filter(Boolean).join(" ")
     : tr("student.transcript_pdf.ne_ukazana");
