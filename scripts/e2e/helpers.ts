@@ -186,7 +186,7 @@ export async function expectDarkAndNotBlank(page: Page) {
  * Blink был отдельной страницей и кабинет монтировался заново).
  */
 export async function expectBlinkInApp(page: Page, home: string) {
-  const card = page.getByRole("button", { name: /Спроси Blink/ });
+  const card = page.getByRole("button", { name: /Спроси Blink|^Blink AI/ });
   await expect(card).toBeVisible();
   const requests: string[] = [];
   const track = (r: Request) => {
