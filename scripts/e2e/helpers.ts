@@ -163,13 +163,19 @@ export async function clearGeminiCalls() {
  * Не белый экран: тёмный фон приложения и на экране есть текст. Приложение
  * только в тёмной теме (#0a0a0c), даже когда ОС — в светлой.
  */
+/** Фон приложения и фон зоны стекла (app/glass.css). */
+const DARK_BACKGROUNDS = ["rgb(10, 10, 12)", "rgb(7, 7, 11)"];
+
 export async function expectDarkAndNotBlank(page: Page) {
   const state = await page.evaluate(() => {
     const bg = getComputedStyle(document.body).backgroundColor;
     const html = getComputedStyle(document.documentElement).backgroundColor;
     return { bg, html, text: document.body.innerText.trim().length };
   });
-  expect([state.bg, state.html]).toContain("rgb(10, 10, 12)");
+  // Кабинеты студента (стекло): фон — на html, body прозрачен, под ним пятна
+  expect(
+    [state.bg, state.html].filter((c) => DARK_BACKGROUNDS.includes(c)),
+  ).not.toHaveLength(0);
   expect(state.text).toBeGreaterThan(0);
 }
 

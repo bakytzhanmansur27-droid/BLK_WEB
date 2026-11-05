@@ -80,9 +80,9 @@ test("медленная сеть: сразу скелетон, затем да�
   await page.goto(cabinet(page), { waitUntil: "commit" });
   // Не белый экран: тёмный фон и разметка ещё до ответа базы
   await page.waitForLoadState("domcontentloaded");
-  await expect(page.locator("body")).toHaveCSS(
+  await expect(page.locator("html")).toHaveCSS(
     "background-color",
-    "rgb(10, 10, 12)",
+    /^rgb((10, 10, 12|7, 7, 11))$/,
   );
   expect(Date.now() - started).toBeLessThan(10_000);
   await expect(page.getByText(/GPA|Обзор/).first()).toBeVisible({
