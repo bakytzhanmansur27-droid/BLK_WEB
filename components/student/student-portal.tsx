@@ -178,6 +178,7 @@ export function StudentPortal() {
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
       <MobileVersionBanner href={STUDENT_MOBILE_HOME} />
       <StudentHeader
+        onSettings={() => switchTab("settings")}
         onNotification={(item) => {
           const next = NOTIFICATION_TAB[item.target];
           if (next) switchTab(next);

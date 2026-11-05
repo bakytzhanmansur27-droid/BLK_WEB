@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { BlkLogo } from "@/components/ui/blk-logo";
@@ -10,7 +10,6 @@ import { NotificationBell } from "@/components/notifications-center/notification
 import type { InboxItem } from "@/lib/data";
 import { useCurrentTeacher } from "./data";
 import { useTeacherPhoto } from "./teacher-photo";
-import { TeacherProfileModal } from "./teacher-profile-modal";
 import { tr, intlLocale } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -24,14 +23,16 @@ function greeting(hour: number) {
 export function TeacherHeader({
   now,
   onNotification,
+  onSettings,
 }: {
   now: Date | null;
   /** Клик по уведомлению — открыть раздел кабинета */
   onNotification: (item: InboxItem) => void;
+  /** Открыть вкладку «Настройки» */
+  onSettings: () => void;
 }) {
   const { id: teacherId, teacher, firstName } = useCurrentTeacher();
   const [open, setOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const { path: photo } = useTeacherPhoto();
   const { signOut, pending: signingOut } = useSignOut();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -78,7 +79,11 @@ export function TeacherHeader({
       </div>
 
       <div className="flex items-center gap-3">
-        <NotificationBell role="teacher" onOpen={onNotification} />
+        <NotificationBell
+          role="teacher"
+          onOpen={onNotification}
+          onSettings={onSettings}
+        />
         <div ref={menuRef} className="relative">
           <button
             type="button"
@@ -118,12 +123,12 @@ export function TeacherHeader({
                 role="menuitem"
                 onClick={() => {
                   setOpen(false);
-                  setProfileOpen(true);
+                  onSettings();
                 }}
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
               >
-                <UserRound className="size-4 text-blk-accent" />
-                {tr("teacher.teacher_mobile_app.profil")}
+                <Settings className="size-4 text-blk-accent" />
+                {tr("teacher.profile_screen.nastroyki")}
               </button>
               <button
                 type="button"
@@ -139,9 +144,6 @@ export function TeacherHeader({
           )}
         </div>
       </div>
-      {profileOpen && (
-        <TeacherProfileModal onClose={() => setProfileOpen(false)} />
-      )}
     </header>
   );
 }

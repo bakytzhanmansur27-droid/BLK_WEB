@@ -45,9 +45,12 @@ function GpaRing({ gpa }: { gpa: number | null }) {
 
 export function StudentHeader({
   onNotification,
+  onSettings,
 }: {
   /** Клик по уведомлению — открыть раздел кабинета */
   onNotification: (item: InboxItem) => void;
+  /** Открыть вкладку «Настройки» */
+  onSettings: () => void;
 }) {
   const { student, groupLine, gpa, standing, term } = useCurrentStudent();
   const [idOpen, setIdOpen] = useState(false);
@@ -72,7 +75,11 @@ export function StudentHeader({
             </span>
           </p>
         </div>
-        <NotificationBell role="student" onOpen={onNotification} />
+        <NotificationBell
+          role="student"
+          onOpen={onNotification}
+          onSettings={onSettings}
+        />
         <button
           type="button"
           onClick={signOut}

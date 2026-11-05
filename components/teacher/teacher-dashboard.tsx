@@ -347,6 +347,7 @@ export function TeacherDashboard() {
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-6 py-7 sm:px-8">
       <TeacherHeader
         now={now}
+        onSettings={() => switchTab("settings")}
         onNotification={(item) => {
           // Новые сдачи — проверка во вкладке «Модули» (очередь «На проверке»)
           if (item.target === "review") switchTab("assignments");

@@ -266,8 +266,6 @@
   "modal.zakryt": "Close",
   "notification_bell.chto_prisylat": "What to send",
   "notification_bell.dvuhfaktornaya_zaschita": "Two-factor protection",
-  "notification_bell.nastroyki_uvedomleniy": "Notification settings",
-  "notification_bell.nazad_k_uvedomleniyam": "Back to notifications",
   "notification_bell.prochitat_vse": "Mark all as read",
   "notification_bell.uvedomleniya": "Notifications",
   "notification_bell.uvedomleniya_novyh": "Notifications: {unread} new",

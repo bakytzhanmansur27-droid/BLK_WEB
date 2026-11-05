@@ -15,7 +15,7 @@ import { valueLabel } from "@/lib/i18n/values";
  * «Двухфакторная защита» в настройках: статус, подключить, отключить.
  * required — 2FA обязательна (админ): отключить нельзя. Потерянный телефон —
  * сброс у разработчика (/dev). Строка — для списков настроек (мобилка,
- * колокольчик, /settings).
+ * вкладка «Настройки», /settings).
  */
 export function TwoFactorRow({
   required = false,
@@ -77,47 +77,6 @@ export function TwoFactorRow({
         />
       )}
     </>
-  );
-}
-
-/**
- * Тот же диалог отдельно — когда кнопка в панели, которая закрывается
- * (колокольчик): диалог рендерится вне панели и сам читает статус.
- */
-export function TwoFactorDialog({
-  required = false,
-  onClose,
-}: {
-  required?: boolean;
-  onClose: () => void;
-}) {
-  const [factor, setFactor] = useState<TotpFactor | null | undefined>(
-    undefined,
-  );
-  useEffect(() => {
-    let active = true;
-    verifiedTotp()
-      .then((f) => active && setFactor(f))
-      .catch(() => active && setFactor(null));
-    return () => {
-      active = false;
-    };
-  }, []);
-  if (factor === undefined)
-    return (
-      <Modal title={tr("common.notification_bell.dvuhfaktornaya_zaschita")} onClose={onClose}>
-        <div className="flex justify-center py-6">
-          <LoaderCircle className="size-5 animate-spin text-blk-accent" />
-        </div>
-      </Modal>
-    );
-  return (
-    <TwoFactorModal
-      factor={factor}
-      required={required}
-      onChanged={() => undefined}
-      onClose={onClose}
-    />
   );
 }
 
