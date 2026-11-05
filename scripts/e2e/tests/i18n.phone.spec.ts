@@ -43,16 +43,18 @@ test("вход и Главная на казахском, смена языка 
   await expect(page.getByRole("button", { name: /^Бағалар/ })).toBeVisible();
   expect(page.url()).toBe(address);
 
-  await page.getByRole("button", { name: "Профиль" }).click();
-  await page.getByRole("button", { name: "Баптаулар" }).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Баптаулар" })
+    .click();
   await page.getByRole("radio", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Grades/ })).toBeVisible();
   expect(await cookie(context)).toBe("en");
   expect(await accountLocale("student")).toBe("en");
 
   // Выход: экран входа остаётся на выбранном языке
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: /^Profile/ }).first().click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
