@@ -523,7 +523,7 @@ export function TeachersView() {
                       >
                         {t.department || tr("admin.teacher_modal.bez_kafedry")}
                       </div>
-                      <div className="text-xs text-blk-muted">{t.position}</div>
+                      <div className="text-xs text-blk-muted">{valueLabel(t.position)}</div>
                     </td>
                     <td className="py-3 pr-4">
                       <div className="flex max-w-[260px] flex-wrap gap-1.5">

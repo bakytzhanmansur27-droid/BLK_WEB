@@ -398,9 +398,11 @@ function MobileShell() {
                 {tr("student.mobile_app.privet", { value: profile?.nickname ?? firstName })}
               </div>
               <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-                {tr("student.mobile_app.kurs", { group: student.group, course: student.course })}
+                <span className="min-w-0 truncate">
+                  {tr("student.mobile_app.kurs", { group: student.group, course: student.course })}
+                </span>
                 <span
-                  className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+                  className={`flex shrink-0 items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
                 >
                   {online ? (
                     <Wifi className="size-3" />

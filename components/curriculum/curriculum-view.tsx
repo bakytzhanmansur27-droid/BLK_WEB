@@ -383,7 +383,7 @@ export function CurriculumView() {
                     {c.credits}
                   </td>
                   <td className="py-3 pr-4 text-[#e4e4e9]">
-                    {c.control ?? <span className="text-blk-muted">—</span>}
+                    {valueLabel(c.control) ?? <span className="text-blk-muted">—</span>}
                   </td>
                   <td className="py-3 pr-4">
                     {c.teacher ? (

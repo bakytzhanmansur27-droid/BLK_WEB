@@ -25,6 +25,7 @@ import { useSignOut } from "@/components/ui/use-sign-out";
 import { useCurrentTeacher, useTeacherGroups } from "@/components/teacher/data";
 import { ROLE_HOME } from "@/lib/supabase/home";
 import { tr, lazyList } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 /** Что есть только в полной версии — ссылки на вкладки (/teacher#…). */
 const FULL_ONLY: { tab: string; label: string; icon: LucideIcon }[] = lazyList(() => ([
@@ -69,7 +70,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
           <div className="text-base leading-snug font-semibold">{name}</div>
           {teacher && (
             <div className="mt-0.5 text-sm text-blk-muted">
-              {[teacher.position, teacher.department]
+              {[valueLabel(teacher.position), teacher.department]
                 .filter(Boolean)
                 .join(" · ")}
             </div>

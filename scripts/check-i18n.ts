@@ -49,6 +49,20 @@ function isInsideFunction(node: ts.Node): boolean {
   return false;
 }
 
+// Таблицы lazyMap / lazyList: читать их при загрузке модуля — то же, что tr()
+const lazyNames = new Set<string>();
+for (const file of ROOTS.flatMap(sources))
+  for (const m of readFileSync(file, "utf8").matchAll(
+    /const (\w+)(?::[^=\n]+)? = lazy(?:Map|List)\(/g,
+  ))
+    lazyNames.add(m[1]);
+
+/** TABS.map((t) => t.id): идентификаторы от языка не зависят. */
+const isIdsOnly = (node: ts.Node) =>
+  /^\w+\.map\(\((\w+)\) => \1\.(id|key)\)/.test(
+    node.parent.parent?.getText() ?? "",
+  );
+
 for (const file of ROOTS.flatMap(sources)) {
   if (file.replaceAll("\\", "/").startsWith("lib/i18n/")) continue;
   const text = readFileSync(file, "utf8");
@@ -73,11 +87,22 @@ for (const file of ROOTS.flatMap(sources)) {
       if (!isInsideFunction(node))
         errors.push(`${file}: tr() при загрузке модуля (${arg?.getText()})`);
     }
+    if (
+      ts.isIdentifier(node) &&
+      lazyNames.has(node.text) &&
+      !isInsideFunction(node) &&
+      !ts.isImportSpecifier(node.parent) &&
+      !ts.isExportSpecifier(node.parent) &&
+      !(ts.isVariableDeclaration(node.parent) && node.parent.name === node) &&
+      !isIdsOnly(node) &&
+      !new RegExp(`^(export )?const ${node.text}\\b[^=\\n]*= (?!lazy)`, "m").test(text)
+    )
+      errors.push(`${file}: таблица ${node.text} при загрузке модуля`);
     // Ключи, собранные в таблицы: i18nKey("student.x")
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      ["i18nKey", "pageMetadata"].includes(node.expression.text)
+      ["i18nKey", "pageMetadata", "translation"].includes(node.expression.text)
     ) {
       const [arg] = node.arguments;
       if (arg && ts.isStringLiteralLike(arg)) used.add(arg.text);

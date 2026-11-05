@@ -221,7 +221,7 @@ export function CurriculumModal({
                   <optgroup label={tr("admin.curriculum_modal.vedut_etu_disciplinu")}>
                     {leading.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {shortName(t.name)} · {t.position}
+                        {shortName(t.name)} · {valueLabel(t.position)}
                       </option>
                     ))}
                   </optgroup>

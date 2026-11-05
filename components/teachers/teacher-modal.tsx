@@ -154,7 +154,7 @@ export function TeacherModal({
               className={fieldClass}
             >
               {POSITIONS.map((p) => (
-                <option key={p}>{p}</option>
+                <option key={p} value={p}>{valueLabel(p)}</option>
               ))}
             </select>
           </Field>

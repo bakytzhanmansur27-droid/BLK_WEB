@@ -9,7 +9,7 @@
     "lint": "eslint",
     "db:seed-sql": "tsx scripts/seed.ts",
     "db:verify-seed": "tsx scripts/verify-seed.ts",
-    "test": "tsx --test scripts/blink-routing.test.ts scripts/blink-rules.test.ts scripts/gemini-fallback.test.ts scripts/blink-history.test.ts scripts/test-title.test.ts scripts/codes.test.ts scripts/group-import.test.ts scripts/specialties.test.ts scripts/curriculum.test.ts scripts/curriculum-import.test.ts scripts/modules.test.ts scripts/student-tests.test.ts scripts/student-cabinet.test.ts scripts/certificates.test.ts scripts/payments.test.ts scripts/pagination.test.ts scripts/schedule-import.test.ts scripts/security.test.ts scripts/api-security.test.ts scripts/load-guard.test.ts scripts/sentry.test.ts scripts/snapshot-prefetch.test.ts",
+    "test": "tsx --test scripts/blink-routing.test.ts scripts/blink-rules.test.ts scripts/gemini-fallback.test.ts scripts/blink-history.test.ts scripts/test-title.test.ts scripts/codes.test.ts scripts/group-import.test.ts scripts/specialties.test.ts scripts/curriculum.test.ts scripts/curriculum-import.test.ts scripts/modules.test.ts scripts/student-tests.test.ts scripts/student-cabinet.test.ts scripts/certificates.test.ts scripts/payments.test.ts scripts/pagination.test.ts scripts/schedule-import.test.ts scripts/security.test.ts scripts/api-security.test.ts scripts/load-guard.test.ts scripts/sentry.test.ts scripts/snapshot-prefetch.test.ts scripts/i18n.test.ts",
     "test:blink": "tsx --test scripts/blink-routing.test.ts scripts/blink-rules.test.ts",
     "blink:eval": "tsx scripts/blink-eval.ts",
     "test:headers": "tsx --test --test-timeout=900000 scripts/headers.test.ts",

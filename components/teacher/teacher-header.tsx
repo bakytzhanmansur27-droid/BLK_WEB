@@ -90,7 +90,7 @@ export function TeacherHeader({
             <Avatar seed={teacherId} name={fullName} photo={photo} />
             <div className="text-left leading-tight">
               <div className="text-sm font-medium">{firstName}</div>
-              <div className="text-xs text-blk-muted">{teacher?.position}</div>
+              <div className="text-xs text-blk-muted">{valueLabel(teacher?.position)}</div>
             </div>
             <ChevronDown
               className={`size-4 text-blk-muted transition-transform ${open ? "rotate-180" : ""}`}

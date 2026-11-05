@@ -113,7 +113,9 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => (
 ]));
 
 // Деканат скрыт до пилота (FEATURES.deanery); «Оплата» — только на платной основе
-const baseTabs = allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery);
+const baseTabs = lazyList(() =>
+  allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery),
+);
 const PAID_TAB_IDS = baseTabs.map((t) => t.id);
 const TAB_IDS = PAID_TAB_IDS.filter((id) => id !== "payment");
 

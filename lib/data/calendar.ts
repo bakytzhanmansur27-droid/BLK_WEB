@@ -1,5 +1,5 @@
 import { institution, longBreakAfterIndex } from "./institution";
-import { tr, lazyList, intlLocale, pluralForm } from "@/lib/i18n";
+import { tr, lazyList, intlLocale, pluralForm, locale } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 export const DAYS = lazyList(() => ([
@@ -182,9 +182,25 @@ export function almatyMinutes(date: Date) {
   return (date.getUTCHours() * 60 + date.getUTCMinutes() + 5 * 60) % (24 * 60);
 }
 
+const KK_MONTHS = [
+  "қаң.",
+  "ақп.",
+  "нау.",
+  "сәу.",
+  "мам.",
+  "мау.",
+  "шіл.",
+  "там.",
+  "қыр.",
+  "қаз.",
+  "қар.",
+  "жел.",
+];
+
 /** «12:45» по времени вуза. */
 export function formatClock(iso: string) {
-  return new Date(iso).toLocaleTimeString(intlLocale(), {
+  // ЧЧ:ММ одинаково на всех языках; kk-KZ у Node и браузеров расходится
+  return new Date(iso).toLocaleTimeString("ru-RU", {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: APP_TIME_ZONE,
@@ -193,6 +209,18 @@ export function formatClock(iso: string) {
 
 /** «27 сент.» по времени вуза. */
 export function formatShortDate(iso: string) {
+  if (locale() === "kk") {
+    // Сокращения kk-KZ у Node и браузеров разные — без этого сервер и браузер
+    // разойдутся при гидратации
+    const [day, month] = new Date(iso)
+      .toLocaleDateString("ru-RU", {
+        day: "numeric",
+        month: "numeric",
+        timeZone: APP_TIME_ZONE,
+      })
+      .split(".");
+    return `${Number(day)} ${KK_MONTHS[Number(month) - 1]}`;
+  }
   return new Date(iso).toLocaleDateString(intlLocale(), {
     day: "numeric",
     month: "short",

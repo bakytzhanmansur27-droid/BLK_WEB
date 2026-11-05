@@ -73,6 +73,13 @@ const DICTIONARIES: Record<Locale, Record<Section, Dictionary>> = {
   },
 };
 
+/** Перевод поверх русского: нет ключа или он пустой — русский текст. */
+export function withFallback(ru: Dictionary, own: Dictionary): Dictionary {
+  return Object.fromEntries(
+    Object.entries(ru).map(([key, text]) => [key, own[key] || text]),
+  );
+}
+
 /** Значение перевода, а если его нет или оно пустое — русское. */
 export function serverMessage(locale: Locale, key: string): string | undefined {
   const dot = key.indexOf(".");
@@ -88,11 +95,12 @@ export function serverMessage(locale: Locale, key: string): string | undefined {
 export function bundleMessages(locale: Locale, bundle: Bundle): Dictionary {
   const messages: Dictionary = {};
   for (const section of BUNDLES[bundle]) {
-    const own = DICTIONARIES[locale][section];
-    for (const [key, ru] of Object.entries(
+    const merged = withFallback(
       DICTIONARIES[DEFAULT_LOCALE][section],
-    ))
-      messages[`${section}.${key}`] = own[key] || ru;
+      DICTIONARIES[locale][section],
+    );
+    for (const [key, text] of Object.entries(merged))
+      messages[`${section}.${key}`] = text;
   }
   return messages;
 }

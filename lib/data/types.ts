@@ -1,5 +1,6 @@
 import type { Institution } from "./institution";
 import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 export const LESSON_TYPES = ["Лекция", "Практика", "Лабораторная"] as const;
 export type LessonType = (typeof LESSON_TYPES)[number];
 
@@ -67,7 +68,8 @@ export type Subject = {
 export const FUNDINGS = ["Грант", "Платное"] as const;
 export type Funding = (typeof FUNDINGS)[number];
 /** Подпись в профиле студента и в транскрипте. */
-export const fundingText = (f: Funding | null) => f ?? tr("errors.types.ne_ukazana");
+export const fundingText = (f: Funding | null) =>
+  f ? valueLabel(f) : tr("errors.types.ne_ukazana");
 
 export type Student = {
   id: string;

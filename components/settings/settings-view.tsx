@@ -70,8 +70,10 @@ const allTabs: { id: Section; label: string; icon: LucideIcon }[] = lazyList(() 
 ]));
 
 // «Уведомления» ни на что не влияют — скрыты до пилота (FEATURES.adminNotifySettings)
-const tabs = allTabs.filter(
-  (t) => t.id !== "notifications" || FEATURES.adminNotifySettings,
+const tabs = lazyList(() =>
+  allTabs.filter(
+    (t) => t.id !== "notifications" || FEATURES.adminNotifySettings,
+  ),
 );
 
 const emptyPasswords: Passwords = { current: "", next: "", confirm: "" };
