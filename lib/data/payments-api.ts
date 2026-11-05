@@ -59,6 +59,8 @@ import {
   type PlanListFilter,
   type PlanListRow,
   type PlanRow,
+  type ReceiptListFilter,
+  type ReceiptListRow,
   type TuitionTotals,
 } from "./payments-list";
 import { SchemaPendingError, toDataError } from "./supabase";
@@ -289,6 +291,17 @@ const supabaseApi = {
   planPage(filter: PlanListFilter, page: number) {
     return getPage<PlanListRow>(
       listUrl("/api/admin/payments/plans", {
+        ...filter,
+        page,
+        pageSize: PAGE_SIZE_DEFAULT,
+      }),
+    );
+  },
+
+  /** Страница очереди «На проверке»: поиск и группа — на сервере. */
+  receiptPage(filter: ReceiptListFilter, page: number) {
+    return getPage<ReceiptListRow>(
+      listUrl("/api/admin/payments/receipts", {
         ...filter,
         page,
         pageSize: PAGE_SIZE_DEFAULT,
@@ -823,6 +836,40 @@ const demoApi: typeof supabaseApi = {
           compareGroupCodes(a.student.group, b.student.group) ||
           a.student.name.localeCompare(b.student.name, "ru"),
       );
+    return pageOf(rows, { page, pageSize: PAGE_SIZE_DEFAULT });
+  },
+
+  async receiptPage(filter, page) {
+    const [db, s] = await Promise.all([demoDatabase(), demoLoad()]);
+    const today = almatyToday();
+    const rows = s.payments
+      .filter((p) => p.status === "pending")
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .flatMap((payment): ReceiptListRow[] => {
+        const student = db.students.find((x) => x.id === payment.studentId);
+        const name = student?.name ?? payment.studentId;
+        const group = student?.group ?? "";
+        if (
+          (filter.group && group !== filter.group) ||
+          !matchesStudent(filter.query, name, payment.studentId)
+        )
+          return [];
+        const plan = s.plans.find((p) => p.id === payment.planId);
+        return [
+          {
+            payment,
+            studentName: name,
+            group,
+            summary: plan
+              ? tuitionSummary(
+                  plan,
+                  s.payments.filter((p) => p.planId === plan.id),
+                  today,
+                )
+              : null,
+          },
+        ];
+      });
     return pageOf(rows, { page, pageSize: PAGE_SIZE_DEFAULT });
   },
 

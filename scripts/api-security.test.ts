@@ -250,6 +250,13 @@ const ROUTES: RouteCase[] = [
     denied: TEACHER,
     needsSession: true,
   },
+  {
+    path: "admin/payments/receipts",
+    method: "GET",
+    allowed: ADMIN,
+    denied: STUDENT,
+    needsSession: true,
+  },
 ];
 
 const route = (path: string, method = "POST") =>

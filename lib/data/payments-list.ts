@@ -116,6 +116,16 @@ export type PlanListRow = {
   summary: TuitionSummary | null;
 };
 
+export type ReceiptListFilter = { query: string; group: string | null };
+
+/** Строка очереди «На проверке»: чек, студент, остаток по плану. */
+export type ReceiptListRow = {
+  payment: PaymentRecord;
+  studentName: string;
+  group: string;
+  summary: TuitionSummary | null;
+};
+
 const SHOWS: PlanShow[] = ["all", "noplan", "debt"];
 
 const queryOf = (params: URLSearchParams) => {
@@ -139,6 +149,14 @@ export function parsePlanFilter(
   )
     return null;
   return { year, query, group: params.get("group") || null, show };
+}
+
+/** Фильтры очереди чеков из адреса; неверные — null. */
+export function parseReceiptFilter(
+  params: URLSearchParams,
+): ReceiptListFilter | null {
+  const query = queryOf(params);
+  return query === null ? null : { query, group: params.get("group") || null };
 }
 
 /** Адрес запроса списка: пустые значения не передаются. */

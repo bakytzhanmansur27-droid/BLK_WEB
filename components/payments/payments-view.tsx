@@ -177,7 +177,7 @@ export function PaymentsView() {
               hidden={tab !== "review"}
             >
               <ReviewPanel
-                data={data}
+                version={version}
                 onChanged={changed}
                 onOpenStudent={setStudentId}
               />
