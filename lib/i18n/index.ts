@@ -16,7 +16,10 @@ import {
 
 export * from "./config";
 
-export type Params = Record<string, string | number | null | undefined>;
+export type Params = Record<
+  string,
+  string | number | boolean | null | undefined
+>;
 
 /** Что кладёт скрипт словаря (app/i18n/[file]/route.ts). */
 export type ClientDictionary = {
@@ -129,7 +132,8 @@ export function format(text: string, params: Params, lang: Locale): string {
       const body = options[`=${n}`] ?? options[form] ?? options.other ?? "";
       out += format(body.replaceAll("#", String(n)), params, lang);
     } else if (inner in params) {
-      out += params[inner] ?? "";
+      const value = params[inner];
+      out += typeof value === "boolean" ? "" : (value ?? "");
     } else {
       out += text.slice(open, end + 1);
     }

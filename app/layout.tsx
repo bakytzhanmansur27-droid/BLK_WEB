@@ -94,6 +94,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {/* Словарь: только язык и роль страницы, раньше кода приложения.
             У лендинга свои тексты (components/landing/content.ts) */}
         {!landing && (
+          // eslint-disable-next-line @next/next/no-sync-scripts -- раньше кода приложения
           <script
             nonce={nonce}
             src={dictionaryUrl(lang, sectionRole(pathname) ?? "base")}
