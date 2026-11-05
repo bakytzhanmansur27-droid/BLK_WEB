@@ -233,7 +233,9 @@ function GateMessage({
           <Icon className="size-6" />
         </div>
         <h1 className="mt-5 text-xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-sm text-blk-muted">{text}</p>
+        <p data-selectable className="mt-2 text-sm text-blk-muted">
+          {text}
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {children}
         </div>

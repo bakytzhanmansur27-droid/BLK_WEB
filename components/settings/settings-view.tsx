@@ -504,7 +504,10 @@ export function SettingsView() {
                       <div className="font-medium">
                         {draft.profile.name.trim() || tr("admin.settings_view.bez_imeni")}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-sm text-blk-muted">
+                      <div
+                        data-selectable
+                        className="mt-0.5 flex items-center gap-2 text-sm text-blk-muted"
+                      >
                         {draft.profile.email}
                         <span className="rounded-full bg-blk-accent/10 px-2 py-0.5 text-[11px] font-medium text-blk-accent">
                           {draft.profile.role}

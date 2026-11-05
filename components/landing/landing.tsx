@@ -197,6 +197,7 @@ export function Landing({
       className={`${s.root} ${landingLatin.variable} ${fontClass}`}
       lang={lang}
       data-landing
+      data-selectable
     >
       <LandingFx />
       <div aria-hidden className={s.grain} />

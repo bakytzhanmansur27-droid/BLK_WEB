@@ -65,7 +65,7 @@ export function PaymentsView() {
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
             {tr("common.value.l7y8cj")}
           </h1>
-          <p className="mt-1 text-sm text-blk-muted">
+          <p data-selectable className="mt-1 text-sm text-blk-muted">
             {totals
               ? tr("admin.payments_view.planov_k_oplate_oplacheno", { plans: totals.plans, moneyText: moneyText(totals.due), moneyText2: moneyText(totals.paid) })
               : tr("admin.payments_view.uchet_oplaty_obucheniya_po_chekam")}

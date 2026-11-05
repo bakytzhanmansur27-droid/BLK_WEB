@@ -124,12 +124,16 @@ export function SummaryTiles({
           <div className="text-sm text-blk-muted">{t.label}</div>
           <div className={compact ? "text-right" : ""}>
             <div
+              data-selectable
               className={`font-semibold tabular-nums ${compact ? "text-lg" : "mt-1 text-xl"} ${t.tone}`}
             >
               {t.value}
             </div>
             {t.note && (
-              <div className="text-sm text-blk-muted tabular-nums">
+              <div
+                data-selectable
+                className="text-sm text-blk-muted tabular-nums"
+              >
                 {t.note}
               </div>
             )}

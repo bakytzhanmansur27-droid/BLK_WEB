@@ -154,7 +154,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
       </div>
 
       {teacher?.email && (
-        <p className="px-1 text-center text-sm text-blk-muted">
+        <p data-selectable className="px-1 text-center text-sm text-blk-muted">
           {teacher.email}
         </p>
       )}

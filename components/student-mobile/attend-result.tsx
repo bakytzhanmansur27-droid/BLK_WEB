@@ -37,7 +37,9 @@ export function AttendError({ message }: { message: string }) {
         <TriangleAlert className="size-9" />
       </div>
       <h2 className="mt-5 text-xl font-semibold">{tr("student.attend_result.ne_otmecheno")}</h2>
-      <p className="mt-2 text-base text-[#e4e4e9]">{message}</p>
+      <p data-selectable className="mt-2 text-base text-[#e4e4e9]">
+        {message}
+      </p>
     </div>
   );
 }

@@ -106,7 +106,11 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
           className={fieldClass}
         />
       ))}
-      {error && <p className="text-sm text-[#ff8fae]">{valueLabel(error)}</p>}
+      {error && (
+        <p data-selectable className="text-sm text-[#ff8fae]">
+          {valueLabel(error)}
+        </p>
+      )}
       <button
         type="submit"
         disabled={!ready || saving}
@@ -143,7 +147,9 @@ export function SettingsScreen({
       <Group icon={KeyRound} title={tr("common.student_settings_screen.akkaunt")}>
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
           <span className="text-blk-muted">Email</span>
-          <span className="truncate">{email ?? profile?.email ?? "…"}</span>
+          <span data-selectable className="truncate">
+            {email ?? profile?.email ?? "…"}
+          </span>
         </div>
         <div>
           <button

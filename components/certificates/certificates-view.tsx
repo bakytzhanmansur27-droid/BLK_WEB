@@ -388,14 +388,17 @@ export function CertificatesView() {
                           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#1f1f24] text-blk-accent">
                             <FileBadge className="size-4" />
                           </div>
-                          <span className="font-medium tabular-nums">
+                          <span
+                            data-selectable
+                            className="font-medium tabular-nums"
+                          >
                             № {c.number}
                           </span>
                         </div>
                       </td>
                       <td className="py-3 pr-4">
                         <div className="font-medium">{c.studentName}</div>
-                        <div className="text-xs text-blk-muted">
+                        <div data-selectable className="text-xs text-blk-muted">
                           {c.studentId ?? tr("admin.certificates_view.student_udalen")}
                         </div>
                       </td>

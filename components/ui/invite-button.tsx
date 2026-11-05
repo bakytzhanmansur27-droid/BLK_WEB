@@ -47,7 +47,7 @@ export function ResendInvite({
     <div className="mx-6 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3 text-xs text-blk-muted">
       <span>
         {tr("common.invite_button.akkaunt_pismo_so_ssylkoy_dlya")}{" "}
-        <span className="text-[#e4e4e9]">{email}</span>
+        <span data-selectable className="text-[#e4e4e9]">{email}</span>
       </span>
       <button
         type="button"

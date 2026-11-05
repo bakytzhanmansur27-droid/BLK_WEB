@@ -348,6 +348,7 @@ export function QrScanner({
             </div>
             {status.kind === "error" && (
               <div
+                data-selectable
                 role="alert"
                 className="absolute bottom-6 mx-6 flex items-center gap-2 rounded-xl bg-[#ff5c8a]/20 px-4 py-3 text-sm text-[#ffb3c7] backdrop-blur"
               >

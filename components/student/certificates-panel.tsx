@@ -209,7 +209,9 @@ export function CertificatesPanel({ compact = false }: { compact?: boolean }) {
                   className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-blk-border/70 last:border-0 ${compact ? "px-4 py-3" : "px-6 py-3.5"}`}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium tabular-nums">№ {c.number}</p>
+                    <p data-selectable className="font-medium tabular-nums">
+                      № {c.number}
+                    </p>
                     <p className="text-sm text-blk-muted tabular-nums">
                       {certificateIssued(c.issuedAt)}
                     </p>

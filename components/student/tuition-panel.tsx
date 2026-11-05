@@ -249,7 +249,10 @@ function HowToPay({ text, compact }: { text: string; compact: boolean }) {
           {tr("student.tuition_panel.skopirovat")}
         </button>
       </div>
-      <p className="mt-3 rounded-xl border border-blk-border bg-[#17171b] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[#e4e4e9]">
+      <p
+        data-selectable
+        className="mt-3 rounded-xl border border-blk-border bg-[#17171b] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[#e4e4e9]"
+      >
         {text}
       </p>
       <p className="mt-2 text-sm text-blk-muted">
@@ -380,6 +383,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
     <div className="flex flex-col gap-4">
       {summary.overdue.length > 0 ? (
         <p
+          data-selectable
           role="alert"
           className="flex items-start gap-2.5 rounded-2xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-4 py-3 text-sm text-[#ff8fae]"
         >
@@ -392,6 +396,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
         summary.dueSoon &&
         next && (
           <p
+            data-selectable
             role="status"
             className="flex items-start gap-2.5 rounded-2xl border border-amber-300/25 bg-amber-300/5 px-4 py-3 text-sm text-amber-300"
           >
@@ -445,11 +450,12 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
             {next ? (
               <div className="mt-0.5">
                 <span
+                  data-selectable
                   className={`text-lg font-semibold tabular-nums ${next.status === "overdue" ? "text-[#ff8fae]" : ""}`}
                 >
                   {moneyText(next.left)}
                 </span>
-                <span className="text-sm text-blk-muted">
+                <span data-selectable className="text-sm text-blk-muted">
                   {" "}{tr("student.tuition_panel.do", { dayText: dayText(next.dueDate), dueInText: dueInText(next.dueDate, today) })}
                 </span>
               </div>
@@ -500,10 +506,13 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium tabular-nums">
+                  <div data-selectable className="font-medium tabular-nums">
                     {moneyText(l.amount)}
                   </div>
-                  <div className="text-sm text-blk-muted tabular-nums">
+                  <div
+                    data-selectable
+                    className="text-sm text-blk-muted tabular-nums"
+                  >
                     {tr("student.tuition_panel.do_2", { dayText: dayText(l.dueDate), value: l.status !== "paid" &&
                       l.covered > 0 &&
                       tr("student.tuition_panel.vneseno", { moneyText: moneyText(l.covered) }) })}
@@ -538,7 +547,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
               >
                 <ReceiptText className="size-5 shrink-0 text-blk-muted" />
                 <div className="min-w-0 flex-1 basis-0">
-                  <div className="font-medium tabular-nums">
+                  <div data-selectable className="font-medium tabular-nums">
                     {moneyText(p.amount)}
                     {p.status === "confirmed" &&
                       p.confirmedAmount !== null &&
@@ -573,7 +582,10 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                   )}
                 </div>
                 {(p.status === "rejected" || p.status === "annulled") && (
-                  <p className="w-full rounded-xl bg-[#ff5c8a]/[0.06] px-3 py-2 text-sm text-[#ff8fae]">
+                  <p
+                    data-selectable
+                    className="w-full rounded-xl bg-[#ff5c8a]/[0.06] px-3 py-2 text-sm text-[#ff8fae]"
+                  >
                     {valueLabel(p.status === "rejected" ? tr("student.tuition_panel.otklonen") : tr("student.tuition_panel.annulirovan"))}:{" "}
                     {p.rejectReason ?? p.annulReason}
                   </p>

@@ -113,7 +113,7 @@ export function VerifyView({
   fontClass: string;
 }) {
   return (
-    <div className={`${s.root} ${fontClass}`}>
+    <div data-selectable className={`${s.root} ${fontClass}`}>
       <header className={s.header}>
         <Wordmark />
         <span className={s.kicker}>{tr("common.verify_view.proverka_dokumentov")}</span>

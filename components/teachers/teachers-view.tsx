@@ -503,7 +503,10 @@ export function TeachersView() {
                         <Avatar seed={t.id} name={t.name} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">{t.name}</div>
-                          <div className="flex items-center gap-2 truncate text-xs text-blk-muted">
+                          <div
+                            data-selectable
+                            className="flex items-center gap-2 truncate text-xs text-blk-muted"
+                          >
                             {t.email}
                             {t.phone && (
                               <span className="flex items-center gap-1">

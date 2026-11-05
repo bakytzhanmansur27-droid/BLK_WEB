@@ -31,7 +31,11 @@ export function Field({
     <label className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-[#c9c9cf]">{label}</span>
       {children}
-      {error && <span className="text-xs text-[#ff5c8a]">{error}</span>}
+      {error && (
+        <span data-selectable className="text-xs text-[#ff5c8a]">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

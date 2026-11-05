@@ -528,13 +528,19 @@ export function StudentsView() {
                         <Avatar seed={s.id} name={s.name} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">{s.name}</div>
-                          <div className="truncate text-xs text-blk-muted">
+                          <div
+                            data-selectable
+                            className="truncate text-xs text-blk-muted"
+                          >
                             {s.email}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-[#c9c9cf]">
+                    <td
+                      data-selectable
+                      className="py-3 pr-4 font-mono text-xs text-[#c9c9cf]"
+                    >
                       {s.id}
                     </td>
                     <td className="py-3 pr-4 text-[#e4e4e9]">{s.group}</td>

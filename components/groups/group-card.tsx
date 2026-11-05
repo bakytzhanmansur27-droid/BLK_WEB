@@ -137,7 +137,10 @@ export function GroupCard({
                       </span>
                     )}
                   </div>
-                  <div className="truncate text-xs text-blk-muted">
+                  <div
+                    data-selectable
+                    className="truncate text-xs text-blk-muted"
+                  >
                     {s.id} · {s.email}
                   </div>
                 </div>

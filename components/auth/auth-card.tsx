@@ -220,7 +220,11 @@ function InputField({
         />
         {trailing}
       </span>
-      {error && <span className="text-xs text-[#ff5c8a]">{error}</span>}
+      {error && (
+        <span data-selectable className="text-xs text-[#ff5c8a]">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

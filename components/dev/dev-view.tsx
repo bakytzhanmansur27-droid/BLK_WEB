@@ -104,7 +104,10 @@ export function DevView() {
   const { signOut, pending } = useSignOut();
 
   return (
-    <main className="min-h-screen flex-1 bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-blk-text sm:px-8">
+    <main
+      data-selectable
+      className="min-h-screen flex-1 bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-blk-text sm:px-8"
+    >
       <div className="mx-auto max-w-6xl">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <BlkLogo className="text-2xl" />

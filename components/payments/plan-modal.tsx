@@ -140,7 +140,7 @@ export function PlanModal({
         <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto px-6 py-5">
           <p className="text-sm text-[#d4d4da]">
             <b className="text-blk-text">{student.name}</b>
-            <span className="text-blk-muted">
+            <span data-selectable className="text-blk-muted">
               {" "}
               · {student.id} · {student.group}
             </span>

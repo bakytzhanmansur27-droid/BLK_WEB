@@ -50,7 +50,10 @@ export function ErrorScreen({
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
           {(translation("common.error_screen.chto_to_poshlo_ne_tak") ?? "Что-то пошло не так")}
         </h1>
-        <p style={{ margin: "8px 0 20px", fontSize: 14, color: "#8a8a93" }}>
+        <p
+          data-selectable
+          style={{ margin: "8px 0 20px", fontSize: 14, color: "#8a8a93" }}
+        >
           {format(
             translation("common.error_screen.my_uzhe_znaem_ob_oshibke") ??
               "Мы уже знаем об ошибке. Попробуйте ещё раз — введённые данные на других экранах не потеряются.{value}",

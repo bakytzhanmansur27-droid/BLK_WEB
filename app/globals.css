@@ -78,6 +78,34 @@ html:has([data-blk-mobile]) {
   --text-xs--line-height: calc(1.25 / 0.875);
 }
 
+/*
+ * Интерфейс — как приложение: долгое нажатие не выделяет текст и не открывает
+ * меню iOS. Выделяются поля ввода и [data-selectable] — то, что копируют:
+ * реквизиты, суммы, номера, ID, email, ответы Blink, тексты ошибок; публичные
+ * страницы и /dev — целиком, атрибутом на корне. Тост-ошибка — тоже: её текст
+ * пересылают в поддержку. Значение наследуется потомками; в @layer base —
+ * утилиты select-* сильнее. Подсветку тапа убирает preflight Tailwind.
+ */
+@layer base {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable],
+  [contenteditable] *,
+  [data-selectable],
+  [data-sonner-toast][data-type="error"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
 /* Welcome splash (страница входа) */
 @keyframes blk-fade-in {
   from {

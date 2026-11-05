@@ -79,7 +79,9 @@ export function EmailLinkError({
       <h1 className="text-xl font-semibold">
         {type ? LINK_ERROR_TITLE[type] : LINK_ERROR_TITLE_UNKNOWN()}
       </h1>
-      <p className="text-sm text-blk-muted">{linkErrorText(type, failure)}</p>
+      <p data-selectable className="text-sm text-blk-muted">
+        {linkErrorText(type, failure)}
+      </p>
 
       {step === "form" ? (
         <form

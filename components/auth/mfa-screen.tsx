@@ -100,7 +100,9 @@ export function MfaScreen() {
       {state.step === "error" && (
         <div className="flex flex-col items-center gap-4 py-4 text-center">
           <h1 className="text-xl font-semibold">{tr("auth.mfa_screen.ne_udalos_proverit_2fa")}</h1>
-          <p className="text-sm text-blk-muted">{state.message}</p>
+          <p data-selectable className="text-sm text-blk-muted">
+            {state.message}
+          </p>
           <button
             type="button"
             onClick={() => window.location.reload()}

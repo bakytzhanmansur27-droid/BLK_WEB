@@ -266,7 +266,10 @@ export function DeaneryTab() {
                   key={r.id}
                   className="border-b border-blk-border/70 last:border-0 hover:bg-[#17171b]"
                 >
-                  <td className="py-3 pr-4 pl-6 font-mono text-xs text-[#c9c9cf]">
+                  <td
+                    data-selectable
+                    className="py-3 pr-4 pl-6 font-mono text-xs text-[#c9c9cf]"
+                  >
                     {r.id}
                   </td>
                   <td className="py-3 pr-4 font-medium">{valueLabel(r.type)}</td>

@@ -223,7 +223,10 @@ export function SpecialtiesPanel() {
                   key={s.id}
                   className="border-b border-blk-border/70 transition-colors last:border-0 hover:bg-[#17171b]"
                 >
-                  <td className="py-3 pr-4 pl-5 font-mono text-[#e4e4e9]">
+                  <td
+                    data-selectable
+                    className="py-3 pr-4 pl-5 font-mono text-[#e4e4e9]"
+                  >
                     {s.code || <span className="text-blk-muted">—</span>}
                   </td>
                   <td className="py-3 pr-4">

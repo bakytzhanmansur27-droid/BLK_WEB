@@ -28,7 +28,9 @@ export function TeacherProfileModal({ onClose }: { onClose: () => void }) {
           {rows.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-4 px-4 py-2.5">
               <dt className="text-blk-muted">{label}</dt>
-              <dd className="min-w-0 text-right break-words">{value}</dd>
+              <dd data-selectable className="min-w-0 text-right break-words">
+                {value}
+              </dd>
             </div>
           ))}
         </dl>

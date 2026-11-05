@@ -200,13 +200,13 @@ export function DebtorsPanel({
 
       <p className="px-1 text-sm text-blk-muted">
         {tr("admin.debtors_panel.dolzhnikov_ostatok", { count: filtered.length })}{" "}
-        <span className="text-blk-text tabular-nums">
+        <span data-selectable className="text-blk-text tabular-nums">
           {moneyText(totals.left)}
         </span>
         {totals.overdue > 0 && (
           <>
             {" "}{tr("admin.debtors_panel.prosrocheno_2")}{" "}
-            <span className="text-[#ff8fae] tabular-nums">
+            <span data-selectable className="text-[#ff8fae] tabular-nums">
               {moneyText(totals.overdue)}
             </span>
           </>
@@ -243,11 +243,13 @@ export function DebtorsPanel({
                     >
                       {r.name}
                     </button>
-                    <div className="text-xs text-blk-muted">{r.studentId}</div>
+                    <div data-selectable className="text-xs text-blk-muted">
+                      {r.studentId}
+                    </div>
                   </td>
                   <td className="py-3 pr-4 text-[#e4e4e9]">{r.group}</td>
                   <td className="py-3 pr-4">
-                    <div className="tabular-nums">
+                    <div data-selectable className="tabular-nums">
                       {moneyText(r.summary.remaining)}
                     </div>
                     <PaymentProgress
@@ -257,7 +259,7 @@ export function DebtorsPanel({
                   </td>
                   <td className="py-3 pr-4 tabular-nums">
                     {r.overdueDays > 0 ? (
-                      <span className="text-[#ff8fae]">
+                      <span data-selectable className="text-[#ff8fae]">
                         {moneyText(r.summary.overdueAmount)}
                         <span className="block text-xs">
                           {tr("admin.debtors_panel.dn", { overdueDays: r.overdueDays })}
@@ -271,7 +273,10 @@ export function DebtorsPanel({
                     {r.summary.next ? (
                       <>
                         {dayText(r.summary.next.dueDate)}
-                        <span className="block text-xs text-blk-muted">
+                        <span
+                          data-selectable
+                          className="block text-xs text-blk-muted"
+                        >
                           {moneyText(r.summary.next.left)}
                         </span>
                       </>

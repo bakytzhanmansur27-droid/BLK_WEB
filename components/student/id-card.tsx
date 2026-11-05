@@ -58,6 +58,7 @@ export function IdCard({ large = false }: { large?: boolean }) {
             {student.name}
           </div>
           <div
+            data-selectable
             className={`font-mono text-blk-accent ${large ? "text-sm" : "text-[11px]"}`}
           >
             {student.id}

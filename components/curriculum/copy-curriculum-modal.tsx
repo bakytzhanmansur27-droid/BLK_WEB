@@ -192,7 +192,11 @@ export function CopyCurriculumModal({
                 )}
               </>
             )}
-            {error && <p className="mt-1 text-xs text-[#ff5c8a]">{error}</p>}
+            {error && (
+              <p data-selectable className="mt-1 text-xs text-[#ff5c8a]">
+                {error}
+              </p>
+            )}
             <p className="mt-1 text-xs text-blk-muted">
               {tr("admin.copy_curriculum_modal.discipliny_chasy_i_kredity_veduschiy")}
             </p>

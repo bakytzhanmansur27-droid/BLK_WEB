@@ -248,7 +248,7 @@ export function PlansPanel({
                       ) : (
                         <div className="font-medium">{s.name}</div>
                       )}
-                      <div className="text-xs text-blk-muted">
+                      <div data-selectable className="text-xs text-blk-muted">
                         {s.id}
                         {s.funding !== "Платное" &&
                           ` · ${valueLabel(s.funding ?? tr("admin.plans_panel.osnova_ne_ukazana"))}`}
@@ -257,7 +257,7 @@ export function PlansPanel({
                     <td className="py-3 pr-4 text-[#e4e4e9]">{s.group}</td>
                     {summary && plan ? (
                       <>
-                        <td className="py-3 pr-4 tabular-nums">
+                        <td data-selectable className="py-3 pr-4 tabular-nums">
                           {moneyText(summary.due)}
                           {summary.discount > 0 && (
                             <div className="text-xs text-blk-muted">
@@ -265,11 +265,15 @@ export function PlansPanel({
                             </div>
                           )}
                         </td>
-                        <td className="py-3 pr-4 text-emerald-300 tabular-nums">
+                        <td
+                          data-selectable
+                          className="py-3 pr-4 text-emerald-300 tabular-nums"
+                        >
                           {moneyText(summary.paid)}
                         </td>
                         <td className="py-3 pr-4">
                           <div
+                            data-selectable
                             className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : summary.remaining ? "" : "text-emerald-300"}`}
                           >
                             {moneyText(summary.remaining)}
@@ -282,6 +286,7 @@ export function PlansPanel({
                         <td className="py-3 pr-4 tabular-nums">
                           {summary.next ? (
                             <span
+                              data-selectable
                               className={
                                 summary.next.status === "overdue"
                                   ? "text-[#ff8fae]"

@@ -88,13 +88,19 @@ function TicketItem({ ticket }: { ticket: SupportTicket }) {
           {status.label}
         </span>
       </div>
-      <p className="mt-1.5 line-clamp-3 text-sm whitespace-pre-line text-[#c9c9cf]">
+      <p
+        data-selectable
+        className="mt-1.5 line-clamp-3 text-sm whitespace-pre-line text-[#c9c9cf]"
+      >
         {ticket.message}
       </p>
       {ticket.devReply && (
         <div className="mt-2 flex gap-2 rounded-lg border border-blk-accent/20 bg-blk-accent/[0.05] p-2.5">
           <MessageSquareReply className="mt-0.5 size-4 shrink-0 text-blk-accent" />
-          <p className="text-sm whitespace-pre-line text-blk-text">
+          <p
+            data-selectable
+            className="text-sm whitespace-pre-line text-blk-text"
+          >
             {ticket.devReply}
           </p>
         </div>

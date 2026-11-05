@@ -109,7 +109,9 @@ function PaymentFacts({
       <dt className="text-blk-muted">{tr("common.verify_view.student")}</dt>
       <dd className="text-right">{studentName}</dd>
       <dt className="text-blk-muted">{tr("admin.review_modals.summa_po_cheku")}</dt>
-      <dd className="text-right tabular-nums">{moneyText(payment.amount)}</dd>
+      <dd data-selectable className="text-right tabular-nums">
+        {moneyText(payment.amount)}
+      </dd>
       <dt className="text-blk-muted">{tr("admin.review_modals.data_oplaty")}</dt>
       <dd className="text-right tabular-nums">{dayText(payment.paidOn)}</dd>
     </dl>

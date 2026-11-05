@@ -101,7 +101,7 @@ export function TotpEnroll({
   }, []);
 
   if (error)
-    return <p className="text-sm text-[#ff8fae]">{error}</p>;
+    return <p data-selectable className="text-sm text-[#ff8fae]">{error}</p>;
   if (!enrollment)
     return (
       <div className="flex items-center justify-center gap-2 py-6 text-sm text-blk-muted">
@@ -134,6 +134,7 @@ export function TotpEnroll({
               ?.writeText(enrollment.secret)
               .then(() => toast.success(tr("common.auth_totp.klyuch_skopirovan")));
           }}
+          data-selectable
           className="flex max-w-full items-center gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2 font-mono text-xs break-all text-blk-text hover:bg-[#1f1f24]"
           title={tr("common.auth_totp.skopirovat_klyuch")}
         >

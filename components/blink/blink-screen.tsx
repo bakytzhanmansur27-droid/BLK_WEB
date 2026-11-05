@@ -484,13 +484,16 @@ function BlinkReply({
               {tr("common.blink_screen.ii")}
             </span>
           )}
-          <p className="text-sm leading-relaxed whitespace-pre-line">
+          <p
+            data-selectable
+            className="text-sm leading-relaxed whitespace-pre-line"
+          >
             {answer.text}
           </p>
         </div>
       </div>
       {answer.card && (
-        <div className="ml-11">
+        <div data-selectable className="ml-11">
           <ReplyCard card={answer.card} />
         </div>
       )}

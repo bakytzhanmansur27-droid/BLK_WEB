@@ -104,7 +104,9 @@ export function TeacherHeader({
             >
               <div className="border-b border-blk-border px-4 py-3">
                 <div className="text-sm font-medium">{fullName}</div>
-                <div className="text-xs text-blk-muted">{teacher?.email}</div>
+                <div data-selectable className="text-xs text-blk-muted">
+                  {teacher?.email}
+                </div>
                 {teacher?.department && (
                   <div className="mt-1 text-xs text-blk-muted">
                     {tr("teacher.teacher_header.kafedra", { department: teacher.department })}

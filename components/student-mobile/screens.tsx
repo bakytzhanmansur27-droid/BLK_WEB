@@ -512,7 +512,7 @@ export function ProfileScreen({
               {fundingText(student.funding)}
             </span>
           </div>
-          <div className="mt-0.5 truncate">{student.email}</div>
+          <div data-selectable className="mt-0.5 truncate">{student.email}</div>
         </div>
         <Link
           href="/student"

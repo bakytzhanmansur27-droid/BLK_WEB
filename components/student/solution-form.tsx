@@ -131,7 +131,11 @@ export function SolutionForm({
           </button>
         </div>
       ) : null}
-      {error && <p className={`${text} text-[#ff8fae]`}>{error}</p>}
+      {error && (
+        <p data-selectable className={`${text} text-[#ff8fae]`}>
+          {error}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

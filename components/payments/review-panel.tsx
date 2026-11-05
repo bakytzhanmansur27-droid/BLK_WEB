@@ -120,12 +120,15 @@ export function ReviewPanel({
                     >
                       {studentName}
                     </button>
-                    <div className="text-sm text-blk-muted">
+                    <div data-selectable className="text-sm text-blk-muted">
                       {tr("admin.review_panel.zagruzhen", { studentId: p.studentId, studentGroup, reviewedText: reviewedText(p.createdAt) })}
                     </div>
                   </div>
                   <div className="min-w-[150px]">
-                    <div className="text-lg font-semibold tabular-nums">
+                    <div
+                      data-selectable
+                      className="text-lg font-semibold tabular-nums"
+                    >
                       {moneyText(p.amount)}
                     </div>
                     <div className="text-sm text-blk-muted tabular-nums">
@@ -136,6 +139,7 @@ export function ReviewPanel({
                     <div className="min-w-[150px] text-sm">
                       <div className="text-blk-muted">{tr("admin.review_panel.ostatok_po_planu")}</div>
                       <div
+                        data-selectable
                         className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : ""}`}
                       >
                         {moneyText(summary.remaining)}
