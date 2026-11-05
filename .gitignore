@@ -50,3 +50,8 @@ next-env.d.ts
 /scripts/e2e/.state/
 /test-results/
 /playwright-report/
+
+# скриншоты scripts/design-shots.ts: в репозитории только ключевые
+/docs/design/screens/*/*
+!/docs/design/screens/*/m-home-390-ru.png
+!/docs/design/screens/*/web-overview-1440-ru.png
