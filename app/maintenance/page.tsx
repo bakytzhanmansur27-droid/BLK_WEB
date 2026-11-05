@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Технические работы",
-};
+export const generateMetadata = () => pageMetadata("common.titles.tehnicheskie_raboty");
 
 /**
  * Заглушка режима обслуживания. Сюда proxy подставляет (rewrite) любую

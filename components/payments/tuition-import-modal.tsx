@@ -21,6 +21,7 @@ import {
 import { useDatabase } from "@/lib/data/provider";
 import { paymentsApi, type ImportResult } from "@/lib/data/payments-api";
 import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Filter = "all" | "errors";
 
@@ -199,13 +200,13 @@ export function TuitionImportModal({
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[
-                "Строка",
-                "Статус",
-                "Студент",
-                "Год",
-                "Сумма",
-                "Скидка",
-                "График",
+                tr("admin.import_modal.stroka"),
+                valueLabel("Статус"),
+                tr("common.verify_view.student"),
+                tr("admin.certificates_view.god"),
+                valueLabel("Сумма"),
+                valueLabel("Скидка"),
+                tr("admin.tuition_import_modal.grafik"),
               ].map((h) => (
                 <th key={h} className="py-2.5 pr-3 font-medium first:pl-3.5">
                   {h}

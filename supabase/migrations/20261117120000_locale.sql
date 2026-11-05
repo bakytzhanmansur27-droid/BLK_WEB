@@ -11,6 +11,8 @@ alter table public.institution_settings
   add column if not exists locale text not null default 'ru'
   constraint institution_settings_locale_check check (locale in ('ru', 'kk', 'en'));
 
+grant update (locale) on public.institution_settings to authenticated;
+
 -- Прежний скрытый выбор языка мобилки
 update public.profiles set locale = 'kk'
 where settings ->> 'language' = 'kk' and locale = 'ru';

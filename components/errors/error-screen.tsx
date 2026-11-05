@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { reportError } from "@/lib/sentry/bridge";
-import { tr } from "@/lib/i18n";
+import { format, locale, translation } from "@/lib/i18n";
 
 /**
  * Экран «Что-то пошло не так» вместо белой страницы Next при падении
@@ -48,10 +48,23 @@ export function ErrorScreen({
         }}
       >
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
-          {tr("common.error_screen.chto_to_poshlo_ne_tak")}
+          {(translation("common.error_screen.chto_to_poshlo_ne_tak") ?? "Что-то пошло не так")}
         </h1>
         <p style={{ margin: "8px 0 20px", fontSize: 14, color: "#8a8a93" }}>
-          {tr("common.error_screen.my_uzhe_znaem_ob_oshibke", { value: error.digest ? tr("common.error_screen.kod", { digest: error.digest }) : "" })}
+          {format(
+            translation("common.error_screen.my_uzhe_znaem_ob_oshibke") ??
+              "Мы уже знаем об ошибке. Попробуйте ещё раз — введённые данные на других экранах не потеряются.{value}",
+            {
+              value: error.digest
+                ? format(
+                    translation("common.error_screen.kod") ?? " Код: {digest}",
+                    { digest: error.digest },
+                    locale(),
+                  )
+                : "",
+            },
+            locale(),
+          )}
         </p>
         <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
           <button
@@ -68,7 +81,7 @@ export function ErrorScreen({
               cursor: "pointer",
             }}
           >
-            {tr("common.error_screen.poprobovat_snova")}
+            {(translation("common.error_screen.poprobovat_snova") ?? "Попробовать снова")}
           </button>
           <button
             type="button"
@@ -83,7 +96,7 @@ export function ErrorScreen({
               cursor: "pointer",
             }}
           >
-            {tr("common.error_screen.perezagruzit")}
+            {(translation("common.error_screen.perezagruzit") ?? "Перезагрузить")}
           </button>
         </div>
       </div>

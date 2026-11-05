@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { SettingsView } from "@/components/settings/settings-view";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Настройки",
-};
+export const generateMetadata = () => pageMetadata("common.titles.nastroyki");
 
 export default function SettingsPage() {
   return <SettingsView />;

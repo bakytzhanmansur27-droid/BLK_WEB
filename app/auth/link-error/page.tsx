@@ -1,11 +1,9 @@
-import type { Metadata } from "next";
 import { EmailLinkError } from "@/components/auth/email-link-error";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { emailLinkType, linkFailureOf } from "@/lib/auth/email-link";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Ссылка не сработала",
-};
+export const generateMetadata = () => pageMetadata("common.titles.ssylka_ne_srabotala");
 
 /** Ссылка из письма не прошла проверку в /auth/confirm (тип и причина — в адресе). */
 export default async function LinkErrorPage({

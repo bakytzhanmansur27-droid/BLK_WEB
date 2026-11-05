@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Доступ приостановлен",
-};
+export const generateMetadata = () => pageMetadata("common.titles.dostup_priostanovlen");
 
 /**
  * Учреждение приостановлено (institutions.status = suspended, панель

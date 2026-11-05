@@ -5,7 +5,7 @@ import { normalizeCode } from "@/lib/certificates/verify";
 import { verifyCyrillic } from "./fonts";
 import { verifyMetadata } from "./metadata";
 
-export const metadata = verifyMetadata;
+export const generateMetadata = verifyMetadata;
 
 /** /verify — ввод кода; /verify?code=… (форма) → /verify/<код>. */
 export default async function VerifyPage({

@@ -77,7 +77,7 @@ for (const file of ROOTS.flatMap(sources)) {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      node.expression.text === "i18nKey"
+      ["i18nKey", "pageMetadata"].includes(node.expression.text)
     ) {
       const [arg] = node.arguments;
       if (arg && ts.isStringLiteralLike(arg)) used.add(arg.text);

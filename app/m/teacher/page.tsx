@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { MobileTeacherApp } from "@/components/teacher-mobile/teacher-mobile-app";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Преподаватель",
-};
+export const generateMetadata = () => pageMetadata("common.titles.prepodavatel");
 
 export default function MobileTeacherPage() {
   return <MobileTeacherApp />;

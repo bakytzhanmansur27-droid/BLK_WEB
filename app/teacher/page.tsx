@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { TeacherDashboard } from "@/components/teacher/teacher-dashboard";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Кабинет преподавателя",
-};
+export const generateMetadata = () => pageMetadata("common.titles.kabinet_prepodavatelya");
 
 export default function TeacherPage() {
   return (

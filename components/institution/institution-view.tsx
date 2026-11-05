@@ -61,6 +61,7 @@ import { usedSlotCount } from "@/lib/data/api";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
+import { InviteLocaleSection } from "./invite-locale-section";
 
 function toInput(i: Institution): InstitutionInput {
   return {
@@ -414,6 +415,7 @@ export function InstitutionView() {
             description={tr("admin.institution_view.pokazyvayutsya_v_shapke_adminki_u")}
             error={errors.name ?? errors.shortName}
           >
+            <InviteLocaleSection />
             <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
               <Field label={tr("admin.institution_view.nazvanie")}>
                 <input

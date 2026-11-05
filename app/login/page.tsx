@@ -1,11 +1,9 @@
-import type { Metadata } from "next";
 import { AuthCard } from "@/components/auth/auth-card";
 import { LoginFooter } from "@/components/auth/login-footer";
 import { BlkLogo } from "@/components/ui/blk-logo";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Вход",
-};
+export const generateMetadata = () => pageMetadata("common.titles.vhod");
 
 export default function LoginPage() {
   return (

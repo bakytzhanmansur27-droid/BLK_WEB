@@ -177,7 +177,7 @@ export function analyticsWorkbook(x: AnalyticsExport) {
   ]);
 
   const filename = `${[
-    "Аналитика",
+    tr("common.titles.analitika"),
     x.group === "all" ? tr("admin.analytics_export.vse_gruppy") : x.group,
     almatyDate(new Date().toISOString()),
   ]

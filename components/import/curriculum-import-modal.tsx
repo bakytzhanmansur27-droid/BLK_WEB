@@ -27,6 +27,7 @@ import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { SkippedList, Stat } from "./import-modal";
 import { downloadCurriculumErrors } from "./templates";
 import { tr } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n/values";
 
 type Filter = "all" | "errors";
 
@@ -231,14 +232,14 @@ export function CurriculumImportModal({
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[
-                "Строка",
-                "Статус",
-                "Группа",
-                "Сем.",
-                "Дисциплина",
-                "Кредиты / часы",
-                "Контроль",
-                "Преподаватель",
+                tr("admin.import_modal.stroka"),
+                valueLabel("Статус"),
+                valueLabel("Группа"),
+                tr("admin.curriculum_import_modal.sem"),
+                valueLabel("Дисциплина"),
+                tr("admin.curriculum_import_modal.kredity_chasy"),
+                tr("admin.curriculum_view.kontrol"),
+                valueLabel("Преподаватель"),
               ].map((h) => (
                 <th key={h} className="py-2.5 pr-3 font-medium first:pl-3.5">
                   {h}

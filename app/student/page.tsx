@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { StudentPortal } from "@/components/student/student-portal";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Кабинет студента",
-};
+export const generateMetadata = () => pageMetadata("common.titles.kabinet_studenta");
 
 export default function StudentPage() {
   return (

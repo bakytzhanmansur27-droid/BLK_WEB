@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { ATTEND_CLAIM_COOKIE } from "@/lib/data/attendance";
 import { RoleGate } from "@/components/role-gate";
 import { AttendView } from "@/components/student-mobile/attend-view";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Отметка посещаемости",
-};
+export const generateMetadata = () => pageMetadata("common.titles.otmetka_poseschaemosti");
 
 /**
  * Ссылка из QR преподавателя ({SITE_URL}/m/attend?t=…): её открывает

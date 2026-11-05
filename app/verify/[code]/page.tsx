@@ -9,7 +9,7 @@ import {
 import { verifyCyrillic } from "../fonts";
 import { verifyMetadata } from "../metadata";
 
-export const metadata = verifyMetadata;
+export const generateMetadata = verifyMetadata;
 
 /**
  * /verify/<код> — публичная проверка подлинности справки (ссылка из QR):

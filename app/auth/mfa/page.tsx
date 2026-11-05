@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
 import { MfaScreen } from "@/components/auth/mfa-screen";
 import { BlkLogo } from "@/components/ui/blk-logo";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Двухфакторная аутентификация",
-};
+export const generateMetadata = () => pageMetadata("common.titles.dvuhfaktornaya_autentifikaciya");
 
 /** Вход кодом 2FA и её настройка при первом входе (app_status().mfa_ok = false). */
 export default function MfaPage() {

@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { PaymentsView } from "@/components/payments/payments-view";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Оплата",
-};
+export const generateMetadata = () => pageMetadata("common.titles.oplata");
 
 export default function PaymentsPage() {
   return <PaymentsView />;

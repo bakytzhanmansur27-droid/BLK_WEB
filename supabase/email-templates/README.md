@@ -12,6 +12,7 @@
 | Magic Link | Вход в Blvck.App | `magic-link.html` | `…&type=magiclink` |
 | Change Email Address | Подтвердите новый email в Blvck.App | `change-email.html` | `…&type=email_change` |
 
+- **Языки.** Каждый файл содержит русскую, казахскую и английскую версии: Supabase выбирает по `.Data.locale` (метаданные аккаунта), нет ключа — русский. Приглашение — на языке учреждения (`institution_settings.locale`, «Учреждение» → «Основное»), сброс пароля и остальные — на языке, который выбрал пользователь (`saveLocale()` пишет его в метаданные). Subject с тем же выбором — `subjects.txt`; колонка Subject в таблице — русский текст. Если Dashboard не примет условие в Subject — оставьте русский из таблицы, письмо от этого не сломается.
 - Срок в тексте («1 час») = Authentication → Email → Email OTP Expiration (по умолчанию 3600 с); изменили срок — поменять `EXPIRES` в `build.mjs`.
 - Confirm signup: регистрация выключена, письмо не уходит. `/auth/confirm` тип `email` пока не принимает (`EMAIL_LINK_TYPES`) — если регистрацию включат, добавить его туда.
 - Reauthentication в приложении не используется — шаблона нет.

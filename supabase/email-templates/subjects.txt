@@ -1,0 +1,14 @@
+Invite user
+{{ if eq (printf "%v" .Data.locale) "kk" }}Blvck.App-қа шақыру{{ else if eq (printf "%v" .Data.locale) "en" }}Invitation to Blvck.App{{ else }}Приглашение в Blvck.App{{ end }}
+
+Reset Password
+{{ if eq (printf "%v" .Data.locale) "kk" }}Blvck.App құпиясөзін қалпына келтіру{{ else if eq (printf "%v" .Data.locale) "en" }}Reset your Blvck.App password{{ else }}Сброс пароля в Blvck.App{{ end }}
+
+Confirm signup
+{{ if eq (printf "%v" .Data.locale) "kk" }}Blvck.App-та email-ды растаңыз{{ else if eq (printf "%v" .Data.locale) "en" }}Confirm your email in Blvck.App{{ else }}Подтвердите email в Blvck.App{{ end }}
+
+Magic Link
+{{ if eq (printf "%v" .Data.locale) "kk" }}Blvck.App-қа кіру{{ else if eq (printf "%v" .Data.locale) "en" }}Sign in to Blvck.App{{ else }}Вход в Blvck.App{{ end }}
+
+Change Email Address
+{{ if eq (printf "%v" .Data.locale) "kk" }}Blvck.App-та жаңа email-ды растаңыз{{ else if eq (printf "%v" .Data.locale) "en" }}Confirm your new email in Blvck.App{{ else }}Подтвердите новый email в Blvck.App{{ end }}

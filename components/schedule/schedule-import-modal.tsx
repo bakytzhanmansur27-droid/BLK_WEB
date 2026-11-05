@@ -358,15 +358,15 @@ export function ScheduleImportModal({
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[
-                "Строка",
-                "Группа",
-                "День",
-                "Пара",
-                "Дисциплина",
-                "Преподаватель",
-                "Аудитория",
-                "Тип",
-                "Статус",
+                tr("admin.import_modal.stroka"),
+                valueLabel("Группа"),
+                valueLabel("День"),
+                tr("admin.schedule_import_modal.para"),
+                valueLabel("Дисциплина"),
+                valueLabel("Преподаватель"),
+                valueLabel("Аудитория"),
+                tr("common.announcement_modal.tip"),
+                valueLabel("Статус"),
               ].map((h) => (
                 <th key={h} className="py-2.5 pr-3 font-medium first:pl-3.5">
                   {h}

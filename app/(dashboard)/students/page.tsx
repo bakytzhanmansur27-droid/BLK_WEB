@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { StudentsView } from "@/components/students/students-view";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Студенты",
-};
+export const generateMetadata = () => pageMetadata("common.titles.studenty");
 
 export default function StudentsPage() {
   return <StudentsView />;

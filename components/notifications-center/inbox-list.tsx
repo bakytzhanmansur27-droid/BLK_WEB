@@ -30,6 +30,7 @@ import {
   type InboxKind,
 } from "@/lib/data";
 import { tr } from "@/lib/i18n";
+import { inboxTitle } from "@/lib/data/inbox";
 
 const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
   grade: GraduationCap,
@@ -127,7 +128,7 @@ export function InboxList({
               <span
                 className={`min-w-0 flex-1 text-sm ${item.readAt ? "text-[#c9c9cf]" : "font-medium text-blk-text"}`}
               >
-                {item.title}
+                {inboxTitle(item.title)}
               </span>
               {!item.readAt && (
                 <span
@@ -156,7 +157,7 @@ export function InboxList({
   }
 
   const sections: [string, InboxItem[]][] = [
-    ["Сегодня", today],
+    [tr("common.week_schedule.segodnya"), today],
     [tr("common.inbox_list.ranee"), earlier],
   ];
   return (

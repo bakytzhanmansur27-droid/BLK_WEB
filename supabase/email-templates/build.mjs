@@ -42,6 +42,132 @@ const EXPIRES = "1 час";
 const confirmUrl = (type) =>
   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=${type}`;
 
+/**
+ * Язык письма — .Data.locale (метаданные аккаунта): у приглашения — язык
+ * учреждения (lib/supabase/invite.ts), дальше — выбор пользователя
+ * (lib/i18n/client.ts). printf: у старых аккаунтов ключа нет, а eq с nil —
+ * ошибка шаблона. Нет ключа — русский.
+ */
+const LANG = `printf "%v" .Data.locale`;
+const byLocale = (ru, kk, en) =>
+  `{{ if eq (${LANG}) "kk" }}${kk}{{ else if eq (${LANG}) "en" }}${en}{{ else }}${ru}{{ end }}`;
+
+/** Постоянные строки шаблона. */
+const COMMON = {
+  ru: {
+    expires: `Ссылка одноразовая и действует ${EXPIRES}.`,
+    copy: "Кнопка не нажимается? Скопируйте ссылку в браузер:",
+    about: "Blvck.App — платформа для колледжей и вузов",
+    auto: "Письмо отправлено автоматически, не отвечайте на него.",
+  },
+  kk: {
+    expires: "Сілтеме бір реттік және 1 сағат жарамды.",
+    copy: "Батырма басылмай ма? Сілтемені браузерге көшіріңіз:",
+    about: "Blvck.App — колледждер мен жоғары оқу орындарына арналған платформа",
+    auto: "Хат автоматты түрде жіберілді, оған жауап бермеңіз.",
+  },
+  en: {
+    expires: "The link works once and is valid for 1 hour.",
+    copy: "Button not working? Copy the link into your browser:",
+    about: "Blvck.App is a platform for colleges and universities",
+    auto: "This email was sent automatically, please do not reply.",
+  },
+};
+
+/** Переводы писем: ключ — file. */
+const TRANSLATIONS = {
+  "invite.html": {
+    kk: {
+      subject: "Blvck.App-қа шақыру",
+      preheader: "Сізге аккаунт жасалды — құпиясөз орнатып, кіріңіз.",
+      title: "Сізді Blvck.App-қа шақырды",
+      text: ["Оқу орныңыздың әкімшісі сізге аккаунт жасады. Құпиясөз орнатып, кабинетке кіру үшін батырманы басыңыз."],
+      button: "Шақыруды қабылдау",
+      ignore: "Шақыруды күтпеген болсаңыз, хатты елемеңіз.",
+    },
+    en: {
+      subject: "Invitation to Blvck.App",
+      preheader: "An account was created for you — set a password and sign in.",
+      title: "You are invited to Blvck.App",
+      text: ["An administrator at your institution created an account for you. Press the button to set a password and sign in."],
+      button: "Accept invitation",
+      ignore: "If you were not expecting this invitation, just ignore this email.",
+    },
+  },
+  "reset-password.html": {
+    kk: {
+      subject: "Blvck.App құпиясөзін қалпына келтіру",
+      preheader: "Жаңа құпиясөз орнатуға арналған сілтеме.",
+      title: "Құпиясөзді қалпына келтіру",
+      text: ["{{ .Email }} үшін құпиясөзді ауыстыру сұрауын алдық. Жаңасын орнату үшін батырманы басыңыз — оған дейін бұрынғысы жарамды."],
+      button: "Жаңа құпиясөз орнату",
+      ignore: "Сұрамаған болсаңыз, хатты елемеңіз.",
+    },
+    en: {
+      subject: "Reset your Blvck.App password",
+      preheader: "A link to set a new password.",
+      title: "Password reset",
+      text: ["We received a request to change the password for {{ .Email }}. Press the button to set a new one — the current password works until then."],
+      button: "Set a new password",
+      ignore: "If you did not request this, just ignore this email.",
+    },
+  },
+  "confirm-signup.html": {
+    kk: {
+      subject: "Blvck.App-та email-ды растаңыз",
+      preheader: "Тіркеуді аяқтау үшін мекенжайды растаңыз.",
+      title: "Email-ды растаңыз",
+      text: ["Бір қадам қалды: {{ .Email }} сіздің мекенжайыңыз екенін растаңыз, сонда Blvck.App аккаунты дайын болады."],
+      button: "Email-ды растау",
+      ignore: "Сұрамаған болсаңыз, хатты елемеңіз.",
+    },
+    en: {
+      subject: "Confirm your email in Blvck.App",
+      preheader: "Confirm your address to finish signing up.",
+      title: "Confirm your email",
+      text: ["One step left: confirm that {{ .Email }} is your address and your Blvck.App account will be ready."],
+      button: "Confirm email",
+      ignore: "If you did not request this, just ignore this email.",
+    },
+  },
+  "magic-link.html": {
+    kk: {
+      subject: "Blvck.App-қа кіру",
+      preheader: "Құпиясөзсіз кіруге арналған бір реттік сілтеме.",
+      title: "Кіру сілтемесі",
+      text: ["Blvck.App-қа {{ .Email }} ретінде кіру үшін батырманы басыңыз — құпиясөз керек емес."],
+      button: "Blvck.App-қа кіру",
+      ignore: "Сұрамаған болсаңыз, хатты елемеңіз.",
+    },
+    en: {
+      subject: "Sign in to Blvck.App",
+      preheader: "A one-time link to sign in without a password.",
+      title: "Sign-in link",
+      text: ["Press the button to sign in to Blvck.App as {{ .Email }} — no password needed."],
+      button: "Sign in to Blvck.App",
+      ignore: "If you did not request this, just ignore this email.",
+    },
+  },
+  "change-email.html": {
+    kk: {
+      subject: "Blvck.App-та жаңа email-ды растаңыз",
+      preheader: "Аккаунт мекенжайын ауыстыруды растаңыз.",
+      title: "Email ауыстыру",
+      text: ["Сіз Blvck.App аккаунтының мекенжайын {{ .Email }} орнына {{ .NewEmail }} етіп ауыстырып жатырсыз. Өзгерісті төмендегі батырмамен растаңыз."],
+      button: "Ауыстыруды растау",
+      ignore: "Email-ды ауыстырмаған болсаңыз, хатты елеп, құпиясөзді ауыстырыңыз.",
+    },
+    en: {
+      subject: "Confirm your new email in Blvck.App",
+      preheader: "Confirm the change of your account address.",
+      title: "Email change",
+      text: ["You are changing your Blvck.App account address from {{ .Email }} to {{ .NewEmail }}. Confirm the change with the button below."],
+      button: "Confirm change",
+      ignore: "If you did not change your email, ignore this message and change your password.",
+    },
+  },
+};
+
 /** Письма: файл, subject, тип ссылки, тексты. */
 const EMAILS = [
   {
@@ -134,7 +260,8 @@ function button(href, label) {
 const p = (text, style) =>
   `<p style="margin:0;font-family:${FONT};${style}">${text}</p>`;
 
-function render(email) {
+function renderIn(lang, email) {
+  const t = COMMON[lang];
   const href = confirmUrl(email.type);
   const paragraphs = email.text
     .map((t) =>
@@ -146,7 +273,7 @@ function render(email) {
     .join("\n                  ");
 
   return `<!DOCTYPE html>
-<html lang="ru" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="${lang}" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -195,11 +322,11 @@ function render(email) {
                       </td>
                     </tr>
                   </table>
-                  ${p(`Ссылка одноразовая и действует ${EXPIRES}.`, `padding:0 0 20px 0;font-size:14px;line-height:22px;color:${C.muted};`)}
+                  ${p(t.expires, `padding:0 0 20px 0;font-size:14px;line-height:22px;color:${C.muted};`)}
                   <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
                     <tr>
                       <td bgcolor="${C.inner}" style="padding:14px 16px;background-color:${C.inner};border:1px solid ${C.border};border-radius:12px;">
-                        ${p("Кнопка не нажимается? Скопируйте ссылку в браузер:", `padding:0 0 6px 0;font-size:13px;line-height:20px;color:${C.muted};`)}
+                        ${p(t.copy, `padding:0 0 6px 0;font-size:13px;line-height:20px;color:${C.muted};`)}
                         ${p(`<a href="${href}" target="_blank" style="color:${C.accent};text-decoration:underline;word-break:break-all;">${href}</a>`, `font-size:13px;line-height:20px;word-break:break-all;color:${C.accent};`)}
                       </td>
                     </tr>
@@ -212,9 +339,9 @@ function render(email) {
         </tr>
         <tr>
           <td align="center" style="padding:28px 24px 0 24px;">
-            ${p("Blvck.App — платформа для колледжей и вузов", `padding:0 0 6px 0;font-size:13px;line-height:20px;color:${C.muted};`)}
+            ${p(t.about, `padding:0 0 6px 0;font-size:13px;line-height:20px;color:${C.muted};`)}
             ${p(`<a href="${SITE}" target="_blank" style="color:${C.accent};text-decoration:none;">blvckapp.com</a>`, `padding:0 0 12px 0;font-size:13px;line-height:20px;`)}
-            ${p("Письмо отправлено автоматически, не отвечайте на него.", `font-size:12px;line-height:18px;color:${C.faint};`)}
+            ${p(t.auto, `font-size:12px;line-height:18px;color:${C.faint};`)}
           </td>
         </tr>
       </table>
@@ -284,9 +411,37 @@ ${items}
 `;
 }
 
-const rendered = EMAILS.map((email) => ({ email, html: render(email) }));
-for (const { email, html } of rendered) writeFileSync(join(DIR, email.file), html);
+const version = (email, lang) =>
+  lang === "ru" ? email : { ...email, ...TRANSLATIONS[email.file][lang] };
+
+/** Письмо на три языка: выбирает Supabase по .Data.locale. */
+const render = (email) =>
+  byLocale(
+    renderIn("ru", email),
+    renderIn("kk", version(email, "kk")),
+    renderIn("en", version(email, "en")),
+  );
+
+/** Subject для вставки в Supabase: тот же выбор языка. */
+const subjectOf = (email) =>
+  byLocale(
+    email.subject,
+    version(email, "kk").subject,
+    version(email, "en").subject,
+  );
+
+const rendered = EMAILS.flatMap((email) =>
+  ["ru", "kk", "en"].map((lang) => ({
+    email: version(email, lang),
+    html: renderIn(lang, version(email, lang)),
+  })),
+);
+for (const email of EMAILS) writeFileSync(join(DIR, email.file), render(email));
+writeFileSync(
+  join(DIR, "subjects.txt"),
+  EMAILS.map((e) => `${e.name}\n${subjectOf(e)}\n`).join("\n"),
+);
 writeFileSync(join(DIR, "preview.html"), preview(rendered));
 console.log(
-  `Шаблоны: ${rendered.map((r) => r.email.file).join(", ")} + preview.html`,
+  `Шаблоны: ${EMAILS.map((e) => e.file).join(", ")} + subjects.txt, preview.html`,
 );

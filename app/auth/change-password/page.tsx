@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
 import { ChangePassword } from "@/components/auth/change-password";
 import { BlkLogo } from "@/components/ui/blk-logo";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Смена пароля",
-};
+export const generateMetadata = () => pageMetadata("common.titles.smena_parolya");
 
 /** Первый вход по временному паролю (profiles.must_change_password). */
 export default function ChangePasswordPage() {

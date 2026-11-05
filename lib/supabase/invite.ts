@@ -4,6 +4,7 @@ import type { ImportKind, InviteResult } from "@/lib/data/import";
 import type { AdminClient } from "./admin";
 import { errorInfo, logError } from "./errors";
 import { tr } from "@/lib/i18n";
+import { readLocale } from "@/lib/i18n/config";
 
 type AuthError = { code?: string; status?: number; message?: string };
 
@@ -120,6 +121,14 @@ export async function invitePeople(
     .in("id", ids);
   if (error) throw error;
 
+  // Письмо — на языке учреждения: человек ещё не выбирал свой
+  const { data: settings } = await admin
+    .from("institution_settings")
+    .select("locale")
+    .eq("institution_id", institutionId)
+    .maybeSingle();
+  const locale = readLocale(settings?.locale);
+
   const results: InviteResult[] = [];
   for (const id of ids) {
     const record = records?.find((r) => r.id === id);
@@ -145,7 +154,7 @@ export async function invitePeople(
       if (!active) {
         const invited = await admin.auth.admin.inviteUserByEmail(email, {
           redirectTo: `${origin}/auth/accept`,
-          data: { full_name: record.full_name },
+          data: { full_name: record.full_name, locale },
         });
         if (invited.error) {
           // Аккаунт уже есть и подтверждён — просто привязываем

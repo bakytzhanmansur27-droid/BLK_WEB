@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { NotificationsView } from "@/components/notifications/notifications-view";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Оповещения",
-};
+export const generateMetadata = () => pageMetadata("common.titles.opovescheniya");
 
 export default function NotificationsPage() {
   return <NotificationsView />;

@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
 import { CertificatesView } from "@/components/certificates/certificates-view";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Справки",
-};
+export const generateMetadata = () => pageMetadata("common.titles.spravki");
 
 export default function CertificatesPage() {
   return <CertificatesView />;

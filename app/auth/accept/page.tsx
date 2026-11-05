@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
 import { AcceptInvite } from "@/components/auth/accept-invite";
 import { BlkLogo } from "@/components/ui/blk-logo";
+import { pageMetadata } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = {
-  title: "Приглашение",
-};
+export const generateMetadata = () => pageMetadata("common.titles.priglashenie");
 
 /** Сюда ведёт ссылка из письма-приглашения (redirectTo в inviteUserByEmail). */
 export default function AcceptInvitePage() {

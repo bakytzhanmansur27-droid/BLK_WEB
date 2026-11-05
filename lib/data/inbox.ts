@@ -519,3 +519,13 @@ function demoDeadlines(
     });
   }
 }
+
+/**
+ * Заголовок из базы на языке пользователя: триггеры пишут по-русски («Новая
+ * оценка: Алгоритмы»), меняется только постоянная часть.
+ */
+export function inboxTitle(title: string) {
+  const split = title.indexOf(": ");
+  if (split < 0) return valueLabel(title);
+  return `${valueLabel(title.slice(0, split))}${title.slice(split)}`;
+}
