@@ -107,12 +107,12 @@ export const REQUIRED_COLUMNS: Record<TableKind, string[]> = {
 };
 
 const KIND_GENITIVE: Record<TableKind, string> = lazyMap(() => ({
-  students: tr("admin.import.studentov"),
-  teachers: tr("admin.import.prepodavateley"),
-  groups: tr("admin.import.grupp"),
-  specialties: tr("admin.import.specialnostey"),
-  schedule: tr("admin.import.raspisaniya"),
-  curriculum: tr("admin.import.uchebnogo_plana"),
+  students: tr("common.admin_import.studentov"),
+  teachers: tr("common.admin_import.prepodavateley"),
+  groups: tr("common.admin_import.grupp"),
+  specialties: tr("common.admin_import.specialnostey"),
+  schedule: tr("common.admin_import.raspisaniya"),
+  curriculum: tr("common.admin_import.uchebnogo_plana"),
 }));
 
 /** Какие колонки показывать в предпросмотре (служебные — нет). */
@@ -234,13 +234,13 @@ export type ParsedTable =
 /** Таблица из файла → строки по колонкам шаблона. */
 export function parseTable(table: string[][], kind: TableKind): ParsedTable {
   const headerIndex = table.findIndex((r) => r.some((c) => c.trim()));
-  if (headerIndex < 0) return { ok: false, error: tr("admin.import.fayl_pustoy") };
+  if (headerIndex < 0) return { ok: false, error: tr("common.admin_import.fayl_pustoy") };
   const columns = table[headerIndex].map((h) => canonicalColumn(h, kind));
   const missing = REQUIRED_COLUMNS[kind].filter((c) => !columns.includes(c));
   if (missing.length)
     return {
       ok: false,
-      error: tr("admin.import.net_kolonok_skachayte_shablon_dlya", { join: missing.join(", "), value: KIND_GENITIVE[kind] }),
+      error: tr("common.admin_import.net_kolonok_skachayte_shablon_dlya", { join: missing.join(", "), value: KIND_GENITIVE[kind] }),
     };
   if (
     kind === "schedule" &&
@@ -250,7 +250,7 @@ export function parseTable(table: string[][], kind: TableKind): ParsedTable {
     return {
       ok: false,
       error:
-        tr("admin.import.net_kolonki_para_ili_nachalo"),
+        tr("common.admin_import.net_kolonki_para_ili_nachalo"),
     };
   const rows: RawRow[] = [];
   table.slice(headerIndex + 1).forEach((cells, i) => {
@@ -262,7 +262,7 @@ export function parseTable(table: string[][], kind: TableKind): ParsedTable {
     rows.push({ row: headerIndex + i + 2, values });
   });
   if (!rows.length)
-    return { ok: false, error: tr("admin.import.v_fayle_net_strok_s") };
+    return { ok: false, error: tr("common.admin_import.v_fayle_net_strok_s") };
   return { ok: true, rows };
 }
 
@@ -327,20 +327,20 @@ export function parseStudyForm(raw: string): StudyForm | null | undefined {
 
 export function iinError(iin: string): string | null {
   if (/^\d+(\.\d+)?e\+?\d+$/i.test(iin))
-    return tr("admin.import.excel_sokratil_iin_do_vida");
-  if (!/^\d{12}$/.test(iin)) return tr("admin.import.iin_eto_12_cifr");
+    return tr("common.admin_import.excel_sokratil_iin_do_vida");
+  if (!/^\d{12}$/.test(iin)) return tr("common.admin_import.iin_eto_12_cifr");
   const d = [...iin].map(Number);
   const month = d[2] * 10 + d[3];
   const day = d[4] * 10 + d[5];
   if (month < 1 || month > 12 || day < 1 || day > 31)
-    return tr("admin.import.v_iin_nevernaya_data_rozhdeniya");
-  if (d[6] < 1 || d[6] > 6) return tr("admin.import.v_iin_nevernaya_7_ya");
+    return tr("common.admin_import.v_iin_nevernaya_data_rozhdeniya");
+  if (d[6] < 1 || d[6] > 6) return tr("common.admin_import.v_iin_nevernaya_7_ya");
   const sum = (weights: number[]) =>
     weights.reduce((a, w, i) => a + w * d[i], 0) % 11;
   let control = sum([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   if (control === 10) control = sum([3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2]);
   if (control === 10 || control !== d[11])
-    return tr("admin.import.iin_nedeystvitelen_ne_shoditsya_kontroln");
+    return tr("common.admin_import.iin_nedeystvitelen_ne_shoditsya_kontroln");
   return null;
 }
 
@@ -417,7 +417,7 @@ function idErrors(
   const error = codeError("ID", taken, id);
   if (error) return [error];
   const dup = seen(id, row);
-  return dup === undefined ? [] : [tr("admin.import.id_povtoryaetsya_stroka", { dup })];
+  return dup === undefined ? [] : [tr("common.admin_import.id_povtoryaetsya_stroka", { dup })];
 }
 
 const COURSE_MIN = Math.min(...COURSES);
@@ -432,7 +432,7 @@ function parseCourse(raw: string): number | null {
 }
 
 const courseRangeError = (raw: string) =>
-  tr("admin.import.kurs_celoe_chislo_ot_do", { trim: raw.trim(), COURSE_MIN, COURSE_MAX });
+  tr("common.admin_import.kurs_celoe_chislo_ot_do", { trim: raw.trim(), COURSE_MIN, COURSE_MAX });
 
 /** Ключ новой группы: код без учёта регистра и лишних пробелов. */
 export const groupKey = (code: string) =>
@@ -526,7 +526,7 @@ export function studentImportPlan(
     const course = parseCourse(courseRaw);
     if (Number.isNaN(course)) errors.push(courseRangeError(courseRaw));
     if (!groupCode) {
-      errors.push(tr("admin.import.ne_ukazana_gruppa"));
+      errors.push(tr("common.admin_import.ne_ukazana_gruppa"));
       return null;
     }
     // Регистр и лишние пробелы не важны: «по-21» → «ПО-21» из базы
@@ -534,12 +534,12 @@ export function studentImportPlan(
     if (group) {
       if (course !== null && !Number.isNaN(course) && course !== group.course)
         errors.push(
-          tr("admin.import.kurs_ne_sovpadaet_s_kursom", { course, course2: group.course }),
+          tr("common.admin_import.kurs_ne_sovpadaet_s_kursom", { course, course2: group.course }),
         );
       return group.id;
     }
     if (!create) {
-      errors.push(tr("admin.import.gruppy_net_v_sisteme", { groupCode }));
+      errors.push(tr("common.admin_import.gruppy_net_v_sisteme", { groupCode }));
       return null;
     }
     const formatError = groupCodeError([], groupCode);
@@ -550,10 +550,10 @@ export function studentImportPlan(
     const g = fresh.get(groupKey(groupCode))!;
     if (g.fileCourses.length > 1)
       errors.push(
-        tr("admin.import.u_novoy_gruppy_v_fayle", { id: g.id, join: g.fileCourses.join(", ") }),
+        tr("common.admin_import.u_novoy_gruppy_v_fayle", { id: g.id, join: g.fileCourses.join(", ") }),
       );
     else if (g.course === null)
-      errors.push(tr("admin.import.ukazhite_kurs_novoy_gruppy", { id: g.id }));
+      errors.push(tr("common.admin_import.ukazhite_kurs_novoy_gruppy", { id: g.id }));
     return g.id;
   });
 
@@ -593,19 +593,19 @@ function validateRows(
     const fundingRaw = (v["Основа обучения"] ?? "").trim();
     const funding = parseFunding(fundingRaw);
 
-    if (!name) errors.push(tr("admin.import.ne_zapolneno_fio"));
+    if (!name) errors.push(tr("common.admin_import.ne_zapolneno_fio"));
     else if (name.split(" ").length < 2)
-      errors.push(tr("admin.import.v_fio_nuzhny_hotya_by"));
+      errors.push(tr("common.admin_import.v_fio_nuzhny_hotya_by"));
 
-    if (!email) errors.push(tr("admin.import.ne_zapolnen_email"));
-    else if (!EMAIL_RE.test(email)) errors.push(tr("admin.import.nevernyy_email", { email }));
+    if (!email) errors.push(tr("common.admin_import.ne_zapolnen_email"));
+    else if (!EMAIL_RE.test(email)) errors.push(tr("common.admin_import.nevernyy_email", { email }));
     else {
       const dup = emailSeen(email, raw.row);
-      if (dup !== undefined) errors.push(tr("admin.import.email_povtoryaetsya_stroka", { dup }));
+      if (dup !== undefined) errors.push(tr("common.admin_import.email_povtoryaetsya_stroka", { dup }));
       const taken = ctx.students.find((s) => s.email.toLowerCase() === email);
       if (taken)
         errors.push(
-          tr("admin.import.email_uzhe_est_v_baze", { id: taken.id, value: valueLabel(taken.archivedAt ? tr("admin.import.v_arhive") : "") }),
+          tr("common.admin_import.email_uzhe_est_v_baze", { id: taken.id, value: valueLabel(taken.archivedAt ? tr("common.admin_import.v_arhive") : "") }),
         );
     }
 
@@ -614,9 +614,9 @@ function validateRows(
       if (err) errors.push(err);
       else {
         const dup = iinSeen(iinRaw, raw.row);
-        if (dup !== undefined) errors.push(tr("admin.import.iin_povtoryaetsya_stroka", { dup }));
+        if (dup !== undefined) errors.push(tr("common.admin_import.iin_povtoryaetsya_stroka", { dup }));
         const taken = ctx.students.find((s) => s.iin === iinRaw);
-        if (taken) errors.push(tr("admin.import.iin_uzhe_est_v_baze", { id: taken.id }));
+        if (taken) errors.push(tr("common.admin_import.iin_uzhe_est_v_baze", { id: taken.id }));
       }
     }
 
@@ -626,12 +626,12 @@ function validateRows(
       (statusRaw || "Активен")) as StudentStatus;
     if (!STUDENT_STATUSES.includes(status))
       errors.push(
-        tr("admin.import.status_dopustimo", { statusRaw, join: STUDENT_STATUSES.join(", ") }),
+        tr("common.admin_import.status_dopustimo", { statusRaw, join: STUDENT_STATUSES.join(", ") }),
       );
 
     if (funding === undefined)
       errors.push(
-        tr("admin.import.osnova_obucheniya_dopustimo_ili_pusto", { fundingRaw, join: FUNDINGS.join(", ") }),
+        tr("common.admin_import.osnova_obucheniya_dopustimo_ili_pusto", { fundingRaw, join: FUNDINGS.join(", ") }),
       );
 
     if (id) errors.push(...idErrors(id, ctx.students, raw.row, idSeen));
@@ -671,37 +671,37 @@ export function validateTeachers(
     const id = normalizeCode(v["ID"] ?? "");
     const statusRaw = (v["Статус"] ?? "").trim();
 
-    if (!name) errors.push(tr("admin.import.ne_zapolneno_fio"));
+    if (!name) errors.push(tr("common.admin_import.ne_zapolneno_fio"));
     else if (name.split(" ").length < 2)
-      errors.push(tr("admin.import.v_fio_nuzhny_hotya_by_2"));
+      errors.push(tr("common.admin_import.v_fio_nuzhny_hotya_by_2"));
 
-    if (!email) errors.push(tr("admin.import.ne_zapolnen_email"));
-    else if (!EMAIL_RE.test(email)) errors.push(tr("admin.import.nevernyy_email", { email }));
+    if (!email) errors.push(tr("common.admin_import.ne_zapolnen_email"));
+    else if (!EMAIL_RE.test(email)) errors.push(tr("common.admin_import.nevernyy_email", { email }));
     else {
       const dup = emailSeen(email, raw.row);
-      if (dup !== undefined) errors.push(tr("admin.import.email_povtoryaetsya_stroka", { dup }));
+      if (dup !== undefined) errors.push(tr("common.admin_import.email_povtoryaetsya_stroka", { dup }));
       const taken = ctx.teachers.find((t) => t.email.toLowerCase() === email);
       if (taken)
         errors.push(
-          tr("admin.import.email_uzhe_est_v_baze", { id: taken.id, value: valueLabel(taken.archivedAt ? tr("admin.import.v_arhive") : "") }),
+          tr("common.admin_import.email_uzhe_est_v_baze", { id: taken.id, value: valueLabel(taken.archivedAt ? tr("common.admin_import.v_arhive") : "") }),
         );
     }
 
     if (phone && phone.replace(/\D/g, "").length < 10)
-      errors.push(tr("admin.import.telefon_nuzhno_ne_menshe_10", { phone }));
+      errors.push(tr("common.admin_import.telefon_nuzhno_ne_menshe_10", { phone }));
 
     // Кафедра необязательна; указана — из справочника (название — как там)
     const dept = department
       ? findDepartment(ctx.departments, department)?.name
       : "";
     if (dept === undefined)
-      errors.push(tr("admin.import.kafedry_net_v_spravochnike", { department }));
+      errors.push(tr("common.admin_import.kafedry_net_v_spravochnike", { department }));
 
     const pos = POSITIONS.find(
       (p) => p.toLowerCase() === position.toLowerCase(),
     );
-    if (!position) errors.push(tr("admin.import.ne_ukazana_dolzhnost"));
-    else if (!pos) errors.push(tr("admin.import.dolzhnosti_net_v_spravochnike", { position }));
+    if (!position) errors.push(tr("common.admin_import.ne_ukazana_dolzhnost"));
+    else if (!pos) errors.push(tr("common.admin_import.dolzhnosti_net_v_spravochnike", { position }));
 
     const subjectIds: string[] = [];
     for (const title of (v["Дисциплины"] ?? "")
@@ -712,14 +712,14 @@ export function validateTeachers(
         (s) => s.name.toLowerCase() === title.toLowerCase(),
       );
       if (subject) subjectIds.push(subject.id);
-      else errors.push(tr("admin.import.discipliny_net_v_spravochnike", { title }));
+      else errors.push(tr("common.admin_import.discipliny_net_v_spravochnike", { title }));
     }
 
     const status = (matchValue(statusRaw, TEACHER_STATUSES) ??
       (statusRaw || "Активен")) as TeacherStatus;
     if (!TEACHER_STATUSES.includes(status))
       errors.push(
-        tr("admin.import.status_dopustimo", { statusRaw, join: TEACHER_STATUSES.join(", ") }),
+        tr("common.admin_import.status_dopustimo", { statusRaw, join: TEACHER_STATUSES.join(", ") }),
       );
 
     if (id) errors.push(...idErrors(id, ctx.teachers, raw.row, idSeen));
@@ -786,18 +786,18 @@ export function validateGroups(
     const studyFormRaw = (v["Форма обучения"] ?? "").trim();
     const studyForm = parseStudyForm(studyFormRaw);
 
-    if (!id) errors.push(tr("admin.import.ne_ukazana_gruppa"));
+    if (!id) errors.push(tr("common.admin_import.ne_ukazana_gruppa"));
     else {
       const err = groupCodeError(ctx.groups, id);
       if (err) errors.push(err);
       else {
         const dup = codeSeen(id, raw.row);
         if (dup !== undefined)
-          errors.push(tr("admin.import.gruppa_povtoryaetsya_stroka", { dup }));
+          errors.push(tr("common.admin_import.gruppa_povtoryaetsya_stroka", { dup }));
       }
     }
 
-    if (course === null) errors.push(tr("admin.import.ne_ukazan_kurs"));
+    if (course === null) errors.push(tr("common.admin_import.ne_ukazan_kurs"));
     else if (Number.isNaN(course)) errors.push(courseRangeError(courseRaw));
 
     let curatorId: string | null = null;
@@ -807,9 +807,9 @@ export function validateGroups(
         (t) => sameCode(t.id, curatorRaw) || t.email.toLowerCase() === key,
       );
       if (!curator)
-        errors.push(tr("admin.import.kurator_ne_nayden_sredi_prepodavateley", { curatorRaw }));
+        errors.push(tr("common.admin_import.kurator_ne_nayden_sredi_prepodavateley", { curatorRaw }));
       else if (curator.archivedAt)
-        errors.push(tr("admin.import.kurator_v_arhive", { id: curator.id }));
+        errors.push(tr("common.admin_import.kurator_v_arhive", { id: curator.id }));
       else curatorId = curator.id;
     }
 
@@ -817,10 +817,10 @@ export function validateGroups(
       ? findSpecialty(ctx.specialties, specialtyRaw)
       : undefined;
     if (specialtyRaw && !specialty)
-      errors.push(tr("admin.import.specialnosti_net_v_spravochnike", { specialtyRaw }));
+      errors.push(tr("common.admin_import.specialnosti_net_v_spravochnike", { specialtyRaw }));
     if (studyForm === undefined)
       errors.push(
-        tr("admin.import.forma_obucheniya_dopustimo_ili_pusto", { studyFormRaw, join: STUDY_FORMS.join(", ") }),
+        tr("common.admin_import.forma_obucheniya_dopustimo_ili_pusto", { studyFormRaw, join: STUDY_FORMS.join(", ") }),
       );
 
     return {
@@ -873,22 +873,22 @@ export function validateSpecialties(
     const departmentRaw = normalizeName(v["Кафедра"] ?? "");
 
     const level = parseLevel(levelRaw);
-    if (!levelRaw) errors.push(tr("admin.import.ne_ukazan_uroven"));
+    if (!levelRaw) errors.push(tr("common.admin_import.ne_ukazan_uroven"));
     else if (!level)
       errors.push(
-        tr("admin.import.uroven_dopustimo", { levelRaw, join: SPECIALTY_LEVELS.join(", ") }),
+        tr("common.admin_import.uroven_dopustimo", { levelRaw, join: SPECIALTY_LEVELS.join(", ") }),
       );
     const duration = parseDuration(durationRaw);
-    if (duration === null) errors.push(tr("admin.import.ne_ukazan_srok_obucheniya"));
+    if (duration === null) errors.push(tr("common.admin_import.ne_ukazan_srok_obucheniya"));
     else if (Number.isNaN(duration))
       errors.push(
-        tr("admin.import.srok_naprimer_4_goda_ili", { durationRaw, DURATION_MIN, value: DURATION_MAX / 12 }),
+        tr("common.admin_import.srok_naprimer_4_goda_ili", { durationRaw, DURATION_MIN, value: DURATION_MAX / 12 }),
       );
     const department = departmentRaw
       ? findDepartment(ctx.departments, departmentRaw)
       : undefined;
     if (departmentRaw && !department)
-      errors.push(tr("admin.import.kafedry_net_v_spravochnike_2", { departmentRaw }));
+      errors.push(tr("common.admin_import.kafedry_net_v_spravochnike_2", { departmentRaw }));
 
     const input: SpecialtyInput = {
       code,
@@ -902,12 +902,12 @@ export function validateSpecialties(
     if (fields.code) errors.push(fields.code);
     if (code && !fields.code) {
       const dup = codeSeen(code, raw.row);
-      if (dup !== undefined) errors.push(tr("admin.import.kod_povtoryaetsya_stroka", { dup }));
+      if (dup !== undefined) errors.push(tr("common.admin_import.kod_povtoryaetsya_stroka", { dup }));
     }
     if (name && !fields.name && level) {
       const dup = nameSeen(`${valueLabel(level)}:${name}`, raw.row);
       if (dup !== undefined)
-        errors.push(tr("admin.import.specialnost_povtoryaetsya_stroka", { dup }));
+        errors.push(tr("common.admin_import.specialnost_povtoryaetsya_stroka", { dup }));
     }
     return { ...raw, errors, input: errors.length ? null : input };
   });
@@ -933,15 +933,15 @@ export type InviteResult = {
 export function inviteText(r: InviteResult) {
   switch (r.status) {
     case "sent":
-      return tr("admin.import.priglashenie_otpravleno_na", { email: r.email });
+      return tr("common.admin_import.priglashenie_otpravleno_na", { email: r.email });
     case "resent":
-      return tr("admin.import.priglashenie_povtorno_otpravleno_na", { email: r.email });
+      return tr("common.admin_import.priglashenie_povtorno_otpravleno_na", { email: r.email });
     case "active":
-      return tr("admin.import.u_uzhe_est_aktivnyy_akkaunt", { email: r.email });
+      return tr("common.admin_import.u_uzhe_est_aktivnyy_akkaunt", { email: r.email });
     case "demo":
-      return tr("admin.import.v_demo_rezhime_pisma_ne");
+      return tr("common.admin_import.v_demo_rezhime_pisma_ne");
     case "error":
-      return tr("admin.import.priglashenie_ne_otpravleno", { value: r.message ?? tr("admin.import.neizvestnaya_oshibka") });
+      return tr("common.admin_import.priglashenie_ne_otpravleno", { value: r.message ?? tr("common.admin_import.neizvestnaya_oshibka") });
   }
 }
 

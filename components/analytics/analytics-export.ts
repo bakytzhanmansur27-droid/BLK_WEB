@@ -119,7 +119,7 @@ export function analyticsWorkbook(x: AnalyticsExport) {
       danger: { columns: [1], below: pass },
     },
     {
-      name: tr("admin.teachers_view.prepodavateli"),
+      name: tr("common.titles.prepodavateli"),
       preamble,
       header: [
         "Преподаватель",

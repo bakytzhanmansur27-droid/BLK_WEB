@@ -37,15 +37,15 @@ export type AnalyticsMode = "final" | "current";
 export type AnalyticsPeriod = "semester" | "rk1" | "rk2" | "recent";
 
 export const ANALYTICS_MODE_LABEL: Record<AnalyticsMode, string> = lazyMap(() => ({
-  final: tr("admin.analytics.itogovye"),
-  current: tr("admin.analytics.tekuschie"),
+  final: tr("common.admin_analytics.itogovye"),
+  current: tr("common.admin_analytics.tekuschie"),
 }));
 
 export const ANALYTICS_PERIOD_LABEL: Record<AnalyticsPeriod, string> = lazyMap(() => ({
-  semester: tr("admin.analytics.ves_semestr"),
-  rk1: tr("admin.analytics.do_rk1"),
-  rk2: tr("admin.analytics.rk1_rk2"),
-  recent: tr("admin.analytics.poslednie_4_nedeli"),
+  semester: tr("common.admin_analytics.ves_semestr"),
+  rk1: tr("common.admin_analytics.do_rk1"),
+  rk2: tr("common.admin_analytics.rk1_rk2"),
+  recent: tr("common.admin_analytics.poslednie_4_nedeli"),
 }));
 
 /** Меньше отмеченных пар — посещаемость студента не делает его «в риске». */

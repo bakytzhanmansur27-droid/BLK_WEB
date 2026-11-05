@@ -87,7 +87,7 @@ export function downloadTemplate(kind: ImportKind, db: Database) {
   } else {
     downloadWorkbook("template-teachers", [
       {
-        name: tr("admin.teachers_view.prepodavateli"),
+        name: tr("common.titles.prepodavateli"),
         header,
         rows: [],
         textColumns: textColumns(kind),

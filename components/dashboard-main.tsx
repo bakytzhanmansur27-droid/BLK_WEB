@@ -98,7 +98,7 @@ const ACCEPTED_EXTENSIONS = [".xlsx", ".csv"];
 
 const KIND_LABEL: Record<ImportKind, string> = lazyMap(() => ({
   students: tr("admin.students_view.studenty"),
-  teachers: tr("admin.teachers_view.prepodavateli"),
+  teachers: tr("common.titles.prepodavateli"),
 }));
 
 type PendingImport = { kind: ImportKind; fileName: string; rows: RawRow[] };

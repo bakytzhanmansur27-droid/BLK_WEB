@@ -46,7 +46,7 @@ export function reportWorkbook(report: ReportTable) {
         ...(name ? [{ text: name }] : []),
         { text: report.title, title: true },
         ...report.meta.map((text) => ({ text })),
-        { text: tr("teacher.report_export.data_vygruzki", { formatDateTime: formatDateTime(new Date().toISOString()) }) },
+        { text: tr("common.teacher_report_export.data_vygruzki", { formatDateTime: formatDateTime(new Date().toISOString()) }) },
       ],
       header: report.head,
       rows: report.rows,
@@ -110,7 +110,7 @@ export function exportPdf(
 <table><thead><tr>${report.head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
 <tbody>${report.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody>
 <tfoot>${report.footer.map((r) => `<tr>${report.head.map((_, i) => `<td>${r[i] === null || r[i] === undefined ? "" : escapeHtml(r[i])}</td>`).join("")}</tr>`).join("")}</tfoot></table>
-<div class="foot"><span>${tr("teacher.report_export.teacher_label", { value: escapeHtml(teacherName) })}</span><span>${tr("teacher.report_export.generated", { value: escapeHtml(generated) })}</span></div>
+<div class="foot"><span>${tr("common.teacher_report_export.teacher_label", { value: escapeHtml(teacherName) })}</span><span>${tr("common.teacher_report_export.generated", { value: escapeHtml(generated) })}</span></div>
 </body></html>`;
   printHtml(html);
 }

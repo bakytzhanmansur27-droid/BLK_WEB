@@ -584,7 +584,7 @@ function ModuleCard({
                 className="flex items-center gap-1.5 rounded-lg border border-blk-border px-3 py-1.5 text-sm tabular-nums transition-colors hover:border-blk-accent/40"
               >
                 <Users className="size-3.5 text-blk-muted" />
-                {tr("teacher.reports_data.sdali")}{" "}<span className="font-semibold">{v.submitted}</span>
+                {tr("common.teacher_reports_data.sdali")}{" "}<span className="font-semibold">{v.submitted}</span>
                 <span className="text-blk-muted">{tr("teacher.modules_section.iz", { students: v.students })}</span>
                 {v.toReview > 0 && (
                   <span className="ml-1 text-xs text-amber-300">

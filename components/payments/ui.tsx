@@ -63,7 +63,7 @@ export function PaymentProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
-      aria-label={tr("admin.ui.oplacheno", { pct })}
+      aria-label={tr("common.admin_ui.oplacheno", { pct })}
       className={`h-2 overflow-hidden rounded-full bg-[#26262c] ${className}`}
     >
       <div
@@ -84,28 +84,28 @@ export function SummaryTiles({
 }) {
   const tiles = [
     {
-      label: tr("admin.ui.vsego"),
+      label: tr("common.admin_ui.vsego"),
       value: moneyText(summary.due),
       note: summary.discount
-        ? tr("admin.ui.skidka", { moneyText: moneyText(summary.discount) })
+        ? tr("common.admin_ui.skidka", { moneyText: moneyText(summary.discount) })
         : undefined,
       tone: "text-blk-text",
     },
     {
-      label: tr("admin.ui.oplacheno_2"),
+      label: tr("common.admin_ui.oplacheno_2"),
       value: moneyText(summary.paid),
       note: summary.pending
-        ? tr("admin.ui.na_proverke", { moneyText: moneyText(summary.pending) })
+        ? tr("common.admin_ui.na_proverke", { moneyText: moneyText(summary.pending) })
         : undefined,
       tone: "text-emerald-300",
     },
     {
-      label: tr("admin.ui.ostatok"),
+      label: tr("common.admin_ui.ostatok"),
       value: moneyText(summary.remaining),
       note: summary.overpaid
-        ? tr("admin.ui.pereplata", { moneyText: moneyText(summary.overpaid) })
+        ? tr("common.admin_ui.pereplata", { moneyText: moneyText(summary.overpaid) })
         : summary.overdueAmount
-          ? tr("admin.ui.prosrocheno", { moneyText: moneyText(summary.overdueAmount) })
+          ? tr("common.admin_ui.prosrocheno", { moneyText: moneyText(summary.overdueAmount) })
           : undefined,
       tone: summary.overdueAmount
         ? "text-[#ff8fae]"
@@ -163,8 +163,8 @@ export function MoneyInput(
 /** «14,2 МБ» / «182 КБ» */
 export function fileSizeText(bytes: number) {
   return bytes >= 1024 * 1024
-    ? tr("admin.ui.mb", { toLocaleString: (bytes / 1024 / 1024).toLocaleString(intlLocale(), { maximumFractionDigits: 1 }) })
-    : tr("admin.ui.kb", { max: Math.max(1, Math.round(bytes / 1024)) });
+    ? tr("common.admin_ui.mb", { toLocaleString: (bytes / 1024 / 1024).toLocaleString(intlLocale(), { maximumFractionDigits: 1 }) })
+    : tr("common.admin_ui.kb", { max: Math.max(1, Math.round(bytes / 1024)) });
 }
 
 /** Дата и время по Алматы: «30.10.2026, 14:22» */

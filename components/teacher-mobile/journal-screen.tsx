@@ -37,7 +37,7 @@ type Journal = NonNullable<ReturnType<typeof useAttendanceJournal>>;
 const SHORT: Record<AttendanceStatus, { label: string; icon: LucideIcon }> = lazyMap(() => ({
   present: { label: tr("teacher.journal_screen.byl"), icon: Check },
   late: { label: tr("teacher.journal_screen.opozdal"), icon: Clock },
-  absent: { label: tr("teacher.reports_data.net"), icon: X },
+  absent: { label: tr("common.teacher_reports_data.net"), icon: X },
   excused: { label: tr("teacher.journal_screen.uvazh"), icon: ShieldCheck },
 }));
 
@@ -154,7 +154,7 @@ export function JournalScreen({
                       grade: e.target.value.replace(/[^\d]/g, "").slice(0, 3),
                     })
                   }
-                  placeholder={tr("teacher.reports_data.ball")}
+                  placeholder={tr("common.teacher_reports_data.ball")}
                   className={`h-11 w-[4.5rem] shrink-0 rounded-xl border bg-[#17171b] px-2 text-center tabular-nums outline-none placeholder:text-blk-muted focus:border-blk-accent/60 disabled:opacity-40 ${
                     gradeInvalid
                       ? "border-[#ff5c8a]/60 text-[#ff8fae]"

@@ -207,7 +207,7 @@ export function PlansPanel({
       {withoutPlan > 0 && (
         <p className="rounded-2xl border border-amber-300/25 bg-amber-300/5 px-4 py-3 text-sm text-amber-300">
           {tr("admin.plans_panel.bez_plana_na_etot_god", { withoutPlan })}{" "}
-          {valueLabel(withoutPlan === 1 ? tr("common.role_gate.student") : tr("admin.import.studentov"))}{" "}{tr("admin.plans_panel.na_platnoy_osnove_oni_vidyat")}
+          {valueLabel(withoutPlan === 1 ? tr("common.role_gate.student") : tr("common.admin_import.studentov"))}{" "}{tr("admin.plans_panel.na_platnoy_osnove_oni_vidyat")}
         </p>
       )}
 
@@ -222,8 +222,8 @@ export function PlansPanel({
                 <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.student")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("admin.plans_panel.k_oplate")}</th>
-                <th className="py-3.5 pr-4 font-medium">{tr("admin.ui.oplacheno_2")}</th>
-                <th className="py-3.5 pr-4 font-medium">{tr("admin.ui.ostatok")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.admin_ui.oplacheno_2")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.admin_ui.ostatok")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("admin.plans_panel.blizhayshiy_platezh")}</th>
                 <th className="py-3.5 pr-5 text-right font-medium">{tr("admin.plans_panel.plan")}</th>
               </tr>
@@ -261,7 +261,7 @@ export function PlansPanel({
                           {moneyText(summary.due)}
                           {summary.discount > 0 && (
                             <div className="text-xs text-blk-muted">
-                              {tr("admin.ui.skidka", { moneyText: moneyText(summary.discount) })}
+                              {tr("common.admin_ui.skidka", { moneyText: moneyText(summary.discount) })}
                             </div>
                           )}
                         </td>

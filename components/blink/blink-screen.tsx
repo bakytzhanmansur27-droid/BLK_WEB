@@ -611,7 +611,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             <span
               className={`shrink-0 text-sm ${d.overdue ? "text-[#ff8fae]" : "text-[#c9c9cf]"}`}
             >
-              {d.overdue ? tr("common.blink_screen.prosrocheno") : d.left.replace(tr("student.pending.ostalos", { value: "" }).trim(), "").trim()}
+              {d.overdue ? tr("common.blink_screen.prosrocheno") : d.left.replace(tr("common.student_pending.ostalos", { value: "" }).trim(), "").trim()}
             </span>
           </li>
         ))}

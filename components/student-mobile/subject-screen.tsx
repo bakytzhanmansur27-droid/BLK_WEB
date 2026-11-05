@@ -634,7 +634,7 @@ function GradeFeed({
       <h3 className="px-1 text-sm font-medium">{tr("student.subject_screen.vse_ocenki")}</h3>
       {items.length === 0 && (
         <p className="rounded-2xl bg-blk-card px-4 py-3 text-sm text-blk-muted">
-          {tr("student.subject_progress.ballov_za_zanyatiya_zadaniya_i")}
+          {tr("common.student_subject_progress.ballov_za_zanyatiya_zadaniya_i")}
         </p>
       )}
       {groups.map((g) => (

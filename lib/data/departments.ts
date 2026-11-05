@@ -34,16 +34,16 @@ export function departmentNameError(
   exceptId?: string,
 ): string | null {
   const name = normalizeDepartmentName(value);
-  if (!name) return tr("admin.departments.ukazhite_nazvanie_kafedry");
+  if (!name) return tr("common.admin_departments.ukazhite_nazvanie_kafedry");
   // Символы, как char_length() в базе (не UTF-16 единицы)
   if ([...name].length > DEPARTMENT_NAME_MAX)
-    return tr("admin.departments.nazvanie_kafedry_ne_dlinnee_simvolov", { DEPARTMENT_NAME_MAX });
+    return tr("common.admin_departments.nazvanie_kafedry_ne_dlinnee_simvolov", { DEPARTMENT_NAME_MAX });
   if (/[\u0000-\u001f\u007f]/.test(name))
-    return tr("admin.departments.v_nazvanii_kafedry_est_nedopustimye");
+    return tr("common.admin_departments.v_nazvanii_kafedry_est_nedopustimye");
   const taken = departments.find(
     (d) => d.id !== exceptId && sameCode(d.name, name),
   );
-  return taken ? tr("admin.departments.kafedra_uzhe_est", { name: taken.name }) : null;
+  return taken ? tr("common.admin_departments.kafedra_uzhe_est", { name: taken.name }) : null;
 }
 
 /** Сравнение названий для списков выбора. */

@@ -4,10 +4,10 @@
  * лишние ключи в kk / en; неиспользуемые ключи ru; разные {параметры};
  * tr() при загрузке модуля. --report: ещё строки кириллицы вне словаря.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import ts from "typescript";
-import { SECTIONS } from "../lib/i18n/config";
+import { type Bundle, BUNDLES, SECTIONS } from "../lib/i18n/config";
 import { valueKey } from "../lib/i18n/values";
 
 const ROOTS = ["app", "components", "lib", "proxy.ts"];
@@ -122,6 +122,109 @@ for (const file of ROOTS.flatMap(sources)) {
   }
 }
 
+// Браузер получает только разделы своего набора: ключ чужого раздела там — пустая
+// строка. Компонент, общий для ролей, должен брать ключи из common / errors.
+const ENTRIES: Record<Bundle, string[]> = {
+  base: [
+    "app/layout.tsx",
+    "app/error.tsx",
+    "app/global-error.tsx",
+    "app/login",
+    "app/auth",
+    "app/maintenance",
+    "app/suspended",
+    "app/verify",
+    "app/dev",
+  ],
+  student: ["app/layout.tsx", "app/student", "app/m/student", "app/m/attend"],
+  teacher: ["app/layout.tsx", "app/teacher", "app/m/teacher"],
+  admin: ["app/layout.tsx", "app/(dashboard)"],
+};
+
+function resolveImport(from: string, spec: string): string | null {
+  const base = spec.startsWith("@/")
+    ? spec.slice(2)
+    : spec.startsWith(".")
+      ? join(dirname(from), spec)
+      : null;
+  if (!base) return null;
+  return (
+    [".ts", ".tsx", "/index.ts", "/index.tsx", ""]
+      .map((ext) => base + ext)
+      .find((p) => existsSync(p) && statSync(p).isFile()) ?? null
+  );
+}
+
+/** Ключи tr() и импорты файла (статические и import(), без import type). */
+function scan(file: string) {
+  const tree = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const keys: string[] = [];
+  const imports: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isImportDeclaration(node) &&
+      !node.importClause?.isTypeOnly &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    )
+      imports.push(node.moduleSpecifier.text);
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier)
+      imports.push((node.moduleSpecifier as ts.StringLiteral).text);
+    if (ts.isCallExpression(node)) {
+      const [arg] = node.arguments;
+      if (
+        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        arg &&
+        ts.isStringLiteralLike(arg)
+      )
+        imports.push(arg.text);
+      if (
+        ts.isIdentifier(node.expression) &&
+        ["tr", "translation"].includes(node.expression.text) &&
+        arg &&
+        ts.isStringLiteralLike(arg)
+      )
+        keys.push(arg.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return { keys, imports };
+}
+
+const scanned = new Map<string, ReturnType<typeof scan>>();
+function bundleKeys(bundle: Bundle) {
+  const seen = new Set<string>();
+  const stack = ENTRIES[bundle].flatMap(sources);
+  const found = new Map<string, string>();
+  while (stack.length) {
+    const file = stack.pop() as string;
+    const id = file.replaceAll("\\", "/");
+    if (seen.has(id) || id.startsWith("lib/i18n/")) continue;
+    seen.add(id);
+    if (!scanned.has(id)) scanned.set(id, scan(file));
+    const { keys, imports } = scanned.get(id)!;
+    for (const key of keys) found.set(key, id);
+    for (const spec of imports) {
+      const next = resolveImport(file, spec);
+      if (next) stack.push(next);
+    }
+  }
+  return found;
+}
+
+for (const bundle of Object.keys(ENTRIES) as Bundle[]) {
+  const allowed = BUNDLES[bundle] as readonly string[];
+  for (const [key, file] of bundleKeys(bundle))
+    if (!allowed.includes(key.split(".")[0]))
+      errors.push(`чужой раздел в наборе ${bundle}: ${key} (${file})`);
+}
+
 const ru = dict("ru");
 const placeholders = (text: string) =>
   [...text.matchAll(/\{(\w+)(?:,\s*plural)?/g)].map((m) => m[1]).sort();
@@ -172,7 +275,7 @@ if (errors.length) {
     const kind = e.split(":")[0].replace(/^.*\.tsx?$/, "код");
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
-  for (const e of errors.slice(0, 200)) console.error(e);
+  for (const e of errors.slice(0, 2000)) console.error(e);
   if (errors.length > 200) console.error(`… и ещё ${errors.length - 200}`);
   console.error(
     [...counts].map(([k, n]) => `${k}: ${n}`).join(", "),

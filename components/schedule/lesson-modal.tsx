@@ -168,7 +168,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
                 </optgroup>
               )}
               <optgroup
-                label={matching.length > 0 ? tr("admin.lesson_modal.ostalnye") : tr("admin.teachers_view.prepodavateli")}
+                label={matching.length > 0 ? tr("admin.lesson_modal.ostalnye") : tr("common.titles.prepodavateli")}
               >
                 {others.map((t) => (
                   <option key={t.id} value={t.id}>

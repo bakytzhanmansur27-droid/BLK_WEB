@@ -80,7 +80,7 @@ export function GroupCard({
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
             {tr("admin.group_card.kurator")}{" "}
-            {group.curator ? shortName(group.curator.name) : tr("admin.curriculum_import.ne_naznachen")}
+            {group.curator ? shortName(group.curator.name) : tr("common.admin_curriculum_import.ne_naznachen")}
           </span>
           <span className="rounded-full border border-blk-border px-2.5 py-1 text-[#c9c9cf]">
             {tr("admin.group_card.poseschaemost", { value: group.attendance === null ? "—" : `${group.attendance}%` })}

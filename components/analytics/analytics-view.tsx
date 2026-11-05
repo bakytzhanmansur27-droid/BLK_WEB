@@ -594,10 +594,10 @@ function Analytics({ now }: { now: Date }) {
   const pass = passScore();
   const scoreWord = forecast ? tr("admin.analytics_view.tekuschih_ballov") : tr("admin.analytics_view.itogov");
   const countStudents = (n: number) =>
-    plural(n, [tr("common.role_gate.student"), tr("common.role_gate.studenta"), tr("admin.import.studentov")]) + tr("admin.analytics_view.s_ballami");
+    plural(n, [tr("common.role_gate.student"), tr("common.role_gate.studenta"), tr("common.admin_import.studentov")]) + tr("admin.analytics_view.s_ballami");
   const countGrades = (n: number) =>
     forecast
-      ? plural(n, [tr("common.role_gate.student"), tr("common.role_gate.studenta"), tr("admin.import.studentov")])
+      ? plural(n, [tr("common.role_gate.student"), tr("common.role_gate.studenta"), tr("common.admin_import.studentov")])
       : plural(n, [tr("admin.analytics_export.itog"), tr("admin.analytics_view.itoga"), tr("admin.analytics_view.itogov")]);
   const noScores = forecast
     ? tr("admin.analytics_view.net_dannyh_za_period_net")

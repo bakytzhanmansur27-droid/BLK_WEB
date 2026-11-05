@@ -33,7 +33,7 @@ export function formatDuration(minutes: number) {
 
 /** День ближайшей пары не сегодня: «завтра», «пятница». */
 export function nextDayLabel(next: NextLesson<TodayLesson>) {
-  if (next.daysAhead === 1) return tr("teacher.data.zavtra");
+  if (next.daysAhead === 1) return tr("common.teacher_data.zavtra");
   return DAYS[next.lesson.day].full.toLowerCase();
 }
 

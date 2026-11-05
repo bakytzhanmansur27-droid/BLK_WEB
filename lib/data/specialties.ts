@@ -32,7 +32,7 @@ export function formatDuration(months: number | null): string {
   if (months === null) return "—";
   const years = Math.floor(months / 12);
   const rest = months % 12;
-  return [years ? tr("admin.specialties.g", { years }) : "", rest ? tr("admin.specialties.mes", { rest }) : ""]
+  return [years ? tr("common.admin_specialties.g", { years }) : "", rest ? tr("common.admin_specialties.mes", { rest }) : ""]
     .filter(Boolean)
     .join(" ");
 }
@@ -104,42 +104,42 @@ export function specialtyErrors(
   const others = list.filter((s) => s.id !== exceptId);
   const bad = (v: string) => /[\u0000-\u001f\u007f]/.test(v);
 
-  if (!input.name) errors.name = tr("admin.specialties.ukazhite_nazvanie_specialnosti");
+  if (!input.name) errors.name = tr("common.admin_specialties.ukazhite_nazvanie_specialnosti");
   else if ([...input.name].length > SPECIALTY_NAME_MAX)
-    errors.name = tr("admin.specialties.nazvanie_ne_dlinnee_simvolov", { SPECIALTY_NAME_MAX });
+    errors.name = tr("common.admin_specialties.nazvanie_ne_dlinnee_simvolov", { SPECIALTY_NAME_MAX });
   else if (bad(input.name))
-    errors.name = tr("admin.specialties.v_nazvanii_est_nedopustimye_simvoly");
+    errors.name = tr("common.admin_specialties.v_nazvanii_est_nedopustimye_simvoly");
   else if (
     others.some((s) => s.level === input.level && sameCode(s.name, input.name))
   )
-    errors.name = tr("admin.specialties.specialnost_uzhe_est", { name: input.name, toLowerCase: input.level.toLowerCase() });
+    errors.name = tr("common.admin_specialties.specialnost_uzhe_est", { name: input.name, toLowerCase: input.level.toLowerCase() });
 
   if (input.code) {
     if ([...input.code].length > SPECIALTY_CODE_MAX)
-      errors.code = tr("admin.specialties.kod_ne_dlinnee_simvolov", { SPECIALTY_CODE_MAX });
-    else if (bad(input.code)) errors.code = tr("admin.specialties.v_kode_est_nedopustimye_simvoly");
+      errors.code = tr("common.admin_specialties.kod_ne_dlinnee_simvolov", { SPECIALTY_CODE_MAX });
+    else if (bad(input.code)) errors.code = tr("common.admin_specialties.v_kode_est_nedopustimye_simvoly");
     else {
       const taken = others.find((s) => s.code && sameCode(s.code, input.code));
-      if (taken) errors.code = tr("admin.specialties.kod_uzhe_u", { code: input.code, name: taken.name });
+      if (taken) errors.code = tr("common.admin_specialties.kod_uzhe_u", { code: input.code, name: taken.name });
     }
   }
 
   if (!SPECIALTY_LEVELS.includes(input.level))
-    errors.name ??= tr("admin.specialties.ukazhite_uroven");
+    errors.name ??= tr("common.admin_specialties.ukazhite_uroven");
 
-  if (input.durationMonths === null) errors.duration = tr("admin.specialties.ukazhite_srok_obucheniya");
+  if (input.durationMonths === null) errors.duration = tr("common.admin_specialties.ukazhite_srok_obucheniya");
   else if (
     !Number.isInteger(input.durationMonths) ||
     input.durationMonths < DURATION_MIN ||
     input.durationMonths > DURATION_MAX
   )
-    errors.duration = tr("admin.specialties.srok_ot_mes_do_let", { DURATION_MIN, value: DURATION_MAX / 12 });
+    errors.duration = tr("common.admin_specialties.srok_ot_mes_do_let", { DURATION_MIN, value: DURATION_MAX / 12 });
 
   if (
     input.departmentId &&
     !departments.some((d) => d.id === input.departmentId)
   )
-    errors.department = tr("admin.specialties.kafedra_ne_naydena");
+    errors.department = tr("common.admin_specialties.kafedra_ne_naydena");
   return errors;
 }
 

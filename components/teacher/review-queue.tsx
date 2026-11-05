@@ -92,7 +92,7 @@ export function ReviewQueue() {
                 <th className="py-3.5 pr-4 font-medium">{tr("teacher.review_queue.fayl")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("teacher.review_queue.data_sdachi")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("common.value.rjiojw")}</th>
-                <th className="py-3.5 pr-4 font-medium">{tr("teacher.reports_data.ocenka")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.teacher_reports_data.ocenka")}</th>
                 <th className="py-3.5 pr-6 text-right font-medium">{tr("teacher.review_queue.deystvie")}</th>
               </tr>
             </thead>

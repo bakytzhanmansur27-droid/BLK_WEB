@@ -179,7 +179,7 @@ function parseSlot(pairRaw: string, startRaw: string): number | string {
     const m = /^(\d+)(?:\.0+)?(?:\s*пара)?$/i.exec(pair);
     const n = m ? Number(m[1]) : NaN;
     if (!Number.isInteger(n) || n < 1 || n > list.length)
-      return tr("admin.schedule_import.para_nomer_ot_1_do", { pair, count: list.length });
+      return tr("common.admin_schedule_import.para_nomer_ot_1_do", { pair, count: list.length });
     bySlot = n - 1;
   }
   let byTime: number | null = null;
@@ -187,12 +187,12 @@ function parseSlot(pairRaw: string, startRaw: string): number | string {
     const time = parseTime(start);
     byTime = time ? list.findIndex((s) => s.start === time) : -1;
     if (byTime < 0)
-      return tr("admin.schedule_import.vremya_net_takoy_pary_v", { start, join: list.map((s) => s.start).join(", ") });
+      return tr("common.admin_schedule_import.vremya_net_takoy_pary_v", { start, join: list.map((s) => s.start).join(", ") });
   }
   if (bySlot === null && byTime === null)
-    return tr("admin.schedule_import.ne_ukazan_nomer_pary_ili");
+    return tr("common.admin_schedule_import.ne_ukazan_nomer_pary_ili");
   if (bySlot !== null && byTime !== null && bySlot !== byTime)
-    return tr("admin.schedule_import.para_nachinaetsya_v_a_ne", { value: bySlot + 1, start: list[bySlot].start, start2: start });
+    return tr("common.admin_schedule_import.para_nachinaetsya_v_a_ne", { value: bySlot + 1, start: list[bySlot].start, start2: start });
   return (bySlot ?? byTime)!;
 }
 
@@ -202,7 +202,7 @@ export function findTeacher(
   raw: string,
 ): string | { id: string } {
   const v = norm(raw);
-  if (!v) return tr("admin.schedule_import.ne_ukazan_prepodavatel");
+  if (!v) return tr("common.admin_schedule_import.ne_ukazan_prepodavatel");
   const key = v.toLowerCase();
   const compact = compactKey(v);
   const byId = db.teachers.find((t) => sameCode(t.id, v));
@@ -215,10 +215,10 @@ export function findTeacher(
           compactKey(shortName(t.name)) === compact,
       );
   if (!matches.length)
-    return tr("admin.schedule_import.prepodavatel_ne_nayden_ukazhite_id", { v });
+    return tr("common.admin_schedule_import.prepodavatel_ne_nayden_ukazhite_id", { v });
   if (matches.length > 1)
-    return tr("admin.schedule_import.neskolko_prepodavateley_ukazhite_id", { v, join: matches.map((t) => t.id).join(", ") });
-  if (matches[0].archivedAt) return tr("admin.schedule_import.prepodavatel_v_arhive", { id: matches[0].id });
+    return tr("common.admin_schedule_import.neskolko_prepodavateley_ukazhite_id", { v, join: matches.map((t) => t.id).join(", ") });
+  if (matches[0].archivedAt) return tr("common.admin_schedule_import.prepodavatel_v_arhive", { id: matches[0].id });
   return { id: matches[0].id };
 }
 
@@ -284,31 +284,31 @@ export function planSchedule(
 
     const groupCode = normalizeGroupCode(v["Группа"] ?? "");
     const group = groupCode ? findGroupByCode(db.groups, groupCode) : null;
-    if (!groupCode) errors.push(tr("admin.import.ne_ukazana_gruppa"));
+    if (!groupCode) errors.push(tr("common.admin_import.ne_ukazana_gruppa"));
     else if (!group)
       errors.push(
-        tr("admin.schedule_import.gruppy_net_v_sisteme_sozdayte", { groupCode }),
+        tr("common.admin_schedule_import.gruppy_net_v_sisteme_sozdayte", { groupCode }),
       );
 
     const dayRaw = v["День недели"] ?? "";
     const day = parseDay(dayRaw);
-    if (!dayRaw.trim()) errors.push(tr("admin.schedule_import.ne_ukazan_den_nedeli"));
+    if (!dayRaw.trim()) errors.push(tr("common.admin_schedule_import.ne_ukazan_den_nedeli"));
     else if (day === null)
-      errors.push(tr("admin.schedule_import.den_pn_vt_sr_cht", { trim: dayRaw.trim() }));
+      errors.push(tr("common.admin_schedule_import.den_pn_vt_sr_cht", { trim: dayRaw.trim() }));
 
     const slot = parseSlot(v["Пара №"] ?? "", v["Начало"] ?? "");
     if (typeof slot === "string") errors.push(slot);
 
     const subjectRaw = norm(v["Дисциплина"] ?? "");
     let subjectId: string | null = null;
-    if (!subjectRaw) errors.push(tr("admin.schedule_import.ne_ukazana_disciplina"));
+    if (!subjectRaw) errors.push(tr("common.admin_schedule_import.ne_ukazana_disciplina"));
     else {
       const found =
         db.subjects.find((s) => nameKey(s.name) === subjectRaw.toLowerCase()) ??
         db.subjects.find((s) => sameCode(s.id, subjectRaw));
       if (found) subjectId = found.id;
       else if (!createSubjects)
-        errors.push(tr("admin.schedule_import.discipliny_net_v_spravochnike", { subjectRaw }));
+        errors.push(tr("common.admin_schedule_import.discipliny_net_v_spravochnike", { subjectRaw }));
       else {
         const key = subjectRaw.toLowerCase();
         if (!subjects.has(key))
@@ -328,14 +328,14 @@ export function planSchedule(
 
     const roomRaw = norm(v["Аудитория"] ?? "");
     let roomId: string | null = null;
-    if (!roomRaw) errors.push(tr("admin.schedule_import.ne_ukazana_auditoriya"));
+    if (!roomRaw) errors.push(tr("common.admin_schedule_import.ne_ukazana_auditoriya"));
     else {
       const found =
         db.rooms.find((r) => nameKey(r.name) === roomRaw.toLowerCase()) ??
         db.rooms.find((r) => sameCode(r.id, roomRaw));
       if (found) roomId = found.id;
       else if (!createRooms)
-        errors.push(tr("admin.schedule_import.auditorii_net_v_spravochnike", { roomRaw }));
+        errors.push(tr("common.admin_schedule_import.auditorii_net_v_spravochnike", { roomRaw }));
       else {
         const key = roomRaw.toLowerCase();
         if (!rooms.has(key))
@@ -356,7 +356,7 @@ export function planSchedule(
     const type = parseLessonType(typeRaw);
     if (!type)
       errors.push(
-        tr("admin.schedule_import.tip", { trim: typeRaw.trim(), toLowerCase: LESSON_TYPES.join(", ").toLowerCase() }),
+        tr("common.admin_schedule_import.tip", { trim: typeRaw.trim(), toLowerCase: LESSON_TYPES.join(", ").toLowerCase() }),
       );
 
     return {

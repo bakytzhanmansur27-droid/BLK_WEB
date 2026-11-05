@@ -16,7 +16,7 @@ export function timeLeft(deadlineAt: string, now: Date) {
       : abs < 86_400_000
         ? tr("student.pending.ch", { round: Math.round(abs / 3_600_000) })
         : tr("student.pending.dn", { floor: Math.floor(abs / 86_400_000) });
-  return ms >= 0 ? tr("student.pending.ostalos", { value }) : tr("student.pending.prosrocheno_na", { value });
+  return ms >= 0 ? tr("common.student_pending.ostalos", { value }) : tr("student.pending.prosrocheno_na", { value });
 }
 
 /** Несданные задания: сначала просроченные, затем по ближайшему сроку. */

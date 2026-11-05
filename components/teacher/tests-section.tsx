@@ -223,7 +223,7 @@ function TestCard({
       <div className="mt-auto pt-4">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-[11px] text-blk-muted">{tr("teacher.reports_data.sredniy_ball")}</div>
+            <div className="text-[11px] text-blk-muted">{tr("common.teacher_reports_data.sredniy_ball")}</div>
             <div
               className={`text-2xl font-semibold tabular-nums ${color?.text ?? "text-blk-muted"}`}
             >
@@ -237,7 +237,7 @@ function TestCard({
             </div>
           </div>
           <div className="text-right text-[11px] text-blk-muted">
-            {tr("teacher.reports_data.sdali")}
+            {tr("common.teacher_reports_data.sdali")}
             <div className="text-sm font-medium text-blk-text tabular-nums">
               {test.submitted}/{test.total}
             </div>

@@ -43,7 +43,7 @@ type ReportCard = {
 const cards: ReportCard[] = lazyList(() => ([
   {
     kind: "performance",
-    title: tr("teacher.reports_data.vedomost_uspevaemosti"),
+    title: tr("common.teacher_reports_data.vedomost_uspevaemosti"),
     description: tr("teacher.reports_section.rk1_rk2_ekzamen_i_itogovaya"),
     icon: Trophy,
     allowAllGroups: false,
@@ -57,7 +57,7 @@ const cards: ReportCard[] = lazyList(() => ([
   },
   {
     kind: "session",
-    title: tr("teacher.reports_data.itogovyy_otchet_sessii"),
+    title: tr("common.teacher_reports_data.itogovyy_otchet_sessii"),
     description: tr("teacher.reports_section.sredniy_ball_uspevaemost_kachestvo_znani"),
     icon: FileText,
     allowAllGroups: true,
@@ -95,14 +95,14 @@ function preview(
         label: tr("teacher.reports_section.ocenki_a_b"),
         value: String(finals.filter((f) => f >= qualityScore()).length),
       },
-      { label: tr("teacher.reports_data.studentov"), value: String(rows.length) },
+      { label: tr("common.teacher_reports_data.studentov"), value: String(rows.length) },
     ];
   }
   if (kind === "attendance") {
     const rows = attendance(ctx, scope);
     return [
       {
-        label: tr("teacher.reports_data.poseschaemost_2"),
+        label: tr("common.teacher_reports_data.poseschaemost_2"),
         value: percent(avg(rows.map((r) => r.percent))),
       },
       {
@@ -117,7 +117,7 @@ function preview(
   }
   const rows = sessionSummary(ctx, scopesOf(ctx, scope.group));
   return [
-    { label: tr("teacher.reports_data.sredniy_ball"), value: avg(rows.map((r) => r.avg)) },
+    { label: tr("common.teacher_reports_data.sredniy_ball"), value: avg(rows.map((r) => r.avg)) },
     { label: tr("teacher.reports_section.uspevaemost"), value: percent(avg(rows.map((r) => r.passRate))) },
     { label: tr("teacher.reports_section.kachestvo"), value: percent(avg(rows.map((r) => r.quality))) },
   ];

@@ -85,9 +85,9 @@ export function teacherWorkDay(
     day.daysAhead === 0
       ? tr("common.week_schedule.segodnya_2")
       : day.daysAhead === 1
-        ? tr("teacher.data.zavtra")
+        ? tr("common.teacher_data.zavtra")
         : day.daysAhead === -1
-          ? tr("teacher.data.vchera")
+          ? tr("common.teacher_data.vchera")
           : day.date.toLocaleDateString(intlLocale(), {
               weekday: "long",
               day: "numeric",
@@ -176,9 +176,9 @@ export function useCurrentTeacher() {
 function groupsLabel(n: number) {
   return pluralForm(
     n,
-    tr("teacher.data.gruppa", { n }),
-    tr("teacher.data.gruppy", { n }),
-    tr("teacher.data.grupp", { n }),
+    tr("common.teacher_data.gruppa", { n }),
+    tr("common.teacher_data.gruppy", { n }),
+    tr("common.teacher_data.grupp", { n }),
   );
 }
 
@@ -191,7 +191,7 @@ export function useTeacherWeek() {
   const groups = new Set(lessons.map((l) => l.group)).size;
   return {
     lessons,
-    summary: tr("teacher.data.v_nedelyu", { pairsLabel: pairsLabel(lessons.length), groupsLabel: groupsLabel(groups) }),
+    summary: tr("common.teacher_data.v_nedelyu", { pairsLabel: pairsLabel(lessons.length), groupsLabel: groupsLabel(groups) }),
   };
 }
 

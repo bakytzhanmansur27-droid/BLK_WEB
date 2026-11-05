@@ -155,7 +155,7 @@ export function reportPeriod(ctx: ReportContext, scope: ReportScope) {
   const dates = attendanceRecords(ctx, scope)
     .map((r) => r.date)
     .sort();
-  if (!dates.length) return tr("teacher.reports_data.otmetok_poka_net");
+  if (!dates.length) return tr("common.teacher_reports_data.otmetok_poka_net");
   const fmt = (iso: string) =>
     parseIsoDate(iso).toLocaleDateString(intlLocale(), {
       day: "numeric",
@@ -167,7 +167,7 @@ export function reportPeriod(ctx: ReportContext, scope: ReportScope) {
 /** «1 семестр (31.08.2026 — 27.12.2026)» — по настройкам учреждения. Не в рендере: зависит от даты. */
 function semesterPeriod() {
   const s = currentSemester();
-  return tr("teacher.reports_data.semestr", { index: s.index, fullDate: fullDate(s.start), fullDate2: fullDate(s.end) });
+  return tr("common.teacher_reports_data.semestr", { index: s.index, fullDate: fullDate(s.start), fullDate2: fullDate(s.end) });
 }
 
 /** «08.10.2026, 14:35» по времени вуза. */
@@ -249,13 +249,13 @@ export function buildReport(
       average(known(rows.map(pick)));
     const finals = known(rows.map((r) => r.final));
     return {
-      title: tr("teacher.reports_data.vedomost_uspevaemosti"),
+      title: tr("common.teacher_reports_data.vedomost_uspevaemosti"),
       meta: [
-        tr("teacher.reports_data.gruppa", { group: scope.group }),
-        tr("teacher.reports_data.disciplina", { subject }),
-        tr("teacher.reports_data.period", { semesterPeriod: semesterPeriod() }),
+        tr("common.teacher_reports_data.gruppa", { group: scope.group }),
+        tr("common.teacher_reports_data.disciplina", { subject }),
+        tr("common.teacher_reports_data.period", { semesterPeriod: semesterPeriod() }),
       ],
-      head: ["№", tr("common.verify_view.student"), "РК1", "РК2", "Экзамен", tr("teacher.reports_data.itog"), tr("teacher.reports_data.ocenka")],
+      head: ["№", tr("common.verify_view.student"), "РК1", "РК2", "Экзамен", tr("common.teacher_reports_data.itog"), tr("common.teacher_reports_data.ocenka")],
       rows: rows.map((r, i) => [
         i + 1,
         r.name,
@@ -268,7 +268,7 @@ export function buildReport(
       footer: [
         [
           null,
-          tr("teacher.reports_data.sredniy_ball"),
+          tr("common.teacher_reports_data.sredniy_ball"),
           col((r) => r.rk1),
           col((r) => r.rk2),
           col((r) => r.exam),
@@ -277,14 +277,14 @@ export function buildReport(
         ],
         [
           null,
-          tr("teacher.reports_data.itog_nizhe", { passScore: passScore() }),
+          tr("common.teacher_reports_data.itog_nizhe", { passScore: passScore() }),
           finals.filter((f) => f < passScore()).length,
         ],
-        [null, tr("teacher.reports_data.studentov"), rows.length],
+        [null, tr("common.teacher_reports_data.studentov"), rows.length],
       ],
       scoreColumns: [2, 3, 4, 5],
       warnCells: [],
-      fileParts: [tr("teacher.reports_data.vedomost"), scope.group, subject],
+      fileParts: [tr("common.teacher_reports_data.vedomost"), scope.group, subject],
     };
   }
   if (kind === "attendance") {
@@ -292,19 +292,19 @@ export function buildReport(
     const subject = subjectName(ctx.db, s.subjectId);
     const rows = attendance(ctx, s);
     return {
-      title: tr("teacher.reports_data.zhurnal_poseschaemosti"),
+      title: tr("common.teacher_reports_data.zhurnal_poseschaemosti"),
       meta: [
-        tr("teacher.reports_data.gruppa", { group: s.group }),
-        tr("teacher.reports_data.disciplina", { subject }),
-        tr("teacher.reports_data.period_zanyatiy", { reportPeriod: reportPeriod(ctx, s), sessionsHeld: sessionsHeld(ctx, s) }),
+        tr("common.teacher_reports_data.gruppa", { group: s.group }),
+        tr("common.teacher_reports_data.disciplina", { subject }),
+        tr("common.teacher_reports_data.period_zanyatiy", { reportPeriod: reportPeriod(ctx, s), sessionsHeld: sessionsHeld(ctx, s) }),
       ],
       head: [
         "№",
         tr("common.verify_view.student"),
-        tr("teacher.reports_data.posescheno"),
-        tr("teacher.reports_data.propuscheno"),
-        tr("teacher.reports_data.ne_otmecheno"),
-        tr("teacher.reports_data.poseschaemost"),
+        tr("common.teacher_reports_data.posescheno"),
+        tr("common.teacher_reports_data.propuscheno"),
+        tr("common.teacher_reports_data.ne_otmecheno"),
+        tr("common.teacher_reports_data.poseschaemost"),
       ],
       rows: rows.map((r, i) => [
         i + 1,
@@ -317,7 +317,7 @@ export function buildReport(
       footer: [
         [
           null,
-          tr("teacher.reports_data.itogo"),
+          tr("common.teacher_reports_data.itogo"),
           rows.reduce((a, r) => a + r.attended, 0),
           rows.reduce((a, r) => a + r.missed, 0),
           rows.reduce((a, r) => a + r.notMarked, 0),
@@ -329,7 +329,7 @@ export function buildReport(
       warnCells: rows.flatMap((r, i) =>
         r.notMarked > 0 ? [[i, 5] as [number, number]] : [],
       ),
-      fileParts: [tr("teacher.reports_data.poseschaemost_2"), s.group, subject],
+      fileParts: [tr("common.teacher_reports_data.poseschaemost_2"), s.group, subject],
     };
   }
   const all = scope.group === "all";
@@ -345,25 +345,25 @@ export function buildReport(
   const groupsWord =
     pluralForm(
       groups.size,
-      tr("teacher.reports_data.gruppy"),
-      tr("teacher.reports_data.grupp"),
-      tr("teacher.reports_data.grupp"),
+      tr("common.teacher_reports_data.gruppy"),
+      tr("common.admin_import.grupp"),
+      tr("common.admin_import.grupp"),
     );
   return {
-    title: tr("teacher.reports_data.itogovyy_otchet_sessii"),
+    title: tr("common.teacher_reports_data.itogovyy_otchet_sessii"),
     meta: [
-      all ? tr("teacher.reports_data.gruppy_vse") : tr("teacher.reports_data.gruppa", { group: scope.group }),
-      tr("teacher.reports_data.discipliny_vse_kotorye_vy_vedete"),
-      tr("teacher.reports_data.period", { semesterPeriod: semesterPeriod() }),
+      all ? tr("common.teacher_reports_data.gruppy_vse") : tr("common.teacher_reports_data.gruppa", { group: scope.group }),
+      tr("common.teacher_reports_data.discipliny_vse_kotorye_vy_vedete"),
+      tr("common.teacher_reports_data.period", { semesterPeriod: semesterPeriod() }),
     ],
     head: [
       "Группа",
       "Дисциплина",
-      tr("teacher.reports_data.studentov_s_itogom"),
-      tr("teacher.reports_data.sredniy_ball"),
-      tr("teacher.reports_data.uspevaemost"),
-      tr("teacher.reports_data.kachestvo"),
-      tr("teacher.reports_data.poseschaemost"),
+      tr("common.teacher_reports_data.studentov_s_itogom"),
+      tr("common.teacher_reports_data.sredniy_ball"),
+      tr("common.teacher_reports_data.uspevaemost"),
+      tr("common.teacher_reports_data.kachestvo"),
+      tr("common.teacher_reports_data.poseschaemost"),
     ],
     rows: rows.map((r) => [
       r.group,
@@ -376,7 +376,7 @@ export function buildReport(
     ]),
     footer: [
       [
-        tr("teacher.reports_data.itogo"),
+        tr("common.teacher_reports_data.itogo"),
         null,
         rows.reduce((a, r) => a + r.students, 0),
         avgOf((r) => r.avg),
@@ -385,13 +385,13 @@ export function buildReport(
         totalAttendance === null
           ? "—"
           : withData.size < groups.size
-            ? tr("teacher.reports_data.po_iz", { totalAttendance, size: withData.size, size2: groups.size, groupsWord: valueLabel(groupsWord) })
+            ? tr("common.teacher_reports_data.po_iz", { totalAttendance, size: withData.size, size2: groups.size, groupsWord: valueLabel(groupsWord) })
             : totalAttendance,
       ],
     ],
     scoreColumns: [3],
     warnCells: [],
-    fileParts: [tr("teacher.reports_data.itogi_sessii"), all ? tr("teacher.reports_data.vse_gruppy") : scope.group],
+    fileParts: [tr("common.teacher_reports_data.itogi_sessii"), all ? tr("common.teacher_reports_data.vse_gruppy") : scope.group],
   };
 }
 
@@ -412,13 +412,13 @@ export function testReport(db: Database, testId: string): ReportTable | null {
   const questions = db.testQuestions.filter((q) => q.testId === testId).length;
   const scores = results.map((r) => r.score);
   return {
-    title: tr("teacher.reports_data.rezultaty_testa", { title: test.title }),
+    title: tr("common.teacher_reports_data.rezultaty_testa", { title: test.title }),
     meta: [
-      tr("teacher.reports_data.gruppa", { group: test.group }),
-      tr("teacher.reports_data.disciplina", { subject }),
-      tr("teacher.reports_data.data_testa_limit_min_voprosov", { formatDateTime: formatDateTime(test.startedAt), timeLimit: test.timeLimit, questions }),
+      tr("common.teacher_reports_data.gruppa", { group: test.group }),
+      tr("common.teacher_reports_data.disciplina", { subject }),
+      tr("common.teacher_reports_data.data_testa_limit_min_voprosov", { formatDateTime: formatDateTime(test.startedAt), timeLimit: test.timeLimit, questions }),
     ],
-    head: ["№", tr("common.verify_view.student"), tr("teacher.reports_data.ball"), tr("teacher.reports_data.verno"), tr("teacher.reports_data.vremya_sdachi"), tr("teacher.reports_data.vremya_vyshlo")],
+    head: ["№", tr("common.verify_view.student"), tr("common.teacher_reports_data.ball"), tr("common.teacher_reports_data.verno"), tr("common.teacher_reports_data.vremya_sdachi"), tr("common.teacher_reports_data.vremya_vyshlo")],
     rows: students.map((s, i) => {
       const r = byStudent.get(s.id);
       return r
@@ -426,19 +426,19 @@ export function testReport(db: Database, testId: string): ReportTable | null {
             i + 1,
             s.name,
             r.score,
-            tr("teacher.reports_data.iz", { correct: r.correct, total: r.total }),
+            tr("common.teacher_reports_data.iz", { correct: r.correct, total: r.total }),
             formatDateTime(r.submittedAt),
-            r.timedOut ? tr("teacher.reports_data.da") : tr("teacher.reports_data.net"),
+            r.timedOut ? tr("common.teacher_reports_data.da") : tr("common.teacher_reports_data.net"),
           ]
-        : [i + 1, s.name, null, tr("teacher.reports_data.ne_sdaval"), null, null];
+        : [i + 1, s.name, null, tr("common.teacher_reports_data.ne_sdaval"), null, null];
     }),
     footer: [
-      [null, tr("teacher.reports_data.sredniy_ball"), average(scores)],
-      [null, tr("teacher.reports_data.sdali"), tr("teacher.reports_data.iz_2", { count: results.length, count2: students.length })],
-      [null, tr("teacher.reports_data.vremya_vyshlo"), results.filter((r) => r.timedOut).length],
+      [null, tr("common.teacher_reports_data.sredniy_ball"), average(scores)],
+      [null, tr("common.teacher_reports_data.sdali"), tr("common.teacher_reports_data.iz_2", { count: results.length, count2: students.length })],
+      [null, tr("common.teacher_reports_data.vremya_vyshlo"), results.filter((r) => r.timedOut).length],
     ],
     scoreColumns: [2],
     warnCells: [],
-    fileParts: [tr("teacher.reports_data.test"), test.group, subject, test.title],
+    fileParts: [tr("common.teacher_reports_data.test"), test.group, subject, test.title],
   };
 }

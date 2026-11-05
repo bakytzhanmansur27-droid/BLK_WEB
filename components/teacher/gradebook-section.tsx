@@ -318,7 +318,7 @@ export function GradebookSection() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-6 py-4">
         <div className="flex items-center gap-3">
           <BookCheck className="size-5 text-blk-accent" />
-          <h2 className="text-lg font-medium">{tr("teacher.reports_data.vedomost")}</h2>
+          <h2 className="text-lg font-medium">{tr("common.teacher_reports_data.vedomost")}</h2>
           {terms.length === 1 && (
             <span className="text-sm text-blk-muted">
               {semesterLabel(term)}
@@ -384,7 +384,7 @@ export function GradebookSection() {
                   {GRADE_PART_LABEL[p]}
                 </th>
               ))}
-              <th className="px-3 py-2 text-center font-medium">{tr("teacher.reports_data.itog")}</th>
+              <th className="px-3 py-2 text-center font-medium">{tr("common.teacher_reports_data.itog")}</th>
             </tr>
           </thead>
           <tbody>

@@ -222,7 +222,7 @@ export function TeachersView() {
     if (!rows.length) return;
     downloadXlsx(
       "teachers",
-      archived ? tr("admin.teachers_view.arhiv_prepodavateley") : tr("admin.teachers_view.prepodavateli"),
+      archived ? tr("admin.teachers_view.arhiv_prepodavateley") : tr("common.titles.prepodavateli"),
       EXPORT_HEADER,
       rows.map((t) => [
         t.id,
@@ -302,7 +302,7 @@ export function TeachersView() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] leading-tight font-semibold tracking-tight">
-            {tr("admin.teachers_view.prepodavateli")}
+            {tr("common.titles.prepodavateli")}
           </h1>
           <p className="mt-1 text-sm text-blk-muted">
             {tr("admin.teachers_view.vsego_aktivnyh", { count: teachers.length, activeCount, value: archivedCount > 0 && tr("admin.students_view.v_arhive_2", { archivedCount }) })}

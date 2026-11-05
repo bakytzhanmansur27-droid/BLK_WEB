@@ -77,7 +77,7 @@ export function ImportModal({
   const checked = report ? [] : (plan?.rows ?? validateImport(db, kind, rows));
   const ready = checked.filter((r) => r.input).length;
   const creating = plan && createGroups ? groupsToCreate(plan) : [];
-  const who = kind === "students" ? tr("admin.import.studentov") : tr("admin.import.prepodavateley");
+  const who = kind === "students" ? tr("common.admin_import.studentov") : tr("common.admin_import.prepodavateley");
 
   async function runImport() {
     setImporting(true);

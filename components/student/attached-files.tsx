@@ -53,7 +53,7 @@ export function AttachedFiles({
               }`}
             >
               <Download className={compact ? "size-4" : "size-3.5"} />
-              {!compact && tr("student.attached_files.skachat_2")}
+              {!compact && tr("common.student_attached_files.skachat_2")}
             </button>
           </li>
         );

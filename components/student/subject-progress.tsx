@@ -25,11 +25,11 @@ export function SubjectScore({ result }: { result: SubjectResult }) {
     return (
       <span
         className="shrink-0 text-right tabular-nums"
-        title={tr("student.subject_progress.tekuschiy_sredniy_ball_za_zanyatiya")}
+        title={tr("common.student_subject_progress.tekuschiy_sredniy_ball_za_zanyatiya")}
       >
         <span className="font-semibold">{result.current}</span>
         <span className="block text-xs leading-tight text-blk-muted">
-          {tr("student.subject_progress.tekuschiy_sredniy")}
+          {tr("common.student_subject_progress.tekuschiy_sredniy")}
         </span>
       </span>
     );
@@ -80,7 +80,7 @@ export function ScoreDetails({ result }: { result: SubjectResult }) {
         </ul>
       ) : (
         <p className="text-xs text-blk-muted">
-          {tr("student.subject_progress.ballov_za_zanyatiya_zadaniya_i")}
+          {tr("common.student_subject_progress.ballov_za_zanyatiya_zadaniya_i")}
         </p>
       )}
     </div>
@@ -103,4 +103,4 @@ export function letterColor(l: string) {
   return "text-[#ff8fae] bg-[#ff5c8a]/10 border-[#ff5c8a]/20";
 }
 
-export const GPA_PENDING = () => tr("student.subject_progress.poyavitsya_posle_pervoy_itogovoy_ocenki");
+export const GPA_PENDING = () => tr("common.student_subject_progress.poyavitsya_posle_pervoy_itogovoy_ocenki");

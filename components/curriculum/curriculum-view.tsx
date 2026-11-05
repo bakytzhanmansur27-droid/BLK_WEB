@@ -334,7 +334,7 @@ export function CurriculumView() {
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-blk-border bg-blk-card px-4 py-2.5 text-sm">
         <span className="text-blk-muted">
           {group === "all" ? tr("admin.students_view.vse_gruppy") : group} ·{" "}
-          {semester === "all" ? tr("admin.curriculum_view.vse_semestry") : tr("admin.curriculum_import.semestr", { semester })}
+          {semester === "all" ? tr("admin.curriculum_view.vse_semestry") : tr("common.admin_curriculum_import.semestr", { semester })}
         </span>
         <span>
           {tr("admin.curriculum_view.disciplin")}{" "}<span className="font-medium">{filtered.length}</span>

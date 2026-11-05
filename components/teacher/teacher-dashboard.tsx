@@ -65,7 +65,7 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
   { id: "overview", label: tr("teacher.teacher_dashboard.obzor"), icon: LayoutDashboard },
   { id: "schedule", label: tr("teacher.teacher_mobile_app.raspisanie"), icon: CalendarDays },
   { id: "journal", label: tr("teacher.today_screen.zhurnal"), icon: NotebookPen },
-  { id: "gradebook", label: tr("teacher.reports_data.vedomost"), icon: BookCheck },
+  { id: "gradebook", label: tr("common.teacher_reports_data.vedomost"), icon: BookCheck },
   { id: "tests", label: tr("teacher.profile_screen.testy"), icon: ClipboardList },
   { id: "assignments", label: tr("teacher.modules_section.moduli"), icon: Layers },
   { id: "reports", label: tr("teacher.teacher_dashboard.otchety"), icon: ChartColumn },
@@ -229,7 +229,7 @@ function GroupsList({
               <div className="mt-1 text-xs text-blk-muted">{g.subject}</div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <div className="text-blk-muted">{tr("teacher.reports_data.studentov")}</div>
+                  <div className="text-blk-muted">{tr("common.teacher_reports_data.studentov")}</div>
                   <div className="mt-0.5 text-sm font-medium">
                     {g.students.length}
                   </div>

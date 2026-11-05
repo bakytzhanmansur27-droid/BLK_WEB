@@ -43,7 +43,7 @@ export function AssignmentRosterModal({
     <Modal title={assignment.title} onClose={onClose} size="lg">
       <div className="flex flex-col gap-4 px-6 py-5">
         <p className="text-sm">
-          {tr("teacher.reports_data.sdali")}{" "}<span className="font-semibold tabular-nums">{submitted}</span>
+          {tr("common.teacher_reports_data.sdali")}{" "}<span className="font-semibold tabular-nums">{submitted}</span>
           <span className="text-blk-muted">{" "}{tr("teacher.assignment_roster_modal.iz", { total })}</span>
           <span className="text-blk-muted"> · {assignment.group}</span>
         </p>

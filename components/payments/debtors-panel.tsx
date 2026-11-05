@@ -220,7 +220,7 @@ export function DebtorsPanel({
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.student")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("common.value.17z28sn")}</th>
-                <th className="py-3.5 pr-4 font-medium">{tr("admin.ui.ostatok")}</th>
+                <th className="py-3.5 pr-4 font-medium">{tr("common.admin_ui.ostatok")}</th>
                 <th className="py-3.5 pr-4 font-medium">{tr("common.blink_screen.prosrocheno")}</th>
                 <th className="py-3.5 pr-5 font-medium">{tr("admin.debtors_panel.sleduyuschiy_platezh")}</th>
               </tr>

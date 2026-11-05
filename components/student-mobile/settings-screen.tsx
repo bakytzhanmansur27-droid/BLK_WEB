@@ -61,9 +61,9 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   const [saving, setSaving] = useState(false);
   const error =
     form.next && form.next.length < PASSWORD_MIN
-      ? tr("student.settings_screen.minimum_simvolov", { PASSWORD_MIN })
+      ? tr("common.student_settings_screen.minimum_simvolov", { PASSWORD_MIN })
       : form.confirm && form.confirm !== form.next
-        ? tr("student.settings_screen.paroli_ne_sovpadayut")
+        ? tr("common.student_settings_screen.paroli_ne_sovpadayut")
         : null;
   const ready = form.current && form.next && form.confirm && !error;
 
@@ -71,10 +71,10 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
     setSaving(true);
     try {
       await api.changePassword(form.current, form.next);
-      toast.success(tr("student.settings_screen.parol_izmenen"));
+      toast.success(tr("common.student_settings_screen.parol_izmenen"));
       onDone();
     } catch (e) {
-      toast.error(tr("student.settings_screen.parol_ne_izmenen"), { description: (e as Error).message });
+      toast.error(tr("common.student_settings_screen.parol_ne_izmenen"), { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
@@ -113,7 +113,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
         className={`${primaryButtonClass} justify-center disabled:opacity-50`}
       >
         {saving && <LoaderCircle className="size-4 animate-spin" />}
-        {tr("student.settings_screen.smenit_parol")}
+        {tr("common.student_settings_screen.smenit_parol")}
       </button>
     </form>
   );
@@ -140,7 +140,7 @@ export function SettingsScreen({
 
   return (
     <div className="flex flex-col gap-5">
-      <Group icon={KeyRound} title={tr("student.settings_screen.akkaunt")}>
+      <Group icon={KeyRound} title={tr("common.student_settings_screen.akkaunt")}>
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
           <span className="text-blk-muted">Email</span>
           <span className="truncate">{email ?? profile?.email ?? "…"}</span>
@@ -152,7 +152,7 @@ export function SettingsScreen({
             onClick={() => setPasswordOpen((v) => !v)}
             className="w-full px-4 py-3 text-left text-sm"
           >
-            {tr("student.settings_screen.smenit_parol")}
+            {tr("common.student_settings_screen.smenit_parol")}
           </button>
           {passwordOpen && (
             <PasswordForm onDone={() => setPasswordOpen(false)} />
@@ -182,19 +182,19 @@ export function SettingsScreen({
         <LanguageList />
       </Group>
 
-      <Group icon={Info} title={tr("student.settings_screen.o_prilozhenii")}>
+      <Group icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>
         <div className="flex items-center justify-between px-4 py-3 text-sm">
-          <span className="text-blk-muted">{tr("student.settings_screen.versiya")}</span>
+          <span className="text-blk-muted">{tr("common.student_settings_screen.versiya")}</span>
           <span className="tabular-nums">{APP_VERSION}</span>
         </div>
         <ReportProblemButton className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm" />
         <a
-          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(tr("student.settings_screen.blvck_app_vopros"))}`}
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(tr("common.student_settings_screen.blvck_app_vopros"))}`}
           className="flex items-center justify-between px-4 py-3 text-sm"
         >
           <span className="flex items-center gap-2">
             <LifeBuoy className="size-4 text-blk-accent" />
-            {tr("student.settings_screen.svyazatsya_s_podderzhkoy")}
+            {tr("common.student_settings_screen.svyazatsya_s_podderzhkoy")}
           </span>
           <Mail className="size-4 text-blk-muted" />
         </a>

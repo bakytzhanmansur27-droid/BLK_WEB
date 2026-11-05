@@ -65,6 +65,6 @@ export function MyProfileProvider({ children }: { children: ReactNode }) {
 
 export function useMyProfile() {
   const ctx = useContext(MyProfileContext);
-  if (!ctx) throw new Error(tr("student.my_profile.usemyprofile_vnutri_myprofileprovider"));
+  if (!ctx) throw new Error(tr("common.student_my_profile.usemyprofile_vnutri_myprofileprovider"));
   return ctx;
 }

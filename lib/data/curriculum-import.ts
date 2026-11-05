@@ -155,18 +155,18 @@ export function planCurriculum(
 
     const groupCode = normalizeGroupCode(v["Группа"] ?? "");
     const group = groupCode ? findGroupByCode(db.groups, groupCode) : null;
-    if (!groupCode) errors.push(tr("admin.import.ne_ukazana_gruppa"));
+    if (!groupCode) errors.push(tr("common.admin_import.ne_ukazana_gruppa"));
     else if (!group)
       errors.push(
-        tr("admin.schedule_import.gruppy_net_v_sisteme_sozdayte", { groupCode }),
+        tr("common.admin_schedule_import.gruppy_net_v_sisteme_sozdayte", { groupCode }),
       );
 
     const semesterRaw = v["Семестр"] ?? "";
     const semester = parseSemester(semesterRaw);
-    if (semester === null) errors.push(tr("admin.curriculum_import.ne_ukazan_semestr"));
+    if (semester === null) errors.push(tr("common.admin_curriculum_import.ne_ukazan_semestr"));
     else if (Number.isNaN(semester))
       errors.push(
-        tr("admin.curriculum_import.semestr_nomer_ot_do", { norm: norm(semesterRaw), SEMESTER_MIN, SEMESTER_MAX }),
+        tr("common.admin_curriculum_import.semestr_nomer_ot_do", { norm: norm(semesterRaw), SEMESTER_MIN, SEMESTER_MAX }),
       );
 
     const subjectRaw = norm(v["Дисциплина"] ?? "");
@@ -175,30 +175,30 @@ export function planCurriculum(
           (s) => norm(s.name).toLowerCase() === subjectRaw.toLowerCase(),
         ) ?? db.subjects.find((s) => sameCode(s.id, subjectRaw)))
       : undefined;
-    if (!subjectRaw) errors.push(tr("admin.schedule_import.ne_ukazana_disciplina"));
+    if (!subjectRaw) errors.push(tr("common.admin_schedule_import.ne_ukazana_disciplina"));
     else if (!found && /[\u0000-\u001f\u007f]/.test(subjectRaw))
-      errors.push(tr("admin.curriculum_import.v_nazvanii_discipliny_est_nedopustimye"));
+      errors.push(tr("common.admin_curriculum_import.v_nazvanii_discipliny_est_nedopustimye"));
 
     const creditsRaw = v["Кредиты"] ?? "";
     const credits = parseCredits(creditsRaw);
-    if (credits === null) errors.push(tr("admin.curriculum_import.ne_ukazany_kredity"));
+    if (credits === null) errors.push(tr("common.admin_curriculum_import.ne_ukazany_kredity"));
     else if (Number.isNaN(credits))
       errors.push(
-        tr("admin.curriculum_import.kredity_celoe_chislo_ot_do", { norm: norm(creditsRaw), CREDITS_MIN, CREDITS_MAX }),
+        tr("common.admin_curriculum_import.kredity_celoe_chislo_ot_do", { norm: norm(creditsRaw), CREDITS_MIN, CREDITS_MAX }),
       );
 
     const hoursRaw = v["Часы"] ?? "";
     const hours = parseHours(hoursRaw);
     if (Number.isNaN(hours))
       errors.push(
-        tr("admin.curriculum_import.chasy_celoe_chislo_ot_do", { norm: norm(hoursRaw), HOURS_MIN, HOURS_MAX }),
+        tr("common.admin_curriculum_import.chasy_celoe_chislo_ot_do", { norm: norm(hoursRaw), HOURS_MIN, HOURS_MAX }),
       );
 
     const controlRaw = v["Форма контроля"] ?? "";
     const control = parseControl(controlRaw);
     if (control === undefined)
       errors.push(
-        tr("admin.curriculum_import.forma_kontrolya_dopustimo_ili_pusto", { norm: norm(controlRaw), join: CONTROL_FORMS.join(", ") }),
+        tr("common.admin_curriculum_import.forma_kontrolya_dopustimo_ili_pusto", { norm: norm(controlRaw), join: CONTROL_FORMS.join(", ") }),
       );
 
     let teacherId: string | null = null;
@@ -214,7 +214,7 @@ export function planCurriculum(
       const first = seen.get(key);
       if (first !== undefined)
         errors.push(
-          tr("admin.curriculum_import.disciplina_povtoryaetsya_v_plane_na", { id: group.id, semester, first }),
+          tr("common.admin_curriculum_import.disciplina_povtoryaetsya_v_plane_na", { id: group.id, semester, first }),
         );
       else seen.set(key, raw.row);
     }
@@ -278,15 +278,15 @@ export function planCurriculum(
     const teacherName = (id: string | null) =>
       id
         ? shortName(db.teachers.find((t) => t.id === id)?.name ?? id)
-        : tr("admin.curriculum_import.ne_naznachen");
+        : tr("common.admin_curriculum_import.ne_naznachen");
     const changes = [
       input.credits !== current.credits &&
-        tr("admin.curriculum_import.kredity", { credits: current.credits, credits2: input.credits }),
-      input.hours !== current.hours && tr("admin.curriculum_import.chasy", { hours: current.hours, hours2: input.hours }),
+        tr("common.admin_curriculum_import.kredity", { credits: current.credits, credits2: input.credits }),
+      input.hours !== current.hours && tr("common.admin_curriculum_import.chasy", { hours: current.hours, hours2: input.hours }),
       input.control !== current.control &&
-        tr("admin.curriculum_import.kontrol", { value: valueLabel(current.control ?? "—"), control: valueLabel(input.control) }),
+        tr("common.admin_curriculum_import.kontrol", { value: valueLabel(current.control ?? "—"), control: valueLabel(input.control) }),
       input.teacherId !== current.teacherId &&
-        tr("admin.curriculum_import.veduschiy", { teacherName: teacherName(current.teacherId), teacherName2: teacherName(input.teacherId) }),
+        tr("common.admin_curriculum_import.veduschiy", { teacherName: teacherName(current.teacherId), teacherName2: teacherName(input.teacherId) }),
     ].filter((c): c is string => !!c);
     return {
       ...base,
@@ -316,10 +316,10 @@ export function curriculumRowTitle(r: Pick<RawRow, "values">) {
     [
       norm(r.values["Дисциплина"] ?? ""),
       norm(r.values["Группа"] ?? ""),
-      semester && tr("admin.curriculum_import.semestr", { semester }),
+      semester && tr("common.admin_curriculum_import.semestr", { semester }),
     ]
       .filter(Boolean)
-      .join(" · ") || tr("admin.curriculum_import.pustaya_stroka")
+      .join(" · ") || tr("common.admin_curriculum_import.pustaya_stroka")
   );
 }
 

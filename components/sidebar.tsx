@@ -32,7 +32,7 @@ const navItems: { label: string; icon: LucideIcon; href?: string }[] = lazyList(
   { label: tr("admin.sidebar.obzor"), icon: ChartNoAxesColumn, href: ADMIN_HOME },
   { label: tr("admin.sidebar.analitika"), icon: ChartNoAxesCombined, href: "/analytics" },
   { label: tr("admin.students_view.studenty"), icon: Users, href: "/students" },
-  { label: tr("admin.teachers_view.prepodavateli"), icon: GraduationCap, href: "/teachers" },
+  { label: tr("common.titles.prepodavateli"), icon: GraduationCap, href: "/teachers" },
   { label: tr("admin.templates.specialnosti"), icon: Library, href: "/specialties" },
   { label: tr("admin.templates.gruppy"), icon: Layers, href: "/groups" },
   { label: tr("admin.sidebar.auditorii"), icon: DoorOpen, href: "/rooms" },

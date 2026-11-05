@@ -132,13 +132,13 @@ export function GradesTab() {
                       <td className="py-3 pr-4 text-center font-semibold tabular-nums">
                         {g.final ?? (
                           <span
-                            title={tr("student.subject_progress.tekuschiy_sredniy_ball_za_zanyatiya")}
+                            title={tr("common.student_subject_progress.tekuschiy_sredniy_ball_za_zanyatiya")}
                             className="font-normal"
                           >
                             {g.current ?? "—"}
                             {g.current !== null && (
                               <span className="block text-[10px] text-blk-muted">
-                                {tr("student.subject_progress.tekuschiy_sredniy")}
+                                {tr("common.student_subject_progress.tekuschiy_sredniy")}
                               </span>
                             )}
                           </span>
