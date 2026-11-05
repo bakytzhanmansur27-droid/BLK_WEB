@@ -1,0 +1,83 @@
+{
+  "label": "glass-before-web",
+  "date": "2026-11-05T19:01:37.743Z",
+  "target": "demo",
+  "throttling": "devtools",
+  "runs": 3,
+  "pages": {
+    "/login": {
+      "score": 96,
+      "a11y": 100,
+      "fcp": 2199.813,
+      "lcp": 2199.813,
+      "tbt": 99.206,
+      "cls": 0.036,
+      "si": 2237,
+      "tti": 4297.513,
+      "jsTransfer": 418246,
+      "jsResource": 1142462,
+      "jsRequests": 19,
+      "jsBeforeLoad": 336874,
+      "jsBeforeLoadRequests": 18,
+      "fontTransfer": 45612,
+      "totalTransfer": 525511,
+      "lcpElement": "Демо-режим: email студента или преподавателя из демо-данных откроет его кабинет…",
+      "runs": [
+        {
+          "score": 93,
+          "a11y": 100,
+          "fcp": 2218.88,
+          "lcp": 2218.88,
+          "tbt": 106.402,
+          "cls": 0.102,
+          "si": 2252,
+          "tti": 4314.435,
+          "jsTransfer": 418246,
+          "jsResource": 1142462,
+          "jsRequests": 19,
+          "jsBeforeLoad": 336874,
+          "jsBeforeLoadRequests": 18,
+          "fontTransfer": 45612,
+          "totalTransfer": 525512,
+          "lcpElement": "Демо-режим: email студента или преподавателя из демо-данных откроет его кабинет…"
+        },
+        {
+          "score": 96,
+          "a11y": 100,
+          "fcp": 2164.412,
+          "lcp": 2164.412,
+          "tbt": 99.206,
+          "cls": 0.036,
+          "si": 2183,
+          "tti": 4280.851,
+          "jsTransfer": 418246,
+          "jsResource": 1142462,
+          "jsRequests": 19,
+          "jsBeforeLoad": 336874,
+          "jsBeforeLoadRequests": 18,
+          "fontTransfer": 45612,
+          "totalTransfer": 525512,
+          "lcpElement": "Демо-режим: email студента или преподавателя из демо-данных откроет его кабинет…"
+        },
+        {
+          "score": 96,
+          "a11y": 100,
+          "fcp": 2199.813,
+          "lcp": 2199.813,
+          "tbt": 79.404,
+          "cls": 0.036,
+          "si": 2237,
+          "tti": 4297.513,
+          "jsTransfer": 418246,
+          "jsResource": 1142462,
+          "jsRequests": 19,
+          "jsBeforeLoad": 336874,
+          "jsBeforeLoadRequests": 18,
+          "fontTransfer": 45612,
+          "totalTransfer": 525511,
+          "lcpElement": "Демо-режим: email студента или преподавателя из демо-данных откроет его кабинет…"
+        }
+      ]
+    }
+  }
+}
