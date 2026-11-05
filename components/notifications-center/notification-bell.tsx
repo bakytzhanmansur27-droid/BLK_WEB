@@ -72,11 +72,12 @@ export function NotificationBell({
         aria-label={unread ? tr("common.notification_bell.uvedomleniya_novyh", { unread }) : tr("common.notification_bell.uvedomleniya")}
         title={tr("common.notification_bell.uvedomleniya")}
         onClick={() => setOpen((v) => !v)}
+        data-bell
         className="relative rounded-xl border border-blk-border p-2.5 text-blk-muted transition-colors hover:border-blk-accent/40 hover:text-blk-accent"
       >
         <Bell className="size-4" />
         {unread > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-blk-accent px-1 text-[10px] font-semibold text-[#1a1014] tabular-nums">
+          <span data-bell-badge className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-blk-accent px-1 text-[10px] font-semibold text-[#1a1014] tabular-nums">
             {badgeLabel(unread)}
           </span>
         )}

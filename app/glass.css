@@ -335,6 +335,7 @@ html:has([data-glass]) {
 /* ─── Мелкие детали ─────────────────────────────────────────────────────── */
 
 .g-label {
+  display: block;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -687,3 +688,38 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
     0 0 14px color-mix(in srgb, var(--g-glow) 20%, transparent);
 }
 
+
+/* Колокольчик веба: круглая стеклянная кнопка и точка, как в макете. Число — в aria-label */
+[data-glass] [data-bell] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border-color: rgba(255, 255, 255, 0.13);
+  background: var(--g-fill), var(--g-scrim);
+  box-shadow:
+    var(--g-edge),
+    var(--g-shadow-sm);
+  color: #cfd1dc;
+}
+
+[data-glass] [data-bell] > svg {
+  width: 19px;
+  height: 19px;
+}
+
+[data-glass] [data-bell-badge] {
+  top: 9px;
+  right: 11px;
+  width: 8px;
+  height: 8px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  background: var(--g-neon);
+  box-shadow: 0 0 8px var(--g-glow);
+}
