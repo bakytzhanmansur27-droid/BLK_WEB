@@ -14,6 +14,7 @@ import {
   useStudentId,
   type Assignment,
 } from "@/components/student/data";
+import { EmptyState } from "@/components/glass/glass";
 import { AttachedFiles } from "@/components/student/attached-files";
 import {
   assignmentAnchor,
@@ -115,12 +116,12 @@ export function StudyScreen({
       {course.map((s) => {
         const expanded = open.has(s.subjectId);
         return (
-          <section key={s.subjectId} className="rounded-2xl bg-blk-card/40">
+          <section key={s.subjectId} className="rounded-2xl bg-blk-card px-2">
             <button
               type="button"
               aria-expanded={expanded}
               onClick={() => toggle(s.subjectId)}
-              className="flex w-full items-center gap-2 px-1 py-2 text-left"
+              className="flex w-full items-center gap-2 px-1 py-3 text-left"
             >
               <ChevronRight
                 className={`size-4 shrink-0 text-blk-muted transition-transform ${expanded ? "rotate-90" : ""}`}
@@ -170,6 +171,7 @@ export function StudyScreen({
 
       <button
         type="button"
+        data-open="plan"
         onClick={onPlan}
         className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-(--blk-surface)"
       >
@@ -186,12 +188,10 @@ export function StudyScreen({
       </button>
 
       {course.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-blk-border px-6 py-12 text-center">
-          <Layers className="size-7 text-[#3a3a42]" />
-          <p className="text-sm text-blk-muted">
-            {tr("student.study_screen.prepodavateli_esche_ne_dobavili_moduli")}
-          </p>
-        </div>
+        <EmptyState
+          icon={<Layers className="size-7 text-blk-muted" />}
+          text={tr("student.study_screen.prepodavateli_esche_ne_dobavili_moduli")}
+        />
       )}
     </div>
   );
