@@ -436,7 +436,7 @@ function MobileShell() {
           ref={paneRef}
           className={`flex-1 pt-4 ${screen === "home" ? "px-5" : "px-4"} ${keyboardOpen ? "pb-6" : "pb-[calc(8.25rem+env(safe-area-inset-bottom))]"}`}
         >
-          <div hidden={screen !== "home"}>
+          <div data-screen hidden={screen !== "home"}>
             <HomeScreen
               now={now}
               session={session}
@@ -454,7 +454,7 @@ function MobileShell() {
               preloadBlink={loadBlink}
             />
           </div>
-          <div hidden={screen !== "grades"}>
+          <div data-screen hidden={screen !== "grades"}>
             {shown("grades") && (
               <GradesScreen
                 active={screen === "grades"}
@@ -471,12 +471,12 @@ function MobileShell() {
               />
             )}
           </div>
-          <div hidden={screen !== "subject"}>
+          <div data-screen hidden={screen !== "subject"}>
             {shown("subject") && subject && (
               <SubjectScreen result={subject} now={now} onTest={openReview} />
             )}
           </div>
-          <div hidden={screen !== "study"}>
+          <div data-screen hidden={screen !== "study"}>
             {shown("study") && (
               <StudyScreen
                 assignments={assignments}
@@ -486,13 +486,13 @@ function MobileShell() {
               />
             )}
           </div>
-          <div hidden={screen !== "transcript"}>
+          <div data-screen hidden={screen !== "transcript"}>
             {shown("transcript") && <TranscriptScreen />}
           </div>
-          <div hidden={screen !== "plan"}>
+          <div data-screen hidden={screen !== "plan"}>
             {shown("plan") && <StudyPlanScreen />}
           </div>
-          <div hidden={screen !== "test"}>
+          <div data-screen hidden={screen !== "test"}>
             {shown("test") && (
               <TestReviewScreen
                 testId={testRunning ? null : reviewId}
@@ -501,7 +501,7 @@ function MobileShell() {
               />
             )}
           </div>
-          <div hidden={screen !== "tests"}>
+          <div data-screen hidden={screen !== "tests"}>
             {shown("tests") && (
               <MyTestsScreen
                 groups={passed}
@@ -512,7 +512,7 @@ function MobileShell() {
               />
             )}
           </div>
-          <div hidden={screen !== "notifications"}>
+          <div data-screen hidden={screen !== "notifications"}>
             <NotificationsScreen
               inbox={inbox}
               now={now}
@@ -520,10 +520,10 @@ function MobileShell() {
               onShow={() => openIsland("notifications")}
             />
           </div>
-          <div hidden={screen !== "schedule"}>
+          <div data-screen hidden={screen !== "schedule"}>
             <ScheduleScreen now={now} />
           </div>
-          <div hidden={screen !== "profile"}>
+          <div data-screen hidden={screen !== "profile"}>
             <ProfileScreen
               onOpen={(section) =>
                 ISLAND_SCREENS.includes(section)
@@ -534,21 +534,21 @@ function MobileShell() {
               onTests={() => openList()}
             />
           </div>
-          <div hidden={screen !== "edit"}>
+          <div data-screen hidden={screen !== "edit"}>
             {shown("edit") && (
               <ProfileEditScreen onDone={() => go("profile")} />
             )}
           </div>
-          <div hidden={screen !== "gpa"}>
+          <div data-screen hidden={screen !== "gpa"}>
             {shown("gpa") && <GpaCalculator />}
           </div>
-          <div hidden={screen !== "settings"}>
+          <div data-screen hidden={screen !== "settings"}>
             {shown("settings") && <SettingsScreen />}
           </div>
-          <div hidden={screen !== "certificates"}>
+          <div data-screen hidden={screen !== "certificates"}>
             {shown("certificates") && <CertificatesPanel compact />}
           </div>
-          <div hidden={screen !== "payment"}>
+          <div data-screen hidden={screen !== "payment"}>
             {shown("payment") && <TuitionPanel compact />}
           </div>
         </main>

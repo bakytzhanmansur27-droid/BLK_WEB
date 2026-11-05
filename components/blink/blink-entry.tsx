@@ -129,7 +129,7 @@ export function BlinkSkeleton({ role }: { role: BlinkRole }) {
   return (
     <div
       aria-busy
-      className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
+      className="g-transparent mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
     >
       <BlinkHeader role={role} />
       <div className="flex flex-1 flex-col justify-end gap-4 px-5 pt-4 pb-6">

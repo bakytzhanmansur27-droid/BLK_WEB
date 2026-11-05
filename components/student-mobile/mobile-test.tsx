@@ -1,5 +1,6 @@
 "use client";
 
+import { Aurora } from "@/components/glass/glass";
 import {
   ChevronDown,
   ChevronLeft,
@@ -40,6 +41,7 @@ export function MobileTest({
   if (session.status !== "running")
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-blk-bg">
+        <Aurora />
         <div className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
           <button
             type="button"
@@ -74,6 +76,7 @@ export function MobileTest({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-blk-bg">
+      <Aurora />
       <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <button
           type="button"

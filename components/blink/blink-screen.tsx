@@ -213,7 +213,7 @@ function BlinkChat({
   const questions = messages.filter((m) => m.role === "user");
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
+    <div className="g-transparent mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
       <BlinkHeader role={role}>
         <button
           type="button"

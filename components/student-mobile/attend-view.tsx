@@ -45,7 +45,7 @@ export function AttendView({
   }, [api, token, claim]);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-blk-text">
+    <main className="g-transparent mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-blk-text">
       <BlkLogo className="self-start text-2xl" />
       <div className="flex flex-1 flex-col items-center justify-center">
         {state.kind === "pending" ? (
