@@ -43,7 +43,7 @@ export function LanguageRow({ className = "" }: { className?: string }) {
   const current = locale();
   return (
     <div
-      role="radiogroup"
+      role="group"
       aria-label={tr("common.language.title")}
       className={`flex flex-wrap items-center justify-center gap-1 ${className}`}
     >
@@ -51,9 +51,8 @@ export function LanguageRow({ className = "" }: { className?: string }) {
         <button
           key={id}
           type="button"
-          role="radio"
           lang={id}
-          aria-checked={id === current}
+          aria-pressed={id === current}
           onClick={() => id !== current && void saveLocale(id)}
           className={`rounded-lg px-2.5 py-1 text-xs transition-colors ${
             id === current
