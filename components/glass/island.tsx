@@ -6,8 +6,8 @@ import { NeonRim } from "./glass";
 
 /**
  * Нижний остров мобилки: стекло с подписанными кнопками. Ширина — экран без
- * 12 px по краям, кнопки делят её по длине подписи: ни на одном языке подписи
- * не наезжают друг на друга.
+ * 12 px по краям, пять равных колонок: QR всегда строго по центру, а длинная
+ * подпись не сдвигает соседей. Подписи — на одной линии (.g-island).
  */
 export function Island({
   label,
@@ -25,7 +25,7 @@ export function Island({
       hidden={hidden}
       className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto w-[calc(100%-1.5rem)] max-w-[456px]"
     >
-      <div className="g-island flex h-[88px] items-center justify-between rounded-[var(--g-radius-island)] px-1.5">
+      <div className="g-island rounded-[var(--g-radius-island)]">
         {children}
       </div>
     </nav>

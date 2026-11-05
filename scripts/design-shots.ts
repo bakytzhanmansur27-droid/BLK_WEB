@@ -6,6 +6,8 @@
  *   --widths 360,390,430 --locales ru,kk,en --web 1440
  *   --states — Главная: длинные названия, нет пар, нет данных; лёгкий режим,
  *        другой акцент учреждения
+ *   --island — остров на --widths и --locales: снимки и замер (QR по центру,
+ *        подписи на одной линии, без наложений)
  *   --overflow — только проверка вёрстки, без файлов: горизонтальная прокрутка
  *        и наложение подписей острова
  *
@@ -77,17 +79,28 @@ async function layoutProblems(page: Page) {
     const labels = [
       ...document.querySelectorAll<HTMLElement>("[data-island-label]"),
     ].filter((el) => el.offsetParent);
-    labels.forEach((el, i) => {
-      if (el.scrollWidth > el.clientWidth + 1)
-        problems.push(`подпись обрезана: ${el.textContent}`);
-      const next = labels[i + 1];
-      if (
-        next &&
-        el.getBoundingClientRect().right >
-          next.getBoundingClientRect().left + 0.5
-      )
-        problems.push(`подписи наложились: ${el.textContent}`);
-    });
+    if (labels.length) {
+      const boxes = labels.map((el) => el.getBoundingClientRect());
+      if (new Set(boxes.map((b) => b.bottom.toFixed(1))).size > 1)
+        problems.push(
+          `подписи не на одной линии: ${boxes.map((b) => b.bottom).join(", ")}`,
+        );
+      boxes.forEach((box, i) => {
+        const next = boxes[i + 1];
+        if (next && box.right > next.left - 3)
+          problems.push(
+            `подписи слишком близко: ${labels[i].textContent} — ${labels[i + 1].textContent}, зазор ${(next.left - box.right).toFixed(1)}`,
+          );
+      });
+      const island = labels[0].closest(".g-island")!.getBoundingClientRect();
+      const qr = document.querySelector(".g-island-qr-face");
+      const face = qr!.getBoundingClientRect();
+      const shift = face.left + face.width / 2 - (island.left + island.width / 2);
+      if (Math.abs(shift) > 0.5)
+        problems.push(`QR не по центру: сдвиг ${shift.toFixed(1)} px`);
+      if (boxes[boxes.length - 1].right > island.right || boxes[0].left < island.left)
+        problems.push("подпись выходит за остров");
+    }
     return problems;
   });
 }
@@ -146,6 +159,37 @@ async function shootStates(page: Page, name: string, locale: string) {
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
+  if (args.includes("--island")) {
+    let wrong = 0;
+    for (const locale of locales)
+      for (const width of widths) {
+        const context = await browser.newContext({
+          viewport: { width, height: 844 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        await context.addCookies([
+          { name: "blk_locale", value: locale, url: base },
+        ]);
+        await context.addInitScript(`sessionStorage.setItem("blk:intro-seen","1")`);
+        const page = await context.newPage();
+        await page.goto(`${base}/m/student`);
+        await settle(page);
+        const problems = await layoutProblems(page);
+        wrong += problems.length;
+        console.log(`${locale} ${width}: ${problems.join("; ") || "ok"}`);
+        const nav = await page.getByRole("navigation").boundingBox();
+        await page.screenshot({
+          path: join(OUT, `island-${width}-${locale}.png`),
+          clip: { x: 0, y: nav!.y - 8, width, height: nav!.height + 16 },
+        });
+        await context.close();
+      }
+    await browser.close();
+    console.log(wrong ? `проблем: ${wrong}` : "остров в порядке");
+    return;
+  }
   if (args.includes("--states")) {
     for (const [name, reducedMotion] of [
       ["long", "no-preference"],

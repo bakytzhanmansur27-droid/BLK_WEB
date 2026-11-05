@@ -453,7 +453,18 @@ html:has([data-glass]) {
   backdrop-filter: var(--g-backdrop);
 }
 
+/*
+ * Пять равных колонок; всё прижато к низу, поэтому подписи стоят на одной
+ * линии, а плитка QR выше остальных иконок и выступает вверх. Подпись шире
+ * колонки выступает за неё поровну в обе стороны и колонку не расширяет.
+ */
 .g-island {
+  --g-island-label: clamp(9.5px, 2.6vw, 10px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  height: 88px;
+  padding: 0 6px 22px;
   background: var(--g-fill-island);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
@@ -463,31 +474,44 @@ html:has([data-glass]) {
   backdrop-filter: var(--g-backdrop-island);
 }
 
-.g-island-item {
+.g-island-item,
+.g-island-qr {
   position: relative;
-  flex: 1 1 auto;
   min-width: 0;
-  height: 64px;
-  padding: 0 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+}
+
+.g-island-item {
   gap: 5px;
   color: #e6e8f0;
   transition: color var(--g-fast) var(--g-ease);
 }
 
-.g-island-item > [data-island-label] {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 10px;
+.g-island-qr {
+  gap: 4px;
+}
+
+[data-island-label] {
+  flex: none;
+  font-size: var(--g-island-label);
   font-weight: 500;
   line-height: 12px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   color: #c5c8d4;
   transition: color var(--g-fast) var(--g-ease);
+}
+
+/* «Хабарландырулар» шире колонки: плотнее и чуть в сторону QR, где есть место */
+html[lang="kk"] .g-island [data-island-label] {
+  letter-spacing: -0.045em;
+}
+
+html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
+  transform: translateX(2px);
 }
 
 .g-island-item:active {
@@ -497,17 +521,6 @@ html:has([data-glass]) {
 .g-island-on,
 .g-island-on > [data-island-label] {
   color: var(--g-accent-soft);
-}
-
-.g-island-qr {
-  flex: none;
-  width: 64px;
-  height: 72px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
 }
 
 .g-island-qr-face {
@@ -523,10 +536,8 @@ html:has([data-glass]) {
   box-shadow: var(--g-neon-shadow-qr);
 }
 
-.g-island-qr-label {
-  font-size: 10.5px;
+.g-island-qr > .g-island-qr-label {
   font-weight: 600;
-  line-height: 12px;
   letter-spacing: 0.04em;
   color: var(--g-accent-soft);
 }
