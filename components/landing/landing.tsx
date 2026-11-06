@@ -11,6 +11,19 @@ import {
   type LandingLang,
 } from "./config";
 import { LandingFx } from "./landing-fx";
+import {
+  Brand,
+  Cta,
+  Faq,
+  Founder,
+  Hero,
+  Problem,
+  Roles,
+  Security,
+  Start,
+  Unique,
+  Video,
+} from "./sections";
 import { type LandingTr, landingTr } from "./text";
 import s from "./landing.module.css";
 
@@ -149,7 +162,19 @@ export function Landing({
         >
           <LandingFx />
           <Header lang={lang} tr={tr} />
-          <main id="top" />
+          <main id="top">
+            <Hero tr={tr} />
+            <Problem tr={tr} />
+            <Roles tr={tr} />
+            <Unique tr={tr} />
+            <Brand tr={tr} lang={lang} />
+            <Security tr={tr} />
+            <Start tr={tr} />
+            <Founder tr={tr} />
+            <Video tr={tr} />
+            <Faq tr={tr} />
+            <Cta tr={tr} />
+          </main>
           <Footer lang={lang} tr={tr} />
         </div>
       </GlassZone>

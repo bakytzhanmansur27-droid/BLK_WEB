@@ -12,9 +12,12 @@ import { tr } from "@/lib/i18n";
 export function YoutubePlayer({
   youtubeId,
   title,
+  label,
 }: {
   youtubeId: string;
   title: string;
+  /** Подпись кнопки: на лендинге словаря в браузере нет */
+  label?: string;
 }) {
   const [playing, setPlaying] = useState(false);
   return (
@@ -32,7 +35,7 @@ export function YoutubePlayer({
         <button
           type="button"
           onClick={() => setPlaying(true)}
-          aria-label={tr("common.youtube_player.smotret_video", { title })}
+          aria-label={label ?? tr("common.youtube_player.smotret_video", { title })}
           className="group absolute inset-0 size-full"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- внешнее превью, без оптимизатора Next */}
