@@ -47,9 +47,12 @@ export function BlinkEntry({
 /** Карточка Blink в сетке Главной студента: неон, как у главных блоков. */
 export function BlinkTile({
   preload,
+  neon = true,
 }: {
   /** Загрузка кода экрана чата (тот же import(), что у next/dynamic) */
   preload: () => Promise<unknown>;
+  /** false — обычная плитка: неон уже занят другими блоками экрана */
+  neon?: boolean;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   usePreloadWhenVisible(ref, preload);
@@ -59,9 +62,9 @@ export function BlinkTile({
       type="button"
       onClick={openBlink}
       onPointerDown={() => void preload().catch(() => {})}
-      className="g-tile g-neon g-pressable"
+      className={`g-tile g-pressable ${neon ? "g-neon" : "g-surface"}`}
     >
-      <NeonRim />
+      {neon && <NeonRim />}
       <Sparkles
         className="size-6 text-(--g-accent-faint)"
         strokeWidth={1.8}

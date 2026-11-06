@@ -87,7 +87,7 @@ export function TeacherHeader({
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card py-1.5 pr-3 pl-1.5 transition-colors hover:border-(--blk-border-strong)"
+            className="g-surface g-pressable flex items-center gap-3 rounded-full py-1.5 pr-3 pl-1.5"
           >
             <Avatar seed={teacherId} name={fullName} photo={photo} />
             <div className="text-left leading-tight">
@@ -102,7 +102,7 @@ export function TeacherHeader({
           {open && (
             <div
               role="menu"
-              className="absolute top-full right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]"
+              className="g-popover absolute top-full right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]"
             >
               <div className="border-b border-blk-border px-4 py-3">
                 <div className="text-sm font-medium">{fullName}</div>

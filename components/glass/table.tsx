@@ -8,13 +8,14 @@ import { GlassSkeleton } from "./glass";
  */
 export function GlassTable({
   className = "",
+  scroll = true,
   ...props
-}: ComponentProps<"table">) {
-  return (
-    <div className="g-table-wrap">
-      <table {...props} className={`g-table ${className}`} />
-    </div>
-  );
+}: {
+  /** false — прокручивает внешний контейнер (прилипающая шапка thead) */
+  scroll?: boolean;
+} & ComponentProps<"table">) {
+  const table = <table {...props} className={`g-table ${className}`} />;
+  return scroll ? <div className="g-table-wrap">{table}</div> : table;
 }
 
 /** Пустая таблица: одна строка с текстом на все колонки. */

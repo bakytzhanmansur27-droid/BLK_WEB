@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   CalendarClock,
+  CalendarDays,
   Check,
   ChevronRight,
   ClipboardCheck,
@@ -11,9 +12,12 @@ import {
   Moon,
   NotebookPen,
   QrCode,
+  UserRound,
   UserX,
   Users,
+  type LucideIcon,
 } from "lucide-react";
+import { Glass, GlassSkeleton } from "@/components/glass/glass";
 import {
   almatyMinutes,
   formatRoom,
@@ -26,11 +30,42 @@ import {
   nextDayLabel,
 } from "@/components/teacher/current-lesson";
 import type { TodayLesson } from "@/components/teacher/data";
-import { BlinkEntry } from "@/components/blink/blink-entry";
+import { BlinkTile } from "@/components/blink/blink-entry";
 import { plural } from "./format";
 import type { TeacherDay } from "./use-teacher-day";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
+
+/** Плитка раздела на «Сегодня»: тот же вид, что на Главной студента. */
+function HomeTile({
+  icon: Icon,
+  title,
+  hint,
+  open,
+  onClick,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  open: string;
+  onClick: () => void;
+}) {
+  return (
+    <Glass
+      as="button"
+      type="button"
+      data-open={open}
+      onClick={onClick}
+      className="g-tile g-pressable"
+    >
+      <Icon className="size-6 text-[#eceef5]" strokeWidth={1.7} aria-hidden />
+      <span className="flex min-w-0 flex-col gap-px">
+        <span className="truncate text-base font-semibold">{title}</span>
+        <span className="truncate text-xs text-[#b4b6c2]">{hint}</span>
+      </span>
+    </Glass>
+  );
+}
 
 export function TodayScreen({
   now,
@@ -39,6 +74,7 @@ export function TodayScreen({
   onJournal,
   onReview,
   onSchedule,
+  onProfile,
   preloadBlink,
 }: {
   now: Date | null;
@@ -49,6 +85,7 @@ export function TodayScreen({
   onReview: () => void;
   /** «Вся неделя» — экран «Расписание» */
   onSchedule: () => void;
+  onProfile: () => void;
   /** Код экрана Blink — заранее, пока карточка на экране */
   preloadBlink: () => Promise<unknown>;
 }) {
@@ -69,10 +106,34 @@ export function TodayScreen({
         onJournal={onJournal}
       />
 
-      <BlinkEntry
-        hint={tr("teacher.today_screen.pary_propuski_proverka_uspevaemost")}
-        preload={preloadBlink}
-      />
+      <div className="g-saturate grid grid-cols-2 gap-3">
+        <BlinkTile preload={preloadBlink} neon={false} />
+        <HomeTile
+          icon={CalendarDays}
+          open="schedule"
+          title={tr("teacher.teacher_mobile_app.raspisanie")}
+          hint={tr("teacher.today_screen.vsya_nedelya")}
+          onClick={onSchedule}
+        />
+        <HomeTile
+          icon={ClipboardCheck}
+          open="review"
+          title={tr("teacher.teacher_mobile_app.proverka")}
+          hint={
+            toReview > 0
+              ? `${toReview} ${plural(toReview, tr("teacher.today_screen.rabota"), tr("teacher.today_screen.raboty"), tr("teacher.today_screen.rabot"))}`
+              : tr("teacher.review_screen.vse_raboty_provereny")
+          }
+          onClick={onReview}
+        />
+        <HomeTile
+          icon={UserRound}
+          open="profile"
+          title={tr("teacher.teacher_mobile_app.profil")}
+          hint={tr("teacher.profile_screen.moi_gruppy_i_predmety")}
+          onClick={onProfile}
+        />
+      </div>
 
       {toReview > 0 && (
         <button
@@ -209,13 +270,14 @@ function NextLessonCard({
 }) {
   const { next, qrLesson, planDay } = day;
   return (
-    <section className="relative isolate transform-gpu overflow-hidden rounded-3xl border border-blk-border bg-linear-to-br from-[#1c1c21] to-[#121215] p-5">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_16%,transparent),transparent_60%)]"
-      />
+    <Glass
+      as="section"
+      neon
+      blur
+      className="rounded-[var(--g-radius-hero)] px-[22px] pt-5 pb-[22px]"
+    >
       {!now ? (
-        <div className="h-44 animate-pulse rounded-2xl bg-(--blk-surface)" />
+        <GlassSkeleton className="h-44" />
       ) : !next ? (
         <p className="relative flex items-center gap-2 text-sm text-blk-muted">
           <Moon className="size-4 text-blk-accent" />{tr("teacher.current_lesson.v_raspisanii_net_vashih_par")}
@@ -230,7 +292,7 @@ function NextLessonCard({
           onJournal={onJournal}
         />
       )}
-    </section>
+    </Glass>
   );
 }
 
@@ -352,7 +414,7 @@ function LessonBody({
           onClick={onQr}
           className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold active:scale-[0.98] ${
             qrOpen
-              ? "bg-blk-accent text-[#1a1014]"
+              ? "g-primary bg-blk-accent text-[#1a1014]"
               : "border border-blk-border bg-(--blk-surface) text-blk-muted"
           }`}
         >

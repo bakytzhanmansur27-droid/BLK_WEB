@@ -359,7 +359,7 @@ export function TeacherDashboard() {
         ref={tabsRef}
         role="tablist"
         aria-label={tr("teacher.teacher_dashboard.razdely_kabineta")}
-        className="flex scroll-mt-4 gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
+        className="g-surface g-blur g-tabs flex scroll-mt-4 gap-1 overflow-x-auto rounded-[1.75rem] px-3"
       >
         {tabs.map(({ id, label, icon: Icon }) => {
           const active = hashTab === id;
@@ -372,13 +372,9 @@ export function TeacherDashboard() {
               aria-selected={active}
               aria-controls={`panel-${id}`}
               onClick={() => switchTab(id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition-colors ${
-                active
-                  ? "bg-(--blk-surface-2) text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:bg-(--blk-surface) hover:text-blk-text"
-              }`}
+              className={`g-tab ${active ? "g-tab-on" : ""}`}
             >
-              <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />
+              <Icon className="size-[17px]" strokeWidth={1.7} />
               {label}
             </button>
           );
@@ -389,6 +385,7 @@ export function TeacherDashboard() {
       <div
         id="panel-overview"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-overview"
         hidden={tab !== "overview"}
       >
@@ -420,6 +417,7 @@ export function TeacherDashboard() {
       <div
         id="panel-schedule"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-schedule"
         hidden={tab !== "schedule"}
       >
@@ -429,6 +427,7 @@ export function TeacherDashboard() {
       <div
         id="panel-journal"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-journal"
         hidden={tab !== "journal"}
       >
@@ -446,6 +445,7 @@ export function TeacherDashboard() {
       <div
         id="panel-gradebook"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-gradebook"
         hidden={tab !== "gradebook"}
       >
@@ -459,6 +459,7 @@ export function TeacherDashboard() {
       <div
         id="panel-tests"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-tests"
         hidden={tab !== "tests"}
       >
@@ -478,6 +479,7 @@ export function TeacherDashboard() {
       <div
         id="panel-assignments"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-assignments"
         hidden={tab !== "assignments"}
       >
@@ -491,6 +493,7 @@ export function TeacherDashboard() {
       <div
         id="panel-reports"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-reports"
         hidden={tab !== "reports"}
       >
@@ -504,6 +507,7 @@ export function TeacherDashboard() {
       <div
         id="panel-settings"
         role="tabpanel"
+        data-screen
         aria-labelledby="tab-settings"
         hidden={tab !== "settings"}
       >

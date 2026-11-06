@@ -366,6 +366,15 @@ html:has([data-glass]) {
   white-space: nowrap;
 }
 
+.g-chip-lg {
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+button.g-chip {
+  flex: none;
+}
+
 .g-chip-on {
   border-color: transparent;
   background: var(--g-fill-primary);
@@ -482,11 +491,23 @@ html:has([data-glass]) {
 }
 
 /* Шапка окна прилипает: под ней прокручивается содержимое, нужна своя заливка */
-[data-glass] [role="dialog"] > .sticky {
+[data-glass] [role="dialog"] .sticky {
   background: #24242c;
 }
 
-[data-glass-lite] [data-glass] [role="dialog"] > .sticky {
+[data-glass-lite] [data-glass] [role="dialog"] .sticky {
+  background: #202027;
+}
+
+/* Выпадающие панели поверх контента: плотная заливка, как у окна */
+[data-glass] .g-popover {
+  --color-blk-card: transparent;
+  --g-fill: none;
+  background: var(--g-fill-dialog);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-glass-lite] [data-glass] .g-popover {
   background: #202027;
 }
 

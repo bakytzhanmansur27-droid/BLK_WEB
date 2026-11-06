@@ -67,11 +67,7 @@ export function ReviewScreen() {
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm ${
-              filter === f
-                ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                : "border-blk-border bg-blk-card text-[#c9c9cf]"
-            }`}
+            className={`g-chip g-chip-lg shrink-0 ${filter === f ? "g-chip-on" : ""}`}
           >
             {valueLabel(f)}
             <span className="tabular-nums opacity-70">{countOf(f)}</span>

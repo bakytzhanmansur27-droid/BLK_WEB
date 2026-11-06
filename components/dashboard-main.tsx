@@ -285,7 +285,7 @@ export function DashboardMain() {
           </label>
 
           {showSuggestions && (
-            <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]">
+            <div className="g-popover absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-blk-border bg-blk-card shadow-[0_16px_40px_-16px_rgba(0,0,0,0.8)]">
               <div className="px-4 pt-3 pb-1 text-xs text-blk-muted">
                 {tr("admin.dashboard_main.studenty", { count: matchedStudents.length })}
               </div>

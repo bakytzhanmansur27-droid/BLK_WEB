@@ -84,11 +84,7 @@ export function JournalScreen({
               role="tab"
               aria-selected={active}
               onClick={() => onLessonChange(l.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm ${
-                active
-                  ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                  : "border-blk-border bg-blk-card text-[#c9c9cf]"
-              }`}
+              className={`g-chip g-chip-lg shrink-0 ${active ? "g-chip-on" : ""}`}
             >
               {tr("teacher.journal_screen.para_2", { value: l.slot + 1, group: l.group })}
               {j.hasRecords(l.id) && (

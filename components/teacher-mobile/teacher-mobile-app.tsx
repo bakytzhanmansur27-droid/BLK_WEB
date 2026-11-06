@@ -1,14 +1,12 @@
 "use client";
 
 import {
-  CalendarDays,
-  ChevronLeft,
-  ClipboardCheck,
+  Bell,
+  House,
   Megaphone,
   NotebookPen,
-  QrCode,
-  UserRound,
-  Wifi,
+  ScanQrCode,
+  Settings,
   WifiOff,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -19,7 +17,8 @@ import {
 } from "@/components/ui/lazy-screens";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal, primaryButtonClass } from "@/components/ui/modal";
-import { NavButton, NavCenterButton } from "@/components/ui/mobile-nav";
+import { Island, IslandButton, IslandQr } from "@/components/glass/island";
+import { ScreenHeader } from "@/components/glass/screen-header";
 import { useNow } from "@/components/ui/use-now";
 import { useCurrentTeacher, type TodayLesson } from "@/components/teacher/data";
 import { useAttendanceJournal } from "@/components/teacher/use-attendance-journal";
@@ -36,10 +35,7 @@ import {
 import { useDatabase } from "@/lib/data/provider";
 import { TodayScreen } from "./today-screen";
 import { useTeacherDay } from "./use-teacher-day";
-import {
-  MobileBellButton,
-  NotificationsScreen,
-} from "@/components/notifications-center/mobile";
+import { NotificationsScreen } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { AfterFullLoad } from "@/components/ui/after-full-load";
@@ -89,8 +85,8 @@ const PRELOAD = [
   loadSchedule,
 ];
 
-// Навигация: Сегодня · Журнал · [QR] · Проверка · Профиль. «Расписание» — не
-// в навигации, ссылкой «Вся неделя» с «Сегодня».
+// Нижний остров: Главная · Уведомления · [QR] · Журнал · Настройки. Проверка,
+// Расписание и Профиль — плитки «Сегодня», Профиль — ещё по фото в шапке.
 // Модули (задания, файлы, видео), тесты и ведомость РК — только в полной версии (/teacher).
 type Screen =
   | "today"
@@ -116,10 +112,13 @@ const TITLES: Record<Screen, string> = lazyMap(() => ({
 
 /** Вложенные экраны: куда ведёт «Назад» */
 const PARENT: Partial<Record<Screen, Screen>> = {
-  settings: "profile",
-  notifications: "today",
+  review: "today",
+  profile: "today",
   schedule: "today",
 };
+
+/** Экраны острова: «Назад» ведёт туда, откуда их открыли. */
+const ISLAND_SCREENS: Screen[] = ["journal", "notifications", "settings"];
 
 /** Что открывается ссылкой /m/teacher#…. */
 type HashTarget = "journal" | "review" | "qr";
@@ -179,8 +178,9 @@ function MobileShell() {
   // /m/teacher#qr — QR на текущую пару (или подсказка, когда можно), пока не закрыли
   const [hashQrClosed, setHashQrClosed] = useState(false);
   const hashQr = hashTarget === "qr" && !hashQrClosed && now !== null;
+  const [islandFrom, setIslandFrom] = useState<Screen>("today");
   const paneRef = useRef<HTMLElement>(null);
-  const parent = PARENT[screen];
+  const parent = ISLAND_SCREENS.includes(screen) ? islandFrom : PARENT[screen];
   // Blink — поверх кабинета, без перехода на другую страницу; смонтирован с первого открытия
   const blinkOpen = useBlinkOpen();
   const [blinkShown, setBlinkShown] = useState(false);
@@ -207,10 +207,16 @@ function MobileShell() {
     window.scrollTo({ top: 0 });
   }
 
+  /** Экран острова; «Назад» ведёт туда, откуда его открыли. */
+  function openIsland(next: Screen) {
+    if (!ISLAND_SCREENS.includes(screen)) setIslandFrom(screen);
+    go(next);
+  }
+
   function openJournal(lesson?: TodayLesson) {
     if (lesson && dayLessons.some((l) => l.id === lesson.id))
       setPickedLessonId(lesson.id);
-    go("journal");
+    openIsland("journal");
   }
 
   function openQr() {
@@ -250,7 +256,7 @@ function MobileShell() {
   const blinkActions = {
     journal: () => {
       closeBlink({ toTop: true });
-      go("journal");
+      openIsland("journal");
     },
     review: () => {
       closeBlink({ toTop: true });
@@ -270,36 +276,61 @@ function MobileShell() {
     <>
       <div
         hidden={blinkOpen}
-        className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
+        className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col text-blk-text"
       >
-        <header className="sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            <Avatar seed={teacher?.id ?? ""} name={name} photo={photo} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-base font-semibold">
-                {firstName ? tr("teacher.teacher_mobile_app.zdravstvuyte", { firstName }) : lastName}
-              </div>
-              <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-                {tr("teacher.teacher_mobile_app.prepodavatel")}
-                <span
-                  className={`flex items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
-                >
-                  {online ? (
-                    <Wifi className="size-3" />
-                  ) : (
-                    <WifiOff className="size-3" />
-                  )}
-                  {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
-                </span>
+        <header>
+          {screen === "today" ? (
+            <div className="flex h-[54px] items-center gap-3 px-5 pt-[max(1.75rem,env(safe-area-inset-top))] box-content">
+              <h1 className="sr-only">{TITLES.today}</h1>
+              <button
+                type="button"
+                onClick={() => go("profile")}
+                aria-label={tr("teacher.teacher_mobile_app.profil")}
+                className="g-pressable shrink-0 rounded-full"
+              >
+                <Avatar
+                  seed={teacher?.id ?? ""}
+                  name={name}
+                  photo={photo}
+                  size="md"
+                  glass
+                />
+              </button>
+              <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                <div className="truncate text-lg font-semibold tracking-[-0.01em]">
+                  {firstName
+                    ? tr("teacher.teacher_mobile_app.zdravstvuyte", { firstName })
+                    : lastName}
+                </div>
+                <div className="flex items-center gap-2 text-[13px] text-blk-muted">
+                  <span className="min-w-0 truncate">
+                    {tr("teacher.teacher_mobile_app.prepodavatel")}
+                  </span>
+                  <span
+                    className={`flex shrink-0 items-center gap-[5px] ${online ? "text-(--g-online)" : "text-amber-300"}`}
+                  >
+                    {online ? (
+                      <span className="g-online-dot" />
+                    ) : (
+                      <WifiOff className="size-3" />
+                    )}
+                    {valueLabel(
+                      online
+                        ? tr("common.blink_entry.onlayn")
+                        : tr("common.blink_entry.ne_v_seti"),
+                    )}
+                  </span>
+                </div>
               </div>
             </div>
-            <MobileBellButton
-              unread={inbox.unread}
-              onClick={() => go("notifications")}
+          ) : (
+            <ScreenHeader
+              title={TITLES[screen]}
+              onBack={parent ? () => go(parent) : undefined}
             />
-          </div>
+          )}
           {!online && (
-            <div className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+            <div className="mx-4 mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
               {tr("teacher.teacher_mobile_app.net_soedineniya_pokazany_poslednie_sohra")}
             </div>
           )}
@@ -307,26 +338,10 @@ function MobileShell() {
 
         <main
           ref={paneRef}
-          className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(7rem+env(safe-area-inset-bottom))]"}`}
+          className={`flex-1 px-4 pt-4 ${keyboardOpen ? "pb-6" : "pb-[calc(8.25rem+env(safe-area-inset-bottom))]"}`}
         >
-          <h1 className="sr-only">{TITLES[screen]}</h1>
-          {parent && (
-            <button
-              type="button"
-              onClick={() => go(parent)}
-              className="mb-1 flex items-center gap-1 px-1 text-sm text-blk-accent"
-            >
-              <ChevronLeft className="size-4" />
-              {TITLES[parent]}
-            </button>
-          )}
-          {screen !== "today" && (
-            <div className="mb-3 px-1 text-2xl font-semibold tracking-tight">
-              {TITLES[screen]}
-            </div>
-          )}
           {/* Экраны остаются смонтированными: несохранённый журнал не теряется */}
-          <div hidden={screen !== "today"}>
+          <div data-screen hidden={screen !== "today"}>
             <TodayScreen
               now={now}
               day={day}
@@ -334,10 +349,11 @@ function MobileShell() {
               onJournal={openJournal}
               onReview={() => go("review")}
               onSchedule={() => go("schedule")}
+              onProfile={() => go("profile")}
               preloadBlink={loadBlink}
             />
           </div>
-          <div hidden={screen !== "journal"}>
+          <div data-screen hidden={screen !== "journal"}>
             {shown("journal") && (
               <JournalScreen
                 journal={journal}
@@ -346,36 +362,36 @@ function MobileShell() {
               />
             )}
           </div>
-          <div hidden={screen !== "schedule"}>
+          <div data-screen hidden={screen !== "schedule"}>
             {shown("schedule") && <ScheduleScreen now={now} />}
           </div>
-          <div hidden={screen !== "review"}>
+          <div data-screen hidden={screen !== "review"}>
             {shown("review") && <ReviewScreen />}
           </div>
-          <div hidden={screen !== "profile"}>
+          <div data-screen hidden={screen !== "profile"}>
             {shown("profile") && (
-              <ProfileScreen onSettings={() => go("settings")} />
+              <ProfileScreen onSettings={() => openIsland("settings")} />
             )}
           </div>
-          <div hidden={screen !== "notifications"}>
+          <div data-screen hidden={screen !== "notifications"}>
             <NotificationsScreen
               inbox={inbox}
               now={now}
               onOpen={(item) => {
                 if (item.target === "review") go("review");
               }}
-              onShow={() => go("notifications")}
+              onShow={() => openIsland("notifications")}
             />
             <button
               type="button"
               onClick={() => setComposing(true)}
-              className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blk-border bg-blk-card text-sm text-[#c9c9cf]"
+              className="g-surface g-pressable mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm text-[#eceef5]"
             >
               <Megaphone className="size-4 text-blk-accent" />
               {tr("common.announcement_modal.obyavlenie_gruppe")}
             </button>
           </div>
-          <div hidden={screen !== "settings"}>
+          <div data-screen hidden={screen !== "settings"}>
             {shown("settings") && (
               <SettingsScreen
                 notifyKinds={TEACHER_NOTIFY_KINDS}
@@ -386,44 +402,52 @@ function MobileShell() {
         </main>
 
         {/* Пока открыта клавиатура — навигация скрыта, чтобы не закрывать поле */}
-        <nav
-          aria-label={tr("teacher.teacher_mobile_app.navigaciya")}
+        <Island
+          label={tr("teacher.teacher_mobile_app.navigaciya")}
           hidden={keyboardOpen}
-          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-(--blk-surface-deep)/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
         >
-          <div className="flex items-end px-2">
-            <NavButton
-              icon={CalendarDays}
-              label={tr("common.week_schedule.segodnya")}
-              active={screen === "today"}
-              onClick={() => go("today")}
-            />
-            <NavButton
-              icon={NotebookPen}
-              label={tr("teacher.today_screen.zhurnal")}
-              active={screen === "journal"}
-              onClick={() => go("journal")}
-            />
-            <NavCenterButton
-              icon={QrCode}
-              label={tr("teacher.teacher_mobile_app.qr_otmetka_poseschaemosti")}
-              onClick={openQr}
-            />
-            <NavButton
-              icon={ClipboardCheck}
-              label={tr("teacher.teacher_mobile_app.proverka")}
-              active={screen === "review"}
-              badge={day.toReview}
-              onClick={() => go("review")}
-            />
-            <NavButton
-              icon={UserRound}
-              label={tr("teacher.teacher_mobile_app.profil")}
-              active={screen === "profile" || screen === "settings"}
-              onClick={() => go("profile")}
-            />
-          </div>
-        </nav>
+          <IslandButton
+            icon={House}
+            data-open="home"
+            label={tr("teacher.teacher_mobile_app.glavnaya")}
+            active={screen === "today"}
+            onClick={() => go("today")}
+          />
+          <IslandButton
+            icon={Bell}
+            data-open="notifications"
+            label={tr("common.notification_bell.uvedomleniya")}
+            ariaLabel={
+              inbox.unread
+                ? tr("common.notification_bell.uvedomleniya_novyh", {
+                    unread: inbox.unread,
+                  })
+                : undefined
+            }
+            active={screen === "notifications"}
+            dot={inbox.unread > 0}
+            onClick={() => openIsland("notifications")}
+          />
+          <IslandQr
+            icon={ScanQrCode}
+            ariaLabel={tr("teacher.teacher_mobile_app.qr_otmetka_poseschaemosti")}
+            onClick={openQr}
+          />
+          <IslandButton
+            icon={NotebookPen}
+            data-open="journal"
+            label={tr("teacher.today_screen.zhurnal")}
+            active={screen === "journal"}
+            onClick={() => openIsland("journal")}
+          />
+          <IslandButton
+            icon={Settings}
+            data-open="settings"
+            label={tr("teacher.profile_screen.nastroyki")}
+            active={screen === "settings"}
+            onClick={() => openIsland("settings")}
+          />
+        </Island>
 
         {qrLesson && (
           <AttendanceQrScreen
@@ -436,7 +460,7 @@ function MobileShell() {
         )}
         {composing && <AnnouncementModal onClose={() => setComposing(false)} />}
         {qrHint && (
-          <Modal title={tr("teacher.today_screen.qr_otmetka")} onClose={closeHint}>
+          <Modal title={tr("teacher.today_screen.qr_otmetka")} onClose={closeHint} sheet>
             <div className="flex flex-col gap-4 px-6 py-5">
               <p className="text-sm leading-relaxed text-[#c9c9cf]">{qrHint}</p>
               <p className="text-sm text-blk-muted">

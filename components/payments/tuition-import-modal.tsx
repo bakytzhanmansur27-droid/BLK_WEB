@@ -197,7 +197,7 @@ export function TuitionImportModal({
       </div>
 
       <div className="mx-6 mt-3 max-h-[42vh] overflow-auto rounded-xl border border-blk-border">
-        <GlassTable className="w-full min-w-[680px] text-left text-xs">
+        <GlassTable scroll={false} className="w-full min-w-[680px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[

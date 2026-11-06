@@ -78,11 +78,7 @@ export function AttendanceJournal({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onLessonChange(l.id)}
-                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
-                  active
-                    ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                    : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
-                }`}
+                className={`g-chip ${active ? "g-chip-on" : ""}`}
               >
                 {tr("teacher.journal_screen.para_2", { value: l.slot + 1, group: l.group })}
                 {j.hasRecords(l.id) && (
