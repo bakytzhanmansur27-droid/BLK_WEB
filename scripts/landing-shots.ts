@@ -6,6 +6,7 @@
  *   --overflow — без файлов: горизонтальная прокрутка на всех ширинах и языках,
  *        вылезающие за экран и обрезанные по ширине элементы, порядок заголовков
  *   --full — ещё снимок всей страницы
+ *   --report — hero на 1920/1440/1280/1024/390, «Три роли» на 1440/390 по вкладкам
  *   --out <папка> — куда писать (по умолчанию docs/design/screens/landing)
  */
 import { mkdirSync } from "node:fs";
@@ -86,6 +87,38 @@ async function main() {
       }
     await browser.close();
     if (bad) process.exit(1);
+    return;
+  }
+  if (args.includes("--report")) {
+    for (const width of [1920, 1440, 1280, 1024, 390]) {
+      const mobile = width < 768;
+      const page = await browser.newPage({
+        viewport: { width, height: mobile ? 844 : 900 },
+        isMobile: mobile,
+        hasTouch: mobile,
+        deviceScaleFactor: mobile ? 2 : 1,
+      });
+      await page.goto(base, { waitUntil: "networkidle" });
+      await page.locator("section:has(h1)").screenshot({
+        path: join(OUT, `report-hero-${width}.png`),
+        style: "header{visibility:hidden}",
+      });
+      if (width === 1440 || width === 390) {
+        const roles = page.locator("#roles");
+        await roles.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(450);
+        for (const [i, name] of ["student", "teacher", "admin"].entries()) {
+          await page.getByRole("tab").nth(i).click();
+          await page.waitForTimeout(150);
+          await roles.screenshot({
+            path: join(OUT, `report-roles-${name}-${width}.png`),
+            style: "header{visibility:hidden}",
+          });
+        }
+      }
+      await page.close();
+    }
+    await browser.close();
     return;
   }
   const shots: [string, string][] = [

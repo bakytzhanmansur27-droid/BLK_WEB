@@ -119,6 +119,25 @@ test("hero на телефоне: окна нет, телефон целиком
   expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
+test("«Оценки»: та же рамка, что в hero, экран как в кабинете", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const phones = page.locator('[class$="__phone"]').filter({ visible: true });
+  await expect(phones).toHaveCount(3);
+  const ratios = await phones.evaluateAll((list) =>
+    list.map((el) => {
+      const r = el.getBoundingClientRect();
+      return Math.round((r.width / r.height) * 1000) / 1000;
+    }),
+  );
+  expect(new Set(ratios).size).toBe(1);
+  const panel = page.locator("#panel-student");
+  for (const text of ["Хорошист", "Калькулятор", "30 кредитов · 7 предметов"])
+    await expect(panel).toContainText(text);
+  await expect(panel).toContainText("3.82");
+});
+
 test("окно hero: подпись посещаемости в одну строку", async ({ page }) => {
   for (const width of [1440, 1280, 1200, 1024, 768]) {
     await page.setViewportSize({ width, height: 800 });

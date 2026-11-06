@@ -1,13 +1,19 @@
 import {
   ArrowRight,
+  Award,
   Bell,
   BookOpen,
+  Calculator,
   CalendarDays,
   ChartNoAxesColumn,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
+  CreditCard,
   FileText,
   House,
   QrCode,
+  ScanQrCode,
   Settings,
   Sparkles,
   TriangleAlert,
@@ -18,7 +24,13 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Chip, Glass, GlassLabel, NeonRim } from "@/components/glass/glass";
 import { StatusBadge } from "@/components/glass/status-badge";
-import { finalScore, letter } from "@/lib/data/grading";
+import {
+  academicStanding,
+  computeGpa,
+  finalScore,
+  letter,
+} from "@/lib/data/grading";
+import { valueKey } from "@/lib/i18n/values";
 import type { LandingTr } from "./text";
 import s from "./landing.module.css";
 
@@ -41,29 +53,27 @@ function Ava({ name }: { name: string }) {
   return <span className={s.ava}>{initials(name)}</span>;
 }
 
-/** Строки ведомости студента: итог и GPA — как в кабинете. */
+/** Ведомость студента: итог, GPA, кредиты и статус — как в кабинете. */
 const STUDENT_GRADES = [
-  { subject: 1, rk1: 92, rk2: 88, exam: 94 },
-  { subject: 2, rk1: 85, rk2: 90, exam: 88 },
-  { subject: 3, rk1: 95, rk2: 93, exam: 96 },
-] as const;
+  { subject: 4, credits: 5, rk1: 90, rk2: 92, exam: 91 },
+  { subject: 5, credits: 3, rk1: 93, rk2: 94, exam: 95 },
+  { subject: 6, credits: 4, rk1: 86, rk2: 90, exam: 88 },
+  { subject: 1, credits: 5, rk1: 95, rk2: 95, exam: 100 },
+  { subject: 3, credits: 3, rk1: 95, rk2: 95, exam: 95 },
+  { subject: 2, credits: 5, rk1: 96, rk2: 98, exam: 100 },
+  { subject: 7, credits: 5, rk1: 98, rk2: 99, exam: 99 },
+];
 
-const studentGpa = () => {
-  const points = STUDENT_GRADES.map((g) => letter(finalScore(g)).points);
-  return (points.reduce((a, b) => a + b, 0) / points.length).toFixed(2);
-};
+const gradeRows = () =>
+  STUDENT_GRADES.map((g) => ({ ...g, final: finalScore(g) }));
 
-export function Phone({
-  children,
-  short = false,
-}: {
-  children: ReactNode;
-  /** По высоте содержимого: экран без острова */
-  short?: boolean;
-}) {
+const studentGpa = () => computeGpa(gradeRows()).toFixed(2);
+
+/** Рамка телефона: пропорции одни на все макеты, высота не от содержимого. */
+export function Phone({ children }: { children: ReactNode }) {
   return (
     <div className={s.phone}>
-      <div className={`${s.phoneScreen} ${short ? s.phoneShort : ""}`}>
+      <div className={s.phoneScreen}>
         <span aria-hidden className={s.phoneNotch} />
         {children}
       </div>
@@ -134,6 +144,33 @@ function MockIsland() {
       </span>
       {item(Wallet)}
       {item(Settings)}
+    </div>
+  );
+}
+
+/** Остров внутреннего экрана: подписи как в кабинете, активного пункта нет. */
+function LabeledIsland({ tr }: Tr) {
+  const item = (Icon: LucideIcon, label: string) => (
+    <span className="g-island-item">
+      <Icon className="size-5" strokeWidth={1.6} />
+      <span data-island-label>{label}</span>
+    </span>
+  );
+  return (
+    <div className={`g-island ${s.island} ${s.islandLabeled}`}>
+      {item(House, tr("student.mobile_app.glavnaya"))}
+      {item(Bell, tr("landing.mock.nav_notifications"))}
+      <span className="g-island-qr">
+        <span className="g-island-qr-face">
+          <NeonRim />
+          <ScanQrCode className="size-6" strokeWidth={2} />
+        </span>
+        <span data-island-label className="g-island-qr-label">
+          QR
+        </span>
+      </span>
+      {item(CreditCard, tr("landing.mock.nav_payment"))}
+      {item(Settings, tr("student.screens.nastroyki"))}
     </div>
   );
 }
@@ -259,36 +296,72 @@ export function StudentWeb({ tr }: Tr) {
   );
 }
 
-/** Оценки студента в мобилке. */
+/**
+ * Экран «Оценки» (components/student-mobile/grades-screen.tsx): шапка, карточка
+ * GPA со статусом и калькулятором, предметы, остров. Статус — academicStanding(),
+ * его текст берётся из словаря значений, как valueLabel() в кабинете.
+ */
 export function StudentGrades({ tr }: Tr) {
+  const rows = gradeRows();
+  const standing = academicStanding(rows);
+  const value: LandingTr = tr;
   return (
-    <div className={s.phoneGrades}>
-      <span className={s.nextSubject}>{tr("student.mobile_app.ocenki")}</span>
-      <Glass className={s.gpaWide}>
-        <GlassLabel>GPA</GlassLabel>
-        <b>{studentGpa()}</b>
-        <span>{tr("landing.mock.semester")}</span>
+    <>
+      <div className={s.gradesHead}>
+        <span className={`g-surface ${s.backButton}`}>
+          <ChevronLeft className="size-4" />
+        </span>
+        <span>{tr("student.mobile_app.ocenki")}</span>
+      </div>
+      <Glass neon className={s.gpaCard}>
+        <span className={s.gpaValue}>
+          <b>{studentGpa()}</b>
+          <span>GPA</span>
+        </span>
+        <span className={s.gpaStatus}>
+          {standing && (
+            <span className={s.standing}>
+              <Award className="size-3.5 shrink-0" />
+              {value(valueKey(standing.label))}
+            </span>
+          )}
+          <span>
+            {tr("student.grades_screen.kreditov_predmetov", {
+              credits: rows.reduce((sum, r) => sum + r.credits, 0),
+              count: rows.length,
+            })}
+          </span>
+        </span>
+        <span className={s.calculator}>
+          <Calculator className="size-4" />
+          {tr("student.grades_screen.kalkulyator")}
+        </span>
       </Glass>
-      {STUDENT_GRADES.map((g) => {
-        const final = finalScore(g);
-        return (
+      <div className={s.gradeList}>
+        {rows.map((g) => (
           <Glass key={g.subject} className={s.gradeRow}>
-            <span className="min-w-0">
-              <span className={s.tileTitle}>{tr(`landing.mock.subject_${g.subject}`)}</span>
-              <span className={s.tileHint}>
-                {tr("landing.mock.col_rk1")} {g.rk1} ·{" "}
-                {tr("landing.mock.col_rk2")} {g.rk2} ·{" "}
-                {tr("landing.mock.col_exam")} {g.exam}
+            <span className="min-w-0 flex-1">
+              <span className={s.gradeName}>
+                {tr(`landing.mock.subject_${g.subject}`)}
+              </span>
+              <span className={s.gradeParts}>
+                {tr("common.blink_screen.rk1_rk2_ekzamen", {
+                  value: g.rk1,
+                  value2: g.rk2,
+                  value3: g.exam,
+                })}
               </span>
             </span>
-            <span className={s.gradeLetter}>
-              <b>{letter(final).letter}</b>
-              <span>{final}</span>
+            <span className={s.gradeScore}>
+              {g.final} <b>{letter(g.final).letter}</b>
             </span>
+            <ChevronRight className="size-3.5 shrink-0 text-blk-muted" />
           </Glass>
-        );
-      })}
-    </div>
+        ))}
+      </div>
+      <span aria-hidden className={s.phoneFade} />
+      <LabeledIsland tr={tr} />
+    </>
   );
 }
 

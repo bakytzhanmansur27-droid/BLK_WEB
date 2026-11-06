@@ -207,7 +207,7 @@ export function Roles({ tr }: Tr) {
               items={list("student", 12)}
               alt={tr("landing.roles.mock_student")}
               mock={
-                <Phone short>
+                <Phone>
                   <StudentGrades tr={tr} />
                 </Phone>
               }
