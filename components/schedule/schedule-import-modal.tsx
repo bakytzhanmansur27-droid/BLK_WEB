@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import {
   CircleCheck,
   CircleX,
@@ -35,7 +36,7 @@ import { valueLabel } from "@/lib/i18n/values";
 type Filter = "all" | "problems";
 
 const smallInput =
-  "w-16 rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs text-blk-text outline-none focus:border-blk-accent/60";
+  "w-16 rounded-lg border border-blk-border bg-(--blk-surface-2) px-2 py-1 text-xs text-blk-text outline-none focus:border-blk-accent/60";
 
 function Check({
   checked,
@@ -171,7 +172,7 @@ export function ScheduleImportModal({
         <div
           role="radiogroup"
           aria-label={tr("admin.schedule_import_modal.rezhim")}
-          className="flex rounded-xl border border-blk-border bg-[#17171b] p-1 text-xs"
+          className="flex rounded-xl border border-blk-border bg-(--blk-surface) p-1 text-xs"
         >
           {(
             [
@@ -190,7 +191,7 @@ export function ScheduleImportModal({
               }}
               className={`rounded-lg px-3 py-1.5 transition-colors ${
                 mode === id
-                  ? "bg-[#26262c] text-blk-text"
+                  ? "bg-(--blk-track) text-blk-text"
                   : "text-blk-muted hover:text-blk-text"
               }`}
             >
@@ -200,7 +201,7 @@ export function ScheduleImportModal({
         </div>
       </div>
 
-      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
           {tr("admin.schedule_import_modal.novyh", { count: plan.insert.length })}
@@ -354,7 +355,7 @@ export function ScheduleImportModal({
       </div>
 
       <div className="mx-6 mt-2 max-h-[40vh] overflow-auto rounded-xl border border-blk-border">
-        <table className="w-full min-w-[860px] text-left text-xs">
+        <GlassTable className="w-full min-w-[860px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[
@@ -448,7 +449,7 @@ export function ScheduleImportModal({
               </tr>
             )}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
 
       <p className="mx-6 mt-3 flex items-start gap-1.5 text-xs text-blk-muted">

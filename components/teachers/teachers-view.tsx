@@ -1,5 +1,8 @@
 "use client";
 
+import { FilterBar } from "@/components/glass/filters";
+import { SearchField } from "@/components/glass/filters";
+import { GlassTable } from "@/components/glass/table";
 import {
   Archive,
   ArchiveRestore,
@@ -7,7 +10,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  Search,
   X,
 } from "lucide-react";
 import { useCallback, useDeferredValue, useState } from "react";
@@ -21,7 +23,7 @@ import {
 } from "@/components/ui/bulk-bar";
 import { useInvite } from "@/components/ui/invite-button";
 import { primaryButtonClass, selectClass } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import {
   DataError,
   formatShortDate,
@@ -48,7 +50,7 @@ const VISIBLE_SUBJECTS = 2;
 const statusStyles: Record<TeacherStatus, string> = {
   Активен: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   "В отпуске": "border-amber-400/20 bg-amber-400/10 text-amber-300",
-  Неактивен: "border-[#3a3a42] bg-[#1f1f24] text-blk-muted",
+  Неактивен: "border-(--blk-border-strong) bg-(--blk-surface-2) text-blk-muted",
 };
 
 const EXPORT_HEADER = [...IMPORT_COLUMNS.teachers];
@@ -330,16 +332,13 @@ export function TeachersView() {
       </header>
 
       {/* Filters */}
-      <section className="mt-7 flex flex-wrap items-center gap-3 rounded-2xl border border-blk-border bg-blk-card p-3">
-        <label className="flex min-w-[240px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
+      <FilterBar className="mt-7">
+        <SearchField
+          className="min-w-[240px] flex-1"
             value={query}
             onChange={(e) => withPageReset(setQuery)(e.target.value)}
             placeholder={tr("admin.teachers_view.poisk_po_fio_email_ili")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        />
         <select
           value={department}
           onChange={(e) => withPageReset(setDepartment)(e.target.value)}
@@ -389,7 +388,7 @@ export function TeachersView() {
             {tr("admin.students_view.sbrosit")}
           </button>
         )}
-      </section>
+      </FilterBar>
 
       {/* Bulk actions */}
       {selectedIds.length > 0 && (
@@ -447,8 +446,7 @@ export function TeachersView() {
 
       {/* Table */}
       <section className="mt-4 overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left text-sm">
+        <GlassTable className="w-full min-w-[980px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="w-12 py-3.5 pl-5">
@@ -484,7 +482,7 @@ export function TeachersView() {
                   <tr
                     key={t.id}
                     className={`border-b border-blk-border/70 transition-colors last:border-0 ${
-                      isSelected ? "bg-blk-accent/5" : "hover:bg-[#17171b]"
+                      isSelected ? "bg-blk-accent/5" : "hover:bg-(--blk-surface)"
                     }`}
                   >
                     <td className="py-3 pl-5">
@@ -533,7 +531,7 @@ export function TeachersView() {
                         {subjects.slice(0, VISIBLE_SUBJECTS).map((s) => (
                           <span
                             key={s}
-                            className="rounded-md border border-blk-border bg-[#17171b] px-2 py-0.5 text-xs text-[#d4d4da]"
+                            className="rounded-md border border-blk-border bg-(--blk-surface) px-2 py-0.5 text-xs text-[#d4d4da]"
                           >
                             {s}
                           </span>
@@ -553,7 +551,7 @@ export function TeachersView() {
                         <span className="text-xs text-[#e4e4e9] tabular-nums">
                           {tr("admin.teachers_view.par_ned", { load })}
                         </span>
-                        <div className="h-1 overflow-hidden rounded-full bg-[#26262c]">
+                        <div className="h-1 overflow-hidden rounded-full bg-(--blk-track)">
                           <div
                             className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
                             style={{
@@ -597,7 +595,7 @@ export function TeachersView() {
                               onClick={() =>
                                 setModal({ mode: "edit", teacher: t })
                               }
-                              className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
+                              className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent"
                             >
                               <Pencil className="size-4" />
                             </button>
@@ -631,8 +629,7 @@ export function TeachersView() {
                 </tr>
               )}
             </tbody>
-          </table>
-        </div>
+          </GlassTable>
 
         <Pagination
           page={currentPage}

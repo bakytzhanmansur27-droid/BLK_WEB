@@ -1,12 +1,14 @@
 "use client";
 
+import { FilterBar } from "@/components/glass/filters";
+import { SearchField } from "@/components/glass/filters";
+import { GlassTable } from "@/components/glass/table";
 import {
   Crown,
   Download,
   LoaderCircle,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Upload,
   X,
@@ -41,7 +43,7 @@ import {
   secondaryButtonClass,
   selectClass,
 } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { GroupCard } from "./group-card";
 import { GroupModal } from "./group-modal";
@@ -229,19 +231,16 @@ export function GroupsView() {
       </header>
 
       {/* Filters */}
-      <section className="mt-7 flex flex-wrap items-center gap-3 rounded-2xl border border-blk-border bg-blk-card p-3">
-        <label className="flex min-w-[240px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
+      <FilterBar className="mt-7">
+        <SearchField
+          className="min-w-[240px] flex-1"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(1);
             }}
             placeholder={tr("admin.groups_view.poisk_po_kodu_specialnosti_ili")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        />
         <select
           value={course}
           onChange={(e) => {
@@ -272,12 +271,11 @@ export function GroupsView() {
             {tr("admin.students_view.sbrosit")}
           </button>
         )}
-      </section>
+      </FilterBar>
 
       {/* Table */}
       <section className="mt-4 overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-sm">
+        <GlassTable className="w-full min-w-[960px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.value.17z28sn")}</th>
@@ -294,7 +292,7 @@ export function GroupsView() {
                 <tr
                   key={g.id}
                   onClick={() => setOpenId(g.id)}
-                  className="cursor-pointer border-b border-blk-border/70 transition-colors last:border-0 hover:bg-[#17171b]"
+                  className="cursor-pointer border-b border-blk-border/70 transition-colors last:border-0 hover:bg-(--blk-surface)"
                 >
                   <td className="py-3 pr-4 pl-5">
                     <button
@@ -344,7 +342,7 @@ export function GroupsView() {
                       <span className="text-blk-muted">{tr("admin.groups_view.net_otmetok")}</span>
                     ) : (
                       <div className="flex items-center gap-3">
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#26262c]">
+                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-(--blk-track)">
                           <div
                             className={`h-full rounded-full ${attendanceColor(g.attendance)}`}
                             style={{ width: `${g.attendance}%` }}
@@ -365,7 +363,7 @@ export function GroupsView() {
                           e.stopPropagation();
                           setModal({ mode: "edit", group: g });
                         }}
-                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
+                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent"
                       >
                         <Pencil className="size-4" />
                       </button>
@@ -395,8 +393,7 @@ export function GroupsView() {
                 </tr>
               )}
             </tbody>
-          </table>
-        </div>
+          </GlassTable>
 
         <Pagination
           page={currentPage}

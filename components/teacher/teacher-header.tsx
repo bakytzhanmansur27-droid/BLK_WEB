@@ -87,7 +87,7 @@ export function TeacherHeader({
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card py-1.5 pr-3 pl-1.5 transition-colors hover:border-[#34343b]"
+            className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card py-1.5 pr-3 pl-1.5 transition-colors hover:border-(--blk-border-strong)"
           >
             <Avatar seed={teacherId} name={fullName} photo={photo} />
             <div className="text-left leading-tight">
@@ -122,7 +122,7 @@ export function TeacherHeader({
                   setOpen(false);
                   onSettings();
                 }}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text"
               >
                 <Settings className="size-4 text-blk-accent" />
                 {tr("teacher.profile_screen.nastroyki")}

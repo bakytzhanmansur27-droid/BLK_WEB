@@ -79,7 +79,7 @@ export function PaymentDetailsSection() {
       </p>
 
       {message ? (
-        <p className="mt-5 rounded-xl border border-blk-border bg-[#17171b] px-4 py-6 text-center text-sm text-blk-muted">
+        <p className="mt-5 rounded-xl border border-blk-border bg-(--blk-surface) px-4 py-6 text-center text-sm text-blk-muted">
           {message}
         </p>
       ) : saved === null ? (

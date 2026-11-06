@@ -81,7 +81,7 @@ export function AttendanceJournal({
                 className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                   active
                     ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                    : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                    : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                 }`}
               >
                 {tr("teacher.journal_screen.para_2", { value: l.slot + 1, group: l.group })}
@@ -135,7 +135,7 @@ export function AttendanceJournal({
           return (
             <li
               key={s.id}
-              className="flex flex-wrap items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[#17171b]"
+              className="flex flex-wrap items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-(--blk-surface)"
             >
               <span className="w-5 text-right text-xs text-blk-muted tabular-nums">
                 {i + 1}
@@ -157,7 +157,7 @@ export function AttendanceJournal({
               <div
                 role="radiogroup"
                 aria-label={tr("teacher.journal_screen.poseschaemost", { name: s.name })}
-                className="flex flex-wrap rounded-lg border border-blk-border bg-[#0f0f12] p-0.5"
+                className="flex flex-wrap rounded-lg border border-blk-border bg-(--blk-surface-deep) p-0.5"
               >
                 {ATTENDANCE_STATUSES.map((v) => (
                   <button
@@ -191,7 +191,7 @@ export function AttendanceJournal({
                 }
                 placeholder="—"
                 title={tr("teacher.attendance_journal.ocenka_0", { JOURNAL_GRADE_MAX })}
-                className={`w-16 rounded-lg border bg-[#17171b] px-2 py-1.5 text-center text-sm tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={`w-16 rounded-lg border bg-(--blk-surface) px-2 py-1.5 text-center text-sm tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 disabled:cursor-not-allowed disabled:opacity-40 ${
                   gradeInvalid
                     ? "border-[#ff5c8a]/60 text-[#ff8fae]"
                     : "border-blk-border"

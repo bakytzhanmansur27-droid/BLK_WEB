@@ -229,7 +229,7 @@ export function AttendanceQrScreen({
     return (
       <li
         key={s.id}
-        className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2"
+        className="flex items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3 py-2"
       >
         <Avatar seed={s.id} name={s.name} />
         <div className="min-w-0 flex-1">
@@ -253,7 +253,7 @@ export function AttendanceQrScreen({
             void setStatus(s.id, e.target.value as AttendanceStatus)
           }
           className={`max-w-32 shrink-0 rounded-lg border-0 px-2 py-1 text-xs outline-none ${
-            status ? statusTone[status] : "bg-[#0f0f12] text-blk-muted"
+            status ? statusTone[status] : "bg-(--blk-surface-deep) text-blk-muted"
           }`}
         >
           {!status && <option value="">—</option>}
@@ -345,7 +345,7 @@ export function AttendanceQrScreen({
             </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-3 rounded-full border border-blk-border bg-[#17171b] py-1.5 pr-4 pl-1.5">
+          <div className="mt-4 flex items-center gap-3 rounded-full border border-blk-border bg-(--blk-surface) py-1.5 pr-4 pl-1.5">
             <svg viewBox="0 0 40 40" className="size-9 -rotate-90" aria-hidden>
               <circle
                 cx="20"
@@ -383,7 +383,7 @@ export function AttendanceQrScreen({
 
         {/* Live */}
         <div className="flex min-w-0 flex-col">
-          <div className="rounded-2xl border border-blk-border bg-[#17171b] p-5">
+          <div className="rounded-2xl border border-blk-border bg-(--blk-surface) p-5">
             <div className="text-sm text-blk-muted">{tr("teacher.attendance_qr_screen.otmetilis")}</div>
             <div className="mt-1 text-5xl font-semibold tabular-nums">
               {marked.length}
@@ -391,7 +391,7 @@ export function AttendanceQrScreen({
                 {" "}{tr("teacher.attendance_qr_screen.iz", { count: students.length })}
               </span>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#26262c]">
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-(--blk-track)">
               <div
                 className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-500"
                 style={{ width: `${percent}%` }}

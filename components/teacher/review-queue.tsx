@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import { ClipboardCheck, FileText, Inbox } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -71,7 +72,7 @@ export function ReviewQueue() {
                 className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
                   filter === f
                     ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                    : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                    : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                 }`}
               >
                 {valueLabel(f === "all" ? tr("teacher.tests_section.vse") : f)}{" "}
@@ -83,8 +84,7 @@ export function ReviewQueue() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left text-sm">
+        <GlassTable className="w-full min-w-[920px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-6 font-medium">{tr("common.verify_view.student")}</th>
@@ -103,7 +103,7 @@ export function ReviewQueue() {
                 return (
                   <tr
                     key={s.id}
-                    className="border-b border-blk-border/70 transition-colors last:border-0 hover:bg-[#17171b]"
+                    className="border-b border-blk-border/70 transition-colors last:border-0 hover:bg-(--blk-surface)"
                   >
                     <td className="py-3 pr-4 pl-6">
                       <div className="flex items-center gap-3">
@@ -193,8 +193,7 @@ export function ReviewQueue() {
                 </tr>
               )}
             </tbody>
-          </table>
-        </div>
+          </GlassTable>
       </section>
 
       {reviewing && (

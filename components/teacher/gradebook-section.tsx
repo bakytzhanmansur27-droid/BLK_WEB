@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import { BookCheck, ChevronDown, Info, Save } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -168,7 +169,7 @@ function CellHints({
       </div>
       {pick(main)}
       {open && rest.length > 0 && (
-        <ul className="mx-auto mt-1 w-max rounded-lg border border-blk-border bg-[#17171b] px-2 py-1 text-blk-muted">
+        <ul className="mx-auto mt-1 w-max rounded-lg border border-blk-border bg-(--blk-surface) px-2 py-1 text-blk-muted">
           {rest.map((h) => (
             <li key={h.key} className="py-0.5" title={h.title}>
               {h.label}: {h.value}
@@ -375,7 +376,7 @@ export function GradebookSection() {
       </p>
 
       <div className="overflow-x-auto px-3 py-3">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <GlassTable className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="text-xs text-blk-muted">
               <th className="px-3 py-2 font-medium">{tr("common.verify_view.student")}</th>
@@ -401,7 +402,7 @@ export function GradebookSection() {
               return (
                 <tr
                   key={s.id}
-                  className="border-t border-blk-border/60 align-top hover:bg-[#17171b]"
+                  className="border-t border-blk-border/60 align-top hover:bg-(--blk-surface)"
                 >
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-3">
@@ -448,7 +449,7 @@ export function GradebookSection() {
                               e.target.value.replace(/[^\d]/g, "").slice(0, 3),
                             )
                           }
-                          className={`w-16 rounded-lg border bg-[#17171b] px-2 py-1.5 text-center tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
+                          className={`w-16 rounded-lg border bg-(--blk-surface) px-2 py-1.5 text-center tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
                             bad
                               ? "border-[#ff5c8a]/60 text-[#ff8fae]"
                               : "border-blk-border"
@@ -485,7 +486,7 @@ export function GradebookSection() {
               );
             })}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blk-border px-6 py-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import { Crown, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -92,30 +93,21 @@ export function GroupCard({
         </button>
       </div>
 
-      <div
-        role="tablist"
-        className="mx-6 mt-5 flex gap-1 rounded-xl border border-blk-border bg-[#17171b] p-1"
-      >
+      <GlassTabs className="mx-6 mt-5 flex">
         {tabs.map((t) => (
-          <button
+          <GlassTab
             key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
+            active={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-              tab === t.id
-                ? "bg-[#1f1f24] text-blk-text"
-                : "text-blk-muted hover:text-blk-text"
-            }`}
+            className="flex-1 justify-center"
           >
             {t.label}
             <span className="text-xs text-blk-muted tabular-nums">
               {counts[t.id]}
             </span>
-          </button>
+          </GlassTab>
         ))}
-      </div>
+      </GlassTabs>
 
       <div className="px-6 py-5">
         {tab === "journal" && <GroupJournal groupId={group.id} />}
@@ -124,7 +116,7 @@ export function GroupCard({
             {students.map((s) => (
               <li
                 key={s.id}
-                className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+                className="flex items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
               >
                 <Avatar seed={s.id} name={s.name} />
                 <div className="min-w-0 flex-1">
@@ -172,7 +164,7 @@ export function GroupCard({
                     {dayLessons.map((l) => (
                       <li
                         key={l.id}
-                        className="flex items-center gap-4 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm"
+                        className="flex items-center gap-4 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm"
                       >
                         <span className="w-24 shrink-0 text-xs text-blk-muted tabular-nums">
                           {slots()[l.slot].start}–{slots()[l.slot].end}
@@ -185,7 +177,7 @@ export function GroupCard({
                             {valueLabel(l.type)} · {l.teacher}
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#1f1f24] px-2.5 py-0.5 text-xs text-[#c9c9cf]">
+                        <span className="shrink-0 rounded-full bg-(--blk-surface-2) px-2.5 py-0.5 text-xs text-[#c9c9cf]">
                           {l.room}
                         </span>
                       </li>
@@ -220,7 +212,7 @@ export function GroupCard({
                       return (
                         <li
                           key={c.id}
-                          className="flex items-center gap-4 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm"
+                          className="flex items-center gap-4 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-medium">

@@ -185,7 +185,7 @@ function validateIdentifier(value: string): string | undefined {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-zinc-800/80 bg-[#0f0f12]/80 py-3 pr-3.5 pl-10 text-sm text-blk-text outline-none transition placeholder:text-[#5c5c66] focus:border-blk-accent/70 focus:ring-4 focus:ring-blk-accent/10";
+  "w-full rounded-xl border border-zinc-800/80 bg-(--blk-surface-deep)/80 py-3 pr-3.5 pl-10 text-sm text-blk-text outline-none transition placeholder:text-[#5c5c66] focus:border-blk-accent/70 focus:ring-4 focus:ring-blk-accent/10";
 
 function InputField({
   label,

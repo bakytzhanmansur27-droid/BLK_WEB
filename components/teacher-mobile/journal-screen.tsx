@@ -155,7 +155,7 @@ export function JournalScreen({
                     })
                   }
                   placeholder={tr("common.teacher_reports_data.ball")}
-                  className={`h-11 w-[4.5rem] shrink-0 rounded-xl border bg-[#17171b] px-2 text-center tabular-nums outline-none placeholder:text-blk-muted focus:border-blk-accent/60 disabled:opacity-40 ${
+                  className={`h-11 w-[4.5rem] shrink-0 rounded-xl border bg-(--blk-surface) px-2 text-center tabular-nums outline-none placeholder:text-blk-muted focus:border-blk-accent/60 disabled:opacity-40 ${
                     gradeInvalid
                       ? "border-[#ff5c8a]/60 text-[#ff8fae]"
                       : "border-blk-border"
@@ -181,7 +181,7 @@ export function JournalScreen({
                       className={`flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-medium active:scale-[0.97] ${
                         on
                           ? `${statusTone[v]} ring-1 ring-current/30`
-                          : "bg-[#17171b] text-blk-muted"
+                          : "bg-(--blk-surface) text-blk-muted"
                       }`}
                     >
                       <Icon className="size-4" />
@@ -199,12 +199,12 @@ export function JournalScreen({
       <div
         className={`sticky z-20 ${keyboardOpen ? "bottom-2" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"}`}
       >
-        <div className="rounded-2xl border border-blk-border bg-[#0f0f12]/95 p-2 backdrop-blur-xl">
+        <div className="rounded-2xl border border-blk-border bg-(--blk-surface-deep)/95 p-2 backdrop-blur-xl">
           <button
             type="button"
             onClick={() => void j.save()}
             disabled={!j.isDirty}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blk-accent text-sm font-semibold text-[#1a1014] active:scale-[0.99] disabled:bg-[#1f1f24] disabled:text-blk-muted"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blk-accent text-sm font-semibold text-[#1a1014] active:scale-[0.99] disabled:bg-(--blk-surface-2) disabled:text-blk-muted"
           >
             {j.isDirty ? (
               <>

@@ -135,7 +135,7 @@ export function TotpEnroll({
               .then(() => toast.success(tr("common.auth_totp.klyuch_skopirovan")));
           }}
           data-selectable
-          className="flex max-w-full items-center gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2 font-mono text-xs break-all text-blk-text hover:bg-[#1f1f24]"
+          className="flex max-w-full items-center gap-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3 py-2 font-mono text-xs break-all text-blk-text hover:bg-(--blk-surface-2)"
           title={tr("common.auth_totp.skopirovat_klyuch")}
         >
           <Copy className="size-3.5 shrink-0 text-blk-muted" />

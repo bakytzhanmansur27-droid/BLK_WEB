@@ -389,7 +389,7 @@ function MobileShell() {
         <nav
           aria-label={tr("teacher.teacher_mobile_app.navigaciya")}
           hidden={keyboardOpen}
-          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-[#0f0f12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-blk-border/70 bg-(--blk-surface-deep)/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
         >
           <div className="flex items-end px-2">
             <NavButton

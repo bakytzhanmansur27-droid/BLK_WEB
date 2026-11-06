@@ -16,7 +16,7 @@ export const primaryButtonClass =
   "g-primary flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-[#1a1014] shadow-[0_8px_24px_-10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] transition-colors hover:bg-(--blk-accent-hover)";
 
 export const secondaryButtonClass =
-  "flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] hover:text-blk-text";
+  "flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text";
 
 export function Field({
   label,
@@ -121,6 +121,7 @@ export function Modal({
   children,
   size = "md",
   closeOnBackdrop = true,
+  sheet = false,
 }: {
   title: string;
   onClose: () => void;
@@ -128,6 +129,8 @@ export function Modal({
   size?: keyof typeof sizeClass;
   /** false для длинных форм, чтобы случайный клик мимо не терял ввод. */
   closeOnBackdrop?: boolean;
+  /** Шторка снизу на телефоне (в зоне стекла); шире — обычное окно. */
+  sheet?: boolean;
 }) {
   const titleId = useId();
 
@@ -154,7 +157,7 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${size === "full" ? "" : "p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${sheet ? "g-sheet" : ""} ${size === "full" ? "" : "p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"}`}
       onMouseDown={(e) =>
         closeOnBackdrop && e.target === e.currentTarget && onClose()
       }
@@ -175,7 +178,7 @@ export function Modal({
             type="button"
             aria-label={tr("common.modal.zakryt")}
             onClick={onClose}
-            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-[#1c1c21] hover:text-blk-text"
+            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text"
           >
             <X className="size-4" />
           </button>

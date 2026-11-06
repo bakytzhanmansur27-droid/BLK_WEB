@@ -73,9 +73,9 @@ function DraftCard({
   onDelete: () => void;
 }) {
   return (
-    <li className="flex flex-col rounded-xl border border-dashed border-[#3a3a42] bg-[#17171b] p-4">
+    <li className="flex flex-col rounded-xl border border-dashed border-(--blk-border-strong) bg-(--blk-surface) p-4">
       <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-blk-border bg-[#1f1f24] px-2 py-0.5 text-[11px] font-medium text-[#c9c9cf]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-blk-border bg-(--blk-surface-2) px-2 py-0.5 text-[11px] font-medium text-[#c9c9cf]">
           <FilePen className="size-3" />
           {tr("common.value.1v4hc4s")}
         </span>
@@ -158,7 +158,7 @@ function TestCard({
 
   return (
     <li
-      className={`flex flex-col rounded-xl border bg-[#17171b] p-4 transition-colors ${
+      className={`flex flex-col rounded-xl border bg-(--blk-surface) p-4 transition-colors ${
         active ? "border-blk-accent/30" : "border-blk-border"
       }`}
     >
@@ -167,7 +167,7 @@ function TestCard({
           className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
             active
               ? "border-blk-accent/40 bg-blk-accent/10 text-blk-accent"
-              : "border-blk-border bg-[#1f1f24] text-blk-muted"
+              : "border-blk-border bg-(--blk-surface-2) text-blk-muted"
           }`}
         >
           {active ? (
@@ -212,7 +212,7 @@ function TestCard({
           aria-label={tr("teacher.tests_section.tip_testa", { title: test.title })}
           value={test.kind}
           onChange={(e) => onKind(e.target.value as TestKind)}
-          className="rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs text-[#e4e4e9] outline-none focus:border-blk-accent/60"
+          className="rounded-lg border border-blk-border bg-(--blk-surface-2) px-2 py-1 text-xs text-[#e4e4e9] outline-none focus:border-blk-accent/60"
         >
           {TEST_KINDS.map((k) => (
             <option key={k}>{valueLabel(k)}</option>
@@ -243,7 +243,7 @@ function TestCard({
             </div>
           </div>
         </div>
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#26262c]">
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-(--blk-track)">
           <div
             className={`h-full rounded-full ${color?.bar ?? ""}`}
             style={{ width: `${test.avgScore ?? 0}%` }}
@@ -427,7 +427,7 @@ export function TestsSection({ defaultGroup }: { defaultGroup: string }) {
                 className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
                   filter === f.id
                     ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                    : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                    : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                 }`}
               >
                 {f.label}{" "}

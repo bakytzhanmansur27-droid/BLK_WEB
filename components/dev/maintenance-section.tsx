@@ -244,7 +244,7 @@ export function MaintenanceSection() {
         <p className="mt-3 text-xs text-blk-muted">
           Если панель или вход недоступны — выполнить в Supabase → SQL Editor.
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-xl bg-[#17171b] p-3 font-mono text-xs leading-relaxed text-[#c9c9cf]">
+        <pre className="mt-2 overflow-x-auto rounded-xl bg-(--blk-surface) p-3 font-mono text-xs leading-relaxed text-[#c9c9cf]">
           {EMERGENCY_SQL}
         </pre>
       </details>

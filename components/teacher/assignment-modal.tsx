@@ -358,7 +358,7 @@ export function AssignmentModal({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#3a3a42] bg-[#141417] px-4 py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:text-blk-text"
+              className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-(--blk-border-strong) bg-(--blk-surface-soft) px-4 py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:text-blk-text"
             >
               <Upload className="size-4 text-blk-accent" />
               {tr("teacher.assignment_modal.zagruzit_s_kompyutera")}
@@ -371,7 +371,7 @@ export function AssignmentModal({
                 {files.map((f, i) => (
                   <li
                     key={`${f.name}-${i}`}
-                    className="flex items-center gap-2 rounded-xl bg-[#17171b] px-3 py-2 text-sm"
+                    className="flex items-center gap-2 rounded-xl bg-(--blk-surface) px-3 py-2 text-sm"
                   >
                     <Paperclip className="size-4 shrink-0 text-blk-accent" />
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
@@ -400,7 +400,7 @@ export function AssignmentModal({
                 <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto">
                   {library.map((m) => (
                     <li key={m.id}>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[#17171b]">
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-(--blk-surface)">
                         <input
                           type="checkbox"
                           checked={picked.has(m.id)}

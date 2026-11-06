@@ -257,7 +257,7 @@ export function TestBuilderModal({
               return (
                 <li
                   key={q.id}
-                  className={`rounded-xl border bg-[#17171b] p-4 ${
+                  className={`rounded-xl border bg-(--blk-surface) p-4 ${
                     Object.keys(qe).length
                       ? "border-[#ff5c8a]/40"
                       : "border-blk-border"
@@ -280,7 +280,7 @@ export function TestBuilderModal({
                         }
                         placeholder={tr("teacher.ai_test_wizard.tekst_voprosa")}
                         aria-label={tr("teacher.ai_test_wizard.tekst_voprosa_2", { value: qi + 1 })}
-                        className={`${fieldClass} resize-none bg-[#101013]`}
+                        className={`${fieldClass} resize-none bg-(--blk-surface-deep)`}
                       />
                       {qe.text && (
                         <p className="mt-1 text-xs text-[#ff5c8a]">{qe.text}</p>
@@ -319,7 +319,7 @@ export function TestBuilderModal({
                           className={`flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                             o.correct
                               ? "border-blk-accent bg-blk-accent text-[#1a1014]"
-                              : "border-[#3a3a42] bg-[#101013] hover:border-blk-accent/60"
+                              : "border-(--blk-border-strong) bg-(--blk-surface-deep) hover:border-blk-accent/60"
                           }`}
                         >
                           {o.correct && (
@@ -333,7 +333,7 @@ export function TestBuilderModal({
                           }
                           placeholder={tr("teacher.ai_test_wizard.variant", { value: oi + 1 })}
                           aria-label={tr("teacher.ai_test_wizard.vopros_variant", { value: qi + 1, value2: oi + 1 })}
-                          className={`w-full rounded-lg border bg-[#101013] px-3 py-2 text-sm outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
+                          className={`w-full rounded-lg border bg-(--blk-surface-deep) px-3 py-2 text-sm outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
                             o.correct
                               ? "border-blk-accent/40"
                               : "border-blk-border"
@@ -386,7 +386,7 @@ export function TestBuilderModal({
           <button
             type="button"
             onClick={addQuestion}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#3a3a42] py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:bg-blk-accent/5 hover:text-blk-accent"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-(--blk-border-strong) py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:bg-blk-accent/5 hover:text-blk-accent"
           >
             <Plus className="size-4" />
             {tr("teacher.test_builder_modal.dobavit_vopros")}

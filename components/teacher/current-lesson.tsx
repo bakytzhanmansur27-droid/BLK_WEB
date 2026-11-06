@@ -100,7 +100,7 @@ export function CurrentLesson({
             className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${
               isLive
                 ? "border-blk-accent/40 bg-blk-accent/10 text-blk-accent"
-                : "border-blk-border bg-[#1f1f24] text-[#c9c9cf]"
+                : "border-blk-border bg-(--blk-surface-2) text-[#c9c9cf]"
             }`}
           >
             {isLive && (
@@ -131,7 +131,7 @@ export function CurrentLesson({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-blk-border bg-[#0f0f12]/70 px-5 py-3 text-center">
+        <div className="rounded-2xl border border-blk-border bg-(--blk-surface-deep)/70 px-5 py-3 text-center">
           <div className="flex items-center justify-center gap-1 text-xs text-blk-muted">
             <MapPin className="size-3.5" />
             {tr("common.value.19p6wt1")}
@@ -150,7 +150,7 @@ export function CurrentLesson({
                 <span>{tr("teacher.current_lesson.proshlo", { formatDuration: formatDuration(nowMin - start) })}</span>
                 <span>{tr("teacher.current_lesson.do_konca", { formatDuration: formatDuration(end - nowMin) })}</span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-(--blk-track)">
                 <div
                   className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-700"
                   style={{ width: `${progress}%` }}

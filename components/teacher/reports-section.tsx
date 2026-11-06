@@ -275,7 +275,7 @@ export function ReportsSection() {
                 )
               )}
 
-              <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-blk-border bg-[#17171b] p-3">
+              <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-blk-border bg-(--blk-surface) p-3">
                 {preview(ctx, card.kind, scope).map((s) => (
                   <div key={s.label}>
                     <dt className="text-[11px] text-blk-muted">{s.label}</dt>

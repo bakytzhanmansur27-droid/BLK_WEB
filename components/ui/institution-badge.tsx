@@ -34,7 +34,7 @@ export function InstitutionLogo({
     );
   return (
     <span
-      className={`${s.box} flex shrink-0 items-center justify-center rounded-lg border border-blk-border bg-[#17171b] text-blk-accent`}
+      className={`${s.box} flex shrink-0 items-center justify-center rounded-lg border border-blk-border bg-(--blk-surface) text-blk-accent`}
     >
       <Building2 className={s.icon} />
     </span>

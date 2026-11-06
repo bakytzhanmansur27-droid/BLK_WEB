@@ -116,7 +116,7 @@ export function ApplyGroupModal({
               ))}
             </select>
           </Field>
-          <p className="flex items-start gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+          <p className="flex items-start gap-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
             <Users className="mt-0.5 size-4 shrink-0 text-blk-accent" />
             <span>
               {tr("admin.apply_group_modal.na_platnoy_osnove")}{" "}<b className="tabular-nums">{paid.length}</b>

@@ -51,7 +51,7 @@ export function AssignmentRosterModal({
           {rows.map((r) => (
             <li
               key={r.studentId}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
             >
               <Avatar seed={r.studentId} name={r.name} />
               <div className="min-w-0 flex-1 basis-40">

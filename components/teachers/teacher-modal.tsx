@@ -180,7 +180,7 @@ export function TeacherModal({
                     className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
                       active
                         ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                        : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                        : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                     }`}
                   >
                     {active && <Check className="size-3" strokeWidth={3} />}

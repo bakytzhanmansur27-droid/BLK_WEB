@@ -50,9 +50,9 @@ const navItems: NavItem[] = lazyList(() => ([
 
 const itemBase =
   "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] transition-colors max-md:justify-center max-md:px-0";
-const itemIdle = "text-[#c9c9cf] hover:bg-[#16161a] hover:text-blk-text";
+const itemIdle = "text-[#c9c9cf] hover:bg-(--blk-surface) hover:text-blk-text";
 const itemActive =
-  "bg-[#1c1c21] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]";
+  "bg-(--blk-surface-2) text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]";
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);

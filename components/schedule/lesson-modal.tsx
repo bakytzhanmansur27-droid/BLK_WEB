@@ -227,7 +227,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
           </Field>
 
           {/* Подсказка: свободные аудитории на этот день и пару */}
-          <div className="col-span-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3">
+          <div className="col-span-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-3">
             <div className="flex items-center gap-2 text-xs text-blk-muted">
               <DoorOpen className="size-3.5 text-blk-accent" />
               {free.length > 0

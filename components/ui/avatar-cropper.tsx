@@ -128,7 +128,7 @@ export function AvatarCropper({
         <div className="flex flex-col items-center gap-4 px-6 py-5">
           <div
             ref={viewRef}
-            className="relative touch-none overflow-hidden rounded-full bg-[#17171b] select-none"
+            className="relative touch-none overflow-hidden rounded-full bg-(--blk-surface) select-none"
             style={{ width: VIEW, height: VIEW }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);

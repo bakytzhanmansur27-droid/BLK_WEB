@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import { Building, GraduationCap, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useDatabase } from "@/lib/data/provider";
@@ -30,31 +31,18 @@ export function SpecialtiesView() {
             {tr("admin.specialties_view.specialnostey_kafedr", { count: db.specialties.length, count2: db.departments.length })}
           </p>
         </div>
-        <div
-          role="tablist"
-          aria-label={tr("admin.templates.spravochnik")}
-          className="flex rounded-xl border border-blk-border bg-blk-card p-1"
-        >
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
+        <GlassTabs label={tr("admin.templates.spravochnik")}>
+          {TABS.map(({ id, label, icon }) => (
+            <GlassTab
               key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
+              active={tab === id}
+              icon={icon}
               onClick={() => setTab(id)}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                tab === id
-                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:text-blk-text"
-              }`}
             >
-              <Icon
-                className={`size-4 ${tab === id ? "text-blk-accent" : ""}`}
-              />
               {label}
-            </button>
+            </GlassTab>
           ))}
-        </div>
+        </GlassTabs>
       </header>
 
       <div hidden={tab !== "specialties"}>

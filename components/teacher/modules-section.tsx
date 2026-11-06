@@ -77,7 +77,7 @@ const COMMON = "common";
 const targetKey = (t: UploadTarget) => ("moduleId" in t ? t.moduleId : COMMON);
 
 const iconButton =
-  "rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent disabled:pointer-events-none disabled:opacity-30";
+  "rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent disabled:pointer-events-none disabled:opacity-30";
 const dangerIconButton =
   "rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]";
 const addButton = `${secondaryButtonClass} px-3 py-1.5`;
@@ -262,7 +262,7 @@ export function ModulesSection() {
           <div className="flex items-center gap-3">
             <Layers className="size-5 text-blk-accent" />
             <h2 className="text-lg font-medium">{tr("teacher.modules_section.moduli")}</h2>
-            <span className="rounded-full bg-[#1f1f24] px-2 py-0.5 text-xs text-blk-muted">
+            <span className="rounded-full bg-(--blk-surface-2) px-2 py-0.5 text-xs text-blk-muted">
               {views.length}
             </span>
           </div>
@@ -448,10 +448,10 @@ function ModuleCard({
   return (
     <article
       aria-label={m.title}
-      className={`rounded-2xl border bg-[#141417] ${m.hidden ? "border-dashed border-[#34343b]" : "border-blk-border"}`}
+      className={`rounded-2xl border bg-(--blk-surface-soft) ${m.hidden ? "border-dashed border-(--blk-border-strong)" : "border-blk-border"}`}
     >
       <header className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pt-4">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#1f1f24] text-xs font-semibold text-blk-muted tabular-nums">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-(--blk-surface-2) text-xs font-semibold text-blk-muted tabular-nums">
           {m.position}
         </span>
         <div className="min-w-0 flex-1 basis-48">
@@ -547,7 +547,7 @@ function ModuleCard({
           return (
             <div
               key={a.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-3"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-3"
             >
               <ClipboardList className="size-4 shrink-0 text-blk-accent" />
               <div className="min-w-0 flex-1 basis-56">
@@ -619,7 +619,7 @@ function ModuleCard({
           return (
             <div
               key={f.id}
-              className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+              className="flex items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
             >
               <Icon className="size-4 shrink-0 text-blk-accent" />
               <button
@@ -651,7 +651,7 @@ function ModuleCard({
         {videos.map((v) => (
           <div
             key={v.id}
-            className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+            className="rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
           >
             <div className="flex items-center gap-3">
               <CirclePlay className="size-4 shrink-0 text-blk-accent" />
@@ -708,12 +708,12 @@ function ModuleCard({
 
 function UploadRow({ upload }: { upload: Upload }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5">
+    <div className="flex items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5">
       <Upload className="size-4 shrink-0 text-blk-accent" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm">{upload.name}</div>
         <div className="mt-1.5 flex items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#26262c]">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-(--blk-track)">
             <div
               className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent transition-[width] duration-150"
               style={{ width: `${upload.progress}%` }}
@@ -746,7 +746,7 @@ function CommonBlock({
   return (
     <article
       aria-label={tr("teacher.modules_section.obschee")}
-      className="rounded-2xl border border-blk-border bg-[#141417] p-4"
+      className="rounded-2xl border border-blk-border bg-(--blk-surface-soft) p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -767,7 +767,7 @@ function CommonBlock({
           return (
             <div
               key={f.id}
-              className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+              className="flex items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
             >
               <Icon className="size-4 shrink-0 text-blk-accent" />
               <button

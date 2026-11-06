@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import {
   ChartNoAxesCombined,
   ChevronRight,
@@ -47,7 +48,7 @@ import {
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { Avatar } from "@/components/ui/avatar";
 import { selectClass } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import { useNow } from "@/components/ui/use-now";
 import { analyticsWorkbook, riskReason } from "./analytics-export";
 import { BarList, ChartEmpty, ColumnChart, WeeklyLineChart } from "./charts";
@@ -238,7 +239,7 @@ function RiskTable({
           <li key={r.student.id}>
             <Link
               href={href(r.student.id)}
-              className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[#16161a]"
+              className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-(--blk-surface)"
             >
               <Avatar seed={r.student.id} name={r.student.name} />
               <div className="min-w-0 flex-1">
@@ -261,7 +262,7 @@ function RiskTable({
 
       {/* Планшет и ПК — таблица */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-sm">
+        <GlassTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-blk-border text-left text-xs text-blk-muted">
               <th className="px-5 py-3 font-medium">{tr("common.verify_view.student")}</th>
@@ -276,7 +277,7 @@ function RiskTable({
             {pageRows.map((r) => (
               <tr
                 key={r.student.id}
-                className="border-b border-blk-border/60 last:border-0 hover:bg-[#16161a]"
+                className="border-b border-blk-border/60 last:border-0 hover:bg-(--blk-surface)"
               >
                 <td className="px-5 py-2.5">
                   <Link
@@ -305,7 +306,7 @@ function RiskTable({
               </tr>
             ))}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
       {rows.length > PAGE_SIZE && (
         <Pagination
@@ -328,7 +329,7 @@ function FillBar({ value }: { value: number | null }) {
     return <span className="text-xs text-blk-muted">{tr("admin.analytics_view.par_ne_bylo")}</span>;
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-20 rounded-full bg-[#26262c]">
+      <div className="h-1.5 w-20 rounded-full bg-(--blk-track)">
         <div
           style={{ width: `${Math.max(value, 2)}%` }}
           className={`h-full rounded-full ${value < 80 ? "bg-amber-300" : "bg-blk-accent"}`}
@@ -386,7 +387,7 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
         ))}
       </ul>
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-sm">
+        <GlassTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-blk-border text-left text-xs text-blk-muted">
               <th className="px-5 py-3 font-medium">{tr("common.value.ls9ua4")}</th>
@@ -430,7 +431,7 @@ function TeacherTable({ rows }: { rows: TeacherActivity[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
     </>
   );
@@ -695,7 +696,7 @@ function Analytics({ now }: { now: Date }) {
         <div
           role="radiogroup"
           aria-label={tr("admin.analytics_view.kakie_bally")}
-          className="flex rounded-xl border border-blk-border bg-[#17171b] p-1 max-sm:w-full sm:ml-auto"
+          className="flex rounded-xl border border-blk-border bg-(--blk-surface) p-1 max-sm:w-full sm:ml-auto"
         >
           {(["final", "current"] as const).map((m) => (
             <button

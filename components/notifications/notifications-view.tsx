@@ -276,7 +276,7 @@ export function NotificationsView() {
                         className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors ${
                           active
                             ? ring
-                            : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                            : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                         }`}
                       >
                         <Icon className="size-4" />
@@ -330,11 +330,11 @@ export function NotificationsView() {
             <div className="flex items-center gap-3">
               <Inbox className="size-5 text-blk-accent" />
               <h2 className="text-lg font-medium">{tr("admin.notifications_view.istoriya_rassylok")}</h2>
-              <span className="rounded-full bg-[#1f1f24] px-2 py-0.5 text-xs text-blk-muted tabular-nums">
+              <span className="rounded-full bg-(--blk-surface-2) px-2 py-0.5 text-xs text-blk-muted tabular-nums">
                 {history.length}
               </span>
             </div>
-            <label className="flex w-full items-center gap-2.5 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2 transition-colors focus-within:border-blk-accent/60 sm:w-64">
+            <label className="flex w-full items-center gap-2.5 rounded-xl border border-blk-border bg-(--blk-surface) px-3 py-2 transition-colors focus-within:border-blk-accent/60 sm:w-64">
               <Search className="size-4 text-blk-muted" />
               <input
                 value={query}
@@ -368,7 +368,7 @@ export function NotificationsView() {
                   className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
                     active
                       ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                      : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                      : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                   }`}
                 >
                   {Icon && <Icon className="size-3.5" />}
@@ -391,7 +391,7 @@ export function NotificationsView() {
                     className={`flex gap-4 rounded-xl border p-4 transition-colors duration-700 ${
                       n.id === freshId
                         ? "border-blk-accent/50 bg-blk-accent/5"
-                        : "border-transparent hover:border-blk-border hover:bg-[#17171b]"
+                        : "border-transparent hover:border-blk-border hover:bg-(--blk-surface)"
                     }`}
                   >
                     <div

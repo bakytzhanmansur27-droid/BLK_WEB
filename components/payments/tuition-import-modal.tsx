@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import { CircleCheck, CircleX, FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -180,7 +181,7 @@ export function TuitionImportModal({
         </div>
       </div>
 
-      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
           {tr("admin.tuition_import_modal.dobavitsya", { inserts })}
@@ -196,7 +197,7 @@ export function TuitionImportModal({
       </div>
 
       <div className="mx-6 mt-3 max-h-[42vh] overflow-auto rounded-xl border border-blk-border">
-        <table className="w-full min-w-[680px] text-left text-xs">
+        <GlassTable className="w-full min-w-[680px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[
@@ -267,7 +268,7 @@ export function TuitionImportModal({
               );
             })}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
 
       <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-blk-border px-6 py-4">

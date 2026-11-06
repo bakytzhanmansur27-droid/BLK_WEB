@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import {
   Bell,
   Building2,
@@ -293,7 +294,7 @@ export function SettingsView() {
   // Раздел — в адресе (/settings#security: прямая ссылка, перезагрузка)
   const [hashTab, setTab] = useHashTab<Section>(TAB_IDS, "profile");
   const tab = hashTab ?? "profile";
-  const tabsRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   useActiveTabInView(tabsRef, hashTab);
   const [saved, setSaved] = useState<Settings>(initialSettings);
   const [draft, setDraft] = useState<Settings>(initialSettings);
@@ -444,42 +445,28 @@ export function SettingsView() {
 
       <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* Tabs */}
-        <nav
+        <GlassTabs
           ref={tabsRef}
-          role="tablist"
-          aria-label={tr("admin.institution_view.razdely_nastroek")}
-          aria-orientation="vertical"
-          className="flex gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-2 lg:sticky lg:top-7 lg:flex-col"
+          vertical
+          label={tr("admin.institution_view.razdely_nastroek")}
         >
-          {tabs.map(({ id, label, icon: Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(id)}
-                className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${
-                  active
-                    ? "bg-(--blk-surface-2) text-blk-text"
-                    : "text-[#c9c9cf] hover:bg-(--blk-surface) hover:text-blk-text"
-                }`}
-              >
-                <Icon
-                  className={`size-4 ${active ? "text-blk-accent" : "text-blk-muted"}`}
+          {tabs.map(({ id, label, icon }) => (
+            <GlassTab
+              key={id}
+              active={tab === id}
+              icon={icon}
+              onClick={() => setTab(id)}
+            >
+              <span className="flex-1 text-left">{label}</span>
+              {dirtySections.has(id) && (
+                <span
+                  title={tr("admin.settings_view.est_nesohranennye_izmeneniya")}
+                  className="size-1.5 rounded-full bg-blk-accent"
                 />
-                <span className="flex-1">{label}</span>
-                {dirtySections.has(id) && (
-                  <span
-                    title={tr("admin.settings_view.est_nesohranennye_izmeneniya")}
-                    className="size-1.5 rounded-full bg-blk-accent"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+              )}
+            </GlassTab>
+          ))}
+        </GlassTabs>
 
         {/* Content */}
         <div className="flex min-w-0 flex-col gap-6" role="tabpanel">

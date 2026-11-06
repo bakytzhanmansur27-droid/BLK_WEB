@@ -215,7 +215,7 @@ function NextLessonCard({
         className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-blk-accent)_16%,transparent),transparent_60%)]"
       />
       {!now ? (
-        <div className="h-44 animate-pulse rounded-2xl bg-[#17171b]" />
+        <div className="h-44 animate-pulse rounded-2xl bg-(--blk-surface)" />
       ) : !next ? (
         <p className="relative flex items-center gap-2 text-sm text-blk-muted">
           <Moon className="size-4 text-blk-accent" />{tr("teacher.current_lesson.v_raspisanii_net_vashih_par")}
@@ -264,7 +264,7 @@ function LessonBody({
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ${
             next.live
               ? "bg-blk-accent/15 text-blk-accent"
-              : "bg-[#1f1f24] text-[#c9c9cf]"
+              : "bg-(--blk-surface-2) text-[#c9c9cf]"
           }`}
         >
           {next.live && (
@@ -286,7 +286,7 @@ function LessonBody({
         {lesson.group}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-[#0f0f12]/70 px-3.5 py-3">
+        <div className="rounded-2xl bg-(--blk-surface-deep)/70 px-3.5 py-3">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <MapPin className="size-3.5" />
             {tr("common.blink_screen.kabinet")}
@@ -295,7 +295,7 @@ function LessonBody({
             {lesson.room}
           </div>
         </div>
-        <div className="rounded-2xl bg-[#0f0f12]/70 px-3.5 py-3">
+        <div className="rounded-2xl bg-(--blk-surface-deep)/70 px-3.5 py-3">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <Clock className="size-3.5" />
             {tr("teacher.today_screen.para", { value: lesson.slot + 1 })}
@@ -316,7 +316,7 @@ function LessonBody({
               <span>{tr("teacher.current_lesson.proshlo", { formatDuration: formatDuration(nowMin - start) })}</span>
               <span>{tr("teacher.current_lesson.do_konca", { formatDuration: formatDuration(end - nowMin) })}</span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26262c]">
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-(--blk-track)">
               <div
                 className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
                 style={{ width: `${progress}%` }}
@@ -342,7 +342,7 @@ function LessonBody({
         <button
           type="button"
           onClick={() => onJournal(lesson)}
-          className="flex h-12 items-center justify-center gap-2 rounded-xl border border-blk-border bg-[#17171b] text-sm font-medium active:scale-[0.98]"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl border border-blk-border bg-(--blk-surface) text-sm font-medium active:scale-[0.98]"
         >
           <NotebookPen className="size-4" />
           {tr("teacher.today_screen.zhurnal")}
@@ -353,7 +353,7 @@ function LessonBody({
           className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold active:scale-[0.98] ${
             qrOpen
               ? "bg-blk-accent text-[#1a1014]"
-              : "border border-blk-border bg-[#17171b] text-blk-muted"
+              : "border border-blk-border bg-(--blk-surface) text-blk-muted"
           }`}
         >
           <QrCode className="size-4" />

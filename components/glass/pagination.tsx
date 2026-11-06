@@ -4,7 +4,7 @@ import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 const arrowClass =
-  "rounded-lg p-2 text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] disabled:pointer-events-none disabled:opacity-40";
+  "rounded-lg p-2 text-[#c9c9cf] transition-colors hover:bg-(--blk-surface-2) disabled:pointer-events-none disabled:opacity-40";
 
 /** Футер таблицы: «1–10 из N» + номера страниц; loading — идёт запрос страницы. */
 export function Pagination({
@@ -59,7 +59,7 @@ export function Pagination({
               className={`min-w-8 rounded-lg px-2 py-1.5 tabular-nums transition-colors ${
                 n === page
                   ? "bg-blk-accent/15 text-blk-accent"
-                  : "text-[#c9c9cf] hover:bg-[#1c1c21]"
+                  : "text-[#c9c9cf] hover:bg-(--blk-surface-2)"
               }`}
             >
               {n}

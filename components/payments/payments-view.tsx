@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import {
   ClipboardList,
   History,
@@ -85,39 +86,28 @@ export function PaymentsView() {
         </select>
       </header>
 
-      <div
-        role="tablist"
-        aria-label={tr("admin.payments_view.razdely_oplaty")}
-        className="mt-6 flex gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
+      <GlassTabs
+        label={tr("admin.payments_view.razdely_oplaty")}
+        className="mt-6 w-fit max-w-full"
       >
-        {TABS.map(({ id, label, icon: Icon }) => {
-          const active = hashTab === id;
-          return (
-            <button
-              key={id}
-              id={`tab-${id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`panel-${id}`}
-              onClick={() => setTab(id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition-colors ${
-                active
-                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:bg-[#17171b] hover:text-blk-text"
-              }`}
-            >
-              <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />
-              {label}
-              {id === "review" && pending > 0 && (
-                <span className="rounded-full bg-blk-accent/15 px-1.5 text-[11px] font-medium text-blk-accent tabular-nums">
-                  {pending}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+        {TABS.map(({ id, label, icon }) => (
+          <GlassTab
+            key={id}
+            id={`tab-${id}`}
+            panel={`panel-${id}`}
+            active={hashTab === id}
+            icon={icon}
+            onClick={() => setTab(id)}
+          >
+            {label}
+            {id === "review" && pending > 0 && (
+              <span className="rounded-full bg-blk-accent/15 px-1.5 text-[11px] font-medium text-blk-accent tabular-nums">
+                {pending}
+              </span>
+            )}
+          </GlassTab>
+        ))}
+      </GlassTabs>
 
       <div className="mt-4">
         <div

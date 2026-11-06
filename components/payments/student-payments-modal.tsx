@@ -88,7 +88,7 @@ export function PaymentRow({
           type="button"
           onClick={() => void openReceipt(p).catch((e) => toastDataError(e))}
           aria-label={tr("admin.student_payments_modal.otkryt_chek_ot", { dayText: dayText(p.paidOn) })}
-          className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
+          className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent"
         >
           <ExternalLink className="size-4" />
         </button>
@@ -276,7 +276,7 @@ export function StudentPaymentsModal({
                       {summary.lines.map((l, i) => (
                         <li
                           key={l.id ?? l.dueDate}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+                          className="flex items-center justify-between gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
                         >
                           <span
                             data-selectable

@@ -63,7 +63,7 @@ export function ReviewModal({
     <Modal title={tr("teacher.review_modal.proverka_raboty")} onClose={onClose}>
       <form onSubmit={accept} noValidate>
         <div className="flex flex-col gap-4 px-6 py-5">
-          <div className="rounded-xl border border-blk-border bg-[#17171b] p-4">
+          <div className="rounded-xl border border-blk-border bg-(--blk-surface) p-4">
             <div className="text-sm font-medium">{submission.student}</div>
             <div className="mt-0.5 text-xs text-blk-muted">
               {submission.group} · {submission.assignment}

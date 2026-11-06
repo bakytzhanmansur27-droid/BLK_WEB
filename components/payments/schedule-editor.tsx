@@ -105,7 +105,7 @@ export function ScheduleEditor({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-blk-border bg-[#17171b] p-3">
+      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-blk-border bg-(--blk-surface) p-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-[#c9c9cf]">{tr("admin.schedule_editor.platezhey")}</span>
           <select

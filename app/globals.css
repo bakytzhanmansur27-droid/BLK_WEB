@@ -22,6 +22,9 @@
   --blk-surface-soft: #141417;
   --blk-surface-2: #1f1f24;
   --blk-track: #26262c;
+  /* Утопленные блоки и заметная граница */
+  --blk-surface-deep: #0f0f12;
+  --blk-border-strong: #34343b;
   --background: #0a0a0c;
   --foreground: #f3f3f5;
   color-scheme: dark;

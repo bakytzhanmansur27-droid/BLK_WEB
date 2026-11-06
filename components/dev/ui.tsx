@@ -81,7 +81,7 @@ export function Stat({
   tone?: Tone;
 }) {
   return (
-    <div className="min-w-0 rounded-xl bg-[#17171b] p-3.5">
+    <div className="min-w-0 rounded-xl bg-(--blk-surface) p-3.5">
       <div className="truncate text-xs text-blk-muted">{label}</div>
       <div
         className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${TONE_TEXT[tone]}`}
@@ -104,11 +104,11 @@ export const TONE_TEXT: Record<Tone, string> = {
 };
 
 const TONE_BADGE: Record<Tone, string> = {
-  default: "bg-[#26262c] text-[#c9c9cf]",
+  default: "bg-(--blk-track) text-[#c9c9cf]",
   good: "bg-emerald-400/10 text-emerald-300",
   warn: "bg-amber-400/10 text-amber-300",
   bad: "bg-[#ff5c8a]/10 text-[#ff8fae]",
-  muted: "bg-[#1f1f24] text-blk-muted",
+  muted: "bg-(--blk-surface-2) text-blk-muted",
 };
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
@@ -136,7 +136,7 @@ export function ReloadButton({
       disabled={loading}
       title="Обновить"
       aria-label="Обновить"
-      className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-[#1c1c21] hover:text-blk-text disabled:opacity-60"
+      className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text disabled:opacity-60"
     >
       <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
     </button>

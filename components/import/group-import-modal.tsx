@@ -81,7 +81,7 @@ export function GroupImportModal({
           </div>
           <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
             {report.added.length > 0 && (
-              <p className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+              <p className="rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
                 {tr("admin.group_import_modal.sozdany")}{" "}
                 <span className="text-blk-muted">
                   {report.added.map((a) => a.id).join(", ")}

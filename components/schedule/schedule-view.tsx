@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import {
   Clock,
   Coffee,
@@ -124,10 +125,10 @@ function LessonCard({
   return (
     <div
       onClick={onEdit}
-      className={`group/card relative cursor-pointer overflow-hidden rounded-xl border bg-[#17171b] py-2.5 pr-2.5 pl-3.5 transition-colors hover:bg-[#1a1a1f] ${
+      className={`group/card relative cursor-pointer overflow-hidden rounded-xl border bg-(--blk-surface) py-2.5 pr-2.5 pl-3.5 transition-colors hover:bg-[#1a1a1f] ${
         conflicts.length
           ? "border-[#ff5c8a]/60 shadow-[0_0_0_1px_rgba(255,92,138,0.15)] hover:border-[#ff5c8a]"
-          : "border-blk-border hover:border-[#34343b]"
+          : "border-blk-border hover:border-(--blk-border-strong)"
       }`}
     >
       <span
@@ -182,7 +183,7 @@ function LessonCard({
             e.stopPropagation();
             onEdit();
           }}
-          className="rounded-md p-1 text-blk-muted transition hover:bg-[#1f1f24] hover:text-blk-accent"
+          className="rounded-md p-1 text-blk-muted transition hover:bg-(--blk-surface-2) hover:text-blk-accent"
         >
           <Pencil className="size-3.5" />
         </button>
@@ -229,7 +230,7 @@ function LunchBreak({ className = "" }: { className?: string }) {
   const to = slots()[lunchAfterSlot() + 1].start;
   return (
     <div
-      className={`flex items-center justify-center gap-2 border-b border-blk-border bg-[#101013] py-2 text-xs text-blk-muted ${className}`}
+      className={`flex items-center justify-center gap-2 border-b border-blk-border bg-(--blk-surface-deep) py-2 text-xs text-blk-muted ${className}`}
     >
       <Coffee className="size-3.5 text-blk-accent/70" />
       {tr("admin.schedule_view.bolshoy_pereryv", { from, to })}
@@ -387,36 +388,23 @@ export function ScheduleView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div
-            role="tablist"
-            aria-label={tr("admin.schedule_view.vid_raspisaniya")}
-            className="flex rounded-xl border border-blk-border bg-blk-card p-1"
-          >
+          <GlassTabs label={tr("admin.schedule_view.vid_raspisaniya")}>
             {(
               [
                 { id: "week", label: "Неделя", icon: Columns3 },
                 { id: "day", label: "День", icon: Rows3 },
               ] as const
-            ).map(({ id, label, icon: Icon }) => (
-              <button
+            ).map(({ id, label, icon }) => (
+              <GlassTab
                 key={id}
-                type="button"
-                role="tab"
-                aria-selected={view === id}
+                active={view === id}
+                icon={icon}
                 onClick={() => setView(id)}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                  view === id
-                    ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                    : "text-blk-muted hover:text-blk-text"
-                }`}
               >
-                <Icon
-                  className={`size-4 ${view === id ? "text-blk-accent" : ""}`}
-                />
                 {valueLabel(label)}
-              </button>
+              </GlassTab>
             ))}
-          </div>
+          </GlassTabs>
 
           <select
             value={group}
@@ -617,7 +605,7 @@ export function ScheduleView() {
                   className={`flex min-w-[120px] flex-1 flex-col items-start rounded-xl border px-4 py-2.5 text-left transition-colors ${
                     active
                       ? "border-blk-accent/50 bg-blk-accent/10"
-                      : "border-blk-border bg-blk-card hover:border-[#34343b]"
+                      : "border-blk-border bg-blk-card hover:border-(--blk-border-strong)"
                   }`}
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">

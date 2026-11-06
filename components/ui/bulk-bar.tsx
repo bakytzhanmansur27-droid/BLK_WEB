@@ -33,7 +33,7 @@ export const bulkButtonClass =
 
 /** Компактный select для панели действий: выбор сразу применяет действие. */
 export const bulkSelectClass =
-  "rounded-lg border border-blk-border bg-[#17171b] px-2.5 py-1.5 text-sm text-[#e4e4e9] outline-none transition-colors hover:border-blk-accent/40 focus:border-blk-accent/60 disabled:opacity-50";
+  "rounded-lg border border-blk-border bg-(--blk-surface) px-2.5 py-1.5 text-sm text-[#e4e4e9] outline-none transition-colors hover:border-blk-accent/40 focus:border-blk-accent/60 disabled:opacity-50";
 
 /**
  * Панель действий над отмеченными строками: «Выбрано: N», свои действия,
@@ -126,7 +126,7 @@ export function ArchiveToggle({
       className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
         active
           ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-          : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+          : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
       }`}
     >
       <Archive className="size-4" />

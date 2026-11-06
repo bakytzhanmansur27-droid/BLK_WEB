@@ -41,7 +41,7 @@ function Tooltip({
     <div
       role="status"
       style={{ left: `${left}%` }}
-      className={`pointer-events-none absolute top-0 z-10 ${align} rounded-lg border border-blk-border bg-[#17171b] px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg shadow-black/40`}
+      className={`pointer-events-none absolute top-0 z-10 ${align} rounded-lg border border-blk-border bg-(--blk-surface) px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg shadow-black/40`}
     >
       {children}
     </div>
@@ -287,7 +287,7 @@ export function ColumnChart({
                 {active === d.id && (
                   <span
                     role="status"
-                    className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-lg border border-blk-border bg-[#17171b] px-2.5 py-1.5 text-left text-xs whitespace-nowrap shadow-lg shadow-black/40"
+                    className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-lg border border-blk-border bg-(--blk-surface) px-2.5 py-1.5 text-left text-xs whitespace-nowrap shadow-lg shadow-black/40"
                   >
                     <span className="text-blk-muted">{d.label}</span>
                     <br />
@@ -370,7 +370,7 @@ export function BarList({
               )}
             </span>
           </div>
-          <div className="relative mt-1.5 h-2 rounded-full bg-[#26262c]">
+          <div className="relative mt-1.5 h-2 rounded-full bg-(--blk-track)">
             {d.value !== null && (
               <div
                 style={{ width: `${Math.max(d.value, 1)}%` }}

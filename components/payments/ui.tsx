@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusBadge, type StatusTone } from "@/components/glass/status-badge";
 import { type InputHTMLAttributes } from "react";
 import { fieldClass } from "@/components/ui/modal";
 import {
@@ -13,28 +14,25 @@ import {
 } from "@/lib/data";
 import { tr, intlLocale } from "@/lib/i18n";
 
-const BADGE =
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
-
-export const PAYMENT_TONE: Record<PaymentStatus, string> = {
-  pending: "bg-amber-300/10 text-amber-300",
-  confirmed: "bg-emerald-300/10 text-emerald-300",
-  rejected: "bg-[#ff5c8a]/10 text-[#ff8fae]",
-  annulled: "bg-[#26262c] text-blk-muted",
+const PAYMENT_TONE: Record<PaymentStatus, StatusTone> = {
+  pending: "warning",
+  confirmed: "success",
+  rejected: "danger",
+  annulled: "neutral",
 };
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   return (
-    <span className={`${BADGE} ${PAYMENT_TONE[status]}`}>
+    <StatusBadge tone={PAYMENT_TONE[status]}>
       {PAYMENT_STATUS_LABEL[status]}
-    </span>
+    </StatusBadge>
   );
 }
 
-const SCHEDULE_TONE: Record<ScheduleLineStatus, string> = {
-  paid: "bg-emerald-300/10 text-emerald-300",
-  pending: "bg-[#26262c] text-[#c9c9cf]",
-  overdue: "bg-[#ff5c8a]/10 text-[#ff8fae]",
+const SCHEDULE_TONE: Record<ScheduleLineStatus, StatusTone> = {
+  paid: "success",
+  pending: "neutral",
+  overdue: "danger",
 };
 
 export function ScheduleStatusBadge({
@@ -43,9 +41,9 @@ export function ScheduleStatusBadge({
   status: ScheduleLineStatus;
 }) {
   return (
-    <span className={`${BADGE} ${SCHEDULE_TONE[status]}`}>
+    <StatusBadge tone={SCHEDULE_TONE[status]}>
       {SCHEDULE_STATUS_LABEL[status]}
-    </span>
+    </StatusBadge>
   );
 }
 
@@ -65,7 +63,7 @@ export function PaymentProgress({
       aria-valuemax={100}
       aria-valuenow={pct}
       aria-label={tr("common.admin_ui.oplacheno", { pct })}
-      className={`h-2 overflow-hidden rounded-full bg-[#26262c] ${className}`}
+      className={`h-2 overflow-hidden rounded-full bg-(--blk-track) ${className}`}
     >
       <div
         className="h-full rounded-full bg-gradient-to-r from-(--blk-accent-deep) to-blk-accent motion-safe:transition-[width] motion-safe:duration-500"
@@ -120,7 +118,7 @@ export function SummaryTiles({
       {tiles.map((t) => (
         <div
           key={t.label}
-          className={`rounded-2xl border border-blk-border bg-[#17171b] ${compact ? "flex items-baseline justify-between gap-3 px-4 py-3" : "px-4 py-3.5"}`}
+          className={`rounded-2xl border border-blk-border bg-(--blk-surface) ${compact ? "flex items-baseline justify-between gap-3 px-4 py-3" : "px-4 py-3.5"}`}
         >
           <div className="text-sm text-blk-muted">{t.label}</div>
           <div className={compact ? "text-right" : ""}>

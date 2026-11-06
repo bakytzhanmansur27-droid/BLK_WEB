@@ -1,11 +1,13 @@
 "use client";
 
+import { SearchField } from "@/components/glass/filters";
+import { GlassTable } from "@/components/glass/table";
 import { FileSpreadsheet, LoaderCircle, Search, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { downloadXlsx } from "@/components/ui/bulk-bar";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { secondaryButtonClass, selectClass } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import {
   academicYearLabel,
   almatyToday,
@@ -133,16 +135,13 @@ export function DebtorsPanel({
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-blk-border bg-blk-card p-3">
-        <label className="flex min-w-[200px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
+        <SearchField
+          className="min-w-[200px] flex-1"
             value={query}
             onChange={(e) => reset(setQuery)(e.target.value)}
             placeholder={tr("admin.debtors_panel.fio_ili_id_studenta")}
             aria-label={tr("admin.debtors_panel.poisk_dolzhnika")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        />
         <select
           value={group}
           onChange={(e) => reset(setGroup)(e.target.value)}
@@ -214,8 +213,7 @@ export function DebtorsPanel({
       </p>
 
       <section className="overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-sm">
+        <GlassTable className="w-full min-w-[780px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.student")}</th>
@@ -230,7 +228,7 @@ export function DebtorsPanel({
                 <tr
                   key={r.studentId}
                   onClick={() => onOpenStudent(r.studentId)}
-                  className="cursor-pointer border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-[#17171b]"
+                  className="cursor-pointer border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-(--blk-surface)"
                 >
                   <td className="py-3 pr-4 pl-5">
                     <button
@@ -308,8 +306,7 @@ export function DebtorsPanel({
                 </tr>
               )}
             </tbody>
-          </table>
-        </div>
+          </GlassTable>
         <Pagination
           page={currentPage}
           totalPages={totalPages}

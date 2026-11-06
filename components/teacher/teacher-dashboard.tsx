@@ -141,7 +141,7 @@ function TodaySchedule({
         <h2 className="text-lg font-medium">
           {!day || day.isToday ? tr("teacher.today_screen.pary_segodnya") : tr("teacher.today_screen.pary", { label: day.label })}
         </h2>
-        <span className="ml-auto rounded-full bg-[#1f1f24] px-2 py-0.5 text-xs text-blk-muted">
+        <span className="ml-auto rounded-full bg-(--blk-surface-2) px-2 py-0.5 text-xs text-blk-muted">
           {lessons.length}
         </span>
       </div>
@@ -155,7 +155,7 @@ function TodaySchedule({
               <button
                 type="button"
                 onClick={() => onSelect(l)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[#17171b] ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-(--blk-surface) ${
                   status === "live"
                     ? "bg-blk-accent/5 ring-1 ring-blk-accent/30"
                     : ""
@@ -227,7 +227,7 @@ function GroupsList({
           return (
             <li
               key={g.id}
-              className="rounded-xl border border-blk-border bg-[#17171b] p-4"
+              className="rounded-xl border border-blk-border bg-(--blk-surface) p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-semibold">{g.id}</span>
@@ -259,7 +259,7 @@ function GroupsList({
                   </span>
                   <span className="tabular-nums">{g.attendance}%</span>
                 </div>
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#26262c]">
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-(--blk-track)">
                   <div
                     className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
                     style={{ width: `${g.attendance}%` }}
@@ -374,8 +374,8 @@ export function TeacherDashboard() {
               onClick={() => switchTab(id)}
               className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition-colors ${
                 active
-                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:bg-[#17171b] hover:text-blk-text"
+                  ? "bg-(--blk-surface-2) text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                  : "text-blk-muted hover:bg-(--blk-surface) hover:text-blk-text"
               }`}
             >
               <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />

@@ -246,7 +246,7 @@ function GateMessage({
 
 /** Каркас страницы админки: заголовок, три карточки, основной блок. */
 function LoadingSkeleton() {
-  const block = "rounded-2xl bg-[#17171b] motion-safe:animate-pulse";
+  const block = "rounded-2xl bg-(--blk-surface) motion-safe:animate-pulse";
   return (
     <main
       aria-busy="true"

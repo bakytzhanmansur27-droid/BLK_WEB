@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import {
   Download,
   LoaderCircle,
@@ -206,8 +207,7 @@ export function SpecialtiesPanel() {
       </div>
 
       <section className="mt-4 overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+        <GlassTable className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.value.1w5hvif")}</th>
@@ -221,7 +221,7 @@ export function SpecialtiesPanel() {
               {filtered.map((s) => (
                 <tr
                   key={s.id}
-                  className="border-b border-blk-border/70 transition-colors last:border-0 hover:bg-[#17171b]"
+                  className="border-b border-blk-border/70 transition-colors last:border-0 hover:bg-(--blk-surface)"
                 >
                   <td
                     data-selectable
@@ -238,7 +238,7 @@ export function SpecialtiesPanel() {
                     )}
                   </td>
                   <td className="py-3 pr-4">
-                    <span className="rounded-full border border-blk-border bg-[#17171b] px-2.5 py-0.5 text-xs text-[#c9c9cf]">
+                    <span className="rounded-full border border-blk-border bg-(--blk-surface) px-2.5 py-0.5 text-xs text-[#c9c9cf]">
                       {valueLabel(s.level)}
                     </span>
                   </td>
@@ -251,7 +251,7 @@ export function SpecialtiesPanel() {
                         type="button"
                         aria-label={tr("admin.students_view.redaktirovat", { name: s.name })}
                         onClick={() => setModal({ mode: "edit", specialty: s })}
-                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
+                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent"
                       >
                         <Pencil className="size-4" />
                       </button>
@@ -280,8 +280,7 @@ export function SpecialtiesPanel() {
                 </tr>
               )}
             </tbody>
-          </table>
-        </div>
+          </GlassTable>
       </section>
 
       {modal && (

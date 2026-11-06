@@ -54,7 +54,7 @@ export function WelcomeSplash({
           {message}
         </p>
 
-        <div className="mt-7 h-1 overflow-hidden rounded-full bg-[#26262c]">
+        <div className="mt-7 h-1 overflow-hidden rounded-full bg-(--blk-track)">
           <div
             className="h-full origin-left rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent shadow-[0_0_12px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] animate-[blk-progress_linear_forwards]"
             style={{ animationDuration: `${durationMs}ms` }}

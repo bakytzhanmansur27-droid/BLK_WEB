@@ -1,5 +1,7 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
+import { GlassTable } from "@/components/glass/table";
 import {
   CalendarRange,
   Check,
@@ -158,7 +160,7 @@ function Choice<T extends string>({
             className={`rounded-xl border px-3.5 py-2 text-sm transition-colors ${
               active
                 ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
             }`}
           >
             {o.label}
@@ -352,34 +354,23 @@ export function InstitutionView() {
         </div>
       </header>
 
-      <div
-        role="tablist"
-        aria-label={tr("admin.institution_view.razdely_nastroek")}
-        className="mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl border border-blk-border bg-blk-card p-1.5"
+      <GlassTabs
+        label={tr("admin.institution_view.razdely_nastroek")}
+        className="mt-6 w-fit max-w-full"
       >
-        {TABS.map(({ id, label, icon: Icon }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              id={`tab-${id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`panel-${id}`}
-              onClick={() => setTab(id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition-colors ${
-                active
-                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:bg-[#17171b] hover:text-blk-text"
-              }`}
-            >
-              <Icon className={`size-4 ${active ? "text-blk-accent" : ""}`} />
-              {valueLabel(label)}
-            </button>
-          );
-        })}
-      </div>
+        {TABS.map(({ id, label, icon }) => (
+          <GlassTab
+            key={id}
+            id={`tab-${id}`}
+            panel={`panel-${id}`}
+            active={tab === id}
+            icon={icon}
+            onClick={() => setTab(id)}
+          >
+            {valueLabel(label)}
+          </GlassTab>
+        ))}
+      </GlassTabs>
 
       <div
         id="panel-certificates"
@@ -513,8 +504,8 @@ export function InstitutionView() {
                       onClick={() => patch({ accent: id })}
                       className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
                         active
-                          ? "border-blk-text/40 bg-[#1f1f24] text-blk-text"
-                          : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b]"
+                          ? "border-blk-text/40 bg-(--blk-surface-2) text-blk-text"
+                          : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong)"
                       }`}
                     >
                       <span
@@ -545,7 +536,7 @@ export function InstitutionView() {
                   key={k}
                   type="button"
                   onClick={() => applyPreset(k)}
-                  className="rounded-full border border-blk-border bg-[#17171b] px-3 py-1 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-text"
+                  className="rounded-full border border-blk-border bg-(--blk-surface) px-3 py-1 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-text"
                 >
                   {tr("admin.institution_view.min_peremena_bolshaya", { value: KIND_LABEL[k], duration: BELL_PRESETS[k].duration, breakMin: BELL_PRESETS[k].breakMin, longBreak: BELL_PRESETS[k].longBreak })}
                 </button>
@@ -643,7 +634,7 @@ export function InstitutionView() {
                     : null;
                 return (
                   <li key={i}>
-                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3 py-2">
                       <span className="w-14 text-sm font-medium">
                         {tr("admin.institution_view.para", { value: i + 1 })}
                       </span>
@@ -713,8 +704,7 @@ export function InstitutionView() {
             description={tr("admin.institution_view.itog_ot_balla_bukva_gpa")}
             error={errors.scale ?? errors.thresholds}
           >
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-sm">
+            <GlassTable className="w-full min-w-[420px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-blk-muted">
                     <th className="pb-2 font-medium">{tr("admin.institution_view.ot_balla")}</th>
@@ -737,7 +727,7 @@ export function InstitutionView() {
                             onChange={(e) =>
                               setRow(i, { min: num(e.target.value) })
                             }
-                            className="w-20 rounded-lg border border-blk-border bg-[#17171b] px-2 py-1 tabular-nums outline-none focus:border-blk-accent/60"
+                            className="w-20 rounded-lg border border-blk-border bg-(--blk-surface) px-2 py-1 tabular-nums outline-none focus:border-blk-accent/60"
                           />
                         </td>
                         <td className="py-1.5 pr-2 text-blk-muted tabular-nums">
@@ -751,7 +741,7 @@ export function InstitutionView() {
                             onChange={(e) =>
                               setRow(i, { letter: e.target.value })
                             }
-                            className="w-16 rounded-lg border border-blk-border bg-[#17171b] px-2 py-1 font-semibold outline-none focus:border-blk-accent/60"
+                            className="w-16 rounded-lg border border-blk-border bg-(--blk-surface) px-2 py-1 font-semibold outline-none focus:border-blk-accent/60"
                           />
                         </td>
                         <td className="py-1.5 pr-2">
@@ -762,7 +752,7 @@ export function InstitutionView() {
                             onChange={(e) =>
                               setRow(i, { points: num(e.target.value) })
                             }
-                            className="w-20 rounded-lg border border-blk-border bg-[#17171b] px-2 py-1 tabular-nums outline-none focus:border-blk-accent/60"
+                            className="w-20 rounded-lg border border-blk-border bg-(--blk-surface) px-2 py-1 tabular-nums outline-none focus:border-blk-accent/60"
                           />
                         </td>
                         <td className="py-1.5 text-right">
@@ -775,7 +765,7 @@ export function InstitutionView() {
                               })
                             }
                             disabled={draft.scale.length <= 2}
-                            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-[#1c1c21] hover:text-[#ff8fae] disabled:opacity-30"
+                            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-[#ff8fae] disabled:opacity-30"
                           >
                             <Trash2 className="size-4" />
                           </button>
@@ -784,8 +774,7 @@ export function InstitutionView() {
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+              </GlassTable>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"

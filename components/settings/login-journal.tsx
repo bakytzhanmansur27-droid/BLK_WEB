@@ -141,7 +141,7 @@ export function LoginJournal() {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#1c1c21] disabled:opacity-60"
+          className="flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-(--blk-surface-2) disabled:opacity-60"
         >
           <RotateCcw className="size-4" />
           {tr("admin.login_journal.obnovit")}

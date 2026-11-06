@@ -809,7 +809,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
         {lesson.subject}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-[#0f0f12]/70 px-3 py-2.5">
+        <div className="rounded-xl bg-(--blk-surface-deep)/70 px-3 py-2.5">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <Clock className="size-3" />
             {valueLabel(minutes >= 0 ? tr("common.blink_screen.proshlo") : "Начало")}
@@ -818,7 +818,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             {minutes >= 0 ? tr("common.blink_screen.min", { minutes }) : slots()[lesson.slot].start}
           </div>
         </div>
-        <div className="rounded-xl bg-[#0f0f12]/70 px-3 py-2.5">
+        <div className="rounded-xl bg-(--blk-surface-deep)/70 px-3 py-2.5">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <MapPin className="size-3" />
             {tr("common.blink_screen.kabinet")}

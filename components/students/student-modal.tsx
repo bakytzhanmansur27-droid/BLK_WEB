@@ -205,7 +205,7 @@ export function StudentModal({
           <button
             type="button"
             onClick={onOpenPayments}
-            className="mx-6 mb-4 flex w-[calc(100%-3rem)] items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-left text-sm transition-colors hover:border-blk-accent/40"
+            className="mx-6 mb-4 flex w-[calc(100%-3rem)] items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-left text-sm transition-colors hover:border-blk-accent/40"
           >
             <Wallet className="size-4 shrink-0 text-blk-accent" />
             <span className="flex-1">

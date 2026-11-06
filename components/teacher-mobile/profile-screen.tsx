@@ -94,7 +94,7 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
               </div>
               <div className="mt-0.5 text-sm text-[#c9c9cf]">{g.subject}</div>
               <div className="mt-2 flex items-center gap-2 text-sm text-blk-muted">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#26262c]">
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-(--blk-track)">
                   <div
                     className="h-full rounded-full bg-linear-to-r from-(--blk-accent-deep) to-blk-accent"
                     style={{ width: `${g.attendance}%` }}

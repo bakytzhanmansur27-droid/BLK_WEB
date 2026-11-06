@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import {
   Bell,
   CalendarX2,
@@ -255,7 +256,7 @@ export function DashboardMain() {
       <header className="flex items-start justify-between gap-6">
         <div className="relative w-full max-w-[520px]">
           <label
-            className={`flex items-center gap-3 rounded-xl border bg-[#17171b] px-4 py-3 transition-colors ${
+            className={`flex items-center gap-3 rounded-xl border bg-(--blk-surface) px-4 py-3 transition-colors ${
               searchFocused ? "border-blk-accent/60" : "border-blk-border"
             }`}
           >
@@ -298,7 +299,7 @@ export function DashboardMain() {
                         onClick={() =>
                           router.push(`/students#${encodeURIComponent(s.id)}`)
                         }
-                        className="flex w-full items-center justify-between gap-4 px-4 py-2 text-left text-sm hover:bg-[#1c1c21]"
+                        className="flex w-full items-center justify-between gap-4 px-4 py-2 text-left text-sm hover:bg-(--blk-surface-2)"
                       >
                         <span>{highlight(s.name, trimmedQuery)}</span>
                         <span className="text-xs text-blk-muted">
@@ -405,28 +406,13 @@ export function DashboardMain() {
 
       {/* Data import */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label={tr("admin.dashboard_main.kogo_importiruem")}
-          className="flex rounded-xl border border-blk-border bg-blk-card p-1"
-        >
+        <GlassTabs label={tr("admin.dashboard_main.kogo_importiruem")}>
           {(Object.keys(KIND_LABEL) as ImportKind[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={kind === k}
-              onClick={() => setKind(k)}
-              className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                kind === k
-                  ? "bg-[#1f1f24] text-blk-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
-                  : "text-blk-muted hover:text-blk-text"
-              }`}
-            >
+            <GlassTab key={k} active={kind === k} onClick={() => setKind(k)}>
               {KIND_LABEL[k]}
-            </button>
+            </GlassTab>
           ))}
-        </div>
+        </GlassTabs>
         <button
           type="button"
           onClick={() =>
@@ -461,7 +447,7 @@ export function DashboardMain() {
         className={`mt-3 flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-all outline-none focus-visible:border-blk-accent ${
           isDragging
             ? "border-blk-accent bg-blk-accent/5 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-blk-accent)_8%,transparent),0_12px_40px_-12px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent)]"
-            : "border-[#3a3a42] bg-[#141417]"
+            : "border-(--blk-border-strong) bg-(--blk-surface-soft)"
         } ${upload ? "cursor-default" : "cursor-pointer hover:border-blk-accent/60"}`}
       >
         <h2 className="text-2xl font-medium">{tr("admin.dashboard_main.upravlenie_dannymi")}</h2>

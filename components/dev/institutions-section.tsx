@@ -178,7 +178,7 @@ export function InstitutionsSection() {
             {data.map((i) => (
               <li
                 key={i.id}
-                className="rounded-xl border border-blk-border bg-[#17171b] p-4"
+                className="rounded-xl border border-blk-border bg-(--blk-surface) p-4"
               >
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
                   <div className="min-w-0 flex-1">
@@ -465,7 +465,7 @@ function AdminModal({
               входе он задаст свой.
             </p>
           </div>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl bg-[#17171b] p-4 text-sm">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl bg-(--blk-surface) p-4 text-sm">
             <dt className="text-blk-muted">Email</dt>
             <dd className="break-all">{created.email}</dd>
             <dt className="text-blk-muted">Пароль</dt>

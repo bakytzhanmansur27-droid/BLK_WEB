@@ -1,12 +1,14 @@
 "use client";
 
+import { FilterBar } from "@/components/glass/filters";
+import { SearchField } from "@/components/glass/filters";
+import { GlassTable } from "@/components/glass/table";
 import {
   Archive,
   ArchiveRestore,
   FileSpreadsheet,
   Pencil,
   Plus,
-  Search,
   X,
 } from "lucide-react";
 import {
@@ -37,7 +39,7 @@ import {
 } from "@/components/ui/bulk-bar";
 import { useInvite } from "@/components/ui/invite-button";
 import { primaryButtonClass, selectClass } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { StudentPaymentsModal } from "@/components/payments/student-payments-modal";
 import { StudentModal } from "./student-modal";
@@ -363,16 +365,13 @@ export function StudentsView() {
       </header>
 
       {/* Filters */}
-      <section className="mt-7 flex flex-wrap items-center gap-3 rounded-2xl border border-blk-border bg-blk-card p-3">
-        <label className="flex min-w-[240px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
+      <FilterBar className="mt-7">
+        <SearchField
+          className="min-w-[240px] flex-1"
             value={query}
             onChange={(e) => resetPage(setQuery)(e.target.value)}
             placeholder={tr("admin.students_view.poisk_po_fio_ili_id")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        />
         <select
           value={group}
           onChange={(e) => resetPage(setGroup)(e.target.value)}
@@ -421,7 +420,7 @@ export function StudentsView() {
             {tr("admin.students_view.sbrosit")}
           </button>
         )}
-      </section>
+      </FilterBar>
 
       {/* Bulk actions */}
       {selectedIds.length > 0 && (
@@ -475,8 +474,7 @@ export function StudentsView() {
 
       {/* Table */}
       <section className="mt-4 overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-sm">
+        <GlassTable className="w-full min-w-[860px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="w-12 py-3.5 pl-5">
@@ -509,7 +507,7 @@ export function StudentsView() {
                   <tr
                     key={s.id}
                     className={`border-b border-blk-border/70 transition-colors last:border-0 ${
-                      isSelected ? "bg-blk-accent/5" : "hover:bg-[#17171b]"
+                      isSelected ? "bg-blk-accent/5" : "hover:bg-(--blk-surface)"
                     }`}
                   >
                     <td className="py-3 pl-5">
@@ -579,7 +577,7 @@ export function StudentsView() {
                               onClick={() =>
                                 setModal({ mode: "edit", student: s })
                               }
-                              className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent"
+                              className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent"
                             >
                               <Pencil className="size-4" />
                             </button>
@@ -611,8 +609,7 @@ export function StudentsView() {
                 </tr>
               )}
             </tbody>
-          </table>
-        </div>
+          </GlassTable>
 
         <Pagination
           page={currentPage}

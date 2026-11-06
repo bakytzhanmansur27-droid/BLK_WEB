@@ -108,7 +108,7 @@ export function GroupJournal({ groupId }: { groupId: string }) {
           return (
             <li
               key={r.studentId}
-              className="flex items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5"
+              className="flex items-center gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5"
             >
               <Avatar seed={r.studentId} name={names.get(r.studentId) ?? ""} />
               <div className="min-w-0 flex-1">

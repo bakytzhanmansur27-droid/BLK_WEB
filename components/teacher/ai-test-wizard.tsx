@@ -187,7 +187,7 @@ function Segmented<T extends string>({
           className={`flex-1 rounded-xl border px-3 py-2.5 text-sm transition-colors ${
             value === o.id
               ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-              : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+              : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
           }`}
         >
           {o.label}
@@ -243,20 +243,20 @@ function Generating({
       <p className="mt-1 text-xs text-blk-muted">
         {tr("teacher.ai_test_wizard.gotovlyu_vopr_obychno_eto_zanimaet", { count })}
       </p>
-      <div className="mt-4 h-1 w-56 overflow-hidden rounded-full bg-[#26262c]">
+      <div className="mt-4 h-1 w-56 overflow-hidden rounded-full bg-(--blk-track)">
         <div className="h-full w-1/3 rounded-full bg-blk-accent motion-safe:animate-[blk-ai-bar_1.4s_ease-in-out_infinite]" />
       </div>
       <ul className="mt-8 flex w-full flex-col gap-2.5" aria-hidden>
         {[0, 1, 2].map((i) => (
           <li
             key={i}
-            className="rounded-xl border border-blk-border bg-[#17171b] p-4 motion-safe:animate-pulse"
+            className="rounded-xl border border-blk-border bg-(--blk-surface) p-4 motion-safe:animate-pulse"
             style={{ animationDelay: `${i * 180}ms` }}
           >
-            <div className="h-3 w-3/4 rounded bg-[#26262c]" />
+            <div className="h-3 w-3/4 rounded bg-(--blk-track)" />
             <div className="mt-3 grid grid-cols-2 gap-2">
               {[0, 1, 2, 3].map((j) => (
-                <div key={j} className="h-2.5 rounded bg-[#1f1f24]" />
+                <div key={j} className="h-2.5 rounded bg-(--blk-surface-2)" />
               ))}
             </div>
           </li>
@@ -627,7 +627,7 @@ export function AiTestWizard({
                   className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
                     tab === t.id
                       ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                      : "border-blk-border text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                      : "border-blk-border text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                   }`}
                 >
                   <t.icon className="size-3.5" />
@@ -651,7 +651,7 @@ export function AiTestWizard({
                         className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed ${
                           active
                             ? "border-blk-accent/50 bg-blk-accent/5"
-                            : "border-blk-border bg-[#17171b] hover:border-[#34343b]"
+                            : "border-blk-border bg-(--blk-surface) hover:border-(--blk-border-strong)"
                         } ${ok ? "" : "opacity-45"}`}
                       >
                         <FileText
@@ -681,7 +681,7 @@ export function AiTestWizard({
                   );
                 })}
                 {materials.length === 0 && (
-                  <li className="rounded-xl border border-dashed border-[#3a3a42] px-4 py-6 text-center text-sm text-blk-muted">
+                  <li className="rounded-xl border border-dashed border-(--blk-border-strong) px-4 py-6 text-center text-sm text-blk-muted">
                     {tr("teacher.ai_test_wizard.materialov_poka_net_zagruzite_ih")}
                   </li>
                 )}
@@ -945,7 +945,7 @@ export function AiTestWizard({
                 return (
                   <li
                     key={q.id}
-                    className={`rounded-xl border bg-[#17171b] p-4 transition-opacity motion-safe:animate-[blk-rise_0.3s_ease-out] ${
+                    className={`rounded-xl border bg-(--blk-surface) p-4 transition-opacity motion-safe:animate-[blk-rise_0.3s_ease-out] ${
                       Object.keys(qe).length
                         ? "border-[#ff5c8a]/40"
                         : "border-blk-border"
@@ -967,7 +967,7 @@ export function AiTestWizard({
                           }
                           placeholder={tr("teacher.ai_test_wizard.tekst_voprosa")}
                           aria-label={tr("teacher.ai_test_wizard.tekst_voprosa_2", { value: qi + 1 })}
-                          className={`${fieldClass} resize-none bg-[#101013]`}
+                          className={`${fieldClass} resize-none bg-(--blk-surface-deep)`}
                         />
                         {qe.text && (
                           <p className="mt-1 text-xs text-[#ff5c8a]">
@@ -1027,7 +1027,7 @@ export function AiTestWizard({
                               className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                                 right
                                   ? "border-blk-accent bg-blk-accent text-[#1a1014]"
-                                  : "border-[#3a3a42] bg-[#101013] hover:border-blk-accent/60"
+                                  : "border-(--blk-border-strong) bg-(--blk-surface-deep) hover:border-blk-accent/60"
                               }`}
                             >
                               {right && (
@@ -1046,7 +1046,7 @@ export function AiTestWizard({
                               }
                               placeholder={tr("teacher.ai_test_wizard.variant", { value: oi + 1 })}
                               aria-label={tr("teacher.ai_test_wizard.vopros_variant", { value: qi + 1, value2: oi + 1 })}
-                              className={`w-full rounded-lg border bg-[#101013] px-3 py-2 text-sm outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
+                              className={`w-full rounded-lg border bg-(--blk-surface-deep) px-3 py-2 text-sm outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
                                 right
                                   ? "border-blk-accent/40"
                                   : "border-blk-border"
@@ -1069,7 +1069,7 @@ export function AiTestWizard({
             <button
               type="button"
               onClick={addQuestion}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#3a3a42] py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:bg-blk-accent/5 hover:text-blk-accent"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-(--blk-border-strong) py-3 text-sm text-[#c9c9cf] transition-colors hover:border-blk-accent/60 hover:bg-blk-accent/5 hover:text-blk-accent"
             >
               <Plus className="size-4" />
               {tr("teacher.ai_test_wizard.dobavit_vopros_vruchnuyu")}

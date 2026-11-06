@@ -106,7 +106,7 @@ export function ReviewScreen() {
               <button
                 type="button"
                 onClick={() => openFile("submission", s.storagePath!, s.file!)}
-                className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-[#17171b] px-3 py-3 text-left text-sm active:bg-[#1f1f24]"
+                className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-(--blk-surface) px-3 py-3 text-left text-sm active:bg-(--blk-surface-2)"
               >
                 <FileText className="size-4 shrink-0 text-blk-accent" />
                 <span className="min-w-0 flex-1 truncate">{s.file}</span>
@@ -119,7 +119,7 @@ export function ReviewScreen() {
               <div
                 role="group"
                 aria-label={tr("teacher.review_screen.otvet_studenta", { student: s.student })}
-                className="mt-3 flex gap-2.5 rounded-xl bg-[#17171b] px-3 py-3 text-sm"
+                className="mt-3 flex gap-2.5 rounded-xl bg-(--blk-surface) px-3 py-3 text-sm"
               >
                 <MessageSquareText className="mt-0.5 size-4 shrink-0 text-blk-accent" />
                 <p className="max-h-48 min-w-0 flex-1 overflow-y-auto break-words whitespace-pre-wrap text-[#e4e4e9]">
@@ -134,7 +134,7 @@ export function ReviewScreen() {
               )}
             </div>
             {s.comment && s.status !== "На проверке" && (
-              <p className="mt-2 rounded-xl bg-[#17171b] px-3 py-2 text-sm text-[#c9c9cf]">
+              <p className="mt-2 rounded-xl bg-(--blk-surface) px-3 py-2 text-sm text-[#c9c9cf]">
                 {s.comment}
               </p>
             )}

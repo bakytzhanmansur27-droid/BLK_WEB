@@ -117,7 +117,7 @@ function TicketCard({
         <div
           role="radiogroup"
           aria-label="Статус обращения"
-          className="flex shrink-0 rounded-xl bg-[#17171b] p-1"
+          className="flex shrink-0 rounded-xl bg-(--blk-surface) p-1"
         >
           {TICKET_STATUSES.map((s) => (
             <button
@@ -129,7 +129,7 @@ function TicketCard({
               onClick={() => void setStatus(s)}
               className={`rounded-lg px-3 py-1.5 text-xs transition-colors ${
                 ticket.status === s
-                  ? "bg-[#26262c] text-blk-text"
+                  ? "bg-(--blk-track) text-blk-text"
                   : "text-blk-muted hover:text-blk-text"
               }`}
             >

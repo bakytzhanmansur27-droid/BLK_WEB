@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import {
   CircleCheck,
   CircleX,
@@ -126,7 +127,7 @@ export function CurriculumImportModal({
         </div>
         <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
           {report.subjects.length > 0 && (
-            <p className="rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+            <p className="rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
               {tr("admin.curriculum_import_modal.sozdany_discipliny")}{" "}
               <span className="text-blk-muted">
                 {report.subjects.join(", ")}
@@ -194,7 +195,7 @@ export function CurriculumImportModal({
         </div>
       </div>
 
-      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
           {tr("admin.curriculum_import_modal.dobavitsya_2", { count: plan.insert.length })}
@@ -228,7 +229,7 @@ export function CurriculumImportModal({
       )}
 
       <div className="mx-6 mt-3 max-h-[42vh] overflow-auto rounded-xl border border-blk-border">
-        <table className="w-full min-w-[720px] text-left text-xs">
+        <GlassTable className="w-full min-w-[720px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               {[
@@ -341,7 +342,7 @@ export function CurriculumImportModal({
               </tr>
             )}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
 
       <p className="mx-6 mt-3 text-xs text-blk-muted">

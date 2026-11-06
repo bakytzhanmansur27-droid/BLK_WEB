@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassTable } from "@/components/glass/table";
 import {
   CircleCheck,
   CircleX,
@@ -192,7 +193,7 @@ function NewGroupsBlock({
   );
   const missing = needCourse.filter((g) => courses[g.key] === undefined);
   const smallSelect =
-    "rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs text-blk-text outline-none focus:border-blk-accent/60 disabled:opacity-50";
+    "rounded-lg border border-blk-border bg-(--blk-surface-2) px-2 py-1 text-xs text-blk-text outline-none focus:border-blk-accent/60 disabled:opacity-50";
 
   return (
     <section className="mx-6 mt-3 rounded-xl border border-blk-accent/30 bg-blk-accent/[0.05] px-3.5 py-3 text-sm">
@@ -218,7 +219,7 @@ function NewGroupsBlock({
             {groups.map((g) => (
               <li
                 key={g.key}
-                className={`flex items-center gap-2 rounded-lg border bg-[#17171b] px-2.5 py-1.5 text-xs ${
+                className={`flex items-center gap-2 rounded-lg border bg-(--blk-surface) px-2.5 py-1.5 text-xs ${
                   g.fileCourses.length > 1
                     ? "border-[#ff5c8a]/40"
                     : "border-blk-border"
@@ -348,7 +349,7 @@ export function RowsPreview({
         </div>
       </div>
 
-      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+      <div className="mx-6 mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
         <span className="flex items-center gap-1.5 text-emerald-300">
           <CircleCheck className="size-4" />
           {tr("admin.import_modal.gotovy_k_importu", { ready })}
@@ -363,7 +364,7 @@ export function RowsPreview({
       {children}
 
       <div className="mx-6 mt-3 max-h-[46vh] overflow-auto rounded-xl border border-blk-border">
-        <table className="w-full min-w-[760px] text-left text-xs">
+        <GlassTable className="w-full min-w-[760px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-blk-card">
             <tr className="border-b border-blk-border text-blk-muted">
               <th className="py-2.5 pr-3 pl-3.5 font-medium">{tr("admin.import_modal.stroka")}</th>
@@ -441,7 +442,7 @@ export function RowsPreview({
               </tr>
             )}
           </tbody>
-        </table>
+        </GlassTable>
       </div>
     </>
   );
@@ -483,7 +484,7 @@ function ImportResult({
       </div>
 
       {groups.length > 0 && (
-        <div className="mx-6 mt-3 flex items-start gap-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+        <div className="mx-6 mt-3 flex items-start gap-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
           <FolderPlus className="mt-0.5 size-4 shrink-0 text-blk-accent" />
           <span>
             {tr("admin.import_modal.sozdany_gruppy", { count: groups.length })}{" "}
@@ -506,7 +507,7 @@ function ImportResult({
                 return (
                   <li
                     key={a.id}
-                    className="flex items-start gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm"
+                    className="flex items-start gap-3 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm"
                   >
                     <Icon
                       className={`mt-0.5 size-4 shrink-0 ${failed ? "text-amber-300" : demo ? "text-blk-muted" : "text-emerald-300"}`}
@@ -603,7 +604,7 @@ export function Stat({
   tone: string;
 }) {
   return (
-    <div className="rounded-xl border border-blk-border bg-[#17171b] px-4 py-3">
+    <div className="rounded-xl border border-blk-border bg-(--blk-surface) px-4 py-3">
       <div className="text-xs text-blk-muted">{label}</div>
       <div className={`mt-1 text-2xl font-medium tabular-nums ${tone}`}>
         {value}

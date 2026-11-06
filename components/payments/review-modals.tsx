@@ -57,9 +57,9 @@ export function ReceiptPreview({ payment }: { payment: PaymentRecord }) {
   }, [image, payment]);
 
   return (
-    <div className="self-start overflow-hidden rounded-xl border border-blk-border bg-[#17171b]">
+    <div className="self-start overflow-hidden rounded-xl border border-blk-border bg-(--blk-surface)">
       {image && !failed && (
-        <div className="flex max-h-[42vh] min-h-32 items-center justify-center overflow-auto bg-[#0f0f12]">
+        <div className="flex max-h-[42vh] min-h-32 items-center justify-center overflow-auto bg-(--blk-surface-deep)">
           {url ? (
             // eslint-disable-next-line @next/next/no-img-element -- временная ссылка Storage, не статика
             <img

@@ -160,7 +160,7 @@ export function CopyCurriculumModal({
                     className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
                       active
                         ? "border-blk-accent/50 bg-blk-accent/10 text-blk-accent"
-                        : "border-blk-border bg-[#17171b] text-[#c9c9cf] hover:border-[#34343b] hover:text-blk-text"
+                        : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong) hover:text-blk-text"
                     }`}
                   >
                     {active && <Check className="size-3" strokeWidth={3} />}
@@ -174,7 +174,7 @@ export function CopyCurriculumModal({
             </div>
           </fieldset>
 
-          <div className="col-span-2 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 text-sm">
+          <div className="col-span-2 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-2.5 text-sm">
             {targets.size === 0 ? (
               <span className="text-blk-muted">
                 {tr("admin.copy_curriculum_modal.v_plane")}{" "}{source || tr("admin.copy_curriculum_modal.gruppy")}{tr("admin.copy_curriculum_modal.vyberite_gruppy", { sourceCount })}

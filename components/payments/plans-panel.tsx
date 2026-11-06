@@ -1,12 +1,13 @@
 "use client";
 
+import { SearchField } from "@/components/glass/filters";
+import { GlassTable } from "@/components/glass/table";
 import {
   Download,
   FileUp,
   LoaderCircle,
   Pencil,
   Plus,
-  Search,
   Users,
   X,
 } from "lucide-react";
@@ -15,7 +16,7 @@ import { toast } from "sonner";
 import { downloadTuitionTemplate } from "@/components/import/templates";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { secondaryButtonClass, selectClass } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import { useDebounced } from "@/components/ui/use-debounced";
 import { useServerPage } from "@/components/ui/use-server-page";
 import {
@@ -118,16 +119,13 @@ export function PlansPanel({
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-blk-border bg-blk-card p-3">
-        <label className="flex min-w-[200px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
+        <SearchField
+          className="min-w-[200px] flex-1"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("admin.debtors_panel.fio_ili_id_studenta")}
             aria-label={tr("admin.plans_panel.poisk_studenta")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        />
         <select
           value={group}
           onChange={(e) => setGroup(e.target.value)}
@@ -216,7 +214,7 @@ export function PlansPanel({
           className={`overflow-x-auto transition-opacity ${loading && data ? "opacity-60" : ""}`}
           aria-busy={loading}
         >
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <GlassTable className="w-full min-w-[820px] text-left text-sm">
             <thead>
               <tr className="border-b border-blk-border text-xs text-blk-muted">
                 <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.student")}</th>
@@ -234,7 +232,7 @@ export function PlansPanel({
                 return (
                   <tr
                     key={s.id}
-                    className="border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-[#17171b]"
+                    className="border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-(--blk-surface)"
                   >
                     <td className="py-3 pr-4 pl-5">
                       {onOpenStudent ? (
@@ -316,7 +314,7 @@ export function PlansPanel({
                         onClick={() => setEditing(row)}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors ${
                           plan
-                            ? "text-blk-muted hover:bg-[#1f1f24] hover:text-blk-accent"
+                            ? "text-blk-muted hover:bg-(--blk-surface-2) hover:text-blk-accent"
                             : "text-blk-accent hover:bg-blk-accent/10"
                         }`}
                         aria-label={tr("admin.plans_panel.plan_2", { value: valueLabel(plan ? tr("admin.plans_panel.izmenit") : tr("admin.plans_panel.zadat")), name: s.name })}
@@ -354,7 +352,7 @@ export function PlansPanel({
                 </tr>
               )}
             </tbody>
-          </table>
+          </GlassTable>
         </div>
         {data && (
           <Pagination

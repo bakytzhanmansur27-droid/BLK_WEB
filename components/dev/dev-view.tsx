@@ -119,7 +119,7 @@ export function DevView() {
             type="button"
             onClick={() => void signOut()}
             disabled={pending}
-            className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-[#17171b] hover:text-blk-text disabled:opacity-60"
+            className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-(--blk-surface) hover:text-blk-text disabled:opacity-60"
           >
             <LogOut className="size-4" />
             Выйти
@@ -140,8 +140,8 @@ export function DevView() {
                   aria-current={selected ? "page" : undefined}
                   className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
                     selected
-                      ? "bg-[#1f1f24] text-blk-text"
-                      : "text-[#c9c9cf] hover:bg-[#17171b] hover:text-blk-text"
+                      ? "bg-(--blk-surface-2) text-blk-text"
+                      : "text-[#c9c9cf] hover:bg-(--blk-surface) hover:text-blk-text"
                   }`}
                 >
                   <Icon

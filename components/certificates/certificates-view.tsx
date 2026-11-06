@@ -1,12 +1,14 @@
 "use client";
 
+import { FilterBar } from "@/components/glass/filters";
+import { SearchField } from "@/components/glass/filters";
+import { GlassTable } from "@/components/glass/table";
 import {
   Ban,
   Download,
   FileBadge,
   FileSpreadsheet,
   LoaderCircle,
-  Search,
   X,
 } from "lucide-react";
 import {
@@ -26,7 +28,7 @@ import {
   secondaryButtonClass,
   selectClass,
 } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/glass/pagination";
 import { useDebounced } from "@/components/ui/use-debounced";
 import { useServerPage } from "@/components/ui/use-server-page";
 import {
@@ -286,17 +288,14 @@ export function CertificatesView() {
         </button>
       </header>
 
-      <section className="mt-7 flex flex-wrap items-center gap-3 rounded-2xl border border-blk-border bg-blk-card p-3">
-        <label className="flex min-w-[240px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-[#17171b] px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
+      <FilterBar className="mt-7">
+        <SearchField
+          className="min-w-[240px] flex-1"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("admin.certificates_view.poisk_po_nomeru_fio_ili")}
             aria-label={tr("admin.certificates_view.poisk_spravok")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        />
         <select
           value={status}
           onChange={(e) =>
@@ -346,7 +345,7 @@ export function CertificatesView() {
             {tr("admin.students_view.sbrosit")}
           </button>
         )}
-      </section>
+      </FilterBar>
 
       <section className="mt-4 overflow-hidden rounded-2xl border border-blk-border bg-blk-card">
         {message ? (
@@ -364,7 +363,7 @@ export function CertificatesView() {
               aria-busy={loading}
               className={`overflow-x-auto transition-opacity ${loading ? "opacity-60" : ""}`}
             >
-              <table className="w-full min-w-[860px] text-left text-sm">
+              <GlassTable className="w-full min-w-[860px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-blk-border text-xs text-blk-muted">
                     <th className="py-3.5 pr-4 pl-5 font-medium">{tr("common.verify_view.nomer")}</th>
@@ -381,11 +380,11 @@ export function CertificatesView() {
                   {pageRows.map((c) => (
                     <tr
                       key={c.id}
-                      className="border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-[#17171b]"
+                      className="border-b border-blk-border/70 align-top transition-colors last:border-0 hover:bg-(--blk-surface)"
                     >
                       <td className="py-3 pr-4 pl-5">
                         <div className="flex items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#1f1f24] text-blk-accent">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--blk-surface-2) text-blk-accent">
                             <FileBadge className="size-4" />
                           </div>
                           <span
@@ -425,7 +424,7 @@ export function CertificatesView() {
                             aria-label={tr("admin.certificates_view.skachat_spravku", { number: c.number })}
                             onClick={() => void download(c)}
                             disabled={!c.storagePath || downloading === c.id}
-                            className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#1f1f24] hover:text-blk-accent disabled:opacity-40"
+                            className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent disabled:opacity-40"
                           >
                             {downloading === c.id ? (
                               <LoaderCircle className="size-4 animate-spin" />
@@ -461,7 +460,7 @@ export function CertificatesView() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </GlassTable>
             </div>
             <Pagination
               {...pageSpan(data)}

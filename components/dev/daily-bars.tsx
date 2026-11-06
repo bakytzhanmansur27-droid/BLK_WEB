@@ -31,7 +31,7 @@ export function DailyBars({
   const active = hover !== null ? days[hover] : null;
 
   return (
-    <figure className="min-w-0 rounded-xl bg-[#17171b] p-3.5">
+    <figure className="min-w-0 rounded-xl bg-(--blk-surface) p-3.5">
       <figcaption className="flex items-baseline gap-2">
         <span className="flex-1 truncate text-sm text-[#c9c9cf]">{title}</span>
         {summary && (
@@ -46,7 +46,7 @@ export function DailyBars({
           <div
             role="status"
             style={{ left: `${((hover + 0.5) / days.length) * 100}%` }}
-            className={`pointer-events-none absolute -top-1 z-10 -translate-y-full rounded-lg border border-blk-border bg-[#1f1f24] px-2 py-1 text-xs whitespace-nowrap shadow-lg shadow-black/40 ${
+            className={`pointer-events-none absolute -top-1 z-10 -translate-y-full rounded-lg border border-blk-border bg-(--blk-surface-2) px-2 py-1 text-xs whitespace-nowrap shadow-lg shadow-black/40 ${
               hover < 3
                 ? "translate-x-0"
                 : hover > days.length - 4
@@ -60,7 +60,7 @@ export function DailyBars({
             </span>
           </div>
         )}
-        <div className="absolute inset-0 flex items-end gap-0.5 border-b border-[#26262c]">
+        <div className="absolute inset-0 flex items-end gap-0.5 border-b border-(--blk-track)">
           {days.map((d, i) => {
             const pct = d.value ? Math.max(3, (d.value / max) * 100) : 0;
             return (
@@ -79,7 +79,7 @@ export function DailyBars({
                   className={`block w-full max-w-4 rounded-t-[4px] transition-opacity ${
                     pct
                       ? `bg-blk-accent ${hover !== null && hover !== i ? "opacity-50" : ""}`
-                      : "h-0.5 bg-[#26262c]"
+                      : "h-0.5 bg-(--blk-track)"
                   }`}
                 />
               </button>

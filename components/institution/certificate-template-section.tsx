@@ -451,7 +451,7 @@ export function CertificateTemplateSection() {
               key={token}
               type="button"
               onClick={() => insertField(token)}
-              className="flex items-center gap-1 rounded-full border border-blk-border bg-[#17171b] px-2.5 py-1 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/50 hover:text-blk-text"
+              className="flex items-center gap-1 rounded-full border border-blk-border bg-(--blk-surface) px-2.5 py-1 text-xs text-[#c9c9cf] transition-colors hover:border-blk-accent/50 hover:text-blk-text"
             >
               <Plus className="size-3 text-blk-accent" />
               {`{${valueLabel(token)}}`}
@@ -570,7 +570,7 @@ export function CertificateTemplateSection() {
           </button>
         </div>
         {fields && (
-          <div className="mt-6 overflow-hidden rounded-2xl bg-[#1f1f24] px-3 py-6 sm:px-6">
+          <div className="mt-6 overflow-hidden rounded-2xl bg-(--blk-surface-2) px-3 py-6 sm:px-6">
             <Paper
               draft={draft}
               text={renderCertificateText(draft.body, fields)}
