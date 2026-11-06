@@ -28,6 +28,7 @@ import { LOCALE_NAMES } from "@/lib/i18n/config";
 import { AccentDemo } from "./accent-demo";
 import {
   LANDING_HREF,
+  LANDING_INSTAGRAM_URL,
   LANDING_LANGS,
   LANDING_VIDEO_URL,
   type LandingLang,
@@ -443,7 +444,19 @@ function contactItems(tr: LandingTr) {
       ...CONTACTS.whatsapp,
     },
     { Icon: Send, name: tr("landing.cta.telegram"), ...CONTACTS.telegram },
-    { Icon: AtSign, name: tr("landing.cta.instagram"), ...CONTACTS.instagram },
+    ...(LANDING_INSTAGRAM_URL
+      ? [
+          {
+            Icon: AtSign,
+            name: tr("landing.cta.instagram"),
+            label: LANDING_INSTAGRAM_URL.replace(
+              /^https?:\/\/(www\.)?instagram\.com\//,
+              "",
+            ).replace(/\/$/, ""),
+            href: LANDING_INSTAGRAM_URL,
+          },
+        ]
+      : []),
   ];
 }
 

@@ -187,6 +187,25 @@ test("честные тексты: QR — без распознавания ли
   const body = await page.locator("[data-landing]").textContent();
   expect(body).not.toMatch(/Face ID|распознавани|сканирование лица/i);
   await expect(page.locator("#security")).toContainText("Планируется");
+  await expect(page.locator("#unique-title")).toHaveText("Особенности");
+});
+
+test("Instagram не задан: нет ни ссылки, ни адреса в JSON-LD, остальные контакты на месте", async ({
+  page,
+}) => {
+  for (const p of PAGES) {
+    await page.goto(p.path);
+    await expect(page.locator('a[href*="instagram.com"]')).toHaveCount(0);
+    const ld = await page
+      .locator('script[type="application/ld+json"]')
+      .textContent();
+    expect(ld).not.toContain("instagram.com");
+    const contacts = page.locator("#contacts li a");
+    await expect(contacts).toHaveCount(3);
+    await expect(contacts.nth(0)).toHaveAttribute("href", /^mailto:/);
+    await expect(contacts.nth(1)).toHaveAttribute("href", /wa\.me/);
+    await expect(contacts.nth(2)).toHaveAttribute("href", /t\.me/);
+  }
 });
 
 test("SEO: robots, sitemap, hreflang, JSON-LD, noindex кабинетов, /welcome → /", async ({

@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { LANDING_VIDEO_URL } from "../components/landing/config";
+import {
+  LANDING_INSTAGRAM_URL,
+  LANDING_VIDEO_URL,
+} from "../components/landing/config";
 import { bundleMessages } from "../lib/i18n/catalog";
 import { BUNDLES, LOCALES } from "../lib/i18n/config";
 import { landingLang } from "../lib/supabase/home";
@@ -32,6 +35,15 @@ const BANNED = [
   /₸\s*\/\s*(мес|month)/i,
   /\d+\s*%\s*(эффективн|efficien)/i,
   /(тысяч|млн|thousands of)\s+(студент|пользовател|students|users)/i,
+  // Сравнения с другими системами нечем подтвердить
+  /чего нет у других/i,
+  /басқаларда жоқ/i,
+  /what others don/i,
+  /конкурент|в отличие от|competitor|unlike other/i,
+  // Запуск автотестов ручной: без обещаний про каждое обновление
+  /перед каждым обновлением/i,
+  /әр жаңарту алдында/i,
+  /before every update/i,
 ];
 
 describe("тексты лендинга", () => {
@@ -74,5 +86,9 @@ describe("адреса и настройки", () => {
 
   it("ролика пока нет: блок не показывается", () => {
     assert.equal(LANDING_VIDEO_URL, null);
+  });
+
+  it("Instagram бренда пока нет: ссылки не показываются", () => {
+    assert.equal(LANDING_INSTAGRAM_URL, null);
   });
 });

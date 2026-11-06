@@ -36,3 +36,8 @@ export const LANDING_ACCENT: AccentId = "rose";
  * навигации тоже.
  */
 export const LANDING_VIDEO_URL: string | null = null;
+
+/**
+ * Instagram бренда. null — ссылки нет ни в контактах, ни в JSON-LD.
+ */
+export const LANDING_INSTAGRAM_URL: string | null = null;

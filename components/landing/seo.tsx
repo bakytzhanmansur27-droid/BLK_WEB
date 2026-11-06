@@ -3,6 +3,7 @@ import { CONTACTS } from "@/lib/contacts";
 import { SITE_URL } from "@/lib/supabase/env";
 import {
   LANDING_HREF,
+  LANDING_INSTAGRAM_URL,
   LANDING_LANGS,
   OG_LOCALE,
   type LandingLang,
@@ -67,7 +68,10 @@ export function LandingJsonLd({
         description: tr("landing.meta.org_description"),
         email: CONTACTS.email,
         founder: { "@type": "Person", name: tr("landing.founder.name") },
-        sameAs: [CONTACTS.instagram.href, CONTACTS.telegram.href],
+        sameAs: [
+          CONTACTS.telegram.href,
+          ...(LANDING_INSTAGRAM_URL ? [LANDING_INSTAGRAM_URL] : []),
+        ],
       },
       {
         "@type": "SoftwareApplication",

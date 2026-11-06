@@ -12,10 +12,6 @@ export const CONTACTS = {
     label: "@bktzhvnov",
     href: "https://t.me/bktzhvnov",
   },
-  instagram: {
-    label: "bktzhvnov",
-    href: "https://instagram.com/bktzhvnov",
-  },
 } as const;
 
 export const EMAIL_HREF = `mailto:${CONTACTS.email}`;
