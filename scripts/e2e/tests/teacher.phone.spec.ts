@@ -15,12 +15,21 @@ test("преподаватель (телефон): вход → Сегодня �
   await expect(page).toHaveURL(/\/m\/teacher/);
   await expectDarkAndNotBlank(page);
 
+  // Остров: те же пять колонок, что у студента
+  await expect(
+    nav.getByRole("button").evaluateAll((buttons) =>
+      buttons.map(
+        (b) => b.querySelector("[data-island-label]")?.textContent ?? "",
+      ),
+    ),
+  ).resolves.toEqual(["Главная", "Уведомления", "QR", "Журнал", "Настройки"]);
+
   await expectBlinkInApp(page, "/m/teacher");
 
   // «Вся неделя» на «Сегодня» → «Расписание»: свои пары на неделю (число не
   // точное — импорт расписания в тесте админа может добавить пары)
   await page
-    .getByRole("button", { name: "Вся неделя" })
+    .getByRole("button", { name: "Вся неделя", exact: true })
     .filter({ visible: true })
     .click();
   await expect(
@@ -40,12 +49,15 @@ test("преподаватель (телефон): вход → Сегодня �
     page.getByText(E2E.names.third).filter({ visible: true }).first(),
   ).toBeVisible();
 
-  await nav.getByRole("button", { name: "Проверка" }).click();
+  // Проверка и Профиль — плитки на главном экране, не в острове
+  await nav.getByRole("button", { name: "Главная" }).click();
+  await page.getByRole("button", { name: /^Проверка/ }).click();
   await expect(
     page.getByText(E2E.essayTitle).filter({ visible: true }).first(),
   ).toBeVisible();
 
-  await nav.getByRole("button", { name: "Профиль" }).click();
+  await nav.getByRole("button", { name: "Главная" }).click();
+  await page.getByRole("button", { name: /^Профиль/ }).first().click();
   await page
     .getByRole("button", { name: "Выйти" })
     .filter({ visible: true })

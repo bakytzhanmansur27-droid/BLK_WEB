@@ -80,7 +80,7 @@ test("преподаватель: фото профиля — после зак�
 }) => {
   await login(page, "teacher");
   await page.goto("/m/teacher");
-  await page.getByRole("navigation").getByRole("button", { name: "Профиль" }).click();
+  await page.getByRole("button", { name: /^Профиль/ }).first().click();
   await makeTall(page);
 
   const openProfile = async () => {

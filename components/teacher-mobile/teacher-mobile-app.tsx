@@ -304,7 +304,7 @@ function MobileShell() {
                 </div>
                 <div className="flex items-center gap-2 text-[13px] text-blk-muted">
                   <span className="min-w-0 truncate">
-                    {tr("teacher.teacher_mobile_app.prepodavatel")}
+                    {tr("common.role_gate.prepodavatel")}
                   </span>
                   <span
                     className={`flex shrink-0 items-center gap-[5px] ${online ? "text-(--g-online)" : "text-amber-300"}`}

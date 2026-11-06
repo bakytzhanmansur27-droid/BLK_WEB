@@ -465,7 +465,7 @@ button.g-chip {
 }
 
 /* Основная кнопка: градиент от акцента */
-[data-glass] .g-primary {
+[data-glass] .g-primary:not(:disabled) {
   background-color: transparent;
   background-image: var(--g-fill-primary);
   box-shadow: 0 8px 22px color-mix(in srgb, var(--g-glow) 30%, transparent);
@@ -815,7 +815,7 @@ html[lang="kk"] .g-island [data-island-label] {
 }
 
 html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
 
 .g-island-item:active {
@@ -873,7 +873,7 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 
 /* ─── Экраны: выделенные блоки и акцентные заливки ──────────────────────── */
 
-[data-glass] .bg-blk-accent.text-\[\#1a1014\] {
+[data-glass] .bg-blk-accent.text-\[\#1a1014\]:not(:disabled) {
   background-image: var(--g-fill-primary);
 }
 

@@ -139,7 +139,17 @@ async function problems(page: Page) {
       });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const parse = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    // Любой формат цвета (oklch, lab) — через canvas: rgba в пикселях
+    const ctx = document.createElement("canvas").getContext("2d", {
+      willReadFrequently: true,
+    })!;
+    const parse = (c: string) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
     // Наихудшая подложка плотного экрана: фон с пятном и белая заливка стекла
     const backdrop = lum([58, 46, 54]);
     const small = new Set<string>();
@@ -157,7 +167,8 @@ async function problems(page: Page) {
         const size = parseFloat(s.fontSize);
         if (size < 13) small.add(`${size}px «${text.slice(0, 20)}»`);
         const [r, g, b, a = 1] = parse(s.color);
-        if (a < 0.6) continue;
+        // Тёмный текст — на светлой плашке (аватар, основная кнопка)
+        if (a < 0.6 || lum([r, g, b]) < 0.15) continue;
         const ratio = (lum([r, g, b]) + 0.05) / (backdrop + 0.05);
         if (ratio < 4.5) dim.add(`${ratio.toFixed(1)} «${text.slice(0, 20)}»`);
       }
