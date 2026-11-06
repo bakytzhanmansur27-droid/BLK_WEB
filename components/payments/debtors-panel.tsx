@@ -2,7 +2,7 @@
 
 import { SearchField } from "@/components/glass/filters";
 import { GlassTable } from "@/components/glass/table";
-import { FileSpreadsheet, LoaderCircle, Search, X } from "lucide-react";
+import { FileSpreadsheet, LoaderCircle, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { downloadXlsx } from "@/components/ui/bulk-bar";
 import { toastDataError } from "@/components/ui/data-error-toast";

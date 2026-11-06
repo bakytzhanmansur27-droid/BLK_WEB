@@ -1,12 +1,13 @@
 "use client";
 
 import { Compass } from "lucide-react";
+import Link from "next/link";
 import { GlassZone } from "@/components/glass/zone";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { primaryButtonClass } from "@/components/ui/modal";
 import { tr } from "@/lib/i18n";
 
-/** Страница не найдена: общий фон и стеклянная карточка. На главную — обычная ссылка. */
+/** Страница не найдена: общий фон и стеклянная карточка.  */
 export function NotFoundScreen() {
   return (
     <GlassZone>
@@ -22,9 +23,9 @@ export function NotFoundScreen() {
           <p className="mt-2 text-sm text-blk-muted">
             {tr("common.not_found.text")}
           </p>
-          <a href="/" className={`${primaryButtonClass} mt-6`}>
+          <Link href="/" className={`${primaryButtonClass} mt-6`}>
             {tr("common.not_found.home")}
-          </a>
+          </Link>
         </section>
       </main>
     </GlassZone>
