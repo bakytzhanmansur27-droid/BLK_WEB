@@ -1049,6 +1049,7 @@ html:has(.root) {
 }
 
 .kpi > b {
+  white-space: nowrap;
   font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
@@ -1057,6 +1058,7 @@ html:has(.root) {
 
 .kpiNote {
   font-size: 13px;
+  white-space: nowrap;
   color: var(--color-blk-muted);
 }
 

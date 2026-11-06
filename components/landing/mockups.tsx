@@ -247,15 +247,11 @@ export function StudentWeb({ tr }: Tr) {
       <div className={s.rows}>
         <GlassLabel>{tr("landing.mock.deadlines")}</GlassLabel>
         <div className={s.row}>
-          <span className="min-w-0 truncate">
-            {tr("landing.mock.deadline_1")} · {tr("landing.mock.subject_1")}
-          </span>
+          <span>{tr("landing.mock.deadline_1")}</span>
           <StatusBadge tone="warning">{tr("landing.mock.days_3")}</StatusBadge>
         </div>
         <div className={s.row}>
-          <span className="min-w-0 truncate">
-            {tr("landing.mock.deadline_2")} · {tr("landing.mock.subject_3")}
-          </span>
+          <span>{tr("landing.mock.deadline_2")}</span>
           <StatusBadge tone="neutral">{tr("landing.mock.days_5")}</StatusBadge>
         </div>
       </div>
