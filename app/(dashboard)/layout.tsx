@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { IdleTimeout } from "@/components/auth/idle-timeout";
+import { Aurora } from "@/components/glass/glass";
 import { RoleGate } from "@/components/role-gate";
 import { Sidebar } from "@/components/sidebar";
+import "@/app/glass.css";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-1 bg-blk-bg text-blk-text">
+    <div data-glass className="flex min-h-screen flex-1 text-blk-text">
+      <Aurora />
       {/* Сайдбар — только вошедшему админу: без входа proxy уже увёл на /login */}
       <RoleGate role="admin" shell={<Sidebar />}>
         {children}

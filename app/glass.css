@@ -576,6 +576,13 @@ button.g-chip {
   font-size: 13px;
 }
 
+/* Сайдбар админки: за ним только фон, размытие не нужно */
+[data-glass] .g-sidebar {
+  background: var(--g-fill), var(--g-scrim);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
 .g-filters {
   display: flex;
   flex-wrap: wrap;

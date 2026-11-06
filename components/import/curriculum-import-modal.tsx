@@ -256,7 +256,7 @@ export function CurriculumImportModal({
               const c = r.input;
               const cell = (value: string | number | null | undefined) =>
                 value === null || value === undefined || value === "" ? (
-                  <span className="text-[#5c5c66]">—</span>
+                  <span className="text-blk-muted">—</span>
                 ) : (
                   value
                 );

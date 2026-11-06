@@ -24,7 +24,7 @@ export function WelcomeSplash({
         className="pointer-events-none absolute top-1/2 left-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blk-accent/15 blur-[120px]"
       />
 
-      <div className="relative w-full max-w-md rounded-3xl border border-zinc-800/50 bg-blk-card/80 px-8 pt-9 pb-8 text-center shadow-[0_30px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-20px_color-mix(in_srgb,var(--color-blk-accent)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
+      <div className="g-surface g-blur relative w-full max-w-md rounded-[var(--g-radius-hero)] px-8 pt-9 pb-8 text-center motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
         {/* Точка — круглая, как в BlkLogo (у Geist точка квадратная) */}
         <h2
           aria-label="Blvck.App"

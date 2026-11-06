@@ -1,12 +1,13 @@
 "use client";
 
+import { SearchField } from "@/components/glass/filters";
+
 import { GlassTable } from "@/components/glass/table";
 import {
   Download,
   LoaderCircle,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Upload,
   X,
@@ -132,15 +133,12 @@ export function SpecialtiesPanel() {
   return (
     <>
       <div className="mt-7 flex flex-wrap items-center gap-3">
-        <label className="flex min-w-[240px] flex-1 items-center gap-3 rounded-xl border border-blk-border bg-blk-card px-3.5 py-2.5 transition-colors focus-within:border-blk-accent/60">
-          <Search className="size-4 text-blk-muted" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={tr("admin.specialties_panel.poisk_po_kodu_nazvaniyu_ili")}
-            className="w-full bg-transparent text-sm text-blk-text outline-none placeholder:text-blk-muted"
-          />
-        </label>
+        <SearchField
+          className="min-w-[240px] flex-1"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={tr("admin.specialties_panel.poisk_po_kodu_nazvaniyu_ili")}
+        />
         <select
           value={level}
           onChange={(e) => setLevel(e.target.value as SpecialtyLevel | "all")}

@@ -80,7 +80,7 @@ export function MfaScreen() {
   }, []);
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-blk-border bg-blk-card/90 p-7 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)] backdrop-blur">
+    <div className="g-surface g-blur w-full max-w-md rounded-[var(--g-radius-hero)] p-7">
       {state.step === "checking" && (
         <div className="flex flex-col items-center gap-3 py-8 text-sm text-blk-muted">
           <LoaderCircle className="size-6 animate-spin text-blk-accent" />

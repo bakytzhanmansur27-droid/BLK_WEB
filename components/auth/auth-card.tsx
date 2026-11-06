@@ -185,7 +185,7 @@ function validateIdentifier(value: string): string | undefined {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-zinc-800/80 bg-(--blk-surface-deep)/80 py-3 pr-3.5 pl-10 text-sm text-blk-text outline-none transition placeholder:text-[#5c5c66] focus:border-blk-accent/70 focus:ring-4 focus:ring-blk-accent/10";
+  "w-full rounded-xl border border-zinc-800/80 bg-(--blk-surface-deep)/80 py-3 pr-3.5 pl-10 text-sm text-blk-text outline-none transition placeholder:text-blk-muted focus:border-blk-accent/70 focus:ring-4 focus:ring-blk-accent/10";
 
 function InputField({
   label,
@@ -577,7 +577,7 @@ export function AuthCard() {
 
   return (
     <>
-      <div className="w-full max-w-[440px] rounded-3xl border border-zinc-800/50 bg-blk-card/70 p-7 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl sm:p-8">
+      <div className="g-surface g-blur w-full max-w-[440px] rounded-[var(--g-radius-hero)] p-7 sm:p-8">
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
             {tr("auth.auth_card.s_vozvrascheniem")}
@@ -654,7 +654,7 @@ export function AuthCard() {
           <button
             type="submit"
             disabled={submitting}
-            className="group mt-1 flex items-center justify-center gap-2 rounded-xl bg-blk-accent py-3 text-sm font-semibold text-[#1a1014] shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
+            className="g-primary group mt-1 flex items-center justify-center gap-2 rounded-xl bg-blk-accent py-3 text-sm font-semibold text-[#1a1014] shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
           >
             {submitting ? (
               <>
@@ -675,7 +675,7 @@ export function AuthCard() {
         </p>
 
         {!remote && (
-          <p className="mt-4 rounded-lg border border-dashed border-zinc-800/80 px-3 py-2 text-center text-[11px] text-[#6b6b74]">
+          <p className="mt-4 rounded-lg border border-dashed border-blk-border px-3 py-2 text-center text-[11px] text-blk-muted">
             {tr("auth.auth_card.demo_rezhim_email_studenta_ili")}
           </p>
         )}

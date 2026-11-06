@@ -432,7 +432,7 @@ export function NotificationsView() {
             </ul>
           ) : (
             <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-              <Inbox className="size-8 text-[#3a3a42]" />
+              <Inbox className="size-8 text-blk-muted" />
               <p className="text-sm text-blk-muted">
                 {valueLabel(history.length === 0
                   ? tr("admin.notifications_view.rassylok_poka_ne_bylo_otpravte")

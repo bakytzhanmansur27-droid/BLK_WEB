@@ -95,13 +95,9 @@ export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
   }, [check]);
 
   return (
-    <main className="relative flex min-h-dvh flex-1 flex-col items-center justify-center overflow-hidden bg-blk-bg px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-blk-text">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-40 left-1/2 size-[560px] -translate-x-1/2 rounded-full bg-blk-accent/10 blur-[140px]"
-      />
+    <main className="relative flex min-h-dvh flex-1 flex-col items-center justify-center overflow-hidden px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-blk-text">
       <BlkLogo className="relative text-3xl" />
-      <section className="relative mt-8 flex w-full max-w-md flex-col items-center rounded-2xl border border-blk-border bg-blk-card px-6 py-8 text-center">
+      <section className="g-surface g-blur mt-8 flex w-full max-w-md flex-col items-center rounded-[var(--g-radius-hero)] px-6 py-8 text-center">
         <span className="flex size-12 items-center justify-center rounded-2xl bg-blk-accent/10 text-blk-accent">
           <screen.Icon className="size-6" />
         </span>

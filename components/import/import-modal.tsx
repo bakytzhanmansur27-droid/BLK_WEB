@@ -398,7 +398,7 @@ export function RowsPreview({
                         title={r.values[c]}
                       >
                         {r.values[c] || (
-                          <span className="text-[#5c5c66]">—</span>
+                          <span className="text-blk-muted">—</span>
                         )}
                       </td>
                     ))}

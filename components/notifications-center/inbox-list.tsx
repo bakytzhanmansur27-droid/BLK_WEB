@@ -92,7 +92,7 @@ export function InboxList({
   if (items.length === 0)
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-        <Inbox className="size-8 text-[#3a3a42]" />
+        <Inbox className="size-8 text-blk-muted" />
         <p className="text-sm text-blk-muted">{tr("common.inbox_list.uvedomleniy_poka_net")}</p>
       </div>
     );

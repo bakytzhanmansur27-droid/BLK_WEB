@@ -7,11 +7,7 @@ export const generateMetadata = () => pageMetadata("common.titles.dvuhfaktornaya
 /** Вход кодом 2FA и её настройка при первом входе (app_status().mfa_ok = false). */
 export default function MfaPage() {
   return (
-    <main className="relative flex min-h-screen flex-1 flex-col overflow-hidden bg-blk-bg text-blk-text">
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 left-1/2 size-[640px] -translate-x-1/2 rounded-full bg-blk-accent/15 blur-[140px]" />
-        <div className="absolute -bottom-48 -left-32 size-[520px] rounded-full bg-[#c9c9cf]/10 blur-[140px]" />
-      </div>
+    <main className="relative flex min-h-screen flex-1 flex-col overflow-hidden text-blk-text">
 
       <header className="relative px-6 py-6 sm:px-10">
         <BlkLogo className="text-4xl" />

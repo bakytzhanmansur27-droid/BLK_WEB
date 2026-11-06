@@ -4,6 +4,10 @@ import { useEffect } from "react";
 import { reportError } from "@/lib/sentry/bridge";
 import { format, locale, translation } from "@/lib/i18n";
 
+const ACCENT = "var(--color-blk-accent,#e2a8b8)";
+/** Фон зоны стекла: пятна акцента и серебра (.g-aurora) */
+const ERROR_BACKGROUND = `radial-gradient(420px 380px at 12% 16%,color-mix(in srgb,${ACCENT} 16%,transparent),transparent 72%),radial-gradient(420px 380px at 90% 60%,rgba(120,140,220,.2),transparent 72%),#07070b`;
+
 /**
  * Экран «Что-то пошло не так» вместо белой страницы Next при падении
  * рендера (app/error.tsx, app/global-error.tsx). Стили — инлайн: у
@@ -30,7 +34,7 @@ export function ErrorScreen({
         alignItems: "center",
         justifyContent: "center",
         padding: "24px 16px",
-        background: "#0a0a0c",
+        background: ERROR_BACKGROUND,
         color: "#f3f3f5",
         fontFamily:
           "var(--font-geist-sans), system-ui, -apple-system, sans-serif",
@@ -41,9 +45,12 @@ export function ErrorScreen({
           width: "100%",
           maxWidth: 400,
           padding: 24,
-          borderRadius: 16,
-          border: "1px solid #222226",
-          background: "#131316",
+          borderRadius: 30,
+          border: "1px solid rgba(255,255,255,.13)",
+          background:
+            "linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 50%,rgba(255,255,255,.05))",
+          boxShadow:
+            "inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.55),0 12px 28px rgba(0,0,0,.35)",
           textAlign: "center",
         }}
       >
@@ -52,7 +59,7 @@ export function ErrorScreen({
         </h1>
         <p
           data-selectable
-          style={{ margin: "8px 0 20px", fontSize: 14, color: "#8a8a93" }}
+          style={{ margin: "8px 0 20px", fontSize: 14, color: "#a6a8b3" }}
         >
           {format(
             translation("common.error_screen.my_uzhe_znaem_ob_oshibke") ??
