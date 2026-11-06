@@ -12,7 +12,8 @@ test("список тёмный, на телефоне — системный", 
   const select = page.locator("select:visible").first();
   await expect(select).toBeVisible();
   const style = await select.evaluate((s) => {
-    const option = s.querySelector("option") as HTMLOptionElement;
+    // Выбранный пункт — акцентом, сверяем обычный
+    const option = s.querySelector("option:not(:checked)") as HTMLOptionElement;
     const c = getComputedStyle(s);
     const o = getComputedStyle(option);
     return {
