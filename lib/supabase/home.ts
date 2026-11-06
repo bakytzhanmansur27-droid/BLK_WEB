@@ -70,7 +70,7 @@ export const isIndexablePath = (pathname: string) =>
   pathname === "/sitemap.xml";
 
 /** Разделы админки (группа app/(dashboard)). */
-const ADMIN_SECTIONS = [
+export const ADMIN_SECTIONS = [
   ADMIN_HOME,
   "/analytics",
   "/students",

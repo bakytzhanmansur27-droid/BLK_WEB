@@ -68,7 +68,7 @@ export const metadata: Metadata = {
     capable: true,
     title: "BLK.",
     statusBarStyle: "black-translucent",
-    // Стартовый экран — ровный фон приложения, дальше заставка MobileIntro
+    // Стартовый экран — ровный фон приложения, дальше заставка AppIntro
     startupImage: IOS_STARTUP_IMAGES,
   },
   other: { "apple-mobile-web-app-capable": "yes" },
@@ -115,12 +115,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: accentBootScript() }}
         />
-        {/* Стекло кабинетов студента: облегчённый режим с первого кадра */}
+        {/* Стекло: облегчённый режим с первого кадра */}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: glassBootScript() }}
         />
-        {/* Заставка мобилки: решение до первой отрисовки (MobileIntro) */}
+        {/* Заставка: решение до первой отрисовки (AppIntro) */}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: introBootScript() }}

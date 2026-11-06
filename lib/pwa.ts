@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
-import { STUDENT_MOBILE_HOME, TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
+import { ADMIN_SECTIONS,
+  ROLE_HOME,
+  STUDENT_MOBILE_HOME, TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
 
 /** Фон приложения = фон системной заставки (Android) и стартовых картинок iOS. */
 export const APP_BACKGROUND = "#0a0a0c";
@@ -79,11 +81,12 @@ export const IOS_STARTUP_IMAGES: { url: string; media: string }[] =
   }));
 
 /**
- * Условие пропуска заставки (JS-выражение для introBootScript): меньше
- * движения, экономия трафика, 2G/3G, ≤ 2 ГБ памяти.
+ * Условие пропуска заставки (JS-выражение для introBootScript): экономия
+ * трафика и 2G/3G. Меньше движения и слабое устройство заставку не отменяют:
+ * статичное слово на 300 мс и вид без размытия (components/ui/app-intro.tsx).
  */
 const INTRO_SKIP =
-  'matchMedia("(prefers-reduced-motion: reduce)").matches||(function(n){var c=n.connection;return !!(c&&(c.saveData||/(^|-)[23]g$/.test(c.effectiveType||"")))||(n.deviceMemory>0&&n.deviceMemory<=2)})(navigator)';
+  '(function(n){var c=n.connection;return !!(c&&(c.saveData||/(^|-)[23]g$/.test(c.effectiveType||"")))})(navigator)';
 
 /** Ключ sessionStorage: заставка «Blvck.App» уже была в этой сессии. */
 export const INTRO_SEEN_KEY = "blk:intro-seen";
@@ -92,23 +95,30 @@ export const INTRO_SEEN_KEY = "blk:intro-seen";
 export const INTRO_PLAY_ATTR = "data-blk-intro";
 /** html-атрибут: первый кадр показан — анимации заставки идут. */
 export const INTRO_GO_ATTR = "data-blk-intro-go";
+/** html-атрибут: заставка уходит, кабинет проявляется каскадом (web / mobile). */
+export const INTRO_OUT_ATTR = "data-blk-intro-out";
 
 /**
- * До первой отрисовки (в <head>): играть ли заставку мобилки. Только первая
- * загрузка документа за сессию и только если это сам кабинет — открыли
- * /login (холодный старт без входа), отметку /m/attend или перезагрузили —
- * уже не играем. Решение — html[INTRO_PLAY_ATTR], без него заставка скрыта
- * (стили в components/ui/mobile-intro.tsx): не мелькает при переходах.
- * Через два кадра — INTRO_GO_ATTR: анимации стартуют, когда страница уже
- * на экране, а не под системной заставкой, и не ждут JS-бандла.
+ * До первой отрисовки (в <head>): играть ли заставку. Только первая загрузка
+ * документа за сессию и только если это кабинет любой роли — открыли /login
+ * (холодный старт без входа), отметку /m/attend или перезагрузили — уже не
+ * играем. Решение — html[INTRO_PLAY_ATTR], без него заставка скрыта (стили в
+ * components/ui/app-intro.tsx): не мелькает при переходах. Через два кадра —
+ * INTRO_GO_ATTR: анимации стартуют, когда страница уже на экране, а не под
+ * системной заставкой, и не ждут JS-бандла.
  *
- * Не играем и там, где она только задержит первый экран (introSkipped):
- * prefers-reduced-motion, Save-Data, медленная сеть (2G/3G по Network
- * Information API) и слабый телефон (navigator.deviceMemory ≤ 2 ГБ). Там
- * кабинет показывается сразу, как при повторном открытии за сессию.
+ * Не играем и там, где она только задержит первый экран: Save-Data и
+ * медленная сеть (2G/3G по Network Information API). Там кабинет показывается
+ * сразу, как при повторном открытии за сессию.
  */
 export function introBootScript() {
-  const homes = JSON.stringify([STUDENT_MOBILE_HOME, TEACHER_MOBILE_HOME]);
+  const homes = JSON.stringify([
+    STUDENT_MOBILE_HOME,
+    TEACHER_MOBILE_HOME,
+    ROLE_HOME.student,
+    ROLE_HOME.teacher,
+    ...ADMIN_SECTIONS,
+  ]);
   const key = JSON.stringify(INTRO_SEEN_KEY);
   const play = JSON.stringify(INTRO_PLAY_ATTR);
   const go = JSON.stringify(INTRO_GO_ATTR);

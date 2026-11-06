@@ -103,7 +103,7 @@ const IOS = [
 ];
 
 async function splash([w, h, dpr]) {
-  // Ровный фон приложения: дальше надпись рисует MobileIntro
+  // Ровный фон приложения: дальше надпись рисует AppIntro
   await sharp({
     create: { width: w * dpr, height: h * dpr, channels: 3, background: BG },
   })

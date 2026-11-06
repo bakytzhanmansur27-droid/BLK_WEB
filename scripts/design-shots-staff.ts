@@ -186,8 +186,9 @@ async function run(
     colorScheme: "dark",
   });
   await context.addCookies([{ name: "blk_locale", value: locale, url: base }]);
-  await context.addInitScript(() =>
-    sessionStorage.setItem("blk:intro-seen", "1"),
+  // __name — помощник tsx в функциях, которые уходят в браузер
+  await context.addInitScript(
+    `window.__name=(f)=>f;try{sessionStorage.setItem("blk:intro-seen","1")}catch(e){}`,
   );
   const page = await context.newPage();
   const errors: string[] = [];

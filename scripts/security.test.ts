@@ -1055,7 +1055,7 @@ describe("XSS: пользовательский текст — только те
       "app/layout.tsx",
       // JSON-LD лендинга: статичный JSON из content.ts, «<» экранирован
       "components/landing/seo.tsx",
-      "components/ui/mobile-intro.tsx",
+      "components/ui/app-intro.tsx",
     ]);
   });
 });

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Aurora } from "@/components/glass/glass";
 import { RoleGate } from "@/components/role-gate";
-import { MobileIntro } from "@/components/ui/mobile-intro";
+import { AppIntro } from "@/components/ui/app-intro";
 import { TEACHER_MANIFEST_PATH } from "@/lib/pwa";
 import "@/app/glass.css";
 
@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <>
       {/* Холодный старт: «Blvck.App» поверх загрузки */}
-      <MobileIntro />
+      <AppIntro />
       <div data-glass className="contents">
         <Aurora />
         <RoleGate role="teacher">{children}</RoleGate>

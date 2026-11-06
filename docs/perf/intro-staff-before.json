@@ -1,0 +1,43 @@
+{
+  "runs": 5,
+  "cpu": 4,
+  "network": "150ms 1.6Mbit",
+  "result": {
+    "/m/student": {
+      "firstFrameMs": 1344,
+      "readyMs": 4341,
+      "firstFrameAll": [
+        1488,
+        1344,
+        1336,
+        1316,
+        1376
+      ],
+      "readyAll": [
+        4394,
+        4265,
+        4350,
+        4321,
+        4341
+      ]
+    },
+    "/m/teacher": {
+      "firstFrameMs": 1332,
+      "readyMs": 4113,
+      "firstFrameAll": [
+        1300,
+        1332,
+        1348,
+        1356,
+        1312
+      ],
+      "readyAll": [
+        4138,
+        4113,
+        4123,
+        4112,
+        4081
+      ]
+    }
+  }
+}
