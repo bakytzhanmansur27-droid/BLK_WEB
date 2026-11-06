@@ -5,15 +5,21 @@ import { ReportProblemButton } from "@/components/support/report-problem";
 import { APP_VERSION, SUPPORT_EMAIL } from "@/lib/data";
 import { tr } from "@/lib/i18n";
 
-/** Версия, «Сообщить о проблеме», письмо в поддержку — настройки мобилки и веба. */
-export function HelpRows() {
+/**
+ * Версия, обращение в поддержку, письмо — настройки мобилки и веба. reportLabel —
+ * подпись строки обращения: в мобилке это «Поддержка», то же окно, что в «Профиле».
+ */
+export function HelpRows({ reportLabel }: { reportLabel?: string } = {}) {
   return (
     <>
       <div className="flex items-center justify-between px-4 py-3 text-sm">
         <span className="text-blk-muted">{tr("common.student_settings_screen.versiya")}</span>
         <span className="tabular-nums">{APP_VERSION}</span>
       </div>
-      <ReportProblemButton className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm" />
+      <ReportProblemButton
+        label={reportLabel}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm"
+      />
       <a
         href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(tr("common.student_settings_screen.blvck_app_vopros"))}`}
         className="flex items-center justify-between px-4 py-3 text-sm"

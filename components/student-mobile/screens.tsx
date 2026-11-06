@@ -12,6 +12,7 @@ import {
   CircleCheck,
   ExternalLink,
   FileBadge,
+  Headphones,
   Wallet,
   ListChecks,
   LogOut,
@@ -414,12 +415,15 @@ export function ProfileScreen({
   onOpen,
   onGrades,
   onTests,
+  onSupport,
 }: {
   onOpen: (section: ProfileSection) => void;
   /** GPA и посещаемость — подробно в «Оценках» */
   onGrades: () => void;
   /** «Мои тесты» */
   onTests: () => void;
+  /** Окно обращения в поддержку */
+  onSupport: () => void;
 }) {
   const { signOut, pending: signingOut } = useSignOut();
   const { student, groupLine, gpa, credits, attendance } = useCurrentStudent();
@@ -508,6 +512,16 @@ export function ProfileScreen({
         >
           <FileBadge className="size-4 text-blk-accent" />
           <span className="flex-1">{tr("common.value.1gy7cqr")}</span>
+          <ChevronRight className="size-4 text-blk-muted" />
+        </button>
+        <button
+          type="button"
+          data-open="support"
+          onClick={onSupport}
+          className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
+        >
+          <Headphones className="size-4 text-blk-accent" />
+          <span className="flex-1">{tr("student.mobile_app.podderzhka")}</span>
           <ChevronRight className="size-4 text-blk-muted" />
         </button>
         {student.funding === "Платное" && (

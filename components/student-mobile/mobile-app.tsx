@@ -3,7 +3,7 @@
 import {
   Bell,
   CreditCard,
-  Headphones,
+  House,
   ScanQrCode,
   Settings,
 } from "lucide-react";
@@ -129,7 +129,7 @@ const PRELOAD = [
 ];
 
 // Главная — карточки разделов: Blink, Расписание, Оценки, Тесты, Учёба, Профиль.
-// Нижний остров: Настройки · Уведомления · [QR] · Оплата · Поддержка.
+// Нижний остров: Главная · Уведомления · [QR] · Оплата · Настройки.
 // Глубже: «Калькулятор GPA», экран предмета и транскрипт — из «Оценок»,
 // ИУП — из «Учёбы», edit и справки — из «Профиля».
 type Screen =
@@ -532,6 +532,7 @@ function MobileShell() {
               }
               onGrades={() => go("grades")}
               onTests={() => openList()}
+              onSupport={() => setSupportOpen(true)}
             />
           </div>
           <div data-screen hidden={screen !== "edit"}>
@@ -559,11 +560,11 @@ function MobileShell() {
           hidden={keyboardOpen}
         >
           <IslandButton
-            icon={Settings}
-            data-open="settings"
-            label={tr("student.screens.nastroyki")}
-            active={navScreen === "settings"}
-            onClick={() => openIsland("settings")}
+            icon={House}
+            data-open="home"
+            label={tr("student.mobile_app.glavnaya")}
+            active={navScreen === "home"}
+            onClick={() => go("home")}
           />
           <IslandButton
             icon={Bell}
@@ -593,10 +594,11 @@ function MobileShell() {
             onClick={() => openIsland("payment")}
           />
           <IslandButton
-            icon={Headphones}
-            label={tr("student.mobile_app.podderzhka")}
-            active={supportOpen}
-            onClick={() => setSupportOpen(true)}
+            icon={Settings}
+            data-open="settings"
+            label={tr("student.screens.nastroyki")}
+            active={navScreen === "settings"}
+            onClick={() => openIsland("settings")}
           />
         </Island>
         {supportOpen && (

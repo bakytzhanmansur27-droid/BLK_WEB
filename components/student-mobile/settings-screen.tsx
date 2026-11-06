@@ -108,7 +108,9 @@ export function SettingsScreen({
       </Group>
 
       <Group icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>
-        <HelpRows />
+        <HelpRows
+          reportLabel={tr("common.student_settings_screen.podderzhka")}
+        />
       </Group>
     </div>
   );
