@@ -32,7 +32,8 @@ test("студент (телефон): вход → Главная → оцен�
   });
 
   await test.step("Главная: пары и тест", async () => {
-    await expect(page.getByText("Следующая пара")).toBeVisible();
+    // Идёт пара сида — «Сейчас идёт», иначе «Следующая пара»
+    await expect(page.getByText(/^(Следующая пара|Сейчас идёт)$/)).toBeVisible();
     await expect(
       page.getByText(E2E.testTitle).filter({ visible: true }).first(),
     ).toBeVisible();
