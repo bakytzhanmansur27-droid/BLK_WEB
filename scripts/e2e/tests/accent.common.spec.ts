@@ -1,11 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_EMAIL, type E2ERole } from "../config";
-import { adminDb, login } from "../helpers";
+import {
+  adminDb,
+  login,
+  simulatePendingSchema,
+  supabaseOrigin,
+} from "../helpers";
 
 /**
  * Личный акцент (миграция 20261118120000_personal_accent). Пока миграция не
- * применена к TEST, сценарий сохранения пропускается с этой причиной, а
- * проверяется запасной путь: выбор не ломается и остаётся акцент учреждения.
+ * применена к TEST, сценарий сохранения пропускается с этой причиной. Запасной
+ * путь (выбор не ломается, остаётся акцент учреждения) проверяется всегда.
  */
 const PENDING =
   "миграция 20261118120000_personal_accent ещё не применена к TEST";
@@ -68,11 +73,19 @@ for (const role of ["student", "teacher", "admin"] as const)
 test("до миграции: выбор не ломает кабинет, акцент — учреждения", async ({
   page,
 }, info) => {
-  test.skip(
-    await migrated(),
-    "миграция применена — проверяется основной сценарий",
-  );
   const phone = info.project.name === "phone";
+  await simulatePendingSchema(page, { rpcs: ["set_my_accent"] });
+  await page.route(`${supabaseOrigin()}/rest/v1/profiles?*`, (route) =>
+    route.request().url().includes("select=accent")
+      ? route.fulfill({
+          status: 400,
+          json: {
+            code: "42703",
+            message: "column profiles.accent does not exist",
+          },
+        })
+      : route.fallback(),
+  );
   await login(page, "student");
   const picker = await openSettings(page, "student", phone);
   await expect(picker.getByRole("radio")).toHaveCount(7);

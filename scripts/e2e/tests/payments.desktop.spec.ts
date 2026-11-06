@@ -2,7 +2,12 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_INSTITUTION, TURNSTILE_DUMMY_TOKEN, e2eTarget } from "../config";
 import { E2E } from "../seed";
-import { accounts, adminDb, login } from "../helpers";
+import {
+  accounts,
+  adminDb,
+  login,
+  simulatePendingSchema,
+} from "../helpers";
 
 /**
  * Оплата обучения (миграция 20261112120000_tuition_payments): админ ставит
@@ -81,7 +86,9 @@ async function cleanStart() {
 test("оплата до миграции: вместо ошибки — «появится после обновления базы данных»", async ({
   page,
 }, testInfo) => {
-  test.skip(!(await pending()), "миграция оплаты на staging уже применена");
+  await simulatePendingSchema(page, {
+    tables: ["tuition_plans", "payment_schedule", "payments"],
+  });
   await adminDb().from("student_funding").upsert(
     {
       institution_id: E2E_INSTITUTION,
@@ -244,9 +251,9 @@ test("оплата: план → два чека → подтвердить и �
     await page.goto("/payments");
     const first = card(firstId);
     // Страница ждёт полный снимок админа — как загрузка страницы, а не действие
-    await expect(first.getByRole("button", { name: "Подтвердить" })).toBeVisible(
-      { timeout: 45_000 },
-    );
+    await expect(
+      first.getByRole("button", { name: "Подтвердить" }),
+    ).toBeVisible({ timeout: 45_000 });
     await first.getByRole("button", { name: "Подтвердить" }).click();
     let dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Засчитать в оплату")).toHaveValue(

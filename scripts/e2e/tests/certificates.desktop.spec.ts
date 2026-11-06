@@ -4,7 +4,7 @@ import { deflateSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_INSTITUTION } from "../config";
 import { E2E } from "../seed";
-import { adminDb, login } from "../helpers";
+import { adminDb, login, simulatePendingSchema } from "../helpers";
 
 /**
  * Справки (миграции 20261111120000_group_study_form, 20261111120100_certificates):
@@ -88,7 +88,10 @@ const toast = (page: Page, text: string | RegExp) =>
 test("справки до миграции: вместо ошибки — «появится после обновления базы данных»", async ({
   page,
 }, testInfo) => {
-  test.skip(!(await pending()), "миграции справок на staging уже применены");
+  await simulatePendingSchema(page, {
+    tables: ["certificates", "certificate_templates"],
+    rpcs: ["certificates_configured"],
+  });
   await login(page, "student");
   await page.goto("/student#certificates");
   await expect(

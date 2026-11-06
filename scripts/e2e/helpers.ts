@@ -1,4 +1,9 @@
-import { expect, type Locator, type Page, type Request } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   E2E_EMAIL,
@@ -47,6 +52,31 @@ export async function accountLocale(role: E2ERole): Promise<string> {
 }
 
 export const supabaseOrigin = () => new URL(e2eTarget().supabaseUrl).origin;
+
+/**
+ * Код выкатили раньше миграции: PostgREST отвечает, что таблиц и функций ещё
+ * нет. Так сценарий запасного пути работает и на базе с применённым SQL.
+ */
+export async function simulatePendingSchema(
+  page: Page,
+  { tables = [], rpcs = [] }: { tables?: string[]; rpcs?: string[] },
+) {
+  const origin = supabaseOrigin();
+  for (const table of tables)
+    await page.route(`${origin}/rest/v1/${table}?*`, (route) =>
+      route.fulfill({
+        status: 404,
+        json: { code: "PGRST205", message: `Could not find ${table}` },
+      }),
+    );
+  for (const rpc of rpcs)
+    await page.route(`${origin}/rest/v1/rpc/${rpc}`, (route) =>
+      route.fulfill({
+        status: 404,
+        json: { code: "PGRST202", message: `Could not find ${rpc}` },
+      }),
+    );
+}
 
 /**
  * Код TOTP, которого Supabase ещё не видел: тот же шаг (30 с) повторно не
