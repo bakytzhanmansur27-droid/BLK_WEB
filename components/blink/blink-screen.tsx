@@ -51,14 +51,20 @@ import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal, secondaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
-import { BlinkHeader, BlinkMark } from "./blink-entry";
+import {
+  BLINK_NARROW,
+  BLINK_WIDE,
+  BlinkHeader,
+  BlinkMark,
+} from "./blink-entry";
 import { closeBlink } from "./use-blink-open";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 /**
  * Экран Blink — общий для мобилок студента (/m/student#blink) и
- * преподавателя (/m/teacher#blink): экран внутри кабинета, открыт, пока в
+ * преподавателя (/m/teacher#blink) и веб-кабинета студента (/student#blink,
+ * `wide`): экран внутри кабинета, открыт, пока в
  * адресе #blink (use-blink-open.ts). Обёртка роли даёт снимок данных
  * (contextAt) и действия кнопок под ответами; ответы — lib/blink.
  *
@@ -76,6 +82,8 @@ export type BlinkScreenProps = {
   actions: Partial<Record<BlinkTarget, (() => void) | string>>;
   /** Чат на экране; false — смонтирован под hidden (кабинет открыт) */
   active: boolean;
+  /** Веб-кабинет: колонка шире, остальное то же */
+  wide?: boolean;
 };
 
 /** Сообщения с отметкой времени хранятся на устройстве (lib/blink/history.ts). */
@@ -120,6 +128,7 @@ function BlinkChat({
   contextAt,
   actions,
   active,
+  wide = false,
   account,
 }: BlinkScreenProps & { account: string | null }) {
   const now = useNow();
@@ -213,7 +222,10 @@ function BlinkChat({
   const questions = messages.filter((m) => m.role === "user");
 
   return (
-    <div className="g-transparent mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text">
+    <div
+      data-blink-wide={wide || undefined}
+      className={`g-transparent mx-auto flex min-h-dvh w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
+    >
       <BlinkHeader role={role}>
         <button
           type="button"

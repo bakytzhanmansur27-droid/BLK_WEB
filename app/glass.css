@@ -140,6 +140,14 @@
     color-mix(in srgb, var(--g-neon) 85%, transparent) 100%
   );
 
+  --g-fade-sides: linear-gradient(
+    90deg,
+    transparent,
+    #000 12px,
+    #000 calc(100% - 12px),
+    transparent
+  );
+
   /* Движение: всё быстрее 200 мс */
   --g-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --g-fast: 140ms;
@@ -842,6 +850,23 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--g-accent-soft);
+}
+
+/*
+ * Blink в веб-кабинете: колонка уже окна. Подложки шапки и поля ввода
+ * растворяются к краям, без резкой границы с общим фоном.
+ */
+[data-glass] [data-blink-wide] .g-composer {
+  border-top-color: transparent;
+  -webkit-mask-image: var(--g-fade-sides);
+  mask-image: var(--g-fade-sides);
+}
+
+[data-glass] [data-blink-wide] .g-header::before {
+  -webkit-mask-image: var(--g-fade-sides), linear-gradient(#000 60%, transparent);
+  mask-image: var(--g-fade-sides), linear-gradient(#000 60%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 /* Основа кабинета прозрачна: под ней фон зоны */

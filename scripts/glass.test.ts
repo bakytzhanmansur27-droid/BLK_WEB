@@ -224,4 +224,13 @@ describe("акцент и системные списки", () => {
     );
     assert.deepEqual(own, []);
   });
+
+  it("веб-кабинеты не ведут на экраны мобилки", () => {
+    for (const f of [
+      "components/student/overview-tab.tsx",
+      "components/student/student-portal.tsx",
+      "components/teacher/teacher-dashboard.tsx",
+    ])
+      assert.doesNotMatch(readFileSync(f, "utf8"), /MOBILE_HOME\}#|"\/m\//);
+  });
 });

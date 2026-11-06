@@ -19,11 +19,12 @@ import { useMyProfile } from "./my-profile";
 import { pendingByUrgency, timeLeft } from "./pending";
 
 /**
- * Blink студента — экран мобилки (/m/student#blink, mobile-app.tsx): ник и
- * настройки — из MyProfileProvider кабинета, кнопки под ответами — его экраны.
+ * Blink студента — экран кабинета (/m/student#blink, mobile-app.tsx; веб —
+ * components/student/web-blink.tsx): ник и настройки — из MyProfileProvider,
+ * кнопки под ответами — экраны кабинета.
  */
 export function StudentBlink(
-  props: Pick<BlinkScreenProps, "actions" | "active">,
+  props: Pick<BlinkScreenProps, "actions" | "active" | "wide">,
 ) {
   const contextAt = useStudentBlinkContext();
   return <BlinkScreen role="student" contextAt={contextAt} {...props} />;

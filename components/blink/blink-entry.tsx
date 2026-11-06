@@ -93,12 +93,23 @@ export function BlinkHeader({
   );
 }
 
+/** Ширина колонки чата: мобилка и веб-кабинет. */
+export const BLINK_NARROW = "max-w-[480px]";
+export const BLINK_WIDE = "max-w-[860px]";
+
 /** Blink, пока грузится код чата: та же шапка с «Назад», место под приветствие и поле. */
-export function BlinkSkeleton({ role }: { role: BlinkRole }) {
+export function BlinkSkeleton({
+  role,
+  wide = false,
+}: {
+  role: BlinkRole;
+  wide?: boolean;
+}) {
   return (
     <div
       aria-busy
-      className="g-transparent mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg text-blk-text"
+      data-blink-wide={wide || undefined}
+      className={`g-transparent mx-auto flex min-h-dvh w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
     >
       <BlinkHeader role={role} />
       <div className="flex flex-1 flex-col justify-end gap-4 px-5 pt-4 pb-6">

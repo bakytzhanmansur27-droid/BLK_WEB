@@ -19,10 +19,9 @@ import {
   slots,
 } from "@/lib/data";
 import { Sparkles } from "lucide-react";
-import Link from "next/link";
 import { Chip, Glass, GlassLabel } from "@/components/glass/glass";
 import { primaryButtonClass } from "@/components/ui/modal";
-import { STUDENT_MOBILE_HOME } from "@/lib/supabase/home";
+import { openBlink } from "@/components/blink/use-blink-open";
 import { splitDeadlines, useCurrentStudent, type Assignment } from "./data";
 import { formatTimer, type TestSession } from "./use-test-session";
 import { tr } from "@/lib/i18n";
@@ -135,12 +134,13 @@ function TestBanner({
   );
 }
 
-/** Вход в Blink: экран чата — в мобилке (#blink). */
+/** Вход в Blink: экран чата — здесь же, в веб-кабинете (#blink). */
 function BlinkCard() {
   return (
-    <Link
-      href={`${STUDENT_MOBILE_HOME}#blink`}
-      className="g-surface g-pressable flex min-h-[88px] items-center gap-3.5 rounded-[var(--g-radius-card)] px-5"
+    <button
+      type="button"
+      onClick={openBlink}
+      className="g-surface g-pressable flex min-h-[88px] w-full items-center gap-3.5 rounded-[var(--g-radius-card)] px-5 text-left"
     >
       <span className="g-primary flex size-[46px] shrink-0 items-center justify-center rounded-[15px] text-(--g-on-accent)">
         <Sparkles className="size-[22px]" strokeWidth={1.8} aria-hidden />
@@ -151,7 +151,7 @@ function BlinkCard() {
           {tr("common.blink_entry.vash_assistent")}
         </span>
       </span>
-    </Link>
+    </button>
   );
 }
 
