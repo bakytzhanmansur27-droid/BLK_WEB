@@ -119,6 +119,71 @@ test("hero на телефоне: окна нет, телефон целиком
   expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
+test("«Главная» на макетах: как в приложении и без обрезанных подписей", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hero = page.locator("section:has(h1)");
+  for (const text of [
+    "ИС-2401 · 1 курс",
+    "Через 25 мин",
+    "Ахметова А.",
+    "Blink AI",
+    "Ваш ассистент",
+    "Зачётка и итоги",
+    "Последний 85/100",
+    "Данные и справки",
+    "Главная",
+    "Оплата",
+  ])
+    await expect(hero.getByText(text, { exact: true }).first()).toBeAttached();
+  await expect(hero.getByText("3.82").first()).toBeAttached();
+  await expect(
+    page.locator("#brand").getByText("Blink AI", { exact: true }),
+  ).toBeAttached();
+  // Рамок-неона на экране две: карточка пары и Blink
+  await expect(hero.locator(".g-rim")).toHaveCount(2);
+});
+
+test("переключатель цвета: макет перекрашивается, hero и страница — нет", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const brand = page.locator("#brand");
+  await brand.scrollIntoViewIfNeeded();
+  const colors = () =>
+    page.evaluate(() => {
+      const css = (el: Element | null, prop: "color" | "boxShadow" | "backgroundImage") =>
+        el ? getComputedStyle(el)[prop] : "";
+      const read = (root: Element) => ({
+        blink: css(root.querySelector(".g-tile.g-neon"), "boxShadow"),
+        blinkIcon: css(root.querySelector(".g-tile.g-neon svg"), "color"),
+        qr: css(root.querySelector(".g-island-qr-face"), "boxShadow"),
+        bar: css(root.querySelector(".g-bar > i"), "backgroundImage"),
+        gpa: css(root.querySelector("[data-home-gpa]"), "color"),
+        active: css(root.querySelector(".g-island-on"), "color"),
+        online: css(root.querySelector(".g-online-dot"), "color"),
+      });
+      return {
+        stage: read(document.querySelector("[data-accent]")!),
+        hero: read(document.querySelector("section:has(h1)")!),
+        button: css(document.querySelector("header a[href='#contacts']"), "backgroundImage"),
+      };
+    });
+  await page.getByRole("radio", { name: "Зелёный" }).check({ force: true });
+  await expect(page.locator("[data-accent]")).toHaveAttribute("data-accent", "mint");
+  const green = await colors();
+  await page.getByRole("radio", { name: "Коралловый" }).check({ force: true });
+  await expect(page.locator("[data-accent]")).toHaveAttribute("data-accent", "coral");
+  const coral = await colors();
+  for (const key of ["blink", "blinkIcon", "qr", "bar", "gpa", "active"] as const)
+    expect(coral.stage[key], key).not.toBe(green.stage[key]);
+  expect(coral.stage.online).toBe(green.stage.online);
+  expect(coral.hero).toEqual(green.hero);
+  expect(coral.button).toBe(green.button);
+  expect(coral.stage.blink).not.toBe(coral.hero.blink);
+});
+
 test("«Оценки»: та же рамка, что в hero, экран как в кабинете", async ({
   page,
 }) => {

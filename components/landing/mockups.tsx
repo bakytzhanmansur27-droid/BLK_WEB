@@ -12,13 +12,11 @@ import {
   CreditCard,
   FileText,
   House,
-  QrCode,
   ScanQrCode,
   Settings,
   Sparkles,
   TriangleAlert,
   UserRound,
-  Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -30,6 +28,7 @@ import {
   finalScore,
   letter,
 } from "@/lib/data/grading";
+import { slots } from "@/lib/data/calendar";
 import { valueKey } from "@/lib/i18n/values";
 import type { LandingTr } from "./text";
 import s from "./landing.module.css";
@@ -69,11 +68,26 @@ const gradeRows = () =>
 
 const studentGpa = () => computeGpa(gradeRows()).toFixed(2);
 
-/** Рамка телефона: пропорции одни на все макеты, высота не от содержимого. */
-export function Phone({ children }: { children: ReactNode }) {
+/**
+ * Рамка телефона: пропорции одни на все макеты, высота не от содержимого.
+ * app — экран приложения в родном размере (HomeApp), отступов рамки нет.
+ */
+export function Phone({
+  children,
+  app = false,
+  label,
+}: {
+  children: ReactNode;
+  app?: boolean;
+  /** Подпись макета для чтения с экрана */
+  label?: string;
+}) {
   return (
-    <div className={s.phone}>
-      <div className={s.phoneScreen}>
+    <div
+      className={s.phone}
+      {...(label ? { role: "img", "aria-label": label } : {})}
+    >
+      <div className={`${s.phoneScreen} ${app ? s.phoneApp : ""}`}>
         <span aria-hidden className={s.phoneNotch} />
         {children}
       </div>
@@ -102,7 +116,8 @@ export function WebWindow({
   );
 }
 
-function Tile({
+/** Плитка Главной: те же классы, что HomeTile в кабинете. */
+function HomeTile({
   icon: Icon,
   title,
   hint,
@@ -112,39 +127,15 @@ function Tile({
   hint: string;
 }) {
   return (
-    <Glass className={`g-tile ${s.tile}`}>
-      <Icon className="size-5 text-(--g-accent-soft)" strokeWidth={1.7} />
-      <span>
-        <span className={s.tileTitle}>{title}</span>
-        <span className={s.tileHint}>{hint}</span>
+    <Glass className="g-tile">
+      <Icon className="size-6 text-[#eceef5]" strokeWidth={1.7} />
+      <span className="flex min-w-0 flex-col gap-px">
+        <span className="text-base font-semibold whitespace-nowrap">
+          {title}
+        </span>
+        <span className="text-xs whitespace-nowrap text-[#b4b6c2]">{hint}</span>
       </span>
     </Glass>
-  );
-}
-
-/**
- * Нижний остров мобилки: те же пять колонок и QR по центру. Подписей нет:
- * макет уже настоящего экрана, в нём они наезжали бы друг на друга.
- */
-function MockIsland() {
-  const item = (Icon: LucideIcon, on = false) => (
-    <span className={`g-island-item ${on ? "g-island-on" : ""}`}>
-      <Icon className="size-[22px]" strokeWidth={1.6} />
-    </span>
-  );
-  return (
-    <div className={`g-island ${s.island}`}>
-      {item(House, true)}
-      {item(Bell)}
-      <span className="g-island-qr">
-        <span className="g-island-qr-face">
-          <NeonRim />
-          <QrCode className="size-[26px]" strokeWidth={2} />
-        </span>
-      </span>
-      {item(Wallet)}
-      {item(Settings)}
-    </div>
   );
 }
 
@@ -175,82 +166,148 @@ function LabeledIsland({ tr }: Tr) {
   );
 }
 
-/** Главная студента в мобилке. */
-export function StudentHome({ tr }: Tr) {
+/**
+ * Главная студента (HomeHeader, HomeScreen, Island в кабинете): те же классы и
+ * размеры на экране 390 px. Рамка макета меньше, поэтому экран целиком
+ * масштабирует .homeApp, отдельные элементы не сжимаются.
+ */
+export function HomeApp({ tr }: Tr) {
   const name = tr("landing.mock.student_name");
+  const label: LandingTr = tr;
   return (
-    <>
-      <div className={s.phoneHead}>
-        <Ava name={name} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold">
+    <div className={s.homeApp}>
+      <div className="flex h-[54px] items-center gap-3 px-5">
+        <span className="g-surface flex size-[52px] shrink-0 items-center justify-center rounded-full text-[19px] font-semibold text-[#eceef5]">
+          {initials(name)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span className="text-lg font-semibold tracking-[-0.01em] whitespace-nowrap">
             {name}
           </span>
-          <span className="flex items-center gap-2 text-[12px] text-blk-muted">
-            <span className="truncate">{tr("landing.mock.group_code")}</span>
-            <span className="flex items-center gap-1 text-(--g-online)">
+          <span className="flex items-center gap-2 text-[13px] whitespace-nowrap text-blk-muted">
+            {tr("landing.mock.group")}
+            <span aria-hidden>·</span>
+            <span className="flex items-center gap-[5px] text-(--g-online)">
               <span className="g-online-dot" />
-              {tr("landing.mock.online")}
+              {tr("common.blink_entry.onlayn")}
             </span>
           </span>
         </span>
-        <Glass className={s.gpaChip}>
-          <b>{studentGpa()}</b>
-          <span>GPA</span>
-        </Glass>
-      </div>
-      <Glass neon className={s.nextLesson}>
-        <span className="flex items-center justify-between gap-3">
-          <GlassLabel className="truncate">
-            {tr("student.screens.sleduyuschaya_para")}
-          </GlassLabel>
-          <span className="shrink-0 text-[12px] font-medium text-(--g-accent-soft)">
-            {tr("landing.mock.next_in")}
+        <span
+          data-home-gpa
+          className={`g-neon-sm ${s.homeGpa} flex h-[52px] w-[68px] shrink-0 flex-col items-center justify-center rounded-[var(--g-radius-tile)] text-(--g-accent-faint)`}
+        >
+          <span className="text-lg leading-[1.1] font-bold tabular-nums">
+            {studentGpa()}
+          </span>
+          <span className="text-[10px] tracking-[0.1em] text-(--g-accent-soft)">
+            GPA
           </span>
         </span>
-        <span className={s.nextSubject}>{tr("landing.mock.subject_1")}</span>
-        <span className="flex flex-wrap items-center gap-1.5">
-          <Chip>{tr("landing.mock.room")}</Chip>
-          <Chip>{tr("landing.mock.pair")}</Chip>
-        </span>
-        <span aria-hidden className="g-bar mt-auto">
-          <i style={{ width: "62%" }} />
-        </span>
-      </Glass>
-      <div className={s.tiles}>
-        <Tile
-          icon={Sparkles}
-          title="Blink"
-          hint={tr("landing.mock.tile_blink")}
-        />
-        <Tile
-          icon={CalendarDays}
-          title={tr("student.mobile_app.raspisanie")}
-          hint={tr("landing.mock.tile_schedule")}
-        />
-        <Tile
-          icon={ChartNoAxesColumn}
-          title={tr("student.mobile_app.ocenki")}
-          hint={tr("landing.mock.tile_grades")}
-        />
-        <Tile
-          icon={ClipboardCheck}
-          title={tr("student.screens.testy")}
-          hint={tr("landing.mock.tile_tests")}
-        />
-        <Tile
-          icon={BookOpen}
-          title={tr("student.mobile_app.ucheba")}
-          hint={tr("landing.mock.tile_study")}
-        />
-        <Tile
-          icon={UserRound}
-          title={tr("student.mobile_app.profil")}
-          hint={tr("landing.mock.tile_profile")}
-        />
       </div>
-      <MockIsland />
-    </>
+      <div className="flex flex-col gap-4 px-5 pt-4">
+        <Glass
+          neon
+          className="flex min-h-[176px] flex-col gap-3 rounded-[var(--g-radius-hero)] px-[22px] pt-5 pb-[22px]"
+        >
+          <span className="flex items-center justify-between gap-3">
+            <GlassLabel className="whitespace-nowrap">
+              {tr("student.screens.sleduyuschaya_para")}
+            </GlassLabel>
+            <span className="shrink-0 text-xs font-medium text-(--g-accent-soft)">
+              {tr("student.screens.cherez_min", { minutes: 25 })}
+            </span>
+          </span>
+          <span className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em]">
+            {tr("landing.mock.subject_1")}
+          </span>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <Chip>{tr("landing.mock.room")}</Chip>
+            <Chip>
+              {tr("student.screens.para", { value: 2 })} · {slots()[1].start}
+            </Chip>
+            <span className="text-[13px] text-blk-muted">
+              {tr("landing.mock.teacher")}
+            </span>
+          </span>
+          <span aria-hidden className="g-bar mt-auto">
+            <i style={{ width: "62%" }} />
+          </span>
+        </Glass>
+        <div className="g-saturate grid grid-cols-2 gap-3">
+          <span className="g-tile g-neon">
+            <NeonRim />
+            <Sparkles
+              className="size-6 text-(--g-accent-faint)"
+              strokeWidth={1.8}
+            />
+            <span className="flex min-w-0 flex-col gap-px">
+              <span className="text-base font-semibold whitespace-nowrap">
+                Blink AI
+              </span>
+              <span className="text-xs whitespace-nowrap text-[#c3c5d0]">
+                {tr("common.blink_entry.vash_assistent")}
+              </span>
+            </span>
+          </span>
+          <HomeTile
+            icon={CalendarDays}
+            title={tr("student.mobile_app.raspisanie")}
+            hint={`3 ${tr("student.screens.para_sdnya_2")}`}
+          />
+          <HomeTile
+            icon={ChartNoAxesColumn}
+            title={tr("student.mobile_app.ocenki")}
+            hint={tr("student.screens.zachetka_i_itogi")}
+          />
+          <HomeTile
+            icon={ClipboardCheck}
+            title={tr("student.screens.testy")}
+            hint={tr("student.screens.posledniy_test", { score: 85 })}
+          />
+          <HomeTile
+            icon={BookOpen}
+            title={tr("student.mobile_app.ucheba")}
+            hint={tr("landing.mock.tile_study")}
+          />
+          <HomeTile
+            icon={UserRound}
+            title={tr("student.mobile_app.profil")}
+            hint={tr("student.screens.dannye_i_spravki")}
+          />
+        </div>
+      </div>
+      <div className={s.homeIsland}>
+        <div className="g-island rounded-[var(--g-radius-island)]">
+          <span className="g-island-item g-island-on">
+            <House className="size-[23px]" strokeWidth={1.6} />
+            <span data-island-label>{tr("student.mobile_app.glavnaya")}</span>
+          </span>
+          <span className="g-island-item">
+            <Bell className="size-[23px]" strokeWidth={1.6} />
+            <span data-island-label>
+              {tr("common.notification_bell.uvedomleniya")}
+            </span>
+          </span>
+          <span className="g-island-qr">
+            <span className="g-island-qr-face">
+              <ScanQrCode className="size-[26px]" strokeWidth={2} />
+            </span>
+            <span data-island-label className="g-island-qr-label">
+              QR
+            </span>
+          </span>
+          <span className="g-island-item">
+            <CreditCard className="size-[23px]" strokeWidth={1.6} />
+            <span data-island-label>{label(valueKey("Оплата"))}</span>
+          </span>
+          <span className="g-island-item">
+            <Settings className="size-[23px]" strokeWidth={1.6} />
+            <span data-island-label>{tr("student.screens.nastroyki")}</span>
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
 

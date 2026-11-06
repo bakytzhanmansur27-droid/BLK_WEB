@@ -40,11 +40,11 @@ import {
   BlinkMock,
   CertMock,
   GradeHint,
+  HomeApp,
   PayMock,
   Phone,
   QrMock,
   StudentGrades,
-  StudentHome,
   StudentWeb,
   TeacherGradebook,
   WebWindow,
@@ -107,8 +107,8 @@ export function Hero({ tr }: Tr) {
         <WebWindow blur className={s.heroWindow}>
           <StudentWeb tr={tr} />
         </WebWindow>
-        <Phone>
-          <StudentHome tr={tr} />
+        <Phone app>
+          <HomeApp tr={tr} />
         </Phone>
       </div>
       <p className={s.heroNote}>{tr("landing.hero.mock_note")}</p>
@@ -359,8 +359,8 @@ export function Brand({ tr, lang }: Tr & { lang: LandingLang }) {
         }
       >
         <div role="img" aria-label={tr("landing.brand.mock_alt")}>
-          <Phone>
-            <StudentHome tr={tr} />
+          <Phone app>
+            <HomeApp tr={tr} />
           </Phone>
         </div>
       </AccentDemo>
