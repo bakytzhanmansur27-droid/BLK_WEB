@@ -31,6 +31,7 @@ import {
 import { slots } from "@/lib/data/calendar";
 import { valueKey } from "@/lib/i18n/values";
 import type { LandingTr } from "./text";
+import { WindowTabs } from "./window-tabs";
 import s from "./landing.module.css";
 
 /**
@@ -99,13 +100,20 @@ export function WebWindow({
   children,
   blur = false,
   className = "",
+  label,
 }: {
   children: ReactNode;
   blur?: boolean;
   className?: string;
+  /** Подпись живого окна: внутри него есть элементы управления */
+  label?: string;
 }) {
   return (
-    <Glass blur={blur} className={`${s.window} ${className}`}>
+    <Glass
+      blur={blur}
+      className={`${s.window} ${className}`}
+      {...(label ? { role: "group", "aria-label": label } : {})}
+    >
       <div aria-hidden className={s.windowBar}>
         <i />
         <i />
@@ -222,7 +230,7 @@ export function HomeApp({ tr }: Tr) {
             {tr("landing.mock.subject_1")}
           </span>
           <span className="flex items-center gap-2 whitespace-nowrap">
-            <Chip>{tr("landing.mock.room")}</Chip>
+            <Chip>{tr("landing.mock.room", { room: 402 })}</Chip>
             <Chip>
               {tr("student.screens.para", { value: 2 })} · {slots()[1].start}
             </Chip>
@@ -311,44 +319,93 @@ export function HomeApp({ tr }: Tr) {
   );
 }
 
-/** Обзор веб-кабинета студента. */
+/** Веб-кабинет студента: вкладки работают, данные те же, что на телефоне. */
 export function StudentWeb({ tr }: Tr) {
+  const lessons = [
+    { slot: 0, subject: 2, room: 215 },
+    { slot: 1, subject: 1, room: 402, next: true },
+    { slot: 2, subject: 3, room: 118 },
+  ];
   return (
     <div className={s.windowBody}>
-      <div className={`g-tabs ${s.windowTabs}`}>
-        <span className="g-tab g-tab-on">
-          {tr("landing.mock.tab_overview")}
-        </span>
-        <span className="g-tab">{tr("student.mobile_app.raspisanie")}</span>
-        <span className="g-tab">{tr("student.mobile_app.ocenki")}</span>
-      </div>
-      <div className={s.kpis}>
-        <div className={s.kpi}>
-          <GlassLabel className={s.kpiLabel}>GPA</GlassLabel>
-          <b>{studentGpa()}</b>
-          <span className={s.kpiNote}>{tr("landing.mock.semester")}</span>
-        </div>
-        <div className={s.kpi}>
-          <GlassLabel className={s.kpiLabel}>
-            {tr("landing.mock.tab_attendance")}
-          </GlassLabel>
-          <b>94%</b>
-          <span aria-hidden className="g-bar">
-            <i style={{ width: "94%" }} />
-          </span>
-        </div>
-      </div>
-      <div className={s.rows}>
-        <GlassLabel>{tr("landing.mock.deadlines")}</GlassLabel>
-        <div className={s.row}>
-          <span>{tr("landing.mock.deadline_1")}</span>
-          <StatusBadge tone="warning">{tr("landing.mock.days_3")}</StatusBadge>
-        </div>
-        <div className={s.row}>
-          <span>{tr("landing.mock.deadline_2")}</span>
-          <StatusBadge tone="neutral">{tr("landing.mock.days_5")}</StatusBadge>
-        </div>
-      </div>
+      <WindowTabs
+        label={tr("landing.hero.window_tabs")}
+        tabs={[
+          { id: "overview", label: tr("landing.mock.tab_overview") },
+          { id: "schedule", label: tr("student.mobile_app.raspisanie") },
+          { id: "grades", label: tr("student.mobile_app.ocenki") },
+        ]}
+      >
+        {[
+          <div key="overview" className={s.windowStack}>
+            <div className={s.kpis}>
+              <div className={s.kpi}>
+                <GlassLabel className={s.kpiLabel}>GPA</GlassLabel>
+                <b>{studentGpa()}</b>
+                <span className={s.kpiNote}>{tr("landing.mock.semester")}</span>
+              </div>
+              <div className={s.kpi}>
+                <GlassLabel className={s.kpiLabel}>
+                  {tr("landing.mock.tab_attendance")}
+                </GlassLabel>
+                <b>94%</b>
+                <span aria-hidden className="g-bar">
+                  <i style={{ width: "94%" }} />
+                </span>
+              </div>
+            </div>
+            <div className={s.rows}>
+              <GlassLabel>{tr("landing.mock.deadlines")}</GlassLabel>
+              <div className={s.row}>
+                <span>{tr("landing.mock.deadline_1")}</span>
+                <StatusBadge tone="warning">
+                  {tr("landing.mock.days_3")}
+                </StatusBadge>
+              </div>
+              <div className={s.row}>
+                <span>{tr("landing.mock.deadline_2")}</span>
+                <StatusBadge tone="neutral">
+                  {tr("landing.mock.days_5")}
+                </StatusBadge>
+              </div>
+            </div>
+          </div>,
+          <div key="schedule" className={s.windowStack}>
+            <GlassLabel>{tr("landing.mock.today")}</GlassLabel>
+            <div className={s.slots}>
+              {lessons.map((l) => (
+                <div
+                  key={l.slot}
+                  data-next={l.next || undefined}
+                  className={s.slot}
+                >
+                  <span className="tabular-nums">{slots()[l.slot].start}</span>
+                  <span>{tr(`landing.mock.subject_${l.subject}`)}</span>
+                  <span>{tr("landing.mock.room", { room: l.room })}</span>
+                </div>
+              ))}
+            </div>
+          </div>,
+          <div key="grades" className={s.windowStack}>
+            <div className={s.gpaLine}>
+              <GlassLabel>GPA</GlassLabel>
+              <b>{studentGpa()}</b>
+            </div>
+            <div className={s.rows}>
+              {gradeRows()
+                .filter((g) => g.subject <= 3)
+                .map((g) => (
+                  <div key={g.subject} className={s.row}>
+                    <span>{tr(`landing.mock.subject_${g.subject}`)}</span>
+                    <span className={s.gradeScore}>
+                      {g.final} <b>{letter(g.final).letter}</b>
+                    </span>
+                  </div>
+                ))}
+            </div>
+          </div>,
+        ]}
+      </WindowTabs>
     </div>
   );
 }

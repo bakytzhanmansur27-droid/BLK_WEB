@@ -6,7 +6,8 @@
  *   --overflow — без файлов: горизонтальная прокрутка на всех ширинах и языках,
  *        вылезающие за экран и обрезанные по ширине элементы, порядок заголовков
  *   --full — ещё снимок всей страницы
- *   --report — hero на 1920/1440/1280/1024/390, «Три роли» на 1440/390 по вкладкам
+ *   --report — hero на 1920/1440/1280/1024/390, «Три роли» на 1440/390 по вкладкам,
+ *        вкладки окна hero на 1440
  *   --out <папка> — куда писать (по умолчанию docs/design/screens/landing)
  */
 import { mkdirSync } from "node:fs";
@@ -103,6 +104,17 @@ async function main() {
         path: join(OUT, `report-hero-${width}.png`),
         style: "header{visibility:hidden}",
       });
+      if (width === 1440) {
+        const window = page.locator("[data-hero-art] [role=group]");
+        for (const [i, name] of ["overview", "schedule", "grades"].entries()) {
+          await window.getByRole("tab").nth(i).click();
+          await page.mouse.move(0, 0);
+          await page.waitForTimeout(250);
+          await window.screenshot({
+            path: join(OUT, `report-window-${name}-1440.png`),
+          });
+        }
+      }
       if (width === 1440 || width === 390) {
         const roles = page.locator("#roles");
         await roles.scrollIntoViewIfNeeded();

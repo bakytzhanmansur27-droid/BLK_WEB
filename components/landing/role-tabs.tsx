@@ -3,6 +3,23 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 
+/** Выбранная вкладка и клавиши ← →: фокус идёт за выбором. */
+export function useTabs(count: number) {
+  const [active, setActive] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+
+  function onKey(e: KeyboardEvent) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = (active + step + count) % count;
+    setActive(next);
+    list.current?.querySelectorAll("button")[next]?.focus();
+  }
+
+  return { active, setActive, list, onKey };
+}
+
 /**
  * Переключатель ролей. Панели приходят готовыми с сервера: здесь только выбор
  * и клавиши ← →. Скрытые панели остаются в HTML и доступны поиску.
@@ -18,17 +35,7 @@ export function RoleTabs({
   className: string;
   children: ReactNode[];
 }) {
-  const [active, setActive] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
-
-  function onKey(e: KeyboardEvent) {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = (active + step + tabs.length) % tabs.length;
-    setActive(next);
-    list.current?.querySelectorAll("button")[next]?.focus();
-  }
+  const { active, setActive, list, onKey } = useTabs(tabs.length);
 
   return (
     <>

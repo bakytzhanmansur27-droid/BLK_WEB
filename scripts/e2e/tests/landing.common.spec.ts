@@ -94,7 +94,7 @@ test("hero: окно позади телефона, контент окна те
   for (const width of [1920, 1440, 1280, 1024, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    const result = await page.locator("section:has(h1) [role=img]").evaluate((art) => {
+    const result = await page.locator("[data-hero-art]").evaluate((art) => {
       const [win, phone] = [...art.children].map((e) => e.getBoundingClientRect());
       const content = art.children[0].querySelector("div:last-child")!;
       const lastText = [...content.querySelectorAll("span,b")]
@@ -112,7 +112,7 @@ test("hero на телефоне: окна нет, телефон целиком
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const art = page.locator("section:has(h1) [role=img]");
+  const art = page.locator("[data-hero-art]");
   await expect(art.locator("> *").first()).toBeHidden();
   const box = (await art.locator("> *").nth(1).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -201,6 +201,55 @@ test("«Оценки»: та же рамка, что в hero, экран как 
   for (const text of ["Хорошист", "Калькулятор", "30 кредитов · 7 предметов"])
     await expect(panel).toContainText(text);
   await expect(panel).toContainText("3.82");
+});
+
+test("окно hero: вкладки переключаются, высота не меняется", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const window = page.getByRole("group", { name: "Макет веб-кабинета студента" });
+  const tabs = window.getByRole("tab");
+  await expect(tabs).toHaveCount(3);
+  const height = async () => (await window.boundingBox())!.height;
+  const start = await height();
+
+  await tabs.nth(1).click();
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "false");
+  const panel = window.getByRole("tabpanel");
+  await expect(panel).toHaveCount(1);
+  await expect(panel).toContainText("Алгоритмы");
+  await expect(panel).toContainText("Ауд. 402");
+  await expect(panel).toContainText("10:00");
+  expect(await height()).toBe(start);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toContainText("3.82");
+  await expect(panel).toContainText("97");
+  expect(await height()).toBe(start);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(0)).toBeFocused();
+  await expect(panel).toContainText("Лабораторная 4");
+  await page.keyboard.press("ArrowLeft");
+  await expect(tabs.nth(2)).toBeFocused();
+
+  // Неактивные вкладки приглушены одинаково
+  await tabs.nth(2).click();
+  await page.mouse.move(0, 0);
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all(
+        [0, 1].map((i) =>
+          tabs.nth(i).evaluate((el) => getComputedStyle(el).color),
+        ),
+      );
+      return a === b;
+    })
+    .toBe(true);
 });
 
 test("окно hero: подпись посещаемости в одну строку", async ({ page }) => {

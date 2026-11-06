@@ -99,15 +99,15 @@ export function Hero({ tr }: Tr) {
           </a>
         </div>
       </div>
-      <div
-        className={s.heroArt}
-        role="img"
-        aria-label={tr("landing.hero.mock_alt")}
-      >
-        <WebWindow blur className={s.heroWindow}>
+      <div className={s.heroArt} data-hero-art>
+        <WebWindow
+          blur
+          className={s.heroWindow}
+          label={tr("landing.hero.window_label")}
+        >
           <StudentWeb tr={tr} />
         </WebWindow>
-        <Phone app>
+        <Phone app label={tr("landing.hero.mock_alt")}>
           <HomeApp tr={tr} />
         </Phone>
       </div>

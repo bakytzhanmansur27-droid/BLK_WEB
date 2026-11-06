@@ -1084,12 +1084,90 @@ html:has(.root) {
   display: flex;
   gap: 0;
   height: auto;
-  overflow: hidden;
 }
 
-.windowTabs > span {
+.windowTabs > button {
   padding: 0 8px;
   font-size: 13px;
+  cursor: pointer;
+}
+
+/* Панели в одной ячейке: высота окна одна на все вкладки */
+.windowPanels {
+  display: grid;
+  min-width: 0;
+}
+
+.windowPanel {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.windowPanel:not([data-active]) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .windowPanel {
+    transition:
+      opacity var(--g-fast) var(--g-ease),
+      visibility var(--g-fast) var(--g-ease);
+  }
+}
+
+.windowStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: -6px;
+}
+
+.slot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--color-blk-muted);
+}
+
+.slot > span:nth-child(2) {
+  color: var(--color-blk-text);
+}
+
+.slot[data-next] {
+  background: color-mix(in srgb, var(--g-neon) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-neon) 34%, transparent);
+  color: var(--g-accent-faint);
+}
+
+.slot[data-next] > span:nth-child(2) {
+  font-weight: 600;
+}
+
+.gpaLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gpaLine > b {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--g-accent-faint);
 }
 
 /* Вторая колонка не уже подписи: длинное слово не рубится на части */
