@@ -1,0 +1,78 @@
+/**
+ * Лендинг: честные тексты (без обещаний, которых нет в продукте), тексты не
+ * уходят в браузерные словари, ролик — одна константа.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { LANDING_VIDEO_URL } from "../components/landing/config";
+import { bundleMessages } from "../lib/i18n/catalog";
+import { BUNDLES, LOCALES } from "../lib/i18n/config";
+import { landingLang } from "../lib/supabase/home";
+
+const dictionary = (lang: string): Record<string, string> =>
+  JSON.parse(
+    readFileSync(
+      join(__dirname, "..", "lib", "i18n", "messages", lang, "landing.json"),
+      "utf8",
+    ),
+  );
+
+/** Чего в продукте нет: распознавания лица, отзывов, цен, счётчиков. */
+const BANNED = [
+  /face\s*id/i,
+  /распознав/i,
+  /сканирован\w* лица/i,
+  /отметить друга/i,
+  /бет(ті)? тану/i,
+  /facial|face recognition/i,
+  /отзыв/i,
+  /\breview(s)? from\b/i,
+  /₸\s*\/\s*(мес|month)/i,
+  /\d+\s*%\s*(эффективн|efficien)/i,
+  /(тысяч|млн|thousands of)\s+(студент|пользовател|students|users)/i,
+];
+
+describe("тексты лендинга", () => {
+  for (const lang of LOCALES)
+    it(`${lang}: нет запрещённых обещаний`, () => {
+      for (const [key, text] of Object.entries(dictionary(lang)))
+        for (const banned of BANNED)
+          assert.ok(!banned.test(text), `${key}: ${text}`);
+    });
+
+  it("серверы в Казахстане — только «планируется»", () => {
+    const ru = dictionary("ru");
+    assert.match(ru["security.kz_text"], /в планах/);
+    assert.equal(ru["security.planned"], "Планируется");
+    for (const [key, text] of Object.entries(ru))
+      if (/Казахстан/.test(text))
+        assert.match(key, /^security\.kz_/, `${key}: ${text}`);
+  });
+});
+
+describe("словари лендинга", () => {
+  it("не входят ни в один браузерный набор", () => {
+    for (const lang of LOCALES)
+      for (const bundle of Object.keys(BUNDLES) as (keyof typeof BUNDLES)[])
+        assert.ok(
+          !Object.keys(bundleMessages(lang, bundle)).some((key) =>
+            key.startsWith("landing."),
+          ),
+          `${lang}-${bundle}`,
+        );
+  });
+});
+
+describe("адреса и настройки", () => {
+  it("язык лендинга — его адрес", () => {
+    assert.equal(landingLang("/"), "ru");
+    assert.equal(landingLang("/kk"), "kk");
+    assert.equal(landingLang("/en"), "en");
+  });
+
+  it("ролика пока нет: блок не показывается", () => {
+    assert.equal(LANDING_VIDEO_URL, null);
+  });
+});

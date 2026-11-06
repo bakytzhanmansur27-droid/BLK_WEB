@@ -2,113 +2,194 @@ import { expect, test, type Page } from "@playwright/test";
 import { login } from "../helpers";
 
 /**
- * Лендинг на «/» (ru) и «/kk»: открыт без входа, текст hero виден сразу
- * (анимации не прячут его), страница не шире экрана телефона, индексируется
- * только он; вошедшего «/» уводит в кабинет, /welcome — на «/».
+ * Лендинг на «/» (ru), «/kk» и «/en»: открыт без входа, текст hero виден сразу,
+ * страница не шире экрана телефона, якоря работают, индексируется только он;
+ * вошедшего уводит в кабинет, /welcome — на «/».
  */
 
 // С анимациями, как у обычного посетителя (в остальных сценариях — reduce)
 test.use({ reducedMotion: "no-preference" });
 
-/** Прокрутить всю страницу: срабатывают появления секций и демо. */
+const PAGES = [
+  { path: "/", lang: "ru", title: /Весь учебный процесс/, login: "Войти" },
+  { path: "/kk", lang: "kk", title: /Бүкіл оқу процесі/, login: "Кіру" },
+  { path: "/en", lang: "en", title: /entire academic process/, login: "Log in" },
+] as const;
+
+const SECTIONS = ["roles", "unique", "brand", "security", "start", "founder", "faq", "contacts"];
+
+/** Прокрутить всю страницу: срабатывают появления разделов. */
 async function scrollThrough(page: Page) {
   const height = await page.evaluate(
     () => document.documentElement.scrollHeight,
   );
   for (let y = 0; y <= height; y += 400) {
-    await page.evaluate((v) => window.scrollTo(0, v), y);
-    await page.waitForTimeout(60);
+    await page.evaluate(
+      (v) => window.scrollTo({ top: v, behavior: "instant" }),
+      y,
+    );
+    await page.waitForTimeout(120);
   }
 }
 
-test("без входа: «/» — лендинг, hero виден сразу, «Войти» ведёт на /login", async ({
-  page,
-}) => {
-  const res = await page.request.get("/", { maxRedirects: 0 });
-  expect(res.status()).toBe(200);
-  expect(res.headers()["x-robots-tag"]).toBeUndefined();
+const isPhone = (page: Page) => page.viewportSize()!.width < 640;
 
-  await page.goto("/", { waitUntil: "commit" });
-  // Не дожидаясь загрузки скриптов: заголовок, логотип и кнопки уже видны
-  const title = page.getByRole("heading", { level: 1 });
-  await expect(title).toHaveText(/Вся учёба/, { timeout: 5_000 });
-  await expect(title).toBeVisible();
-  const opacity = await title.evaluate((el) => getComputedStyle(el).opacity);
-  expect(opacity).toBe("1");
-  await expect(
-    page.getByRole("img", { name: "Blvck.App" }).first(),
-  ).toBeVisible();
-  const cta = page.getByRole("link", { name: "Войти в кабинет" }).first();
-  await expect(cta).toBeVisible();
-  expect(await page.locator("html").getAttribute("lang")).toBe("ru");
+/** Раздел из шапки: на телефоне — через меню. */
+async function openSection(page: Page, name: string) {
+  if (page.viewportSize()!.width < 1100)
+    await page.locator("header summary").click();
+  await page
+    .locator("header")
+    .getByRole("link", { name, exact: true })
+    .filter({ visible: true })
+    .click();
+}
 
-  await page.getByRole("link", { name: "Войти", exact: true }).click();
+for (const p of PAGES)
+  test(`${p.path}: открыт без входа, hero виден сразу, все разделы`, async ({
+    page,
+  }) => {
+    const res = await page.request.get(p.path, { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    expect(res.headers()["x-robots-tag"]).toBeUndefined();
+
+    await page.goto(p.path, { waitUntil: "commit" });
+    // Не дожидаясь загрузки скриптов: заголовок и логотип уже видны
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toHaveText(p.title, { timeout: 5_000 });
+    expect(await title.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    await expect(
+      page.getByRole("img", { name: "Blvck.App" }).first(),
+    ).toBeVisible();
+    expect(await page.locator("html").getAttribute("lang")).toBe(p.lang);
+    for (const id of SECTIONS)
+      await expect(page.locator(`#${id}`)).toHaveCount(1);
+    // Ролика пока нет
+    await expect(page.locator("#video")).toHaveCount(0);
+  });
+
+test("«Войти» ведёт на вход", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .locator("header")
+    .getByRole("link", { name: "Войти", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(
     page.getByRole("button", { name: "Войти в систему" }),
   ).toBeVisible();
 });
 
-test("375 px: страница не шире экрана — ни сразу, ни после прокрутки", async ({
+test("375 px: страница не шире экрана, «Войти» целиком на экране", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const path of ["/", "/kk"]) {
-    await page.goto(path);
+  for (const p of PAGES) {
+    await page.goto(p.path);
     const fits = () =>
       page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         inner: window.innerWidth,
       }));
     let size = await fits();
-    expect(size.scroll, path).toBeLessThanOrEqual(size.inner);
+    expect(size.scroll, p.path).toBeLessThanOrEqual(size.inner);
     await scrollThrough(page);
     size = await fits();
-    expect(size.scroll, `${path} после прокрутки`).toBeLessThanOrEqual(
+    expect(size.scroll, `${p.path} после прокрутки`).toBeLessThanOrEqual(
       size.inner,
     );
-    // «Войти» в шапке целиком на экране
     const box = await page
       .locator("header")
-      .getByRole("link", { name: path === "/" ? "Войти" : "Кіру", exact: true })
+      .getByRole("link", { name: p.login, exact: true })
       .boundingBox();
-    expect(box!.x + box!.width, path).toBeLessThanOrEqual(375);
+    expect(box!.x + box!.width, p.path).toBeLessThanOrEqual(375);
   }
 });
 
-test("/kk: казахская версия, переключатель языка, все секции", async ({
-  page,
-}) => {
-  await page.goto("/kk");
-  expect(await page.locator("html").getAttribute("lang")).toBe("kk");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Бүкіл оқу/);
-  for (const id of ["features", "attendance", "ai", "blink", "scale"])
-    await expect(page.locator(`#${id}`)).toHaveCount(1);
-  await page.locator("header").getByRole("link", { name: "RU" }).click();
-  await expect(page).toHaveURL(/:\d+\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Вся учёба/);
+test("якоря шапки ведут к разделам", async ({ page }) => {
+  await page.goto("/");
+  for (const [name, id] of [
+    ["Безопасность", "security"],
+    ["Вопросы", "faq"],
+    ["Возможности", "roles"],
+  ]) {
+    await openSection(page, name);
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    await expect(page.locator(`#${id} h2`).first()).toBeInViewport();
+  }
+  await page.getByRole("link", { name: "Связаться" }).first().click();
+  await expect(page).toHaveURL(/#contacts$/);
+  await expect(page.locator("#contacts-title")).toBeInViewport();
 });
 
-test("секции и счётчики: после прокрутки видно всё, цифры нагрузки — итоговые", async ({
+test("появление при прокрутке: разделы становятся видимыми", async ({
   page,
 }) => {
   await page.goto("/");
   await scrollThrough(page);
-  for (const id of ["features", "attendance", "ai", "blink", "scale"]) {
-    const heading = page.locator(`#${id}-title`);
+  for (const id of SECTIONS) {
+    const heading = page.locator(`#${id}`).getByRole("heading").first();
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeVisible();
+    await expect
+      .poll(() => heading.evaluate((el) => {
+        const box = el.closest("[data-reveal]");
+        return box ? getComputedStyle(box).opacity : "1";
+      }))
+      .toBe("1");
   }
-  const stats = page.locator("[data-count]");
-  await stats.first().scrollIntoViewIfNeeded();
-  await expect(stats).toHaveText(["600", "400", "200", "0,1"], {
-    timeout: 10_000,
-  });
-  // Отказ Blink в демо — дословный шаблон R3
-  await expect(page.locator("#blink")).toContainText("Готовые ответы не дам");
 });
 
-test("SEO: robots, sitemap, noindex кабинетов, OG, /welcome → /", async ({
+test("языки: переключатель в шапке и на /kk, /en", async ({ page }) => {
+  await page.goto("/kk");
+  if (isPhone(page)) await page.locator("header summary").click();
+  await page
+    .locator("header")
+    .getByRole("link", { name: "EN", exact: true })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /entire academic process/,
+  );
+  expect(await page.locator("html").getAttribute("lang")).toBe("en");
+});
+
+test("роли переключаются, макет перекрашивается, страница остаётся розовой", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const roles = page.locator("#roles");
+  await roles.scrollIntoViewIfNeeded();
+  await page.getByRole("tab", { name: "Преподаватель" }).click();
+  await expect(roles.getByRole("tabpanel")).toContainText("Ведомость");
+  await page.getByRole("tab", { name: "Администрация" }).click();
+  await expect(roles.getByRole("tabpanel")).toContainText("Логотип и цвета");
+
+  const stage = page.locator("[data-accent]");
+  await stage.scrollIntoViewIfNeeded();
+  const accent = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluate((el) =>
+        getComputedStyle(el).getPropertyValue("--color-blk-accent").trim(),
+      );
+  await page.getByRole("radio", { name: "Зелёный" }).check({ force: true });
+  await expect(stage).toHaveAttribute("data-accent", "mint");
+  expect(await accent("[data-accent]")).toBe("#a8dcc4");
+  expect(await accent("[data-landing]")).toBe("#e2a8b8");
+});
+
+test("честные тексты: QR — без распознавания лица, Казахстан — в планах", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const body = await page.locator("[data-landing]").textContent();
+  expect(body).not.toMatch(/Face ID|распознавани|сканирование лица/i);
+  await expect(page.locator("#security")).toContainText("Планируется");
+});
+
+test("SEO: robots, sitemap, hreflang, JSON-LD, noindex кабинетов, /welcome → /", async ({
   page,
 }) => {
   const robots = await (await page.request.get("/robots.txt")).text();
@@ -117,21 +198,40 @@ test("SEO: robots, sitemap, noindex кабинетов, OG, /welcome → /", asy
 
   const sitemap = await (await page.request.get("/sitemap.xml")).text();
   expect(sitemap).toContain("/kk</loc>");
-  expect(sitemap).toMatch(/hreflang="kk"/);
+  expect(sitemap).toContain("/en</loc>");
+  expect(sitemap).toMatch(/hreflang="en"/);
 
   for (const path of ["/login", "/auth/mfa"]) {
     const res = await page.request.get(path, { maxRedirects: 0 });
     expect(res.headers()["x-robots-tag"], path).toBe("noindex, nofollow");
   }
 
-  await page.goto("/");
+  await page.goto("/en");
   const meta = (sel: string) => page.locator(sel).getAttribute("content");
   expect(await meta('meta[name="robots"]')).toBe("index, follow");
-  expect(await meta('meta[property="og:image"]')).toMatch(/opengraph-image/);
-  expect(await meta('meta[property="og:locale"]')).toBe("ru_RU");
-  await expect(
-    page.locator('link[rel="alternate"][hreflang="kk"]'),
-  ).toHaveAttribute("href", /\/kk$/);
+  expect(await meta('meta[property="og:image"]')).toMatch(
+    /\/en\/opengraph-image/,
+  );
+  expect(await meta('meta[property="og:locale"]')).toBe("en_US");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    /\/en$/,
+  );
+  for (const [lang, href] of [
+    ["ru", /:\d+\/?$/],
+    ["kk", /\/kk$/],
+    ["en", /\/en$/],
+    ["x-default", /:\d+\/?$/],
+  ] as const)
+    await expect(
+      page.locator(`link[rel="alternate"][hreflang="${lang}"]`),
+    ).toHaveAttribute("href", href);
+  const ld = await page.locator('script[type="application/ld+json"]').textContent();
+  const types = (JSON.parse(ld!) as { "@graph": { "@type": string }[] })[
+    "@graph"
+  ].map((n) => n["@type"]);
+  expect(types).toEqual(["Organization", "SoftwareApplication"]);
+
   await page.goto("/login");
   expect(await meta('meta[name="robots"]')).toBe("noindex, nofollow");
 
@@ -140,11 +240,11 @@ test("SEO: robots, sitemap, noindex кабинетов, OG, /welcome → /", asy
   expect(old.headers()["location"]).toBe("/");
 });
 
-test("вошедший на «/» и «/kk» — сразу в свой кабинет", async ({ page }) => {
+test("вошедший на лендинге — сразу в своём кабинете", async ({ page }) => {
   await login(page, "student");
   const home =
     page.viewportSize()!.width < 500 ? /\/m\/student$/ : /\/student$/;
-  for (const path of ["/", "/kk"]) {
+  for (const path of ["/", "/kk", "/en"]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(home);
   }
