@@ -4,7 +4,6 @@ import { GlassTab, GlassTabs } from "@/components/glass/tabs";
 import { GlassTable } from "@/components/glass/table";
 import {
   CalendarRange,
-  Check,
   FileBadge,
   Settings2,
   Wallet,
@@ -24,7 +23,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { AccentOptions } from "@/components/ui/accent-options";
 import { applyAccent } from "@/components/institution-sync";
+import { usePersonalAccent } from "@/lib/data/personal-accent";
 import { InstitutionLogo } from "@/components/ui/institution-badge";
 import { useHashTab } from "@/components/ui/use-hash-tab";
 import { PaymentDetailsSection } from "./payment-details-section";
@@ -37,13 +38,12 @@ import {
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import {
-  ACCENT_IDS,
-  ACCENTS,
   addDays,
   BELL_PRESETS,
   clockOf,
   DEFAULT_SCALE,
   formatShortDate,
+  resolveAccent,
   generateSlots,
   institutionErrors,
   KIND_LABEL,
@@ -196,14 +196,18 @@ export function InstitutionView() {
   if (tab === "payment" && !paymentShown) setPaymentShown(true);
 
   // Предпросмотр акцента сразу; уход со страницы без сохранения — вернуть свой
-  const savedAccent = db.institution.accent;
+  // Без изменений — акцент, который видит админ: личный важнее учреждения
+  const personalAccent = usePersonalAccent();
+  const savedAccent = resolveAccent(personalAccent, db.institution.accent);
   const savedAccentRef = useRef(savedAccent);
   useEffect(() => {
     savedAccentRef.current = savedAccent;
   }, [savedAccent]);
+  const previewAccent =
+    draft.accent === db.institution.accent ? savedAccent : draft.accent;
   useEffect(() => {
-    applyAccent(draft.accent);
-  }, [draft.accent]);
+    applyAccent(previewAccent);
+  }, [previewAccent]);
   useEffect(() => {
     const ref = savedAccentRef;
     return () => applyAccent(ref.current);
@@ -488,37 +492,11 @@ export function InstitutionView() {
               <span className="text-xs font-medium text-[#c9c9cf]">
                 {tr("admin.institution_view.akcentnyy_cvet")}
               </span>
-              <div
-                role="radiogroup"
-                aria-label={tr("admin.institution_view.akcentnyy_cvet")}
-                className="flex flex-wrap gap-2"
-              >
-                {ACCENT_IDS.map((id) => {
-                  const active = draft.accent === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => patch({ accent: id })}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
-                        active
-                          ? "border-blk-text/40 bg-(--blk-surface-2) text-blk-text"
-                          : "border-blk-border bg-(--blk-surface) text-[#c9c9cf] hover:border-(--blk-border-strong)"
-                      }`}
-                    >
-                      <span
-                        className="flex size-5 items-center justify-center rounded-full"
-                        style={{ background: ACCENTS[id].accent }}
-                      >
-                        {active && <Check className="size-3 text-[#1a1014]" />}
-                      </span>
-                      {valueLabel(ACCENTS[id].label)}
-                    </button>
-                  );
-                })}
-              </div>
+              <AccentOptions
+                label={tr("admin.institution_view.akcentnyy_cvet")}
+                value={draft.accent}
+                onChange={(id) => id && patch({ accent: id })}
+              />
             </div>
           </Section>
 

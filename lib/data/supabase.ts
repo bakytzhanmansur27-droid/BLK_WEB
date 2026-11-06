@@ -61,7 +61,7 @@ import type { QrMarkResult } from "./attendance";
 import { normalizeGroupCode } from "./groups";
 import { normalizeDepartmentName } from "./departments";
 import { INBOX_LIMIT } from "./inbox";
-import { BRANDING_BUCKET } from "./institution";
+import { BRANDING_BUCKET, toAccentId } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
 import { retryStatementTimeout } from "./pagination";
 import { nicknameError, readSettings } from "./profile";
@@ -2475,6 +2475,32 @@ export function createSupabaseData(
     },
 
     getAvatarUrl,
+
+    async getMyAccent() {
+      const id = currentUser()?.id;
+      if (!id) return null;
+      // Отдельно от профиля при входе: вход не зависит от колонки новой миграции
+      const { data, error } = await client()
+        .from("profiles")
+        .select("accent")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) {
+        if (error.code === "42703" || error.code === "PGRST204") return null;
+        throw toDataError(error);
+      }
+      return toAccentId((data as { accent: unknown } | null)?.accent);
+    },
+
+    async setMyAccent(accent) {
+      const { error } = await client().rpc("set_my_accent", {
+        p_accent: accent,
+      });
+      if (!error) return;
+      if (error.code === "PGRST202" || error.code === "42883")
+        throw new SchemaPendingError();
+      throw toDataError(error);
+    },
 
     // ---------- Настройки учреждения (миграция institution_settings)
     async updateInstitution(input) {

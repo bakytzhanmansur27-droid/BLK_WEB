@@ -1,0 +1,86 @@
+import { expect, test, type Page } from "@playwright/test";
+import { E2E_EMAIL, type E2ERole } from "../config";
+import { adminDb, login } from "../helpers";
+
+/**
+ * Личный акцент (миграция 20261118120000_personal_accent). Пока миграция не
+ * применена к TEST, сценарий сохранения пропускается с этой причиной, а
+ * проверяется запасной путь: выбор не ломается и остаётся акцент учреждения.
+ */
+const PENDING =
+  "миграция 20261118120000_personal_accent ещё не применена к TEST";
+const MINT = "#a8dcc4";
+
+async function migrated() {
+  const { error } = await adminDb().from("profiles").select("accent").limit(1);
+  return !error;
+}
+
+const accentVar = (page: Page) =>
+  page.evaluate(() =>
+    document.documentElement.style.getPropertyValue("--color-blk-accent"),
+  );
+
+/** Настройки своей роли: на телефоне — мобилка, на десктопе — веб. */
+async function openSettings(page: Page, role: E2ERole, phone: boolean) {
+  if (role === "admin") await page.goto("/settings");
+  else if (phone) await page.goto(`/m/${role}`);
+  else await page.goto(`/${role}#settings`);
+  if (phone && role !== "admin")
+    await page.getByRole("button", { name: "Настройки" }).last().click();
+  return page
+    .getByRole("radiogroup", { name: "Цвет акцента" })
+    .filter({ visible: true });
+}
+
+async function resetAccent(role: E2ERole) {
+  await adminDb()
+    .from("profiles")
+    .update({ accent: null })
+    .eq("email", E2E_EMAIL[role]);
+}
+
+for (const role of ["student", "teacher", "admin"] as const)
+  test(`${role}: выбор акцента применяется сразу и сохраняется`, async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === "phone";
+    test.skip(role === "admin" && phone, "админка — только десктоп");
+    test.skip(!(await migrated()), PENDING);
+    await resetAccent(role);
+    try {
+      await login(page, role);
+      const picker = await openSettings(page, role, phone);
+      await picker.getByRole("radio", { name: "Мятный" }).click();
+      await expect.poll(() => accentVar(page)).toBe(MINT);
+      await page.waitForLoadState("networkidle");
+      await page.reload();
+      await expect.poll(() => accentVar(page)).toBe(MINT);
+      const again = await openSettings(page, role, phone);
+      await expect(again.getByRole("radio", { name: "Мятный" })).toBeChecked();
+      await again.getByRole("radio", { name: "Как в учреждении" }).click();
+      await expect.poll(() => accentVar(page)).not.toBe(MINT);
+    } finally {
+      await resetAccent(role);
+    }
+  });
+
+test("до миграции: выбор не ломает кабинет, акцент — учреждения", async ({
+  page,
+}, info) => {
+  test.skip(
+    await migrated(),
+    "миграция применена — проверяется основной сценарий",
+  );
+  const phone = info.project.name === "phone";
+  await login(page, "student");
+  const picker = await openSettings(page, "student", phone);
+  await expect(picker.getByRole("radio")).toHaveCount(7);
+  const inherit = picker.getByRole("radio", { name: "Как в учреждении" });
+  await expect(inherit).toBeChecked();
+  const before = await accentVar(page);
+  await picker.getByRole("radio", { name: "Мятный" }).click();
+  await expect(page.getByText(/после обновления базы/)).toBeVisible();
+  await expect.poll(() => accentVar(page)).toBe(before);
+  await expect(inherit).toBeChecked();
+});

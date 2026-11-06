@@ -7,6 +7,7 @@ import { MyProfileProvider } from "@/components/student-mobile/my-profile";
 import { LanguageList } from "@/components/ui/language-switch";
 import type { NotifyKind } from "@/lib/data";
 import { tr } from "@/lib/i18n";
+import { AccentPicker } from "./accent-picker";
 import { HelpRows } from "./help-rows";
 import { PasswordForm } from "./password-form";
 import { SettingsCard } from "./settings-card";
@@ -51,6 +52,12 @@ export function CabinetSettings({
           </SettingsCard>
           <SettingsCard title={tr("common.language.title")} flush>
             <LanguageList />
+          </SettingsCard>
+          <SettingsCard
+            title={tr("common.accent_picker.title")}
+            description={tr("common.accent_picker.description")}
+          >
+            <AccentPicker />
           </SettingsCard>
         </div>
         <div className="flex min-w-0 flex-col gap-6">

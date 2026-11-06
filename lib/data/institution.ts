@@ -197,18 +197,32 @@ export const DEFAULT_INSTITUTION: Institution = {
   updatedAt: null,
 };
 
-/** Ключ кеша акцента: вне blk:* — переживает выход, вход в цветах учреждения. */
+/** Ключ кеша акцента учреждения: вне blk:* — переживает выход, вход в его цветах. */
 export const ACCENT_STORAGE_KEY = "blk-accent";
+/** Кеш личного акцента (lib/data/personal-accent.ts): удаляется при выходе. */
+export const PERSONAL_ACCENT_KEY = "blk:accent";
+
+export const toAccentId = (value: unknown): AccentId | null =>
+  (ACCENT_IDS as unknown[]).includes(value) ? (value as AccentId) : null;
+
+/** Какой акцент показать: личный → учреждения → по умолчанию. */
+export function resolveAccent(personal: unknown, institution: unknown) {
+  return (
+    toAccentId(personal) ??
+    toAccentId(institution) ??
+    DEFAULT_INSTITUTION.accent
+  );
+}
 
 /**
- * Скрипт в <head>: акцент из кеша до первой отрисовки (без вспышки розового).
- * Строится из ACCENTS на сервере.
+ * Скрипт в <head>: акцент из кеша до первой отрисовки (без вспышки розового),
+ * в том же порядке, что resolveAccent(). Строится из ACCENTS на сервере.
  */
 export function accentBootScript() {
   const map = Object.fromEntries(
     Object.entries(ACCENTS).map(([id, a]) => [id, [a.accent, a.hover, a.deep]]),
   );
-  return `try{var m=${JSON.stringify(map)}[localStorage.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var s=document.documentElement.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);}}catch(e){}`;
+  return `try{var a=${JSON.stringify(map)},l=localStorage,m=a[l.getItem(${JSON.stringify(PERSONAL_ACCENT_KEY)})]||a[l.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var s=document.documentElement.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);}}catch(e){}`;
 }
 
 // ─── Активные настройки ────────────────────────────────────────────────────

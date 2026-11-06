@@ -2841,7 +2841,7 @@ declare
     'current_student_id', 'current_teacher_id', 'institution_suspended',
     'is_admin', 'is_developer', 'mfa_ok', 'announcement_stats',
     'close_expired_attendance_sessions', 'notify_deadlines',
-    'create_support_ticket', 'update_my_profile', 'set_my_locale', 'take_ai_quota',
+    'create_support_ticket', 'update_my_profile', 'set_my_locale', 'set_my_accent', 'take_ai_quota',
     'save_push_subscription', 'certificates_configured', 'payment_receipt_upload_ok',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
@@ -3254,6 +3254,24 @@ begin
     select locale into v from public.profiles where id = u_a1;
     res := res || pg_temp.res('locale: set_my_locale меняет свой', v = 'kk', v);
     update public.profiles set locale = 'ru' where id = u_a1;
+
+    -- Личный акцент: свой — только set_my_accent, неизвестный — отказ
+    r := pg_temp.run(a1, 'update public.profiles set accent = ''mint'' where id = auth.uid()');
+    res := res || pg_temp.res('accent: напрямую не меняется', r like 'error:%' or r = 'ok:0', r);
+    r := pg_temp.run(a1, 'select public.set_my_accent(''#ff0000'')');
+    res := res || pg_temp.res('accent: неизвестный пресет — отказ', r like 'error:%', r);
+    perform pg_temp.login(a1);
+    perform public.set_my_accent('mint');
+    reset role;
+    perform pg_temp.clear_claims();
+    select accent into v from public.profiles where id = u_a1;
+    res := res || pg_temp.res('accent: set_my_accent меняет свой', v = 'mint', v);
+    perform pg_temp.login(a1);
+    perform public.set_my_accent(null);
+    reset role;
+    perform pg_temp.clear_claims();
+    select coalesce(accent, 'null') into v from public.profiles where id = u_a1;
+    res := res || pg_temp.res('accent: null — снова акцент учреждения', v = 'null', v);
 
     -- -------------------------------------------------------------------------
     -- Журнал входов: только админ своего учреждения

@@ -1,4 +1,8 @@
 {
+  "accent_picker.as_institution": "Как в учреждении",
+  "accent_picker.description": "Только для вашего аккаунта, на всех устройствах",
+  "accent_picker.ne_sohranilos": "Не удалось сохранить цвет",
+  "accent_picker.title": "Цвет акцента",
   "admin_analytics.do_rk1": "До РК1",
   "admin_analytics.itogovye": "Итоговые",
   "admin_analytics.poslednie_4_nedeli": "Последние 4 недели",

@@ -9,9 +9,11 @@ import {
   Languages,
   LoaderCircle,
   LogOut,
+  Palette,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { AccentPicker } from "@/components/settings/accent-picker";
 import { HelpRows } from "@/components/settings/help-rows";
 import { PasswordForm } from "@/components/settings/password-form";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -105,6 +107,15 @@ export function SettingsScreen({
 
       <Group icon={Languages} title={tr("common.language.title")}>
         <LanguageList />
+      </Group>
+
+      <Group icon={Palette} title={tr("common.accent_picker.title")}>
+        <div className="flex flex-col gap-3 p-4">
+          <p className="text-sm text-blk-muted">
+            {tr("common.accent_picker.description")}
+          </p>
+          <AccentPicker />
+        </div>
       </Group>
 
       <Group icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>

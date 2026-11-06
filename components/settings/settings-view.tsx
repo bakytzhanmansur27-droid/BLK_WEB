@@ -38,6 +38,7 @@ import { tr, lazyMap, lazyList } from "@/lib/i18n";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { useActiveTabInView, useHashTab } from "@/components/ui/use-hash-tab";
 import { LoginJournal } from "./login-journal";
+import { AccentPicker } from "./accent-picker";
 import { SettingsCard as Card } from "./settings-card";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -671,6 +672,13 @@ export function SettingsView() {
 
           <Card title={tr("common.language.title")}>
             <LanguageRow className="justify-start" />
+          </Card>
+
+          <Card
+            title={tr("common.accent_picker.title")}
+            description={tr("common.accent_picker.description")}
+          >
+            <AccentPicker />
           </Card>
 
           <Card

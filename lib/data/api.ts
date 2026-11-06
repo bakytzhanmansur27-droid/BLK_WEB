@@ -8,6 +8,9 @@ import {
   institutionError,
   LOGO_MAX_BYTES,
   LOGO_TYPES,
+  PERSONAL_ACCENT_KEY,
+  toAccentId,
+  type AccentId,
   type InstitutionInput,
 } from "./institution";
 import {
@@ -388,6 +391,13 @@ export type DataApi = {
   getMyTeacherAvatar: () => Promise<string | null>;
   /** Ссылка на фото по avatarPath (временная, с кешем). */
   getAvatarUrl: (path: string) => Promise<string>;
+  /**
+   * Личный акцент (миграция 20261118120000_personal_accent): нет выбора или
+   * колонки в базе ещё нет — null, показывается акцент учреждения.
+   */
+  getMyAccent: () => Promise<AccentId | null>;
+  /** null — снова акцент учреждения. Кеш на устройстве — setPersonalAccent(). */
+  setMyAccent: (accent: AccentId | null) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
 
   // Настройки учреждения (lib/data/institution.ts) — только админ.
@@ -2325,6 +2335,17 @@ export function createDataApi(store: DataStore): DataApi {
         return null;
       }
     },
+
+    // В демо личный акцент живёт только в кеше на устройстве
+    async getMyAccent() {
+      try {
+        return toAccentId(localStorage.getItem(PERSONAL_ACCENT_KEY));
+      } catch {
+        return null;
+      }
+    },
+
+    async setMyAccent() {},
 
     async updateInstitution(input) {
       checkInstitution(db(), input);

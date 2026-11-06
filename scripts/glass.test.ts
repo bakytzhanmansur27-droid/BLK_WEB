@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { runInNewContext } from "node:vm";
+import {
+  ACCENT_STORAGE_KEY,
+  ACCENTS,
+  accentBootScript,
+  DEFAULT_INSTITUTION,
+  PERSONAL_ACCENT_KEY,
+  resolveAccent,
+} from "../lib/data/institution";
 import { GLASS_LITE_ATTR, glassBootScript } from "../lib/glass";
 import { INTRO_PLAY_ATTR, INTRO_SEEN_KEY, introBootScript } from "../lib/pwa";
 
@@ -52,12 +62,21 @@ describe("облегчённый режим стекла", () => {
   });
 
   it("слабый Android: мало памяти или сенсорный экран и мало ядер", () => {
-    assert.equal(lite({ deviceMemory: 4, hardwareConcurrency: 8, coarse: true }), true);
-    assert.equal(lite({ deviceMemory: 8, hardwareConcurrency: 4, coarse: true }), true);
+    assert.equal(
+      lite({ deviceMemory: 4, hardwareConcurrency: 8, coarse: true }),
+      true,
+    );
+    assert.equal(
+      lite({ deviceMemory: 8, hardwareConcurrency: 4, coarse: true }),
+      true,
+    );
   });
 
   it("сильный Android и ПК — полное стекло", () => {
-    assert.equal(lite({ deviceMemory: 8, hardwareConcurrency: 8, coarse: true }), false);
+    assert.equal(
+      lite({ deviceMemory: 8, hardwareConcurrency: 8, coarse: true }),
+      false,
+    );
     assert.equal(lite({ deviceMemory: 8, hardwareConcurrency: 4 }), false);
   });
 });
@@ -104,5 +123,105 @@ describe("заставка: когда играет", () => {
     assert.equal(intro("/admin", { saveData: true }).played, false);
     assert.equal(intro("/admin", { effectiveType: "3g" }).played, false);
     assert.equal(intro("/admin", { effectiveType: "4g" }).played, true);
+  });
+});
+
+describe("акцент и системные списки", () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  /** color-mix(in srgb, a p, b) */
+  const mix = (a: string, p: number, b: string) =>
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const x = parseInt(a.slice(i, i + 2), 16);
+        const y = parseInt(b.slice(i, i + 2), 16);
+        return Math.round(x * p + y * (1 - p))
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("");
+
+  const css = readFileSync("app/globals.css", "utf8");
+  const token = (name: string) =>
+    new RegExp(`--${name}: (#[0-9a-f]{6})`).exec(css)?.[1] as string;
+
+  it("приоритет: личный → учреждения → по умолчанию", () => {
+    assert.equal(resolveAccent("mint", "sand"), "mint");
+    assert.equal(resolveAccent(null, "sand"), "sand");
+    assert.equal(
+      resolveAccent(undefined, undefined),
+      DEFAULT_INSTITUTION.accent,
+    );
+    assert.equal(resolveAccent("#ff0000", "nope"), DEFAULT_INSTITUTION.accent);
+  });
+
+  it("boot-скрипт: тот же порядок, личный важнее кеша учреждения", () => {
+    const run = (stored: Record<string, string>) => {
+      const set: Record<string, string> = {};
+      runInNewContext(accentBootScript(), {
+        localStorage: { getItem: (k: string) => stored[k] ?? null },
+        document: {
+          documentElement: {
+            style: { setProperty: (k: string, v: string) => (set[k] = v) },
+          },
+        },
+      });
+      return set["--color-blk-accent"];
+    };
+    assert.equal(
+      run({ [PERSONAL_ACCENT_KEY]: "mint", [ACCENT_STORAGE_KEY]: "sand" }),
+      ACCENTS.mint.accent,
+    );
+    assert.equal(run({ [ACCENT_STORAGE_KEY]: "sand" }), ACCENTS.sand.accent);
+    assert.equal(run({}), undefined);
+  });
+
+  it("личный кеш удаляется при выходе, кеш учреждения — нет", () => {
+    assert.ok(PERSONAL_ACCENT_KEY.startsWith("blk:"));
+    assert.ok(!ACCENT_STORAGE_KEY.startsWith("blk:"));
+  });
+
+  it("контраст AA на всех шести пресетах", () => {
+    for (const { accent } of Object.values(ACCENTS)) {
+      assert.ok(contrast("#1a1014", accent) >= 4.5, `на акценте ${accent}`);
+      assert.ok(contrast(accent, "#07070b") >= 4.5, `на фоне ${accent}`);
+      const selected = mix(accent, 0.3, token("blk-option-bg"));
+      assert.ok(
+        contrast(token("blk-option-text"), selected) >= 4.5,
+        `выбранный пункт ${accent}`,
+      );
+    }
+    assert.ok(
+      contrast(token("blk-option-muted"), token("blk-option-bg")) >= 4.5,
+      "disabled-пункт",
+    );
+  });
+
+  it("список: base-select — только с мышью, цвета option — одно правило", () => {
+    const desktop = css.indexOf("@media (hover: hover) and (pointer: fine)");
+    assert.ok(
+      desktop >= 0 && desktop < css.indexOf("appearance: base-select;"),
+    );
+    const files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? files(join(dir, e.name))
+          : e.name.endsWith(".tsx")
+            ? [join(dir, e.name)]
+            : [],
+      );
+    const own = [...files("app"), ...files("components")].filter((f) =>
+      /<option[^>]*\bclassName=/.test(readFileSync(f, "utf8")),
+    );
+    assert.deepEqual(own, []);
   });
 });
