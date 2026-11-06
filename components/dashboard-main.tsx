@@ -318,7 +318,7 @@ export function DashboardMain() {
           )}
         </div>
 
-        <div className="mt-6 flex items-center gap-5">
+        <div className="mt-6 flex flex-wrap items-center gap-5">
           <Link
             href="/notifications"
             aria-label={tr("admin.sidebar.opovescheniya")}

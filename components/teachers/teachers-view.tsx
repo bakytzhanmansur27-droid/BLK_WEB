@@ -310,7 +310,7 @@ export function TeachersView() {
             {tr("admin.teachers_view.vsego_aktivnyh", { count: teachers.length, activeCount, value: archivedCount > 0 && tr("admin.students_view.v_arhive_2", { archivedCount }) })}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => exportTeachers(filtered)}
