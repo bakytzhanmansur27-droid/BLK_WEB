@@ -1352,21 +1352,40 @@ html:has(.root) {
 }
 
 @media (min-width: 768px) {
+  /*
+   * Два слоя: окно позади и левее, телефон перекрывает только пустой край
+   * рамки окна (24 px). Отступ содержимого справа — эти 24 px и ещё 16.
+   */
   .heroArt {
     justify-content: flex-end;
+    width: 100%;
+    max-width: 860px;
     height: 676px;
+    margin: 0 auto;
   }
 
-  .heroWindow {
+  .heroArt > .phone {
+    position: relative;
+    z-index: 1;
+    box-shadow:
+      var(--g-edge-island),
+      -14px 0 34px rgba(0, 0, 0, 0.5),
+      0 28px 60px rgba(0, 0, 0, 0.55);
+  }
+
+  .heroWindow.window {
     position: absolute;
     top: 72px;
     left: 0;
     display: block;
-    width: calc(100% - 262px);
+    width: calc(100% - 276px);
+    box-shadow:
+      var(--g-edge),
+      0 24px 56px rgba(0, 0, 0, 0.5);
   }
 
   .heroWindow .windowBody {
-    padding-right: 54px;
+    padding-right: 40px;
   }
 
   .problem {
@@ -1395,9 +1414,9 @@ html:has(.root) {
   }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1280px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     align-items: center;
     gap: 32px;
   }

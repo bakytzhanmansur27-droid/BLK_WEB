@@ -88,6 +88,37 @@ test("шапка при прокрутке целиком на экране, с 
   }
 });
 
+test("hero: окно позади телефона, контент окна телефоном не закрыт", async ({
+  page,
+}) => {
+  for (const width of [1920, 1440, 1280, 1024, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const result = await page.locator("section:has(h1) [role=img]").evaluate((art) => {
+      const [win, phone] = [...art.children].map((e) => e.getBoundingClientRect());
+      const content = art.children[0].querySelector("div:last-child")!;
+      const lastText = [...content.querySelectorAll("span,b")]
+        .map((e) => e.getBoundingClientRect().right)
+        .sort((a, b) => b - a)[0];
+      return { overlap: win.right - phone.left, gap: phone.left - lastText };
+    });
+    expect(result.overlap, `${width}`).toBeLessThanOrEqual(32);
+    expect(result.gap, `${width}`).toBeGreaterThan(0);
+  }
+});
+
+test("hero на телефоне: окна нет, телефон целиком в своей колонке", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const art = page.locator("section:has(h1) [role=img]");
+  await expect(art.locator("> *").first()).toBeHidden();
+  const box = (await art.locator("> *").nth(1).boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+});
+
 test("окно hero: подпись посещаемости в одну строку", async ({ page }) => {
   for (const width of [1440, 1280, 1200, 1024, 768]) {
     await page.setViewportSize({ width, height: 800 });
