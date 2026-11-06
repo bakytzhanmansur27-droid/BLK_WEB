@@ -1,6 +1,6 @@
 /**
  * Lighthouse mobile (Moto G Power, CPU 4×, медленный 4G — пресет Lighthouse
- * mobileSlow4G) для лендинга (/, /kk), /login, /m/student, /m/teacher на
+ * mobileSlow4G) для лендинга (/, /kk, /en), /login, /m/student, /m/teacher на
  * собранном сервере; Performance и Accessibility. --pages /,/kk — выборочно.
  *
  * Цели:
@@ -47,6 +47,7 @@ const ALL_PAGES: { key: string; path: string; flags: string[] }[] = [
   // Лендинг: цель — Performance ≥ 85, Accessibility ≥ 90
   { key: "/", path: "/", flags: [] },
   { key: "/kk", path: "/kk", flags: [] },
+  { key: "/en", path: "/en", flags: [] },
   { key: "/login", path: "/login", flags: [] },
   { key: "/student", path: "/student", flags: [] },
   { key: "/teacher", path: "/teacher", flags: [] },
