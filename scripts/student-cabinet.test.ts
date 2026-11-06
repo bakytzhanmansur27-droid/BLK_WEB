@@ -410,3 +410,21 @@ describe("тип теста → подсказка в ведомости", () =>
     );
   });
 });
+
+describe("файлы с именем-кодом", () => {
+  it("код и uuid распознаются, обычные названия — нет", async () => {
+    const { isOpaqueFileName } = await import("../lib/data/files");
+    for (const name of [
+      "kfgm66ycbhhz8ukb.pdf",
+      "9f1c2a34-77ab-4e21-9c01-3f0a1b2c3d4e.docx",
+    ])
+      assert.equal(isOpaqueFileName(name), true, name);
+    for (const name of [
+      "Лекция 3.pdf",
+      "report2024final.pdf",
+      "homework_01.docx",
+      "algorithms-lecture-3.pdf",
+    ])
+      assert.equal(isOpaqueFileName(name), false, name);
+  });
+});

@@ -55,3 +55,6 @@ next-env.d.ts
 /docs/design/screens/*/*
 !/docs/design/screens/polish-*/m-home-390-ru.png
 !/docs/design/screens/polish-*/m-payment-390-ru.png
+
+# заставка и экраны преподавателя и админа: кадры и скриншоты — не в git
+/docs/design/screens/splash/

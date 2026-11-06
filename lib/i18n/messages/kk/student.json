@@ -5,6 +5,7 @@
   "assignment_card.oceneno": "Бағаланды {grade}/{maxScore}",
   "assignment_card.otpravka": "Жіберілуде…",
   "assignment_card.srok_sdachi_proshel_obratites_k": "Тапсыру мерзімі өтті — оқытушыға хабарласыңыз",
+  "attached_files.fayl": "{ext} файлы",
   "attached_files.skachat": "{name} жүктеп алу",
   "attached_files.tz": "ТТ",
   "attend_result.ne_otmecheno": "Белгіленбеген",

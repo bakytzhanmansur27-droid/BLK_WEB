@@ -10,40 +10,6 @@ import { closeBlink, openBlink } from "./use-blink-open";
 import { tr, lazyMap } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
-/**
- * Карточка «Спроси Blink» на Главной / «Сегодня», шапка, скелетон и знак
- * Blink — отдельно от экрана чата (blink-screen.tsx): Главная не тянет код
- * чата и движка Blink. Код чата грузится, когда карточка видна на экране
- * (и по касанию); не успел — сразу скелетон с той же шапкой.
- */
-export function BlinkEntry({
-  hint,
-  preload,
-}: {
-  hint: string;
-  /** Загрузка кода экрана чата (тот же import(), что у next/dynamic) */
-  preload: () => Promise<unknown>;
-}) {
-  const ref = useRef<HTMLButtonElement>(null);
-  usePreloadWhenVisible(ref, preload);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={openBlink}
-      onPointerDown={() => void preload().catch(() => {})}
-      className="flex w-full items-center gap-3 rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-4 py-3.5 text-left active:scale-[0.99]"
-    >
-      <BlinkMark />
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">{tr("common.blink_entry.sprosi_blink")}</div>
-        <div className="truncate text-sm text-blk-muted">{hint}</div>
-      </div>
-      <Sparkles className="size-4 shrink-0 text-blk-accent" />
-    </button>
-  );
-}
-
 /** Карточка Blink в сетке Главной студента: неон, как у главных блоков. */
 export function BlinkTile({
   preload,

@@ -1,37 +1,11 @@
 "use client";
 
-import { Bell, CheckCheck } from "lucide-react";
+import { CheckCheck } from "lucide-react";
 import { opensInPlace, type InboxItem } from "@/lib/data";
 import { InboxList } from "./inbox-list";
-import { badgeLabel } from "./notification-bell";
 import type { Inbox } from "./use-inbox";
 import { useInboxLink } from "./use-push";
 import { tr } from "@/lib/i18n";
-
-/** Колокольчик в шапке мобилки (/m/student, /m/teacher). */
-export function MobileBellButton({
-  unread,
-  onClick,
-}: {
-  unread: number;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={unread ? tr("common.notification_bell.uvedomleniya_novyh", { unread }) : tr("common.notification_bell.uvedomleniya")}
-      className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl border border-blk-border bg-blk-card text-[#c9c9cf]"
-    >
-      <Bell className="size-5" />
-      {unread > 0 && (
-        <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-blk-accent px-1 text-sm leading-none font-semibold text-[#1a1014] tabular-nums">
-          {badgeLabel(unread)}
-        </span>
-      )}
-    </button>
-  );
-}
 
 /**
  * Экран «Уведомления» мобилки. Клик по уведомлению отмечает его прочитанным;

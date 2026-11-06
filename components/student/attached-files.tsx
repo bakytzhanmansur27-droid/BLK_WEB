@@ -3,9 +3,16 @@
 import { Download } from "lucide-react";
 import { fileIcon } from "@/components/ui/file-icon";
 import { useOpenFile } from "@/components/ui/use-open-file";
-import { formatSize } from "@/lib/data";
+import { formatSize, isOpaqueFileName } from "@/lib/data";
 import type { AttachedFile } from "./data";
 import { tr } from "@/lib/i18n";
+
+/** Название в списке: вместо имени-кода — тип файла. Скачивается с исходным именем. */
+function shownName(name: string) {
+  if (!isOpaqueFileName(name)) return name;
+  const ext = name.match(/\.([^.]+)$/)?.[1]?.toUpperCase() ?? "";
+  return tr("student.attached_files.fayl", { ext }).trim();
+}
 
 /**
  * Файлы с кнопкой «Скачать»: ТЗ к заданию или файлы модуля (kind — подпись
@@ -37,7 +44,7 @@ export function AttachedFiles({
             <Icon className="size-4 shrink-0 text-blk-accent" />
             <div className="min-w-0 flex-1">
               <div className={`truncate ${compact ? "text-xs" : "text-sm"}`}>
-                {f.name}
+                {shownName(f.name)}
               </div>
               <div className="text-xs text-blk-muted">
                 {kind ? `${kind} · ` : ""}

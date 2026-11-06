@@ -5,6 +5,7 @@
   "assignment_card.oceneno": "Graded {grade}/{maxScore}",
   "assignment_card.otpravka": "Sending…",
   "assignment_card.srok_sdachi_proshel_obratites_k": "The deadline has passed — contact the teacher",
+  "attached_files.fayl": "{ext} file",
   "attached_files.skachat": "Download {name}",
   "attached_files.tz": "Brief",
   "attend_result.ne_otmecheno": "Not marked",

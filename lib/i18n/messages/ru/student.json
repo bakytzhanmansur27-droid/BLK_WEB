@@ -5,6 +5,7 @@
   "assignment_card.oceneno": "Оценено {grade}/{maxScore}",
   "assignment_card.otpravka": "Отправка…",
   "assignment_card.srok_sdachi_proshel_obratites_k": "Срок сдачи прошёл — обратитесь к преподавателю",
+  "attached_files.fayl": "Файл {ext}",
   "attached_files.skachat": "Скачать {name}",
   "attached_files.tz": "ТЗ",
   "attend_result.ne_otmecheno": "Не отмечено",

@@ -106,3 +106,17 @@ export function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return tr("errors.files.kb", { max: Math.max(1, Math.round(bytes / 1024)) });
   return tr("errors.files.mb", { replace: (bytes / 1024 / 1024).toFixed(1).replace(".", ",") });
 }
+
+/**
+ * Имя-код вместо названия: «kfgm66ycbhhz8ukb.pdf», uuid. Так называют файлы
+ * мессенджеры и выгрузки; настоящего названия в materials нет.
+ */
+export function isOpaqueFileName(name: string) {
+  const stem = name.replace(/\.[^.]+$/, "");
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(stem)) return true;
+  if (!/^[a-z0-9_-]{12,}$/i.test(stem)) return false;
+  const letters = stem.replace(/[^a-z]/gi, "");
+  const digits = stem.length - letters.length;
+  const vowels = letters.replace(/[^aeiouy]/gi, "").length;
+  return digits >= 2 && vowels / (letters.length || 1) < 0.25;
+}
