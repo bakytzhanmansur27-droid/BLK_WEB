@@ -1,16 +1,14 @@
-import { Montserrat } from "next/font/google";
+import { Geist } from "next/font/google";
 import { headers } from "next/headers";
 import { Landing } from "@/components/landing/landing";
 import { LandingJsonLd, landingMetadata } from "@/components/landing/seo";
 import { NONCE_HEADER } from "@/lib/security/csp";
 
-// cyrillic-ext — казахские буквы (ә, ғ, қ, ң, ө, ұ, ү, һ, і). Без
-// предзагрузки: два файла (~46 КБ) отнимали канал у CSS на медленном 4G
-// (Lighthouse mobile: LCP 3,3 → 2,7 с); до их
-// загрузки — подогнанный по метрикам fallback (display: swap).
-const cyrillic = Montserrat({
-  variable: "--font-landing-cyrillic",
-  subsets: ["cyrillic", "cyrillic-ext"],
+// Казахские буквы (ә, ғ, қ, ң, ө, ұ, ү, һ, і): остальной текст — Geist из
+// корневого layout. Без предзагрузки: файл не должен отнимать канал у CSS.
+const kazakh = Geist({
+  variable: "--font-landing-ext",
+  subsets: ["cyrillic-ext"],
   preload: false,
 });
 
@@ -22,7 +20,7 @@ export default async function KazakhHomePage() {
   return (
     <>
       <LandingJsonLd lang="kk" nonce={nonce} />
-      <Landing lang="kk" fontClass={cyrillic.variable} />
+      <Landing lang="kk" fontClass={kazakh.variable} />
     </>
   );
 }

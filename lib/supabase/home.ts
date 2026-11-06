@@ -51,12 +51,15 @@ export function accountHome(role: AccountRole, phone: boolean) {
 export const ADMIN_HOME = ROLE_HOME.admin;
 
 /**
- * Лендинг (ru — «/», kk — «/kk»): публичный, вошедшего proxy уводит в его
- * кабинет. Индексируются только эти страницы (robots, X-Robots-Tag).
+ * Лендинг (ru — «/», kk — «/kk», en — «/en»): публичный, вошедшего proxy
+ * уводит в его кабинет. Индексируются только эти страницы (robots,
+ * X-Robots-Tag). Язык лендинга — его адрес.
  */
-export const LANDING_PATHS = ["/", "/kk"] as const;
+export const LANDING_PATHS = ["/", "/kk", "/en"] as const;
 export const isLandingPath = (pathname: string) =>
   (LANDING_PATHS as readonly string[]).includes(pathname);
+export const landingLang = (pathname: string) =>
+  pathname === "/kk" ? "kk" : pathname === "/en" ? "en" : "ru";
 
 /** Заголовок запроса с языком страницы (proxy.ts → <html lang> в app/layout.tsx). */
 export const LANG_HEADER = "x-blk-lang";

@@ -4,7 +4,12 @@ import {
   createNonce,
   NONCE_HEADER,
 } from "@/lib/security/csp";
-import { isIndexablePath, LANG_HEADER, PATH_HEADER } from "@/lib/supabase/home";
+import {
+  isIndexablePath,
+  LANG_HEADER,
+  landingLang,
+  PATH_HEADER,
+} from "@/lib/supabase/home";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /**
@@ -23,7 +28,7 @@ export async function proxy(request: NextRequest) {
   const response = await updateSession(request, {
     [NONCE_HEADER]: nonce,
     "content-security-policy": csp,
-    [LANG_HEADER]: pathname === "/kk" ? "kk" : "ru",
+    [LANG_HEADER]: landingLang(pathname),
     [PATH_HEADER]: pathname,
   });
   response.headers.set("Content-Security-Policy", csp);

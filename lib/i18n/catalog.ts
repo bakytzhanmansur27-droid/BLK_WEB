@@ -10,6 +10,7 @@ import enCommon from "./messages/en/common.json";
 import enEmails from "./messages/en/emails.json";
 import enErrors from "./messages/en/errors.json";
 import enExport from "./messages/en/export.json";
+import enLanding from "./messages/en/landing.json";
 import enStudent from "./messages/en/student.json";
 import enTeacher from "./messages/en/teacher.json";
 import kkAdmin from "./messages/kk/admin.json";
@@ -18,6 +19,7 @@ import kkCommon from "./messages/kk/common.json";
 import kkEmails from "./messages/kk/emails.json";
 import kkErrors from "./messages/kk/errors.json";
 import kkExport from "./messages/kk/export.json";
+import kkLanding from "./messages/kk/landing.json";
 import kkStudent from "./messages/kk/student.json";
 import kkTeacher from "./messages/kk/teacher.json";
 import ruAdmin from "./messages/ru/admin.json";
@@ -26,6 +28,7 @@ import ruCommon from "./messages/ru/common.json";
 import ruEmails from "./messages/ru/emails.json";
 import ruErrors from "./messages/ru/errors.json";
 import ruExport from "./messages/ru/export.json";
+import ruLanding from "./messages/ru/landing.json";
 import ruStudent from "./messages/ru/student.json";
 import ruTeacher from "./messages/ru/teacher.json";
 import {
@@ -52,6 +55,7 @@ const DICTIONARIES: Record<Locale, Record<Section, Dictionary>> = {
     admin: ruAdmin,
     export: ruExport,
     emails: ruEmails,
+    landing: ruLanding,
   },
   kk: {
     common: kkCommon,
@@ -62,6 +66,7 @@ const DICTIONARIES: Record<Locale, Record<Section, Dictionary>> = {
     admin: kkAdmin,
     export: kkExport,
     emails: kkEmails,
+    landing: kkLanding,
   },
   en: {
     common: enCommon,
@@ -72,6 +77,7 @@ const DICTIONARIES: Record<Locale, Record<Section, Dictionary>> = {
     admin: enAdmin,
     export: enExport,
     emails: enEmails,
+    landing: enLanding,
   },
 };
 

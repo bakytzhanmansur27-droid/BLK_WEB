@@ -48,6 +48,8 @@ export const SECTIONS = [
   "admin",
   "export",
   "emails",
+  // Только сервер: лендинг рендерится на сервере, в наборы BUNDLES не входит
+  "landing",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 

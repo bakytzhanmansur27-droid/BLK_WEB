@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { landingLatin } from "@/components/landing/fonts";
 import { VerifyView } from "@/components/verify/verify-view";
 import { normalizeCode } from "@/lib/certificates/verify";
-import { verifyCyrillic } from "./fonts";
+import { verifyCyrillic, verifyLatin } from "./fonts";
 import { verifyMetadata } from "./metadata";
 
 export const generateMetadata = verifyMetadata;
@@ -20,7 +19,7 @@ export default async function VerifyPage({
     <VerifyView
       result={null}
       code=""
-      fontClass={`${landingLatin.variable} ${verifyCyrillic.variable}`}
+      fontClass={`${verifyLatin.variable} ${verifyCyrillic.variable}`}
     />
   );
 }

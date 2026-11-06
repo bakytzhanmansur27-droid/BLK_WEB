@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/supabase/env";
-import { LANDING, LANDING_HREF, type LandingLang } from "./content";
+import { LANDING_HREF, OG_LOCALE, type LandingLang } from "./config";
+import { landingTr } from "./text";
 
 /**
  * Метаданные лендинга: индексируется (кабинеты — noindex, корневой layout),
- * canonical и hreflang ru/kk, Open Graph. Картинка OG — файлы
- * app/opengraph-image.png и app/kk/opengraph-image.png
- * (node scripts/og-image.mjs).
+ * canonical и hreflang, Open Graph. Картинка OG — файлы opengraph-image.png
+ * рядом со страницами (node scripts/og-image.mjs).
  */
 export function landingMetadata(lang: LandingLang): Metadata {
-  const t = LANDING[lang].meta;
+  const tr = landingTr(lang);
+  const title = tr("landing.meta.title");
+  const description = tr("landing.meta.description");
   return {
-    title: { absolute: t.title },
-    description: t.description,
+    title: { absolute: title },
+    description,
     robots: { index: true, follow: true },
     alternates: {
       canonical: LANDING_HREF[lang],
@@ -25,17 +27,12 @@ export function landingMetadata(lang: LandingLang): Metadata {
     openGraph: {
       type: "website",
       siteName: "Blvck.App",
-      title: t.title,
-      description: t.description,
+      title,
+      description,
       url: LANDING_HREF[lang],
-      locale: t.locale,
-      alternateLocale: lang === "ru" ? ["kk_KZ"] : ["ru_RU"],
+      locale: OG_LOCALE[lang],
     },
-    twitter: {
-      card: "summary_large_image",
-      title: t.title,
-      description: t.description,
-    },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
@@ -47,14 +44,14 @@ export function LandingJsonLd({
   lang: LandingLang;
   nonce?: string;
 }) {
-  const t = LANDING[lang].meta;
+  const tr = landingTr(lang);
   const data = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: "Blvck.App",
     applicationCategory: "EducationalApplication",
     operatingSystem: "Web, iOS, Android",
-    description: t.description,
+    description: tr("landing.meta.description"),
     url: `${SITE_URL}${LANDING_HREF[lang]}`,
     inLanguage: lang,
   };

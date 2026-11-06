@@ -1,14 +1,16 @@
 import type { MetadataRoute } from "next";
-import { LANDING_HREF } from "@/components/landing/content";
+import {
+  LANDING_HREF,
+  LANDING_LANGS,
+} from "@/components/landing/config";
 import { SITE_URL } from "@/lib/supabase/env";
 
-/** Публичные страницы — только лендинг на двух языках (hreflang). */
+/** Публичные страницы — только лендинг на трёх языках (hreflang). */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const languages = {
-    ru: `${SITE_URL}${LANDING_HREF.ru}`,
-    kk: `${SITE_URL}${LANDING_HREF.kk}`,
-  };
-  return (["ru", "kk"] as const).map((lang) => ({
+  const languages = Object.fromEntries(
+    LANDING_LANGS.map((lang) => [lang, `${SITE_URL}${LANDING_HREF[lang]}`]),
+  );
+  return LANDING_LANGS.map((lang) => ({
     url: languages[lang],
     changeFrequency: "monthly",
     priority: lang === "ru" ? 1 : 0.9,
