@@ -190,7 +190,7 @@ test("честные тексты: QR — без распознавания ли
   await expect(page.locator("#unique-title")).toHaveText("Особенности");
 });
 
-test("Instagram не задан: нет ни ссылки, ни адреса в JSON-LD, остальные контакты на месте", async ({
+test("Instagram не задан, WhatsApp скрыт: почта и Telegram на месте", async ({
   page,
 }) => {
   for (const p of PAGES) {
@@ -201,10 +201,10 @@ test("Instagram не задан: нет ни ссылки, ни адреса в 
       .textContent();
     expect(ld).not.toContain("instagram.com");
     const contacts = page.locator("#contacts li a");
-    await expect(contacts).toHaveCount(3);
+    await expect(contacts).toHaveCount(2);
     await expect(contacts.nth(0)).toHaveAttribute("href", /^mailto:/);
-    await expect(contacts.nth(1)).toHaveAttribute("href", /wa\.me/);
-    await expect(contacts.nth(2)).toHaveAttribute("href", /t\.me/);
+    await expect(contacts.nth(1)).toHaveAttribute("href", /t\.me/);
+    await expect(page.locator('a[href*="wa.me"]')).toHaveCount(0);
   }
 });
 

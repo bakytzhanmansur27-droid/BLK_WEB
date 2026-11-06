@@ -41,3 +41,6 @@ export const LANDING_VIDEO_URL: string | null = null;
  * Instagram бренда. null — ссылки нет ни в контактах, ни в JSON-LD.
  */
 export const LANDING_INSTAGRAM_URL: string | null = null;
+
+/** WhatsApp в блоке основателя и в контактах. Номер — lib/contacts.ts. */
+export const LANDING_SHOW_WHATSAPP: boolean = false;

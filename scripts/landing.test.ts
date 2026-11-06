@@ -8,8 +8,10 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
   LANDING_INSTAGRAM_URL,
+  LANDING_SHOW_WHATSAPP,
   LANDING_VIDEO_URL,
 } from "../components/landing/config";
+import { CONTACTS } from "../lib/contacts";
 import { bundleMessages } from "../lib/i18n/catalog";
 import { BUNDLES, LOCALES } from "../lib/i18n/config";
 import { landingLang } from "../lib/supabase/home";
@@ -90,5 +92,10 @@ describe("адреса и настройки", () => {
 
   it("Instagram бренда пока нет: ссылки не показываются", () => {
     assert.equal(LANDING_INSTAGRAM_URL, null);
+  });
+
+  it("WhatsApp скрыт флагом, номер остаётся в контактах", () => {
+    assert.equal(LANDING_SHOW_WHATSAPP, false);
+    assert.match(CONTACTS.whatsapp.href, /^https:\/\/wa\.me\/\d+$/);
   });
 });

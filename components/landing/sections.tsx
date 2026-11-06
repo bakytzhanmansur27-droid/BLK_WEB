@@ -30,6 +30,7 @@ import {
   LANDING_HREF,
   LANDING_INSTAGRAM_URL,
   LANDING_LANGS,
+  LANDING_SHOW_WHATSAPP,
   LANDING_VIDEO_URL,
   type LandingLang,
 } from "./config";
@@ -438,11 +439,15 @@ function contactItems(tr: LandingTr) {
       label: CONTACTS.email,
       href: EMAIL_HREF,
     },
-    {
-      Icon: MessageCircle,
-      name: tr("landing.cta.whatsapp"),
-      ...CONTACTS.whatsapp,
-    },
+    ...(LANDING_SHOW_WHATSAPP
+      ? [
+          {
+            Icon: MessageCircle,
+            name: tr("landing.cta.whatsapp"),
+            ...CONTACTS.whatsapp,
+          },
+        ]
+      : []),
     { Icon: Send, name: tr("landing.cta.telegram"), ...CONTACTS.telegram },
     ...(LANDING_INSTAGRAM_URL
       ? [
