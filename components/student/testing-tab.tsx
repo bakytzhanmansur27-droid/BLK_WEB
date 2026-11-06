@@ -223,7 +223,7 @@ export function TestingTab({
         </div>
 
         <div className="px-6 py-6">
-          <h2 className="text-xl leading-snug font-medium">{q.text}</h2>
+          <h2 className="text-xl leading-snug font-medium [overflow-wrap:anywhere]">{q.text}</h2>
           <div
             role="radiogroup"
             aria-label={tr("student.testing_tab.varianty_otveta_na_vopros", { value: current + 1 })}
@@ -238,7 +238,7 @@ export function TestingTab({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => session.answer(q.id, i)}
-                  className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-colors ${
+                  className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm [overflow-wrap:anywhere] transition-colors ${
                     selected
                       ? "border-blk-accent/60 bg-blk-accent/10 text-blk-text"
                       : "border-blk-border bg-(--blk-surface) text-[#e4e4e9] hover:border-[#3a3a42]"

@@ -35,7 +35,7 @@ export function TestReviewScreen({
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-5 py-5">
+      <section className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#241a1e] to-(--blk-surface-soft) px-5 py-5 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-2">
           {caption && (
             <span className="text-sm text-blk-accent">{caption}</span>
@@ -71,7 +71,7 @@ export function TestReviewScreen({
         </div>
       )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 [overflow-wrap:anywhere]">
         {review.questions.map((q, i) => {
           // null — ключей нет (тест не завершён) или разбор ещё загружается
           const ok = isRight(review, q);

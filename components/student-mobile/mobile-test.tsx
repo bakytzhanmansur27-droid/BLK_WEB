@@ -123,7 +123,7 @@ export function MobileTest({
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 pt-7">
-        <h2 className="text-xl leading-snug font-semibold">{q.text}</h2>
+        <h2 className="text-xl leading-snug font-semibold [overflow-wrap:anywhere]">{q.text}</h2>
         <div role="radiogroup" className="mt-6 flex flex-col gap-3">
           {q.options.map((opt, i) => {
             const selected = answers[q.id] === i;
@@ -134,7 +134,7 @@ export function MobileTest({
                 role="radio"
                 aria-checked={selected}
                 onClick={() => session.answer(q.id, i)}
-                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-4 text-left text-base transition-colors active:scale-[0.99] ${
+                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-4 text-left text-base [overflow-wrap:anywhere] transition-colors active:scale-[0.99] ${
                   selected
                     ? "border-blk-accent/60 bg-blk-accent/10"
                     : "border-blk-border bg-blk-card"
