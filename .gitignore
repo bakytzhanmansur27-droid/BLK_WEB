@@ -58,3 +58,9 @@ next-env.d.ts
 
 # заставка и экраны преподавателя и админа: кадры и скриншоты — не в git
 /docs/design/screens/splash/
+!/docs/design/screens/staff-before/tm-today-390-ru-rose.png
+!/docs/design/screens/staff-after/tm-today-390-ru-rose.png
+!/docs/design/screens/staff-before/a-students-1440-ru-rose.png
+!/docs/design/screens/staff-after/a-students-1440-ru-rose.png
+!/docs/design/screens/staff-before/s-login-1440-ru-rose.png
+!/docs/design/screens/staff-after/s-login-1440-ru-rose.png
