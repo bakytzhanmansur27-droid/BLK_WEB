@@ -27,6 +27,18 @@
   --blk-border-strong: #34343b;
   --background: #0a0a0c;
   --foreground: #f3f3f5;
+  /* Пункты системного списка и полосы прокрутки: токены не зависят от зоны
+     стекла, пункт — всегда непрозрачный (см. select ниже) */
+  --blk-option-bg: #1c1c22;
+  --blk-option-text: #f5f5f8;
+  --blk-option-muted: #a6a8b3;
+  --blk-option-selected: color-mix(
+    in srgb,
+    var(--color-blk-accent) 30%,
+    var(--blk-option-bg)
+  );
+  --blk-scroll-thumb: rgba(255, 255, 255, 0.22);
+  --blk-scroll-thumb-hover: rgba(255, 255, 255, 0.36);
   color-scheme: dark;
 }
 
@@ -41,6 +53,155 @@ body {
   background: #0a0a0c;
   color: #f3f3f5;
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/*
+ * Системный список <select> — тёмный во всех ролях, одно правило на всё
+ * приложение: своих цветов пунктов у компонентов нет. Chrome красит окно списка
+ * фоном select; в стекле он полупрозрачный и ложится на белое окно — пункты
+ * светлые на белом. Поэтому у option свой непрозрачный фон. Вид закрытого поля
+ * и нативность не меняем (appearance — системный): на iPhone и Android
+ * открывается выбор системы, цвета option там не применяются.
+ */
+select {
+  color-scheme: dark;
+  accent-color: var(--color-blk-accent);
+}
+
+select option,
+select optgroup {
+  background-color: var(--blk-option-bg);
+  color: var(--blk-option-text);
+}
+
+select option:checked {
+  background-color: var(--blk-option-selected);
+  color: var(--blk-option-text);
+  font-weight: 600;
+}
+
+select option:disabled {
+  background-color: var(--blk-option-bg);
+  color: var(--blk-option-muted);
+}
+
+/*
+ * Строку под курсором в системном окне Chrome красит сам (голубым), option на
+ * неё не влияет. Поэтому на десктопе с мышью список — настоящий CSS
+ * (base-select): выбранный пункт — акцентом. На телефонах и планшетах и в
+ * браузерах без base-select остаётся системный выбор с правилами выше.
+ */
+@media (hover: hover) and (pointer: fine) {
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      column-gap: 0.5rem;
+    }
+
+    /* Шеврон у правого края, как у системного поля */
+    select::picker-icon {
+      content: "";
+      flex: none;
+      width: 0.45rem;
+      height: 0.45rem;
+      align-self: center;
+      margin-inline: auto 0.2rem;
+      border-right: 1.5px solid var(--color-blk-muted);
+      border-bottom: 1.5px solid var(--color-blk-muted);
+      translate: 0 -2px;
+      rotate: 45deg;
+      transition: rotate 140ms ease;
+    }
+
+    select:open::picker-icon {
+      translate: 0 2px;
+      rotate: 225deg;
+    }
+
+    select::picker(select) {
+      scrollbar-color: var(--blk-scroll-thumb) transparent;
+      scrollbar-width: thin;
+    }
+
+    ::picker(select) {
+      min-width: anchor-size(width);
+      max-height: min(320px, 60dvh);
+      margin-block: 4px;
+      padding: 4px;
+      overflow-y: auto;
+      border: 1px solid var(--blk-border-strong);
+      border-radius: 0.875rem;
+      background: var(--blk-option-bg);
+      color: var(--blk-option-text);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    select option {
+      min-height: 36px;
+      padding: 7px 10px;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      white-space: normal;
+    }
+
+    select option:hover:not(:disabled),
+    select option:focus-visible:not(:disabled) {
+      outline: none;
+      background-color: #2a2a32;
+    }
+
+    select option:checked,
+    select option:checked:hover,
+    select option:checked:focus-visible {
+      background-color: var(--blk-option-selected);
+    }
+
+    select option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--color-blk-accent);
+    }
+  }
+}
+
+/*
+ * Полосы прокрутки — тёмные, без светлого угла. В Chrome scrollbar-color
+ * отключает ::-webkit-scrollbar, а с ним и угол, поэтому у браузера одно из
+ * двух: scrollbar-color — только там, где псевдоэлементов нет (Firefox).
+ * Псевдоэлементы — только с мышью: на телефоне полосы остаются системными,
+ * поверх контента. Полосы, скрытые у лент (.g-tabs, .g-seg, scrollbar-width:
+ * none), остаются скрытыми: их правила точнее.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: var(--blk-scroll-thumb) transparent;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--blk-scroll-thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--blk-scroll-thumb-hover) padding-box;
+  }
 }
 
 /*

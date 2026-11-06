@@ -258,7 +258,7 @@ export function AttendanceQrScreen({
         >
           {!status && <option value="">—</option>}
           {ATTENDANCE_STATUSES.map((v) => (
-            <option key={v} value={v} className="bg-blk-card text-blk-text">
+            <option key={v} value={v}>
               {ATTENDANCE_STATUS_LABEL[v]}
             </option>
           ))}
