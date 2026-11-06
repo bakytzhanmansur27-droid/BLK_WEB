@@ -61,8 +61,31 @@ describe("тексты лендинга", () => {
     assert.match(ru["security.kz_text"], /в планах/);
     assert.equal(ru["security.planned"], "Планируется");
     for (const [key, text] of Object.entries(ru))
-      if (/Казахстан/.test(text))
+      if (/Казахстан/.test(text) && /сервер/i.test(text))
         assert.match(key, /^security\.kz_/, `${key}: ${text}`);
+  });
+});
+
+describe("блок основателя", () => {
+  it("только утверждённые строки: роль, ТарГУ, абзац, свидетельство", () => {
+    for (const lang of LOCALES) {
+      const keys = Object.keys(dictionary(lang)).filter((k) =>
+        k.startsWith("founder."),
+      );
+      assert.deepEqual(keys.sort(), [
+        "founder.certificate",
+        "founder.kicker",
+        "founder.name",
+        "founder.role",
+        "founder.study",
+        "founder.text",
+      ]);
+    }
+    const ru = dictionary("ru");
+    assert.equal(ru["founder.role"], "Основатель и разработчик Blvck.App");
+    assert.equal(ru["founder.study"], "Студент ТарГУ им. М.Х. Дулати");
+    assert.match(ru["founder.text"], /^Blvck\.App спроектирован/);
+    assert.match(ru["founder.certificate"], /№ 80595 от 02\.11\.2026/);
   });
 });
 

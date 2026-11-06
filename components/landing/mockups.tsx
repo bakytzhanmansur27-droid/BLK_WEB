@@ -230,12 +230,14 @@ export function StudentWeb({ tr }: Tr) {
       </div>
       <div className={s.kpis}>
         <div className={s.kpi}>
-          <GlassLabel>GPA</GlassLabel>
+          <GlassLabel className={s.kpiLabel}>GPA</GlassLabel>
           <b>{studentGpa()}</b>
           <span className={s.kpiNote}>{tr("landing.mock.semester")}</span>
         </div>
         <div className={s.kpi}>
-          <GlassLabel>{tr("landing.mock.tab_attendance")}</GlassLabel>
+          <GlassLabel className={s.kpiLabel}>
+            {tr("landing.mock.tab_attendance")}
+          </GlassLabel>
           <b>94%</b>
           <span aria-hidden className="g-bar">
             <i style={{ width: "94%" }} />

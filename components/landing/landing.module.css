@@ -603,28 +603,44 @@ html:has(.root) {
 }
 
 .founderPhoto {
-  width: 200px;
+  width: 100%;
   height: auto;
   border-radius: var(--g-radius-card);
 }
 
+.founderBody {
+  flex: 1;
+  min-width: 0;
+}
+
 .founder h2 {
   margin-top: 10px;
-  font-size: 28px;
+  font-size: clamp(26px, 3vw, 36px);
   font-weight: 600;
+  line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
-.founder p {
-  margin-top: 10px;
-  max-width: 640px;
+.founderRole {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--g-accent-faint);
+}
+
+.founderStudy {
+  margin-top: 6px;
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--l-muted);
 }
 
-.founder p.founderRole {
+.founderText {
+  margin-top: 18px;
+  margin-bottom: 14px;
+  font-size: clamp(16px, 1.3vw, 18px);
+  line-height: 1.65;
   color: var(--color-blk-text);
+  text-wrap: pretty;
 }
 
 .founderLinks {
@@ -999,15 +1015,26 @@ html:has(.root) {
 
 .windowTabs {
   display: flex;
-  gap: 4px;
+  gap: 0;
   height: auto;
   overflow: hidden;
 }
 
+.windowTabs > span {
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+/* Вторая колонка не уже подписи: длинное слово не рубится на части */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr);
   gap: 10px;
+}
+
+.kpi .kpiLabel {
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .kpi {
@@ -1311,6 +1338,16 @@ html:has(.root) {
   .founderPhoto {
     flex: none;
     width: 240px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .founder {
+    gap: 48px;
+  }
+
+  .founderPhoto {
+    width: 300px;
   }
 }
 

@@ -68,6 +68,47 @@ for (const p of PAGES)
     await expect(page.locator("#video")).toHaveCount(0);
   });
 
+test("шапка при прокрутке целиком на экране, с отступом сверху", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const bar = page.locator("header > div");
+  const height = await page.evaluate(
+    () => document.documentElement.scrollHeight,
+  );
+  for (const y of [0, 900, height / 2, height]) {
+    await page.evaluate(
+      (v) => window.scrollTo({ top: v, behavior: "instant" }),
+      y,
+    );
+    const box = (await bar.boundingBox())!;
+    expect(box.y, `scroll ${y}`).toBeGreaterThanOrEqual(8);
+    expect(box.x, `scroll ${y}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+});
+
+test("окно hero: подпись посещаемости в одну строку", async ({ page }) => {
+  for (const width of [1440, 1280, 1200, 1024, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const label = page
+      .locator("section:has(h1)")
+      .getByText("Посещаемость", { exact: true });
+    const box = (await label.boundingBox())!;
+    expect(box.height, `${width}`).toBeLessThan(24);
+  }
+});
+
+test("основатель: текст, подпись, ТарГУ, свидетельство", async ({ page }) => {
+  await page.goto("/");
+  const founder = page.locator("#founder");
+  await expect(founder).toContainText("спроектирован и разработан мной с нуля");
+  await expect(founder).toContainText("Основатель и разработчик Blvck.App");
+  await expect(founder).toContainText("Студент ТарГУ им. М.Х. Дулати");
+  await expect(founder).toContainText("№ 80595 от 02.11.2026");
+});
+
 test("«Войти» ведёт на вход", async ({ page }) => {
   await page.goto("/");
   await page

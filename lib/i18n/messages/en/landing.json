@@ -138,8 +138,10 @@
 
   "founder.kicker": "Founder",
   "founder.name": "Bakytzhan Mansur",
-  "founder.role": "Founder and developer of Blvck.App, student at M.Kh. Dulaty Taraz University",
-  "founder.text": "The software is registered: copyright certificate No. 80595 dated 02.11.2026.",
+  "founder.role": "Founder and developer of Blvck.App",
+  "founder.study": "Student at M.Kh. Dulaty Taraz University",
+  "founder.text": "I designed and built Blvck.App from scratch, from the database architecture to the mobile app. My goal is to give colleges and universities in Kazakhstan a single modern platform that is comfortable to use every day.",
+  "founder.certificate": "The software is registered: copyright certificate No. 80595 dated 02.11.2026.",
 
   "video.kicker": "Video",
   "video.title": "Blvck.App at work",

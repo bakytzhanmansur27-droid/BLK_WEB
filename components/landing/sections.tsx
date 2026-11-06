@@ -479,16 +479,18 @@ export function Founder({ tr }: Tr) {
           alt={tr("landing.founder.name")}
           width={960}
           height={1161}
-          sizes="(min-width: 768px) 240px, 200px"
+          sizes="(min-width: 1024px) 300px, (min-width: 640px) 240px, 100vw"
           className={s.founderPhoto}
         />
-        <div>
+        <div className={s.founderBody}>
           <GlassLabel>
             <span id="founder-title">{tr("landing.founder.kicker")}</span>
           </GlassLabel>
           <h2>{tr("landing.founder.name")}</h2>
           <p className={s.founderRole}>{tr("landing.founder.role")}</p>
-          <p>{tr("landing.founder.text")}</p>
+          <p className={s.founderStudy}>{tr("landing.founder.study")}</p>
+          <p className={s.founderText}>{tr("landing.founder.text")}</p>
+          <p className={s.founderStudy}>{tr("landing.founder.certificate")}</p>
           <ul
             className={s.founderLinks}
             aria-label={tr("landing.cta.list_label")}
