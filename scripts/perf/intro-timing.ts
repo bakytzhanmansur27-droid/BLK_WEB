@@ -53,7 +53,7 @@ async function main() {
       });
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       await page.addInitScript(() => {
-        // Эмуляция сети даёт effectiveType 3g, а на нём заставка пропускается
+        // На 2G/3G заставка пропускается: замер не должен зависеть от оценки сети
         Object.defineProperty(navigator, "connection", {
           value: { effectiveType: "4g" },
         });

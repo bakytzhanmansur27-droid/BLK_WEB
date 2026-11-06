@@ -303,7 +303,7 @@ function MobileShell() {
                     : lastName}
                 </div>
                 <div className="flex items-center gap-2 text-[13px] text-blk-muted">
-                  <span className="min-w-0 truncate">
+                  <span className="min-w-0 truncate first-letter:uppercase">
                     {tr("common.role_gate.prepodavatel")}
                   </span>
                   <span

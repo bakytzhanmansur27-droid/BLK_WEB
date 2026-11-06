@@ -165,7 +165,9 @@ html[${INTRO_OUT_ATTR}=mobile] .g-island{animation-delay:${CASCADE_STEP_MS * 4}m
   .blk-intro::before,
   .blk-intro-name,
   .blk-intro-dot,
-  .blk-intro-app{animation:none}
+  .blk-intro-app,
+  html[data-glass-lite] .blk-intro-name,
+  html[data-glass-lite] .blk-intro-app{animation:none}
   .blk-intro-bar{display:none}
 }
 `;
