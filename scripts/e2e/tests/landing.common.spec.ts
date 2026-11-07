@@ -136,8 +136,8 @@ test("«Главная» на макетах: как в приложении и 
     "Главная",
     "Оплата",
   ])
-    await expect(hero.getByText(text, { exact: true }).first()).toBeAttached();
-  await expect(hero.getByText("3.82").first()).toBeAttached();
+    await expect(hero).toContainText(text);
+  await expect(hero).toContainText("3.82");
   await expect(
     page.locator("#brand").getByText("Blink AI", { exact: true }),
   ).toBeAttached();
@@ -217,7 +217,7 @@ test("окно hero: вкладки переключаются, высота н�
   await tabs.nth(1).click();
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "false");
-  const panel = window.getByRole("tabpanel");
+  const panel = window.locator("[role=tabpanel][data-active]");
   await expect(panel).toHaveCount(1);
   await expect(panel).toContainText("Алгоритмы");
   await expect(panel).toContainText("Ауд. 402");

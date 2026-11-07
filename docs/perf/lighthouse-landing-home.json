@@ -1,0 +1,83 @@
+{
+  "label": "landing-home",
+  "date": "2026-11-06T23:53:10.446Z",
+  "target": "demo",
+  "throttling": "devtools",
+  "runs": 3,
+  "pages": {
+    "/": {
+      "score": 91,
+      "a11y": 100,
+      "fcp": 2244.702,
+      "lcp": 2244.702,
+      "tbt": 254.077,
+      "cls": 0,
+      "si": 2198,
+      "tti": 5385.957,
+      "jsTransfer": 329092,
+      "jsResource": 1061531,
+      "jsRequests": 18,
+      "jsBeforeLoad": 329092,
+      "jsBeforeLoadRequests": 18,
+      "fontTransfer": 116439,
+      "totalTransfer": 544154,
+      "lcpElement": "Весь учебный процесс — в одном приложении",
+      "runs": [
+        {
+          "score": 91,
+          "a11y": 100,
+          "fcp": 2244.702,
+          "lcp": 2244.702,
+          "tbt": 254.56,
+          "cls": 0,
+          "si": 2198,
+          "tti": 5385.957,
+          "jsTransfer": 329092,
+          "jsResource": 1061531,
+          "jsRequests": 18,
+          "jsBeforeLoad": 329092,
+          "jsBeforeLoadRequests": 18,
+          "fontTransfer": 116439,
+          "totalTransfer": 544154,
+          "lcpElement": "Весь учебный процесс — в одном приложении"
+        },
+        {
+          "score": 92,
+          "a11y": 100,
+          "fcp": 2195.598,
+          "lcp": 2195.598,
+          "tbt": 249.694,
+          "cls": 0,
+          "si": 2161,
+          "tti": 5330.089,
+          "jsTransfer": 329092,
+          "jsResource": 1061531,
+          "jsRequests": 18,
+          "jsBeforeLoad": 329092,
+          "jsBeforeLoadRequests": 18,
+          "fontTransfer": 116439,
+          "totalTransfer": 544149,
+          "lcpElement": "Весь учебный процесс — в одном приложении"
+        },
+        {
+          "score": 91,
+          "a11y": 100,
+          "fcp": 2263.848,
+          "lcp": 2263.848,
+          "tbt": 254.077,
+          "cls": 0,
+          "si": 2215,
+          "tti": 5323.847,
+          "jsTransfer": 329092,
+          "jsResource": 1061531,
+          "jsRequests": 18,
+          "jsBeforeLoad": 329092,
+          "jsBeforeLoadRequests": 18,
+          "fontTransfer": 116439,
+          "totalTransfer": 544160,
+          "lcpElement": "Весь учебный процесс — в одном приложении"
+        }
+      ]
+    }
+  }
+}
