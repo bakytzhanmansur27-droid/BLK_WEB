@@ -9,8 +9,13 @@ import {
   EyeOff,
   FileBadge,
   GraduationCap,
+  History,
+  KeyRound,
+  Languages,
+  LifeBuoy,
   LoaderCircle,
   Mail,
+  Palette,
   RotateCcw,
   DatabaseZap,
   Save,
@@ -245,6 +250,8 @@ function DemoDataCard() {
 
   return (
     <Card
+      id="admin.data"
+      icon={DatabaseZap}
       title={remote ? tr("admin.settings_view.baza_dannyh") : tr("admin.settings_view.demo_dannye")}
       description={
         remote
@@ -477,6 +484,9 @@ export function SettingsView() {
                   (FEATURES.adminProfileFields); остаётся смена пароля */}
               {FEATURES.adminProfileFields && (
                 <Card
+                  id="admin.profile"
+                  icon={UserRound}
+                  defaultOpen
                   title={tr("admin.settings_view.profil_administratora")}
                   description={tr("admin.settings_view.otobrazhaetsya_v_shapke_i_v")}
                 >
@@ -539,6 +549,9 @@ export function SettingsView() {
               )}
 
               <Card
+                id="admin.password"
+                icon={KeyRound}
+                defaultOpen={!FEATURES.adminProfileFields}
                 title={tr("admin.settings_view.smena_parolya")}
                 description={tr("admin.settings_view.ostavte_polya_pustymi_esli_ne")}
               >
@@ -602,6 +615,9 @@ export function SettingsView() {
           {tab === "platform" && (
             <>
               <Card
+                id="admin.institution"
+                icon={Building2}
+                defaultOpen
                 title={tr("common.verify_view.uchrezhdenie")}
                 description={tr("admin.settings_view.nazvanie_logotip_akcentnyy_cvet_zvonki")}
               >
@@ -620,6 +636,9 @@ export function SettingsView() {
 
           {FEATURES.adminNotifySettings && tab === "notifications" && (
             <Card
+              id="admin.notifications"
+              icon={Bell}
+              defaultOpen
               title={tr("common.notification_bell.uvedomleniya")}
               description={tr("admin.settings_view.kak_platforma_soobschaet_vam_o")}
             >
@@ -652,6 +671,9 @@ export function SettingsView() {
           {tab === "security" && (
             <>
               <Card
+                id="admin.mfa"
+                icon={ShieldCheck}
+                defaultOpen
                 title={tr("admin.settings_view.dvuhfaktornaya_autentifikaciya")}
                 description={tr("admin.settings_view.obyazatelna_dlya_administratora_posle_pa")}
               >
@@ -662,6 +684,8 @@ export function SettingsView() {
               </Card>
 
               <Card
+                id="admin.logins"
+                icon={History}
                 title={tr("admin.settings_view.zhurnal_vhodov")}
                 description={tr("admin.settings_view.kto_kogda_i_s_kakogo")}
               >
@@ -670,11 +694,17 @@ export function SettingsView() {
             </>
           )}
 
-          <Card title={tr("common.language.title")}>
+          <Card
+            id="admin.language"
+            icon={Languages}
+            title={tr("common.language.title")}
+          >
             <LanguageRow className="justify-start" />
           </Card>
 
           <Card
+            id="admin.accent"
+            icon={Palette}
             title={tr("common.accent_picker.title")}
             description={tr("common.accent_picker.description")}
           >
@@ -682,6 +712,8 @@ export function SettingsView() {
           </Card>
 
           <Card
+            id="admin.support"
+            icon={LifeBuoy}
             title={tr("admin.settings_view.podderzhka")}
             description={tr("admin.settings_view.oshibka_ili_vopros_po_platforme")}
           >

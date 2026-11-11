@@ -249,3 +249,22 @@ export async function expectSignedOut(page: Page) {
     page.getByRole("button", { name: "Войти в систему" }),
   ).toBeVisible();
 }
+
+/**
+ * Раскрыть раздел настроек (CollapsibleSection), если он свёрнут: по
+ * умолчанию раскрыт только первый, содержимое свёрнутого — inert.
+ */
+export async function openSettingsSection(
+  scope: Page | Locator,
+  title: string,
+) {
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const button = scope
+    .locator("[data-settings-section] > h2 > button")
+    .filter({ hasText: new RegExp(`^${escaped}$`) })
+    .filter({ visible: true })
+    .first();
+  if ((await button.getAttribute("aria-expanded")) !== "true")
+    await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+}

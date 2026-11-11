@@ -9,6 +9,7 @@ import {
   expectDarkAndNotBlank,
   expectSignedOut,
   login,
+  openSettingsSection,
 } from "../helpers";
 
 test("админ (десктоп): вход с 2FA → расписание → импорт xlsx → журнал входов → выход по неактивности", async ({
@@ -71,7 +72,7 @@ test("админ (десктоп): вход с 2FA → расписание → 
   await test.step("настройки → Безопасность → журнал входов", async () => {
     await page.goto("/settings");
     await page.getByRole("tab", { name: "Безопасность" }).click();
-    await expect(page.getByText("Журнал входов")).toBeVisible();
+    await openSettingsSection(page, "Журнал входов");
     await expect(page.getByText("Загружаем журнал…")).toBeHidden();
     // Только что вошли: запись админа есть
     await expect(

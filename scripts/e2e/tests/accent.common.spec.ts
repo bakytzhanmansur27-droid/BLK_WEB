@@ -3,6 +3,7 @@ import { E2E_EMAIL, type E2ERole } from "../config";
 import {
   adminDb,
   login,
+  openSettingsSection,
   simulatePendingSchema,
   supabaseOrigin,
 } from "../helpers";
@@ -33,6 +34,7 @@ async function openSettings(page: Page, role: E2ERole, phone: boolean) {
   else await page.goto(`/${role}#settings`);
   if (phone && role !== "admin")
     await page.getByRole("button", { name: "Настройки" }).last().click();
+  await openSettingsSection(page, "Цвет акцента");
   return page
     .getByRole("radiogroup", { name: "Цвет акцента" })
     .filter({ visible: true });

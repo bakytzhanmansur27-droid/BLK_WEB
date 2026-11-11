@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "../helpers";
+import { login, openSettingsSection } from "../helpers";
 
 /**
  * Нижний остров студента: порядок, «Главная», активный пункт; «Поддержки» в
@@ -43,6 +43,7 @@ test("остров: порядок, Главная, поддержка из На
 
   await test.step("«Поддержка» из Настроек открывает окно обращения", async () => {
     await item("Настройки").click();
+    await openSettingsSection(page, "О приложении");
     await page
       .getByRole("button", { name: "Поддержка", exact: true })
       .filter({ visible: true })
@@ -56,7 +57,10 @@ test("остров: порядок, Главная, поддержка из На
 
   await test.step("«Поддержка» из Профиля открывает то же окно", async () => {
     await item("Главная").click();
-    await page.getByRole("button", { name: /^Профиль/ }).first().click();
+    await page
+      .getByRole("button", { name: /^Профиль/ })
+      .first()
+      .click();
     await page
       .getByRole("button", { name: "Поддержка", exact: true })
       .filter({ visible: true })

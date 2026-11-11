@@ -1,6 +1,11 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
 import { E2E_EMAIL } from "../config";
-import { accountLocale, accounts, setAccountLocale } from "../helpers";
+import {
+  accountLocale,
+  accounts,
+  openSettingsSection,
+  setAccountLocale,
+} from "../helpers";
 
 /**
  * Язык: вход, Главная, смена и сохранение в профиль и куку, выход.
@@ -27,9 +32,7 @@ test("вход и Главная на казахском, смена языка 
   expect(await cookie(context)).toBe("kk");
 
   await page.getByLabel("Логин немесе email").fill(E2E_EMAIL.student);
-  await page
-    .getByLabel("Құпиясөз", { exact: true })
-    .fill(accounts().password);
+  await page.getByLabel("Құпиясөз", { exact: true }).fill(accounts().password);
   await page.getByRole("button", { name: "Жүйеге кіру" }).click();
   await page.waitForURL(/\/m\/student/, { timeout: 45_000 });
   await expect(page.getByRole("button", { name: /^Бағалар/ })).toBeVisible();
@@ -47,6 +50,7 @@ test("вход и Главная на казахском, смена языка 
     .getByRole("navigation")
     .getByRole("button", { name: "Баптаулар" })
     .click();
+  await openSettingsSection(page, "Тіл");
   await page.getByRole("radio", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("button", { name: /^Grades/ })).toBeVisible();
@@ -54,7 +58,10 @@ test("вход и Главная на казахском, смена языка 
   expect(await accountLocale("student")).toBe("en");
 
   // Выход: экран входа остаётся на выбранном языке
-  await page.getByRole("button", { name: /^Profile/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Profile/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();

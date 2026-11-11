@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { login } from "../helpers";
+import { login, openSettingsSection } from "../helpers";
 
 /** Вкладка «Настройки»: веб-кабинеты на десктопе и на 390 px (ru, kk, en). */
 const setLocale = (page: Page, locale: string) =>
@@ -55,6 +55,8 @@ for (const [role, path, notifyKind] of [
         await expect(
           panel(page).getByRole("heading", { name, exact: true }),
         ).toBeVisible();
+      for (const name of ["Безопасность", "Язык", "Помощь"])
+        await openSettingsSection(panel(page), name);
       await expect(
         panel(page).getByRole("button", { name: /Двухфакторная защита/ }),
       ).toBeVisible();
@@ -70,6 +72,7 @@ for (const [role, path, notifyKind] of [
     });
 
     await test.step("переключатель сохраняется и переживает перезагрузку", async () => {
+      await openSettingsSection(panel(page), "Уведомления");
       const toggle = panel(page).getByRole("switch", { name: notifyKind });
       const before = await toggle.getAttribute("aria-checked");
       const after = before === "true" ? "false" : "true";

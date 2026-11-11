@@ -1,30 +1,42 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { CollapsibleSection } from "./collapsible-section";
 
 /**
- * Карточка раздела настроек (веб). flush — без полей: для списков строк
- * (переключатели, языки), у которых поля свои.
+ * Карточка раздела настроек (веб) — сворачиваемая (CollapsibleSection):
+ * по умолчанию свёрнута, раскрыта — только первая на экране (defaultOpen).
+ * flush — без полей: для списков строк (переключатели, языки), у которых
+ * поля свои.
  */
 export function SettingsCard({
+  id,
+  icon,
   title,
   description,
   flush = false,
+  defaultOpen = false,
   children,
 }: {
+  /** Ключ раздела на устройстве: «роль.раздел» */
+  id: string;
+  icon?: LucideIcon;
   title: string;
   description?: string;
   flush?: boolean;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-blk-border bg-blk-card">
-      <div className="border-b border-blk-border px-6 py-4">
-        <h2 className="text-base font-medium">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-sm text-blk-muted">{description}</p>
-        )}
-      </div>
-      <div className={flush ? "px-2 py-1" : "px-6 py-5"}>{children}</div>
-    </section>
+    <CollapsibleSection
+      id={id}
+      icon={icon}
+      title={title}
+      description={description}
+      defaultOpen={defaultOpen}
+      bodyClassName={flush ? "px-2 py-1" : undefined}
+    >
+      {children}
+    </CollapsibleSection>
   );
 }
 

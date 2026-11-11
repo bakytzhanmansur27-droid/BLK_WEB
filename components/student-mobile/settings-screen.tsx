@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AccentPicker } from "@/components/settings/accent-picker";
+import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { HelpRows } from "@/components/settings/help-rows";
 import { PasswordForm } from "@/components/settings/password-form";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -22,25 +23,31 @@ import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { STUDENT_NOTIFY_KINDS, type NotifyKind } from "@/lib/data";
 import { useMyProfile } from "./my-profile";
 
+/** Раздел настроек мобилки: сворачиваемая карточка, строки — без полей. */
 function Group({
-  icon: Icon,
+  id,
+  icon,
   title,
+  defaultOpen = false,
   children,
 }: {
+  id: string;
   icon: LucideIcon;
   title: string;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section>
-      <h3 className="flex items-center gap-1.5 px-1 text-sm font-medium text-blk-muted">
-        <Icon className="size-3.5" />
-        {title}
-      </h3>
-      <div className="mt-2 divide-y divide-blk-border rounded-2xl bg-blk-card">
-        {children}
-      </div>
-    </section>
+    <CollapsibleSection
+      id={`mobile.${id}`}
+      icon={icon}
+      title={title}
+      defaultOpen={defaultOpen}
+      compact
+      bodyClassName="divide-y divide-blk-border"
+    >
+      {children}
+    </CollapsibleSection>
   );
 }
 
@@ -64,8 +71,13 @@ export function SettingsScreen({
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   return (
-    <div className="flex flex-col gap-5">
-      <Group icon={KeyRound} title={tr("common.student_settings_screen.akkaunt")}>
+    <div className="flex flex-col gap-3">
+      <Group
+        id="account"
+        icon={KeyRound}
+        title={tr("common.student_settings_screen.akkaunt")}
+        defaultOpen
+      >
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
           <span className="text-blk-muted">Email</span>
           <span data-selectable className="truncate">
@@ -101,15 +113,15 @@ export function SettingsScreen({
         </button>
       </Group>
 
-      <Group icon={Bell} title={tr("common.notification_bell.uvedomleniya")}>
+      <Group id="notifications" icon={Bell} title={tr("common.notification_bell.uvedomleniya")}>
         <NotifySwitches kinds={notifyKinds} />
       </Group>
 
-      <Group icon={Languages} title={tr("common.language.title")}>
+      <Group id="language" icon={Languages} title={tr("common.language.title")}>
         <LanguageList />
       </Group>
 
-      <Group icon={Palette} title={tr("common.accent_picker.title")}>
+      <Group id="accent" icon={Palette} title={tr("common.accent_picker.title")}>
         <div className="flex flex-col gap-3 p-4">
           <p className="text-sm text-blk-muted">
             {tr("common.accent_picker.description")}
@@ -118,7 +130,7 @@ export function SettingsScreen({
         </div>
       </Group>
 
-      <Group icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>
+      <Group id="about" icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>
         <HelpRows
           reportLabel={tr("common.student_settings_screen.podderzhka")}
         />

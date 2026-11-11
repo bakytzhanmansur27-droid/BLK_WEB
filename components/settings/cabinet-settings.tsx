@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  Bell,
+  Languages,
+  LifeBuoy,
+  Palette,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { NotifySwitches } from "@/components/notifications-center/notify-switches";
@@ -29,10 +37,20 @@ export function CabinetSettings({
     <MyProfileProvider>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          <SettingsCard title={tr("common.cabinet_settings.profil")}>
+          <SettingsCard
+            id="cabinet.profile"
+            icon={UserRound}
+            title={tr("common.cabinet_settings.profil")}
+            defaultOpen
+          >
             {profile}
           </SettingsCard>
-          <SettingsCard title={tr("common.cabinet_settings.bezopasnost")} flush>
+          <SettingsCard
+            id="cabinet.security"
+            icon={ShieldCheck}
+            title={tr("common.cabinet_settings.bezopasnost")}
+            flush
+          >
             <div className="divide-y divide-blk-border">
               <TwoFactorRow />
               <div>
@@ -50,10 +68,17 @@ export function CabinetSettings({
               </div>
             </div>
           </SettingsCard>
-          <SettingsCard title={tr("common.language.title")} flush>
+          <SettingsCard
+            id="cabinet.language"
+            icon={Languages}
+            title={tr("common.language.title")}
+            flush
+          >
             <LanguageList />
           </SettingsCard>
           <SettingsCard
+            id="cabinet.accent"
+            icon={Palette}
             title={tr("common.accent_picker.title")}
             description={tr("common.accent_picker.description")}
           >
@@ -62,6 +87,8 @@ export function CabinetSettings({
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <SettingsCard
+            id="cabinet.notifications"
+            icon={Bell}
             title={tr("common.notification_bell.uvedomleniya")}
             description={tr("common.notification_bell.chto_prisylat")}
             flush
@@ -70,7 +97,12 @@ export function CabinetSettings({
               <NotifySwitches kinds={notifyKinds} />
             </div>
           </SettingsCard>
-          <SettingsCard title={tr("common.cabinet_settings.pomosch")} flush>
+          <SettingsCard
+            id="cabinet.help"
+            icon={LifeBuoy}
+            title={tr("common.cabinet_settings.pomosch")}
+            flush
+          >
             <div className="divide-y divide-blk-border">
               <HelpRows />
             </div>
