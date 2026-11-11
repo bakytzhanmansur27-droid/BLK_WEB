@@ -53,8 +53,14 @@ async function fakeStatus(
   );
 }
 
+/**
+ * Экран принятия (TermsGate). Окно соглашения в настройках — тоже dialog с
+ * тем же именем, поэтому экран — по своему атрибуту.
+ */
 const gate = (page: Page) =>
-  page.getByRole("dialog", { name: "Пользовательское соглашение" });
+  page
+    .locator("[data-terms-gate]")
+    .and(page.getByRole("dialog", { name: "Пользовательское соглашение" }));
 
 /** Строка «Пользовательское соглашение» в настройках своей роли. */
 async function openTermsEntry(page: Page, role: E2ERole, phone: boolean) {
@@ -162,6 +168,10 @@ for (const role of ["student", "teacher", "admin"] as const) {
       await expect(
         dialog.getByText(new RegExp(`^Принято .+ · версия ${TERMS_VERSION}$`)),
       ).toBeVisible();
+      // Только чтение: кнопки принятия нет, экрана принятия тоже
+      await expect(
+        dialog.getByRole("button", { name: "Принимаю" }),
+      ).toHaveCount(0);
       await expect(gate(page)).toHaveCount(0);
     });
   });
