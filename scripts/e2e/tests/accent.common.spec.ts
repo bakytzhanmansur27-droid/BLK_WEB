@@ -58,9 +58,14 @@ for (const role of ["student", "teacher", "admin"] as const)
     try {
       await login(page, role);
       const picker = await openSettings(page, role, phone);
+      // Запись уходит чуть позже клика: networkidle её не ждёт (сеть уже
+      // простаивает) — ждём сам ответ, иначе перезагрузка оборвёт запрос
+      const saved = page.waitForResponse((r) =>
+        r.url().includes("/rpc/set_my_accent"),
+      );
       await picker.getByRole("radio", { name: "Мятный" }).click();
       await expect.poll(() => accentVar(page)).toBe(MINT);
-      await page.waitForLoadState("networkidle");
+      expect((await saved).ok()).toBe(true);
       await page.reload();
       await expect.poll(() => accentVar(page)).toBe(MINT);
       const again = await openSettings(page, role, phone);

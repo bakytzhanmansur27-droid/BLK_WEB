@@ -1,3 +1,5 @@
+import { sectionRole } from "@/lib/supabase/home";
+
 /**
  * Пользовательское соглашение (миграция 20261119120000_terms_acceptance).
  *
@@ -24,4 +26,31 @@ export function needsTermsAcceptance(
 ): boolean {
   if (!status || !("terms_version" in status)) return false;
   return status.terms_version !== current;
+}
+
+/** Что из app_status() решает, показывать ли экран соглашения. */
+export type TermsGateStatus = TermsStatus & {
+  developer?: boolean;
+  maintenance?: boolean;
+  suspended?: boolean;
+  mfa_ok?: boolean;
+  must_change_password?: boolean;
+};
+
+/**
+ * Показать экран соглашения на странице pathname. Сначала — то, что уже было:
+ * техработы и приостановка (свои экраны), 2FA, временный пароль; соглашение —
+ * после них. Только в кабинетах ролей учреждения (sectionRole): не на входе,
+ * не на публичных и служебных страницах, не у разработчика.
+ */
+export function termsGateVisible(
+  status: TermsGateStatus | null | undefined,
+  pathname: string,
+  current: string = TERMS_VERSION,
+): boolean {
+  if (!status || !needsTermsAcceptance(status, current)) return false;
+  if (status.developer) return false;
+  if (status.maintenance || status.suspended) return false;
+  if (status.mfa_ok === false || status.must_change_password) return false;
+  return sectionRole(pathname) !== null;
 }

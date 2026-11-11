@@ -1,0 +1,223 @@
+/**
+ * Пользовательское соглашение (гейт), сворачиваемые разделы настроек и
+ * отказ от ника. Запуск: npm test
+ */
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { parseOpenMap } from "../components/settings/collapsible-section";
+import {
+  needsTermsAcceptance,
+  TERMS_VERSION,
+  termsGateVisible,
+} from "../lib/legal/terms";
+
+const root = join(__dirname, "..");
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+const accepted = { terms_version: TERMS_VERSION, terms_accepted_at: "x" };
+
+describe("соглашение: нужно ли принять", () => {
+  it("не принимал (null) — показать", () => {
+    assert.equal(
+      needsTermsAcceptance({ terms_version: null, terms_accepted_at: null }),
+      true,
+    );
+  });
+  it("принята текущая версия — не показывать", () => {
+    assert.equal(needsTermsAcceptance(accepted), false);
+  });
+  it("версия изменилась — показать снова", () => {
+    assert.equal(
+      needsTermsAcceptance({ terms_version: "2026-01" }, "2026-11"),
+      true,
+    );
+    assert.equal(needsTermsAcceptance(accepted, "2099-01"), true);
+  });
+  it("база без миграции (ключа нет) и нет статуса (демо, не вошёл) — не показывать", () => {
+    assert.equal(needsTermsAcceptance({}), false);
+    assert.equal(needsTermsAcceptance(null), false);
+    assert.equal(needsTermsAcceptance(undefined), false);
+  });
+  it("версия — короткая строка, как требует check в базе (1–32)", () => {
+    assert.ok(TERMS_VERSION.length >= 1 && TERMS_VERSION.length <= 32);
+  });
+});
+
+describe("соглашение: где и когда показывать экран", () => {
+  const fresh = { terms_version: null, terms_accepted_at: null };
+  it("кабинеты всех трёх ролей — да", () => {
+    for (const path of [
+      "/student",
+      "/m/student",
+      "/teacher",
+      "/m/teacher",
+      "/admin",
+      "/settings",
+      "/students",
+      "/m/attend",
+    ])
+      assert.equal(termsGateVisible(fresh, path), true, path);
+  });
+  it("вход, лендинг, публичные и служебные страницы — нет", () => {
+    for (const path of [
+      "/",
+      "/kk",
+      "/en",
+      "/login",
+      "/verify/ABC",
+      "/auth/mfa",
+      "/auth/change-password",
+      "/auth/accept",
+      "/maintenance",
+      "/suspended",
+      "/dev",
+    ])
+      assert.equal(termsGateVisible(fresh, path), false, path);
+  });
+  it("сначала то, что уже было: 2FA, временный пароль, техработы, приостановка", () => {
+    assert.equal(
+      termsGateVisible({ ...fresh, mfa_ok: false }, "/admin"),
+      false,
+    );
+    assert.equal(
+      termsGateVisible({ ...fresh, must_change_password: true }, "/student"),
+      false,
+    );
+    assert.equal(
+      termsGateVisible({ ...fresh, maintenance: true }, "/teacher"),
+      false,
+    );
+    assert.equal(
+      termsGateVisible({ ...fresh, suspended: true }, "/teacher"),
+      false,
+    );
+    assert.equal(termsGateVisible({ ...fresh, mfa_ok: true }, "/admin"), true);
+  });
+  it("разработчику — нет; принятая версия — нет", () => {
+    assert.equal(
+      termsGateVisible({ ...fresh, developer: true }, "/admin"),
+      false,
+    );
+    assert.equal(termsGateVisible(accepted, "/student"), false);
+  });
+});
+
+describe("соглашение: тексты", () => {
+  const dict = (lang: string) =>
+    JSON.parse(read(`lib/i18n/messages/${lang}/common.json`)) as Record<
+      string,
+      string
+    >;
+  const terms = (lang: string) =>
+    Object.fromEntries(
+      Object.entries(dict(lang)).filter(([k]) => k.startsWith("terms.")),
+    );
+  it("ru, kk, en — одни и те же пункты, без пустых", () => {
+    const ru = Object.keys(terms("ru")).sort();
+    assert.ok(ru.length > 40);
+    for (const lang of ["kk", "en"]) {
+      assert.deepEqual(Object.keys(terms(lang)).sort(), ru, lang);
+      for (const [k, v] of Object.entries(terms(lang)))
+        assert.ok(v.trim(), `${lang} ${k}`);
+    }
+  });
+  it("каждый ключ текста показан в TermsDocument", () => {
+    const source = read("components/legal/terms-document.tsx");
+    for (const key of Object.keys(terms("ru")).filter((k) =>
+      /^terms\.s\d/.test(k),
+    ))
+      assert.ok(source.includes(`"common.${key}"`), key);
+  });
+  it("без эмодзи и без обещаний, которых платформа не выполняет", () => {
+    for (const lang of ["ru", "kk", "en"])
+      for (const [k, v] of Object.entries(terms(lang))) {
+        assert.doesNotMatch(v, /\p{Extended_Pictographic}/u, `${lang} ${k}`);
+        assert.doesNotMatch(
+          v,
+          /Face ID|распознаван|серверы в Казахстане|100 ?%/i,
+          `${lang} ${k}`,
+        );
+      }
+  });
+  it("почта поддержки — из кода (CONTACTS), не вписана в словарь", () => {
+    for (const lang of ["ru", "kk", "en"]) {
+      assert.match(terms(lang)["terms.s8_2"], /\{email\}/);
+      assert.doesNotMatch(JSON.stringify(terms(lang)), /@gmail|@blk/);
+    }
+  });
+});
+
+describe("сворачиваемые разделы: сохранённое состояние", () => {
+  it("пусто, мусор и не-объект — как ничего не сохранено", () => {
+    assert.deepEqual(parseOpenMap(null), {});
+    assert.deepEqual(parseOpenMap("not json"), {});
+    assert.deepEqual(parseOpenMap("[true]"), {});
+    assert.deepEqual(parseOpenMap("42"), {});
+  });
+  it("берутся только булевы значения", () => {
+    assert.deepEqual(
+      parseOpenMap('{"cabinet.language":true,"x":"yes","mobile.about":false}'),
+      { "cabinet.language": true, "mobile.about": false },
+    );
+  });
+  it("все три роли собирают разделы через общий компонент", () => {
+    for (const file of [
+      "components/settings/cabinet-settings.tsx",
+      "components/settings/settings-view.tsx",
+      "components/student-mobile/settings-screen.tsx",
+    ]) {
+      const source = read(file);
+      assert.ok(
+        /SettingsCard|CollapsibleSection/.test(source),
+        `${file}: нет общего раздела`,
+      );
+    }
+    // В админке не осталось карточек без ключа раздела (id)
+    const admin = read("components/settings/settings-view.tsx");
+    const cards = admin.match(/<Card\b/g)?.length ?? 0;
+    const ids = admin.match(/id="admin\.[a-z]+"/g)?.length ?? 0;
+    assert.equal(ids, cards);
+  });
+});
+
+describe("ник убран: везде ФИО", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? walk(`${dir}/${e.name}`)
+        : /\.tsx?$/.test(e.name)
+          ? [`${dir}/${e.name}`]
+          : [],
+    );
+  it("интерфейс и клиентские запросы не читают и не пишут ник", () => {
+    for (const file of [
+      ...walk("components"),
+      ...walk("app"),
+      ...walk("lib"),
+    ]) {
+      const source = read(file);
+      const uses = source
+        .split("\n")
+        .filter((line) => /nickname/i.test(line))
+        // Ник в базе не меняется: RPC получает null
+        .filter((line) => !/p_nickname: null/.test(line))
+        // Комментарии о том, что ник убран
+        .filter((line) => !/^\s*(\/\/|\*)/.test(line));
+      assert.deepEqual(uses, [], file);
+    }
+  });
+  it("в словарях нет подписей ника", () => {
+    for (const lang of ["ru", "kk", "en"])
+      for (const section of ["common", "student", "errors"]) {
+        const keys = Object.keys(
+          JSON.parse(read(`lib/i18n/messages/${lang}/${section}.json`)),
+        );
+        assert.deepEqual(
+          keys.filter((k) => /(^|[._])nik($|_)|_nik\b|nickname/.test(k)),
+          [],
+          `${lang}/${section}`,
+        );
+      }
+  });
+});

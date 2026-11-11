@@ -23,9 +23,8 @@ import {
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { createClient } from "@/lib/supabase/client";
-import { sectionRole } from "@/lib/supabase/home";
 import { tr } from "@/lib/i18n";
-import { needsTermsAcceptance } from "@/lib/legal/terms";
+import { termsGateVisible } from "@/lib/legal/terms";
 
 /** Экран соглашения — отдельный чанк: нужен один раз на аккаунт. */
 const TermsGate = dynamic(
@@ -179,16 +178,9 @@ export function AppStatusProvider({
     window.location.replace(CHANGE_PASSWORD_PATH);
   }, [mustChangePassword, blockedBy, needsMfa, pathname]);
 
-  // Пользовательское соглашение: после того, что уже было (2FA, временный
-  // пароль), только в кабинетах ролей учреждения — не на входе, не на
-  // публичных и служебных страницах и не у разработчика (/dev)
-  const showTerms =
-    needsTermsAcceptance(status) &&
-    !status?.developer &&
-    !blockedBy &&
-    !needsMfa &&
-    !mustChangePassword &&
-    sectionRole(pathname) !== null;
+  // Пользовательское соглашение: после 2FA и временного пароля, только в
+  // кабинетах ролей учреждения (правила — termsGateVisible)
+  const showTerms = termsGateVisible(status, pathname);
 
   return (
     <AppStatusContext.Provider value={status}>

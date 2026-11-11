@@ -31,6 +31,7 @@ import {
 } from "./config";
 import { totp, totpStep } from "./totp";
 import { activeTerm } from "../../lib/data/calendar";
+import { TERMS_VERSION } from "../../lib/legal/terms";
 
 export const E2E = {
   group: "E2E-1",
@@ -555,11 +556,25 @@ export async function seedE2E(log: (s: string) => void = console.log) {
   // Чистый профиль студента: без отметки «оценки просмотрены» и т.п.
   await must(
     "настройки студента",
-    db
-      .from("profiles")
-      .update({ settings: {} })
-      .eq("id", uids.student),
+    db.from("profiles").update({ settings: {} }).eq("id", uids.student),
   );
+  // Соглашение принято (текущая версия): иначе после миграции
+  // 20261119120000_terms_acceptance каждый сценарий упирался бы в экран
+  // соглашения. До миграции колонок нет — ошибку пропускаем
+  {
+    const { error } = await db
+      .from("profiles")
+      .update({
+        terms_version: TERMS_VERSION,
+        terms_accepted_at: new Date().toISOString(),
+      })
+      .in("id", Object.values(uids));
+    if (
+      error &&
+      !/terms_|PGRST204|42703/.test(`${error.code} ${error.message}`)
+    )
+      throw new Error(`соглашение: ${error.message}`);
+  }
   // Язык — по умолчанию: сценарий мог оставить другой (kk, en). Без куки вход
   // взял бы его из профиля, и следующие сценарии открылись бы не на русском
   await db

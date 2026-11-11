@@ -139,3 +139,58 @@ test("админ: раздел в адресе, ссылки ведут в на�
     page.getByRole("tab", { name: "Справки", selected: true }),
   ).toBeVisible();
 });
+
+test("сворачиваемые разделы: раскрыт только первый, выбор помнится на устройстве", async ({
+  page,
+}) => {
+  await login(page, "student");
+  await page.goto("/student#settings");
+  const header = (name: string) =>
+    panel(page).getByRole("heading", { name, exact: true }).getByRole("button");
+  await page.evaluate(() => localStorage.removeItem("blk-settings-sections"));
+  await page.reload();
+
+  await test.step("по умолчанию: Профиль раскрыт, остальные свёрнуты", async () => {
+    await expect(header("Профиль")).toHaveAttribute("aria-expanded", "true");
+    for (const name of [
+      "Безопасность",
+      "Язык",
+      "Цвет акцента",
+      "Уведомления",
+      "Помощь",
+    ])
+      await expect(header(name)).toHaveAttribute("aria-expanded", "false");
+    // Свёрнутое содержимое недоступно (inert: ни фокуса, ни кликов) и
+    // нулевой высоты
+    const region = panel(page).locator(
+      `[id="${await header("Язык").getAttribute("aria-controls")}"]`,
+    );
+    await expect(region.locator("[inert]")).toHaveCount(1);
+    await expect
+      .poll(async () => (await region.boundingBox())?.height ?? 0)
+      .toBeLessThan(2);
+  });
+
+  await test.step("клавиатура: Enter раскрывает, aria-controls указывает на область", async () => {
+    await header("Язык").focus();
+    await page.keyboard.press("Enter");
+    await expect(header("Язык")).toHaveAttribute("aria-expanded", "true");
+    const region = await header("Язык").getAttribute("aria-controls");
+    await expect(page.locator(`[id="${region}"]`)).toBeVisible();
+    await expect(page.locator(`[id="${region}"] [inert]`)).toHaveCount(0);
+    await expect(
+      panel(page).getByRole("radio", { name: /English/ }),
+    ).toBeVisible();
+    const box = await header("Язык").boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  await test.step("после перезагрузки — то же состояние", async () => {
+    await header("Профиль").click();
+    await expect(header("Профиль")).toHaveAttribute("aria-expanded", "false");
+    await page.reload();
+    await expect(header("Язык")).toHaveAttribute("aria-expanded", "true");
+    await expect(header("Профиль")).toHaveAttribute("aria-expanded", "false");
+  });
+  await page.evaluate(() => localStorage.removeItem("blk-settings-sections"));
+});
