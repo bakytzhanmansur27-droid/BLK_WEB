@@ -144,8 +144,20 @@ for (const role of ["student", "teacher", "admin"] as const) {
       );
     });
 
-    await test.step("в настройках — дата и версия принятия", async () => {
+    await test.step("после перезагрузки экрана нет: версия — из базы", async () => {
       await page.unrouteAll({ behavior: "ignoreErrors" });
+      const status = page.waitForResponse((r) =>
+        r.url().includes("/rpc/app_status"),
+      );
+      await page.reload();
+      const json = await (await status).json();
+      expect(json.terms_version).toBe(TERMS_VERSION);
+      await page.waitForLoadState("networkidle");
+      await expect(gate(page)).toHaveCount(0);
+      await expect(page.locator("[inert]")).toHaveCount(0);
+    });
+
+    await test.step("в настройках — дата и версия принятия", async () => {
       const dialog = await openTermsEntry(page, role, phone);
       await expect(
         dialog.getByText(new RegExp(`^Принято .+ · версия ${TERMS_VERSION}$`)),
