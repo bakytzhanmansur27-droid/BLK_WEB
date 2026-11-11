@@ -42,7 +42,6 @@ import {
   addDays,
   isoDate,
   lessonConflictDetails,
-  nicknameError,
   nextStudentId,
   nextTeacherId,
   slots,
@@ -2606,7 +2605,9 @@ async function main() {
     );
   }
 
-  // 14. Профиль студента: ник, настройки, аватар (бакет avatars)
+  // 14. Профиль студента: настройки, аватар (бакет avatars). Ник в интерфейсе
+  // больше не используется, но колонка и параметр RPC остались — их правила
+  // по-прежнему проверяются здесь
   {
     const rpcError = async (uid: string, sql: string) => {
       try {
@@ -2647,10 +2648,7 @@ async function main() {
         /без ссылок/.test(link) &&
         /от 2 до 20/.test(short) &&
         kept.nickname === "Даник" &&
-        kept.full_name === "Данияр Сейтказы" &&
-        nicknameError("мой сайт blk.kz") !== null &&
-        nicknameError("Д") !== null &&
-        nicknameError("Даник") === null,
+        kept.full_name === "Данияр Сейтказы",
       `${link} · ${short}`,
     );
 

@@ -537,7 +537,7 @@ function MobileShell() {
           </div>
           <div data-screen hidden={screen !== "edit"}>
             {shown("edit") && (
-              <ProfileEditScreen onDone={() => go("profile")} />
+              <ProfileEditScreen />
             )}
           </div>
           <div data-screen hidden={screen !== "gpa"}>

@@ -17,15 +17,12 @@ type Ctx = {
   /** null — ещё загружается (используются настройки по умолчанию) */
   profile: MyProfile | null;
   settings: AppSettings;
-  update: (patch: {
-    nickname?: string;
-    settings?: AppSettings;
-  }) => Promise<void>;
+  update: (patch: { settings?: AppSettings }) => Promise<void>;
 };
 
 const MyProfileContext = createContext<Ctx | null>(null);
 
-/** Ник и настройки студента — общие для экранов мобильного кабинета. */
+/** Email и настройки аккаунта — общие для экранов кабинета. */
 export function MyProfileProvider({ children }: { children: ReactNode }) {
   const api = useDataApi();
   const [profile, setProfile] = useState<MyProfile | null>(null);

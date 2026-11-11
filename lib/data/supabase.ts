@@ -64,7 +64,7 @@ import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET, toAccentId } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
 import { retryStatementTimeout } from "./pagination";
-import { nicknameError, readSettings } from "./profile";
+import { readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
 import {
   validateSpecialties,
@@ -2374,37 +2374,31 @@ export function createSupabaseData(
       const user = requireUser();
       const row = await run<{
         email: string | null;
-        nickname: string | null;
         settings: unknown;
       } | null>(
         client()
           .from("profiles")
-          .select("email, nickname, settings")
+          .select("email, settings")
           .eq("id", user.id)
           .maybeSingle(),
       );
       return {
         email: row?.email ?? user.email,
-        nickname: row?.nickname ?? null,
         settings: readSettings(row?.settings),
       };
     },
 
     async updateMyProfile(patch) {
       const user = requireUser();
-      if (patch.nickname !== undefined) {
-        const error = nicknameError(patch.nickname);
-        if (error) throw new DataError(error);
-      }
-      const row = await run<{ nickname: string | null; settings: unknown }>(
+      // p_nickname = null — ник в базе не меняется (интерфейса ника больше нет)
+      const row = await run<{ settings: unknown }>(
         client().rpc("update_my_profile", {
-          p_nickname: patch.nickname ?? null,
+          p_nickname: null,
           p_settings: patch.settings ?? null,
         }),
       );
       return {
         email: user.email,
-        nickname: row.nickname,
         settings: readSettings(row.settings),
       };
     },

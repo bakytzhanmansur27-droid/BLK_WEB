@@ -552,12 +552,12 @@ export async function seedE2E(log: (s: string) => void = console.log) {
       .eq("institution_id", INST)
       .eq("id", E2E.students.me),
   );
-  // Чистый профиль студента: без ника, отметки «оценки просмотрены» и т.п.
+  // Чистый профиль студента: без отметки «оценки просмотрены» и т.п.
   await must(
     "настройки студента",
     db
       .from("profiles")
-      .update({ nickname: null, settings: {} })
+      .update({ settings: {} })
       .eq("id", uids.student),
   );
   // Язык — по умолчанию: сценарий мог оставить другой (kk, en). Без куки вход

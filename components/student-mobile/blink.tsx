@@ -15,12 +15,11 @@ import {
   useCurrentStudent,
 } from "@/components/student/data";
 import { useAssignments } from "@/components/student/use-solution-upload";
-import { useMyProfile } from "./my-profile";
 import { pendingByUrgency, timeLeft } from "./pending";
 
 /**
  * Blink студента — экран кабинета (/m/student#blink, mobile-app.tsx; веб —
- * components/student/web-blink.tsx): ник и настройки — из MyProfileProvider,
+ * components/student/web-blink.tsx): имя — из ФИО,
  * кнопки под ответами — экраны кабинета.
  */
 export function StudentBlink(
@@ -74,8 +73,8 @@ function useStudentBlinkContext() {
     };
   }, [pendingId, api]);
   const { assignments } = useAssignments();
-  const { profile } = useMyProfile();
-  const name = profile?.nickname ?? student.name.split(" ")[0];
+  // Обращение в чате — имя из ФИО (как у преподавателя)
+  const name = student.name.split(" ")[0];
   // Нескрытые модули своей группы — как экран «Учёба»
   const course = studentCourse(db, student.id, assignments);
   const modules = course.flatMap((s) =>

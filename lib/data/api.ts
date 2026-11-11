@@ -49,7 +49,6 @@ import {
   weekdayIndex,
 } from "./calendar";
 import {
-  nicknameError,
   readSettings,
   type AppSettings,
   type MyProfile,
@@ -373,9 +372,8 @@ export type DataApi = {
 
   // Профиль студента в мобильном приложении (lib/data/profile.ts)
   getMyProfile: () => Promise<MyProfile>;
-  /** Ник ("" — убрать) и/или настройки; null/undefined — не менять. */
+  /** Настройки; undefined — не менять. */
   updateMyProfile: (patch: {
-    nickname?: string;
     settings?: AppSettings;
   }) => Promise<MyProfile>;
   /** Фото уже обрезано и сжато (JPEG AVATAR_SIZE²). */
@@ -1185,11 +1183,11 @@ function testRemainingSec(startedAt: number, minutes: number) {
   );
 }
 
-/** Ник и настройки в демо-режиме (в Supabase — profiles). */
+/** Настройки в демо-режиме (в Supabase — profiles). */
 const PROFILE_KEY = "blk:my-profile";
 
 function readLocalProfile(d: Database): MyProfile {
-  let saved: { nickname?: string | null; settings?: unknown } = {};
+  let saved: { settings?: unknown } = {};
   try {
     saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "{}");
   } catch {
@@ -1197,7 +1195,6 @@ function readLocalProfile(d: Database): MyProfile {
   }
   return {
     email: d.students.find((s) => s.id === CURRENT_STUDENT_ID)?.email ?? "",
-    nickname: saved.nickname ?? null,
     settings: readSettings(saved.settings),
   };
 }
@@ -2245,23 +2242,15 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async updateMyProfile(patch) {
-      if (patch.nickname !== undefined) {
-        const error = nicknameError(patch.nickname);
-        if (error) throw new DataError(error);
-      }
       const current = readLocalProfile(db());
       const next: MyProfile = {
         ...current,
-        nickname:
-          patch.nickname === undefined
-            ? current.nickname
-            : patch.nickname.trim() || null,
         settings: patch.settings ?? current.settings,
       };
       try {
         localStorage.setItem(
           PROFILE_KEY,
-          JSON.stringify({ nickname: next.nickname, settings: next.settings }),
+          JSON.stringify({ settings: next.settings }),
         );
       } catch {
         throw new DataError(

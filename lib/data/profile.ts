@@ -1,6 +1,6 @@
 /**
- * Профиль студента в мобильном приложении: ник, настройки, аватар.
- * В базе — profiles.nickname / profiles.settings / students.avatar_path
+ * Профиль аккаунта: настройки, аватар.
+ * В базе — profiles.settings / students.avatar_path
  * (supabase/migrations/20261008120000_student_profile.sql).
  */
 import { CONTACTS } from "@/lib/contacts";
@@ -93,28 +93,14 @@ export function readSettings(raw: unknown): AppSettings {
   };
 }
 
+/**
+ * Профиль аккаунта для настроек. Ника нет: везде — ФИО (колонка
+ * profiles.nickname осталась в базе, клиент её не читает и не пишет).
+ */
 export type MyProfile = {
   email: string;
-  /** Отображаемое имя для приветствия и шапки; null — имя из ФИО */
-  nickname: string | null;
   settings: AppSettings;
 };
-
-export const NICKNAME_MIN = 2;
-export const NICKNAME_MAX = 20;
-
-/** Ссылки в нике запрещены — то же правило, что check в profiles.nickname. */
-const LINK_RE = /(:\/\/|www\.|[\p{L}\d-]+\.[a-z]{2,})/iu;
-
-/** Текст ошибки или null, если ник подходит (пустой — убрать ник). */
-export function nicknameError(nickname: string): string | null {
-  const v = nickname.trim();
-  if (!v) return null;
-  if (v.length < NICKNAME_MIN || v.length > NICKNAME_MAX)
-    return tr("errors.profile.nik_ot_do_simvolov", { NICKNAME_MIN, NICKNAME_MAX });
-  if (LINK_RE.test(v)) return tr("errors.profile.v_nike_nelzya_ukazyvat_ssylki");
-  return null;
-}
 
 /** Размер аватара после обрезки (квадрат, показывается кругом). */
 export const AVATAR_SIZE = 300;

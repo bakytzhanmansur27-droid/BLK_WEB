@@ -38,7 +38,6 @@ import {
 import { useDatabase } from "@/lib/data/provider";
 import { IdCard } from "@/components/student/id-card";
 import { Avatar } from "@/components/ui/avatar";
-import { useMyProfile } from "./my-profile";
 import { BlinkTile } from "@/components/blink/blink-entry";
 import { Chip, Glass, GlassLabel, GlassSkeleton } from "@/components/glass/glass";
 import { GPA_PENDING } from "@/components/student/subject-progress";
@@ -427,7 +426,6 @@ export function ProfileScreen({
 }) {
   const { signOut, pending: signingOut } = useSignOut();
   const { student, groupLine, gpa, credits, attendance } = useCurrentStudent();
-  const { profile } = useMyProfile();
   const db = useDatabase();
   const studentId = useStudentId();
   const testCount = studentTestResults(db, studentId).reduce(
@@ -446,10 +444,10 @@ export function ProfileScreen({
         <Avatar seed={student.id} name={student.name} glass />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">
-            {profile?.nickname ?? student.name}
+            {student.name}
           </div>
           <div className="truncate text-sm text-blk-muted">
-            {profile?.nickname ? student.name : tr("student.screens.foto_i_nik")}
+            {tr("common.avatar_cropper.foto_profilya")}
           </div>
         </div>
         <span className="flex items-center gap-1 text-sm text-blk-accent">
