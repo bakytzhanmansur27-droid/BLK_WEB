@@ -2841,7 +2841,7 @@ declare
     'current_student_id', 'current_teacher_id', 'institution_suspended',
     'is_admin', 'is_developer', 'mfa_ok', 'announcement_stats',
     'close_expired_attendance_sessions', 'notify_deadlines',
-    'create_support_ticket', 'update_my_profile', 'set_my_locale', 'set_my_accent', 'take_ai_quota',
+    'create_support_ticket', 'update_my_profile', 'set_my_locale', 'set_my_accent', 'accept_terms', 'take_ai_quota',
     'save_push_subscription', 'certificates_configured', 'payment_receipt_upload_ok',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
@@ -3272,6 +3272,27 @@ begin
     perform pg_temp.clear_claims();
     select coalesce(accent, 'null') into v from public.profiles where id = u_a1;
     res := res || pg_temp.res('accent: null — снова акцент учреждения', v = 'null', v);
+
+    -- Пользовательское соглашение: только accept_terms, только свой профиль,
+    -- время — сервера; app_status отдаёт версию (миграция 20261119120000)
+    r := pg_temp.run(a1, 'update public.profiles set terms_version = ''2026-11'' where id = auth.uid()');
+    res := res || pg_temp.res('terms: напрямую не меняется', r like 'error:%' or r = 'ok:0', r);
+    r := pg_temp.run(a1, 'select public.accept_terms('' '')');
+    res := res || pg_temp.res('terms: пустая версия — отказ', r like 'error:%', r);
+    r := pg_temp.run(null, 'select public.accept_terms(''2026-11'')');
+    res := res || pg_temp.res('terms: без входа — отказ', r like 'error:%', r);
+    update public.profiles set terms_version = null, terms_accepted_at = null where id in (u_a1, u_a2);
+    perform pg_temp.login(a1);
+    perform public.accept_terms('2026-11');
+    reset role;
+    perform pg_temp.clear_claims();
+    select terms_version || '/' || (terms_accepted_at is not null)::text into v
+      from public.profiles where id = u_a1;
+    select coalesce(terms_version, 'null') into v2 from public.profiles where id = u_a2;
+    r := pg_temp.val(a1, 'select public.app_status()->>''terms_version''');
+    res := res || pg_temp.res('terms: accept_terms пишет свой профиль, чужой не трогает, app_status видит',
+      v = '2026-11/true' and v2 = 'null' and r = '2026-11', v || ' · ' || v2 || ' · ' || r);
+    update public.profiles set terms_version = null, terms_accepted_at = null where id = u_a1;
 
     -- -------------------------------------------------------------------------
     -- Журнал входов: только админ своего учреждения
