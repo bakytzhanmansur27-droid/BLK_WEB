@@ -19,6 +19,12 @@ export type AppStatus = {
   mfa_required: boolean;
   /** Сессия прошла 2FA (или она не нужна); false — сначала /auth/mfa */
   mfa_ok: boolean;
+  /**
+   * Принятая версия пользовательского соглашения (null — не принимал) и когда.
+   * Ключей нет — база без миграции 20261119120000_terms_acceptance.
+   */
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
 };
 
 /**

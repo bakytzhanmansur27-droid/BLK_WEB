@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarClock, Wrench, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -22,7 +23,15 @@ import {
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { createClient } from "@/lib/supabase/client";
+import { sectionRole } from "@/lib/supabase/home";
 import { tr } from "@/lib/i18n";
+import { needsTermsAcceptance } from "@/lib/legal/terms";
+
+/** Экран соглашения — отдельный чанк: нужен один раз на аккаунт. */
+const TermsGate = dynamic(
+  () => import("@/components/legal/terms-gate").then((m) => m.TermsGate),
+  { ssr: false },
+);
 
 /** Куда вернуть после технических работ (страница, на которой застал режим). */
 export const MAINTENANCE_RETURN_KEY = "blk:maintenance-return";
@@ -170,9 +179,30 @@ export function AppStatusProvider({
     window.location.replace(CHANGE_PASSWORD_PATH);
   }, [mustChangePassword, blockedBy, needsMfa, pathname]);
 
+  // Пользовательское соглашение: после того, что уже было (2FA, временный
+  // пароль), только в кабинетах ролей учреждения — не на входе, не на
+  // публичных и служебных страницах и не у разработчика (/dev)
+  const showTerms =
+    needsTermsAcceptance(status) &&
+    !status?.developer &&
+    !blockedBy &&
+    !needsMfa &&
+    !mustChangePassword &&
+    sectionRole(pathname) !== null;
+
   return (
     <AppStatusContext.Provider value={status}>
-      {children}
+      {/* Под экраном соглашения кабинет недоступен (фокус, клики, чтение) */}
+      <div className="contents" inert={showTerms}>
+        {children}
+      </div>
+      {showTerms && (
+        <TermsGate
+          onAccepted={(result) =>
+            setStatus((s) => (s ? { ...s, ...result } : s))
+          }
+        />
+      )}
       {status && <StatusBanners status={status} pathname={pathname} />}
     </AppStatusContext.Provider>
   );
@@ -218,7 +248,10 @@ function StatusBanners({
           <CalendarClock className="mt-0.5 size-4 shrink-0 text-amber-300" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-medium text-blk-text">
-              {tr("common.app_status.planovye_tehnicheskie_raboty_v", { formatShortDate: formatShortDate(notice), formatClock: formatClock(notice) })}
+              {tr("common.app_status.planovye_tehnicheskie_raboty_v", {
+                formatShortDate: formatShortDate(notice),
+                formatClock: formatClock(notice),
+              })}
             </p>
             {status.notice_text && (
               <p className="mt-0.5 text-blk-muted">{status.notice_text}</p>
