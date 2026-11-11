@@ -32,7 +32,7 @@ export function TermsEntry({ className }: { className?: string }) {
       >
         <span className="flex min-w-0 items-center gap-2">
           <FileText aria-hidden className="size-4 shrink-0 text-blk-accent" />
-          <span className="truncate">{tr("common.terms.title")}</span>
+          <span className="min-w-0">{tr("common.terms.title")}</span>
         </span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-blk-muted" />
       </button>
