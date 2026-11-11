@@ -12,7 +12,7 @@ import {
   History,
   KeyRound,
   Languages,
-  LifeBuoy,
+  Info,
   LoaderCircle,
   Mail,
   Palette,
@@ -37,13 +37,13 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
-import { ReportProblemButton } from "@/components/support/report-problem";
 import { LanguageRow } from "@/components/ui/language-switch";
 import { tr, lazyMap, lazyList } from "@/lib/i18n";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { useActiveTabInView, useHashTab } from "@/components/ui/use-hash-tab";
 import { LoginJournal } from "./login-journal";
 import { AccentPicker } from "./accent-picker";
+import { HelpRows } from "./help-rows";
 import { SettingsCard as Card } from "./settings-card";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -712,12 +712,14 @@ export function SettingsView() {
           </Card>
 
           <Card
-            id="admin.support"
-            icon={LifeBuoy}
-            title={tr("admin.settings_view.podderzhka")}
-            description={tr("admin.settings_view.oshibka_ili_vopros_po_platforme")}
+            id="admin.about"
+            icon={Info}
+            title={tr("common.student_settings_screen.o_prilozhenii")}
+            flush
           >
-            <ReportProblemButton />
+            <div className="divide-y divide-blk-border">
+              <HelpRows />
+            </div>
           </Card>
         </div>
       </div>

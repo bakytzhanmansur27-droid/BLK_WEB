@@ -455,6 +455,7 @@
   "teacher_reports_data.zhurnal_poseschaemosti": "Attendance journal",
   "terms.accept": "I accept",
   "terms.accept_error": "Could not save your acceptance",
+  "terms.accepted": "Accepted {date} · version {version}",
   "terms.intro": "These terms describe the rules for using Blvck.App, the learning management platform used by your institution. Read the text and tap «I accept» to continue. If you do not agree, tap «Sign out»: the app cannot be used without accepting the terms.",
   "terms.s1_1": "Blvck.App is an online service through which an educational institution (the institution) runs its learning process, and its students, teachers and administrators work in the browser and in the mobile version.",
   "terms.s1_2": "The platform owner (the platform) provides the software to the institution and keeps it running. Academic decisions — schedule, grades, attendance, certificates, payments — are made by the institution.",
