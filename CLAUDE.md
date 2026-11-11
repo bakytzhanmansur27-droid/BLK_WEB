@@ -276,6 +276,11 @@ Supabase: схема — `supabase/migrations/`; демо-данные — `supa
 
 Очистка тестовых данных перед пилотом — `supabase/cleanup-test-data.sql` (запускать вручную после проверки; файлы Storage из списка в конце — удалить в Dashboard). В Supabase → Authentication отключить «Allow new users to sign up»: аккаунты создаются только приглашениями.
 
+## Версии и CHANGELOG
+
+- Версия — только `package.json` (+ `package-lock.json`): `next.config.ts` передаёт её в `NEXT_PUBLIC_APP_VERSION` → `APP_VERSION` (строка «Версия» в настройках, обращения в поддержку, `/api/dev/health`, release Sentry). Больше нигде не писать.
+- При каждом релизе — поднять версию и дописать `CHANGELOG.md` (Keep a Changelog, по-русски: Добавлено / Изменено / Исправлено; только то, что есть в истории, без внутренних названий). Исправления — третья цифра (0.9.0 → 0.9.1), новые функции — вторая (0.9.1 → 0.10.0). 1.0.0 назначает владелец вручную перед пилотом.
+
 ## Деплой на Vercel
 
 В Vercel → Project → Settings → Environment Variables задать (образец — `.env.example`):
