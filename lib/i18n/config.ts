@@ -75,6 +75,25 @@ export const LOGIN_KEYS = [
   "common.route.",
 ] as const;
 
+/**
+ * Версия словарей, с которой собран код (next.config.ts → catalogVersion()).
+ * Пусто — вне сборки Next (скрипты, тесты).
+ */
+export const I18N_VERSION = process.env.NEXT_PUBLIC_I18N_VERSION ?? "";
+
+/** Адрес скрипта словаря: язык, набор и версия словарей сборки. */
+export const dictionaryPath = (locale: Locale, bundle: Bundle, version: string) =>
+  `/i18n/${locale}-${bundle}.${version}.js`;
+
+/** Разбор имени файла словаря; чужое имя — null. */
+export function parseDictionaryFile(
+  file: string,
+): { locale: Locale; bundle: Bundle; version: string } | null {
+  const m = /^([a-z]+)-([a-z]+)\.([0-9a-f]{12})\.js$/.exec(file);
+  if (!m || !isLocale(m[1]) || !(m[2] in BUNDLES)) return null;
+  return { locale: m[1], bundle: m[2] as Bundle, version: m[3] };
+}
+
 /** FNV-1a: короткий ключ словаря в браузере и ключ значений (values.ts). */
 export function textHash(text: string) {
   let hash = 0x811c9dc5;

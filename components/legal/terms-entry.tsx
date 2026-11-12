@@ -24,6 +24,7 @@ export function TermsEntry({ className }: { className?: string }) {
     <>
       <button
         type="button"
+        data-terms-entry
         onClick={() => setOpen(true)}
         className={
           className ??

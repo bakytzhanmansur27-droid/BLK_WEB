@@ -10,6 +10,7 @@
 import {
   type Bundle,
   DEFAULT_LOCALE,
+  dictionaryPath,
   INTL_LOCALE,
   type Locale,
   textHash,
@@ -25,8 +26,11 @@ export type Params = Record<
 /** Что кладёт скрипт словаря (app/i18n/[file]/route.ts). */
 export type ClientDictionary = {
   locale: Locale;
+  /** Версия словарей сборки (catalogVersion): её сверяет I18nGuard */
+  version: string;
   bundles: Bundle[];
-  urls: Partial<Record<Bundle, string>>;
+  /** Пришёл словарь другой версии: страницу нужно перезагрузить */
+  mixed?: boolean;
   /** Ключ — textHash(полный ключ): имена ключей занимали половину словаря */
   messages: Record<string, string>;
 };
@@ -65,9 +69,24 @@ function lookup(key: string): string | undefined {
 /** Перевод по ключу без запасного значения: для необязательных текстов. */
 export const translation = (key: string) => lookup(key);
 
-/** Ключ, которого нет даже в русском словаре, ловит npm run check:i18n. */
-const missing = (key: string) =>
-  process.env.NODE_ENV === "production" ? "" : key;
+/**
+ * Ключа нет в словаре. Ключ, которого нет даже в русском словаре, ловит
+ * npm run check:i18n; в браузере так бывает, когда словарь страницы не от
+ * этого кода или набор ещё не догружен. В разработке виден сам ключ, в
+ * продакшене — пусто и одно событие на ключ в Sentry (только имя ключа).
+ */
+const reported = new Set<string>();
+function missing(key: string) {
+  if (process.env.NODE_ENV !== "production") return key;
+  if (typeof window !== "undefined" && !reported.has(key)) {
+    reported.add(key);
+    const sentry = (
+      window as Window & { __blkSentry?: { report(e: unknown): void } }
+    ).__blkSentry;
+    sentry?.report(new Error(`i18n: нет ключа ${key} в словаре страницы`));
+  }
+  return "";
+}
 
 /** Текст по ключу с подстановкой {параметров} и {n, plural, …}. */
 export function tr(key: string, params?: Params): string {
@@ -148,15 +167,25 @@ export function format(text: string, params: Params, lang: Locale): string {
   return out + text.slice(i);
 }
 
-/** Прокси таблицы текстов: содержимое собирается заново при смене языка. */
+/**
+ * От чего зависят тексты таблицы: язык, а в браузере ещё число загруженных
+ * наборов словаря. Таблица, собранная до догрузки набора, иначе так и
+ * осталась бы с пустыми строками до перезагрузки страницы.
+ */
+const dictionaryState = () =>
+  typeof window === "undefined"
+    ? locale()
+    : `${locale()}:${window.__blkI18n?.bundles.length ?? 0}`;
+
+/** Прокси таблицы текстов: содержимое собирается заново при смене словаря. */
 function lazyTable<T extends object>(target: T, make: () => T): T {
   let cached: T | undefined;
-  let lang: Locale | undefined;
+  let state: string | undefined;
   const current = () => {
-    const now = locale();
-    if (!cached || lang !== now) {
+    const now = dictionaryState();
+    if (!cached || state !== now) {
       cached = make();
-      lang = now;
+      state = now;
     }
     return cached;
   };
@@ -190,12 +219,29 @@ export const bundleLoaded = (bundle: Bundle) =>
  * (после входа). Сбой не мешает: RoleGate перезагрузит страницу.
  */
 export function loadBundle(bundle: Bundle): Promise<void> {
-  const url = window.__blkI18n?.urls[bundle];
-  if (bundleLoaded(bundle) || !url) return Promise.resolve();
+  const page = window.__blkI18n;
+  if (bundleLoaded(bundle) || !page) return Promise.resolve();
+  // Адрес — той же версии, что словарь страницы (не из старого скрипта):
+  // набор другой версии с ним не смешивается (dictionaryScript)
+  const url = dictionaryPath(page.locale, bundle, page.version);
   return new Promise((resolve) => {
     const script = document.createElement("script");
     script.src = url;
     script.onload = script.onerror = () => resolve();
     document.head.append(script);
   });
+}
+
+/**
+ * Словарь страницы — не от этого кода: другая версия словарей сборки
+ * (вкладка открыта до обновления, ответ из кеша) или в неё пришёл набор
+ * другой версии. Тогда новые тексты были бы пустыми — страницу нужно
+ * перезагрузить. Вне сборки Next (version пуста) и без словаря — false.
+ */
+export function dictionaryOutdated(
+  page: Pick<ClientDictionary, "version" | "mixed"> | undefined,
+  expected: string,
+): boolean {
+  if (!page || !expected) return false;
+  return page.version !== expected || page.mixed === true;
 }

@@ -7,6 +7,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { parseOpenMap } from "../components/settings/collapsible-section";
+import { dictionaryOutdated, lazyList, LOCALES, tr } from "../lib/i18n";
+import {
+  catalogVersion,
+  dictionaryFiles,
+  dictionaryScript,
+  dictionaryUrl,
+} from "../lib/i18n/catalog";
+import { parseDictionaryFile } from "../lib/i18n/config";
 import {
   needsTermsAcceptance,
   TERMS_VERSION,
@@ -145,6 +153,116 @@ describe("соглашение: тексты", () => {
       assert.match(terms(lang)["terms.s8_2"], /\{email\}/);
       assert.doesNotMatch(JSON.stringify(terms(lang)), /@gmail|@blk/);
     }
+  });
+});
+
+/**
+ * Что браузер получает на самом деле: скрипт словаря набора роли (тот же,
+ * что отдаёт app/i18n/[file]/route.ts) выполняется в «окне», и tr() читает
+ * из него — как на странице. Так проверяется не JSON, а доставка текста.
+ */
+describe("словарь в браузере: настройки и соглашение", () => {
+  /** Ключи tr("…") файла: экраны «Помощь», строка и окно соглашения, экран входа. */
+  const keysOf = (path: string) =>
+    [...read(path).matchAll(/\btr\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  const FILES = [
+    "components/legal/terms-document.tsx",
+    "components/legal/terms-entry.tsx",
+    "components/legal/terms-gate.tsx",
+    "components/settings/help-rows.tsx",
+    "components/settings/cabinet-settings.tsx",
+    "components/support/report-problem.tsx",
+  ];
+  const keys = [...new Set(FILES.flatMap(keysOf))].filter((k) =>
+    k.startsWith("common."),
+  );
+
+  /** Страница с одним скриптом словаря; tr() — как в браузере. */
+  function inBrowser<T>(scripts: string[], run: () => T): T {
+    const g = globalThis as { window?: unknown; self?: unknown };
+    const saved = { window: g.window, self: g.self };
+    const win: Record<string, unknown> = {};
+    g.window = win;
+    g.self = win;
+    try {
+      for (const script of scripts) new Function("self", script)(win);
+      return run();
+    } finally {
+      g.window = saved.window;
+      g.self = saved.self;
+    }
+  }
+
+  it("ключи собраны из компонентов", () => {
+    assert.ok(keys.includes("common.terms.title"));
+    assert.ok(keys.includes("common.terms.accept"));
+    assert.ok(keys.includes("common.cabinet_settings.pomosch"));
+    assert.ok(keys.some((k) => /^common\.terms\.s\d+_title$/.test(k)));
+  });
+
+  for (const lang of LOCALES)
+    for (const bundle of ["student", "teacher", "admin", "base"] as const)
+      it(`${lang}-${bundle}: заголовки, пункты и подписи — не пустые`, () => {
+        const file = dictionaryUrl(lang, bundle).slice("/i18n/".length);
+        const script = dictionaryScript(file);
+        assert.ok(script, file);
+        const empty = inBrowser([script], () =>
+          keys.filter((k) => {
+            // Вне продакшена пропавший ключ виден как сам ключ
+            const text = tr(k);
+            return !text.trim() || text === k;
+          }),
+        );
+        assert.deepEqual(empty, [], `${lang}-${bundle}`);
+      });
+
+  it("у всех файлов сборки одна версия, чужая версия — не отдаётся", () => {
+    const version = catalogVersion();
+    for (const { file } of dictionaryFiles())
+      assert.equal(parseDictionaryFile(file)?.version, version, file);
+    const stale = dictionaryUrl("ru", "student")
+      .slice("/i18n/".length)
+      .replace(version, "0".repeat(12));
+    assert.equal(dictionaryScript(stale), null);
+  });
+
+  it("набор другой версии не смешивается, страница помечается для перезагрузки", () => {
+    const own = dictionaryScript(
+      dictionaryUrl("ru", "base").slice("/i18n/".length),
+    ) as string;
+    const other = own.replace(
+      `"version":"${catalogVersion()}"`,
+      `"version":"${"f".repeat(12)}"`,
+    );
+    inBrowser([own, other], () => {
+      const page = (globalThis as { window?: Window }).window?.__blkI18n;
+      assert.equal(page?.mixed, true);
+      assert.deepEqual(page?.bundles, ["base"]);
+      assert.equal(dictionaryOutdated(page, catalogVersion()), true);
+    });
+  });
+
+  it("словарь не от этого кода — перезагрузить; свой — нет; вне сборки — нет", () => {
+    const v = catalogVersion();
+    assert.equal(dictionaryOutdated({ version: v }, v), false);
+    assert.equal(dictionaryOutdated({ version: "000000000000" }, v), true);
+    assert.equal(dictionaryOutdated(undefined, v), false);
+    assert.equal(dictionaryOutdated({ version: "000000000000" }, ""), false);
+  });
+
+  it("таблица текстов, собранная до догрузки набора, пересобирается", () => {
+    const login = dictionaryScript(
+      dictionaryUrl("ru", "login").slice("/i18n/".length),
+    ) as string;
+    const student = dictionaryScript(
+      dictionaryUrl("ru", "student").slice("/i18n/".length),
+    ) as string;
+    const TABLE = lazyList(() => [tr("common.terms.title")]);
+    inBrowser([login], () => {
+      assert.notEqual(TABLE[0], "Пользовательское соглашение");
+      new Function("self", student)((globalThis as { window?: unknown }).window);
+      assert.equal(TABLE[0], "Пользовательское соглашение");
+    });
   });
 });
 

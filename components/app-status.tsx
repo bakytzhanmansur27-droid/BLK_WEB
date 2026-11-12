@@ -23,8 +23,9 @@ import {
 } from "@/lib/dev/maintenance";
 import type { AppStatus } from "@/lib/dev/types";
 import { createClient } from "@/lib/supabase/client";
-import { tr } from "@/lib/i18n";
+import { bundleLoaded, tr } from "@/lib/i18n";
 import { termsGateVisible } from "@/lib/legal/terms";
+import { sectionRole } from "@/lib/supabase/home";
 
 /** Экран соглашения — отдельный чанк: нужен один раз на аккаунт. */
 const TermsGate = dynamic(
@@ -180,7 +181,11 @@ export function AppStatusProvider({
 
   // Пользовательское соглашение: после 2FA и временного пароля, только в
   // кабинетах ролей учреждения (правила — termsGateVisible)
-  const showTerms = termsGateVisible(status, pathname);
+  // Экран — только со словарём роли: пришли без него (переход без
+  // перезагрузки) — RoleGate перезагрузит страницу, а пустой текст не мелькнёт
+  const role = sectionRole(pathname);
+  const showTerms =
+    termsGateVisible(status, pathname) && role !== null && bundleLoaded(role);
 
   return (
     <AppStatusContext.Provider value={status}>

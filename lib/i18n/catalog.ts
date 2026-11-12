@@ -39,6 +39,8 @@ import {
   LOCALES,
   LOGIN_KEYS,
   type Section,
+  dictionaryPath,
+  parseDictionaryFile,
   textHash,
 } from "./config";
 
@@ -117,56 +119,54 @@ export function bundleMessages(locale: Locale, bundle: Bundle): Dictionary {
   return messages;
 }
 
-/** Имя файла включает хэш: у новой версии словаря — новый адрес. */
-const FILE_NAMES = new Map<string, string>();
-function dictionaryFile(locale: Locale, bundle: Bundle) {
-  const id = `${locale}-${bundle}`;
-  let name = FILE_NAMES.get(id);
-  if (!name) {
-    const hash = createHash("sha256")
-      .update(JSON.stringify(bundleMessages(locale, bundle)))
-      .digest("hex")
-      .slice(0, 12);
-    name = `${id}.${hash}.js`;
-    FILE_NAMES.set(id, name);
+/**
+ * Версия словарей сборки: хэш всех наборов всех языков, одна на сборку. Её
+ * же next.config.ts кладёт в код браузера (NEXT_PUBLIC_I18N_VERSION): так
+ * страница видит, что словарь в ней не от этого кода (I18nGuard), а адрес
+ * другого набора браузер считает сам (dictionaryPath в loadBundle).
+ */
+let version: string | undefined;
+export function catalogVersion(): string {
+  if (!version) {
+    const hash = createHash("sha256");
+    for (const locale of LOCALES)
+      for (const bundle of Object.keys(BUNDLES) as Bundle[])
+        hash
+          .update(`${locale}-${bundle}\n`)
+          .update(JSON.stringify(bundleMessages(locale, bundle)));
+    version = hash.digest("hex").slice(0, 12);
   }
-  return name;
+  return version;
 }
 
 export const dictionaryUrl = (locale: Locale, bundle: Bundle) =>
-  `/i18n/${dictionaryFile(locale, bundle)}`;
+  dictionaryPath(locale, bundle, catalogVersion());
 
 /** Все файлы словарей: статическая генерация маршрута. */
 export const dictionaryFiles = () =>
   LOCALES.flatMap((locale) =>
     (Object.keys(BUNDLES) as Bundle[]).map((bundle) => ({
-      file: dictionaryFile(locale, bundle),
+      file: dictionaryUrl(locale, bundle).slice("/i18n/".length),
     })),
   );
 
-/** Текст скрипта: дополняет то, что уже загружено на странице. */
+/**
+ * Текст скрипта: дополняет то, что уже загружено на странице. Словарь другой
+ * версии с загруженным не смешивается, а помечает страницу (mixed) — её
+ * перезагрузит I18nGuard.
+ */
 export function dictionaryScript(file: string): string | null {
-  for (const locale of LOCALES)
-    for (const bundle of Object.keys(BUNDLES) as Bundle[])
-      if (dictionaryFile(locale, bundle) === file) {
-        const urls = Object.fromEntries(
-          (Object.keys(BUNDLES) as Bundle[]).map((b) => [
-            b,
-            dictionaryUrl(locale, b),
-          ]),
-        );
-        const data = JSON.stringify({
-          locale,
-          bundles: [bundle],
-          urls,
-          messages: Object.fromEntries(
-            Object.entries(bundleMessages(locale, bundle)).map(([k, v]) => [
-              textHash(k),
-              v,
-            ]),
-          ),
-        });
-        return `(function(d){var s=self.__blkI18n;if(s){Object.assign(s.messages,d.messages);s.bundles.push(d.bundles[0])}else self.__blkI18n=d})(${data});`;
-      }
-  return null;
+  const parsed = parseDictionaryFile(file);
+  if (!parsed || parsed.version !== catalogVersion()) return null;
+  const data = JSON.stringify({
+    locale: parsed.locale,
+    version: parsed.version,
+    bundles: [parsed.bundle],
+    messages: Object.fromEntries(
+      Object.entries(bundleMessages(parsed.locale, parsed.bundle)).map(
+        ([k, v]) => [textHash(k), v],
+      ),
+    ),
+  });
+  return `(function(d){var s=self.__blkI18n;if(!s){self.__blkI18n=d;return}if(s.version!==d.version){s.mixed=true;return}Object.assign(s.messages,d.messages);s.bundles.push(d.bundles[0])})(${data});`;
 }

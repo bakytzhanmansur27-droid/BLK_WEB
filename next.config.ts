@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { catalogVersion } from "./lib/i18n/catalog";
 import pkg from "./package.json";
 
 /**
@@ -40,7 +41,12 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   // Версия в «Настройки → О приложении»
-  env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
+  // Версия словарей, с которой собран код: страницу со словарём другой
+  // версии перезагружает I18nGuard (lib/i18n/catalog.ts)
+  env: {
+    NEXT_PUBLIC_APP_VERSION: pkg.version,
+    NEXT_PUBLIC_I18N_VERSION: catalogVersion(),
+  },
   poweredByHeader: false,
   // Шрифт PDF справок читается с диска (lib/certificates/server.ts)
   outputFileTracingIncludes: {
@@ -55,12 +61,16 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
       {
-        // Словари: в имени файла — хэш содержимого
+        // Словари: в имени файла — версия словарей сборки. В разработке
+        // версия не меняется при правке словаря — там без кеша
         source: "/i18n/:file",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            value:
+              process.env.NODE_ENV === "production"
+                ? "public, max-age=31536000, immutable"
+                : "no-store",
           },
         ],
       },

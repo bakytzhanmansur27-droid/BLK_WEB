@@ -135,6 +135,7 @@ export function TermsGate({
           </button>
           <button
             type="button"
+            data-terms-accept
             onClick={() => void accept()}
             disabled={pending || signingOut}
             className={`${primaryButtonClass} relative min-h-11 justify-center px-6 disabled:opacity-60 sm:min-w-44`}

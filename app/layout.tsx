@@ -6,6 +6,7 @@ import { InstitutionSync } from "@/components/institution-sync";
 import { I18nScope } from "@/components/i18n-scope";
 import { Toaster } from "@/components/toaster";
 import { BackForwardGuard } from "@/components/ui/back-forward-guard";
+import { I18nGuard } from "@/components/ui/i18n-guard";
 import { accentBootScript } from "@/lib/data/institution";
 import { glassBootScript } from "@/lib/glass";
 import { LocalDataProvider } from "@/lib/data/local-provider";
@@ -154,6 +155,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </DataProvider>
         <Toaster />
         <BackForwardGuard />
+        {/* Словарь страницы — от этого кода, иначе перезагрузка */}
+        <I18nGuard />
         </I18nScope>
       </body>
     </html>

@@ -7,7 +7,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import ts from "typescript";
-import { type Bundle, BUNDLES, SECTIONS } from "../lib/i18n/config";
+import { bundleMessages } from "../lib/i18n/catalog";
+import { type Bundle, BUNDLES, LOCALES, SECTIONS } from "../lib/i18n/config";
 import { valueKey } from "../lib/i18n/values";
 
 const ROOTS = ["app", "components", "lib", "proxy.ts"];
@@ -218,11 +219,23 @@ function bundleKeys(bundle: Exclude<Bundle, "login">) {
   return found;
 }
 
+// Что браузер получит на самом деле: ключ, который использует код набора, —
+// непустая строка в скрипте словаря этого набора на каждом языке
+// (bundleMessages — те же данные, что app/i18n/[file]/route.ts)
 for (const bundle of Object.keys(ENTRIES) as Exclude<Bundle, "login">[]) {
   const allowed = BUNDLES[bundle] as readonly string[];
-  for (const [key, file] of bundleKeys(bundle))
-    if (!allowed.includes(key.split(".")[0]))
+  const shipped = Object.fromEntries(
+    LOCALES.map((lang) => [lang, bundleMessages(lang, bundle)]),
+  );
+  for (const [key, file] of bundleKeys(bundle)) {
+    if (!allowed.includes(key.split(".")[0])) {
       errors.push(`чужой раздел в наборе ${bundle}: ${key} (${file})`);
+      continue;
+    }
+    for (const lang of LOCALES)
+      if (!shipped[lang][key]?.trim())
+        errors.push(`пусто в словаре ${lang}-${bundle}: ${key} (${file})`);
+  }
 }
 
 const ru = dict("ru");
@@ -231,6 +244,9 @@ const placeholders = (text: string) =>
 
 for (const key of used)
   if (!(key in ru)) errors.push(`нет в ru: ${key}`);
+// Пустой русский текст не заменится запасным — на экране будет пустота
+for (const [key, text] of Object.entries(ru))
+  if (!text.trim()) errors.push(`пусто в ru: ${key}`);
 for (const key of Object.keys(ru))
   if (
     !used.has(key) &&
