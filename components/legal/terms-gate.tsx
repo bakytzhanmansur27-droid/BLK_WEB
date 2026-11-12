@@ -14,6 +14,7 @@ import { useSignOut } from "@/components/ui/use-sign-out";
 import { tr } from "@/lib/i18n";
 import { TERMS_VERSION } from "@/lib/legal/terms";
 import { createClient } from "@/lib/supabase/client";
+import { TermsConsent } from "./terms-consent";
 import { TermsDocument } from "./terms-document";
 
 export type TermsAcceptance = {
@@ -118,6 +119,8 @@ export function TermsGate({
             <TermsDocument />
           </div>
         </Glass>
+
+        <TermsConsent className="px-1" />
 
         <footer className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
           <button

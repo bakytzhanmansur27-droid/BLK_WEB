@@ -7,7 +7,28 @@ import { sectionRole } from "@/lib/supabase/home";
  * Изменили смысл текста — поднять версию: у всех, кто принимал прежнюю,
  * экран соглашения покажется заново. Опечатки версию не меняют.
  */
-export const TERMS_VERSION = "2026-11";
+export const TERMS_VERSION = "2026-11-b";
+
+/**
+ * ФИО для строки согласия («Я, {ФИО}, ознакомился(-ась)…»): у студента и
+ * преподавателя — из их записи, как в шапках, иначе — из профиля. Лишние
+ * пробелы убираются; имени нет — пустая строка (строка без имени).
+ */
+export function consentName({
+  role,
+  student,
+  teacher,
+  profile,
+}: {
+  role: "admin" | "teacher" | "student" | null;
+  student?: string | null;
+  teacher?: string | null;
+  profile?: string | null;
+}): string {
+  const own =
+    role === "student" ? student : role === "teacher" ? teacher : null;
+  return (own || profile || "").replace(/\s+/g, " ").trim();
+}
 
 /** Поля app_status() про соглашение; ключей нет — миграция ещё не применена. */
 export type TermsStatus = {

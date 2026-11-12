@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { formatShortDateYear } from "@/lib/data/calendar";
 import { tr } from "@/lib/i18n";
 import { TERMS_VERSION } from "@/lib/legal/terms";
+import { TermsConsent } from "./terms-consent";
 import { TermsDocument } from "./terms-document";
 
 /**
@@ -45,15 +46,19 @@ export function TermsEntry({ className }: { className?: string }) {
           sheet
         >
           <div className="px-6 py-5">
-            <p className="mb-5 text-sm text-blk-muted">
-              {acceptedAt && acceptedVersion
-                ? tr("common.terms.accepted", {
-                    date: formatShortDateYear(acceptedAt),
-                    version: acceptedVersion,
-                  })
-                : tr("common.terms.version", { version: TERMS_VERSION })}
-            </p>
             <TermsDocument />
+            {/* Та же строка согласия, что над «Принимаю», — без кнопки */}
+            <div className="mt-6 flex flex-col gap-1.5 border-t border-blk-border pt-4">
+              <TermsConsent />
+              <p className="text-sm text-blk-muted">
+                {acceptedAt && acceptedVersion
+                  ? tr("common.terms.accepted", {
+                      date: formatShortDateYear(acceptedAt),
+                      version: acceptedVersion,
+                    })
+                  : tr("common.terms.version", { version: TERMS_VERSION })}
+              </p>
+            </div>
           </div>
         </Modal>
       )}
