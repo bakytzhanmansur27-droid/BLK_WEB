@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_EMAIL, type E2ERole } from "../config";
 import {
+  accountFullName,
   adminDb,
   login,
   openSettingsSection,
@@ -136,6 +137,15 @@ for (const role of ["student", "teacher", "admin"] as const) {
       await expect(
         gate(page).getByRole("button", { name: "Выйти" }),
       ).toBeVisible();
+      // Строка согласия над «Принимаю» — с ФИО аккаунта, перенос без обрезки
+      const consent = gate(page).locator("[data-terms-consent]");
+      await expect(consent).toContainText(/^Я, .+ ознакомился\(-ась\)/);
+      const name = await accountFullName(role);
+      expect(name, "ФИО аккаунта").not.toBe("");
+      await expect(consent).toContainText(name);
+      expect(
+        await consent.evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+      ).toBe(false);
     });
 
     await test.step("«Принимаю» — экран уходит, версия записана в профиль", async () => {

@@ -51,6 +51,29 @@ export async function accountLocale(role: E2ERole): Promise<string> {
   return data.locale as string;
 }
 
+/**
+ * ФИО в строке согласия — как его берёт кабинет (consentName): запись
+ * студента / преподавателя, у админа — профиль.
+ */
+export async function accountFullName(role: E2ERole): Promise<string> {
+  const db = adminDb();
+  const { data } =
+    role === "admin"
+      ? await db
+          .from("profiles")
+          .select("full_name")
+          .eq("email", E2E_EMAIL[role])
+          .single()
+      : await db
+          .from(role === "student" ? "students" : "teachers")
+          .select("full_name")
+          .eq("email", E2E_EMAIL[role])
+          .single();
+  return ((data?.full_name as string | undefined) ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export const supabaseOrigin = () => new URL(e2eTarget().supabaseUrl).origin;
 
 /**

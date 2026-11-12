@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_EMAIL, type E2ERole } from "../config";
-import { adminDb, login, setAccountLocale } from "../helpers";
+import {
+  accountFullName as accountName,
+  adminDb,
+  login,
+  setAccountLocale,
+} from "../helpers";
 import { TERMS_VERSION } from "../../../lib/legal/terms";
 
 /**
@@ -30,6 +35,23 @@ async function setTerms(role: E2ERole, version: string | null) {
     .update({ terms_version: version })
     .eq("email", E2E_EMAIL[role]);
   if (error) throw new Error(error.message);
+}
+
+/** Строка согласия: ФИО аккаунта целиком, без подстановок и обрезки. */
+async function expectConsent(scope: Locator, name: string) {
+  const line = scope.locator("[data-terms-consent]");
+  // У всех аккаунтов сида есть ФИО (у админа — длинное, в профиле); строка
+  // появляется, когда загружены данные кабинета
+  expect(name, "ФИО аккаунта").not.toBe("");
+  await expect(line).toContainText(name);
+  const text = (await line.innerText()).replace(/\s+/g, " ").trim();
+  expect(text.length).toBeGreaterThan(40);
+  expect(text).not.toContain("{name}");
+  // Не обрезана: текст целиком в своей строке
+  const clipped = await line.evaluate(
+    (el) => el.scrollWidth > el.clientWidth + 1,
+  );
+  expect(clipped).toBe(false);
 }
 
 /** Текст соглашения: у каждого раздела — название, у каждого пункта — текст. */
@@ -108,6 +130,7 @@ for (const lang of LANGS)
         "миграция 20261119120000_terms_acceptance ещё не применена к TEST",
       );
       test.setTimeout(150_000);
+      const name = await accountName(role);
       await setTerms(role, null);
       try {
         // Вход — на русском (помощник ищет подписи формы и 2FA по-русски),
@@ -125,6 +148,7 @@ for (const lang of LANGS)
           await expect(page.locator("html")).toHaveAttribute("lang", lang);
           expect((await gate.locator("h1").innerText()).trim().length).toBeGreaterThan(5);
           await expectTermsText(gate);
+          await expectConsent(gate, name);
           const accept = gate.locator("[data-terms-accept]");
           const label = (await accept.innerText()).trim();
           expect(label.length, "надпись кнопки «Принимаю»").toBeGreaterThan(3);
@@ -136,12 +160,16 @@ for (const lang of LANGS)
         await test.step("настройки: «Помощь», строка и окно соглашения", async () => {
           const section = await openHelp(page, role);
           const row = section.locator("[data-terms-entry]");
-          const name = (await row.innerText()).trim();
-          expect(name.length, "название строки соглашения").toBeGreaterThan(5);
+          const rowName = (await row.innerText()).trim();
+          expect(rowName.length, "название строки соглашения").toBeGreaterThan(5);
           await row.click();
-          const dialog = page.getByRole("dialog", { name });
+          const dialog = page.getByRole("dialog", { name: rowName });
           await expect(dialog).toBeVisible();
           await expectTermsText(dialog);
+          await expectConsent(dialog, name);
+          await expect(
+            dialog.getByText(new RegExp(TERMS_VERSION.replace(/-/g, "\\-"))),
+          ).toBeVisible();
           // Только чтение: кнопки принятия нет
           await expect(dialog.locator("[data-terms-accept]")).toHaveCount(0);
         });

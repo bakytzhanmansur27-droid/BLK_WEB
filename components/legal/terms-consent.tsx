@@ -15,13 +15,13 @@ import { sectionRole } from "@/lib/supabase/home";
  * записи (как в шапках), иначе — из профиля (админ). Пока данные не
  * загружены или имени нет — пусто, строка идёт без имени.
  */
-function useConsentName(): string {
+function useConsentName(): { name: string; ready: boolean } {
   const role = sectionRole(usePathname());
   const db = useDatabase();
   const ids = useSessionIds();
   const status = useDataStatus();
   const user = status.state === "ready" ? status.user : null;
-  return consentName({
+  const name = consentName({
     role,
     student: ids.studentId
       ? db.students.find((s) => s.id === ids.studentId)?.name
@@ -31,6 +31,7 @@ function useConsentName(): string {
       : undefined,
     profile: user?.name,
   });
+  return { name, ready: status.state !== "loading" };
 }
 
 /**
@@ -39,12 +40,15 @@ function useConsentName(): string {
  * Длинное ФИО переносится, не обрезается.
  */
 export function TermsConsent({ className = "" }: { className?: string }) {
-  const name = useConsentName();
+  const { name, ready } = useConsentName();
+  // Пока данные грузятся, ФИО ещё нет: место строки занято, но текст без
+  // имени не мелькает перед текстом с именем
   return (
     <p
-      data-terms-consent
+      data-terms-consent={ready ? "" : undefined}
       data-selectable
-      className={`text-sm leading-relaxed text-blk-text break-words ${className}`}
+      aria-hidden={ready ? undefined : true}
+      className={`text-sm leading-relaxed text-blk-text break-words ${ready ? "" : "invisible"} ${className}`}
     >
       {name
         ? tr("common.terms.consent", { name })

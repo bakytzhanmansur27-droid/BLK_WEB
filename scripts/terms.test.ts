@@ -16,6 +16,7 @@ import {
 } from "../lib/i18n/catalog";
 import { parseDictionaryFile } from "../lib/i18n/config";
 import {
+  consentName,
   needsTermsAcceptance,
   TERMS_VERSION,
   termsGateVisible,
@@ -49,6 +50,28 @@ describe("соглашение: нужно ли принять", () => {
   });
   it("версия — короткая строка, как требует check в базе (1–32)", () => {
     assert.ok(TERMS_VERSION.length >= 1 && TERMS_VERSION.length <= 32);
+  });
+});
+
+describe("соглашение: ФИО в строке согласия", () => {
+  it("студент и преподаватель — из своей записи, админ — из профиля", () => {
+    const names = { student: "Сейтказы Данияр", teacher: "Сарсенбаев Б. К.", profile: "Админ Учебной Части" };
+    assert.equal(consentName({ role: "student", ...names }), names.student);
+    assert.equal(consentName({ role: "teacher", ...names }), names.teacher);
+    assert.equal(consentName({ role: "admin", ...names }), names.profile);
+  });
+  it("записи нет — профиль; ничего нет — пусто (строка без имени)", () => {
+    assert.equal(consentName({ role: "student", profile: "Из профиля" }), "Из профиля");
+    assert.equal(consentName({ role: "teacher", teacher: "", profile: null }), "");
+    assert.equal(consentName({ role: null }), "");
+  });
+  it("лишние пробелы убираются, длинное ФИО не обрезается", () => {
+    const long = "Абдулла-Мухаммед Нурсултанович Жаксыбеков-Тулегенов Ерланұлы";
+    assert.equal(consentName({ role: "student", student: `  ${long.replace(/ /g, "   ")} ` }), long);
+  });
+  it("версия текста поднята: прежняя 2026-11 принятием не считается", () => {
+    assert.notEqual(TERMS_VERSION, "2026-11");
+    assert.equal(needsTermsAcceptance({ terms_version: "2026-11" }), true);
   });
 });
 
@@ -148,6 +171,39 @@ describe("соглашение: тексты", () => {
         );
       }
   });
+  it("бренд — один раз, в п. 1 с определением; дальше Платформа, Учреждение, Пользователь", () => {
+    const defined = {
+      ru: ["Blvck.App (далее — Платформа)", "(далее — Учреждение)", "(далее — Пользователь)"],
+      kk: ["Blvck.App (бұдан әрі — Платформа)", "(бұдан әрі — Оқу орны)", "(бұдан әрі — Пайдаланушы)"],
+      en: ["Blvck.App (the Platform)", "(the Institution)", "(the User)"],
+    } as const;
+    for (const lang of ["ru", "kk", "en"] as const) {
+      const all = terms(lang);
+      const text = Object.entries(all)
+        .filter(([k]) => /^terms\.(intro|s\d)/.test(k))
+        .map(([, v]) => v)
+        .join("\n");
+      assert.equal(text.split("Blvck.App").length - 1, 1, `${lang}: Blvck.App`);
+      const s1 = all["terms.s1_1"] + all["terms.s1_2"] + all["terms.s1_3"];
+      for (const phrase of defined[lang])
+        assert.ok(s1.includes(phrase), `${lang}: ${phrase}`);
+      // Определённые слова — с большой буквы; старое «платформа» строчными — нет
+      assert.doesNotMatch(text, /(^|[^А-Яа-яЁё])платформ/u, lang);
+      assert.doesNotMatch(text, /\bplatform\b/, lang);
+    }
+  });
+  it("строка согласия: с ФИО и без, без гендерных форм в kk и en", () => {
+    for (const lang of ["ru", "kk", "en"] as const) {
+      const all = terms(lang);
+      assert.match(all["terms.consent"], /\{name\}/, lang);
+      assert.doesNotMatch(all["terms.consent_no_name"], /\{name\}/, lang);
+      for (const key of ["terms.consent", "terms.consent_no_name"])
+        assert.match(all[key], /Платформ|Platform/, `${lang} ${key}`);
+    }
+    assert.match(terms("ru")["terms.consent"], /^Я, \{name\}, ознакомился\(-ась\)/);
+    assert.doesNotMatch(terms("en")["terms.consent"], /\b(he|she|his|her)\b/i);
+    assert.match(terms("kk")["terms.consent"], /^Мен, \{name\},/);
+  });
   it("почта поддержки — из кода (CONTACTS), не вписана в словарь", () => {
     for (const lang of ["ru", "kk", "en"]) {
       assert.match(terms(lang)["terms.s8_2"], /\{email\}/);
@@ -169,6 +225,7 @@ describe("словарь в браузере: настройки и соглаш
     "components/legal/terms-document.tsx",
     "components/legal/terms-entry.tsx",
     "components/legal/terms-gate.tsx",
+    "components/legal/terms-consent.tsx",
     "components/settings/help-rows.tsx",
     "components/settings/cabinet-settings.tsx",
     "components/support/report-problem.tsx",

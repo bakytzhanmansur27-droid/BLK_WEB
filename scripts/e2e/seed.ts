@@ -44,6 +44,8 @@ export const E2E = {
     me: "Тестова Айгерим",
     second: "Пробный Ерлан",
     third: "Проверкина Мадина",
+    // Длинное: строка согласия над «Принимаю» переносит, а не обрезает
+    admin: "Тестова-Администраторова Гульжахан Нурсултановна",
   },
   assignments: {
     lab: "e2e0a551-0000-4000-8000-000000000001",
@@ -524,6 +526,7 @@ export async function seedE2E(log: (s: string) => void = console.log) {
       .from("profiles")
       .update({
         role: "admin",
+        full_name: E2E.names.admin,
         institution_id: INST,
         must_change_password: false,
       })
