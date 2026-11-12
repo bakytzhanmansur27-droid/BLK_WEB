@@ -318,7 +318,7 @@ export function DashboardMain() {
           )}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-5">
+        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-5">
           <Link
             href="/notifications"
             aria-label={tr("admin.sidebar.opovescheniya")}
@@ -327,8 +327,10 @@ export function DashboardMain() {
           >
             <Bell className="size-5" />
           </Link>
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-full border border-blk-border bg-[#1a1a1e]">
+          {/* min-w-0 + max-w-full: длинное ФИО обрезается, а не раздвигает
+              страницу на телефоне */}
+          <div className="flex min-w-0 max-w-full items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-blk-border bg-[#1a1a1e]">
               <CircleUserRound className="size-5 text-[#c9c9cf]" />
             </div>
             <div className="min-w-0 leading-tight">
