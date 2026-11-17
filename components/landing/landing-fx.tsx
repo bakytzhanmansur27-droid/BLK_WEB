@@ -157,6 +157,52 @@ export function LandingFx() {
       cleanups.push(() => io.disconnect());
     }
 
+    // Переход по якорю: у разделов ниже экрана высота оценочная, пока их не
+    // показали (content-visibility), и плавная прокрутка может не дойти до
+    // цели или проскочить её. Переход штатный (браузер, история, фокус) —
+    // после него цель доводится до места, не больше двух раз.
+    let settleTimer = 0;
+    const afterScroll = (fn: () => void) => {
+      clearTimeout(settleTimer);
+      const done = () => {
+        clearTimeout(settleTimer);
+        removeEventListener("scrollend", done);
+        fn();
+      };
+      addEventListener("scrollend", done, { once: true });
+      settleTimer = window.setTimeout(done, 1500);
+    };
+    const settle = (el: HTMLElement, tries: number) => {
+      const pad =
+        parseFloat(
+          getComputedStyle(document.documentElement).scrollPaddingTop,
+        ) || 0;
+      const off = el.getBoundingClientRect().top - pad;
+      const atEnd =
+        innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      if (Math.abs(off) <= 4 || (off > 0 && atEnd) || tries <= 0) return;
+      el.scrollIntoView({ behavior: reduced ? "instant" : "smooth" });
+      afterScroll(() => settle(el, tries - 1));
+    };
+    const target = (hash: string) =>
+      hash.length > 1
+        ? document.getElementById(decodeURIComponent(hash.slice(1)))
+        : null;
+    const onAnchor = (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.<HTMLAnchorElement>(
+        "a[href^='#']",
+      );
+      const el = a && target(a.hash);
+      if (el) afterScroll(() => settle(el, 2));
+    };
+    root.addEventListener("click", onAnchor);
+    const initial = target(location.hash);
+    if (initial) afterScroll(() => settle(initial, 2));
+    cleanups.push(() => {
+      clearTimeout(settleTimer);
+      root.removeEventListener("click", onAnchor);
+    });
+
     // Линейка прогресса
     const fill = root.querySelector<HTMLElement>("[data-ruler-fill]");
     const count = root.querySelector<HTMLElement>("[data-ruler-count]");

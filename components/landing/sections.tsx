@@ -160,11 +160,7 @@ function HeroTitle({ text, accent }: { text: string; accent: string }) {
 
 export function Hero({ tr }: Tr) {
   return (
-    <section
-      className={s.hero}
-      aria-labelledby="hero-title"
-      data-section=""
-    >
+    <section className={s.hero} aria-labelledby="hero-title" data-section="">
       <SectionHead
         label={tr("landing.hero.eyebrow")}
         note={tr("landing.frame.note_hero")}
@@ -197,7 +193,9 @@ export function Hero({ tr }: Tr) {
           <HomeApp tr={tr} />
         </Phone>
       </div>
-      <p className={`${s.heroNote} ${s.mono}`}>{tr("landing.hero.mock_note")}</p>
+      <p className={`${s.heroNote} ${s.mono}`}>
+        {tr("landing.hero.mock_note")}
+      </p>
     </section>
   );
 }
