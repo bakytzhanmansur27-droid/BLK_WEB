@@ -66,6 +66,25 @@ describe("тексты лендинга", () => {
   });
 });
 
+describe("акцент в заголовках", () => {
+  it("*.title_accent — одно слово, ровно как в заголовке", () => {
+    for (const lang of LOCALES) {
+      const dict = dictionary(lang);
+      const keys = Object.keys(dict).filter((k) => k.endsWith(".title_accent"));
+      assert.ok(keys.length >= 9, `${lang}: ${keys.length}`);
+      for (const key of keys) {
+        const word = dict[key];
+        const title = dict[key.replace(/_accent$/, "")];
+        assert.ok(word && !/\s/.test(word), `${lang} ${key}: «${word}»`);
+        assert.ok(
+          title?.includes(word),
+          `${lang} ${key}: «${word}» / «${title}»`,
+        );
+      }
+    }
+  });
+});
+
 describe("блок основателя", () => {
   it("только утверждённые строки: роль, ТарГУ, абзац, свидетельство", () => {
     for (const lang of LOCALES) {
@@ -76,6 +95,7 @@ describe("блок основателя", () => {
         "founder.certificate",
         "founder.kicker",
         "founder.name",
+        "founder.photo_alt",
         "founder.role",
         "founder.study",
         "founder.text",
@@ -83,6 +103,8 @@ describe("блок основателя", () => {
     }
     const ru = dictionary("ru");
     assert.equal(ru["founder.role"], "Основатель и разработчик Blvck.App");
+    // Подпись фото — только роль, без имени
+    assert.equal(ru["founder.photo_alt"], "Основатель Blvck.App");
     assert.equal(ru["founder.study"], "Студент ТарГУ им. М.Х. Дулати");
     assert.match(ru["founder.text"], /^Blvck\.App спроектирован/);
     assert.match(ru["founder.certificate"], /№ 80595 от 02\.11\.2026/);

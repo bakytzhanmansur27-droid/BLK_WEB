@@ -17,6 +17,7 @@
 
   "hero.eyebrow": "Для вузов и колледжей",
   "hero.title": "Весь учебный процесс\u00a0— в одном приложении",
+  "hero.title_accent": "приложении",
   "hero.lead": "Цифровая платформа управления учебным процессом для вуза и колледжа: студент, преподаватель и администрация в одной системе.",
   "hero.mock_alt": "Макет: главный экран студента на телефоне",
   "hero.window_label": "Макет веб-кабинета студента",
@@ -25,6 +26,7 @@
 
   "problem.kicker": "Проблема и решение",
   "problem.title": "Когда учёба разбросана по системам, теряется время",
+  "problem.title_accent": "время",
   "problem.before_label": "Как бывает сейчас",
   "problem.before_1": "Разрозненные системы для разных задач",
   "problem.before_2": "Бумажные журналы",
@@ -42,6 +44,7 @@
 
   "roles.kicker": "Три роли",
   "roles.title": "У каждого своё рабочее место",
+  "roles.title_accent": "своё",
   "roles.lead": "Данные одни, экраны разные: каждый видит то, что нужно ему.",
   "roles.tabs_label": "Роли",
   "roles.student": "Студент",
@@ -80,6 +83,7 @@
 
   "unique.kicker": "Главное",
   "unique.title": "Особенности",
+  "unique.title_accent": "Особенности",
   "unique.lead": "Шесть возможностей, ради которых стоит посмотреть демонстрацию.",
   "unique.blink_title": "Blink AI",
   "unique.blink_text": "Отвечает студенту про пары, оценки и дедлайны по его настоящим данным.",
@@ -96,6 +100,7 @@
 
   "brand.kicker": "Ваш цвет, ваш язык",
   "brand.title": "Платформа выглядит как ваше учреждение",
+  "brand.title_accent": "учреждение",
   "brand.lead": "Логотип и цвет задаются в настройках учреждения. Выберите цвет: макет перекрасится сразу.",
   "brand.colors_label": "Цвет акцента",
   "brand.color_rose": "Розовый",
@@ -109,6 +114,7 @@
 
   "security.kicker": "Безопасность и надёжность",
   "security.title": "Доступ к данным под контролем",
+  "security.title_accent": "контролем",
   "security.planned": "Планируется",
   "security.db_title": "Права на уровне базы",
   "security.db_text": "Разграничение доступа проверяет сама база данных: студент видит своё, преподаватель — свои группы.",
@@ -129,6 +135,7 @@
 
   "start.kicker": "Как подключиться",
   "start.title": "Четыре шага до запуска",
+  "start.title_accent": "запуска",
   "start.step_1_title": "Демонстрация",
   "start.step_1_text": "Показываем платформу и отвечаем на вопросы.",
   "start.step_2_title": "Пилот",
@@ -140,6 +147,7 @@
 
   "founder.kicker": "Основатель",
   "founder.name": "Бақытжан Мансұр",
+  "founder.photo_alt": "Основатель Blvck.App",
   "founder.role": "Основатель и разработчик Blvck.App",
   "founder.study": "Студент ТарГУ им. М.Х. Дулати",
   "founder.text": "Blvck.App спроектирован и разработан мной с нуля — от архитектуры базы данных до мобильного приложения. Моя цель — дать колледжам и вузам Казахстана единую современную платформу, которой удобно пользоваться каждый день.",
@@ -150,6 +158,7 @@
 
   "faq.kicker": "Вопросы",
   "faq.title": "Частые вопросы",
+  "faq.title_accent": "вопросы",
   "faq.q1": "Подходит ли платформа и колледжу, и вузу?",
   "faq.a1": "Да. Тип учреждения, уровень специальностей, звонки, шкала оценок, доли итога и семестры настраиваются под учреждение.",
   "faq.q2": "Нужен ли отдельный сервер?",
@@ -165,12 +174,33 @@
 
   "cta.kicker": "Контакты",
   "cta.title": "Обсудим запуск в вашем учебном заведении",
+  "cta.title_accent": "запуск",
   "cta.text": "Напишите удобным способом: покажем платформу и ответим на вопросы.",
   "cta.list_label": "Способы связи",
   "cta.email": "Почта",
   "cta.whatsapp": "WhatsApp",
   "cta.telegram": "Telegram",
   "cta.instagram": "Instagram",
+
+  "frame.note_hero": "Веб · PWA · RU / KK / EN",
+  "frame.note_problem": "До · После",
+  "frame.note_roles": "Веб · Телефон",
+  "frame.note_unique": "Blink AI · QR · PDF",
+  "frame.note_brand": "RU / KK / EN",
+  "frame.note_security": "RLS · 2FA · CAPTCHA",
+  "frame.note_faq": "Облако · Excel · PWA",
+  "frame.open": "Открыть",
+  "frame.section_problem": "Проблема",
+  "frame.section_roles": "Возможности",
+  "frame.section_unique": "Особенности",
+  "frame.section_brand": "Цвет и язык",
+  "frame.section_security": "Безопасность",
+  "frame.section_start": "Подключение",
+  "frame.section_founder": "Основатель",
+  "frame.section_video": "Видео",
+  "frame.section_faq": "Вопросы",
+  "frame.section_contacts": "Контакты",
+  "frame.current_label": "Сейчас",
 
   "footer.tagline": "Цифровая платформа управления учебным процессом",
 

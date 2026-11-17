@@ -17,6 +17,7 @@
 
   "hero.eyebrow": "ЖОО мен колледждерге",
   "hero.title": "Бүкіл оқу процесі\u00a0— бір қосымшада",
+  "hero.title_accent": "қосымшада",
   "hero.lead": "ЖОО мен колледжге арналған оқу процесін басқарудың цифрлық платформасы: студент, оқытушы және әкімшілік бір жүйеде.",
   "hero.mock_alt": "Макет: телефондағы студенттің басты беті",
   "hero.window_label": "Студенттің веб-кабинетінің макеті",
@@ -25,6 +26,7 @@
 
   "problem.kicker": "Мәселе және шешім",
   "problem.title": "Оқу түрлі жүйеге шашырағанда, уақыт жоғалады",
+  "problem.title_accent": "уақыт",
   "problem.before_label": "Қазір қалай",
   "problem.before_1": "Әр міндетке бөлек жүйе",
   "problem.before_2": "Қағаз журналдар",
@@ -42,6 +44,7 @@
 
   "roles.kicker": "Үш рөл",
   "roles.title": "Әркімнің өз жұмыс орны бар",
+  "roles.title_accent": "өз",
   "roles.lead": "Деректер бір, экрандар әртүрлі: әркім өзіне керегін көреді.",
   "roles.tabs_label": "Рөлдер",
   "roles.student": "Студент",
@@ -80,6 +83,7 @@
 
   "unique.kicker": "Ең бастысы",
   "unique.title": "Ерекшеліктер",
+  "unique.title_accent": "Ерекшеліктер",
   "unique.lead": "Демонстрацияны көруге тұрарлық алты мүмкіндік.",
   "unique.blink_title": "Blink AI",
   "unique.blink_text": "Студенттің сабақ, баға және дедлайн туралы сұрақтарына оның нақты деректері бойынша жауап береді.",
@@ -96,6 +100,7 @@
 
   "brand.kicker": "Сіздің түсіңіз, сіздің тіліңіз",
   "brand.title": "Платформа оқу орныңыздың келбетінде",
+  "brand.title_accent": "келбетінде",
   "brand.lead": "Логотип пен түс оқу орнының баптауларында беріледі. Түсті таңдаңыз: макет бірден өзгереді.",
   "brand.colors_label": "Акцент түсі",
   "brand.color_rose": "Қызғылт",
@@ -109,6 +114,7 @@
 
   "security.kicker": "Қауіпсіздік және сенімділік",
   "security.title": "Деректерге қолжетімділік бақылауда",
+  "security.title_accent": "бақылауда",
   "security.planned": "Жоспарда",
   "security.db_title": "Дерекқор деңгейіндегі құқықтар",
   "security.db_text": "Қолжетімділікті дерекқордың өзі тексереді: студент өзінікін, оқытушы өз топтарын көреді.",
@@ -129,6 +135,7 @@
 
   "start.kicker": "Қалай қосылуға болады",
   "start.title": "Іске қосуға дейін төрт қадам",
+  "start.title_accent": "қадам",
   "start.step_1_title": "Демонстрация",
   "start.step_1_text": "Платформаны көрсетіп, сұрақтарға жауап береміз.",
   "start.step_2_title": "Пилот",
@@ -140,6 +147,7 @@
 
   "founder.kicker": "Негізін қалаушы",
   "founder.name": "Бақытжан Мансұр",
+  "founder.photo_alt": "Blvck.App негізін қалаушы",
   "founder.role": "Blvck.App негізін қалаушы және әзірлеушісі",
   "founder.study": "М.Х. Дулати атындағы ТарМУ студенті",
   "founder.text": "Blvck.App-ты мен нөлден бастап өзім жобалап, әзірледім — дерекқор архитектурасынан мобильді қосымшаға дейін. Мақсатым — Қазақстанның колледждері мен жоғары оқу орындарына күн сайын пайдалануға ыңғайлы бірыңғай заманауи платформа ұсыну.",
@@ -150,6 +158,7 @@
 
   "faq.kicker": "Сұрақтар",
   "faq.title": "Жиі қойылатын сұрақтар",
+  "faq.title_accent": "сұрақтар",
   "faq.q1": "Платформа колледжге де, ЖОО-ға да жарай ма?",
   "faq.a1": "Иә. Оқу орнының түрі, мамандық деңгейі, қоңыраулар, бағалау шкаласы, қорытынды үлестері мен семестрлер оқу орнына қарай бапталады.",
   "faq.q2": "Бөлек сервер керек пе?",
@@ -165,12 +174,33 @@
 
   "cta.kicker": "Байланыс",
   "cta.title": "Оқу орныңызда іске қосуды талқылайық",
+  "cta.title_accent": "талқылайық",
   "cta.text": "Өзіңізге ыңғайлы тәсілмен жазыңыз: платформаны көрсетіп, сұрақтарға жауап береміз.",
   "cta.list_label": "Байланыс тәсілдері",
   "cta.email": "Пошта",
   "cta.whatsapp": "WhatsApp",
   "cta.telegram": "Telegram",
   "cta.instagram": "Instagram",
+
+  "frame.note_hero": "Веб · PWA · RU / KK / EN",
+  "frame.note_problem": "Бұрын · Кейін",
+  "frame.note_roles": "Веб · Телефон",
+  "frame.note_unique": "Blink AI · QR · PDF",
+  "frame.note_brand": "RU / KK / EN",
+  "frame.note_security": "RLS · 2FA · CAPTCHA",
+  "frame.note_faq": "Бұлт · Excel · PWA",
+  "frame.open": "Ашу",
+  "frame.section_problem": "Мәселе",
+  "frame.section_roles": "Мүмкіндіктер",
+  "frame.section_unique": "Ерекшеліктер",
+  "frame.section_brand": "Түс және тіл",
+  "frame.section_security": "Қауіпсіздік",
+  "frame.section_start": "Қосылу",
+  "frame.section_founder": "Негізін қалаушы",
+  "frame.section_video": "Бейне",
+  "frame.section_faq": "Сұрақтар",
+  "frame.section_contacts": "Байланыс",
+  "frame.current_label": "Қазір",
 
   "footer.tagline": "Оқу процесін басқарудың цифрлық платформасы",
 
