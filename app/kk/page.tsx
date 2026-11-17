@@ -5,21 +5,22 @@ import { LandingJsonLd, landingMetadata } from "@/components/landing/seo";
 import { NONCE_HEADER } from "@/lib/security/csp";
 
 // Казахские буквы (ә, ғ, қ, ң, ө, ұ, ү, һ, і): остальной текст — шрифты
-// корневого layout и лендинга. Основной текст и подписи — без предзагрузки:
-// файлы не должны отнимать канал у CSS.
+// корневого layout и лендинга. Без предзагрузки: файлы не должны отнимать
+// канал у CSS.
 const kazakh = Geist({
   variable: "--font-landing-ext",
   subsets: ["cyrillic-ext"],
   preload: false,
 });
 
-// Заголовок hero на казахском — с этими буквами: предзагрузка, чтобы LCP
-// не ждал подмены шрифта
+// Заголовки: казахские буквы Geologica (без предзагрузки, как и основной
+// файл — components/landing/fonts.ts)
 const kazakhDisplay = Geologica({
   variable: "--font-landing-display-ext",
   subsets: ["cyrillic-ext"],
   weight: "700",
   display: "swap",
+  preload: false,
 });
 
 const kazakhMono = Geist_Mono({
