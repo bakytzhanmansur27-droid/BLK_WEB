@@ -10,6 +10,7 @@ import {
   LANG_LABEL,
   type LandingLang,
 } from "./config";
+import { landingDisplay } from "./fonts";
 import { LandingFx } from "./landing-fx";
 import {
   Brand,
@@ -155,7 +156,7 @@ export function Landing({
     >
       <GlassZone>
         <div
-          className={`${s.root} ${fontClass}`}
+          className={`${s.root} ${landingDisplay.variable} ${fontClass}`}
           lang={lang}
           data-landing
           data-selectable

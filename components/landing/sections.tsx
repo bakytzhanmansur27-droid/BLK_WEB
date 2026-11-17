@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { Glass, GlassLabel } from "@/components/glass/glass";
 import { StatusBadge } from "@/components/glass/status-badge";
 import { CONTACTS, EMAIL_HREF } from "@/lib/contacts";
@@ -62,23 +62,68 @@ type Tr = { tr: LandingTr };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
+/**
+ * Заголовок с одним словом в акценте: слово — ключ *.title_accent, ровно как
+ * в заголовке (scripts/landing.test.ts). Нет в заголовке — без акцента.
+ */
+function Accented({ text, word }: { text: string; word?: string }) {
+  const at = word ? text.indexOf(word) : -1;
+  if (!word || at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <em className={s.accentWord}>{word}</em>
+      {text.slice(at + word.length)}
+    </>
+  );
+}
+
 function Head({
   id,
   kicker,
   title,
+  accent,
   lead,
 }: {
   id: string;
   kicker: string;
   title: string;
+  accent?: string;
   lead?: string;
 }) {
   return (
     <div className={s.head} data-reveal>
       <GlassLabel>{kicker}</GlassLabel>
-      <h2 id={id}>{title}</h2>
+      <h2 id={id}>
+        <Accented text={title} word={accent} />
+      </h2>
       {lead && <p>{lead}</p>}
     </div>
+  );
+}
+
+/**
+ * Заголовок hero по словам: у каждого слова своя задержка (--w), слова одной
+ * строки встают одно за другим — строка за строкой. Слова видны с первого
+ * кадра (анимация — с полупрозрачного), LCP не откладывается.
+ */
+function HeroTitle({ text, accent }: { text: string; accent: string }) {
+  const tokens = text.split(" ");
+  const marked = accent ? tokens.findIndex((t) => t.includes(accent)) : -1;
+  return (
+    <h1 id="hero-title">
+      {tokens.map((token, i) => {
+        const mark = i === marked;
+        return (
+          <Fragment key={i}>
+            {i > 0 && " "}
+            <span className={s.word} style={{ "--w": i } as CSSProperties}>
+              {mark ? <Accented text={token} word={accent} /> : token}
+            </span>
+          </Fragment>
+        );
+      })}
+    </h1>
   );
 }
 
@@ -87,7 +132,10 @@ export function Hero({ tr }: Tr) {
     <section className={s.hero} aria-labelledby="hero-title">
       <div className={s.heroText}>
         <GlassLabel>{tr("landing.hero.eyebrow")}</GlassLabel>
-        <h1 id="hero-title">{tr("landing.hero.title")}</h1>
+        <HeroTitle
+          text={tr("landing.hero.title")}
+          accent={tr("landing.hero.title_accent")}
+        />
         <p>{tr("landing.hero.lead")}</p>
         <div className={s.heroCtas}>
           <a href="#contacts" className={`${s.btn} ${s.btnPrimary}`}>
@@ -123,6 +171,7 @@ export function Problem({ tr }: Tr) {
         id="problem-title"
         kicker={tr("landing.problem.kicker")}
         title={tr("landing.problem.title")}
+        accent={tr("landing.problem.title_accent")}
       />
       <div className={s.problem}>
         <Glass className={s.card} data-reveal>
@@ -189,6 +238,7 @@ export function Roles({ tr }: Tr) {
         id="roles-title"
         kicker={tr("landing.roles.kicker")}
         title={tr("landing.roles.title")}
+        accent={tr("landing.roles.title_accent")}
         lead={tr("landing.roles.lead")}
       />
       <div data-reveal>
@@ -272,6 +322,7 @@ export function Unique({ tr }: Tr) {
         id="unique-title"
         kicker={tr("landing.unique.kicker")}
         title={tr("landing.unique.title")}
+        accent={tr("landing.unique.title_accent")}
         lead={tr("landing.unique.lead")}
       />
       <div className={s.unique}>
@@ -336,6 +387,7 @@ export function Brand({ tr, lang }: Tr & { lang: LandingLang }) {
               id="brand-title"
               kicker={tr("landing.brand.kicker")}
               title={tr("landing.brand.title")}
+        accent={tr("landing.brand.title_accent")}
               lead={tr("landing.brand.lead")}
             />
             <nav
@@ -389,6 +441,7 @@ export function Security({ tr }: Tr) {
         id="security-title"
         kicker={tr("landing.security.kicker")}
         title={tr("landing.security.title")}
+        accent={tr("landing.security.title_accent")}
       />
       <ul className={s.grid4}>
         {items.map(({ Icon, key, planned }) => (
@@ -415,6 +468,7 @@ export function Start({ tr }: Tr) {
         id="start-title"
         kicker={tr("landing.start.kicker")}
         title={tr("landing.start.title")}
+        accent={tr("landing.start.title_accent")}
       />
       <ol className={s.grid4}>
         {range(4).map((n) => (
@@ -535,6 +589,7 @@ export function Faq({ tr }: Tr) {
         id="faq-title"
         kicker={tr("landing.faq.kicker")}
         title={tr("landing.faq.title")}
+        accent={tr("landing.faq.title_accent")}
       />
       <Glass className={s.faq} data-reveal>
         {range(6).map((n) => (
@@ -559,6 +614,7 @@ export function Cta({ tr }: Tr) {
           id="contacts-title"
           kicker={tr("landing.cta.kicker")}
           title={tr("landing.cta.title")}
+        accent={tr("landing.cta.title_accent")}
           lead={tr("landing.cta.text")}
         />
         <ul className={s.contacts} aria-label={tr("landing.cta.list_label")}>

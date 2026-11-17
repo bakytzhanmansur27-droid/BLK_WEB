@@ -66,6 +66,22 @@ describe("тексты лендинга", () => {
   });
 });
 
+describe("акцент в заголовках", () => {
+  it("*.title_accent — одно слово, ровно как в заголовке", () => {
+    for (const lang of LOCALES) {
+      const dict = dictionary(lang);
+      const keys = Object.keys(dict).filter((k) => k.endsWith(".title_accent"));
+      assert.ok(keys.length >= 9, `${lang}: ${keys.length}`);
+      for (const key of keys) {
+        const word = dict[key];
+        const title = dict[key.replace(/_accent$/, "")];
+        assert.ok(word && !/\s/.test(word), `${lang} ${key}: «${word}»`);
+        assert.ok(title?.includes(word), `${lang} ${key}: «${word}» / «${title}»`);
+      }
+    }
+  });
+});
+
 describe("блок основателя", () => {
   it("только утверждённые строки: роль, ТарГУ, абзац, свидетельство", () => {
     for (const lang of LOCALES) {

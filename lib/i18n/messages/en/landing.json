@@ -17,6 +17,7 @@
 
   "hero.eyebrow": "For universities and colleges",
   "hero.title": "The entire academic process in one app",
+  "hero.title_accent": "app",
   "hero.lead": "A digital platform for managing the academic process at universities and colleges: students, teachers and administration in one system.",
   "hero.mock_alt": "Mockup: the student home screen on a phone",
   "hero.window_label": "Mockup of the student web cabinet",
@@ -25,6 +26,7 @@
 
   "problem.kicker": "Problem and solution",
   "problem.title": "When academic work is scattered across systems, time gets lost",
+  "problem.title_accent": "time",
   "problem.before_label": "How it often works today",
   "problem.before_1": "Separate systems for separate tasks",
   "problem.before_2": "Paper attendance logs",
@@ -42,6 +44,7 @@
 
   "roles.kicker": "Three roles",
   "roles.title": "Everyone gets their own workspace",
+  "roles.title_accent": "own",
   "roles.lead": "One set of data, different screens: each person sees what they need.",
   "roles.tabs_label": "Roles",
   "roles.student": "Student",
@@ -80,6 +83,7 @@
 
   "unique.kicker": "The main point",
   "unique.title": "Highlights",
+  "unique.title_accent": "Highlights",
   "unique.lead": "Six features worth seeing in a demo.",
   "unique.blink_title": "Blink AI",
   "unique.blink_text": "Answers students' questions about classes, grades and deadlines using their real data.",
@@ -96,6 +100,7 @@
 
   "brand.kicker": "Your colour, your language",
   "brand.title": "The platform looks like your institution",
+  "brand.title_accent": "institution",
   "brand.lead": "The logo and colour are set in the institution's settings. Pick a colour and the mockup repaints at once.",
   "brand.colors_label": "Accent colour",
   "brand.color_rose": "Rose",
@@ -109,6 +114,7 @@
 
   "security.kicker": "Security and reliability",
   "security.title": "Access to data stays under control",
+  "security.title_accent": "control",
   "security.planned": "Planned",
   "security.db_title": "Database-level permissions",
   "security.db_text": "The database itself enforces access: students see their own data, teachers see their own groups.",
@@ -129,6 +135,7 @@
 
   "start.kicker": "Getting started",
   "start.title": "Four steps to launch",
+  "start.title_accent": "launch",
   "start.step_1_title": "Demo",
   "start.step_1_text": "We show the platform and answer your questions.",
   "start.step_2_title": "Pilot",
@@ -150,6 +157,7 @@
 
   "faq.kicker": "FAQ",
   "faq.title": "Frequently asked questions",
+  "faq.title_accent": "questions",
   "faq.q1": "Does the platform suit both colleges and universities?",
   "faq.a1": "Yes. The institution type, specialty levels, bell schedule, grading scale, final grade weights and semesters are all configurable.",
   "faq.q2": "Do we need our own server?",
@@ -165,6 +173,7 @@
 
   "cta.kicker": "Contacts",
   "cta.title": "Let's talk about launching at your institution",
+  "cta.title_accent": "launching",
   "cta.text": "Write in whichever way suits you: we'll show the platform and answer your questions.",
   "cta.list_label": "Ways to reach us",
   "cta.email": "Email",

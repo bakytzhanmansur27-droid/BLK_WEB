@@ -19,12 +19,55 @@ html:has(.root) {
   --l-max: 1200px;
   --l-section: clamp(72px, 10vw, 128px);
   --l-muted: #b4b6c2;
+  /*
+   * Шрифты: заголовки — Geologica (fonts.ts), подписи — Geist Mono корневого
+   * layout, текст — Geist. Казахские буквы /kk — те же семейства, файлы
+   * cyrillic-ext (app/kk/page.tsx), подключаются по unicode-range.
+   */
+  --l-display: var(--font-landing-display), var(--font-geist-sans), Arial,
+    sans-serif;
+  --l-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo,
+    Consolas, monospace;
   position: relative;
   min-height: 100vh;
-  font-family:
-    var(--font-geist-sans), var(--font-landing-ext, Arial), Arial, sans-serif;
+  font-family: var(--font-geist-sans), Arial, sans-serif;
   color: var(--color-blk-text);
   overflow-wrap: break-word;
+}
+
+/* ─── Типографика ───────────────────────────────────────────────────────── */
+
+.root :is(h1, h2) {
+  font-family: var(--l-display);
+  font-weight: 700;
+  text-wrap: balance;
+  hyphens: manual;
+}
+
+/* Одно слово заголовка — акцентом (ключ *.title_accent) */
+.accentWord {
+  font-style: normal;
+  color: var(--g-accent-soft);
+}
+
+/* Метки, номера, меню: моно, капс, разрядка */
+.mono,
+.root :global(.g-label) {
+  font-family: var(--l-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.root :global(.g-label) {
+  color: var(--l-muted);
+}
+
+/* Слово заголовка hero: своя задержка появления (--w) */
+.word {
+  display: inline-block;
 }
 
 .root :is(a, button, summary, input):focus-visible {
@@ -153,9 +196,12 @@ html:has(.root) {
 }
 
 .nav > a {
-  padding: 8px 12px;
+  padding: 8px 10px;
   border-radius: 10px;
-  font-size: 14px;
+  font-family: var(--l-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   white-space: nowrap;
   color: var(--l-muted);
   transition: color var(--g-fast) var(--g-ease);
@@ -188,8 +234,10 @@ html:has(.root) {
   min-width: 36px;
   min-height: 36px;
   border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--l-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   color: var(--l-muted);
 }
 
@@ -304,10 +352,9 @@ html:has(.root) {
 
 .head > h2 {
   margin-top: 12px;
-  font-size: clamp(28px, 4vw, 44px);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  font-size: clamp(28px, 3.6vw, 48px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
 }
 
 .head > p {
@@ -357,11 +404,9 @@ html:has(.root) {
 
 .heroText > h1 {
   margin-top: 14px;
-  font-size: clamp(36px, 5.2vw, 64px);
-  font-weight: 600;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+  font-size: clamp(36px, 5vw, 66px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
 }
 
 .heroText > p {
@@ -620,10 +665,9 @@ html:has(.root) {
 
 .founder h2 {
   margin-top: 10px;
-  font-size: clamp(26px, 3vw, 36px);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
 }
 
 .founderRole {
