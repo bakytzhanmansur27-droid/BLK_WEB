@@ -76,7 +76,10 @@ describe("акцент в заголовках", () => {
         const word = dict[key];
         const title = dict[key.replace(/_accent$/, "")];
         assert.ok(word && !/\s/.test(word), `${lang} ${key}: «${word}»`);
-        assert.ok(title?.includes(word), `${lang} ${key}: «${word}» / «${title}»`);
+        assert.ok(
+          title?.includes(word),
+          `${lang} ${key}: «${word}» / «${title}»`,
+        );
       }
     }
   });
