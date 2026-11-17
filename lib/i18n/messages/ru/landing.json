@@ -189,6 +189,17 @@
   "frame.note_security": "RLS · 2FA · CAPTCHA",
   "frame.note_faq": "Облако · Excel · PWA",
   "frame.open": "Открыть",
+  "frame.section_problem": "Проблема",
+  "frame.section_roles": "Возможности",
+  "frame.section_unique": "Особенности",
+  "frame.section_brand": "Цвет и язык",
+  "frame.section_security": "Безопасность",
+  "frame.section_start": "Подключение",
+  "frame.section_founder": "Основатель",
+  "frame.section_video": "Видео",
+  "frame.section_faq": "Вопросы",
+  "frame.section_contacts": "Контакты",
+  "frame.current_label": "Сейчас",
 
   "footer.tagline": "Цифровая платформа управления учебным процессом",
 

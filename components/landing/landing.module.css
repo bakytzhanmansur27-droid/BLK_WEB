@@ -80,21 +80,6 @@ html:has(.root) {
   display: inline-block;
 }
 
-/* ─── Появление ─────────────────────────────────────────────────────────── */
-
-.root[data-fx] [data-reveal]:not([data-shown]) {
-  opacity: 0;
-  transform: translateY(12px);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .root [data-reveal] {
-    transition:
-      opacity 320ms var(--g-ease),
-      transform 320ms var(--g-ease);
-  }
-}
-
 /* ─── Кнопки: прямоугольные, главная залитая, вторая с обводкой ─────────── */
 
 .btn {
@@ -1731,11 +1716,14 @@ html:has(.root) {
   }
 }
 
-@media (min-width: 1200px) {
+/* С правой колонкой (от 1024 px) три и четыре колонки — только на широких */
+@media (min-width: 1360px) {
   .cols3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
 
+@media (min-width: 1600px) {
   .cols4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1755,5 +1743,198 @@ html:has(.root) {
 
   .heroNote {
     text-align: right;
+  }
+}
+
+/* ─── Движение: правая колонка, линейка, появление ─────────────────────── */
+
+/*
+ * Только transform и opacity. Hero виден с первого кадра: слова заголовка
+ * встают с полупрозрачного (LCP не ждёт анимации), ниже экрана — [data-reveal]
+ * (landing-fx.tsx), ячейки сеток — каскадом по --i. prefers-reduced-motion —
+ * без анимаций: data-fx не ставится, всё видно сразу.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    animation: l-word 520ms var(--g-ease) both;
+    animation-delay: calc(var(--w, 0) * 55ms);
+  }
+
+  .root [data-reveal] {
+    transition:
+      opacity 380ms var(--g-ease),
+      transform 380ms var(--g-ease);
+    transition-delay: calc(min(var(--i, 0), 5) * 60ms);
+  }
+}
+
+@keyframes l-word {
+  from {
+    opacity: 0.3;
+    transform: translateY(0.32em);
+  }
+}
+
+/* Скрыто только после запуска landing-fx.tsx и только ниже экрана */
+.root[data-fx] [data-reveal]:not([data-shown]) {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.aside,
+.ruler {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .root {
+    --l-right: 56px;
+    --l-aside: clamp(232px, 21vw, 300px);
+  }
+
+  .frame {
+    border-right: 1px solid var(--l-line);
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--l-aside);
+  }
+
+  .aside {
+    display: block;
+    border-top: 1px solid var(--l-line);
+    border-left: 1px solid var(--l-line);
+  }
+
+  .asideInner {
+    position: sticky;
+    top: calc(var(--l-header) + env(safe-area-inset-top));
+    padding: 32px 24px 40px;
+    container-type: inline-size;
+  }
+
+  .asideMeta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--l-line);
+    color: var(--l-muted);
+  }
+
+  .asideMeta > span:last-child {
+    color: var(--g-accent-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Крупное имя раздела капсом: высота — две строки всегда, при смене имени
+   * список под ним не сдвигается. Размер — от ширины колонки (cqi): самое
+   * длинное слово (12 букв) встаёт в строку целиком.
+   */
+  .asideTitle {
+    display: flex;
+    align-items: flex-end;
+    height: 2.1em;
+    margin: 20px 0 24px;
+    overflow: hidden;
+    font-family: var(--l-display);
+    font-size: min(30px, 9.6cqi);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    overflow-wrap: normal;
+  }
+
+  .asideList {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--l-line);
+  }
+
+  .asideList a {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--l-line);
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--l-muted);
+    transition:
+      color var(--g-fast) var(--g-ease),
+      background-color var(--g-fast) var(--g-ease);
+  }
+
+  .asideList a:hover {
+    color: var(--color-blk-text);
+  }
+
+  .asideList a > span {
+    flex: none;
+  }
+
+  .asideList a[aria-current] {
+    background: var(--color-blk-accent);
+    color: var(--g-on-accent);
+  }
+
+  /* Линейка: деления каждые 8 px, крупные — каждые 40 px, полоса и счётчик */
+  .ruler {
+    position: fixed;
+    top: calc(var(--l-header) + env(safe-area-inset-top));
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: block;
+    width: var(--l-right);
+    pointer-events: none;
+  }
+
+  .rulerTrack {
+    position: absolute;
+    top: 20px;
+    right: 14px;
+    bottom: 52px;
+    left: 0;
+    background:
+      repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.34) 0 1px,
+          transparent 1px 40px
+        )
+        right / 18px 100% no-repeat,
+      repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.16) 0 1px,
+          transparent 1px 8px
+        )
+        right / 9px 100% no-repeat;
+  }
+
+  .rulerFill {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 2px;
+    height: 100%;
+    background: var(--color-blk-accent);
+    transform: scaleY(0);
+    transform-origin: top;
+    will-change: transform;
+  }
+
+  .rulerCount {
+    position: absolute;
+    right: 0;
+    bottom: 20px;
+    left: 0;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--color-blk-text);
   }
 }
