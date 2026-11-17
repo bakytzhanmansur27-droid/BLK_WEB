@@ -643,11 +643,15 @@ html:has(.root) {
   color: var(--g-accent-soft);
 }
 
-/* Макет как снимок: рамка-линия, подпись капсом под ним */
+/*
+ * Макет как снимок: рамка-линия со скруглением карточки приложения
+ * (--g-radius-card), подпись капсом под ним
+ */
 .shot {
   min-width: 0;
   margin: 0;
   border: 1px solid var(--l-line);
+  border-radius: var(--g-radius-card);
 }
 
 .roleMock {
@@ -794,6 +798,7 @@ html:has(.root) {
   width: 100%;
   height: auto;
   border: 1px solid var(--l-line);
+  border-radius: var(--g-radius-card);
 }
 
 .founderBody {
@@ -855,7 +860,9 @@ html:has(.root) {
 
 .video {
   max-width: 900px;
+  overflow: hidden;
   border: 1px solid var(--l-line);
+  border-radius: var(--g-radius-card);
 }
 
 /* Вопросы */
