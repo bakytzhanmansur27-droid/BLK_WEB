@@ -90,7 +90,8 @@ html:has(.root) {
   min-height: 48px;
   padding: 0 22px;
   border: 1px solid transparent;
-  border-radius: 0;
+  /* Радиус — как у кнопок приложения (rounded-xl) */
+  border-radius: var(--radius-xl);
   font-family: var(--l-mono);
   font-size: 13px;
   font-weight: 500;
@@ -203,6 +204,7 @@ html:has(.root) {
 
 .nav > a {
   padding: 7px 10px;
+  border-radius: calc(var(--radius-xl) - 4px);
   font-size: 12px;
 }
 
@@ -239,6 +241,7 @@ html:has(.root) {
   justify-content: center;
   min-width: 36px;
   min-height: 36px;
+  border-radius: calc(var(--radius-xl) - 4px);
   font-family: var(--l-mono);
   font-size: 12px;
   font-weight: 500;
@@ -262,6 +265,7 @@ html:has(.root) {
   width: 40px;
   height: 40px;
   border: 1px solid var(--l-line-strong);
+  border-radius: var(--radius-xl);
   cursor: pointer;
   list-style: none;
 }
@@ -574,16 +578,19 @@ html:has(.root) {
   color: var(--g-accent-faint);
 }
 
-/* Роли: вкладки — сегменты с линией, выбранная — блоком */
+/*
+ * Роли: вкладки — сегменты в рамке, выбранная — блоком. Радиусы — как у
+ * переключателя приложения (.g-seg): рамка rounded-xl, пункт на 3 px меньше.
+ */
 
 .root .roleTabs {
   width: fit-content;
   max-width: 100%;
   margin-bottom: 28px;
-  padding: 0;
-  gap: 0;
+  padding: 3px;
+  gap: 2px;
   border: 1px solid var(--l-line-strong);
-  border-radius: 0;
+  border-radius: var(--radius-xl);
   background: none;
   box-shadow: none;
 }
@@ -591,9 +598,9 @@ html:has(.root) {
 .root .roleTabs > button {
   flex: 1 1 auto;
   justify-content: center;
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 16px;
-  border-radius: 0;
+  border-radius: calc(var(--radius-xl) - 3px);
   font-family: var(--l-mono);
   font-size: 12px;
   letter-spacing: 0.12em;
@@ -612,10 +619,6 @@ html:has(.root) {
     font-size: 11px;
     letter-spacing: 0.06em;
   }
-}
-
-.root .roleTabs > button + button {
-  border-left: 1px solid var(--l-line);
 }
 
 .root .roleTabs > button[aria-selected="true"] {
@@ -673,6 +676,7 @@ html:has(.root) {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--l-line-strong);
+  border-radius: var(--radius-xl);
   color: var(--color-blk-text);
   transition:
     opacity var(--g-fast) var(--g-ease),
@@ -724,6 +728,7 @@ html:has(.root) {
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--l-line-strong);
+  border-radius: var(--radius-xl);
   font-size: 14px;
 }
 
@@ -755,8 +760,9 @@ html:has(.root) {
 }
 
 .accentDot {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
 }
 
 .brandStage {
@@ -838,6 +844,7 @@ html:has(.root) {
   width: 44px;
   height: 44px;
   border: 1px solid var(--l-line-strong);
+  border-radius: var(--radius-xl);
   color: var(--g-accent-soft);
   transition: background-color var(--g-fast) var(--g-ease);
 }
