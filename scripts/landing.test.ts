@@ -95,6 +95,7 @@ describe("блок основателя", () => {
         "founder.certificate",
         "founder.kicker",
         "founder.name",
+        "founder.photo_alt",
         "founder.role",
         "founder.study",
         "founder.text",
@@ -102,6 +103,8 @@ describe("блок основателя", () => {
     }
     const ru = dictionary("ru");
     assert.equal(ru["founder.role"], "Основатель и разработчик Blvck.App");
+    // Подпись фото — только роль, без имени
+    assert.equal(ru["founder.photo_alt"], "Основатель Blvck.App");
     assert.equal(ru["founder.study"], "Студент ТарГУ им. М.Х. Дулати");
     assert.match(ru["founder.text"], /^Blvck\.App спроектирован/);
     assert.match(ru["founder.certificate"], /№ 80595 от 02\.11\.2026/);

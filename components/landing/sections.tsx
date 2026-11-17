@@ -631,10 +631,10 @@ export function Founder({ tr, num }: Section) {
       <SectionHead num={num} label={tr("landing.founder.kicker")} />
       <div className={s.founder} data-reveal>
         <Image
-          src="/founder.jpg"
-          alt={tr("landing.founder.name")}
-          width={960}
-          height={1161}
+          src="/founder-v2.jpg"
+          alt={tr("landing.founder.photo_alt")}
+          width={800}
+          height={1063}
           sizes="(min-width: 1024px) 300px, (min-width: 640px) 240px, 100vw"
           className={s.founderPhoto}
         />

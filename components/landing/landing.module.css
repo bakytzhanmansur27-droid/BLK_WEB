@@ -794,9 +794,13 @@ html:has(.root) {
   gap: 28px;
 }
 
+/* Кадр 4:5, лицо — в верхней трети: обрезка без растяжения */
 .founderPhoto {
   width: 100%;
   height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 25%;
   border: 1px solid var(--l-line);
   border-radius: var(--g-radius-card);
 }
