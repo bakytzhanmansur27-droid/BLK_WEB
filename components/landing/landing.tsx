@@ -1,6 +1,6 @@
 import "@/app/glass.css";
 import { Menu } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { GlassZone } from "@/components/glass/zone";
 import { ACCENTS } from "@/lib/data/institution";
 import {
@@ -24,6 +24,7 @@ import {
   Start,
   Unique,
   Video,
+  hasVideo,
 } from "./sections";
 import { type LandingTr, landingTr } from "./text";
 import s from "./landing.module.css";
@@ -115,7 +116,7 @@ function Header({ lang, tr }: { lang: LandingLang; tr: LandingTr }) {
 
 function Footer({ lang, tr }: { lang: LandingLang; tr: LandingTr }) {
   return (
-    <footer className={s.footer}>
+    <footer className={`${s.footer} ${s.mono}`}>
       <div>
         <Wordmark />
         <p>{tr("landing.footer.tagline")}</p>
@@ -131,8 +132,12 @@ function Footer({ lang, tr }: { lang: LandingLang; tr: LandingTr }) {
 
 /**
  * Лендинг: серверный рендер в стеклянной зоне кабинетов. Акцент фирменный,
- * даже если в браузере сохранён личный акцент аккаунта. fontClass — шрифт
- * казахских букв, только у /kk.
+ * даже если в браузере сохранён личный акцент аккаунта. fontClass — шрифты
+ * казахских букв (cyrillic-ext), только у /kk.
+ *
+ * Каркас «технического журнала»: слева пустое поле с линией, разделы — под
+ * номерами 01, 02… через линии. Номера считаются здесь по порядку разделов:
+ * видео (LANDING_VIDEO_URL) появится — номера сдвинутся сами.
  */
 export function Landing({
   lang,
@@ -143,6 +148,21 @@ export function Landing({
 }) {
   const tr = landingTr(lang);
   const accent = ACCENTS[LANDING_ACCENT];
+  type Entry = readonly [string, (num: string) => ReactNode];
+  const sections: Entry[] = [
+    ["problem", (num) => <Problem tr={tr} num={num} />],
+    ["roles", (num) => <Roles tr={tr} num={num} />],
+    ["unique", (num) => <Unique tr={tr} num={num} />],
+    ["brand", (num) => <Brand tr={tr} num={num} lang={lang} />],
+    ["security", (num) => <Security tr={tr} num={num} />],
+    ["start", (num) => <Start tr={tr} num={num} />],
+    ["founder", (num) => <Founder tr={tr} num={num} />],
+    ...(hasVideo()
+      ? [["video", (num: string) => <Video tr={tr} num={num} />] as Entry]
+      : []),
+    ["faq", (num) => <Faq tr={tr} num={num} />],
+    ["contacts", (num) => <Cta tr={tr} num={num} />],
+  ];
   return (
     <div
       className="contents"
@@ -163,20 +183,21 @@ export function Landing({
         >
           <LandingFx />
           <Header lang={lang} tr={tr} />
-          <main id="top">
-            <Hero tr={tr} />
-            <Problem tr={tr} />
-            <Roles tr={tr} />
-            <Unique tr={tr} />
-            <Brand tr={tr} lang={lang} />
-            <Security tr={tr} />
-            <Start tr={tr} />
-            <Founder tr={tr} />
-            <Video tr={tr} />
-            <Faq tr={tr} />
-            <Cta tr={tr} />
-          </main>
-          <Footer lang={lang} tr={tr} />
+          <div className={s.frame}>
+            <main id="top">
+              <Hero tr={tr} />
+              <div className={s.body}>
+                <div className={s.sections}>
+                  {sections.map(([id, render], i) => (
+                    <Fragment key={id}>
+                      {render(String(i + 1).padStart(2, "0"))}
+                    </Fragment>
+                  ))}
+                </div>
+              </div>
+            </main>
+            <Footer lang={lang} tr={tr} />
+          </div>
         </div>
       </GlassZone>
     </div>

@@ -181,6 +181,15 @@
   "cta.telegram": "Telegram",
   "cta.instagram": "Instagram",
 
+  "frame.note_hero": "Веб · PWA · RU / KK / EN",
+  "frame.note_problem": "До · После",
+  "frame.note_roles": "Веб · Телефон",
+  "frame.note_unique": "Blink AI · QR · PDF",
+  "frame.note_brand": "RU / KK / EN",
+  "frame.note_security": "RLS · 2FA · CAPTCHA",
+  "frame.note_faq": "Облако · Excel · PWA",
+  "frame.open": "Открыть",
+
   "footer.tagline": "Цифровая платформа управления учебным процессом",
 
   "mock.student_name": "Айдана Серік",
