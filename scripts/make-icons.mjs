@@ -135,9 +135,14 @@ async function badge(size) {
     .toFile(`${OUT}/badge-v2-${size}.png`);
 }
 
-/** ICO с PNG внутри (понимают все современные браузеры и Windows Vista+). */
+/**
+ * ICO с PNG внутри (понимают все современные браузеры и Windows Vista+).
+ * PNG — RGBA: ICO с RGB внутри не читают ни Windows, ни сборка Next.
+ */
 async function favicon(sizes, file) {
-  const images = await Promise.all(sizes.map((s) => resized(s).toBuffer()));
+  const images = await Promise.all(
+    sizes.map((s) => resized(s).ensureAlpha().toBuffer()),
+  );
   const header = Buffer.alloc(6 + 16 * images.length);
   header.writeUInt16LE(0, 0);
   header.writeUInt16LE(1, 2); // 1 — иконка
