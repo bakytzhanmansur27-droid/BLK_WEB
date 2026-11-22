@@ -7,7 +7,7 @@ import { login, teacherClient } from "../helpers";
  * страница снова прокручивается колёсиком. Раньше вложенные окна, закрытые
  * разом, оставляли body { overflow: hidden }.
  */
-const IMAGE = "public/icons/icon-v2-512.png";
+const IMAGE = "public/icons/icon-v3-512.png";
 
 /** Страница заведомо длиннее экрана — прокручивать есть куда. */
 async function makeTall(page: Page) {

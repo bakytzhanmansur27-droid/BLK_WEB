@@ -43,11 +43,19 @@
 
 .wordmark {
   display: inline-flex;
-  align-items: baseline;
+  flex: none;
+  align-items: center;
+  gap: 10px;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+/* Надпись: точка и «App» — по базовой линии, знак слева — по центру */
+.wordmarkText {
+  display: inline-flex;
+  align-items: baseline;
 }
 
 .metal {

@@ -3,6 +3,7 @@
 import { ChevronDown, LogOut, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
+import { BlkLockup } from "@/components/brand/BlkMark";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -60,7 +61,9 @@ export function TeacherHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-5">
-        <BlkLogo className="text-3xl" />
+        <BlkLockup size={32} className="shrink-0 gap-2.5">
+          <BlkLogo className="text-3xl" />
+        </BlkLockup>
         <InstitutionBadge
           short
           className="max-w-44 border-l border-blk-border pl-5 max-sm:hidden"

@@ -161,6 +161,13 @@ html:has(.root) {
   flex: none;
 }
 
+/* Знак слева от надписи, по центру по вертикали */
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .mark {
   display: inline-flex;
   align-items: baseline;

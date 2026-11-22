@@ -1,5 +1,6 @@
 import { Clock, SearchX, ShieldCheck, ShieldX } from "lucide-react";
 import Link from "next/link";
+import { BlkMark } from "@/components/brand/BlkMark";
 import type { VerifyResult } from "@/lib/certificates/verify";
 import s from "./verify.module.css";
 import { tr } from "@/lib/i18n";
@@ -11,12 +12,15 @@ const ruDate = (iso: string) => iso.split("-").reverse().join(".");
 function Wordmark() {
   return (
     <Link href="/" aria-label="Blvck.App" className={s.wordmark}>
-      <span aria-hidden className={s.metal}>
-        Blvck
-      </span>
-      <span aria-hidden className={s.dot} />
-      <span aria-hidden className={`${s.metal} ${s.metalRose}`}>
-        App
+      <BlkMark size={28} />
+      <span className={s.wordmarkText}>
+        <span aria-hidden className={s.metal}>
+          Blvck
+        </span>
+        <span aria-hidden className={s.dot} />
+        <span aria-hidden className={`${s.metal} ${s.metalRose}`}>
+          App
+        </span>
       </span>
     </Link>
   );

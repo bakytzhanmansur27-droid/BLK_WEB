@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { BlkMark } from "@/components/brand/BlkMark";
 import { useDataStatus } from "@/lib/data/provider";
 import {
   APP_BACKGROUND,
@@ -82,6 +83,11 @@ html:not([${INTRO_GO_ATTR}]) .blk-intro::before{animation-play-state:paused}
 }
 .blk-intro[data-state=leave] .blk-intro-box{transform:scale(.96)}
 
+.blk-intro-lockup{display:flex;align-items:center;gap:clamp(10px,2.5vw,14px)}
+.blk-intro-mark{
+  width:clamp(56px,15vw,72px);height:auto;
+  animation:blk-intro-mark 650ms var(--ease) 100ms both;
+}
 .blk-intro-word{
   display:flex;align-items:baseline;margin:0;
   font-family:var(--font-geist-sans),system-ui,-apple-system,sans-serif;
@@ -123,6 +129,7 @@ html:not([${INTRO_GO_ATTR}]) .blk-intro::before{animation-play-state:paused}
 }
 
 @keyframes blk-intro-fade{from{opacity:0}to{opacity:1}}
+@keyframes blk-intro-mark{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes blk-intro-sharp{
   from{opacity:0;filter:blur(8px)}
   to{opacity:1;filter:none}
@@ -163,6 +170,7 @@ html[${INTRO_OUT_ATTR}=mobile] .g-island{animation-delay:${CASCADE_STEP_MS * 4}m
 @media (prefers-reduced-motion:reduce){
   .blk-intro{--leave:0ms}
   .blk-intro::before,
+  .blk-intro-mark,
   .blk-intro-name,
   .blk-intro-dot,
   .blk-intro-app,
@@ -267,13 +275,18 @@ function IntroOverlay({ onDone }: { onDone: () => void }) {
       data-state={leaving ? "leave" : "in"}
     >
       <div aria-hidden className="blk-intro-box">
-        <p className="blk-intro-word">
-          <span className="blk-intro-name">Blvck</span>
-          <span className="blk-intro-dot" />
-          <span ref={appRef} className="blk-intro-app">
-            App
-          </span>
-        </p>
+        {/* Знак слева от слова; lazy — пока заставка скрыта (display:none,
+            не играет), картинка не скачивается */}
+        <div className="blk-intro-lockup">
+          <BlkMark size={72} eager={false} className="blk-intro-mark" />
+          <p className="blk-intro-word">
+            <span className="blk-intro-name">Blvck</span>
+            <span className="blk-intro-dot" />
+            <span ref={appRef} className="blk-intro-app">
+              App
+            </span>
+          </p>
+        </div>
         <div className="blk-intro-bar">
           <i ref={fillRef} />
         </div>

@@ -4,6 +4,7 @@ import { LoaderCircle, LogOut } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Aurora, Glass, NeonRim } from "@/components/glass/glass";
+import { BlkLockup } from "@/components/brand/BlkMark";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { LanguageRow } from "@/components/ui/language-switch";
 import {
@@ -83,7 +84,9 @@ export function TermsGate({
       <div className="flex h-full w-full max-w-2xl flex-col gap-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-10 sm:pb-8">
         <header className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <BlkLogo className="text-2xl" />
+            <BlkLockup size={32} className="shrink-0 gap-2.5">
+              <BlkLogo className="text-2xl" />
+            </BlkLockup>
             <LanguageRow />
           </div>
           <div>

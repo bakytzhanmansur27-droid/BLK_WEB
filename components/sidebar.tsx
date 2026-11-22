@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { BlkLockup } from "@/components/brand/BlkMark";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { usePendingReceipts } from "@/components/payments/use-pending-receipts";
@@ -119,7 +120,10 @@ export function Sidebar() {
         href={ADMIN_HOME}
         className="self-start px-3 max-md:self-center max-md:px-0"
       >
-        <BlkLogo className="text-3xl max-md:text-base" />
+        {/* Узкая колонка (до md) — только знак: надписи там негде встать */}
+        <BlkLockup size={32} className="gap-2.5" markClassName="max-md:size-7">
+          <BlkLogo className="text-3xl max-md:hidden" />
+        </BlkLockup>
       </Link>
       <InstitutionBadge className="mt-4 px-3 max-md:hidden" />
 
