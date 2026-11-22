@@ -1,118 +1,230 @@
 /**
- * Иконки Blvck.App из design/icon-source.jpg (квадрат, чёрный фон, стеклянная
- * «B» с розовой точкой). Ресайз — Lanczos (sharp ставится вместе с next).
+ * Иконки Blvck.App из design/icon-source-v4-1024.png (квадрат 1024, почти
+ * чёрный фон, раскрытая стеклянная книга с «B», розовая дуга и искра).
+ * Рабочий исходник 1024 сделан из design/icon-source-v4.jpg (1502, Lanczos3).
+ * Ресайз — Lanczos3 (sharp ставится вместе с next), каждый размер — прямо из
+ * исходника 1024, не цепочкой из меньших. Все PNG — без потерь.
  * Запуск: node scripts/make-icons.mjs
  *
- * Имена с суффиксом -v2: старые иконки сидят в кеше браузеров, CDN Vercel и
- * ярлыков PWA — новый адрес их обходит. Следующая смена картинки — -v3.
+ * Имена с суффиксом -v3: старые иконки сидят в кеше браузеров, CDN Vercel и
+ * ярлыков PWA — новый адрес их обходит. Следующая смена картинки — -v4.
  *
- *   public/icons/icon-v2-{192,512}.png      manifest, purpose any
- *   public/icons/icon-v2-maskable-512.png   manifest, purpose maskable
- *   public/icons/apple-touch-icon-v2.png    180, ярлык iOS
- *   public/icons/icon-v2-32.png             <link rel="icon"> png
- *   public/icons/icon-v2-{96,256}.png       для мест внутри сайта
- *   public/icons/badge-v2-96.png            значок push в строке состояния Android
- *   app/favicon.ico                         16, 32, 48 (PNG внутри ICO)
+ *   public/icons/icon-v3-{192,512}.png      manifest, purpose any
+ *   public/icons/icon-v3-maskable-512.png   manifest, purpose maskable
+ *   public/icons/apple-touch-icon-v3.png    180, ярлык iOS
+ *   public/icons/icon-v3-32.png             <link rel="icon"> png
+ *   public/icons/icon-v3-{96,256}.png       знак внутри сайта (BlkMark)
+ *   public/icons/badge-v3-96.png            значок push в строке состояния Android
+ *   app/favicon.ico                         16, 32, 48 (PNG RGBA внутри ICO)
  */
 import sharp from "sharp";
 import { writeFileSync } from "node:fs";
 
-const SOURCE = "design/icon-source.jpg";
+const SOURCE = "design/icon-source-v4-1024.png";
 const OUT = "public/icons";
 const KERNEL = sharp.kernel.lanczos3;
+/** Резкость после уменьшения — крупным иконкам (ярлык, manifest, сайт). */
+const SHARPEN = { sigma: 0.5 };
+const SHARP_SIZES = new Set([180, 192, 256, 512]);
 
-const resized = (size) =>
-  sharp(SOURCE).resize(size, size, { kernel: KERNEL }).png({
-    compressionLevel: 9,
-  });
+/** Обычная иконка: без прозрачности, углы квадратные (маску ставит система). */
+function resized(size) {
+  let img = sharp(SOURCE).removeAlpha().resize(size, size, { kernel: KERNEL });
+  if (SHARP_SIZES.has(size)) img = img.sharpen(SHARPEN);
+  return img.png({ compressionLevel: 9, adaptiveFiltering: true });
+}
 
-/** Цвет фона maskable — цвет углов исходника (среднее по 4 углам). */
-async function cornerColor() {
+/** Средний цвет рамки исходника шириной 8 px — фон maskable. */
+async function frameColor() {
+  const F = 8;
   const { data, info } = await sharp(SOURCE)
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const at = (x, y) => (y * info.width + x) * info.channels;
-  const m = 4;
-  const points = [
-    at(m, m),
-    at(info.width - 1 - m, m),
-    at(m, info.height - 1 - m),
-    at(info.width - 1 - m, info.height - 1 - m),
-  ];
-  const [r, g, b] = [0, 1, 2].map((c) =>
-    Math.round(points.reduce((s, i) => s + data[i + c], 0) / points.length),
-  );
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let y = 0; y < info.height; y++)
+    for (let x = 0; x < info.width; x++) {
+      const edge =
+        x < F || y < F || x >= info.width - F || y >= info.height - F;
+      if (!edge) continue;
+      const i = (y * info.width + x) * info.channels;
+      for (let c = 0; c < 3; c++) sum[c] += data[i + c];
+      n++;
+    }
+  const [r, g, b] = sum.map((v) => Math.round(v / n));
   return { r, g, b };
 }
 
 /**
- * Maskable: вся картинка на 80% по центру, вокруг — фон цвета углов.
- * Безопасная зона маски Android — круг 80% диаметра: «B.» внутри неё.
+ * Maskable: знак на 78% по центру, вокруг — средний цвет рамки исходника.
+ * Фон исходника — градиент, поэтому картинка переносится не квадратом, а по
+ * силуэту знака (с искрой) с мягким краем: вокруг знака остаётся немного его
+ * родного фона и растворяется в ровном цвете — квадрата не видно. Безопасная
+ * зона Android — круг 80% диаметра: книга, «B» и искра внутри неё.
  */
 async function maskable(size, background) {
-  const inner = Math.round(size * 0.8);
+  const inner = Math.round(size * 0.78);
+  const { mask, W, H } = await signMask({ withSparkle: true });
+  // Мягкий край: размытие силуэта ×2 — внутри знака 1, снаружи спад к 0
+  const soft = await sharp(Buffer.from(mask.map((v) => v * 255)), {
+    raw: { width: W, height: H, channels: 1 },
+  })
+    .blur(28)
+    .linear(2, 0)
+    .extractChannel(0)
+    .raw()
+    .toBuffer();
+  const alpha = await sharp(soft, { raw: { width: W, height: H, channels: 1 } })
+    .resize(inner, inner, { kernel: KERNEL })
+    .extractChannel(0)
+    .raw()
+    .toBuffer();
+  // Отдельным шагом: joinChannel sharp применяет до resize
+  const small = await sharp(SOURCE)
+    .removeAlpha()
+    .resize(inner, inner, { kernel: KERNEL })
+    .sharpen(SHARPEN)
+    .raw()
+    .toBuffer();
+  const sign = await sharp(small, {
+    raw: { width: inner, height: inner, channels: 3 },
+  })
+    .joinChannel(alpha, { raw: { width: inner, height: inner, channels: 1 } })
+    .png()
+    .toBuffer();
   await sharp({
     create: { width: size, height: size, channels: 3, background },
   })
-    .composite([
-      {
-        input: await sharp(SOURCE)
-          .resize(inner, inner, { kernel: KERNEL })
-          .toBuffer(),
-        gravity: "center",
-      },
-    ])
-    .png({ compressionLevel: 9 })
-    .toFile(`${OUT}/icon-v2-maskable-${size}.png`);
+    .composite([{ input: sign, gravity: "center" }])
+    .removeAlpha()
+    .png({ compressionLevel: 9, adaptiveFiltering: true })
+    .toFile(`${OUT}/icon-v3-maskable-${size}.png`);
+}
+
+/**
+ * Маска знака по исходнику 1024 (0/1 на пиксель). Светлые кромки стекла и
+ * розовые элементы → закрытие (утолщение, заливка всего, что не достижимо
+ * снаружи, обратное сужение) — сплошной силуэт без щелей в кромках.
+ *   withSparkle — оставить искру (иначе только самая крупная область: книга с «B»);
+ *   details     — вырезать внутренние кромки (страницы, корешок, контур «B»)
+ *                 и розовую дугу — по ним знак узнаётся и в 24 dp.
+ */
+async function signMask({ withSparkle = false, details = false } = {}) {
+  const { data, info } = await sharp(SOURCE)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width: W, height: H } = info;
+  const N = W * H;
+  const lit = new Uint8Array(N);
+  const pink = new Uint8Array(N);
+  for (let p = 0; p < N; p++) {
+    const [r, g, b] = [data[p * 3], data[p * 3 + 1], data[p * 3 + 2]];
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    pink[p] = r > 140 && r - g > 55 && b - g > 15 ? 1 : 0;
+    lit[p] = lum > 80 || pink[p] ? 1 : 0;
+  }
+  // Максимум по квадратному окну 2R+1 — построчно и по столбцам
+  const dilate = (m, R) => {
+    const pass = (src, horizontal) => {
+      const out = new Uint8Array(N);
+      const [outer, inner] = horizontal ? [H, W] : [W, H];
+      for (let o = 0; o < outer; o++) {
+        const at = (i) => (horizontal ? o * W + i : i * W + o);
+        let count = 0;
+        for (let i = 0; i < Math.min(R, inner); i++) count += src[at(i)];
+        for (let i = 0; i < inner; i++) {
+          if (i + R < inner) count += src[at(i + R)];
+          if (i - R - 1 >= 0) count -= src[at(i - R - 1)];
+          out[at(i)] = count > 0 ? 1 : 0;
+        }
+      }
+      return out;
+    };
+    return pass(pass(m, true), false);
+  };
+  const invert = (m) => m.map((v) => 1 - v);
+  const erode = (m, R) => invert(dilate(invert(m), R));
+  // Связные области (4-связность) того, где m = 1
+  const regions = (m) => {
+    const label = new Int32Array(N);
+    const sizes = [0];
+    for (let s = 0; s < N; s++) {
+      if (!m[s] || label[s]) continue;
+      const id = sizes.length;
+      let count = 0;
+      const q = [s];
+      label[s] = id;
+      while (q.length) {
+        const p = q.pop();
+        count++;
+        const x = p % W;
+        const near = [p - W, p + W, x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1];
+        for (const n of near) {
+          if (n < 0 || n >= N || !m[n] || label[n]) continue;
+          label[n] = id;
+          q.push(n);
+        }
+      }
+      sizes.push(count);
+    }
+    return { label, sizes };
+  };
+  // Закрытие с заливкой: всё, что не связано с краем кадра, — внутри
+  const CLOSE = 10;
+  const grown = dilate(lit, CLOSE);
+  const gaps = regions(invert(grown));
+  const edgeIds = new Set();
+  for (let i = 0; i < W; i++)
+    edgeIds.add(gaps.label[i]).add(gaps.label[N - 1 - i]);
+  for (let i = 0; i < H; i++)
+    edgeIds.add(gaps.label[i * W]).add(gaps.label[i * W + W - 1]);
+  const filled = new Uint8Array(N);
+  for (let p = 0; p < N; p++)
+    filled[p] = grown[p] || !edgeIds.has(gaps.label[p]) ? 1 : 0;
+  let mask = erode(filled, CLOSE);
+  // Книга с «B» — самая крупная область, искра — вторая
+  const { label, sizes } = regions(mask);
+  const order = sizes
+    .map((v, i) => [v, i])
+    .slice(1)
+    .sort((a, b) => b[0] - a[0]);
+  const keep = new Set(order.slice(0, withSparkle ? 2 : 1).map(([, i]) => i));
+  for (let p = 0; p < N; p++) mask[p] = keep.has(label[p]) ? 1 : 0;
+  if (details) {
+    // Внутренние кромки — светлые пиксели не ближе DEPTH к краю силуэта
+    const DEPTH = 34;
+    const deep = erode(mask, DEPTH);
+    const inner = new Uint8Array(N);
+    for (let p = 0; p < N; p++)
+      inner[p] = (lit[p] && deep[p]) || (pink[p] && mask[p]) ? 1 : 0;
+    const cut = dilate(inner, 6);
+    for (let p = 0; p < N; p++) if (cut[p]) mask[p] = 0;
+  }
+  return { mask, W, H };
 }
 
 /**
  * Значок push (строка состояния Android): система берёт только альфа-канал.
- * Светлые кромки «B» и точка → непрозрачные, тёмное стекло и фон → прозрачные;
- * кромки утолщены, чтобы контур читался в 24 dp. Отражение под базовой линией
- * отрезается, знак центрируется с полем 8%.
+ * Белый силуэт на прозрачном фоне, знак по центру с полем 8%.
  */
 async function badge(size) {
-  const N = size * 4;
-  const BRIGHT = 100; // порог яркости кромок (0–255)
-  const GROW = 2; // утолщение, пикселей рабочей сетки N
-  const BASELINE = 0.725; // низ «B.» в долях исходника — ниже только отражение
-  const { width = 1024, height = width } = await sharp(SOURCE).metadata();
-  const cut = Math.round(height * BASELINE);
-  const grey = await sharp(SOURCE)
-    .extract({ left: 0, top: 0, width, height: cut })
-    .greyscale()
-    .resize(N, Math.round((N * cut) / width), { kernel: KERNEL, fit: "fill" })
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { width: gw, height: gh } = grey.info;
-  const lit = (x, y) => grey.data[y * gw + x] > BRIGHT;
-  const mask = new Uint8Array(gw * gh);
-  let [x0, y0, x1, y1] = [gw, gh, -1, -1];
-  for (let y = 0; y < gh; y++)
-    for (let x = 0; x < gw; x++) {
-      let on = false;
-      for (let dy = -GROW; dy <= GROW && !on; dy++)
-        for (let dx = -GROW; dx <= GROW && !on; dx++) {
-          const [xx, yy] = [x + dx, y + dy];
-          on = xx >= 0 && yy >= 0 && xx < gw && yy < gh && lit(xx, yy);
-        }
-      if (!on) continue;
-      mask[y * gw + x] = 255;
-      [x0, y0, x1, y1] = [
-        Math.min(x0, x),
-        Math.min(y0, y),
-        Math.max(x1, x),
-        Math.max(y1, y),
-      ];
-    }
-  const box = { left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  const { mask, W, H } = await signMask({ details: true });
+  let [x0, y0, x1, y1] = [W, H, -1, -1];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++)
+      if (mask[y * W + x]) {
+        if (x < x0) x0 = x;
+        if (y < y0) y0 = y;
+        if (x > x1) x1 = x;
+        if (y > y1) y1 = y;
+      }
   const inner = Math.round(size * 0.84);
-  const glyph = await sharp(Buffer.from(mask), {
-    raw: { width: gw, height: gh, channels: 1 },
+  const glyph = await sharp(Buffer.from(mask.map((v) => v * 255)), {
+    raw: { width: W, height: H, channels: 1 },
   })
-    .extract(box)
+    .extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 })
     .resize(inner, inner, {
       kernel: KERNEL,
       fit: "contain",
@@ -132,7 +244,7 @@ async function badge(size) {
   })
     .joinChannel(alpha, { raw: { width: size, height: size, channels: 1 } })
     .png({ compressionLevel: 9 })
-    .toFile(`${OUT}/badge-v2-${size}.png`);
+    .toFile(`${OUT}/badge-v3-${size}.png`);
 }
 
 /**
@@ -164,12 +276,12 @@ async function favicon(sizes, file) {
   writeFileSync(file, Buffer.concat([header, ...images]));
 }
 
-const background = await cornerColor();
+const background = await frameColor();
 await Promise.all([
-  ...[512, 192, 256, 96, 32].map((s) =>
-    resized(s).toFile(`${OUT}/icon-v2-${s}.png`),
+  ...[512, 256, 192, 96, 32].map((s) =>
+    resized(s).toFile(`${OUT}/icon-v3-${s}.png`),
   ),
-  resized(180).toFile(`${OUT}/apple-touch-icon-v2.png`),
+  resized(180).toFile(`${OUT}/apple-touch-icon-v3.png`),
   maskable(512, background),
   badge(96),
   favicon([16, 32, 48], "app/favicon.ico"),
