@@ -7,6 +7,7 @@ import {
   fetchAppStatus,
   MAINTENANCE_RETURN_KEY,
 } from "@/components/app-status";
+import { BlkLockup } from "@/components/brand/BlkMark";
 import { BlkLogo } from "@/components/ui/blk-logo";
 import {
   primaryButtonClass,
@@ -96,7 +97,9 @@ export function MaintenanceScreen({ kind = "maintenance" }: { kind?: Kind }) {
 
   return (
     <main className="relative flex min-h-dvh flex-1 flex-col items-center justify-center overflow-hidden px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-blk-text">
-      <BlkLogo className="relative text-3xl" />
+      <BlkLockup size={56} className="relative gap-3">
+        <BlkLogo className="text-3xl" />
+      </BlkLockup>
       <section className="g-surface g-blur mt-8 flex w-full max-w-md flex-col items-center rounded-[var(--g-radius-hero)] px-6 py-8 text-center">
         <span className="flex size-12 items-center justify-center rounded-2xl bg-blk-accent/10 text-blk-accent">
           <screen.Icon className="size-6" />

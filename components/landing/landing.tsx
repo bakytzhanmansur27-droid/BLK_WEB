@@ -1,6 +1,7 @@
 import "@/app/glass.css";
 import { Menu } from "lucide-react";
 import { type CSSProperties, Fragment, type ReactNode } from "react";
+import { BlkMark } from "@/components/brand/BlkMark";
 import { GlassZone } from "@/components/glass/zone";
 import { ACCENTS } from "@/lib/data/institution";
 import {
@@ -29,14 +30,17 @@ import {
 import { type LandingTr, landingTr } from "./text";
 import s from "./landing.module.css";
 
-/** Словесный знак: точка круглая, рисуется не шрифтом. */
+/** Знак (иконка приложения) и словесный знак: точка круглая, не шрифтом. */
 function Wordmark() {
   return (
-    <span role="img" aria-label="Blvck.App" className={s.mark}>
-      <span aria-hidden>Blvck</span>
-      <i aria-hidden />
-      <span aria-hidden className={s.markApp}>
-        App
+    <span className={s.lockup}>
+      <BlkMark size={28} />
+      <span role="img" aria-label="Blvck.App" className={s.mark}>
+        <span aria-hidden>Blvck</span>
+        <i aria-hidden />
+        <span aria-hidden className={s.markApp}>
+          App
+        </span>
       </span>
     </span>
   );

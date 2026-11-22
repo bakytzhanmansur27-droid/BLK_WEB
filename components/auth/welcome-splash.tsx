@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { BlkMark } from "@/components/brand/BlkMark";
 import { tr } from "@/lib/i18n";
 
 /** Полноэкранное приветствие после входа; перенаправление делает родитель. */
@@ -25,18 +26,22 @@ export function WelcomeSplash({
       />
 
       <div className="g-surface g-blur relative w-full max-w-md rounded-[var(--g-radius-hero)] px-8 pt-9 pb-8 text-center motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
-        {/* Точка — круглая, как в BlkLogo (у Geist точка квадратная) */}
-        <h2
-          aria-label="Blvck.App"
-          className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]"
-        >
-          <span aria-hidden>Blvck</span>
-          <span
-            aria-hidden
-            className="mx-[0.06em] inline-block size-[0.2em] rounded-full bg-blk-accent shadow-[0_0_10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)]"
-          />
-          <span aria-hidden>App</span>
-        </h2>
+        {/* Знак слева от надписи; точка — круглая, как в BlkLogo (у Geist
+            точка квадратная). Появляется вместе с карточкой (blk-card-in) */}
+        <div className="flex items-center justify-center gap-3">
+          <BlkMark size={64} className="max-sm:size-14" />
+          <h2
+            aria-label="Blvck.App"
+            className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]"
+          >
+            <span aria-hidden>Blvck</span>
+            <span
+              aria-hidden
+              className="mx-[0.06em] inline-block size-[0.2em] rounded-full bg-blk-accent shadow-[0_0_10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)]"
+            />
+            <span aria-hidden>App</span>
+          </h2>
+        </div>
 
         <div className="mt-7 flex justify-center">
           <div className="relative flex size-16 items-center justify-center">
