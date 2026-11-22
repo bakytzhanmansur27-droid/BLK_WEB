@@ -8,8 +8,8 @@
  */
 
 /** Иконки — scripts/make-icons.mjs (APP_ICONS в lib/pwa.ts). */
-const ICON = "/icons/icon-v2-192.png";
-const BADGE = "/icons/badge-v2-96.png";
+const ICON = "/icons/icon-v3-192.png";
+const BADGE = "/icons/badge-v3-96.png";
 
 /** Новая версия кеша — сменить суффикс: старые удалятся при activate. */
 const STATIC_CACHE = "blk-static-v1";

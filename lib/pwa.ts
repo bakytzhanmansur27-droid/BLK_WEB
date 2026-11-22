@@ -10,16 +10,16 @@ import {
 export const APP_BACKGROUND = "#0a0a0c";
 
 /**
- * Иконка Blvck.App (стеклянная «B.»): файлы — scripts/make-icons.mjs из
- * design/icon-source.jpg. Суффикс -v2 — новый адрес мимо кеша браузеров, CDN
+ * Иконка Blvck.App (стеклянная книга с «B»): файлы — scripts/make-icons.mjs из
+ * design/icon-source-v4-1024.png. Суффикс -v3 — новый адрес мимо кеша браузеров, CDN
  * и ярлыков; следующая смена картинки — новый суффикс здесь и в скрипте.
  */
 export const APP_ICONS = {
-  any192: "/icons/icon-v2-192.png",
-  any512: "/icons/icon-v2-512.png",
-  maskable512: "/icons/icon-v2-maskable-512.png",
-  apple180: "/icons/apple-touch-icon-v2.png",
-  png32: "/icons/icon-v2-32.png",
+  any192: "/icons/icon-v3-192.png",
+  any512: "/icons/icon-v3-512.png",
+  maskable512: "/icons/icon-v3-maskable-512.png",
+  apple180: "/icons/apple-touch-icon-v3.png",
+  png32: "/icons/icon-v3-32.png",
 } as const;
 
 /**
@@ -50,7 +50,7 @@ export function pwaManifest({
       { src: APP_ICONS.any192, sizes: "192x192", type: "image/png" },
       { src: APP_ICONS.any512, sizes: "512x512", type: "image/png" },
       // Маска Android (круг, скруглённый квадрат) и заставка Android 12+:
-      // «B.» на 80% по центру — внутри безопасной зоны
+      // знак на 78% по центру — внутри безопасной зоны
       {
         src: APP_ICONS.maskable512,
         sizes: "512x512",
