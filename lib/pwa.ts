@@ -1,10 +1,26 @@
 import type { MetadataRoute } from "next";
-import { ADMIN_SECTIONS,
+import {
+  ADMIN_SECTIONS,
   ROLE_HOME,
-  STUDENT_MOBILE_HOME, TEACHER_MOBILE_HOME } from "@/lib/supabase/home";
+  STUDENT_MOBILE_HOME,
+  TEACHER_MOBILE_HOME,
+} from "@/lib/supabase/home";
 
 /** Фон приложения = фон системной заставки (Android) и стартовых картинок iOS. */
 export const APP_BACKGROUND = "#0a0a0c";
+
+/**
+ * Иконка Blvck.App (стеклянная «B.»): файлы — scripts/make-icons.mjs из
+ * design/icon-source.jpg. Суффикс -v2 — новый адрес мимо кеша браузеров, CDN
+ * и ярлыков; следующая смена картинки — новый суффикс здесь и в скрипте.
+ */
+export const APP_ICONS = {
+  any192: "/icons/icon-v2-192.png",
+  any512: "/icons/icon-v2-512.png",
+  maskable512: "/icons/icon-v2-maskable-512.png",
+  apple180: "/icons/apple-touch-icon-v2.png",
+  png32: "/icons/icon-v2-32.png",
+} as const;
 
 /**
  * PWA-манифест мобильного кабинета. У каждого кабинета свой id и start_url —
@@ -31,18 +47,12 @@ export function pwaManifest({
     theme_color: APP_BACKGROUND,
     background_color: APP_BACKGROUND,
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      // Заставка Android 12+ берёт maskable: логотип на ровном фоне APP_BACKGROUND,
-      // в безопасной зоне — без квадрата вокруг
+      { src: APP_ICONS.any192, sizes: "192x192", type: "image/png" },
+      { src: APP_ICONS.any512, sizes: "512x512", type: "image/png" },
+      // Маска Android (круг, скруглённый квадрат) и заставка Android 12+:
+      // «B.» на 80% по центру — внутри безопасной зоны
       {
-        src: "/icons/icon-maskable-192.png",
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "maskable",
-      },
-      {
-        src: "/icons/icon-maskable-512.png",
+        src: APP_ICONS.maskable512,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

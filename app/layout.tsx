@@ -30,7 +30,12 @@ import {
   PATH_HEADER,
   sectionRole,
 } from "@/lib/supabase/home";
-import { APP_BACKGROUND, introBootScript, IOS_STARTUP_IMAGES } from "@/lib/pwa";
+import {
+  APP_BACKGROUND,
+  APP_ICONS,
+  introBootScript,
+  IOS_STARTUP_IMAGES,
+} from "@/lib/pwa";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -64,6 +69,14 @@ export const metadata: Metadata = {
     template: "%s · Blvck.App",
   },
   description: "Blvck.App Platform",
+  // Иконки — APP_ICONS (scripts/make-icons.mjs); /favicon.ico — app/favicon.ico
+  icons: {
+    icon: [
+      { url: APP_ICONS.png32, sizes: "32x32", type: "image/png" },
+      { url: APP_ICONS.any192, sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: APP_ICONS.apple180, sizes: "180x180", type: "image/png" }],
+  },
   // Ярлык на экране «Домой» (iOS): без адресной строки, контент под статус-баром
   appleWebApp: {
     capable: true,

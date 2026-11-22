@@ -7,8 +7,9 @@
  * lib/push/server.ts.
  */
 
-const ICON = "/icons/icon-192.png";
-const BADGE = "/icons/badge-96.png";
+/** Иконки — scripts/make-icons.mjs (APP_ICONS в lib/pwa.ts). */
+const ICON = "/icons/icon-v2-192.png";
+const BADGE = "/icons/badge-v2-96.png";
 
 /** Новая версия кеша — сменить суффикс: старые удалятся при activate. */
 const STATIC_CACHE = "blk-static-v1";
