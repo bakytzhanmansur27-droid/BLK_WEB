@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CONTACTS } from "@/lib/contacts";
+import { APP_ICONS } from "@/lib/pwa";
 import { SITE_URL } from "@/lib/supabase/env";
 import {
   LANDING_HREF,
@@ -64,7 +65,7 @@ export function LandingJsonLd({
         "@id": organization,
         name: "Blvck.App",
         url: SITE_URL,
-        logo: `${SITE_URL}/icons/icon-512.png`,
+        logo: `${SITE_URL}${APP_ICONS.any512}`,
         description: tr("landing.meta.org_description"),
         email: CONTACTS.email,
         founder: { "@type": "Person", name: tr("landing.founder.name") },
