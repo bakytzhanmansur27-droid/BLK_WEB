@@ -1,7 +1,6 @@
 "use client";
 
 import Image, { type ImageLoader } from "next/image";
-import type { ReactNode } from "react";
 import { BlkWordmark, type WordmarkSize } from "./BlkWordmark";
 
 /**
@@ -73,31 +72,18 @@ const LOCKUP: Record<WordmarkSize, { mark: number; gap: string }> = {
  * внутри строки текста), всё в одну строку. Размер — одним пропом: шапки и
  * сайдбар — lg, вход, 404 и техработы — xl, ID-карта — sm / md.
  * wordClassName — классы надписи (например, скрыть её в узкой колонке).
- *
- * Пока экраны не переведены: число в size + children — прежний вид
- * (знак + произвольная надпись).
  */
 export function BlkLockup({
   size = "lg",
   className = "",
   markClassName,
   wordClassName,
-  children,
 }: {
-  size?: WordmarkSize | number;
+  size?: WordmarkSize;
   className?: string;
   markClassName?: string;
   wordClassName?: string;
-  children?: ReactNode;
 }) {
-  if (typeof size === "number") {
-    return (
-      <span className={`inline-flex items-center ${className || "gap-2.5"}`}>
-        <BlkMark size={size} className={markClassName} />
-        {children}
-      </span>
-    );
-  }
   const { mark, gap } = LOCKUP[size];
   return (
     <span className={`inline-flex shrink-0 items-center whitespace-nowrap ${gap} ${className}`}>
