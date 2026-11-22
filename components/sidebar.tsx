@@ -22,7 +22,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { BlkLockup } from "@/components/brand/BlkMark";
-import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { usePendingReceipts } from "@/components/payments/use-pending-receipts";
 import { useSignOut } from "@/components/ui/use-sign-out";
@@ -118,12 +117,15 @@ export function Sidebar() {
     <aside className="g-sidebar sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-blk-border bg-[#0e0e11] px-4 py-8 max-md:w-14 max-md:px-2 max-md:py-5">
       <Link
         href={ADMIN_HOME}
+        aria-label="Blvck.App"
         className="self-start px-3 max-md:self-center max-md:px-0"
       >
         {/* Узкая колонка (до md) — только знак: надписи там негде встать */}
-        <BlkLockup size={32} className="gap-2.5" markClassName="max-md:h-7 max-md:w-auto">
-          <BlkLogo className="text-3xl max-md:hidden" />
-        </BlkLockup>
+        <BlkLockup
+          size="lg"
+          markClassName="max-md:h-7 max-md:w-auto"
+          wordClassName="max-md:hidden"
+        />
       </Link>
       <InstitutionBadge className="mt-4 px-3 max-md:hidden" />
 

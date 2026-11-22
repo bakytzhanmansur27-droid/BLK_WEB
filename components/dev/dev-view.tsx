@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useState, useSyncExternalStore, type ComponentType } from "react";
 import { BlkLockup } from "@/components/brand/BlkMark";
-import { BlkLogo } from "@/components/ui/blk-logo";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { AiSection } from "./ai-section";
 import { HealthSection } from "./health-section";
@@ -111,9 +110,7 @@ export function DevView() {
     >
       <div className="mx-auto max-w-6xl">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <BlkLockup size={28} className="gap-2">
-            <BlkLogo className="text-2xl" />
-          </BlkLockup>
+          <BlkLockup size="lg" />
           <span className="rounded-full border border-blk-accent/30 bg-blk-accent/10 px-2.5 py-0.5 text-xs font-medium text-blk-accent">
             Разработчик
           </span>

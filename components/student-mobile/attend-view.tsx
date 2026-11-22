@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { QR_ERRORS, QR_ROTATE_SEC, type QrMarkResult } from "@/lib/data";
 import { BlkLockup } from "@/components/brand/BlkMark";
-import { BlkLogo } from "@/components/ui/blk-logo";
 import { useDataApi } from "@/lib/data/provider";
 import { AttendError, AttendSuccess } from "./attend-result";
 import { tr } from "@/lib/i18n";
@@ -47,9 +46,7 @@ export function AttendView({
 
   return (
     <main className="g-transparent mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-blk-bg px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-blk-text">
-      <BlkLockup size={32} className="self-start gap-2.5">
-        <BlkLogo className="text-2xl" />
-      </BlkLockup>
+      <BlkLockup size="lg" className="self-start" />
       <div className="flex flex-1 flex-col items-center justify-center">
         {state.kind === "pending" ? (
           <div className="flex flex-col items-center gap-3 text-sm text-blk-muted">

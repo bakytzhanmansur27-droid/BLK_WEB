@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { BlkLockup } from "@/components/brand/BlkMark";
-import { BlkLogo } from "@/components/ui/blk-logo";
 import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { FEATURES } from "@/lib/features";
 import { STUDENT_CARD_VALID_UNTIL, useCurrentStudent } from "./data";
@@ -44,12 +43,7 @@ export function IdCard({
         className={`relative flex items-center justify-between gap-3 ${large ? "mb-4" : "mb-2"}`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <BlkLockup
-            size={large ? 28 : 22}
-            className={`shrink-0 ${large ? "gap-2" : "gap-1.5"}`}
-          >
-            <BlkLogo className={large ? "text-base" : "text-sm"} />
-          </BlkLockup>
+          <BlkLockup size={large ? "md" : "sm"} />
           <InstitutionBadge
             size="sm"
             short

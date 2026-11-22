@@ -26,7 +26,7 @@ export function WelcomeSplash({
       />
 
       <div className="g-surface g-blur relative w-full max-w-md rounded-[var(--g-radius-hero)] px-8 pt-9 pb-8 text-center motion-safe:animate-[blk-card-in_500ms_cubic-bezier(0.16,1,0.3,1)]">
-        {/* Знак слева от надписи; точка — круглая, как в BlkLogo (у Geist
+        {/* Знак слева от надписи; точка — круглая, как в BlkWordmark (у Geist
             точка квадратная). Появляется вместе с карточкой (blk-card-in) */}
         <div className="flex items-center justify-center gap-3">
           <BlkMark size={64} className="max-sm:h-14 max-sm:w-auto" />

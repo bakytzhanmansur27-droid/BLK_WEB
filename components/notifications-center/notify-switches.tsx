@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { NOTIFY_LABEL, type NotifyKind } from "@/lib/data";
 import { useMyProfile } from "@/components/student-mobile/my-profile";
 import { BlkLockup } from "@/components/brand/BlkMark";
-import { BlkLogo } from "@/components/ui/blk-logo";
 import { PUSH_HINT, usePushDevice } from "./use-push";
 import { tr } from "@/lib/i18n";
 
@@ -79,7 +78,7 @@ export function PushSwitch() {
         {state === "ios-install" ? (
           <>
             {tr("common.notify_switches.na_iphone_push_prihodit_tolko")}{" "}
-            <Share className="inline size-4 align-text-bottom" />{" "}{tr("common.notify_switches.podelitsya_na_ekran_domoy_zatem")}{" "}<BlkLockup size={16} className="gap-1 align-text-bottom"><BlkLogo className="text-sm" /></BlkLockup>{" "}{tr("common.notify_switches.s_ekrana")}
+            <Share className="inline size-4 align-text-bottom" />{" "}{tr("common.notify_switches.podelitsya_na_ekran_domoy_zatem")}{" "}<BlkLockup size="xs" className="align-text-bottom" />{" "}{tr("common.notify_switches.s_ekrana")}
           </>
         ) : (
           PUSH_HINT[state]
