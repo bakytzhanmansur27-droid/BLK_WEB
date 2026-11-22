@@ -85,7 +85,7 @@ html:not([${INTRO_GO_ATTR}]) .blk-intro::before{animation-play-state:paused}
 
 .blk-intro-lockup{display:flex;align-items:center;gap:clamp(10px,2.5vw,14px)}
 .blk-intro-mark{
-  width:clamp(56px,15vw,72px);height:auto;
+  height:clamp(56px,15vw,72px);width:auto;
   animation:blk-intro-mark 650ms var(--ease) 100ms both;
 }
 .blk-intro-word{

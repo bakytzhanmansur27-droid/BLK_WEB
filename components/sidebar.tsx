@@ -121,7 +121,7 @@ export function Sidebar() {
         className="self-start px-3 max-md:self-center max-md:px-0"
       >
         {/* Узкая колонка (до md) — только знак: надписи там негде встать */}
-        <BlkLockup size={32} className="gap-2.5" markClassName="max-md:size-7">
+        <BlkLockup size={32} className="gap-2.5" markClassName="max-md:h-7 max-md:w-auto">
           <BlkLogo className="text-3xl max-md:hidden" />
         </BlkLockup>
       </Link>

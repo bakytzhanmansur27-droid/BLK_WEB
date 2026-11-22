@@ -29,7 +29,7 @@ export function WelcomeSplash({
         {/* Знак слева от надписи; точка — круглая, как в BlkLogo (у Geist
             точка квадратная). Появляется вместе с карточкой (blk-card-in) */}
         <div className="flex items-center justify-center gap-3">
-          <BlkMark size={64} className="max-sm:size-14" />
+          <BlkMark size={64} className="max-sm:h-14 max-sm:w-auto" />
           <h2
             aria-label="Blvck.App"
             className="blk-neon text-[34px] leading-none font-bold tracking-tight text-[#fbeef2] sm:text-[40px]"
