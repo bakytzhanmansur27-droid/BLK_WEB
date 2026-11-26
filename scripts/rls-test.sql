@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261113120000_payment_details должны быть применены.
+-- Миграции до 20261120120000_blink_attachments должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -2843,6 +2843,8 @@ declare
     'close_expired_attendance_sessions', 'notify_deadlines',
     'create_support_ticket', 'update_my_profile', 'set_my_locale', 'set_my_accent', 'accept_terms', 'take_ai_quota',
     'save_push_subscription', 'certificates_configured', 'payment_receipt_upload_ok',
+    -- вложения Blink: можно ли загрузить ещё (миграция 20261120120000_blink_attachments)
+    'blink_attachment_upload_ok',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -4772,6 +4774,174 @@ begin
     d_after = 'Новые реквизиты' and d_other_after = 'Счёт второго учреждения',
     coalesce(d_after, 'null') || ' · ' || coalesce(d_other_after, 'null'));
   perform pg_temp.check('payment_details', 'изменение реквизитов — в журнале', d_audit = 1, d_audit::text);
+end;
+$$;
+
+-- =============================================================================
+-- Вложения Blink (миграция 20261120120000_blink_attachments): приватный бакет
+-- blink-attachments, путь {institution_id}/{uid}/<файл>. Студент читает,
+-- загружает и удаляет только своё; вложение другого студента своего
+-- учреждения и вложение другого учреждения — не читает, не удаляет, в чужую
+-- папку не загружает; преподаватель и админ чужое не видят; anon — ничего;
+-- изменить файл нельзя; лимит загрузок в час. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  oth constant text := 'blink.other@rls.test';
+  far constant text := 'blink.far@rls.test';
+  u_oth constant uuid := 'c0000000-0000-4000-8000-0000000000b1';
+  u_far constant uuid := 'c0000000-0000-4000-8000-0000000000b2';
+  i2 uuid := gen_random_uuid();
+  adm text;
+  v_auid uuid;
+  v_inst uuid;
+  v_suid uuid;
+  v_tuid uuid;
+  v_own text;
+  v_oth text;
+  v_far text;
+  v_tea text;
+  b_err text;
+  b_bucket text;
+  b_own text;
+  b_oth text;
+  b_far text;
+  b_far_reads_own text;
+  b_tea text;
+  b_adm text;
+  b_anon text;
+  b_up_own text;
+  b_up_oth text;
+  b_up_inst text;
+  b_up_tea text;
+  b_up_adm text;
+  b_upd text;
+  b_del_oth text;
+  b_del_far text;
+  b_del_own text;
+  b_ok_before text;
+  b_ok_after text;
+begin
+  select s.profile_id, s.institution_id into v_suid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.profile_id into v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select lower(u.email), p.id into adm, v_auid
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_suid is null or v_tuid is null or adm is null
+     or not exists (select 1 from storage.buckets where id = 'blink-attachments') then
+    perform pg_temp.check('blink_attachments', 'вложения Blink', null,
+      'нет тестовых аккаунтов или бакета blink-attachments — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    -- Второй студент того же учреждения и студент другого учреждения
+    insert into public.institutions (id, name) values (i2, 'rls-test: вложения Blink');
+    insert into auth.users (id, email) values (u_oth, oth), (u_far, far);
+    update public.profiles set institution_id = v_inst, role = 'student' where id = u_oth;
+    update public.profiles set institution_id = i2, role = 'student' where id = u_far;
+
+    v_own := v_inst || '/' || v_suid || '/' || gen_random_uuid() || '.jpg';
+    v_oth := v_inst || '/' || u_oth || '/' || gen_random_uuid() || '.pdf';
+    v_far := i2 || '/' || u_far || '/' || gen_random_uuid() || '.png';
+    v_tea := v_inst || '/' || v_tuid || '/' || gen_random_uuid() || '.txt';
+    -- Файлы — как после загрузки
+    insert into storage.objects (bucket_id, name, owner) values
+      ('blink-attachments', v_own, v_suid),
+      ('blink-attachments', v_oth, u_oth),
+      ('blink-attachments', v_far, u_far),
+      ('blink-attachments', v_tea, v_tuid);
+
+    select public || ' ' || file_size_limit into b_bucket
+      from storage.buckets where id = 'blink-attachments';
+
+    -- Чтение (временную ссылку Storage выдаёт только по видимой строке)
+    b_own := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_own));
+    b_oth := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_oth));
+    b_far := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_far));
+    b_far_reads_own := pg_temp.val(far, format(
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_own));
+    b_tea := pg_temp.val(tea, format(
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments'' and name in (%L, %L)', v_own, v_oth));
+    b_adm := pg_temp.val(adm,
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments''');
+    b_anon := pg_temp.val(null,
+      'select count(*) from storage.objects where bucket_id = ''blink-attachments''');
+
+    -- Загрузка: своя папка — да; чужая папка, другое учреждение, админ — нет
+    b_up_own := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''blink-attachments'', %L, auth.uid())',
+      v_inst || '/' || v_suid || '/' || gen_random_uuid() || '.pdf'));
+    b_up_oth := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''blink-attachments'', %L, auth.uid())',
+      v_inst || '/' || u_oth || '/' || gen_random_uuid() || '.pdf'));
+    b_up_inst := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''blink-attachments'', %L, auth.uid())',
+      i2 || '/' || v_suid || '/' || gen_random_uuid() || '.pdf'));
+    b_up_tea := pg_temp.run(tea, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''blink-attachments'', %L, auth.uid())',
+      v_inst || '/' || v_tuid || '/' || gen_random_uuid() || '.jpg'));
+    b_up_adm := pg_temp.run(adm, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''blink-attachments'', %L, auth.uid())',
+      v_inst || '/' || v_auid || '/' || gen_random_uuid() || '.jpg'));
+
+    -- Изменить и удалить чужое — нет; своё удалить — да
+    b_upd := pg_temp.run(stu, format(
+      'update storage.objects set name = name where bucket_id = ''blink-attachments'' and name = %L', v_own));
+    b_del_oth := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_oth));
+    b_del_far := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_far));
+    b_del_own := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''blink-attachments'' and name = %L', v_own));
+
+    -- Лимит: 30 загрузок за час — дальше нельзя
+    b_ok_before := pg_temp.val(stu, 'select public.blink_attachment_upload_ok()');
+    perform pg_temp.clear_claims();
+    insert into storage.objects (bucket_id, name, owner)
+    select 'blink-attachments', v_inst || '/' || v_suid || '/' || gen_random_uuid() || '.jpg', v_suid
+      from generate_series(1, 30);
+    b_ok_after := pg_temp.val(stu, 'select public.blink_attachment_upload_ok()');
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then b_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('blink_attachments', 'сценарии выполнились без ошибок', b_err is null, b_err);
+  perform pg_temp.check('blink_attachments', 'бакет приватный, до 10 МБ', b_bucket = 'false 10485760', b_bucket);
+  perform pg_temp.check('blink_attachments', 'студент видит своё вложение', b_own = '1', b_own);
+  perform pg_temp.check('blink_attachments', 'студент не читает вложение другого студента', b_oth = '0', b_oth);
+  perform pg_temp.check('blink_attachments', 'студент не читает вложение другого учреждения', b_far = '0', b_far);
+  perform pg_temp.check('blink_attachments', 'студент другого учреждения не читает чужое вложение',
+    b_far_reads_own = '0', b_far_reads_own);
+  perform pg_temp.check('blink_attachments', 'преподаватель не видит вложения студентов', b_tea = '0', b_tea);
+  perform pg_temp.check('blink_attachments', 'админ не видит вложения', b_adm = '0', b_adm);
+  perform pg_temp.check('blink_attachments', 'anon не видит вложения', b_anon = '0' or b_anon like 'error:%', b_anon);
+  perform pg_temp.check('blink_attachments', 'студент загружает в свою папку', b_up_own = 'ok:1', b_up_own);
+  perform pg_temp.check('blink_attachments', 'в папку другого студента — нет', pg_temp.denied(b_up_oth), b_up_oth);
+  perform pg_temp.check('blink_attachments', 'в папку другого учреждения — нет', pg_temp.denied(b_up_inst), b_up_inst);
+  perform pg_temp.check('blink_attachments', 'преподаватель загружает в свою папку', b_up_tea = 'ok:1', b_up_tea);
+  perform pg_temp.check('blink_attachments', 'админ не загружает', pg_temp.denied(b_up_adm), b_up_adm);
+  perform pg_temp.check('blink_attachments', 'изменить файл нельзя', pg_temp.denied(b_upd), b_upd);
+  perform pg_temp.check('blink_attachments', 'чужое вложение не удалить', pg_temp.denied(b_del_oth), b_del_oth);
+  perform pg_temp.check('blink_attachments', 'вложение другого учреждения не удалить', pg_temp.denied(b_del_far), b_del_far);
+  perform pg_temp.check('blink_attachments', 'своё вложение удаляется', b_del_own = 'ok:1', b_del_own);
+  perform pg_temp.check('blink_attachments', 'лимит: 30 загрузок в час',
+    b_ok_before = 'true' and b_ok_after = 'false', b_ok_before || ' → ' || b_ok_after);
 end;
 $$;
 

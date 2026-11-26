@@ -53,7 +53,9 @@ export async function supabaseLikePglite(
   create table storage.objects (
     id uuid primary key default gen_random_uuid(),
     bucket_id text references storage.buckets (id), name text not null,
-    owner uuid, created_at timestamptz default now()
+    owner uuid, created_at timestamptz default now(),
+    -- size и mimetype — как пишет Storage после загрузки (лимиты вложений Blink)
+    metadata jsonb
   );
   alter table storage.objects enable row level security;
   create function storage.foldername(name text) returns text[]
