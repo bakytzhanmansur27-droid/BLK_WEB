@@ -493,7 +493,7 @@ function BlinkReply({
           {answer.source === "ai" && (
             <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
               <Sparkles className="size-3.5" aria-hidden />
-              {tr("common.blink_screen.ii")}
+              Blink
             </span>
           )}
           <p
