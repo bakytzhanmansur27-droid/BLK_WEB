@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowDown,
   ArrowRight,
   CalendarClock,
   Clock,
@@ -520,6 +521,11 @@ function BlinkChat({
         {/* Ввод: чипы (после первого сообщения), поле, отправка */}
         {/* Клавиатура открыта (data-kb) — без отступа safe-area снизу */}
         <div className="g-composer relative z-30 shrink-0 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-kb/blink:pb-2">
+          <JumpToEnd
+            shown={away}
+            unread={unread}
+            onClick={() => scrollToEnd("smooth")}
+          />
           {messages.length > 0 && (
             <div className="pt-2.5">
               <Chips chips={chips} onPick={ask} disabled={busy} />
@@ -643,6 +649,52 @@ function BlinkChat({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Кнопка ↓ «к последнему сообщению»: лента прокручена вверх дальше 200 px от
+ * низа. Над чипами и полем (часть поля ввода — двигается вместе с ним при
+ * клавиатуре); точка — пока читатель был наверху, пришёл ответ. Круг 40 px,
+ * область нажатия 44 px.
+ */
+function JumpToEnd({
+  shown,
+  unread,
+  onClick,
+}: {
+  shown: boolean;
+  unread: boolean;
+  onClick: () => void;
+}) {
+  const label = unread
+    ? `${tr("common.blink_screen.k_poslednemu")} · ${tr("common.blink_screen.novyy_otvet")}`
+    : tr("common.blink_screen.k_poslednemu");
+  return (
+    <button
+      type="button"
+      data-blink-jump
+      data-unread={unread || undefined}
+      onClick={onClick}
+      aria-label={label}
+      aria-hidden={!shown || undefined}
+      tabIndex={shown ? undefined : -1}
+      className={`absolute right-3 bottom-full mb-7 flex size-11 items-center justify-center rounded-full transition-[opacity,scale] duration-150 motion-reduce:transition-none ${
+        shown
+          ? "scale-100 opacity-100"
+          : "pointer-events-none scale-90 opacity-0"
+      }`}
+    >
+      <span className="g-surface flex size-10 items-center justify-center rounded-full bg-blk-card text-blk-accent">
+        <ArrowDown className="size-5" aria-hidden />
+      </span>
+      {unread && (
+        <span
+          aria-hidden
+          className="absolute top-0.5 right-0.5 size-2.5 rounded-full bg-blk-accent ring-2 ring-(--g-composer-solid,#07070b)"
+        />
+      )}
+    </button>
   );
 }
 

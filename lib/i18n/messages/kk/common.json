@@ -210,6 +210,8 @@
   "blink_screen.na_proverke": "{pending} тексеруде",
   "blink_screen.nachnetsya_cherez_min": "{value} минуттан кейін басталады",
   "blink_screen.napisat_blink": "Blink-ке жазу…",
+  "blink_screen.k_poslednemu": "Соңғы хабарламаға",
+  "blink_screen.novyy_otvet": "Жаңа жауап",
   "blink_screen.napisat_tekstom": "Мәтінмен жазу",
   "blink_screen.ne_poluchilos_otvetit_esche_raz": "Жауап беру мүмкін болмады — тағы бір рет {value}.",
   "blink_screen.ne_sdano": "{pending} тапсырылмаған",

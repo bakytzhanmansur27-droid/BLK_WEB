@@ -210,6 +210,8 @@
   "blink_screen.na_proverke": "{pending} на проверке",
   "blink_screen.nachnetsya_cherez_min": "Начнётся через {value} мин",
   "blink_screen.napisat_blink": "Написать Blink…",
+  "blink_screen.k_poslednemu": "К последнему сообщению",
+  "blink_screen.novyy_otvet": "Новый ответ",
   "blink_screen.napisat_tekstom": "Написать текстом",
   "blink_screen.ne_poluchilos_otvetit_esche_raz": "Не получилось ответить — {value} ещё раз.",
   "blink_screen.ne_sdano": "не сдано {pending}",

@@ -210,6 +210,8 @@
   "blink_screen.na_proverke": "{pending} under review",
   "blink_screen.nachnetsya_cherez_min": "Starts in {value} min",
   "blink_screen.napisat_blink": "Message Blink…",
+  "blink_screen.k_poslednemu": "Jump to latest message",
+  "blink_screen.novyy_otvet": "New reply",
   "blink_screen.napisat_tekstom": "Type instead",
   "blink_screen.ne_poluchilos_otvetit_esche_raz": "Could not answer — {value} again.",
   "blink_screen.ne_sdano": "{pending} not submitted",
