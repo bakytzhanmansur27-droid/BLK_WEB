@@ -108,6 +108,7 @@
   /* Шапка чата Blink: под ней прокручиваются сообщения — плотнее и сильнее размыто */
   --g-backdrop-header-blink: blur(20px) saturate(1.4);
   --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.8), rgba(7, 7, 11, 0.68));
+  --g-fill-composer: linear-gradient(rgba(7, 7, 11, 0.6), #07070b 16px);
   --g-backdrop-island: blur(24px) saturate(1.9);
 
   /* Кромка и тени */
@@ -191,6 +192,8 @@
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
   --g-backdrop-header-blink: none;
   --g-fill-header-blink: rgba(7, 7, 11, 0.94);
+  /* Без размытия — почти непрозрачно, иначе текст под полем читается */
+  --g-fill-composer: linear-gradient(rgba(7, 7, 11, 0.9), #07070b 16px);
   --g-backdrop-island: none;
   --g-fill: linear-gradient(
     145deg,
@@ -778,7 +781,8 @@ button.g-chip {
 /* Поле ввода Blink: тоже без сплошной плашки */
 [data-glass] .g-composer {
   border-color: transparent;
-  background: linear-gradient(rgba(7, 7, 11, 0), rgba(7, 7, 11, 0.72) 40%);
+  /* Сообщения прокручиваются под полем: плотнее к низу, без резкой границы сверху */
+  background: var(--g-fill-composer);
 }
 
 /*

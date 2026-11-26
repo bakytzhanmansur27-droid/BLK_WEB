@@ -283,6 +283,12 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
   await expect(
     page.getByRole("button", { name: "Прикрепить файл" }),
   ).toBeDisabled();
+  // На 360 px все три превью и их крестики — внутри экрана
+  await page.setViewportSize({ width: 360, height: 844 });
+  const lastRemove = page
+    .getByRole("button", { name: /Убрать «konspekt-po-fizike\.pdf»/ })
+    .boundingBox();
+  expect(((await lastRemove)?.x ?? 999) + ((await lastRemove)?.width ?? 0)).toBeLessThanOrEqual(360);
   await shot("drafts");
 
   await page.getByLabel("Вопрос для Blink").fill("Разбери, пожалуйста");
@@ -304,4 +310,10 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
     return { bg: before.backgroundImage + before.backgroundColor, blur: before.backdropFilter };
   });
   expect(header.bg).toMatch(/0\.8|0\.94/);
+  // Под полем ввода сообщения не просвечивают: подложка внизу непрозрачна
+  const composerFill = await page
+    .locator(".g-composer")
+    .filter({ visible: true })
+    .evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(composerFill).toContain("rgb(7, 7, 11) 16px");
 });

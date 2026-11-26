@@ -346,7 +346,7 @@ export function DraftStrip({
     <ul
       data-no-swipe
       data-blink-drafts
-      className="flex gap-2 overflow-x-auto px-4 pt-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex gap-2 overflow-x-auto pt-2.5 pl-4 [scrollbar-width:none] after:w-2 after:shrink-0 after:content-[''] [&::-webkit-scrollbar]:hidden"
     >
       {drafts.map((d) => {
         const loading = !d.uploaded;
@@ -369,7 +369,7 @@ export function DraftStrip({
                 className="size-16 rounded-xl border border-blk-border object-cover"
               />
             ) : (
-              <div className="flex h-16 w-52 items-center gap-2.5 rounded-xl border border-blk-border bg-(--blk-surface) py-2 pr-8 pl-2.5">
+              <div className="flex h-16 w-44 items-center gap-2.5 rounded-xl border border-blk-border bg-(--blk-surface) py-2 pr-8 pl-2.5">
                 <FileBadge mime={d.mime} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-blk-text">
