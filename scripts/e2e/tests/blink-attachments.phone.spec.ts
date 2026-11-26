@@ -88,6 +88,24 @@ test("меню скрепки, слишком большой файл и неп�
       path: test.info().outputPath(`blink-menu-${width}.png`),
     });
   }
+  // Под меню — затемнение на весь экран, шапка тоже под ним
+  const scrim = page.locator("[data-blink-scrim]");
+  await expect(scrim).toBeVisible();
+  const covers = await scrim.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(innerWidth / 2, 30);
+    return r.width === innerWidth && r.height === innerHeight && top === el;
+  });
+  expect(covers).toBe(true);
+  // Тап по затемнению закрывает меню и ничего под ним не нажимает
+  await page.mouse.click(180, 300);
+  await expect(menu).toBeHidden();
+  await expect(scrim).toHaveCount(0);
+  await expect(page.locator("[data-blink-attachments]")).toHaveCount(0);
+  await expect(page.getByText(/Чем помочь/)).toBeVisible();
+  // Esc — тоже закрывает
+  await page.getByRole("button", { name: "Прикрепить файл" }).click();
+  await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
 
@@ -310,10 +328,15 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
     return { bg: before.backgroundImage + before.backgroundColor, blur: before.backdropFilter };
   });
   expect(header.bg).toMatch(/0\.8|0\.94/);
-  // Под полем ввода сообщения не просвечивают: подложка внизу непрозрачна
+  // Под полем ввода сообщения не просвечивают: подложка непрозрачна, переход
+  // в прозрачность — над полем (без видимого верхнего края)
   const composerFill = await page
     .locator(".g-composer")
     .filter({ visible: true })
-    .evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(composerFill).toContain("rgb(7, 7, 11) 16px");
+    .evaluate((el) => {
+      const before = getComputedStyle(el, "::before");
+      return `${before.backgroundImage} | top=${before.top}`;
+    });
+  expect(composerFill).toContain("rgba(7, 7, 11, 0), rgb(7, 7, 11) 20px");
+  expect(composerFill).toContain("top=-20px");
 });

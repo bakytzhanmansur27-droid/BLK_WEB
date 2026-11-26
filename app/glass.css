@@ -108,7 +108,8 @@
   /* Шапка чата Blink: под ней прокручиваются сообщения — плотнее и сильнее размыто */
   --g-backdrop-header-blink: blur(20px) saturate(1.4);
   --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.8), rgba(7, 7, 11, 0.68));
-  --g-fill-composer: linear-gradient(rgba(7, 7, 11, 0.6), #07070b 16px);
+  --g-composer-solid: #07070b;
+  --g-composer-fade: 20px;
   --g-backdrop-island: blur(24px) saturate(1.9);
 
   /* Кромка и тени */
@@ -192,8 +193,6 @@
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
   --g-backdrop-header-blink: none;
   --g-fill-header-blink: rgba(7, 7, 11, 0.94);
-  /* Без размытия — почти непрозрачно, иначе текст под полем читается */
-  --g-fill-composer: linear-gradient(rgba(7, 7, 11, 0.9), #07070b 16px);
   --g-backdrop-island: none;
   --g-fill: linear-gradient(
     145deg,
@@ -778,11 +777,29 @@ button.g-chip {
   mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
 }
 
-/* Поле ввода Blink: тоже без сплошной плашки */
+/*
+ * Поле ввода Blink: сообщения прокручиваются под ним, поэтому само поле —
+ * на непрозрачной подложке (текст сквозь него не читается). Переход в
+ * прозрачность — над полем, псевдоэлементом: у подложки нет видимого
+ * верхнего края (на вебе он выглядел обрезанной карточкой под кнопками).
+ */
 [data-glass] .g-composer {
   border-color: transparent;
-  /* Сообщения прокручиваются под полем: плотнее к низу, без резкой границы сверху */
-  background: var(--g-fill-composer);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-glass] .g-composer::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--g-composer-fade)) 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    rgba(7, 7, 11, 0),
+    var(--g-composer-solid) var(--g-composer-fade)
+  );
 }
 
 /*
@@ -880,6 +897,10 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
  */
 [data-glass] [data-blink-wide] .g-composer {
   border-top-color: transparent;
+}
+
+/* Маска — только на подложке: на самом блоке она обрезала бы переход над ним */
+[data-glass] [data-blink-wide] .g-composer::before {
   -webkit-mask-image: var(--g-fade-sides);
   mask-image: var(--g-fade-sides);
 }

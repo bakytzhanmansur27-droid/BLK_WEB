@@ -55,6 +55,7 @@ import { useAccountKey, useDataStatus } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   AttachButton,
+  AttachScrim,
   DraftStrip,
   MessageAttachments,
   PhotoViewer,
@@ -178,8 +179,10 @@ function BlinkChat({
     null,
   );
 
+  const [attachOpen, setAttachOpen] = useState(false);
+
   useSwipeNav(paneRef, {
-    enabled: active && !historyOpen && !voiceOpen && !photo,
+    enabled: active && !historyOpen && !voiceOpen && !photo && !attachOpen,
     onPrev: () => closeBlink(),
     onNext: null,
   });
@@ -403,6 +406,12 @@ function BlinkChat({
         )}
       </main>
 
+      {/*
+        Под меню скрепки — затемнение на весь экран (и на шапку: тот же
+        z-30, но позже в разметке); поле ввода с меню — следующее, выше него
+      */}
+      {attachOpen && <AttachScrim onClose={() => setAttachOpen(false)} />}
+
       {/* Ввод: чипы (после первого сообщения), поле, отправка */}
       <div className="g-composer sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         {messages.length > 0 && (
@@ -416,6 +425,8 @@ function BlinkChat({
             <AttachButton
               onFiles={files.add}
               disabled={busy || files.full}
+              open={attachOpen}
+              onOpenChange={setAttachOpen}
             />
           )}
           <input

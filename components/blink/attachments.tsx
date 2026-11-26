@@ -191,15 +191,37 @@ export function useDraftAttachments(owner: AttachOwner | null) {
 const menuItemClass =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-blk-text active:bg-(--blk-surface) hover:bg-(--blk-surface)";
 
+/**
+ * Затемнение под меню скрепки — на весь экран, нажатие закрывает меню.
+ * Экран чата кладёт его между шапкой и полем ввода (поле с меню — выше).
+ * Закрытие — по click, не по pointerdown: тап, закрывший меню, не
+ * долетает до кнопки под затемнением.
+ */
+export function AttachScrim({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      aria-hidden
+      data-blink-scrim
+      onClick={onClose}
+      className="fixed inset-0 z-30 bg-black/55 motion-safe:animate-[blk-fade-in_0.15s_ease-out]"
+    />
+  );
+}
+
 /** Скрепка слева в поле ввода: меню «Фото» / «Камера» / «Файл». */
 export function AttachButton({
   onFiles,
   disabled,
+  open,
+  onOpenChange,
 }: {
   onFiles: (files: File[]) => void;
   disabled: boolean;
+  /** Меню открыто — состояние у экрана: под меню он рисует AttachScrim */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const setOpen = onOpenChange;
   const root = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -211,19 +233,13 @@ export function AttachButton({
       window.matchMedia("(pointer: coarse)").matches,
   );
 
+  // Esc закрывает; нажатие мимо меню — на затемнение (AttachScrim)
   useEffect(() => {
     if (!open) return;
-    const close = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open, setOpen]);
 
   const pick = (input: HTMLInputElement | null) => {
     setOpen(false);
@@ -239,7 +255,7 @@ export function AttachButton({
     <div ref={root} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
         disabled={disabled}
         aria-label={tr("common.blink_attach.attach")}
         aria-haspopup="menu"

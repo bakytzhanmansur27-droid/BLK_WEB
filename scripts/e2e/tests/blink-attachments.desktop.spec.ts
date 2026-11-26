@@ -42,6 +42,8 @@ test("веб: скрепка без камеры, фото в сообщении
   await page.goto("/student#blink");
   const composer = page.getByLabel("Вопрос для Blink");
   await expect(composer).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.screenshot({ path: test.info().outputPath("blink-web-empty.png") });
 
   await page.getByRole("button", { name: "Прикрепить файл" }).click();
   const menu = page.getByRole("menu");
