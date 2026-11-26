@@ -36,6 +36,7 @@ import {
   removeOldAttachments,
   type LoadedAttachments,
 } from "@/lib/blink/attachments-server";
+import { loadMemory, rememberExchange, type MemoryState } from "@/lib/blink/memory-server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
@@ -273,8 +274,14 @@ export async function POST(request: Request) {
   }
 
   // Строгий режим учреждения: без готовых полных решений домашних заданий.
-  // Колонки ещё нет (код раньше миграции) или ошибка — обычный режим
-  const strict = await blinkStrict(auth.supabase, auth.institutionId);
+  // Колонки ещё нет (код раньше миграции) или ошибка — обычный режим.
+  // Память Blink — только если включена у пользователя и в учреждении
+  const [strict, memory] = await Promise.all([
+    blinkStrict(auth.supabase, auth.institutionId),
+    loadMemory(auth.supabase, auth.userId, auth.institutionId).catch(
+      (): MemoryState => ({ enabled: false, reason: "unavailable" }),
+    ),
+  ]);
 
   const userId = auth.userId;
   const input: BlinkAiInput = {
@@ -289,6 +296,41 @@ export async function POST(request: Request) {
     shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
     files,
     strict,
+    memory: memory.enabled
+      ? memory.facts.map((f) => f.fact)
+      : memory.reason === "unavailable"
+        ? undefined
+        : null,
+  };
+
+  /**
+   * Запомнить обмен (лёгкая модель → факты): после ответа, не дольше
+   * оставшегося бюджета маршрута. Сколько фактов добавлено.
+   */
+  const remember = (answer: string) => {
+    const memoryTrace = newTrace();
+    const memoryStarted = Date.now();
+    return rememberExchange({
+      memory,
+      question,
+      answer,
+      userId,
+      institutionId: auth.institutionId,
+      apiKey,
+      timeoutMs: Math.min(12_000, startedAt + 57_000 - Date.now()),
+      trace: memoryTrace,
+    }).then((added) => {
+      if (memoryTrace.model)
+        logAiUsage({
+          institutionId: auth.institutionId,
+          role: auth.role,
+          feature: "blink-memory",
+          status: answeredStatus(memoryTrace),
+          trace: memoryTrace,
+          startedAt: memoryStarted,
+        });
+      return added;
+    });
   };
 
   /** Ошибка Gemini → ответ: код, текст и HTTP-статус. */
@@ -341,6 +383,11 @@ export async function POST(request: Request) {
           );
           log(answer.blocked ? "blocked" : answeredStatus(trace));
           send({ type: "done", text: answer.text });
+          // Ответ уже на экране; поток ещё открыт — пометка «Blink запомнил»
+          if (!answer.blocked && memory.enabled) {
+            const added = await remember(answer.text);
+            if (added > 0) send({ type: "memory", added });
+          }
         } catch (e) {
           const f = await failure(e);
           send({ type: "error", error: f.message, code: f.code });
@@ -362,6 +409,8 @@ export async function POST(request: Request) {
     const answer = await blinkWithGemini(input, apiKey, trace);
     // Фильтр выхода заменил ответ на R2 — в журнале blocked
     log(answer.blocked ? "blocked" : answeredStatus(trace));
+    // Без потока — память фоном, после ответа
+    if (!answer.blocked && memory.enabled) after(() => remember(answer.text));
     return NextResponse.json<BlinkAiResponse>({ text: answer.text });
   } catch (e) {
     const f = await failure(e);

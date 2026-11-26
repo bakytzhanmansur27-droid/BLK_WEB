@@ -75,7 +75,9 @@ export type BlinkAiErrorCode =
 export type BlinkStreamEvent =
   | { type: "delta"; text: string }
   | { type: "done"; text: string }
-  | { type: "error"; error: string; code: BlinkAiErrorCode };
+  | { type: "error"; error: string; code: BlinkAiErrorCode }
+  /** После done: память Blink добавила факты (пометка «Blink запомнил») */
+  | { type: "memory"; added: number };
 
 export type BlinkAiResponse =
   { text: string } | { error: string; code: BlinkAiErrorCode };
@@ -191,6 +193,8 @@ export async function aiAnswer(
   earlier: { path: string; name: string }[] = [],
   /** Текст ответа по мере генерации (стриминг); без него — ответ целиком */
   onText?: (textSoFar: string) => void,
+  /** Уже после ответа: Blink запомнил новый факт (событие memory потока) */
+  onMemory?: () => void,
 ): Promise<BlinkAnswer | null> {
   // Новые файлы заменяют прежние
   const previous = attachments.length ? [] : earlier;
@@ -229,7 +233,7 @@ export async function aiAnswer(
       ),
     });
     data = res.headers.get("content-type")?.includes("text/event-stream")
-      ? await readStream(res, onText)
+      ? await readStream(res, onText, onMemory)
       : ((await res.json().catch(() => null)) as BlinkAiResponse | null);
   } catch {
     return failed;
@@ -264,16 +268,21 @@ export async function aiAnswer(
  * Поток маршрута (BlinkStreamEvent): delta — весь текст на данный момент,
  * done — итог (после фильтра выхода сервера, может отличаться от потока),
  * error — как JSON-ошибка. Оборвался без done — null («не могу ответить»).
+ * Ответ отдаётся сразу на done: поток дочитывается фоном — после ответа
+ * сервер может прислать memory (Blink запомнил факт).
  */
-async function readStream(
+function readStream(
   res: Response,
   onText?: (textSoFar: string) => void,
+  onMemory?: () => void,
 ): Promise<BlinkAiResponse | null> {
   const reader = res.body?.getReader();
-  if (!reader) return null;
+  if (!reader) return Promise.resolve(null);
   const decoder = new TextDecoder();
   let buffer = "";
   let result: BlinkAiResponse | null = null;
+  let settle: (r: BlinkAiResponse | null) => void = () => {};
+  const answered = new Promise<BlinkAiResponse | null>((r) => (settle = r));
   const handle = (event: string) => {
     const data = event
       .split("\n")
@@ -288,19 +297,33 @@ async function readStream(
       return;
     }
     if (e.type === "delta") onText?.(e.text);
-    else if (e.type === "done") result = { text: e.text };
-    else result = { error: e.error, code: e.code };
-  };
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let at: number;
-    while ((at = buffer.indexOf("\n\n")) >= 0) {
-      handle(buffer.slice(0, at));
-      buffer = buffer.slice(at + 2);
+    else if (e.type === "memory") {
+      if (e.added > 0) onMemory?.();
+    } else {
+      result =
+        e.type === "done"
+          ? { text: e.text }
+          : { error: e.error, code: e.code };
+      settle(result);
     }
-  }
-  handle(buffer);
-  return result;
+  };
+  void (async () => {
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let at: number;
+        while ((at = buffer.indexOf("\n\n")) >= 0) {
+          handle(buffer.slice(0, at));
+          buffer = buffer.slice(at + 2);
+        }
+      }
+      handle(buffer);
+    } catch {
+      // Обрыв после ответа — ответ уже отдан; до ответа — null
+    }
+    settle(result);
+  })();
+  return answered;
 }

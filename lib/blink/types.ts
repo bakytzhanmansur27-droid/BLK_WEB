@@ -160,7 +160,9 @@ export type BlinkTarget =
   | "review"
   | "gradebook"
   | "tests"
-  | "modules";
+  | "modules"
+  /** Экран «Память Blink» (пометка «Blink запомнил») */
+  | "memory";
 
 /** Визуальный блок ответа — экран рисует его карточками. */
 export type BlinkCard =
@@ -210,6 +212,8 @@ export type BlinkAnswer = {
    * вложениями: файлы уже в Storage и не теряются)
    */
   retry?: { question: string; attachments: BlinkAttachment[] };
+  /** После этого ответа Blink запомнил новый факт (пометка «Blink запомнил») */
+  remembered?: boolean;
 };
 
 /** Подсказка до первого сообщения: текст и вопрос, который она задаёт. */
@@ -232,4 +236,6 @@ export type BlinkEngine = (
   earlier?: BlinkAttachment[],
   /** Ответ ИИ по мере генерации (стриминг): весь текст на данный момент */
   onText?: (textSoFar: string) => void,
+  /** Уже после ответа: Blink запомнил новый факт */
+  onMemory?: () => void,
 ) => Promise<BlinkAnswer>;

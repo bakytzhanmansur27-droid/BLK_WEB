@@ -44,6 +44,11 @@ export type BlinkAiInput = {
   files?: BlinkFiles;
   /** Строгий режим учреждения (institution_settings.blink_strict) */
   strict?: boolean;
+  /**
+   * Память Blink: факты пользователя (null — выключена им или учреждением,
+   * undefined — не поддерживается базой)
+   */
+  memory?: string[] | null;
 };
 
 /**
@@ -140,7 +145,13 @@ export async function blinkWithGemini(
     blinkContents(
       input.question,
       input.history ?? [],
-      blinkContext(input.role, input.language, input.subjects, input.shown),
+      blinkContext(
+        input.role,
+        input.language,
+        input.subjects,
+        input.shown,
+        input.memory,
+      ),
       input.files,
     ),
     apiKey,

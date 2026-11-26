@@ -9,6 +9,7 @@
  */
 import { aiAnswer } from "./ai";
 import { localAnswer } from "./local";
+import { isMemoryCommand } from "./memory";
 import { BLINK_MAX_QUESTION, REFUSALS, detectLanguage } from "./refusals";
 import type { BlinkEngine } from "./types";
 import { tr } from "@/lib/i18n";
@@ -21,6 +22,7 @@ export const answer: BlinkEngine = async (
   attachments = [],
   earlier = [],
   onText,
+  onMemory,
 ) => {
   // R6 — без локального разбора и без сети (сервер проверяет так же)
   if (question.trim().length > BLINK_MAX_QUESTION)
@@ -35,11 +37,13 @@ export const answer: BlinkEngine = async (
       attachments,
       [],
       onText,
+      onMemory,
     );
     return ai ?? { text: tr("common.blink_attach.ai_unavailable") };
   }
   const local = localAnswer(question, context);
-  if (!local.unknown) return local;
+  // «Запомни, что по оценкам…» — команда памяти, не вопрос об оценках
+  if (!local.unknown && !isMemoryCommand(question)) return local;
   const ai = await aiAnswer(
     question,
     context,
@@ -48,6 +52,7 @@ export const answer: BlinkEngine = async (
     [],
     earlier,
     onText,
+    onMemory,
   );
   if (!ai) return local;
   return {
