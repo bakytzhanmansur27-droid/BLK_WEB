@@ -37,6 +37,7 @@ import {
   type LoadedAttachments,
 } from "@/lib/blink/attachments-server";
 import { loadMemory, rememberExchange, type MemoryState } from "@/lib/blink/memory-server";
+import { buildPlatformContext } from "@/lib/blink/platform-server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
@@ -276,11 +277,13 @@ export async function POST(request: Request) {
   // Строгий режим учреждения: без готовых полных решений домашних заданий.
   // Колонки ещё нет (код раньше миграции) или ошибка — обычный режим.
   // Память Blink — только если включена у пользователя и в учреждении
-  const [strict, memory] = await Promise.all([
+  // Данные платформы — снимок кабинета под сессией пользователя (только своё)
+  const [strict, memory, platform] = await Promise.all([
     blinkStrict(auth.supabase, auth.institutionId),
     loadMemory(auth.supabase, auth.userId, auth.institutionId).catch(
       (): MemoryState => ({ enabled: false, reason: "unavailable" }),
     ),
+    buildPlatformContext(auth.supabase, role, auth.userId),
   ]);
 
   const userId = auth.userId;
@@ -296,6 +299,7 @@ export async function POST(request: Request) {
     shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
     files,
     strict,
+    platform,
     memory: memory.enabled
       ? memory.facts.map((f) => f.fact)
       : memory.reason === "unavailable"

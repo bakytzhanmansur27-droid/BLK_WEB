@@ -49,6 +49,11 @@ export type BlinkAiInput = {
    * undefined — не поддерживается базой)
    */
   memory?: string[] | null;
+  /**
+   * Данные платформы о самом пользователе (расписание, оценки, задания,
+   * модули, посещаемость — platform-context.ts); null — нет
+   */
+  platform?: string | null;
 };
 
 /**
@@ -151,6 +156,7 @@ export async function blinkWithGemini(
         input.subjects,
         input.shown,
         input.memory,
+        input.platform,
       ),
       input.files,
     ),
