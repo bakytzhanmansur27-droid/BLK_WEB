@@ -16,6 +16,7 @@ import {
   BLINK_MAX_SUBJECTS,
   type BlinkAiErrorCode,
   type BlinkAiResponse,
+  type BlinkStreamEvent,
 } from "@/lib/blink/ai";
 import {
   BLINK_MAX_QUESTION,
@@ -24,9 +25,10 @@ import {
   detectLanguage,
   limitText,
   overloadedText,
+  quotaText,
   testText,
 } from "@/lib/blink/refusals";
-import { blinkWithGemini } from "@/lib/blink/server";
+import { blinkWithGemini, type BlinkAiInput } from "@/lib/blink/server";
 import { BLINK_ATTACH_MAX, isOwnAttachmentPath } from "@/lib/blink/attachments";
 import {
   AttachmentError,
@@ -155,6 +157,7 @@ export async function POST(request: Request) {
     shown?: unknown;
     attachments?: unknown;
     earlierAttachments?: unknown;
+    stream?: unknown;
   } | null;
   const subjects = body?.subjects;
   const shown = body?.shown ?? [];
@@ -225,7 +228,8 @@ export async function POST(request: Request) {
   if (geminiOverloaded(geminiModel(), geminiFallbackModel())) {
     trace.failure = "quota";
     log("quota_429");
-    return error(503, overloadedText(lang), "overloaded");
+    // Пауза ставится только после 429 — это квота ключа, не перегрузка
+    return error(503, quotaText(lang), "overloaded");
   }
 
   // Вложения — до лимита: неверный файл не тратит вопрос. Скачивание — под
@@ -268,37 +272,114 @@ export async function POST(request: Request) {
     return error(429, limitText(lang, quota.retryAfter), "limit");
   }
 
-  try {
-    const answer = await blinkWithGemini(
-      {
-        question,
-        role,
-        language,
-        subjects: (subjects as string[])
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, BLINK_MAX_SUBJECTS),
-        history,
-        shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
-        files,
+  // Строгий режим учреждения: без готовых полных решений домашних заданий.
+  // Колонки ещё нет (код раньше миграции) или ошибка — обычный режим
+  const strict = await blinkStrict(auth.supabase, auth.institutionId);
+
+  const userId = auth.userId;
+  const input: BlinkAiInput = {
+    question,
+    role,
+    language,
+    subjects: (subjects as string[])
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, BLINK_MAX_SUBJECTS),
+    history,
+    shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
+    files,
+    strict,
+  };
+
+  /** Ошибка Gemini → ответ: код, текст и HTTP-статус. */
+  async function failure(
+    e: unknown,
+  ): Promise<{ status: number; message: string; code: BlinkAiErrorCode }> {
+    log(aiUsageStatus(e, trace));
+    // Ни одна модель не ответила (429 / 503 / таймаут) — лимит вернуть
+    if (e instanceof GenerateTestError && e.code === "overloaded") {
+      await refundAiQuota(userId, "blink");
+      // Квота бесплатного ключа Google (429) — свой текст, не «перегружен»
+      return {
+        status: 503,
+        message:
+          trace.failure === "quota" ? quotaText(lang) : overloadedText(lang),
+        code: "overloaded",
+      };
+    }
+    // Ключ задан, но Google отказал — «Сейчас не могу ответить»
+    // (unavailable здесь означал бы локальный ответ вместо ИИ)
+    if (e instanceof GenerateTestError)
+      return { status: 502, message: e.message, code: "network" };
+    logError("blink: gemini", e);
+    return { status: 502, message: "ИИ не ответил", code: "network" };
+  }
+
+  // Стриминг (клиент просит stream: true): события SSE — delta (весь
+  // проверенный текст на данный момент), done (итог после фильтра выхода),
+  // error. Проверки выше отвечают обычным JSON, как раньше.
+  if (body.stream === true) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: BlinkStreamEvent) =>
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        let last = 0;
+        try {
+          const answer = await blinkWithGemini(
+            input,
+            apiKey,
+            trace,
+            undefined,
+            (text) => {
+              // Не чаще раза в 60 мс: на экране — плавно, по сети — немного
+              const now = Date.now();
+              if (now - last < 60) return;
+              last = now;
+              send({ type: "delta", text });
+            },
+          );
+          log(answer.blocked ? "blocked" : answeredStatus(trace));
+          send({ type: "done", text: answer.text });
+        } catch (e) {
+          const f = await failure(e);
+          send({ type: "error", error: f.message, code: f.code });
+        } finally {
+          controller.close();
+        }
       },
-      apiKey,
-      trace,
-    );
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-store, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  }
+
+  try {
+    const answer = await blinkWithGemini(input, apiKey, trace);
     // Фильтр выхода заменил ответ на R2 — в журнале blocked
     log(answer.blocked ? "blocked" : answeredStatus(trace));
     return NextResponse.json<BlinkAiResponse>({ text: answer.text });
   } catch (e) {
-    log(aiUsageStatus(e, trace));
-    // Ни одна модель не ответила (429 / 503 / таймаут) — лимит вернуть
-    if (e instanceof GenerateTestError && e.code === "overloaded") {
-      await refundAiQuota(auth.userId, "blink");
-      return error(503, overloadedText(lang), "overloaded");
-    }
-    // Ключ задан, но Google отказал — «Сейчас не могу ответить»
-    // (unavailable здесь означал бы локальный ответ вместо ИИ)
-    if (e instanceof GenerateTestError) return error(502, e.message, "network");
-    logError("blink: gemini", e);
-    return error(502, "ИИ не ответил", "network");
+    const f = await failure(e);
+    return error(f.status, f.message, f.code);
   }
+}
+
+/** institution_settings.blink_strict учреждения пользователя; нет — false. */
+async function blinkStrict(
+  supabase: Supabase,
+  institutionId: string | null,
+): Promise<boolean> {
+  if (!institutionId) return false;
+  const { data, error: e } = await supabase
+    .from("institution_settings")
+    .select("blink_strict")
+    .eq("institution_id", institutionId)
+    .maybeSingle();
+  if (e) return false;
+  return (data as { blink_strict?: unknown } | null)?.blink_strict === true;
 }

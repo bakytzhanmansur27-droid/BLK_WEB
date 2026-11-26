@@ -124,6 +124,24 @@ export const geminiReply = (text: string, finishReason = "STOP") =>
     }),
     { status: 200, headers: { "content-type": "application/json" } },
   );
+/** Ответ streamGenerateContent (?alt=sse): каждый кусок — отдельное событие. */
+export const geminiStream = (pieces: string[], finishReason = "STOP") =>
+  new Response(
+    pieces
+      .map(
+        (text, i) =>
+          `data: ${JSON.stringify({
+            candidates: [
+              {
+                content: { parts: [{ text }] },
+                ...(i === pieces.length - 1 ? { finishReason } : {}),
+              },
+            ],
+          })}\r\n\r\n`,
+      )
+      .join(""),
+    { status: 200, headers: { "content-type": "text/event-stream" } },
+  );
 export const geminiCalls = () =>
   fetches.filter((f) => f.url.includes("generativelanguage.googleapis.com"));
 export const adminCalls = () => calls.filter((c) => c.client === "admin");

@@ -20,18 +20,35 @@ export const answer: BlinkEngine = async (
   shown,
   attachments = [],
   earlier = [],
+  onText,
 ) => {
   // R6 — без локального разбора и без сети (сервер проверяет так же)
   if (question.trim().length > BLINK_MAX_QUESTION)
     return { text: REFUSALS.R6[detectLanguage(question, "ru")] };
   // Файлы читает только ИИ: локальный разбор их не видит
   if (attachments.length) {
-    const ai = await aiAnswer(question, context, history, shown, attachments);
+    const ai = await aiAnswer(
+      question,
+      context,
+      history,
+      shown,
+      attachments,
+      [],
+      onText,
+    );
     return ai ?? { text: tr("common.blink_attach.ai_unavailable") };
   }
   const local = localAnswer(question, context);
   if (!local.unknown) return local;
-  const ai = await aiAnswer(question, context, history, shown, [], earlier);
+  const ai = await aiAnswer(
+    question,
+    context,
+    history,
+    shown,
+    [],
+    earlier,
+    onText,
+  );
   if (!ai) return local;
   return {
     ...ai,

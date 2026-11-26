@@ -305,6 +305,84 @@ export function quotaPauseSec(res: Response, body: unknown): number {
 const overloaded = () =>
   fail("ИИ сейчас перегружен — попробуй позже", "overloaded");
 
+const BLOCKED_FINISH = ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"];
+
+/**
+ * Ответ streamGenerateContent (?alt=sse): события «data: {…}» — куски того
+ * же GeminiResponse. onText получает весь текст на данный момент. Обрыв
+ * связи: ничего не пришло — ошибка сети, иначе — то, что успело прийти
+ * (finishReason "INTERRUPTED" — обрежется по предложению).
+ */
+async function readStream(
+  res: Response,
+  trace: GeminiTrace,
+  onText: (textSoFar: string) => void,
+): Promise<{ text: string; finishReason?: string }> {
+  const reader = res.body?.getReader();
+  if (!reader) throw networkError(new Error("no body"));
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer = "";
+  let finishReason: string | undefined;
+  const handle = (event: string) => {
+    const data = event
+      .split("\n")
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trim())
+      .join("");
+    if (!data) return;
+    let chunk: GeminiResponse;
+    try {
+      chunk = JSON.parse(data) as GeminiResponse;
+    } catch {
+      return;
+    }
+    const candidate = chunk.candidates?.[0];
+    if (
+      chunk.promptFeedback?.blockReason ||
+      BLOCKED_FINISH.includes(candidate?.finishReason ?? "")
+    ) {
+      console.error(
+        "[ai/gemini] blocked:",
+        chunk.promptFeedback?.blockReason ?? candidate?.finishReason,
+      );
+      throw fail(
+        "ИИ отказался обрабатывать этот материал — попробуйте другой текст",
+        "blocked",
+      );
+    }
+    const piece = (candidate?.content?.parts ?? [])
+      .filter((p) => !p.thought && p.text)
+      .map((p) => p.text)
+      .join("");
+    if (candidate?.finishReason) finishReason = candidate.finishReason;
+    if (piece) {
+      answer += piece;
+      trace.outputChars = answer.length;
+      onText(answer);
+    }
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let at: number;
+      while ((at = buffer.indexOf("\n\n")) >= 0) {
+        handle(buffer.slice(0, at));
+        buffer = buffer.slice(at + 2);
+      }
+    }
+    handle(buffer);
+  } catch (e) {
+    if (e instanceof GenerateTestError) throw e;
+    if (!answer) throw isTimeout(e) ? fail("ИИ не успел ответить", "network") : networkError(e);
+    console.warn("[ai/gemini] stream interrupted");
+    return { text: answer, finishReason: "INTERRUPTED" };
+  }
+  return { text: answer, finishReason };
+}
+
 /**
  * Текст ответа модели. Порядок — primary, затем secondary (если другая);
  * модель на паузе после 429 пропускается сразу, без запроса. primary — с
@@ -319,6 +397,13 @@ export async function requestGemini(
   secondary: string,
   call: GeminiCall,
   trace: GeminiTrace = newTrace(),
+  /**
+   * Стриминг (streamGenerateContent, SSE): весь текст ответа на данный
+   * момент — по мере генерации. Запасная модель — только пока ни одного
+   * байта ответа не пришло; после первого ответа бюджет первой модели больше
+   * не действует, остаётся общий timeoutMs.
+   */
+  onText?: (textSoFar: string) => void,
 ): Promise<{ text: string; finishReason?: string }> {
   const turns: GeminiTurn[] =
     typeof text === "string" ? [{ role: "user", text }] : text;
@@ -341,8 +426,41 @@ export async function requestGemini(
         : {}),
     },
   });
+  const end = Date.now() + call.timeoutMs;
+  // Стриминг: таймер, который после заголовков ответа продлевается до end
+  let streamTimer: ReturnType<typeof setTimeout> | undefined;
   const post = (model: string, deadline: number) => {
     trace.model = model;
+    let signal: AbortSignal;
+    if (onText) {
+      const ctrl = new AbortController();
+      const abort = () =>
+        ctrl.abort(new DOMException("Gemini timeout", "TimeoutError"));
+      clearTimeout(streamTimer);
+      streamTimer = setTimeout(abort, Math.max(1, deadline - Date.now()));
+      signal = ctrl.signal;
+      return fetch(
+        `${geminiEndpoint()}/${model}:streamGenerateContent?alt=sse`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body,
+          signal,
+          cache: "no-store",
+        },
+      ).then((res) => {
+        trace.httpStatus = res.status;
+        if (res.ok) {
+          // Модель начала отвечать — дальше только общий бюджет
+          clearTimeout(streamTimer);
+          streamTimer = setTimeout(abort, Math.max(1, end - Date.now()));
+        }
+        return res;
+      });
+    }
     return fetch(`${geminiEndpoint()}/${model}:generateContent`, {
       method: "POST",
       headers: {
@@ -359,7 +477,6 @@ export async function requestGemini(
     });
   };
 
-  const end = Date.now() + call.timeoutMs;
   const models = secondary !== primary ? [primary, secondary] : [primary];
   const ready = models.filter((m) => {
     const paused = modelPausedFor(m);
@@ -423,7 +540,19 @@ export async function requestGemini(
     trace.failure = null;
     break;
   }
-  if (!res) throw overloaded();
+  if (!res) {
+    clearTimeout(streamTimer);
+    throw overloaded();
+  }
+
+  if (onText && res.ok) {
+    try {
+      return await readStream(res, trace, onText);
+    } finally {
+      clearTimeout(streamTimer);
+    }
+  }
+  clearTimeout(streamTimer);
 
   if (!res.ok) {
     // Тело ответа Google в лог не пишем целиком: только статус и причину

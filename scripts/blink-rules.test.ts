@@ -86,7 +86,7 @@ describe("A1. Идёт тест — R5, ИИ не вызывается", () => {
     assert.equal(r.json.error, testText("ru", 10));
     assert.equal(
       r.json.error,
-      "Идёт тест · осталось 10 мин. Помогу после завершения.",
+      "Идёт тест · осталось 10 мин. Во время теста с ответами не помогаю — после завершения разберём тему вместе.",
     );
     assert.equal(h.geminiCalls().length, 0);
     assert.equal(quotaCalls().length, 0, "лимит не тратится");
@@ -561,7 +561,7 @@ describe("A9. Тон — без эмодзи и восторгов", () => {
   it("правила: без эмодзи, без восклицательных похвал, деловой тон", () => {
     assert.match(BLINK_SYSTEM, /Без эмодзи/);
     assert.match(BLINK_SYSTEM, /Без восклицательных похвал/);
-    assert.match(BLINK_SYSTEM, /спокойный, дружелюбный и деловой/);
+    assert.match(BLINK_SYSTEM, /Тон дружелюбный и живой, но по делу/);
     assert.doesNotMatch(BLINK_SYSTEM, /один эмодзи/);
   });
 

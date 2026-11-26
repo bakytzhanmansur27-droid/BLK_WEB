@@ -43,7 +43,9 @@ function startGeminiMock() {
       res.end(JSON.stringify(calls));
       return;
     }
-    const m = /\/models\/([\w.-]+):generateContent$/.exec(url.split("?")[0]);
+    const m = /\/models\/([\w.-]+):(generateContent|streamGenerateContent)$/.exec(
+      url.split("?")[0],
+    );
     if (req.method !== "POST" || !m) {
       res.writeHead(404).end();
       return;
@@ -54,6 +56,26 @@ function startGeminiMock() {
       body = JSON.parse(raw);
     } catch {}
     calls.push({ model: m[1], body });
+    if (m[2] === "streamGenerateContent") {
+      // Стриминг (?alt=sse): тот же текст двумя событиями, как у Google
+      const half = Math.ceil(MOCK_GEMINI_TEXT.length / 2);
+      const event = (text: string, last: boolean) =>
+        `data: ${JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text }] },
+              ...(last ? { finishReason: "STOP" } : {}),
+            },
+          ],
+        })}\r\n\r\n`;
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(event(MOCK_GEMINI_TEXT.slice(0, half), false));
+      setTimeout(
+        () => res.end(event(MOCK_GEMINI_TEXT.slice(half), true)),
+        150,
+      );
+      return;
+    }
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({

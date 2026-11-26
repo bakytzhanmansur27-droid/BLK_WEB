@@ -1,11 +1,16 @@
 import "server-only";
 
 import {
+  BLINK_DEEP_OUTPUT_TOKENS,
   BLINK_MAX_OUTPUT_TOKENS,
-  BLINK_SYSTEM,
+  MAX_ANSWER_CHARS,
+  MAX_DEEP_ANSWER_CHARS,
   blinkContents,
   blinkContext,
+  blinkSystem,
+  checkOutput,
   finalizeAnswer,
+  plainAnswer,
   type BlinkFiles,
   type BlinkTurn,
 } from "@/lib/ai/blink-rules";
@@ -23,7 +28,8 @@ import type { BlinkRole } from "./types";
 /**
  * Blink на Gemini — то, что локальный движок не распознал. В модель уходят
  * только вопрос, последние сообщения диалога с ИИ, роль, язык интерфейса,
- * названия своих дисциплин и разделы приложения. Правила — lib/ai/blink-rules.ts.
+ * названия своих дисциплин, разделы приложения и вложения. Правила —
+ * lib/ai/blink-rules.ts.
  */
 export type BlinkAiInput = {
   question: string;
@@ -34,25 +40,43 @@ export type BlinkAiInput = {
   history?: BlinkTurn[];
   /** Названия с последних карточек (shownCards) */
   shown?: string[];
-  /** Вложения сообщения (attachments-server.ts: loadAttachments) */
+  /** Вложения сообщения или последние вложения диалога (loadAttachments) */
   files?: BlinkFiles;
+  /** Строгий режим учреждения (institution_settings.blink_strict) */
+  strict?: boolean;
 };
 
 /**
- * Порядок моделей Blink — обратный генерации тестов: первой идёт быстрая
- * GEMINI_FALLBACK_MODEL (flash-lite, ответ за 1,5–7 с; правила Blink — 23/23
- * в docs/blink-eval.md), GEMINI_MODEL (3.8-flash) — запасная: при 429 /
- * 503 / таймауте первой. Раньше каждый вопрос сначала ждал 3.8-flash до 15 с
- * (она почти не отвечала), и ответ приходил через 12–22 с.
+ * Режим ответа: quick — короткий вопрос, быстрая модель; deep — вложения,
+ * разбор задачи, кода, темы или длинный вопрос: сильная модель и больше
+ * места под ответ. Короткие бытовые («пары завтра», «мои оценки») до ИИ не
+ * доходят вовсе — их отвечает локальный движок.
  */
-export const blinkModels = () => ({
-  primary: geminiFallbackModel(),
-  secondary: geminiModel(),
-});
+export type BlinkMode = "quick" | "deep";
 
-/** Короткий ответ — бюджет меньше, чем у теста (maxDuration маршрута 30 с). */
-const BLINK_CALL: GeminiCall = {
-  system: BLINK_SYSTEM,
+const DEEP_WORDS =
+  /объясн|разбер|разбор|подробн|домашк|задач|задани|лаб|реши|решени|код|програм|ошибк|провер|защит|конспект|вопрос.{0,12}к |тест|подготов|пример|түсіндір|талда|есеп|тапсырм|зертхана|код|explain|solve|homework|exercise|review|debug|lab\b/i;
+
+export function blinkMode(input: Pick<BlinkAiInput, "question" | "files">): BlinkMode {
+  if (input.files?.files.length) return "deep";
+  if (input.question.length > 280) return "deep";
+  return DEEP_WORDS.test(input.question) ? "deep" : "quick";
+}
+
+/**
+ * Модели Blink — единственное место выбора. quick: первой быстрая
+ * GEMINI_FALLBACK_MODEL (flash-lite, 1,5–7 с), запасная — GEMINI_MODEL.
+ * deep: первой GEMINI_MODEL (flash) — лучше читает фото, PDF и код и
+ * держит длинный разбор, запасная — flash-lite. 429 / 503 / таймаут первой —
+ * вторая (lib/ai/server.ts).
+ */
+export const blinkModels = (mode: BlinkMode = "quick") =>
+  mode === "deep"
+    ? { primary: geminiModel(), secondary: geminiFallbackModel() }
+    : { primary: geminiFallbackModel(), secondary: geminiModel() };
+
+/** Короткий ответ (maxDuration маршрута 60 с). */
+const QUICK_CALL: Omit<GeminiCall, "system"> = {
   timeoutMs: 25_000,
   primaryBudgetMs: 15_000,
   retryMinLeftMs: 10_000,
@@ -60,50 +84,82 @@ const BLINK_CALL: GeminiCall = {
 };
 
 /**
- * С вложениями — дольше: модель читает фото и PDF (maxDuration маршрута 60 с).
+ * Разбор: модель читает фото и PDF и пишет подробно. Бюджет первой модели —
+ * до первого байта ответа (стриминг), дальше — общий.
  */
-const BLINK_FILES_CALL: GeminiCall = {
-  ...BLINK_CALL,
-  timeoutMs: 50_000,
-  primaryBudgetMs: 28_000,
+const DEEP_CALL: Omit<GeminiCall, "system"> = {
+  timeoutMs: 55_000,
+  primaryBudgetMs: 25_000,
+  retryMinLeftMs: 10_000,
+  maxOutputTokens: BLINK_DEEP_OUTPUT_TOKENS,
 };
 
 export type BlinkAiResult = {
   text: string;
   /** Фильтр выхода заменил ответ на R2 (ai_usage.status = blocked) */
   blocked: boolean;
+  mode: BlinkMode;
 };
+
+/** Столько символов в конце ответа не показываем до проверки целиком (телефон, email). */
+const STREAM_HOLD = 32;
 
 export async function blinkWithGemini(
   input: BlinkAiInput,
   apiKey: string,
   trace?: GeminiTrace,
-  models = blinkModels(),
+  models?: { primary: string; secondary: string },
+  /**
+   * Стриминг: проверенный текст ответа на данный момент. Фильтр выхода
+   * (checkOutput) — на каждом шаге; не прошёл — дальше ничего не
+   * показывается, итог — R2. Последние STREAM_HOLD символов ждут проверки.
+   */
+  onText?: (safeTextSoFar: string) => void,
 ): Promise<BlinkAiResult> {
+  const mode = blinkMode(input);
+  const chosen = models ?? blinkModels(mode);
+  const lang = detectLanguage(input.question, input.language);
+  let stopped = false;
+  let shown = 0;
+  const stream = onText
+    ? (raw: string) => {
+        if (stopped) return;
+        const text = plainAnswer(raw);
+        if (!checkOutput(text).ok) {
+          stopped = true;
+          return;
+        }
+        const safe = text.slice(0, Math.max(0, text.length - STREAM_HOLD));
+        if (safe.length > shown) {
+          shown = safe.length;
+          onText(safe);
+        }
+      }
+    : undefined;
   const res = await requestGemini(
     blinkContents(
       input.question,
       input.history ?? [],
-      blinkContext(
-        input.role,
-        input.language,
-        input.subjects,
-        input.shown,
-      ),
+      blinkContext(input.role, input.language, input.subjects, input.shown),
       input.files,
     ),
     apiKey,
-    models.primary,
-    models.secondary,
-    input.files?.files.length ? BLINK_FILES_CALL : BLINK_CALL,
+    chosen.primary,
+    chosen.secondary,
+    {
+      system: blinkSystem({ strict: !!input.strict }),
+      ...(mode === "deep" ? DEEP_CALL : QUICK_CALL),
+    },
     trace,
+    stream,
   );
   const answer = finalizeAnswer(
     res.text,
-    res.finishReason,
-    detectLanguage(input.question, input.language),
+    res.finishReason === "INTERRUPTED" ? "MAX_TOKENS" : res.finishReason,
+    lang,
+    mode === "deep" ? MAX_DEEP_ANSWER_CHARS : MAX_ANSWER_CHARS,
   );
   if (!answer.text)
     throw new GenerateTestError("ИИ вернул пустой ответ", "bad_response");
-  return answer;
+  return { ...answer, mode };
 }
