@@ -86,7 +86,7 @@ describe("A1. Идёт тест — R5, ИИ не вызывается", () => {
     assert.equal(r.json.error, testText("ru", 10));
     assert.equal(
       r.json.error,
-      "Идёт тест · осталось 10 мин. Помогу после завершения.",
+      "Идёт тест · осталось 10 мин. Во время теста с ответами не помогаю — после завершения разберём тему вместе.",
     );
     assert.equal(h.geminiCalls().length, 0);
     assert.equal(quotaCalls().length, 0, "лимит не тратится");
@@ -508,7 +508,9 @@ describe("A7. ai_usage — каждый вызов, без текстов", () =
 });
 
 describe(`A8. История — не больше ${BLINK_MAX_HISTORY} сообщений`, () => {
-  const history = Array.from({ length: 10 }, (_, i) => ({
+  // Длиннее лимита на 4 сообщения: старые должны отрезаться
+  const total = BLINK_MAX_HISTORY + 4;
+  const history = Array.from({ length: total }, (_, i) => ({
     role: i % 2 ? "assistant" : "user",
     text: `сообщение-${i}`,
   }));
@@ -520,9 +522,12 @@ describe(`A8. История — не больше ${BLINK_MAX_HISTORY} сооб
     assert.equal(contents[0].role, "user");
     assert.match(contents.at(-1)!.parts[0].text, /А пример\?/);
     const raw = h.geminiCalls()[0].body;
-    assert.ok(raw.includes("сообщение-9"));
-    for (const i of [0, 1, 2, 3, 4, 5])
-      assert.ok(!raw.includes(`сообщение-${i}`), `ушло старое: ${i}`);
+    assert.ok(raw.includes(`сообщение-${total - 1}`));
+    for (let i = 0; i < total - (BLINK_MAX_HISTORY - 1); i++)
+      assert.ok(
+        !new RegExp(`сообщение-${i}(?![0-9])`).test(raw),
+        `ушло старое: ${i}`,
+      );
   });
   it("история с чужой ролью — 400, без Gemini", async () => {
     const r = await ask(STUDENT, {
@@ -533,7 +538,7 @@ describe(`A8. История — не больше ${BLINK_MAX_HISTORY} сооб
     assert.equal(h.geminiCalls().length, 0);
   });
   it("клиент шлёт не больше BLINK_MAX_HISTORY - 1 прошлых", () => {
-    const dialog = Array.from({ length: 8 }, (_, i) => ({
+    const dialog = Array.from({ length: BLINK_MAX_HISTORY }, (_, i) => ({
       question: `q${i}`,
       answer: { text: `a${i}`, source: "ai" as const },
     }));
@@ -556,7 +561,7 @@ describe("A9. Тон — без эмодзи и восторгов", () => {
   it("правила: без эмодзи, без восклицательных похвал, деловой тон", () => {
     assert.match(BLINK_SYSTEM, /Без эмодзи/);
     assert.match(BLINK_SYSTEM, /Без восклицательных похвал/);
-    assert.match(BLINK_SYSTEM, /спокойный, дружелюбный и деловой/);
+    assert.match(BLINK_SYSTEM, /Тон дружелюбный и живой, но по делу/);
     assert.doesNotMatch(BLINK_SYSTEM, /один эмодзи/);
   });
 

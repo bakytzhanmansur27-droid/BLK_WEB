@@ -42,6 +42,8 @@ export type LoadedAttachments = {
   texts: { name: string; text: string }[];
   /** Все файлы по порядку: имя и вид — для промпта */
   files: { name: string; kind: "image" | "pdf" | "text" }[];
+  /** Прикреплены раньше в диалоге, не в этом сообщении */
+  earlier?: boolean;
 };
 
 /** Распакованный document.xml DOCX — не больше (zip-бомба). */
@@ -58,20 +60,32 @@ const tidy = (text: string) =>
 const unsupported = () =>
   new AttachmentError(tr("common.blink_attach.unsupported"), 415);
 
+/**
+ * Скачать и проверить вложения. strict (файлы этого сообщения) — любой
+ * отказ — AttachmentError. earlier (прикреплённые раньше в диалоге) — файл,
+ * которого уже нет (удалён через 7 дней) или который не подошёл, тихо
+ * пропускается: вопрос без них всё равно уйдёт в ИИ.
+ */
 export async function loadAttachments(
   supabase: SupabaseClient,
   list: { path: string; name: string }[],
+  { earlier = false }: { earlier?: boolean } = {},
 ): Promise<LoadedAttachments> {
   const blobs = await Promise.all(
     list.map((f) => supabase.storage.from(BLINK_ATTACH_BUCKET).download(f.path)),
   );
-  const out: LoadedAttachments = { inline: [], texts: [], files: [] };
+  const out: LoadedAttachments = { inline: [], texts: [], files: [], earlier };
   let inlineBytes = 0;
   let textChars = 0;
-  for (const [i, { data, error }] of blobs.entries()) {
+
+  async function add(
+    data: Blob | null,
+    error: unknown,
+    file: { path: string; name: string },
+  ) {
     if (error || !data) {
       // Нет файла (удалён после 7 дней, чужой путь — RLS) — понятный текст
-      logError("blink: attachment download", error);
+      if (!earlier) logError("blink: attachment download", error);
       throw new AttachmentError(tr("common.blink_attach.missing"), 404);
     }
     if (data.size > BLINK_ATTACH_MAX_BYTES)
@@ -80,22 +94,25 @@ export async function loadAttachments(
         413,
       );
     const bytes = new Uint8Array(await data.arrayBuffer());
-    const path = list[i].path;
-    const name = attachmentName(list[i].name);
-    const mime = sniffAttachment(bytes, path);
-    if (!mime || mime === "image/heic" || mime !== attachmentMimeOfPath(path))
+    const name = attachmentName(file.name);
+    const mime = sniffAttachment(bytes, file.path);
+    if (
+      !mime ||
+      mime === "image/heic" ||
+      mime !== attachmentMimeOfPath(file.path)
+    )
       throw unsupported();
 
     if (isImageMime(mime) || mime === "application/pdf") {
-      inlineBytes += bytes.length;
-      if (inlineBytes > BLINK_INLINE_MAX_BYTES)
+      if (inlineBytes + bytes.length > BLINK_INLINE_MAX_BYTES)
         throw new AttachmentError(tr("common.blink_attach.total_too_big"), 413);
+      inlineBytes += bytes.length;
       out.inline.push({
         mimeType: mime,
         data: Buffer.from(bytes).toString("base64"),
       });
       out.files.push({ name, kind: isImageMime(mime) ? "image" : "pdf" });
-      continue;
+      return;
     }
 
     let text: string | null;
@@ -115,6 +132,14 @@ export async function loadAttachments(
     textChars += clean.length;
     out.texts.push({ name, text: clean });
     out.files.push({ name, kind: "text" });
+  }
+
+  for (const [i, { data, error }] of blobs.entries()) {
+    try {
+      await add(data, error, list[i]);
+    } catch (e) {
+      if (!earlier || !(e instanceof AttachmentError)) throw e;
+    }
   }
   return out;
 }

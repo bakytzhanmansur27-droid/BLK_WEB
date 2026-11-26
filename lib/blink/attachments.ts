@@ -194,3 +194,22 @@ export function isBlinkAttachment(x: unknown): x is BlinkAttachment {
  */
 export const attachmentsLabel = (files: { name: string }[]) =>
   `[${files.map((f) => f.name).join(", ")}]`;
+
+/**
+ * Последние вложения диалога (до BLINK_ATTACH_MAX, не старше
+ * BLINK_ATTACH_DAYS): ИИ видит их и в следующих вопросах, пока не прикрепят
+ * новые или не очистят чат. Файла, которого уже нет в бакете, сервер не
+ * найдёт и пропустит.
+ */
+export function lastAttachments(
+  messages: readonly { role: string; at?: number; attachments?: BlinkAttachment[] }[],
+  now = Date.now(),
+): BlinkAttachment[] {
+  const from = now - BLINK_ATTACH_DAYS * 86_400_000;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role === "user" && m.attachments?.length)
+      return (m.at ?? 0) >= from ? m.attachments.slice(0, BLINK_ATTACH_MAX) : [];
+  }
+  return [];
+}

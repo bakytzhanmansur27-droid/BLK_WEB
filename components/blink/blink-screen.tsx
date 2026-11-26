@@ -48,6 +48,7 @@ import {
 } from "@/lib/blink/history";
 import {
   attachmentsLabel,
+  lastAttachments,
   type BlinkAttachment,
 } from "@/lib/blink/attachments";
 import { removeAttachments } from "@/lib/blink/attachments-client";
@@ -74,6 +75,7 @@ import {
   BlinkMark,
 } from "./blink-entry";
 import { closeBlink } from "./use-blink-open";
+import { BlinkMarkdown } from "./markdown";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -103,7 +105,31 @@ export type BlinkScreenProps = {
 };
 
 /** Сообщения с отметкой времени хранятся на устройстве (lib/blink/history.ts). */
-type Message = StoredBlinkMessage | { id: number; role: "pending" };
+/** pending.text — ответ ИИ, который ещё печатается (стриминг). */
+type Message =
+  | StoredBlinkMessage
+  | { id: number; role: "pending"; text?: string };
+
+/** «Blink печатает…» под текстом, который ещё приходит. */
+function TypingLabel() {
+  return (
+    <span
+      role="status"
+      className="ml-11 flex items-center gap-1.5 text-sm text-blk-muted"
+    >
+      <span className="flex gap-0.5" aria-hidden>
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            style={{ animationDelay: `${delay}ms` }}
+            className="size-1 rounded-full bg-blk-muted motion-safe:animate-bounce"
+          />
+        ))}
+      </span>
+      {tr("common.blink_screen.blink_pechataet")}…
+    </span>
+  );
+}
 
 const messageId = (id: number) => `blink-msg-${id}`;
 
@@ -219,6 +245,20 @@ function BlinkChat({
     shownCount.current = messages.length;
   }, [active, messages.length]);
 
+  // Ответ печатается — держим низ на экране, если читатель и так внизу
+  const streamingLength = messages.reduce(
+    (n, m) => (m.role === "pending" && m.text ? m.text.length : n),
+    0,
+  );
+  useEffect(() => {
+    if (!active || !streamingLength) return;
+    const gap =
+      document.documentElement.scrollHeight -
+      window.scrollY -
+      window.innerHeight;
+    if (gap < 200) scrollToEnd("instant");
+  }, [active, streamingLength]);
+
   /** Ответ на месте pendingId; сбой с вложениями — с кнопкой «Повторить». */
   async function reply(
     pendingId: number,
@@ -237,6 +277,17 @@ function BlinkChat({
         history,
         shown,
         attachments,
+        // Без новых файлов — последние файлы диалога: «что на картинке»
+        attachments.length ? [] : lastAttachments(messages),
+        // Текст ответа ИИ по мере генерации — на месте «печатает…»
+        (textSoFar) =>
+          setMessages((list) =>
+            list.map((m) =>
+              m.id === pendingId && m.role === "pending"
+                ? { id: pendingId, role: "pending", text: textSoFar }
+                : m,
+            ),
+          ),
       );
     } catch {
       result = {
@@ -375,19 +426,41 @@ function BlinkChat({
               )}
             </div>
           ) : m.role === "pending" ? (
-            <div
-              key={m.id}
-              aria-label={tr("common.blink_screen.blink_pechataet")}
-              className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
-            >
-              {[0, 150, 300].map((delay) => (
-                <span
-                  key={delay}
-                  style={{ animationDelay: `${delay}ms` }}
-                  className="size-1.5 rounded-full bg-blk-muted motion-safe:animate-bounce"
-                />
-              ))}
-            </div>
+            m.text ? (
+              // Стриминг: текст по мере генерации и «Blink печатает…»
+              <div
+                key={m.id}
+                aria-busy
+                data-blink-streaming
+                className="flex max-w-[92%] flex-col gap-2 self-start"
+              >
+                <div className="flex items-end gap-2">
+                  <BlinkMark />
+                  <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+                    <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
+                      <Sparkles className="size-3.5" aria-hidden />
+                      Blink
+                    </span>
+                    <BlinkMarkdown text={m.text} />
+                  </div>
+                </div>
+                <TypingLabel />
+              </div>
+            ) : (
+              <div
+                key={m.id}
+                aria-label={tr("common.blink_screen.blink_pechataet")}
+                className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
+              >
+                {[0, 150, 300].map((delay) => (
+                  <span
+                    key={delay}
+                    style={{ animationDelay: `${delay}ms` }}
+                    className="size-1.5 rounded-full bg-blk-muted motion-safe:animate-bounce"
+                  />
+                ))}
+              </div>
+            )
           ) : (
             <BlinkReply
               key={m.id}
@@ -611,19 +684,26 @@ function BlinkReply({
     >
       <div className="flex items-end gap-2">
         <BlinkMark />
-        <div className="rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+        <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
           {answer.source === "ai" && (
             <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
               <Sparkles className="size-3.5" aria-hidden />
               Blink
             </span>
           )}
-          <p
-            data-selectable
-            className="text-sm leading-relaxed whitespace-pre-line"
-          >
-            {answer.text}
-          </p>
+          {answer.source === "ai" ? (
+            // Ответ ИИ — с разметкой Markdown (заголовки, списки, код)
+            <div data-selectable>
+              <BlinkMarkdown text={answer.text} />
+            </div>
+          ) : (
+            <p
+              data-selectable
+              className="text-sm leading-relaxed whitespace-pre-line"
+            >
+              {answer.text}
+            </p>
+          )}
         </div>
       </div>
       {answer.card && (

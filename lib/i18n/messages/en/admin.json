@@ -1036,5 +1036,16 @@
   "tuition_import_modal.zameneno_2": "Replaced",
   "tuition_import_modal.zamenitsya": "Will be replaced: {updates}",
   "tuition_import_modal.zamenitsya_2": "Will be replaced",
-  "use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite": "Could not load payment data — refresh the page"
+  "use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite": "Could not load payment data — refresh the page",
+  "blink_section.opisanie": "The study assistant for students and teachers. Answers to a test a student is taking right now are always closed.",
+  "blink_section.strogiy_rezhim": "Blink strict mode",
+  "blink_section.strogiy_off_text": "Off: Blink helps fully — explains topics and course guides, solves problems and similar examples with explanations, checks solutions and code, helps with lab code.",
+  "blink_section.strogiy_on_text": "On: Blink gives no ready full solutions to homework — it only explains, breaks things down and guides step by step with leading questions.",
+  "blink_section.test_vsegda": "In either mode, while a test is open Blink gives no answers and offers to go through the topic after the test.",
+  "blink_section.strogiy_vklyuchen": "Blink strict mode is on",
+  "blink_section.strogiy_vyklyuchen": "Blink strict mode is off",
+  "blink_section.ne_sohraneno": "The Blink setting was not saved",
+  "blink_section.ne_udalos_zagruzit": "Couldn't load Blink settings — refresh the page.",
+  "blink_section.zagruzhaem": "Loading…",
+  "blink_section.tolko_administrator": "Only the institution administrator can change Blink settings"
 }

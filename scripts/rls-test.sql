@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261120120000_blink_attachments должны быть применены.
+-- Миграции до 20261121120000_blink_strict должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -4942,6 +4942,98 @@ begin
   perform pg_temp.check('blink_attachments', 'своё вложение удаляется', b_del_own = 'ok:1', b_del_own);
   perform pg_temp.check('blink_attachments', 'лимит: 30 загрузок в час',
     b_ok_before = 'true' and b_ok_after = 'false', b_ok_before || ' → ' || b_ok_after);
+end;
+$$;
+
+-- =============================================================================
+-- Строгий режим Blink (миграция 20261121120000_blink_strict):
+-- institution_settings.blink_strict — по умолчанию false; студент и
+-- преподаватель читают режим своего учреждения (маршрут Blink — под их
+-- сессией), чужого — нет; меняет только админ своего учреждения. Всё
+-- откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm2 constant text := 'strict.adm2@rls.test';
+  u_adm2 constant uuid := 'c0000000-0000-4000-8000-0000000000f3';
+  i2 uuid := gen_random_uuid();
+  adm text;
+  v_inst uuid;
+  s_err text;
+  s_default text;
+  s_stu_read text;
+  s_tea_read text;
+  s_stu_other text;
+  s_stu_upd text;
+  s_tea_upd text;
+  s_adm2_upd text;
+  s_adm_upd text;
+  s_after text;
+  s_other_after text;
+begin
+  select s.institution_id into v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_inst is null or adm is null
+     or not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'institution_settings'
+                       and column_name = 'blink_strict') then
+    perform pg_temp.check('blink_strict', 'строгий режим Blink', null,
+      'нет тестовых аккаунтов или колонки blink_strict — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    select blink_strict::text into s_default from public.institution_settings where institution_id = v_inst;
+    insert into public.institutions (id, name) values (i2, 'rls-test: строгий режим');
+    insert into public.institution_settings (institution_id, name, blink_strict) values (i2, 'rls-test 2', true);
+    insert into auth.users (id, email) values (u_adm2, adm2);
+    update public.profiles set institution_id = i2, role = 'admin' where id = u_adm2;
+
+    s_stu_read := pg_temp.val(stu, 'select blink_strict::text from public.institution_settings');
+    s_tea_read := pg_temp.val(tea, 'select blink_strict::text from public.institution_settings');
+    s_stu_other := pg_temp.val(stu, format(
+      'select count(*) from public.institution_settings where institution_id = %L', i2));
+    s_stu_upd := pg_temp.run(stu, 'update public.institution_settings set blink_strict = true');
+    s_tea_upd := pg_temp.run(tea, 'update public.institution_settings set blink_strict = true');
+    s_adm2_upd := pg_temp.run(adm2, format(
+      'update public.institution_settings set blink_strict = false where institution_id = %L or institution_id = %L',
+      v_inst, i2));
+    s_adm_upd := pg_temp.run(adm, 'update public.institution_settings set blink_strict = true');
+    perform pg_temp.login(adm);
+    update public.institution_settings set blink_strict = true;
+    reset role;
+    perform pg_temp.clear_claims();
+    select blink_strict::text into s_after from public.institution_settings where institution_id = v_inst;
+    select blink_strict::text into s_other_after from public.institution_settings where institution_id = i2;
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then s_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('blink_strict', 'сценарии выполнились без ошибок', s_err is null, s_err);
+  perform pg_temp.check('blink_strict', 'по умолчанию — выключен', s_default = 'false', s_default);
+  perform pg_temp.check('blink_strict', 'студент и преподаватель читают режим своего учреждения',
+    s_stu_read = 'false' and s_tea_read = 'false', s_stu_read || ' · ' || s_tea_read);
+  perform pg_temp.check('blink_strict', 'настройки другого учреждения студенту не видны', s_stu_other = '0', s_stu_other);
+  perform pg_temp.check('blink_strict', 'студент не меняет режим', pg_temp.denied(s_stu_upd), s_stu_upd);
+  perform pg_temp.check('blink_strict', 'преподаватель не меняет режим', pg_temp.denied(s_tea_upd), s_tea_upd);
+  perform pg_temp.check('blink_strict', 'админ другого учреждения меняет только своё',
+    s_adm2_upd = 'ok:1', s_adm2_upd);
+  perform pg_temp.check('blink_strict', 'админ своего учреждения меняет', s_adm_upd = 'ok:1', s_adm_upd);
+  perform pg_temp.check('blink_strict', 'после правки: своё — true, у другого учреждения — прежнее (true)',
+    s_after = 'true' and s_other_after = 'true',
+    coalesce(s_after, 'null') || ' · ' || coalesce(s_other_after, 'null'));
 end;
 $$;
 

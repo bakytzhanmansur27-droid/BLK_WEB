@@ -251,11 +251,27 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
           : { Key: "x" },
     });
   });
+  // Ответ ИИ — потоком (SSE), с Markdown: заголовок, список, жирный, код
+  const MD = [
+    "### Закон Ома",
+    "На доске — закон Ома: сила тока **I** равна напряжению **U**, делённому на сопротивление **R**.",
+    "",
+    "- `I = U / R` — основная формула",
+    "- чем больше сопротивление, тем меньше ток",
+    "",
+    "```cpp",
+    "double current(double u, double r) {",
+    "    return u / r; // закон Ома",
+    "}",
+    "```",
+    "С чего начнём разбор?",
+  ].join("\n");
   await page.route("**/api/ai/blink", (route) =>
     route.fulfill({
-      json: {
-        text: "На доске — закон Ома: сила тока равна напряжению, делённому на сопротивление. С чего начнём разбор?",
-      },
+      headers: { "content-type": "text/event-stream; charset=utf-8" },
+      body:
+        `data: ${JSON.stringify({ type: "delta", text: MD.slice(0, 60) })}\n\n` +
+        `data: ${JSON.stringify({ type: "done", text: MD })}\n\n`,
     }),
   );
   await openBlink(page);
@@ -311,9 +327,20 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
 
   await page.getByLabel("Вопрос для Blink").fill("Разбери, пожалуйста");
   await page.getByRole("button", { name: "Отправить" }).click();
-  await expect(page.getByText("На доске — закон Ома").last()).toBeVisible();
+  await expect(page.getByText(/На доске — закон Ома/).last()).toBeVisible();
   await expect(page.getByText("Blink", { exact: true }).last()).toBeVisible();
+  // Markdown нарисован: заголовок, жирный, список, блок кода с подсветкой
+  const md = page.locator("[data-blink-md]").last();
+  await expect(md.getByRole("heading", { name: "Закон Ома" })).toBeVisible();
+  await expect(md.locator("strong").first()).toHaveText("I");
+  await expect(md.locator("li")).toHaveCount(2);
+  await expect(md.locator("[data-blink-code]")).toContainText("return u / r;");
+  await expect(md.getByRole("button", { name: "Копировать" })).toBeVisible();
+  await expect(md).not.toContainText("```");
   await shot("message");
+  await md.locator("[data-blink-code]").scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: test.info().outputPath("blink-markdown-390.png") });
 
   // Длинный диалог: прокрутка под шапку — текст под ней не читается
   for (let i = 0; i < 4; i++) {
@@ -328,6 +355,29 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
     return { bg: before.backgroundImage + before.backgroundColor, blur: before.backdropFilter };
   });
   expect(header.bg).toMatch(/0\.8|0\.94/);
+  // Заголовок чёткий: размытие только у подложки (::before), содержимое —
+  // своим слоем поверх неё, без фильтров на тексте
+  const title = await page.locator("header.g-header-blink h1").evaluate((h1) => {
+    const header = h1.closest("header")!;
+    const row = header.firstElementChild as HTMLElement;
+    const filters: string[] = [];
+    for (let el: Element | null = h1; el && el !== header; el = el.parentElement)
+      filters.push(getComputedStyle(el).filter, getComputedStyle(el).backdropFilter);
+    return {
+      isolation: getComputedStyle(header).isolation,
+      rowZ: getComputedStyle(row).zIndex,
+      rowTransform: getComputedStyle(row).transform,
+      filters: filters.filter((f) => f !== "none"),
+    };
+  });
+  expect(title.isolation).toBe("isolate");
+  expect(title.rowZ).toBe("1");
+  expect(title.rowTransform).not.toBe("none");
+  expect(title.filters).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator("header.g-header-blink")
+    .screenshot({ path: test.info().outputPath("blink-header-390-zoom.png"), scale: "device" });
   // Под полем ввода сообщения не просвечивают: подложка непрозрачна, переход
   // в прозрачность — над полем (без видимого верхнего края)
   const composerFill = await page

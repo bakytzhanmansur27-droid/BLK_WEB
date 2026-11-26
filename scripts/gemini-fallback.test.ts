@@ -19,7 +19,7 @@ import {
   quotaPauseSec,
   resetModelPauses,
 } from "../lib/ai/server";
-import { overloadedText } from "../lib/blink/refusals";
+import { quotaText } from "../lib/blink/refusals";
 import { blinkModels } from "../lib/blink/server";
 
 type Handler = (r: Request) => Promise<Response>;
@@ -183,7 +183,7 @@ describe("Blink: 429 первой модели (flash-lite)", () => {
     );
   });
 
-  it("обе 429 → «перегружен» 503, лимит возвращён, ai_usage: quota_429", async () => {
+  it("обе 429 → «лимит ИИ исчерпан» 503, лимит возвращён, ai_usage: quota_429", async () => {
     gemini({
       [BLINK_FIRST]: () => quota429(),
       [BLINK_SECOND]: () => quota429(),
@@ -192,10 +192,8 @@ describe("Blink: 429 первой модели (flash-lite)", () => {
     assert.equal(r.status, 503);
     assert.notEqual(r.status, 500);
     assert.equal(r.json.code, "overloaded");
-    assert.equal(
-      r.json.error,
-      "ИИ сейчас перегружен — попробуй через несколько минут.",
-    );
+    // 429 у обеих — квота ключа: понятный текст про лимит, не «перегружен»
+    assert.equal(r.json.error, quotaText("ru"));
     assert.equal(quotaTaken(), 1);
     const [refund] = refunds();
     assert.deepEqual(refund.args, {
@@ -216,7 +214,7 @@ describe("Blink: 429 первой модели (flash-lite)", () => {
     h.reset();
     const r = await ask("Ещё вопрос");
     assert.equal(r.status, 503);
-    assert.equal(r.json.error, overloadedText("ru"));
+    assert.equal(r.json.error, quotaText("ru"));
     assert.equal(h.geminiCalls().length, 0);
     assert.equal(quotaTaken(), 0, "take_ai_quota не вызван");
     assert.equal(refunds().length, 0);
@@ -225,13 +223,13 @@ describe("Blink: 429 первой модели (flash-lite)", () => {
     assert.equal(row.model, null);
   });
 
-  it("«перегружен» — на языке вопроса", async () => {
+  it("«лимит ИИ исчерпан» — на языке вопроса", async () => {
     gemini({
       [BLINK_FIRST]: () => quota429(),
       [BLINK_SECOND]: () => quota429(),
     });
     const r = await ask("Рекурсия деген не?");
-    assert.equal(r.json.error, overloadedText("kk"));
+    assert.equal(r.json.error, quotaText("kk"));
   });
 });
 

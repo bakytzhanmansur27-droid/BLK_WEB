@@ -72,7 +72,8 @@ export function BlinkHeader({
         >
           <ChevronLeft className="size-5" />
         </button>
-        <BlinkMark />
+        {/* Короткое свечение: длинное заходило под заголовок дымкой */}
+        <BlinkMark soft />
         <div className="min-w-0 flex-1">
           {/* Статус — в строке заголовка: подзаголовок целиком помещается на 360 px */}
           <div className="flex items-center gap-2">
@@ -125,12 +126,22 @@ export function BlinkSkeleton({
   );
 }
 
-/** Знак Blink: искра на акцентном градиенте. */
-export function BlinkMark({ large = false }: { large?: boolean }) {
+/** Знак Blink: искра на акцентном градиенте; soft — короткое свечение (шапка). */
+export function BlinkMark({
+  large = false,
+  soft = false,
+}: {
+  large?: boolean;
+  soft?: boolean;
+}) {
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center bg-linear-to-br from-blk-accent to-(--blk-accent-deep) text-[#1a1014] shadow-[0_0_24px_color-mix(in_srgb,var(--color-blk-accent)_30%,transparent)] ${
+      className={`flex shrink-0 items-center justify-center bg-linear-to-br from-blk-accent to-(--blk-accent-deep) text-[#1a1014] ${
+        soft
+          ? "shadow-[0_0_8px_color-mix(in_srgb,var(--color-blk-accent)_22%,transparent)]"
+          : "shadow-[0_0_24px_color-mix(in_srgb,var(--color-blk-accent)_30%,transparent)]"
+      } ${
         large ? "size-14 rounded-2xl" : "size-9 rounded-xl"
       }`}
     >

@@ -1036,5 +1036,16 @@
   "tuition_import_modal.zameneno_2": "Заменено",
   "tuition_import_modal.zamenitsya": "Заменится: {updates}",
   "tuition_import_modal.zamenitsya_2": "Заменится",
-  "use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite": "Не удалось загрузить оплату — обновите страницу"
+  "use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite": "Не удалось загрузить оплату — обновите страницу",
+  "blink_section.opisanie": "Учебный ассистент студентов и преподавателей. Ответы на тест, который у студента идёт сейчас, закрыты всегда.",
+  "blink_section.strogiy_rezhim": "Строгий режим Blink",
+  "blink_section.strogiy_off_text": "Выключен: Blink помогает по полной — объясняет темы и методички, решает задачи и похожие примеры с объяснением, проверяет решения и код, помогает с кодом лабораторных.",
+  "blink_section.strogiy_on_text": "Включён: Blink не даёт готовых полных решений домашних заданий — только объясняет, разбирает и ведёт по шагам наводящими вопросами.",
+  "blink_section.test_vsegda": "В любом режиме во время открытого теста Blink не подсказывает ответы и предлагает разобрать тему после теста.",
+  "blink_section.strogiy_vklyuchen": "Строгий режим Blink включён",
+  "blink_section.strogiy_vyklyuchen": "Строгий режим Blink выключен",
+  "blink_section.ne_sohraneno": "Настройка Blink не сохранена",
+  "blink_section.ne_udalos_zagruzit": "Не удалось загрузить настройки Blink — обновите страницу.",
+  "blink_section.zagruzhaem": "Загружаем…",
+  "blink_section.tolko_administrator": "Менять настройки Blink может только администратор учреждения"
 }

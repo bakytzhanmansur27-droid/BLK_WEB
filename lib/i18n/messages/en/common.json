@@ -874,5 +874,7 @@
   "blink_attach.retry": "Retry",
   "blink_attach.open_photo": "Open photo “{name}”",
   "blink_attach.open_file": "Open “{name}”",
-  "blink_attach.unavailable": "The file is no longer available"
+  "blink_attach.unavailable": "The file is no longer available",
+  "blink_md.copy": "Copy",
+  "blink_md.copied": "Copied"
 }

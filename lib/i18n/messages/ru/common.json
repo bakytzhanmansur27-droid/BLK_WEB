@@ -874,5 +874,7 @@
   "blink_attach.retry": "Повторить",
   "blink_attach.open_photo": "Открыть фото «{name}»",
   "blink_attach.open_file": "Открыть «{name}»",
-  "blink_attach.unavailable": "Файл больше недоступен"
+  "blink_attach.unavailable": "Файл больше недоступен",
+  "blink_md.copy": "Копировать",
+  "blink_md.copied": "Скопировано"
 }

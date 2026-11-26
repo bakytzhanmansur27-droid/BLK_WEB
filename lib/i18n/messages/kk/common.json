@@ -874,5 +874,7 @@
   "blink_attach.retry": "Қайталау",
   "blink_attach.open_photo": "«{name}» фотосын ашу",
   "blink_attach.open_file": "«{name}» ашу",
-  "blink_attach.unavailable": "Файл енді қолжетімсіз"
+  "blink_attach.unavailable": "Файл енді қолжетімсіз",
+  "blink_md.copy": "Көшіру",
+  "blink_md.copied": "Көшірілді"
 }

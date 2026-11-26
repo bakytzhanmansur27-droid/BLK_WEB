@@ -40,6 +40,14 @@ export type BlinkAiRequest = {
   shown?: string[];
   /** Вложения сообщения: уже в своей папке бакета blink-attachments */
   attachments?: { path: string; name: string }[];
+  /**
+   * Последние вложения диалога (прикреплены раньше): уходят с каждым
+   * следующим вопросом, пока не прикрепят новые или не очистят чат —
+   * «объясни, что на картинке» видит ту же картинку
+   */
+  earlierAttachments?: { path: string; name: string }[];
+  /** Ответ потоком (SSE, BlinkStreamEvent) — текст по мере генерации */
+  stream?: boolean;
 };
 
 /**
@@ -62,6 +70,12 @@ export type BlinkAiErrorCode =
   | "unavailable"
   | "network"
   | "invalid";
+
+/** Событие стриминга (stream: true): весь проверенный текст, итог или ошибка. */
+export type BlinkStreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "done"; text: string }
+  | { type: "error"; error: string; code: BlinkAiErrorCode };
 
 export type BlinkAiResponse =
   { text: string } | { error: string; code: BlinkAiErrorCode };
@@ -174,7 +188,12 @@ export async function aiAnswer(
   history: BlinkHistoryTurn[] = [],
   shown: string[] = [],
   attachments: { path: string; name: string }[] = [],
+  earlier: { path: string; name: string }[] = [],
+  /** Текст ответа по мере генерации (стриминг); без него — ответ целиком */
+  onText?: (textSoFar: string) => void,
 ): Promise<BlinkAnswer | null> {
+  // Новые файлы заменяют прежние
+  const previous = attachments.length ? [] : earlier;
   if (!isSupabaseConfigured) return null;
   // Сбой, после которого можно повторить тот же вопрос (с теми же файлами)
   const failed: BlinkAnswer = {
@@ -195,12 +214,23 @@ export async function aiAnswer(
         ...(attachments.length
           ? { attachments: attachments.map(({ path, name }) => ({ path, name })) }
           : {}),
+        ...(previous.length
+          ? {
+              earlierAttachments: previous.map(({ path, name }) => ({
+                path,
+                name,
+              })),
+            }
+          : {}),
+        ...(onText ? { stream: true } : {}),
       } satisfies BlinkAiRequest),
       signal: AbortSignal.timeout(
-        attachments.length ? FILES_TIMEOUT_MS : TIMEOUT_MS,
+        attachments.length || previous.length ? FILES_TIMEOUT_MS : TIMEOUT_MS,
       ),
     });
-    data = (await res.json().catch(() => null)) as BlinkAiResponse | null;
+    data = res.headers.get("content-type")?.includes("text/event-stream")
+      ? await readStream(res, onText)
+      : ((await res.json().catch(() => null)) as BlinkAiResponse | null);
   } catch {
     return failed;
   }
@@ -218,7 +248,7 @@ export async function aiAnswer(
         retryable: true,
       };
     case "overloaded":
-      // «Перегружен» — текст сервера; лимит не списан, можно повторить
+      // «Перегружен» / квота — текст сервера; лимит не списан, можно повторить
       return { text: data.error, retryable: true };
     case "limit":
     case "too_long":
@@ -228,4 +258,49 @@ export async function aiAnswer(
     default:
       return failed;
   }
+}
+
+/**
+ * Поток маршрута (BlinkStreamEvent): delta — весь текст на данный момент,
+ * done — итог (после фильтра выхода сервера, может отличаться от потока),
+ * error — как JSON-ошибка. Оборвался без done — null («не могу ответить»).
+ */
+async function readStream(
+  res: Response,
+  onText?: (textSoFar: string) => void,
+): Promise<BlinkAiResponse | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result: BlinkAiResponse | null = null;
+  const handle = (event: string) => {
+    const data = event
+      .split("\n")
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trim())
+      .join("");
+    if (!data) return;
+    let e: BlinkStreamEvent;
+    try {
+      e = JSON.parse(data) as BlinkStreamEvent;
+    } catch {
+      return;
+    }
+    if (e.type === "delta") onText?.(e.text);
+    else if (e.type === "done") result = { text: e.text };
+    else result = { error: e.error, code: e.code };
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let at: number;
+    while ((at = buffer.indexOf("\n\n")) >= 0) {
+      handle(buffer.slice(0, at));
+      buffer = buffer.slice(at + 2);
+    }
+  }
+  handle(buffer);
+  return result;
 }
