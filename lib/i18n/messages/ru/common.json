@@ -530,7 +530,7 @@
   "use_inbox.ne_udalos_otmetit_prochitannym": "Не удалось отметить прочитанным",
   "use_open_file.fayl_ne_otkryt": "Файл не открыт",
   "use_push.etot_brauzer_ne_podderzhivaet_push": "Этот браузер не поддерживает push-уведомления",
-  "use_push.na_iphone_push_prihodit_tolko": "На iPhone push приходит только приложению с экрана «Домой»: Поделиться → На экран «Домой», затем откройте BLK. с экрана",
+  "use_push.na_iphone_push_prihodit_tolko": "На iPhone push приходит только приложению с экрана «Домой»: Поделиться → На экран «Домой», затем откройте Blvck.App с экрана",
   "use_push.ne_udalos_vklyuchit_push": "Не удалось включить push",
   "use_push.ne_udalos_vyklyuchit_push": "Не удалось выключить push",
   "use_push.push_na_iphone_i_ipad": "Push на iPhone и iPad работает с iOS 16.4 — на этой версии не поддерживается",

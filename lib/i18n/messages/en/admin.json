@@ -768,7 +768,7 @@
   "schedule_view.zanyatie_udaleno": "Class deleted",
   "schedule_view.zanyatiy": "{countForDay} classes",
   "schedule_view.zanyatiy_v_nedelyu": "· {count} classes a week",
-  "settings_view.administrator_blk": "BLK administrator",
+  "settings_view.administrator_blk": "Blvck.App administrator",
   "settings_view.baza_dannyh": "Database",
   "settings_view.bez_imeni": "Unnamed",
   "settings_view.bezopasnost": "Security",

@@ -530,7 +530,7 @@
   "use_inbox.ne_udalos_otmetit_prochitannym": "Could not mark as read",
   "use_open_file.fayl_ne_otkryt": "File not opened",
   "use_push.etot_brauzer_ne_podderzhivaet_push": "This browser does not support push notifications",
-  "use_push.na_iphone_push_prihodit_tolko": "On iPhone, push works only for the app on the Home Screen: Share → Add to Home Screen, then open BLK. from the screen",
+  "use_push.na_iphone_push_prihodit_tolko": "On iPhone, push works only for the app on the Home Screen: Share → Add to Home Screen, then open Blvck.App from the screen",
   "use_push.ne_udalos_vklyuchit_push": "Could not turn on push",
   "use_push.ne_udalos_vyklyuchit_push": "Could not turn off push",
   "use_push.push_na_iphone_i_ipad": "Push on iPhone and iPad works from iOS 16.4 — this version is not supported",

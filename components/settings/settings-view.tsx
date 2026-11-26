@@ -66,7 +66,7 @@ const initialSettings: Settings = lazyMap(() => ({
     email: "admin@blk.edu",
     role: tr("admin.settings_view.superadmin"),
   },
-  platform: { name: "BLK. EdTech", year: "2026–2027", semester: "Осенний" },
+  platform: { name: "Blvck.App", year: "2026–2027", semester: "Осенний" },
   notifications: { email: true, sounds: false, push: true },
   security: {},
 }));

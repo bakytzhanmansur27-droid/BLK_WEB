@@ -6,6 +6,13 @@ import {
   TEACHER_MOBILE_HOME,
 } from "@/lib/supabase/home";
 
+/**
+ * Имя приложения при установке: подпись ярлыка на экране «Домой» (iOS —
+ * apple-mobile-web-app-title, Android — name / short_name манифеста) и
+ * application-name. Без точки; в текстах бренд пишется «Blvck.App».
+ */
+export const PWA_NAME = "BlvckApp";
+
 /** Фон приложения = фон системной заставки (Android) и стартовых картинок iOS. */
 export const APP_BACKGROUND = "#0a0a0c";
 
@@ -36,8 +43,8 @@ export function pwaManifest({
 }): MetadataRoute.Manifest {
   return {
     id: start,
-    name: "BLK.",
-    short_name: "BLK.",
+    name: PWA_NAME,
+    short_name: PWA_NAME,
     description,
     lang: "ru",
     start_url: start,

@@ -35,6 +35,7 @@ import {
   APP_ICONS,
   introBootScript,
   IOS_STARTUP_IMAGES,
+  PWA_NAME,
 } from "@/lib/pwa";
 import "./globals.css";
 
@@ -69,6 +70,10 @@ export const metadata: Metadata = {
     template: "%s · Blvck.App",
   },
   description: "Blvck.App Platform",
+  // Имя ярлыка при установке («На экран Домой», Android): без точки — iOS
+  // и лаунчеры обрезают и путают «.App». Один раз здесь: кабинеты не
+  // переопределяют (manifest — PWA_NAME в lib/pwa.ts)
+  applicationName: PWA_NAME,
   // Иконки — APP_ICONS (scripts/make-icons.mjs); /favicon.ico — app/favicon.ico
   icons: {
     icon: [
@@ -80,7 +85,7 @@ export const metadata: Metadata = {
   // Ярлык на экране «Домой» (iOS): без адресной строки, контент под статус-баром
   appleWebApp: {
     capable: true,
-    title: "BLK.",
+    title: PWA_NAME,
     statusBarStyle: "black-translucent",
     // Стартовый экран — ровный фон приложения, дальше заставка AppIntro
     startupImage: IOS_STARTUP_IMAGES,

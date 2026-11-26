@@ -530,7 +530,7 @@
   "use_inbox.ne_udalos_otmetit_prochitannym": "Оқылды деп белгілеу мүмкін болмады",
   "use_open_file.fayl_ne_otkryt": "Файл ашылмады",
   "use_push.etot_brauzer_ne_podderzhivaet_push": "Бұл браузер push-хабарландыруларды қолдамайды",
-  "use_push.na_iphone_push_prihodit_tolko": "iPhone-да push тек «Басты экран» қолданбасына келеді: Бөлісу → «Басты экранға» қосу, содан кейін BLK. белгішесін экраннан ашыңыз",
+  "use_push.na_iphone_push_prihodit_tolko": "iPhone-да push тек «Басты экран» қолданбасына келеді: Бөлісу → «Басты экранға» қосу, содан кейін Blvck.App белгішесін экраннан ашыңыз",
   "use_push.ne_udalos_vklyuchit_push": "Push қосу мүмкін болмады",
   "use_push.ne_udalos_vyklyuchit_push": "Push өшіру мүмкін болмады",
   "use_push.push_na_iphone_i_ipad": "iPhone мен iPad-та push iOS 16.4 нұсқасынан бастап жұмыс істейді — бұл нұсқада қолдау жоқ",
