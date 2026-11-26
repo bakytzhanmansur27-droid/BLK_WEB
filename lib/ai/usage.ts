@@ -7,7 +7,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { GeminiTrace } from "./server";
 import { GenerateTestError } from "./test-generator";
 
-export type AiFeature = "blink" | "generate-test";
+export type AiFeature = "blink" | "generate-test" | "blink-memory";
 
 /**
  * Итог вызова — колонка ai_usage.status (check — миграция
