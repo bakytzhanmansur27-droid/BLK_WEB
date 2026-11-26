@@ -68,6 +68,11 @@ export function storageFile(bucket: string, path: string, bytes: Uint8Array) {
   files.set(`${bucket}/${path}`, bytes);
 }
 export const storageFiles = () => [...files.keys()];
+/** Когда «загружен» файл стенда (для list); без записи — сейчас. */
+const createdAt = new Map<string, Date>();
+export function storageCreatedAt(bucket: string, path: string, at: Date) {
+  createdAt.set(`${bucket}/${path}`, at);
+}
 export const calls: Call[] = [];
 export const fetches: { url: string; body: string }[] = [];
 let signIn: (email: string, password: string) => Result = () => ({
@@ -129,6 +134,7 @@ export function reset() {
   rpcs.clear();
   tables.clear();
   files.clear();
+  createdAt.clear();
   inserts.clear();
   calls.length = 0;
   fetches.length = 0;
@@ -321,6 +327,22 @@ function fakeClient(client: Call["client"]) {
           record("upload", path);
           if (body instanceof Uint8Array) files.set(`${bucket}/${path}`, body);
           return ok({ path });
+        },
+        // Файлы папки: created_at — из storageCreatedAt (по умолчанию сейчас)
+        list: async (folder: string) => {
+          record("list", folder);
+          const prefix = `${bucket}/${folder}/`;
+          return ok(
+            [...files.keys()]
+              .filter((k) => k.startsWith(prefix))
+              .map((k) => ({
+                id: k,
+                name: k.slice(prefix.length),
+                created_at: (
+                  createdAt.get(k) ?? new Date()
+                ).toISOString(),
+              })),
+          );
         },
         remove: async (paths: string[]) => {
           record("remove", paths);

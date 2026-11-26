@@ -1,3 +1,4 @@
+import { isBlinkAttachment, type BlinkAttachment } from "./attachments";
 import type { BlinkAnswer } from "./types";
 
 /**
@@ -15,9 +16,19 @@ const VERSION = 1;
 
 export const blinkHistoryKey = (account: string) => `${PREFIX}${account}`;
 
-/** Сообщение чата на устройстве; at — когда отправлено (мс). */
+/**
+ * Сообщение чата на устройстве; at — когда отправлено (мс). attachments —
+ * вложения (только пути в Storage, имя, размер и тип; сами файлы — в бакете
+ * blink-attachments, показ — временной ссылкой).
+ */
 export type StoredBlinkMessage =
-  | { id: number; at: number; role: "user"; text: string }
+  | {
+      id: number;
+      at: number;
+      role: "user";
+      text: string;
+      attachments?: BlinkAttachment[];
+    }
   | { id: number; at: number; role: "blink"; answer: BlinkAnswer };
 
 type Stored = { v: number; messages: StoredBlinkMessage[] };
@@ -34,8 +45,14 @@ export function deviceStorage(): Storage | null {
 const valid = (m: unknown): m is StoredBlinkMessage => {
   const x = m as Partial<StoredBlinkMessage> | null;
   if (!x || typeof x.id !== "number" || typeof x.at !== "number") return false;
-  if (x.role === "user")
-    return typeof (x as { text?: unknown }).text === "string";
+  if (x.role === "user") {
+    const files = (x as { attachments?: unknown }).attachments;
+    return (
+      typeof (x as { text?: unknown }).text === "string" &&
+      (files === undefined ||
+        (Array.isArray(files) && files.every(isBlinkAttachment)))
+    );
+  }
   if (x.role === "blink") {
     const a = (x as { answer?: Partial<BlinkAnswer> }).answer;
     return !!a && typeof a.text === "string";

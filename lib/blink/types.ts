@@ -1,4 +1,5 @@
 import type { LessonView, SubjectResult } from "@/lib/data";
+import type { BlinkAttachment } from "./attachments";
 
 /**
  * Что Blink знает о пользователе — снимок того, что он и так видит в своей
@@ -198,10 +199,17 @@ export type BlinkAnswer = {
   action?: { label: string; target: BlinkTarget };
   /** Подсказки-чипы под ответом */
   suggestions?: string[];
-  /** "ai" — ответ Gemini (значок «ИИ»), иначе — по данным приложения */
+  /** "ai" — ответ Gemini (плашка «Blink»), иначе — по данным приложения */
   source?: "ai";
   /** Локальный движок не распознал вопрос — спросим ИИ (index.ts) */
   unknown?: boolean;
+  /** Сбой связи или ИИ: тот же вопрос можно повторить */
+  retryable?: boolean;
+  /**
+   * Что повторить по кнопке «Повторить» (экран ставит её у сбоя с
+   * вложениями: файлы уже в Storage и не теряются)
+   */
+  retry?: { question: string; attachments: BlinkAttachment[] };
 };
 
 /** Подсказка до первого сообщения: текст и вопрос, который она задаёт. */
@@ -218,4 +226,6 @@ export type BlinkEngine = (
   history?: { role: "user" | "assistant"; text: string }[],
   /** Названия с карточек последних ответов (shownCards) — без ФИО и оценок */
   shown?: string[],
+  /** Вложения сообщения — сразу в ИИ (локальный движок файлы не читает) */
+  attachments?: BlinkAttachment[],
 ) => Promise<BlinkAnswer>;

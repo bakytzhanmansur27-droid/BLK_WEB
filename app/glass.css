@@ -105,6 +105,11 @@
   --g-backdrop-saturate: saturate(1.9);
   --g-backdrop-header: blur(14px) saturate(1.6);
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.42), rgba(7, 7, 11, 0));
+  /* Шапка чата Blink: под ней прокручиваются сообщения — плотнее и сильнее размыто */
+  --g-backdrop-header-blink: blur(20px) saturate(1.4);
+  --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.8), rgba(7, 7, 11, 0.68));
+  --g-composer-solid: #07070b;
+  --g-composer-fade: 20px;
   --g-backdrop-island: blur(24px) saturate(1.9);
 
   /* Кромка и тени */
@@ -186,6 +191,8 @@
   --g-backdrop-saturate: none;
   --g-backdrop-header: none;
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
+  --g-backdrop-header-blink: none;
+  --g-fill-header-blink: rgba(7, 7, 11, 0.94);
   --g-backdrop-island: none;
   --g-fill: linear-gradient(
     145deg,
@@ -757,10 +764,42 @@ button.g-chip {
   mask-image: linear-gradient(#000 60%, transparent);
 }
 
-/* Поле ввода Blink: тоже без сплошной плашки */
+/*
+ * Шапка чата Blink: сообщения прокручиваются под ней, поэтому подложка
+ * плотная и размывает текст под собой; растворяется только полоса 14 px
+ * ниже шапки — заголовок на текст не налезает.
+ */
+[data-glass] .g-header-blink::before {
+  background: var(--g-fill-header-blink);
+  -webkit-backdrop-filter: var(--g-backdrop-header-blink);
+  backdrop-filter: var(--g-backdrop-header-blink);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+}
+
+/*
+ * Поле ввода Blink: сообщения прокручиваются под ним, поэтому само поле —
+ * на непрозрачной подложке (текст сквозь него не читается). Переход в
+ * прозрачность — над полем, псевдоэлементом: у подложки нет видимого
+ * верхнего края (на вебе он выглядел обрезанной карточкой под кнопками).
+ */
 [data-glass] .g-composer {
   border-color: transparent;
-  background: linear-gradient(rgba(7, 7, 11, 0), rgba(7, 7, 11, 0.72) 40%);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-glass] .g-composer::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--g-composer-fade)) 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    rgba(7, 7, 11, 0),
+    var(--g-composer-solid) var(--g-composer-fade)
+  );
 }
 
 /*
@@ -858,6 +897,10 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
  */
 [data-glass] [data-blink-wide] .g-composer {
   border-top-color: transparent;
+}
+
+/* Маска — только на подложке: на самом блоке она обрезала бы переход над ним */
+[data-glass] [data-blink-wide] .g-composer::before {
   -webkit-mask-image: var(--g-fade-sides);
   mask-image: var(--g-fade-sides);
 }
@@ -867,6 +910,11 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   mask-image: var(--g-fade-sides), linear-gradient(#000 60%, transparent);
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
+}
+
+[data-glass] [data-blink-wide] .g-header-blink::before {
+  -webkit-mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
 }
 
 /* Основа кабинета прозрачна: под ней фон зоны */

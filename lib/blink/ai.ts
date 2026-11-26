@@ -38,10 +38,13 @@ export type BlinkAiRequest = {
    * дисциплин — чтобы «как подготовиться к этим задачам» не переспрашивал.
    */
   shown?: string[];
+  /** Вложения сообщения: уже в своей папке бакета blink-attachments */
+  attachments?: { path: string; name: string }[];
 };
 
 /**
- * Ошибки маршрута: test_in_progress — у студента идёт тест (R5), cooldown —
+ * Ошибки маршрута: attachment — файл не принят (формат, размер, не найден;
+ * error — готовый текст), test_in_progress — у студента идёт тест (R5), cooldown —
  * чаще BLINK_COOLDOWN_SEC, limit — исчерпан лимит в час / за сутки (R4,
  * take_ai_quota), too_long — длиннее BLINK_MAX_QUESTION (R6), overloaded —
  * не ответила ни основная, ни запасная модель (лимит не списан),
@@ -55,6 +58,7 @@ export type BlinkAiErrorCode =
   | "cooldown"
   | "limit"
   | "too_long"
+  | "attachment"
   | "unavailable"
   | "network"
   | "invalid";
@@ -65,6 +69,8 @@ export type BlinkAiResponse =
 const ROUTE = "/api/ai/blink";
 /** Дольше maxDuration маршрута: ответ сервера о таймауте понятнее. */
 const TIMEOUT_MS = 35_000;
+/** С вложениями маршрут работает дольше (maxDuration 60 с). */
+const FILES_TIMEOUT_MS = 65_000;
 
 /** Кнопка под ответом, пока тест идёт: открыть идущий тест (mobile-app.tsx). */
 export const CONTINUE_TEST = {
@@ -167,10 +173,13 @@ export async function aiAnswer(
   ctx: BlinkContext,
   history: BlinkHistoryTurn[] = [],
   shown: string[] = [],
+  attachments: { path: string; name: string }[] = [],
 ): Promise<BlinkAnswer | null> {
   if (!isSupabaseConfigured) return null;
+  // Сбой, после которого можно повторить тот же вопрос (с теми же файлами)
   const failed: BlinkAnswer = {
     text: "Сейчас не могу ответить, попробуй позже.",
+    retryable: true,
   };
 
   let data: BlinkAiResponse | null = null;
@@ -183,8 +192,13 @@ export async function aiAnswer(
         subjects: contextSubjects(ctx),
         history: history.slice(-(BLINK_MAX_HISTORY - 1)),
         shown: shown.slice(0, BLINK_MAX_SHOWN),
+        ...(attachments.length
+          ? { attachments: attachments.map(({ path, name }) => ({ path, name })) }
+          : {}),
       } satisfies BlinkAiRequest),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(
+        attachments.length ? FILES_TIMEOUT_MS : TIMEOUT_MS,
+      ),
     });
     data = (await res.json().catch(() => null)) as BlinkAiResponse | null;
   } catch {
@@ -201,11 +215,15 @@ export async function aiAnswer(
     case "cooldown":
       return {
         text: data.error || cooldownText(detectLanguage(question, "ru")),
+        retryable: true,
       };
+    case "overloaded":
+      // «Перегружен» — текст сервера; лимит не списан, можно повторить
+      return { text: data.error, retryable: true };
     case "limit":
     case "too_long":
-    case "overloaded":
-      // R4 / R6 / «перегружен» — текст сервера
+    case "attachment":
+      // R4 / R6 / файл не принят — текст сервера
       return { text: data.error };
     default:
       return failed;
