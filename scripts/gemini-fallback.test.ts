@@ -409,3 +409,40 @@ describe("пауза после 429: Retry-After → RetryInfo → час", () =
     assert.ok(left > 85 && left <= 90, String(left));
   });
 });
+
+describe("медленная основная модель — быстрый фолбэк", () => {
+  it("таймаут первой → следующие запросы сразу к запасной (пауза SLOW_PAUSE_SEC)", async () => {
+    const { requestGemini, resetModelPauses, modelSlowFor, SLOW_PAUSE_SEC } = await import("../lib/ai/server");
+    resetModelPauses();
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("slow-model"))
+        return new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("timeout", "TimeoutError")),
+          ),
+        );
+      return new Response(
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
+    try {
+      const call = { system: "s", timeoutMs: 2000, primaryBudgetMs: 100, retryMinLeftMs: 50 };
+      const first = await requestGemini("q", "k", "slow-model", "fast-model", call);
+      assert.equal(first.text, "ok");
+      assert.ok(modelSlowFor("slow-model") > SLOW_PAUSE_SEC - 5);
+      calls.length = 0;
+      const started = Date.now();
+      await requestGemini("q", "k", "slow-model", "fast-model", call);
+      assert.ok(calls[0].includes("fast-model"), "сразу запасная");
+      assert.ok(Date.now() - started < 100, "без ожидания бюджета первой");
+    } finally {
+      globalThis.fetch = real;
+      resetModelPauses();
+    }
+  });
+});

@@ -99,7 +99,10 @@ const QUICK_CALL: Omit<GeminiCall, "system"> = {
  */
 const DEEP_CALL: Omit<GeminiCall, "system"> = {
   timeoutMs: 55_000,
-  primaryBudgetMs: 25_000,
+  // Было 25 с: основная (3.8-flash) в замерах ни разу не дала первого байта
+  // за 25 с — каждый разбор ждал её впустую. 15 с и пауза медленной модели
+  // (SLOW_PAUSE_SEC в lib/ai/server.ts): дальше — сразу запасная
+  primaryBudgetMs: 15_000,
   retryMinLeftMs: 10_000,
   maxOutputTokens: BLINK_DEEP_OUTPUT_TOKENS,
 };

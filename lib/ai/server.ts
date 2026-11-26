@@ -270,9 +270,29 @@ export function modelPausedFor(model: string, now = Date.now()): number {
   return Math.ceil((until - now) / 1000);
 }
 
+/**
+ * Медленная модель: первая модель вызова не успела (таймаут бюджета) — следующие
+ * SLOW_PAUSE_SEC она не ставится первой, запрос сразу идёт к запасной («быстрый
+ * фолбэк»). Это не квота: «перегружен» из-за неё не отвечаем, а если других
+ * моделей нет — зовём и её. Память инстанса.
+ */
+const slowPause = new Map<string, number>();
+export const SLOW_PAUSE_SEC = 300;
+
+export function modelSlowFor(model: string, now = Date.now()): number {
+  const until = slowPause.get(model);
+  if (!until) return 0;
+  if (until <= now) {
+    slowPause.delete(model);
+    return 0;
+  }
+  return Math.ceil((until - now) / 1000);
+}
+
 /** Сброс пауз — только для тестов. */
 export function resetModelPauses() {
   modelPause.clear();
+  slowPause.clear();
 }
 
 /** Все модели вызова на паузе после 429 — Gemini не зовём, «перегружен». */
@@ -488,6 +508,11 @@ export async function requestGemini(
     trace.failure = "quota";
     throw overloaded();
   }
+  // Первая недавно не успевала — сначала следующая, она последней (запасной)
+  if (ready.length > 1 && modelSlowFor(ready[0]) > 0) {
+    console.warn(`[ai/gemini] ${ready[0]} медленная — сразу ${ready[1]}`);
+    ready.push(ready.shift()!);
+  }
 
   let res: Response | null = null;
   let model = ready[0];
@@ -516,6 +541,8 @@ export async function requestGemini(
       // Нет сети — следующая модель не поможет; не успела — пробуем следующую
       if (!isTimeout(e)) throw networkError(e);
       console.warn(`[ai/gemini] ${m} timeout`);
+      // Не успела в бюджете первой — ближайшие минуты её первой не ставим
+      if (!last) slowPause.set(m, Date.now() + SLOW_PAUSE_SEC * 1000);
       trace.failure = "busy";
       res = null;
       continue;
