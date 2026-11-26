@@ -10,6 +10,7 @@ import {
   accounts,
   adminDb,
   clearGeminiCalls,
+  answerCalls,
   geminiCalls,
   login,
 } from "../helpers";
@@ -160,7 +161,7 @@ test("фото и PDF уходят в ИИ и видны в сообщении",
     message.getByRole("button", { name: /Открыть «konspekt\.pdf»/ }),
   ).toBeVisible();
 
-  const calls = await geminiCalls();
+  const calls = await answerCalls();
   const body = JSON.stringify(calls.at(-1)?.body ?? {});
   expect(body).toContain('"mimeType":"image/png"');
   expect(body).toContain('"mimeType":"application/pdf"');

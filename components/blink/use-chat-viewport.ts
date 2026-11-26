@@ -118,6 +118,12 @@ export function useStickToEnd(
   active: boolean,
 ) {
   const stick = useRef(true);
+  /**
+   * Идёт программная плавная прокрутка: она едет к прежнему низу, а лента
+   * тем временем растёт — её движение «вверх» не считается жестом читателя.
+   * Снимается касанием, колесом или когда прокрутка закончилась.
+   */
+  const auto = useRef(false);
   const [away, setAway] = useState(false);
   const [unread, setUnread] = useState(false);
 
@@ -126,6 +132,7 @@ export function useStickToEnd(
       const el = scrollRef.current;
       if (!el) return;
       stick.current = true;
+      auto.current = behavior === "smooth";
       el.scrollTo({ top: el.scrollHeight, behavior });
     },
     [scrollRef],
@@ -143,7 +150,8 @@ export function useStickToEnd(
       const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
       if (gap <= AT_END_PX) stick.current = true;
       // Вверх — только сам читатель (программная прокрутка — всегда вниз)
-      else if (el.scrollTop < lastTop - 1) stick.current = false;
+      else if (!auto.current && el.scrollTop < lastTop - 1)
+        stick.current = false;
       lastTop = el.scrollTop;
       const far = gap > AWAY_FROM_END_PX;
       setAway(far);
@@ -160,13 +168,38 @@ export function useStickToEnd(
       measure();
     };
 
+    // Жест читателя — прокрутку снова решает он
+    const byUser = () => (auto.current = false);
+    const settled = () => {
+      if (!auto.current) return;
+      auto.current = false;
+      if (stick.current) el.scrollTop = el.scrollHeight;
+      measure();
+    };
+    // Без scrollend (старый Safari) — по таймеру после последнего события
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      measure();
+      clearTimeout(idle);
+      if (auto.current) idle = setTimeout(settled, 150);
+    };
+
     const ro = new ResizeObserver(onResize);
     ro.observe(el);
     ro.observe(content);
-    el.addEventListener("scroll", measure, { passive: true });
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("scrollend", settled);
+    el.addEventListener("touchstart", byUser, { passive: true });
+    el.addEventListener("wheel", byUser, { passive: true });
+    el.addEventListener("pointerdown", byUser, { passive: true });
     return () => {
+      clearTimeout(idle);
       ro.disconnect();
-      el.removeEventListener("scroll", measure);
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scrollend", settled);
+      el.removeEventListener("touchstart", byUser);
+      el.removeEventListener("wheel", byUser);
+      el.removeEventListener("pointerdown", byUser);
     };
   }, [active, scrollRef, contentRef]);
 

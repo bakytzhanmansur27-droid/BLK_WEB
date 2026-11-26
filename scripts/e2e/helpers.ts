@@ -128,8 +128,14 @@ export async function login(page: Page, role: E2ERole) {
   const a = accounts();
   await page.goto("/login");
   // Одна форма для всех ролей: кабинет выбирает база по аккаунту
-  await page.getByLabel("Логин или email").fill(E2E_EMAIL[role]);
-  await page.getByLabel("Пароль", { exact: true }).fill(a.password);
+  const email = page.getByLabel("Логин или email");
+  const password = page.getByLabel("Пароль", { exact: true });
+  // WebKit: ввод до гидратации React сбрасывает — заполняем, пока не останется
+  await expect(async () => {
+    await email.fill(E2E_EMAIL[role]);
+    await password.fill(a.password);
+    await expect(email).toHaveValue(E2E_EMAIL[role], { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await page.getByRole("button", { name: "Войти в систему" }).click();
   if (role === "admin") {
     await page.waitForURL(/\/auth\/mfa/, { timeout: 30_000 });
@@ -207,6 +213,15 @@ export async function geminiCalls(): Promise<
   { model: string; body: unknown }[]
 > {
   return (await fetch(`${MOCK_GEMINI_BASE}/__calls`)).json();
+}
+/**
+ * Вызовы модели за ответом — без фонового извлечения памяти Blink (оно
+ * приходит после ответа и было бы «последним вызовом»).
+ */
+export async function answerCalls() {
+  return (await geminiCalls()).filter(
+    (c) => !JSON.stringify(c.body).includes("долговременную память"),
+  );
 }
 export async function clearGeminiCalls() {
   await fetch(`${MOCK_GEMINI_BASE}/__calls`, { method: "DELETE" });

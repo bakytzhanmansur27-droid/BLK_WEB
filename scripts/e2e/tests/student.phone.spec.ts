@@ -7,7 +7,7 @@ import {
   expectBlinkInApp,
   expectDarkAndNotBlank,
   expectSignedOut,
-  geminiCalls,
+  answerCalls,
   login,
 } from "../helpers";
 import { MOCK_BLINK_ANSWER } from "../config";
@@ -175,12 +175,13 @@ test("студент (телефон): вход → Главная → оцен�
     );
     await page.screenshot({ path: test.info().outputPath("blink-answer.png") });
 
-    const calls = await geminiCalls();
+    const calls = await answerCalls();
     expect(calls.length).toBeGreaterThan(0);
     const sent = JSON.stringify(calls.at(-1)!.body);
     expect(sent).toContain(E2E.essayTitle);
-    // В модель — без ФИО и id
-    for (const leak of [E2E.names.me, E2E.students.me, E2E.assignments.essay])
+    // В модель — без id. Своё ФИО — в «Данных студента» (контекст
+    // платформы), чужих ФИО там нет — blink-platform.test.ts
+    for (const leak of [E2E.students.me, E2E.assignments.essay])
       expect(sent).not.toContain(leak);
   });
 

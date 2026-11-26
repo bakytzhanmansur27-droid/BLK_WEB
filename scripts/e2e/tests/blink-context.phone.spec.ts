@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clearGeminiCalls, geminiCalls, login } from "../helpers";
+import { answerCalls, clearGeminiCalls, geminiCalls, login } from "../helpers";
 
 /**
  * Blink знает студента (мок Gemini, staging): быстрый вопрос «Пары завтра»
@@ -47,9 +47,9 @@ test("Blink: «Пары завтра» → «вот по этим предмет
   // На телефоне Enter — новая строка, отправка — кнопкой
   await page.getByRole("button", { name: "Отправить" }).filter({ visible: true }).click();
   await expect
-    .poll(async () => (await geminiCalls()).length, { timeout: 30_000 })
+    .poll(async () => (await answerCalls()).length, { timeout: 30_000 })
     .toBeGreaterThan(0);
-  const calls = await geminiCalls();
+  const calls = await answerCalls();
   const sent = textOf(calls[calls.length - 1].body);
   expect(sent).toMatch(hasLessons ? /Показал: .*\d\d:\d\d–\d\d:\d\d/ : /Показал оценки: /);
   expect(sent).toMatch(/Данные студента из платформы/);
@@ -69,9 +69,9 @@ test("Blink преподавателя: в запросе к модели — т
   // На телефоне Enter — новая строка, отправка — кнопкой
   await page.getByRole("button", { name: "Отправить" }).filter({ visible: true }).click();
   await expect
-    .poll(async () => (await geminiCalls()).length, { timeout: 30_000 })
+    .poll(async () => (await answerCalls()).length, { timeout: 30_000 })
     .toBeGreaterThan(0);
-  const calls = await geminiCalls();
+  const calls = await answerCalls();
   const sent = textOf(calls[calls.length - 1].body);
   // Роль — из профиля активной сессии: контекст преподавателя, не студента
   expect(sent).toMatch(/Данные преподавателя из платформы/);
