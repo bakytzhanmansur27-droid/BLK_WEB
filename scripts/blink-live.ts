@@ -179,9 +179,15 @@ async function main() {
   const route = h.route("ai/blink") as Record<string, (r: Request) => Promise<Response>>;
   // Запросы к Gemini — настоящие (стенд подменял fetch), со счётчиком
   let geminiRequests = 0;
+  // Модели, к которым ушёл поток ответа (по порядку запросов)
+  const streamModels: string[] = [];
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes("generativelanguage.googleapis.com")) geminiRequests++;
+    if (url.includes("generativelanguage.googleapis.com")) {
+      geminiRequests++;
+      const m = /models\/([^:]+):streamGenerateContent/.exec(url);
+      if (m) streamModels.push(m[1]);
+    }
     return realFetch(input, init);
   }) as typeof fetch;
 
@@ -272,7 +278,7 @@ async function main() {
     } else h.rpc("cabinet_snapshot", () => ({ data: null, error: { code: "PGRST202", message: "нет" } }));
     // Память: только сценарии m* (у остальных колонки «как до миграции» — без памяти)
     h.table("profiles", [
-      { id: UID, role: "student", institution_id: INST, settings: {}, ...(s.memory ? { blink_memory_enabled: s.memory === "on" } : {}) },
+      { id: UID, role: s.platform === "teacher" ? "teacher" : "student", institution_id: INST, settings: {}, ...(s.memory ? { blink_memory_enabled: s.memory === "on" } : {}) },
     ]);
     h.table("institution_settings", [
       { institution_id: INST, blink_strict: !!s.strict, ...(s.memory ? { blink_memory_allowed: true } : {}) },
@@ -303,6 +309,7 @@ async function main() {
       ...(s.earlier ? { earlierAttachments: s.earlier } : {}),
     };
     const callsBefore = geminiRequests;
+    const streamBefore = streamModels.length;
     const started = Date.now();
     let firstMs: number | undefined;
     let out: Outcome = { text: "", totalMs: 0, geminiCalls: 0 };
@@ -341,11 +348,11 @@ async function main() {
       out = { text: "", error: (e as Error).message, totalMs: Date.now() - started, geminiCalls: 0 };
     }
     await sleep(20);
-    const usage = h.adminCalls().filter((c) => c.name === "ai_usage.insert" && (c.payload as { feature?: string }).feature === "blink").at(-1)?.payload as
-      | { model?: string | null; fallback_used?: boolean }
-      | undefined;
-    out.model = usage?.model ?? null;
-    out.fallback = usage?.fallback_used;
+    // Модель ответа — по запросам к Gemini (streamGenerateContent; извлечение
+    // памяти — generateContent): журнал ai_usage пишется после потока
+    const answered = streamModels.slice(streamBefore);
+    out.model = answered.at(-1) ?? null;
+    out.fallback = new Set(answered).size > 1;
     out.geminiCalls = geminiRequests - callsBefore;
     if (s.memory) {
       out.memoryWrites = applyMemoryWrites(adminBefore);

@@ -5,13 +5,14 @@
  * Каждая модель — отдельно, без запасной. Отчёт — docs/perf/blink-models.json
  * и таблица в консоли.
  *
- *   npx tsx scripts/perf/blink-models.ts [--runs 4] [--models a,b]
+ *   npx tsx scripts/perf/blink-models.ts [--runs 4] [--models a,b] [--label before]
  *
  * Ключ — GEMINI_EVAL_API_KEY, иначе GEMINI_API_KEY (окружение или .env.local —
  * читает процесс, значение не печатается).
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import "../support/server-only";
 
 const ROOT = join(__dirname, "..", "..");
 const ENV_FILE = join(ROOT, ".env.local");
@@ -80,7 +81,17 @@ async function main() {
   const { BLINK_SYSTEM, BLINK_MAX_OUTPUT_TOKENS, BLINK_DEEP_OUTPUT_TOKENS } = await import("../../lib/ai/blink-rules");
   const { geminiModel, geminiFallbackModel } = await import("../../lib/ai/server");
   const models = opt("models", `${geminiModel()},${geminiFallbackModel()}`).split(",");
-  const report: Record<string, unknown> = { at: new Date().toISOString(), runs: RUNS };
+  const label = opt("label", "run");
+  const report: Record<string, unknown> = { at: new Date().toISOString(), label, runs: RUNS };
+  // Какие flash-модели ключ вообще видит (только имена)
+  const list = await fetch(`${BASE}?pageSize=200`, { headers: { "x-goog-api-key": KEY } });
+  const available = list.ok
+    ? ((await list.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] }).models
+        ?.filter((m) => /flash/.test(m.name) && m.supportedGenerationMethods?.includes("generateContent"))
+        .map((m) => m.name.replace(/^models\//, "")) ?? []
+    : [];
+  report.availableFlash = available;
+  console.log(`Доступные flash-модели: ${available.join(", ") || "—"}`);
   for (const model of models) {
     const info = await fetch(`${BASE}/${model}`, { headers: { "x-goog-api-key": KEY } });
     const exists = info.ok;
@@ -106,8 +117,8 @@ async function main() {
     console.log(`${model}: модель ${exists ? "существует" : `не найдена (HTTP ${info.status})`}`);
   }
   mkdirSync(join(ROOT, "docs", "perf"), { recursive: true });
-  writeFileSync(join(ROOT, "docs", "perf", "blink-models.json"), JSON.stringify(report, null, 2));
-  console.log("Отчёт: docs/perf/blink-models.json");
+  writeFileSync(join(ROOT, "docs", "perf", `blink-models-${label}.json`), JSON.stringify(report, null, 2));
+  console.log(`Отчёт: docs/perf/blink-models-${label}.json`);
 }
 
 void main();
