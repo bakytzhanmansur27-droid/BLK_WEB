@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261121120000_blink_strict должны быть применены.
+-- Миграции до 20261126120000_blink_memory должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -1622,6 +1622,9 @@ begin
     insert into storage.objects (bucket_id, name) values ('payment-receipts', i2 || '/' || u_stu2 || '/r.pdf');
     insert into public.payments (institution_id, student_id, plan_id, amount, paid_on, storage_path, file_name, size_bytes, mime_type)
     values (i2, v_sid, pl2, 100000, date '2026-09-01', i2 || '/' || u_stu2 || '/r.pdf', 'r.pdf', 1000, 'application/pdf');
+    -- Память Blink студента второго (как от сервера)
+    insert into public.blink_memory (institution_id, profile_id, fact, category)
+    values (i2, u_stu2, 'rls-test: готовлюсь к сессии', 'goal');
 
     -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
     insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
@@ -2845,6 +2848,8 @@ declare
     'save_push_subscription', 'certificates_configured', 'payment_receipt_upload_ok',
     -- вложения Blink: можно ли загрузить ещё (миграция 20261120120000_blink_attachments)
     'blink_attachment_upload_ok',
+    -- свой флаг памяти Blink (миграция 20261126120000_blink_memory)
+    'set_my_blink_memory',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -5034,6 +5039,218 @@ begin
   perform pg_temp.check('blink_strict', 'после правки: своё — true, у другого учреждения — прежнее (true)',
     s_after = 'true' and s_other_after = 'true',
     coalesce(s_after, 'null') || ' · ' || coalesce(s_other_after, 'null'));
+end;
+$$;
+
+-- =============================================================================
+-- Память Blink (миграция 20261126120000_blink_memory): blink_memory — факты
+-- пользователя. Читает и удаляет только владелец; другой студент,
+-- преподаватель, админ, студент другого учреждения, anon — не видят и не
+-- удаляют. Вставка и изменение — только сервер (клиенту закрыты); база не
+-- принимает ИИН, телефон, карту, email, чужое учреждение, выключенную память
+-- (у пользователя или учреждения). Не больше 40 фактов — вытесняются «other»
+-- и давние. Флаг пользователя — только set_my_blink_memory, флаг учреждения —
+-- только админ своего учреждения. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  oth constant text := 'memory.other@rls.test';
+  far constant text := 'memory.far@rls.test';
+  u_oth constant uuid := 'c0000000-0000-4000-8000-0000000001e1';
+  u_far constant uuid := 'c0000000-0000-4000-8000-0000000001e2';
+  i2 uuid := gen_random_uuid();
+  adm text;
+  v_inst uuid;
+  v_suid uuid;
+  v_tuid uuid;
+  v_fact uuid;
+  v_oth_fact uuid;
+  m_err text;
+  m_defaults text;
+  m_own text;
+  m_oth text;
+  m_tea text;
+  m_adm text;
+  m_far text;
+  m_anon text;
+  m_ins text;
+  m_upd text;
+  m_del_oth text;
+  m_del_far text;
+  m_del_own text;
+  m_iin text;
+  m_phone text;
+  m_card text;
+  m_email text;
+  m_date text;
+  m_foreign text;
+  m_admin_row text;
+  m_trim text;
+  m_trim_other text;
+  m_off_user text;
+  m_off_inst text;
+  m_flag_own text;
+  m_flag_direct text;
+  m_inst_stu text;
+  m_inst_adm text;
+begin
+  select s.profile_id, s.institution_id into v_suid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.profile_id into v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_suid is null or v_tuid is null or adm is null
+     or to_regclass('public.blink_memory') is null then
+    perform pg_temp.check('blink_memory', 'память Blink', null,
+      'нет тестовых аккаунтов или таблицы blink_memory — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    select (select blink_memory_enabled::text from public.profiles where id = v_suid) || ' · ' ||
+           (select blink_memory_allowed::text from public.institution_settings where institution_id = v_inst)
+      into m_defaults;
+    insert into public.institutions (id, name) values (i2, 'rls-test: память Blink');
+    insert into public.institution_settings (institution_id, name) values (i2, 'rls-test 2');
+    insert into auth.users (id, email) values (u_oth, oth), (u_far, far);
+    update public.profiles set institution_id = v_inst, role = 'student' where id = u_oth;
+    update public.profiles set institution_id = i2, role = 'student' where id = u_far;
+
+    -- Факты — как от сервера (секретный ключ, мимо RLS)
+    insert into public.blink_memory (institution_id, profile_id, fact, category)
+    values (v_inst, v_suid, 'С философией плохо — объяснять проще', 'weak_subject')
+    returning id into v_fact;
+    insert into public.blink_memory (institution_id, profile_id, fact, category)
+    values (v_inst, u_oth, 'Готовлюсь к ГКС', 'goal') returning id into v_oth_fact;
+    insert into public.blink_memory (institution_id, profile_id, fact, category)
+    values (i2, u_far, 'Хочу сдать сессию', 'goal');
+    -- Учебный год и дата — не личные данные
+    insert into public.blink_memory (institution_id, profile_id, fact, category)
+    values (v_inst, v_suid, 'Сессия 2025-2026, экзамен 15.12.2026', 'plan');
+    m_date := 'ok';
+
+    m_own := pg_temp.val(stu, 'select count(*) from public.blink_memory');
+    m_oth := pg_temp.val(stu, format('select count(*) from public.blink_memory where profile_id = %L', u_oth));
+    m_tea := pg_temp.val(tea, 'select count(*) from public.blink_memory');
+    m_adm := pg_temp.val(adm, 'select count(*) from public.blink_memory');
+    m_far := pg_temp.val(far, format('select count(*) from public.blink_memory where profile_id <> %L', u_far));
+    m_anon := pg_temp.val(null, 'select count(*) from public.blink_memory');
+    m_ins := pg_temp.run(stu, format(
+      'insert into public.blink_memory (institution_id, profile_id, fact) values (%L, %L, ''x'')', v_inst, v_suid));
+    m_upd := pg_temp.run(stu, format(
+      'update public.blink_memory set fact = ''x'' where id = %L', v_fact));
+    m_del_oth := pg_temp.run(stu, format('delete from public.blink_memory where id = %L', v_oth_fact));
+    m_del_far := pg_temp.run(far, format('delete from public.blink_memory where id = %L', v_fact));
+
+    -- Личные данные и чужое учреждение база не принимает
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (v_inst, v_suid, 'Мой ИИН 050401300123');
+      m_iin := 'ok';
+    exception when others then m_iin := 'error:' || sqlerrm; end;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (v_inst, v_suid, 'Телефон +7 (701) 234-56-78');
+      m_phone := 'ok';
+    exception when others then m_phone := 'error:' || sqlerrm; end;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (v_inst, v_suid, 'Карта 4400 4301 2345 6789');
+      m_card := 'ok';
+    exception when others then m_card := 'error:' || sqlerrm; end;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (v_inst, v_suid, 'Почта d.s@mail.kz');
+      m_email := 'ok';
+    exception when others then m_email := 'error:' || sqlerrm; end;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (i2, v_suid, 'Готовлюсь к сессии');
+      m_foreign := 'ok';
+    exception when others then m_foreign := 'error:' || sqlerrm; end;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact)
+      select v_inst, p.id, 'Готовлюсь к сессии' from public.profiles p
+        join auth.users u on u.id = p.id where lower(u.email) = adm;
+      m_admin_row := 'ok';
+    exception when others then m_admin_row := 'error:' || sqlerrm; end;
+
+    -- Лимит 40: 39 «other» + 3 «goal» → остаются 40, вытеснены давние «other»
+    insert into public.blink_memory (institution_id, profile_id, fact, category, created_at)
+    select v_inst, u_oth, 'rls-test факт ' || g.i, 'other', now() from generate_series(1, 39) g(i);
+    insert into public.blink_memory (institution_id, profile_id, fact, category)
+    values (v_inst, u_oth, 'Цель 1', 'goal'), (v_inst, u_oth, 'Цель 2', 'goal');
+    select count(*)::text, (select count(*) from public.blink_memory
+                             where profile_id = u_oth and category <> 'other')::text
+      into m_trim, m_trim_other
+      from public.blink_memory where profile_id = u_oth;
+
+    -- Флаг пользователя: только свой, через RPC; выключен — база не пишет
+    m_flag_direct := pg_temp.run(stu, 'update public.profiles set blink_memory_enabled = false where id = auth.uid()');
+    perform pg_temp.login(stu);
+    perform public.set_my_blink_memory(false);
+    reset role;
+    perform pg_temp.clear_claims();
+    select blink_memory_enabled::text into m_flag_own from public.profiles where id = v_suid;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (v_inst, v_suid, 'Готовлюсь к сессии');
+      m_off_user := 'ok';
+    exception when others then m_off_user := 'error:' || sqlerrm; end;
+
+    -- Флаг учреждения: студент не меняет, админ — меняет; выключен — не пишет
+    m_inst_stu := pg_temp.run(stu, 'update public.institution_settings set blink_memory_allowed = false');
+    m_inst_adm := pg_temp.run(adm, 'update public.institution_settings set blink_memory_allowed = false');
+    -- run откатывает свой запрос — выключаем ещё раз до конца подтранзакции
+    update public.institution_settings set blink_memory_allowed = false where institution_id = v_inst;
+    begin
+      insert into public.blink_memory (institution_id, profile_id, fact) values (v_inst, u_oth, 'Хочу ГКС');
+      m_off_inst := 'ok';
+    exception when others then m_off_inst := 'error:' || sqlerrm; end;
+
+    -- Удалить своё студент может и при выключенной памяти
+    m_del_own := pg_temp.run(stu, format('delete from public.blink_memory where id = %L', v_fact));
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then m_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('blink_memory', 'сценарии выполнились без ошибок', m_err is null, m_err);
+  perform pg_temp.check('blink_memory', 'по умолчанию память включена у пользователя и в учреждении',
+    m_defaults = 'true · true', m_defaults);
+  perform pg_temp.check('blink_memory', 'студент видит свои факты', m_own = '2', m_own);
+  perform pg_temp.check('blink_memory', 'студент не видит факты другого студента', m_oth = '0', m_oth);
+  perform pg_temp.check('blink_memory', 'преподаватель не видит факты студентов', m_tea = '0', m_tea);
+  perform pg_temp.check('blink_memory', 'админ учреждения не видит факты', m_adm = '0', m_adm);
+  perform pg_temp.check('blink_memory', 'студент другого учреждения не видит чужие факты', m_far = '0', m_far);
+  perform pg_temp.check('blink_memory', 'anon не видит факты', m_anon = '0' or m_anon like 'error:%', m_anon);
+  perform pg_temp.check('blink_memory', 'клиент не вставляет факт (только сервер)', m_ins like 'error:%permission denied%', m_ins);
+  perform pg_temp.check('blink_memory', 'клиент не меняет факт (только сервер)', m_upd like 'error:%permission denied%', m_upd);
+  perform pg_temp.check('blink_memory', 'чужой факт не удалить', pg_temp.denied(m_del_oth), m_del_oth);
+  perform pg_temp.check('blink_memory', 'факт из другого учреждения не удалить', pg_temp.denied(m_del_far), m_del_far);
+  perform pg_temp.check('blink_memory', 'свой факт удаляется (и при выключенной памяти)', m_del_own = 'ok:1', m_del_own);
+  perform pg_temp.check('blink_memory', 'ИИН не принимается', m_iin like 'error:%blink_memory_no_pii%', m_iin);
+  perform pg_temp.check('blink_memory', 'телефон не принимается', m_phone like 'error:%blink_memory_no_pii%', m_phone);
+  perform pg_temp.check('blink_memory', 'номер карты не принимается', m_card like 'error:%blink_memory_no_pii%', m_card);
+  perform pg_temp.check('blink_memory', 'email не принимается', m_email like 'error:%blink_memory_no_pii%', m_email);
+  perform pg_temp.check('blink_memory', 'дата и учебный год — принимаются', m_date = 'ok', m_date);
+  perform pg_temp.check('blink_memory', 'факт с чужим учреждением не записать', m_foreign like 'error:%', m_foreign);
+  perform pg_temp.check('blink_memory', 'админу память не пишется', m_admin_row like 'error:%', m_admin_row);
+  perform pg_temp.check('blink_memory', 'не больше 40 фактов, вытесняются «other»',
+    m_trim = '40' and m_trim_other = '3', m_trim || ' · не other: ' || m_trim_other);
+  perform pg_temp.check('blink_memory', 'флаг напрямую не меняется (только set_my_blink_memory)',
+    pg_temp.denied(m_flag_direct), m_flag_direct);
+  perform pg_temp.check('blink_memory', 'set_my_blink_memory выключает свою память', m_flag_own = 'false', m_flag_own);
+  perform pg_temp.check('blink_memory', 'память выключена пользователем — база не пишет', m_off_user like 'error:%выключена%', m_off_user);
+  perform pg_temp.check('blink_memory', 'студент не меняет флаг учреждения', pg_temp.denied(m_inst_stu), m_inst_stu);
+  perform pg_temp.check('blink_memory', 'админ меняет флаг своего учреждения', m_inst_adm = 'ok:1', m_inst_adm);
+  perform pg_temp.check('blink_memory', 'память выключена учреждением — база не пишет', m_off_inst like 'error:%выключена%', m_off_inst);
 end;
 $$;
 
