@@ -769,6 +769,22 @@ button.g-chip {
  * плотная и размывает текст под собой; растворяется только полоса 14 px
  * ниже шапки — заголовок на текст не налезает.
  */
+/*
+ * Слои явно: размытие — только у подложки (::before, z-index -1), всё
+ * содержимое шапки — своим слоем поверх неё. Без этого WebKit (iPhone)
+ * мог склеить заголовок со слоем backdrop-filter, и «Blink · онлайн»
+ * выглядел размытым, а подзаголовок — чётким.
+ */
+[data-glass] .g-header-blink {
+  isolation: isolate;
+}
+
+[data-glass] .g-header-blink > * {
+  position: relative;
+  z-index: 1;
+  transform: translateZ(0);
+}
+
 [data-glass] .g-header-blink::before {
   background: var(--g-fill-header-blink);
   -webkit-backdrop-filter: var(--g-backdrop-header-blink);
