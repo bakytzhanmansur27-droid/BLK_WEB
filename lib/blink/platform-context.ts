@@ -109,7 +109,7 @@ function scheduleBlock(
       const day = dayLessons(lessons, d);
       if (!day.length) return null;
       return `  ${DAYS_SHORT_RU[d]}: ${day
-        .map((l) => `${slots()[l.slot]?.start ?? ""} ${l.subject} (${l.type})`)
+        .map((l) => `${slots()[l.slot]?.start ?? ""} ${l.subject} (${l.type})${who === "group" ? `, группа ${l.group}` : ""}`)
         .join("; ")}`;
     })
     .filter(Boolean);

@@ -56,3 +56,25 @@ test("Blink: «Пары завтра» → «вот по этим предмет
   // Только свои данные: без email и ИИН
   expect(sent).not.toMatch(/@example\.com|\b\d{12}\b/);
 });
+
+test("Blink преподавателя: в запросе к модели — только его пары с группами", async ({
+  page,
+}) => {
+  await login(page, "teacher");
+  await page.goto("/m/teacher#blink");
+  await expect(composer(page)).toBeVisible();
+  await clearGeminiCalls();
+  await composer(page).fill("Как подготовиться к завтрашним парам?");
+  await composer(page).press("Enter");
+  await expect
+    .poll(async () => (await geminiCalls()).length, { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  const calls = await geminiCalls();
+  const sent = textOf(calls[calls.length - 1].body);
+  // Роль — из профиля активной сессии: контекст преподавателя, не студента
+  expect(sent).toMatch(/Данные преподавателя из платформы/);
+  expect(sent).not.toMatch(/Данные студента|Студент: /);
+  // Пары — с группой вместо преподавателя
+  const lessons = sent.split("\n").filter((l) => /^ {2}— \d\d:\d\d–/.test(l));
+  for (const l of lessons) expect(l).toMatch(/группа /);
+});

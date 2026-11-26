@@ -172,3 +172,46 @@ describe("маршрут: данные студента в <context>", () => {
     assert.doesNotMatch(contents, /Данные студента из платформы/);
   });
 });
+
+describe("контекст преподавателя — только его пары", () => {
+  it("в парах — группа, а не преподаватель; чужих преподавателей нет", () => {
+    const db = createSeed();
+    const text = teacherPlatformContext(db, CURRENT_TEACHER_ID, FRI_NIGHT)!;
+    const me = db.teachers.find((t) => t.id === CURRENT_TEACHER_ID)!;
+    for (const other of db.teachers.filter((t) => t.id !== me.id)) {
+      const short = other.name.split(" ")[0];
+      assert.ok(!text.includes(short), `чужой преподаватель: ${other.name}`);
+    }
+    // Каждая пара дня — с группой; неделя — тоже
+    const lessonLines = text.split("\n").filter((l) => /^ {2}— \d\d:\d\d–/.test(l));
+    assert.ok(lessonLines.length > 0);
+    for (const l of lessonLines) assert.match(l, /группа /);
+    const ownSubjects = new Set(
+      db.lessons.filter((l) => l.teacherId === me.id).map((l) => l.subjectId),
+    );
+    for (const s of db.subjects.filter((x) => !ownSubjects.has(x.id)))
+      assert.ok(!text.includes(`${s.name} (`), `чужая дисциплина: ${s.name}`);
+    assert.match(text.split("Неделя:")[1], /группа /);
+  });
+});
+
+describe("маршрут: роль — из профиля активной сессии", () => {
+  it("преподаватель → «Данные преподавателя», расписание студента не берётся", async () => {
+    h.setSession({ uid: UID, role: "teacher", institutionId: INST, email: "t@blk.test" });
+    h.table("profiles", [{ id: UID, role: "teacher", institution_id: INST, settings: {} }]);
+    h.table("teachers", [{ id: CURRENT_TEACHER_ID, profile_id: UID }]);
+    // Даже если бы аккаунт был привязан и к записи студента — берётся роль сессии
+    h.table("students", [{ id: CURRENT_STUDENT_ID, profile_id: UID }]);
+    h.rpc("cabinet_snapshot", () => ({ data: seedSnapshot(createSeed()), error: null }));
+    h.onGemini(() => h.geminiReply("Завтра у тебя пары."));
+    const res = await post(
+      h.request("POST", "/api/ai/blink", { body: { question: "Как подготовиться к завтрашним парам?", subjects: [] } }),
+    );
+    assert.equal(res.status, 200);
+    const contents = JSON.stringify(JSON.parse(h.geminiCalls()[0].body).contents);
+    assert.match(contents, /Данные преподавателя из платформы/);
+    assert.match(contents, /Преподаватель: Сарсенбаев Б\. К\./);
+    assert.doesNotMatch(contents, /Данные студента|Студент: /);
+    assert.doesNotMatch(contents, /Смит Э\.|Жуматаев Н\. О\.|Ким Д\. В\./);
+  });
+});
