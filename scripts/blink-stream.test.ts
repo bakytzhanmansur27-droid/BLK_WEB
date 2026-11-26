@@ -111,6 +111,15 @@ describe("модель по вопросу — одно место выбора"
     assert.equal(blinkMode({ question: "Что такое граф?" }), "quick");
     assert.equal(blinkMode({ question: "Объясни пятую лабораторную" }), "deep");
     assert.equal(blinkMode({ question: "проверь мой код" }), "deep");
+    // Вопросы по данным платформы и обычные — сразу быстрая модель
+    for (const q of [
+      "На завтра надо подготовиться к урокам",
+      "Вот по этим предметам надо подготовиться",
+      "Какие у меня оценки по философии?",
+      "Что у меня горит по дедлайнам?",
+      "Объясни проще, что такое рекурсия",
+    ])
+      assert.equal(blinkMode({ question: q }), "quick", q);
     assert.equal(
       blinkMode({
         question: "что тут",
