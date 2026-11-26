@@ -265,7 +265,7 @@ function BlinkChat({
                 <ArrowRight className="size-4 shrink-0 text-blk-accent" />
               </button>
             )}
-            <Chips chips={chips} onPick={ask} disabled={busy} wrap />
+            <Chips chips={chips} onPick={ask} disabled={busy} bleed />
           </div>
         )}
 
@@ -426,27 +426,28 @@ function BlinkChat({
   );
 }
 
-/** Карточка «Спроси Blink» на главном экране мобилки. */
+/**
+ * Быстрые вопросы — лента с горизонтальной прокруткой во всю ширину колонки,
+ * 16 px от краёв. Правый отступ — распоркой: padding в конце прокручиваемого
+ * flex-ряда Safari не учитывает, и последняя кнопка упиралась в край.
+ */
 function Chips({
   chips,
   onPick,
   disabled,
-  wrap = false,
+  bleed = false,
 }: {
   chips: string[];
   onPick: (question: string) => void;
   disabled: boolean;
-  /** true — в несколько строк (пустой экран), иначе — лента */
-  wrap?: boolean;
+  /** Внутри колонки с px-4 (пустой экран): лента выходит к краям экрана */
+  bleed?: boolean;
 }) {
   return (
     <div
       data-no-swipe
-      className={
-        wrap
-          ? "flex flex-wrap gap-2"
-          : "flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]"
-      }
+      data-blink-chips
+      className={`flex gap-2 overflow-x-auto pl-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${bleed ? "-mx-4" : ""}`}
     >
       {chips.map((chip) => (
         <button
@@ -459,6 +460,8 @@ function Chips({
           {chip}
         </button>
       ))}
+      {/* 8 px + gap 8 px = 16 px после последней кнопки */}
+      <span aria-hidden className="w-2 shrink-0" />
     </div>
   );
 }
