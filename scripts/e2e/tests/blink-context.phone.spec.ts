@@ -44,7 +44,8 @@ test("Blink: «Пары завтра» → «вот по этим предмет
   expect(await geminiCalls()).toHaveLength(0);
 
   await composer(page).fill("Вот по этим предметам надо подготовиться");
-  await composer(page).press("Enter");
+  // На телефоне Enter — новая строка, отправка — кнопкой
+  await page.getByRole("button", { name: "Отправить" }).filter({ visible: true }).click();
   await expect
     .poll(async () => (await geminiCalls()).length, { timeout: 30_000 })
     .toBeGreaterThan(0);
@@ -65,7 +66,8 @@ test("Blink преподавателя: в запросе к модели — т
   await expect(composer(page)).toBeVisible();
   await clearGeminiCalls();
   await composer(page).fill("Как подготовиться к завтрашним парам?");
-  await composer(page).press("Enter");
+  // На телефоне Enter — новая строка, отправка — кнопкой
+  await page.getByRole("button", { name: "Отправить" }).filter({ visible: true }).click();
   await expect
     .poll(async () => (await geminiCalls()).length, { timeout: 30_000 })
     .toBeGreaterThan(0);

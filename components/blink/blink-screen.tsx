@@ -25,6 +25,8 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { formatRoom, slots } from "@/lib/data";
 import { plural } from "@/lib/blink/shared";
@@ -188,7 +190,6 @@ function BlinkChat({
     restored.reduce((max, m) => Math.max(max, m.id + 1), 0),
   );
   const [messages, setMessages] = useState<Message[]>(restored);
-  const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const nextId = useRef(firstNewId);
@@ -328,7 +329,6 @@ function BlinkChat({
   async function ask(question: string, attachments: BlinkAttachment[] = []) {
     const text = question.trim();
     if ((!text && !attachments.length) || busy) return;
-    setDraft("");
     const userId = nextId.current++;
     const pendingId = nextId.current++;
     setMessages((list) => [
@@ -357,13 +357,12 @@ function BlinkChat({
     await reply(replyId, again.question, again.attachments);
   }
 
-  const canSend =
-    !busy && !files.uploading && (!!draft.trim() || files.drafts.length > 0);
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!canSend) return;
-    void ask(draft, files.take());
+  /** Отправка из поля: false — нечего или нельзя отправить (поле не чистится). */
+  function send(text: string) {
+    if (busy || files.uploading || (!text.trim() && !files.drafts.length))
+      return false;
+    void ask(text, files.take());
+    return true;
   }
 
   const ctx = now ? contextAt(now) : null;
@@ -513,42 +512,34 @@ function BlinkChat({
           </div>
         )}
         <DraftStrip drafts={files.drafts} onRemove={files.remove} />
-        <form onSubmit={submit} className="flex items-center gap-2 px-3 pt-2.5">
-          {owner && (
-            <AttachButton
-              onFiles={files.add}
-              disabled={busy || files.full}
-              open={attachOpen}
-              onOpenChange={setAttachOpen}
-            />
-          )}
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={tr("common.blink_screen.napisat_blink")}
-            aria-label={tr("common.blink_screen.vopros_dlya_blink")}
-            enterKeyHint="send"
-            className="h-11 min-w-0 flex-1 rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 text-sm text-blk-text outline-none placeholder:text-blk-muted focus:border-blk-accent/60"
-          />
-          {VOICE_MODE && (
-            <button
-              type="button"
-              onClick={() => setVoiceOpen(true)}
-              aria-label={tr("common.blink_screen.golosovoy_vvod")}
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted active:text-blk-accent"
-            >
-              <Mic className="size-5" />
-            </button>
-          )}
-          <button
-            type="submit"
-            disabled={!canSend}
-            aria-label={tr("common.report_problem.otpravit")}
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blk-accent text-[#1a1014] transition-opacity active:scale-[0.97] disabled:opacity-40"
-          >
-            <SendHorizontal className="size-5" />
-          </button>
-        </form>
+        <Composer
+          busy={busy}
+          uploading={files.uploading}
+          hasFiles={files.drafts.length > 0}
+          onSend={send}
+          leading={
+            owner && (
+              <AttachButton
+                onFiles={files.add}
+                disabled={busy || files.full}
+                open={attachOpen}
+                onOpenChange={setAttachOpen}
+              />
+            )
+          }
+          trailing={
+            VOICE_MODE && (
+              <button
+                type="button"
+                onClick={() => setVoiceOpen(true)}
+                aria-label={tr("common.blink_screen.golosovoy_vvod")}
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted active:text-blk-accent"
+              >
+                <Mic className="size-5" />
+              </button>
+            )
+          }
+        />
       </div>
 
       {historyOpen && (
@@ -632,6 +623,96 @@ function BlinkChat({
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Поле ввода — до ~6 строк (не выше 40 % видимой высоты), дальше прокрутка внутри. */
+const COMPOSER_MAX_LINES = 6;
+
+/**
+ * Поле ввода Blink. Текст — своё состояние: набор и вставка не
+ * перерисовывают ленту. Высота растёт по содержимому один раз за кадр (rAF:
+ * вставка 15 000 символов — одно чтение scrollHeight, не на каждый символ).
+ * Enter: с мышью — отправить (Shift+Enter — новая строка), на сенсорном
+ * экране — новая строка, отправка — кнопкой.
+ */
+function Composer({
+  busy,
+  uploading,
+  hasFiles,
+  onSend,
+  leading,
+  trailing,
+}: {
+  busy: boolean;
+  uploading: boolean;
+  hasFiles: boolean;
+  /** true — отправлено, поле очищается */
+  onSend: (text: string) => boolean;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+}) {
+  const [draft, setDraft] = useState("");
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const frame = useRef(0);
+  const canSend = !busy && !uploading && (!!draft.trim() || hasFiles);
+
+  // Высота — по содержимому, не чаще раза в кадр
+  useLayoutEffect(() => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`;
+    });
+    return () => cancelAnimationFrame(frame.current);
+  }, [draft]);
+
+  function submit(e?: FormEvent) {
+    e?.preventDefault();
+    if (canSend && onSend(draft)) setDraft("");
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    // Телефон и планшет: Enter — перенос строки
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    e.preventDefault();
+    submit();
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      data-blink-composer
+      className="flex items-end gap-2 px-3 pt-2.5"
+    >
+      {leading}
+      <textarea
+        ref={ref}
+        rows={1}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder={tr("common.blink_screen.napisat_blink")}
+        aria-label={tr("common.blink_screen.vopros_dlya_blink")}
+        enterKeyHint="enter"
+        style={{
+          maxHeight: `min(${COMPOSER_MAX_LINES * 1.5 + 1.25}rem, calc(var(--blink-vvh, 100dvh) * 0.4))`,
+        }}
+        className="block min-h-11 min-w-0 flex-1 resize-none overflow-y-auto overscroll-contain rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-[9px] text-base leading-6 text-blk-text outline-none [overflow-wrap:anywhere] placeholder:text-blk-muted focus:border-blk-accent/60"
+      />
+      {trailing}
+      <button
+        type="submit"
+        disabled={!canSend}
+        aria-label={tr("common.report_problem.otpravit")}
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blk-accent text-[#1a1014] transition-opacity active:scale-[0.97] disabled:opacity-40"
+      >
+        <SendHorizontal className="size-5" />
+      </button>
+    </form>
   );
 }
 
