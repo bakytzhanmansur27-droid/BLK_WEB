@@ -348,7 +348,8 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
     await page.getByRole("button", { name: "Отправить" }).click();
     await expect(page.getByText(`Вопрос номер ${i + 1} про`)).toBeVisible();
   }
-  await page.evaluate(() => window.scrollBy(0, -260));
+  // Прокручивается только лента (страница — нет)
+  await page.locator("[data-blink-scroll]").filter({ visible: true }).evaluate((el) => el.scrollBy(0, -260));
   await shot("header-scroll");
   const header = await page.locator("header.g-header-blink .g-header-blink-bg").evaluate((el) => {
     const bg = getComputedStyle(el);

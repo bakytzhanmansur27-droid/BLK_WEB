@@ -74,11 +74,13 @@ import { Modal, secondaryButtonClass } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import {
   BLINK_NARROW,
+  BLINK_ROOT,
   BLINK_WIDE,
   BlinkHeader,
   BlinkMark,
 } from "./blink-entry";
 import { closeBlink } from "./use-blink-open";
+import { useChatViewport, useStickToEnd } from "./use-chat-viewport";
 import { BlinkMarkdown } from "./markdown";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
@@ -111,8 +113,7 @@ export type BlinkScreenProps = {
 /** Сообщения с отметкой времени хранятся на устройстве (lib/blink/history.ts). */
 /** pending.text — ответ ИИ, который ещё печатается (стриминг). */
 type Message =
-  | StoredBlinkMessage
-  | { id: number; role: "pending"; text?: string };
+  StoredBlinkMessage | { id: number; role: "pending"; text?: string };
 
 /** «Blink печатает…» под текстом, который ещё приходит. */
 function TypingLabel() {
@@ -153,7 +154,8 @@ function dialog(messages: Message[]) {
       out.push({
         // Только файлы — в истории модели их имена вместо текста
         question:
-          m.text || (m.attachments?.length ? attachmentsLabel(m.attachments) : ""),
+          m.text ||
+          (m.attachments?.length ? attachmentsLabel(m.attachments) : ""),
         answer: next.answer,
       });
   });
@@ -167,11 +169,6 @@ function dialog(messages: Message[]) {
 export function BlinkScreen(props: BlinkScreenProps) {
   const account = useAccountKey(props.role);
   return <BlinkChat key={account ?? ""} account={account} {...props} />;
-}
-
-/** Прокрутить к последнему сообщению (под ним — закреплённое поле ввода). */
-function scrollToEnd(behavior: ScrollBehavior) {
-  window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
 }
 
 function BlinkChat({
@@ -194,7 +191,9 @@ function BlinkChat({
   const [voiceOpen, setVoiceOpen] = useState(false);
   const nextId = useRef(firstNewId);
   const shownCount = useRef(messages.length);
+  const rootRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const busy = messages.some((m) => m.role === "pending");
   // Вложения — только с Supabase (в демо нет ни Storage, ни ИИ)
   const status = useDataStatus();
@@ -237,30 +236,25 @@ function BlinkChat({
     setHistoryOpen(false);
   }
 
+  // Высота — по видимой области, страница не прокручивается (клавиатура iOS)
+  useChatViewport(rootRef, active);
+  // Ответ печатается — низ на экране, только если читатель и так внизу
+  const { away, unread, scrollToEnd } = useStickToEnd(
+    paneRef,
+    contentRef,
+    active,
+  );
+
   // Чат на экране (открыли или вернулись) — сразу внизу, без анимации прокрутки
   useLayoutEffect(() => {
     if (active) scrollToEnd("instant");
-  }, [active]);
+  }, [active, scrollToEnd]);
 
-  // Новое сообщение — плавно к нему (скрытый чат не двигает прокрутку кабинета)
-  useEffect(() => {
+  // Своё сообщение — плавно к нему (до ResizeObserver: лента снова следует за низом)
+  useLayoutEffect(() => {
     if (active && messages.length > shownCount.current) scrollToEnd("smooth");
     shownCount.current = messages.length;
-  }, [active, messages.length]);
-
-  // Ответ печатается — держим низ на экране, если читатель и так внизу
-  const streamingLength = messages.reduce(
-    (n, m) => (m.role === "pending" && m.text ? m.text.length : n),
-    0,
-  );
-  useEffect(() => {
-    if (!active || !streamingLength) return;
-    const gap =
-      document.documentElement.scrollHeight -
-      window.scrollY -
-      window.innerHeight;
-    if (gap < 200) scrollToEnd("instant");
-  }, [active, streamingLength]);
+  }, [active, messages.length, scrollToEnd]);
 
   /** Ответ на месте pendingId; сбой с вложениями — с кнопкой «Повторить». */
   async function reply(
@@ -309,7 +303,13 @@ function BlinkChat({
       if (remembered) result = { ...result, remembered: true };
     } catch {
       result = {
-        text: tr("common.blink_screen.ne_poluchilos_otvetit_esche_raz", { value: valueLabel(role === "student" ? tr("common.blink_screen.poprobuy") : tr("common.blink_screen.poprobuyte")) }),
+        text: tr("common.blink_screen.ne_poluchilos_otvetit_esche_raz", {
+          value: valueLabel(
+            role === "student"
+              ? tr("common.blink_screen.poprobuy")
+              : tr("common.blink_screen.poprobuyte"),
+          ),
+        }),
         suggestions: chips,
         retryable: true,
       };
@@ -352,7 +352,9 @@ function BlinkChat({
   ) {
     if (busy) return;
     setMessages((list) =>
-      list.map((m) => (m.id === replyId ? { id: replyId, role: "pending" } : m)),
+      list.map((m) =>
+        m.id === replyId ? { id: replyId, role: "pending" } : m,
+      ),
     );
     await reply(replyId, again.question, again.attachments);
   }
@@ -370,258 +372,276 @@ function BlinkChat({
   const questions = messages.filter((m) => m.role === "user");
 
   return (
-    <div
-      data-blink-wide={wide || undefined}
-      className={`g-transparent mx-auto flex min-h-dvh w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
-    >
-      <BlinkHeader role={role}>
-        <button
-          type="button"
-          onClick={() => setHistoryOpen(true)}
-          aria-label={tr("common.blink_screen.istoriya_voprosov")}
-          className="relative rounded-xl p-2 text-blk-muted active:bg-(--blk-surface)"
-        >
-          <History className="size-5" />
-          {questions.length > 0 && (
-            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
-          )}
-        </button>
-      </BlinkHeader>
-
-      <main ref={paneRef} className="flex flex-1 flex-col gap-3 px-4 pt-4 pb-4">
-        {/* Приветствие и подсказка — до первого сообщения */}
-        {messages.length === 0 && (
-          <div className="flex flex-1 flex-col justify-end gap-4 pb-2 motion-safe:animate-[blk-fade-in_0.3s_ease-out]">
-            <div className="flex flex-col items-start gap-3 px-1">
-              <BlinkMark large />
-              {now && ctx ? (
-                <p className="text-[26px] leading-tight font-semibold tracking-tight">
-                  {greeting(now, ctx.name)}
-                </p>
-              ) : (
-                <div className="h-16 w-full animate-pulse rounded-2xl bg-blk-card" />
-              )}
-            </div>
-            {hint && (
-              <button
-                type="button"
-                onClick={() => void ask(hint.question)}
-                className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-4 py-3 text-left active:scale-[0.99]"
-              >
-                <Sparkles className="size-5 shrink-0 text-blk-accent" />
-                <span className="min-w-0 flex-1 text-sm">{hint.text}</span>
-                <ArrowRight className="size-4 shrink-0 text-blk-accent" />
-              </button>
+    <div ref={rootRef} data-blink-root className={BLINK_ROOT}>
+      <div
+        data-blink-wide={wide || undefined}
+        className={`g-transparent mx-auto flex h-full w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
+      >
+        <BlinkHeader role={role}>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            aria-label={tr("common.blink_screen.istoriya_voprosov")}
+            className="relative rounded-xl p-2 text-blk-muted active:bg-(--blk-surface)"
+          >
+            <History className="size-5" />
+            {questions.length > 0 && (
+              <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
             )}
-            <Chips chips={chips} onPick={ask} disabled={busy} bleed />
-          </div>
-        )}
+          </button>
+        </BlinkHeader>
 
-        {messages.map((m) =>
-          m.role === "user" ? (
-            <div
-              key={m.id}
-              id={messageId(m.id)}
-              className={`flex max-w-[85%] min-w-0 scroll-mt-24 flex-col items-end gap-1.5 self-end ${
-                m.id >= firstNewId
-                  ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
-                  : ""
-              }`}
-            >
-              {m.attachments?.length ? (
-                <MessageAttachments
-                  files={m.attachments}
-                  previews={files.previews}
-                  onOpenPhoto={(src, name) => setPhoto({ src, name })}
-                />
-              ) : null}
-              {m.text && (
+        {/* Прокручивается только лента; шапка и поле ввода — на месте */}
+        <main
+          ref={paneRef}
+          data-blink-scroll
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+        >
+          <div
+            ref={contentRef}
+            className="flex min-h-full flex-col gap-3 px-4 pt-4 pb-4"
+          >
+            {/* Приветствие и подсказка — до первого сообщения */}
+            {messages.length === 0 && (
+              <div className="flex flex-1 flex-col justify-end gap-4 pb-2 motion-safe:animate-[blk-fade-in_0.3s_ease-out]">
+                <div className="flex flex-col items-start gap-3 px-1">
+                  <BlinkMark large />
+                  {now && ctx ? (
+                    <p className="text-[26px] leading-tight font-semibold tracking-tight">
+                      {greeting(now, ctx.name)}
+                    </p>
+                  ) : (
+                    <div className="h-16 w-full animate-pulse rounded-2xl bg-blk-card" />
+                  )}
+                </div>
+                {hint && (
+                  <button
+                    type="button"
+                    onClick={() => void ask(hint.question)}
+                    className="flex items-center gap-3 rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-4 py-3 text-left active:scale-[0.99]"
+                  >
+                    <Sparkles className="size-5 shrink-0 text-blk-accent" />
+                    <span className="min-w-0 flex-1 text-sm">{hint.text}</span>
+                    <ArrowRight className="size-4 shrink-0 text-blk-accent" />
+                  </button>
+                )}
+                <Chips chips={chips} onPick={ask} disabled={busy} bleed />
+              </div>
+            )}
+
+            {messages.map((m) =>
+              m.role === "user" ? (
                 <div
-                  data-blink-user-text
-                  className="max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-[#1a1014] [overflow-wrap:anywhere]"
+                  key={m.id}
+                  id={messageId(m.id)}
+                  className={`flex max-w-[85%] min-w-0 scroll-mt-4 flex-col items-end gap-1.5 self-end ${
+                    m.id >= firstNewId
+                      ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
+                      : ""
+                  }`}
                 >
-                  {m.text}
+                  {m.attachments?.length ? (
+                    <MessageAttachments
+                      files={m.attachments}
+                      previews={files.previews}
+                      onOpenPhoto={(src, name) => setPhoto({ src, name })}
+                    />
+                  ) : null}
+                  {m.text && (
+                    <div
+                      data-blink-user-text
+                      className="max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-[#1a1014] [overflow-wrap:anywhere]"
+                    >
+                      {m.text}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ) : m.role === "pending" ? (
-            m.text ? (
-              // Стриминг: текст по мере генерации и «Blink печатает…»
-              <div
-                key={m.id}
-                aria-busy
-                data-blink-streaming
-                className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start"
-              >
-                <div className="flex min-w-0 items-end gap-2">
-                  <BlinkMark />
-                  <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
-                    <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
-                      <Sparkles className="size-3.5" aria-hidden />
-                      Blink
-                    </span>
-                    <BlinkMarkdown text={m.text} />
+              ) : m.role === "pending" ? (
+                m.text ? (
+                  // Стриминг: текст по мере генерации и «Blink печатает…»
+                  <div
+                    key={m.id}
+                    aria-busy
+                    data-blink-streaming
+                    className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start"
+                  >
+                    <div className="flex min-w-0 items-end gap-2">
+                      <BlinkMark />
+                      <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+                        <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
+                          <Sparkles className="size-3.5" aria-hidden />
+                          Blink
+                        </span>
+                        <BlinkMarkdown text={m.text} />
+                      </div>
+                    </div>
+                    <TypingLabel />
                   </div>
-                </div>
-                <TypingLabel />
-              </div>
-            ) : (
-              <div
-                key={m.id}
-                aria-label={tr("common.blink_screen.blink_pechataet")}
-                className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
-              >
-                {[0, 150, 300].map((delay) => (
-                  <span
-                    key={delay}
-                    style={{ animationDelay: `${delay}ms` }}
-                    className="size-1.5 rounded-full bg-blk-muted motion-safe:animate-bounce"
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            <BlinkReply
-              key={m.id}
-              answer={m.answer}
-              actions={actions}
-              onPick={ask}
-              onRetry={
-                m.answer.retry
-                  ? () => void retry(m.id, m.answer.retry!)
-                  : undefined
-              }
-              busy={busy}
-              animate={m.id >= firstNewId}
-            />
-          ),
-        )}
-      </main>
+                ) : (
+                  <div
+                    key={m.id}
+                    aria-label={tr("common.blink_screen.blink_pechataet")}
+                    className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
+                  >
+                    {[0, 150, 300].map((delay) => (
+                      <span
+                        key={delay}
+                        style={{ animationDelay: `${delay}ms` }}
+                        className="size-1.5 rounded-full bg-blk-muted motion-safe:animate-bounce"
+                      />
+                    ))}
+                  </div>
+                )
+              ) : (
+                <BlinkReply
+                  key={m.id}
+                  answer={m.answer}
+                  actions={actions}
+                  onPick={ask}
+                  onRetry={
+                    m.answer.retry
+                      ? () => void retry(m.id, m.answer.retry!)
+                      : undefined
+                  }
+                  busy={busy}
+                  animate={m.id >= firstNewId}
+                />
+              ),
+            )}
+          </div>
+        </main>
 
-      {/*
+        {/*
         Под меню скрепки — затемнение на весь экран (и на шапку: тот же
         z-30, но позже в разметке); поле ввода с меню — следующее, выше него
       */}
-      {attachOpen && <AttachScrim onClose={() => setAttachOpen(false)} />}
+        {attachOpen && <AttachScrim onClose={() => setAttachOpen(false)} />}
 
-      {/* Ввод: чипы (после первого сообщения), поле, отправка */}
-      <div className="g-composer sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
-        {messages.length > 0 && (
-          <div className="pt-2.5">
-            <Chips chips={chips} onPick={ask} disabled={busy} />
-          </div>
+        {/* Ввод: чипы (после первого сообщения), поле, отправка */}
+        {/* Клавиатура открыта (data-kb) — без отступа safe-area снизу */}
+        <div className="g-composer relative z-30 shrink-0 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-kb/blink:pb-2">
+          {messages.length > 0 && (
+            <div className="pt-2.5">
+              <Chips chips={chips} onPick={ask} disabled={busy} />
+            </div>
+          )}
+          <DraftStrip drafts={files.drafts} onRemove={files.remove} />
+          <Composer
+            busy={busy}
+            uploading={files.uploading}
+            hasFiles={files.drafts.length > 0}
+            onSend={send}
+            leading={
+              owner && (
+                <AttachButton
+                  onFiles={files.add}
+                  disabled={busy || files.full}
+                  open={attachOpen}
+                  onOpenChange={setAttachOpen}
+                />
+              )
+            }
+            trailing={
+              VOICE_MODE && (
+                <button
+                  type="button"
+                  onClick={() => setVoiceOpen(true)}
+                  aria-label={tr("common.blink_screen.golosovoy_vvod")}
+                  className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted active:text-blk-accent"
+                >
+                  <Mic className="size-5" />
+                </button>
+              )
+            }
+          />
+        </div>
+
+        {historyOpen && (
+          <Modal
+            title={tr("common.blink_screen.istoriya")}
+            onClose={() => setHistoryOpen(false)}
+          >
+            <div className="px-4 py-3">
+              {questions.length ? (
+                <ul className="flex flex-col gap-1">
+                  {questions.map((q) => (
+                    <li key={q.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryOpen(false);
+                          document
+                            .getElementById(messageId(q.id))
+                            ?.scrollIntoView({ behavior: "smooth" });
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-sm active:bg-(--blk-surface)"
+                      >
+                        <Clock className="size-4 shrink-0 text-blk-muted" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {q.text || attachmentsLabel(q.attachments ?? [])}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-4 text-center text-sm text-blk-muted">
+                  {tr("common.blink_screen.zdes_poyavyatsya_voprosy")}
+                </p>
+              )}
+              <p className="mt-2 px-2 text-sm text-blk-muted">
+                {tr("common.blink_screen.chat_hranitsya_tolko_na_etom")}
+              </p>
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearChat}
+                  disabled={busy}
+                  className={`${secondaryButtonClass} mt-3 w-full justify-center text-[#ff8fae]`}
+                >
+                  <Trash2 className="size-4" />
+                  {tr("common.blink_screen.ochistit_chat")}
+                </button>
+              )}
+            </div>
+          </Modal>
         )}
-        <DraftStrip drafts={files.drafts} onRemove={files.remove} />
-        <Composer
-          busy={busy}
-          uploading={files.uploading}
-          hasFiles={files.drafts.length > 0}
-          onSend={send}
-          leading={
-            owner && (
-              <AttachButton
-                onFiles={files.add}
-                disabled={busy || files.full}
-                open={attachOpen}
-                onOpenChange={setAttachOpen}
-              />
-            )
-          }
-          trailing={
-            VOICE_MODE && (
+
+        {photo && <PhotoViewer photo={photo} onClose={() => setPhoto(null)} />}
+
+        {VOICE_MODE && voiceOpen && (
+          <Modal
+            title={tr("common.blink_screen.golosovoy_rezhim")}
+            size="full"
+            onClose={() => setVoiceOpen(false)}
+          >
+            <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-8 px-6 text-center">
+              <div className="relative flex size-36 items-center justify-center">
+                <span className="absolute inset-0 rounded-full bg-blk-accent/20 motion-safe:animate-ping" />
+                <span className="absolute inset-4 rounded-full bg-blk-accent/25 motion-safe:animate-pulse" />
+                <span className="relative flex size-24 items-center justify-center rounded-full bg-blk-accent text-[#1a1014] shadow-[0_0_60px_color-mix(in_srgb,var(--color-blk-accent)_45%,transparent)]">
+                  <Mic className="size-10" />
+                </span>
+              </div>
+              <div>
+                <p className="text-2xl font-semibold">
+                  {tr("common.blink_screen.slushayu")}
+                </p>
+                <p className="mt-2 text-sm text-blk-muted">
+                  {tr("common.blink_screen.golosovoy_rezhim_skoro")}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setVoiceOpen(true)}
-                aria-label={tr("common.blink_screen.golosovoy_vvod")}
-                className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted active:text-blk-accent"
+                onClick={() => setVoiceOpen(false)}
+                className="rounded-xl border border-blk-border px-5 py-2.5 text-sm text-blk-text active:bg-(--blk-surface)"
               >
-                <Mic className="size-5" />
+                {tr("common.blink_screen.napisat_tekstom")}
               </button>
-            )
-          }
-        />
+            </div>
+          </Modal>
+        )}
       </div>
-
-      {historyOpen && (
-        <Modal title={tr("common.blink_screen.istoriya")} onClose={() => setHistoryOpen(false)}>
-          <div className="px-4 py-3">
-            {questions.length ? (
-              <ul className="flex flex-col gap-1">
-                {questions.map((q) => (
-                  <li key={q.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHistoryOpen(false);
-                        document
-                          .getElementById(messageId(q.id))
-                          ?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                      className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-sm active:bg-(--blk-surface)"
-                    >
-                      <Clock className="size-4 shrink-0 text-blk-muted" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {q.text || attachmentsLabel(q.attachments ?? [])}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="py-4 text-center text-sm text-blk-muted">
-                {tr("common.blink_screen.zdes_poyavyatsya_voprosy")}
-              </p>
-            )}
-            <p className="mt-2 px-2 text-sm text-blk-muted">
-              {tr("common.blink_screen.chat_hranitsya_tolko_na_etom")}
-            </p>
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={clearChat}
-                disabled={busy}
-                className={`${secondaryButtonClass} mt-3 w-full justify-center text-[#ff8fae]`}
-              >
-                <Trash2 className="size-4" />
-                {tr("common.blink_screen.ochistit_chat")}
-              </button>
-            )}
-          </div>
-        </Modal>
-      )}
-
-      {photo && <PhotoViewer photo={photo} onClose={() => setPhoto(null)} />}
-
-      {VOICE_MODE && voiceOpen && (
-        <Modal
-          title={tr("common.blink_screen.golosovoy_rezhim")}
-          size="full"
-          onClose={() => setVoiceOpen(false)}
-        >
-          <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-8 px-6 text-center">
-            <div className="relative flex size-36 items-center justify-center">
-              <span className="absolute inset-0 rounded-full bg-blk-accent/20 motion-safe:animate-ping" />
-              <span className="absolute inset-4 rounded-full bg-blk-accent/25 motion-safe:animate-pulse" />
-              <span className="relative flex size-24 items-center justify-center rounded-full bg-blk-accent text-[#1a1014] shadow-[0_0_60px_color-mix(in_srgb,var(--color-blk-accent)_45%,transparent)]">
-                <Mic className="size-10" />
-              </span>
-            </div>
-            <div>
-              <p className="text-2xl font-semibold">{tr("common.blink_screen.slushayu")}</p>
-              <p className="mt-2 text-sm text-blk-muted">
-                {tr("common.blink_screen.golosovoy_rezhim_skoro")}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setVoiceOpen(false)}
-              className="rounded-xl border border-blk-border px-5 py-2.5 text-sm text-blk-text active:bg-(--blk-surface)"
-            >
-              {tr("common.blink_screen.napisat_tekstom")}
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -991,7 +1011,11 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate">{r.subject}</span>
               <span className="block truncate text-sm text-blk-muted">
-                {tr("common.blink_screen.rk1_rk2_ekzamen", { value: r.rk1 ?? "—", value2: r.rk2 ?? "—", value3: r.exam ?? "—" })}
+                {tr("common.blink_screen.rk1_rk2_ekzamen", {
+                  value: r.rk1 ?? "—",
+                  value2: r.rk2 ?? "—",
+                  value3: r.exam ?? "—",
+                })}
               </span>
             </span>
             <SubjectScore result={r} />
@@ -1024,7 +1048,16 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             <span
               className={`shrink-0 text-sm ${d.overdue ? "text-[#ff8fae]" : "text-[#c9c9cf]"}`}
             >
-              {d.overdue ? tr("common.blink_screen.prosrocheno") : d.left.replace(tr("common.student_pending.ostalos", { value: "" }).trim(), "").trim()}
+              {d.overdue
+                ? tr("common.blink_screen.prosrocheno")
+                : d.left
+                    .replace(
+                      tr("common.student_pending.ostalos", {
+                        value: "",
+                      }).trim(),
+                      "",
+                    )
+                    .trim()}
             </span>
           </li>
         ))}
@@ -1074,7 +1107,11 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               className={`shrink-0 text-right text-sm ${s.late ? "text-amber-300" : "text-blk-muted"}`}
             >
               {s.submittedAt}
-              {s.late && <span className="block">{tr("common.blink_screen.posle_sroka")}</span>}
+              {s.late && (
+                <span className="block">
+                  {tr("common.blink_screen.posle_sroka")}
+                </span>
+              )}
             </span>
           </li>
         ))}
@@ -1107,7 +1144,9 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                   <div className="text-xl font-semibold tabular-nums">
                     {g.average ?? "—"}
                   </div>
-                  <div className="text-sm text-blk-muted">{tr("common.blink_screen.sredniy")}</div>
+                  <div className="text-sm text-blk-muted">
+                    {tr("common.blink_screen.sredniy")}
+                  </div>
                 </div>
               </div>
               {behind.length > 0 ? (
@@ -1173,7 +1212,9 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                 <div className="truncate text-sm text-blk-muted">
                   {card.who === "teacher" ? `${m.group} · ` : ""}
                   {m.subject}
-                  {parts.length ? ` · ${parts.join(", ")}` : tr("common.blink_screen.pusto")}
+                  {parts.length
+                    ? ` · ${parts.join(", ")}`
+                    : tr("common.blink_screen.pusto")}
                 </div>
               </div>
               {m.pending > 0 && (
@@ -1181,8 +1222,12 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                   className={`shrink-0 text-sm ${card.who === "teacher" ? "text-amber-300" : "text-blk-accent"}`}
                 >
                   {card.who === "teacher"
-                    ? tr("common.blink_screen.na_proverke", { pending: m.pending })
-                    : tr("common.blink_screen.ne_sdano", { pending: m.pending })}
+                    ? tr("common.blink_screen.na_proverke", {
+                        pending: m.pending,
+                      })
+                    : tr("common.blink_screen.ne_sdano", {
+                        pending: m.pending,
+                      })}
                 </span>
               )}
             </li>
@@ -1195,13 +1240,23 @@ function ReplyCard({ card }: { card: BlinkCard }) {
   const { lesson, minutes, lateAfter } = card;
   const status =
     minutes < 0
-      ? { label: tr("common.blink_screen.nachnetsya_cherez_min", { value: -minutes }), tone: "text-emerald-300" }
+      ? {
+          label: tr("common.blink_screen.nachnetsya_cherez_min", {
+            value: -minutes,
+          }),
+          tone: "text-emerald-300",
+        }
       : minutes <= lateAfter
         ? {
-            label: tr("common.blink_screen.bez_opozdaniya_esche_min", { max: Math.max(1, lateAfter - minutes) }),
+            label: tr("common.blink_screen.bez_opozdaniya_esche_min", {
+              max: Math.max(1, lateAfter - minutes),
+            }),
             tone: "text-amber-300",
           }
-        : { label: tr("common.blink_screen.otmetka_opozdal"), tone: "text-[#ff8fae]" };
+        : {
+            label: tr("common.blink_screen.otmetka_opozdal"),
+            tone: "text-[#ff8fae]",
+          };
   return (
     <div className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#1c1c21] to-[#121215] p-4">
       <div className="flex items-center justify-between gap-2">
@@ -1209,7 +1264,11 @@ function ReplyCard({ card }: { card: BlinkCard }) {
           {minutes >= 0 && (
             <span className="size-1.5 animate-pulse rounded-full bg-blk-accent" />
           )}
-          {valueLabel(minutes >= 0 ? tr("common.blink_screen.idet_seychas") : tr("common.blink_screen.skoro"))}
+          {valueLabel(
+            minutes >= 0
+              ? tr("common.blink_screen.idet_seychas")
+              : tr("common.blink_screen.skoro"),
+          )}
         </span>
         <span className={`text-sm font-medium ${status.tone}`}>
           {status.label}
@@ -1222,10 +1281,14 @@ function ReplyCard({ card }: { card: BlinkCard }) {
         <div className="rounded-xl bg-(--blk-surface-deep)/70 px-3 py-2.5">
           <div className="flex items-center gap-1 text-sm text-blk-muted">
             <Clock className="size-3" />
-            {valueLabel(minutes >= 0 ? tr("common.blink_screen.proshlo") : "Начало")}
+            {valueLabel(
+              minutes >= 0 ? tr("common.blink_screen.proshlo") : "Начало",
+            )}
           </div>
           <div className="mt-0.5 text-xl font-semibold tabular-nums">
-            {minutes >= 0 ? tr("common.blink_screen.min", { minutes }) : slots()[lesson.slot].start}
+            {minutes >= 0
+              ? tr("common.blink_screen.min", { minutes })
+              : slots()[lesson.slot].start}
           </div>
         </div>
         <div className="rounded-xl bg-(--blk-surface-deep)/70 px-3 py-2.5">

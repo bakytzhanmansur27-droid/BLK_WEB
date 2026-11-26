@@ -64,7 +64,7 @@ export function BlinkHeader({
   return (
     <header
       data-blink-header
-      className="g-header-blink sticky top-0 z-30 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
+      className="g-header-blink relative z-30 shrink-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
     >
       {/* Подложка с размытием — соседний слой; текст ниже — без эффектов */}
       <div aria-hidden className="g-header-blink-bg" />
@@ -89,7 +89,11 @@ export function BlinkHeader({
               <span
                 className={`size-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`}
               />
-              {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
+              {valueLabel(
+                online
+                  ? tr("common.blink_entry.onlayn")
+                  : tr("common.blink_entry.ne_v_seti"),
+              )}
             </span>
           </div>
           <div className="truncate text-sm text-blk-muted">{TAGLINE[role]}</div>
@@ -99,6 +103,13 @@ export function BlinkHeader({
     </header>
   );
 }
+
+/**
+ * Корень экрана чата: fixed по видимой области (--blink-vvh / --blink-vvt
+ * ставит useChatViewport), прокручивается только лента внутри.
+ */
+export const BLINK_ROOT =
+  "group/blink fixed inset-x-0 top-[var(--blink-vvt,0px)] h-[var(--blink-vvh,100dvh)]";
 
 /** Ширина колонки чата: мобилка и веб-кабинет. */
 export const BLINK_NARROW = "max-w-[480px]";
@@ -113,19 +124,21 @@ export function BlinkSkeleton({
   wide?: boolean;
 }) {
   return (
-    <div
-      aria-busy
-      data-blink-wide={wide || undefined}
-      className={`g-transparent mx-auto flex min-h-dvh w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
-    >
-      <BlinkHeader role={role} />
-      <div className="flex flex-1 flex-col justify-end gap-4 px-5 pt-4 pb-6">
-        <BlinkMark large />
-        <div className="h-16 w-full animate-pulse rounded-2xl bg-blk-card" />
-        <div className="h-10 w-2/3 animate-pulse rounded-full bg-blk-card" />
-      </div>
-      <div className="g-composer sticky bottom-0 z-30 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="h-11 rounded-xl border border-blk-border bg-(--blk-surface)" />
+    <div className={BLINK_ROOT}>
+      <div
+        aria-busy
+        data-blink-wide={wide || undefined}
+        className={`g-transparent mx-auto flex h-full w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
+      >
+        <BlinkHeader role={role} />
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 px-5 pt-4 pb-6">
+          <BlinkMark large />
+          <div className="h-16 w-full animate-pulse rounded-2xl bg-blk-card" />
+          <div className="h-10 w-2/3 animate-pulse rounded-full bg-blk-card" />
+        </div>
+        <div className="g-composer relative z-30 shrink-0 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="h-11 rounded-xl border border-blk-border bg-(--blk-surface)" />
+        </div>
       </div>
     </div>
   );
@@ -146,9 +159,7 @@ export function BlinkMark({
         soft
           ? "shadow-[0_0_8px_color-mix(in_srgb,var(--color-blk-accent)_22%,transparent)]"
           : "shadow-[0_0_24px_color-mix(in_srgb,var(--color-blk-accent)_30%,transparent)]"
-      } ${
-        large ? "size-14 rounded-2xl" : "size-9 rounded-xl"
-      }`}
+      } ${large ? "size-14 rounded-2xl" : "size-9 rounded-xl"}`}
     >
       <Sparkles className={large ? "size-7" : "size-4.5"} />
     </span>

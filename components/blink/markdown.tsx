@@ -52,7 +52,11 @@ export function parseMarkdown(source: string): Block[] {
       const code: string[] = [];
       i++;
       while (i < lines.length && !FENCE.test(lines[i])) code.push(lines[i++]);
-      blocks.push({ kind: "code", lang: fence[1].toLowerCase(), code: code.join("\n") });
+      blocks.push({
+        kind: "code",
+        lang: fence[1].toLowerCase(),
+        code: code.join("\n"),
+      });
       continue;
     }
     // Таблица (промпт их не просит, но модель иногда присылает): шапка,
@@ -62,7 +66,8 @@ export function parseMarkdown(source: string): Block[] {
       const head = cells(line);
       const rows: string[][] = [];
       i += 2;
-      while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(cells(lines[i++]));
+      while (i < lines.length && TABLE_ROW.test(lines[i]))
+        rows.push(cells(lines[i++]));
       i--;
       blocks.push({ kind: "table", head, rows });
       continue;
@@ -70,7 +75,11 @@ export function parseMarkdown(source: string): Block[] {
     const heading = HEADING.exec(line);
     if (heading) {
       flush();
-      blocks.push({ kind: "heading", level: heading[1].length, text: heading[2] });
+      blocks.push({
+        kind: "heading",
+        level: heading[1].length,
+        text: heading[2],
+      });
       continue;
     }
     const bullet = BULLET.exec(line);
@@ -80,7 +89,8 @@ export function parseMarkdown(source: string): Block[] {
       const ordered = !!numbered;
       const last = blocks.at(-1);
       const text = bullet ? bullet[1] : numbered![2];
-      if (last?.kind === "list" && last.ordered === ordered) last.items.push(text);
+      if (last?.kind === "list" && last.ordered === ordered)
+        last.items.push(text);
       else
         blocks.push({
           kind: "list",
@@ -109,7 +119,8 @@ export function parseMarkdown(source: string): Block[] {
 /** Строчная разметка: `код`, **жирный**, *курсив*, [текст](ссылка) — текстом. */
 function inline(text: string, key = "i"): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(\[[^\]\n]+\]\([^)\s]+\))/g;
+  const re =
+    /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*)|(\[[^\]\n]+\]\([^)\s]+\))/g;
   let at = 0;
   let n = 0;
   for (const m of text.matchAll(re)) {
@@ -221,7 +232,11 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           onClick={() => void copy()}
           className="flex items-center gap-1 rounded-md px-1.5 py-0.5 active:text-blk-accent hover:text-blk-text"
         >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          {copied ? (
+            <Check className="size-3.5" />
+          ) : (
+            <Copy className="size-3.5" />
+          )}
           {copied ? tr("common.blink_md.copied") : tr("common.blink_md.copy")}
         </button>
       </div>
@@ -316,11 +331,17 @@ export const BlinkMarkdown = memo(function BlinkMarkdown({
       {blocks.map((b, i) => {
         if (b.kind === "heading")
           return (
-            <p key={i} role="heading" aria-level={Math.min(6, b.level + 1)} className={`${HEADING_CLASS[b.level]} mt-1 text-blk-text`}>
+            <p
+              key={i}
+              role="heading"
+              aria-level={Math.min(6, b.level + 1)}
+              className={`${HEADING_CLASS[b.level]} mt-1 text-blk-text`}
+            >
               {inline(b.text, `h${i}`)}
             </p>
           );
-        if (b.kind === "code") return <CodeBlock key={i} lang={b.lang} code={b.code} />;
+        if (b.kind === "code")
+          return <CodeBlock key={i} lang={b.lang} code={b.code} />;
         if (b.kind === "table")
           return <Table key={i} id={`t${i}`} head={b.head} rows={b.rows} />;
         if (b.kind === "list") {
@@ -332,7 +353,10 @@ export const BlinkMarkdown = memo(function BlinkMarkdown({
               className={`flex flex-col gap-1 pl-5 ${b.ordered ? "list-decimal marker:text-blk-muted" : "list-disc marker:text-blk-accent"}`}
             >
               {b.items.map((item, j) => (
-                <li key={j} className="pl-0.5 whitespace-pre-line [overflow-wrap:anywhere]">
+                <li
+                  key={j}
+                  className="pl-0.5 whitespace-pre-line [overflow-wrap:anywhere]"
+                >
                   {inline(item, `l${i}-${j}`)}
                 </li>
               ))}
