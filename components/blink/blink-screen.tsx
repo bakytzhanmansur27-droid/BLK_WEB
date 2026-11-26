@@ -835,6 +835,14 @@ function RememberedNote({ go }: { go?: (() => void) | string }) {
   );
 }
 
+/**
+ * «Маматаева Д. У.» — инициалы не отрываются друг от друга и от фамилии
+ * (неразрывные пробелы): переносится вся подпись целиком, а не «Д. / У.».
+ * Длинная двойная фамилия переносится по дефису.
+ */
+const keepInitials = (name: string) =>
+  name.replace(/ (?=[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\.)/g, String.fromCharCode(0xa0));
+
 function ReplyCard({ card }: { card: BlinkCard }) {
   if (card.kind === "lessons")
     return (
@@ -875,7 +883,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               {/* ФИО целиком, перенос на вторую строку — без «Д.…» */}
               <div className="text-sm text-blk-muted [overflow-wrap:anywhere]">
                 {formatRoom(l.room)} ·{" "}
-                {card.who === "group" ? l.group : l.teacher}
+                {card.who === "group" ? l.group : keepInitials(l.teacher)}
               </div>
             </div>
             {l.live && (

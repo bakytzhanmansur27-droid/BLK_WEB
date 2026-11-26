@@ -799,6 +799,13 @@ button.g-chip {
   mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
 }
 
+/* Браузер без backdrop-filter: сообщения под шапкой не должны просвечивать */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-glass] .g-header-blink-bg {
+    background: rgba(7, 7, 11, 0.94);
+  }
+}
+
 /*
  * Поле ввода Blink: сообщения прокручиваются под ним, поэтому само поле —
  * на непрозрачной подложке (текст сквозь него не читается). Переход в
