@@ -62,7 +62,7 @@ export function BlinkHeader({
   // Тот же статус сети, что в шапке кабинета (navigator.onLine)
   const online = useOnline();
   return (
-    <header className="g-header sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
+    <header className="g-header g-header-blink sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/90 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
       <div className="flex items-center gap-2.5">
         <button
           type="button"
@@ -74,11 +74,11 @@ export function BlinkHeader({
         </button>
         <BlinkMark />
         <div className="min-w-0 flex-1">
-          <h1 className="text-base leading-tight font-semibold">Blink</h1>
-          <div className="flex items-center gap-1.5 text-sm text-blk-muted">
-            <span className="min-w-0 truncate">{TAGLINE[role]}</span>·
+          {/* Статус — в строке заголовка: подзаголовок целиком помещается на 360 px */}
+          <div className="flex items-center gap-2">
+            <h1 className="text-base leading-tight font-semibold">Blink</h1>
             <span
-              className={`flex shrink-0 items-center gap-1 ${online ? "text-emerald-300" : "text-amber-300"}`}
+              className={`flex shrink-0 items-center gap-1 text-sm leading-tight ${online ? "text-emerald-300" : "text-amber-300"}`}
             >
               <span
                 className={`size-1.5 rounded-full ${online ? "bg-emerald-300" : "bg-amber-300"}`}
@@ -86,6 +86,7 @@ export function BlinkHeader({
               {valueLabel(online ? tr("common.blink_entry.onlayn") : tr("common.blink_entry.ne_v_seti"))}
             </span>
           </div>
+          <div className="truncate text-sm text-blk-muted">{TAGLINE[role]}</div>
         </div>
         {children}
       </div>

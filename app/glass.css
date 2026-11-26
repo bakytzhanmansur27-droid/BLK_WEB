@@ -105,6 +105,9 @@
   --g-backdrop-saturate: saturate(1.9);
   --g-backdrop-header: blur(14px) saturate(1.6);
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.42), rgba(7, 7, 11, 0));
+  /* Шапка чата Blink: под ней прокручиваются сообщения — плотнее и сильнее размыто */
+  --g-backdrop-header-blink: blur(20px) saturate(1.4);
+  --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.8), rgba(7, 7, 11, 0.68));
   --g-backdrop-island: blur(24px) saturate(1.9);
 
   /* Кромка и тени */
@@ -186,6 +189,8 @@
   --g-backdrop-saturate: none;
   --g-backdrop-header: none;
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
+  --g-backdrop-header-blink: none;
+  --g-fill-header-blink: rgba(7, 7, 11, 0.94);
   --g-backdrop-island: none;
   --g-fill: linear-gradient(
     145deg,
@@ -757,6 +762,19 @@ button.g-chip {
   mask-image: linear-gradient(#000 60%, transparent);
 }
 
+/*
+ * Шапка чата Blink: сообщения прокручиваются под ней, поэтому подложка
+ * плотная и размывает текст под собой; растворяется только полоса 14 px
+ * ниже шапки — заголовок на текст не налезает.
+ */
+[data-glass] .g-header-blink::before {
+  background: var(--g-fill-header-blink);
+  -webkit-backdrop-filter: var(--g-backdrop-header-blink);
+  backdrop-filter: var(--g-backdrop-header-blink);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+}
+
 /* Поле ввода Blink: тоже без сплошной плашки */
 [data-glass] .g-composer {
   border-color: transparent;
@@ -867,6 +885,11 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   mask-image: var(--g-fade-sides), linear-gradient(#000 60%, transparent);
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
+}
+
+[data-glass] [data-blink-wide] .g-header-blink::before {
+  -webkit-mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
 }
 
 /* Основа кабинета прозрачна: под ней фон зоны */
