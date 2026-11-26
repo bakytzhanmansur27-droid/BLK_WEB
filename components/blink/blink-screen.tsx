@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import {
+  memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -368,6 +370,25 @@ function BlinkChat({
     return true;
   }
 
+  // Стабильные обработчики для MessageItem (memo): последние ask / retry — из ref
+  const handlers = useRef({ ask, retry });
+  useLayoutEffect(() => {
+    handlers.current = { ask, retry };
+  });
+  const onPick = useCallback(
+    (question: string) => void handlers.current.ask(question),
+    [],
+  );
+  const onRetry = useCallback(
+    (id: number, again: NonNullable<BlinkAnswer["retry"]>) =>
+      void handlers.current.retry(id, again),
+    [],
+  );
+  const onOpenPhoto = useCallback(
+    (src: string, name: string) => setPhoto({ src, name }),
+    [],
+  );
+
   const ctx = now ? contextAt(now) : null;
   const hint = ctx ? contextHint(ctx) : null;
   const questions = messages.filter((m) => m.role === "user");
@@ -430,85 +451,20 @@ function BlinkChat({
               </div>
             )}
 
-            {messages.map((m) =>
-              m.role === "user" ? (
-                <div
-                  key={m.id}
-                  id={messageId(m.id)}
-                  className={`flex max-w-[85%] min-w-0 scroll-mt-4 flex-col items-end gap-1.5 self-end ${
-                    m.id >= firstNewId
-                      ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
-                      : ""
-                  }`}
-                >
-                  {m.attachments?.length ? (
-                    <MessageAttachments
-                      files={m.attachments}
-                      previews={files.previews}
-                      onOpenPhoto={(src, name) => setPhoto({ src, name })}
-                    />
-                  ) : null}
-                  {m.text && (
-                    <div
-                      data-blink-user-text
-                      className="max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-[#1a1014] [overflow-wrap:anywhere]"
-                    >
-                      {m.text}
-                    </div>
-                  )}
-                </div>
-              ) : m.role === "pending" ? (
-                m.text ? (
-                  // Стриминг: текст по мере генерации и «Blink печатает…»
-                  <div
-                    key={m.id}
-                    aria-busy
-                    data-blink-streaming
-                    className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start"
-                  >
-                    <div className="flex min-w-0 items-end gap-2">
-                      <BlinkMark />
-                      <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
-                        <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
-                          <Sparkles className="size-3.5" aria-hidden />
-                          Blink
-                        </span>
-                        <BlinkMarkdown text={m.text} />
-                      </div>
-                    </div>
-                    <TypingLabel />
-                  </div>
-                ) : (
-                  <div
-                    key={m.id}
-                    aria-label={tr("common.blink_screen.blink_pechataet")}
-                    className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
-                  >
-                    {[0, 150, 300].map((delay) => (
-                      <span
-                        key={delay}
-                        style={{ animationDelay: `${delay}ms` }}
-                        className="size-1.5 rounded-full bg-blk-muted motion-safe:animate-bounce"
-                      />
-                    ))}
-                  </div>
-                )
-              ) : (
-                <BlinkReply
-                  key={m.id}
-                  answer={m.answer}
-                  actions={actions}
-                  onPick={ask}
-                  onRetry={
-                    m.answer.retry
-                      ? () => void retry(m.id, m.answer.retry!)
-                      : undefined
-                  }
-                  busy={busy}
-                  animate={m.id >= firstNewId}
-                />
-              ),
-            )}
+            {messages.map((m, i) => (
+              <MessageItem
+                key={m.id}
+                message={m}
+                deferred={i < messages.length - KEEP_RENDERED}
+                animate={m.id >= firstNewId}
+                previews={files.previews}
+                actions={actions}
+                busy={busy}
+                onPick={onPick}
+                onRetry={onRetry}
+                onOpenPhoto={onOpenPhoto}
+              />
+            ))}
           </div>
         </main>
 
@@ -651,6 +607,139 @@ function BlinkChat({
     </div>
   );
 }
+
+/** Последние столько сообщений рисуются всегда; давние — content-visibility. */
+const KEEP_RENDERED = 12;
+
+/** Markdown печатающегося ответа — не чаще раза в ~90 мс (не на каждый кусок). */
+const STREAM_RENDER_MS = 90;
+
+function StreamingMarkdown({ text }: { text: string }) {
+  const [shown, setShown] = useState(text);
+  const last = useRef(0);
+  useEffect(() => {
+    if (text === shown) return;
+    const wait = Math.max(0, last.current + STREAM_RENDER_MS - Date.now());
+    const timer = setTimeout(() => {
+      last.current = Date.now();
+      setShown(text);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [text, shown]);
+  return <BlinkMarkdown text={shown} />;
+}
+
+/**
+ * Одно сообщение ленты. memo: при стриминге и наборе текста перерисовывается
+ * только печатающийся ответ (обработчики — стабильные, сообщения — те же
+ * объекты). Давние (deferred) браузер не рисует, пока они вне экрана;
+ * запомненная высота (contain-intrinsic-size: auto) — без прыжков прокрутки.
+ */
+const MessageItem = memo(function MessageItem({
+  message: m,
+  deferred,
+  animate,
+  previews,
+  actions,
+  busy,
+  onPick,
+  onRetry,
+  onOpenPhoto,
+}: {
+  message: Message;
+  deferred: boolean;
+  animate: boolean;
+  previews: Map<string, string>;
+  actions: BlinkScreenProps["actions"];
+  busy: boolean;
+  onPick: (question: string) => void;
+  onRetry: (id: number, again: NonNullable<BlinkAnswer["retry"]>) => void;
+  onOpenPhoto: (src: string, name: string) => void;
+}) {
+  const item =
+    m.role === "user" ? (
+      <div
+        id={messageId(m.id)}
+        className={`flex max-w-[85%] min-w-0 scroll-mt-4 flex-col items-end gap-1.5 self-end ${
+          animate ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]" : ""
+        }`}
+      >
+        {m.attachments?.length ? (
+          <MessageAttachments
+            files={m.attachments}
+            previews={previews}
+            onOpenPhoto={onOpenPhoto}
+          />
+        ) : null}
+        {m.text && (
+          <div
+            data-blink-user-text
+            className="blink-text max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-[#1a1014] [overflow-wrap:anywhere]"
+          >
+            {m.text}
+          </div>
+        )}
+      </div>
+    ) : m.role === "pending" ? (
+      m.text ? (
+        // Стриминг: текст по мере генерации и «Blink печатает…»
+        <div
+          aria-busy
+          data-blink-streaming
+          className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start"
+        >
+          <div className="flex min-w-0 items-end gap-2">
+            <BlinkMark />
+            <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+              <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
+                <Sparkles className="size-3.5" aria-hidden />
+                Blink
+              </span>
+              <StreamingMarkdown text={m.text} />
+            </div>
+          </div>
+          <TypingLabel />
+        </div>
+      ) : (
+        <div
+          aria-label={tr("common.blink_screen.blink_pechataet")}
+          className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
+        >
+          {[0, 150, 300].map((delay) => (
+            <span
+              key={delay}
+              style={{ animationDelay: `${delay}ms` }}
+              className="size-1.5 rounded-full bg-blk-muted motion-safe:animate-bounce"
+            />
+          ))}
+        </div>
+      )
+    ) : (
+      <BlinkReply
+        answer={m.answer}
+        actions={actions}
+        onPick={onPick}
+        onRetry={
+          m.answer.retry ? () => onRetry(m.id, m.answer.retry!) : undefined
+        }
+        busy={busy}
+        animate={animate}
+      />
+    );
+  if (!deferred) return item;
+  return (
+    <div
+      data-blink-deferred
+      className="flex min-w-0 flex-col"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 160px",
+      }}
+    >
+      {item}
+    </div>
+  );
+});
 
 /**
  * Кнопка ↓ «к последнему сообщению»: лента прокручена вверх дальше 200 px от
@@ -900,7 +989,7 @@ function BlinkReply({
           ) : (
             <p
               data-selectable
-              className="text-sm leading-relaxed break-words whitespace-pre-line [overflow-wrap:anywhere]"
+              className="blink-text text-sm leading-relaxed break-words whitespace-pre-line [overflow-wrap:anywhere]"
             >
               {answer.text}
             </p>

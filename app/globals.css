@@ -394,3 +394,21 @@ html:has([data-blk-mobile]) {
     animation: none;
   }
 }
+
+/*
+ * Текст сообщений Blink: обычный кернинг и лигатуры шрифта, без
+ * автоматических переносов и разрядки — между буквами слова не появляется
+ * лишний зазор («умозак лючение»). Длинное без пробелов переносится
+ * overflow-wrap у самих пузырей, а не расстановкой переносов.
+ */
+.blink-text {
+  letter-spacing: normal;
+  word-spacing: normal;
+  font-kerning: normal;
+  font-feature-settings: normal;
+  font-variant-ligatures: normal;
+  text-rendering: optimizeLegibility;
+  text-align: start;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+}
