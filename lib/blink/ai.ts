@@ -5,7 +5,8 @@ import {
   cooldownText,
   detectLanguage,
 } from "./refusals";
-import type { BlinkAnswer, BlinkContext } from "./types";
+import { slots } from "@/lib/data/calendar";
+import type { BlinkAnswer, BlinkCard, BlinkContext } from "./types";
 
 /**
  * Blink + Gemini: вопросы, которые локальный движок не распознал, уходят в
@@ -107,21 +108,95 @@ export function contextSubjects(ctx: BlinkContext): string[] {
   );
 }
 
+/** Сводка карточки для истории модели — не длиннее этого. */
+export const CARD_SUMMARY_MAX = 1500;
+
 /**
- * История для модели из диалога на экране: только обмены с ИИ (вопрос и
- * ответ source = "ai") — локальные ответы содержат оценки, посещаемость и
- * ФИО и в модель не уходят. Не больше BLINK_MAX_HISTORY - 1 последних.
+ * Что показала карточка — одной строкой для истории модели («Показал: …»),
+ * чтобы «вот по этим предметам» после «Пары завтра» понималось без
+ * переспроса. В UI не видна. Только своё: пары, оценки, задания и модули
+ * пользователя; ФИО студентов (отсутствовавшие, авторы сдач, успеваемость
+ * группы у преподавателя) не уходят — только числа и названия.
+ */
+export function cardSummary(card: BlinkCard): string {
+  const time = (slot: number) => {
+    const s = slots()[slot];
+    return s ? `${s.start}–${s.end}` : `пара ${slot + 1}`;
+  };
+  let text: string;
+  switch (card.kind) {
+    case "lessons":
+      text = `Показал: ${card.title}: ${card.lessons
+        .map(
+          (l) =>
+            `${time(l.slot)} ${l.subject}, ${l.type}, ауд. ${l.room}, ${card.who === "group" ? `группа ${l.group}` : l.teacher}`,
+        )
+        .join("; ")}`;
+      break;
+    case "late":
+      text = `Показал пару: ${time(card.lesson.slot)} ${card.lesson.subject}, ауд. ${card.lesson.room}`;
+      break;
+    case "grades":
+      text = `Показал оценки: ${card.results
+        .map(
+          (r) =>
+            `${r.subject} — РК1 ${r.rk1 ?? "—"}, РК2 ${r.rk2 ?? "—"}, экзамен ${r.exam ?? "—"}, итог ${r.final ?? "—"}, текущий ${r.current ?? "—"}`,
+        )
+        .join("; ")}`;
+      break;
+    case "deadlines":
+      text = `Показал задания: ${card.items
+        .map(
+          (d) =>
+            `«${d.title}» (${d.subject}${d.module ? `, модуль «${d.module}»` : ""}) — срок ${d.deadline}${d.overdue ? ", просрочено" : ""}`,
+        )
+        .join("; ")}`;
+      break;
+    case "modules":
+      text = `Показал модули: ${card.items
+        .map((m) => `«${m.title}» (${m.subject}${card.who === "teacher" ? `, группа ${m.group}` : ""})`)
+        .join("; ")}`;
+      break;
+    case "groups":
+      text = `Показал успеваемость: ${card.items
+        .map((g) => `${g.group} — ${g.subject}, средний ${g.average ?? "—"}`)
+        .join("; ")}`;
+      break;
+    case "submissions":
+      text = `Показал работы на проверке: ${card.items.length} (${[
+        ...new Set(card.items.map((s) => `«${s.assignment}»`)),
+      ].join(", ")})`;
+      break;
+    case "absent":
+      text = `Показал отсутствовавших: ${card.title}, ${card.students.length} чел.`;
+      break;
+  }
+  return text.replace(/s+/g, " ").trim().slice(0, CARD_SUMMARY_MAX);
+}
+
+/**
+ * История для модели из диалога на экране: обмены с ИИ (вопрос и ответ
+ * source = "ai") и локальные ответы с карточкой — сводкой показанного
+ * (cardSummary: только свои данные, без ФИО других людей). Прочие локальные
+ * ответы не уходят. Не больше BLINK_MAX_HISTORY - 1 последних.
  */
 export function aiHistory(
   dialog: { question: string; answer: BlinkAnswer }[],
 ): BlinkHistoryTurn[] {
   const turns: BlinkHistoryTurn[] = [];
-  for (const { question, answer } of dialog)
-    if (answer.source === "ai")
+  for (const { question, answer } of dialog) {
+    const reply =
+      answer.source === "ai"
+        ? answer.text
+        : answer.card
+          ? cardSummary(answer.card)
+          : null;
+    if (reply)
       turns.push(
         { role: "user", text: question.slice(0, BLINK_MAX_QUESTION) },
-        { role: "assistant", text: answer.text },
+        { role: "assistant", text: reply },
       );
+  }
   return turns.slice(-(BLINK_MAX_HISTORY - 1));
 }
 

@@ -702,12 +702,14 @@ function BlinkReply({
       <div className="flex items-end gap-2">
         <BlinkMark />
         <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
-          {answer.source === "ai" && (
-            <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
-              <Sparkles className="size-3.5" aria-hidden />
-              Blink
-            </span>
-          )}
+          {/* Подпись — у каждого ответа: ИИ и по данным приложения */}
+          <span
+            data-blink-label
+            className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent"
+          >
+            <Sparkles className="size-3.5" aria-hidden />
+            Blink
+          </span>
           {answer.source === "ai" ? (
             // Ответ ИИ — с разметкой Markdown (заголовки, списки, код)
             <div data-selectable>
