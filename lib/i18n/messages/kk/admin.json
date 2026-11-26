@@ -1036,5 +1036,16 @@
   "tuition_import_modal.zameneno_2": "Ауыстырылды",
   "tuition_import_modal.zamenitsya": "Ауыстырылады: {updates}",
   "tuition_import_modal.zamenitsya_2": "Ауыстырылады",
-  "use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite": "Төлем деректерін жүктеу мүмкін болмады — бетті жаңартыңыз"
+  "use_payments_admin.ne_udalos_zagruzit_oplatu_obnovite": "Төлем деректерін жүктеу мүмкін болмады — бетті жаңартыңыз",
+  "blink_section.opisanie": "Студенттер мен оқытушылардың оқу көмекшісі. Студентте қазір жүріп жатқан тесттің жауаптары әрқашан жабық.",
+  "blink_section.strogiy_rezhim": "Blink қатаң режимі",
+  "blink_section.strogiy_off_text": "Өшірулі: Blink толық көмектеседі — тақырыптар мен әдістемелерді түсіндіреді, есептер мен ұқсас мысалдарды түсіндіре отырып шешеді, шешімдер мен кодты тексереді, зертханалық жұмыстардың кодына көмектеседі.",
+  "blink_section.strogiy_on_text": "Қосулы: Blink үй тапсырмаларының дайын толық шешімін бермейді — тек түсіндіреді, талдайды және жетекші сұрақтармен қадам-қадаммен жүргізеді.",
+  "blink_section.test_vsegda": "Кез келген режимде ашық тест кезінде Blink жауаптарды айтпайды және тест біткен соң тақырыпты талдауды ұсынады.",
+  "blink_section.strogiy_vklyuchen": "Blink қатаң режимі қосылды",
+  "blink_section.strogiy_vyklyuchen": "Blink қатаң режимі өшірілді",
+  "blink_section.ne_sohraneno": "Blink баптауы сақталмады",
+  "blink_section.ne_udalos_zagruzit": "Blink баптауларын жүктеу мүмкін болмады — бетті жаңартыңыз.",
+  "blink_section.zagruzhaem": "Жүктелуде…",
+  "blink_section.tolko_administrator": "Blink баптауларын тек оқу орнының әкімшісі өзгерте алады"
 }

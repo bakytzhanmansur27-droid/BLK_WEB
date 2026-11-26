@@ -6,6 +6,7 @@ import {
   CalendarRange,
   FileBadge,
   Settings2,
+  Sparkles,
   Wallet,
   Clock,
   ImagePlus,
@@ -29,6 +30,7 @@ import { usePersonalAccent } from "@/lib/data/personal-accent";
 import { InstitutionLogo } from "@/components/ui/institution-badge";
 import { useHashTab } from "@/components/ui/use-hash-tab";
 import { PaymentDetailsSection } from "./payment-details-section";
+import { BlinkSection } from "./blink-section";
 import { CertificateTemplateSection } from "./certificate-template-section";
 import {
   Field,
@@ -126,11 +128,15 @@ function Section({
   );
 }
 
-/** Вкладки экрана: #certificates — шаблон справки, #payment — реквизиты для оплаты. */
+/**
+ * Вкладки экрана: #certificates — шаблон справки, #payment — реквизиты для
+ * оплаты, #blink — строгий режим Blink.
+ */
 const TABS = [
   { id: "main", label: "Основное", icon: Settings2 },
   { id: "certificates", label: "Справки", icon: FileBadge },
   { id: "payment", label: "Оплата", icon: Wallet },
+  { id: "blink", label: "Blink", icon: Sparkles },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 const TAB_IDS = TABS.map((t) => t.id);
@@ -194,6 +200,8 @@ export function InstitutionView() {
   if (tab === "certificates" && !certificatesShown) setCertificatesShown(true);
   const [paymentShown, setPaymentShown] = useState(false);
   if (tab === "payment" && !paymentShown) setPaymentShown(true);
+  const [blinkShown, setBlinkShown] = useState(false);
+  if (tab === "blink" && !blinkShown) setBlinkShown(true);
 
   // Предпросмотр акцента сразу; уход со страницы без сохранения — вернуть свой
   // Без изменений — акцент, который видит админ: личный важнее учреждения
@@ -397,10 +405,20 @@ export function InstitutionView() {
       </div>
 
       <div
+        id="panel-blink"
+        role="tabpanel"
+        aria-labelledby="tab-blink"
+        hidden={tab !== "blink"}
+        className="mt-6 max-w-4xl"
+      >
+        {blinkShown && <BlinkSection />}
+      </div>
+
+      <div
         id="panel-main"
         role="tabpanel"
         aria-labelledby="tab-main"
-        hidden={tab === "certificates" || tab === "payment"}
+        hidden={tab !== "main"}
       >
         <div className="mt-6 grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
           {/* Основное */}
