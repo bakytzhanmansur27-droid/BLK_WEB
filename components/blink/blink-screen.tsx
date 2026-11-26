@@ -49,7 +49,7 @@ import {
 } from "@/lib/blink/history";
 import {
   attachmentsLabel,
-  lastAttachments,
+  earlierAttachmentsFor,
   type BlinkAttachment,
 } from "@/lib/blink/attachments";
 import { removeAttachments } from "@/lib/blink/attachments-client";
@@ -293,7 +293,7 @@ function BlinkChat({
         shown,
         attachments,
         // Без новых файлов — последние файлы диалога: «что на картинке»
-        attachments.length ? [] : lastAttachments(messages),
+        attachments.length ? [] : earlierAttachmentsFor(text, messages),
         // Текст ответа ИИ по мере генерации — на месте «печатает…»
         (textSoFar) =>
           setMessages((list) =>

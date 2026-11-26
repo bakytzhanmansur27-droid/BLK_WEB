@@ -213,3 +213,26 @@ export function lastAttachments(
   }
   return [];
 }
+
+/** Вопрос явно про файл или фото: «на картинке», «в методичке», «в PDF», «лаба». */
+const ABOUT_FILES =
+  /картин|фото|сурет|скрин|изображ|файл|документ|pdf|пдф|методич|лаб|зертхана|тетрад|конспект на|на листе|image|photo|picture|file|document|screenshot|\blab/i;
+
+/**
+ * Прежние вложения диалога — в запрос, только если вопрос про них: прямое
+ * продолжение (вложения — у предыдущего сообщения пользователя) или явное
+ * упоминание файла / фото. Иначе старый файл перебивал разговор: «вот по этим
+ * предметам» после карточки пар уходило в модель с давней методичкой.
+ */
+export function earlierAttachmentsFor(
+  question: string,
+  messages: readonly { role: string; at?: number; attachments?: BlinkAttachment[] }[],
+  now = Date.now(),
+): BlinkAttachment[] {
+  const files = lastAttachments(messages, now);
+  if (!files.length) return [];
+  const users = messages.filter((m) => m.role === "user");
+  const previous = users[users.length - 1];
+  if (previous?.attachments?.length) return files;
+  return ABOUT_FILES.test(question) ? files : [];
+}

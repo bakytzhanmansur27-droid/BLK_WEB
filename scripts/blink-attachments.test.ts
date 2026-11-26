@@ -20,6 +20,7 @@ import {
   BLINK_ATTACH_BUCKET,
   DOCX_MIME,
   isOwnAttachmentPath,
+  earlierAttachmentsFor,
   lastAttachments,
   sniffAttachment,
   type BlinkAttachment,
@@ -367,7 +368,7 @@ describe("вложения в контексте диалога", () => {
     const parts = body.contents.at(-1)!.parts;
     assert.equal(parts[0].inlineData?.mimeType, "image/png");
     assert.match(parts.at(-1)!.text!, /прикрепил раньше в этом диалоге/);
-    assert.match(parts.at(-1)!.text!, /«На картинке», «на фото», «в файле», «это», «тут»/);
+    assert.match(parts.at(-1)!.text!, /только если вопрос про них: «на картинке», «на фото», «в файле»/);
   });
 
   it("прежнего файла уже нет (7 дней) — вопрос уходит без него, без ошибки", async () => {
@@ -416,5 +417,26 @@ describe("вложения в контексте диалога", () => {
     // Диалог начинается с вопроса пользователя: ответ модели в начале отбрасывается
     assert.ok(turns.length >= BLINK_MAX_HISTORY - 1 && turns.length <= BLINK_MAX_HISTORY);
     assert.equal(turns[0].role, "user");
+  });
+});
+
+describe("прежние вложения — только по явному поводу", () => {
+  const file = { path: "i/u/a.jpg", name: "a.jpg", size: 1, kind: "image" as const, mime: "image/jpeg" };
+  const now = Date.now();
+  const old = [
+    { role: "user", at: now - 60_000, attachments: [file] as never },
+    { role: "blink", at: now - 50_000 },
+    { role: "user", at: now - 40_000 },
+    { role: "blink", at: now - 30_000 },
+  ];
+  it("после другого вопроса «вот по этим предметам» — без старого файла", () => {
+    assert.deepEqual(earlierAttachmentsFor("Вот по этим предметам надо подготовиться", old, now), []);
+  });
+  it("явно про файл — со старым файлом", () => {
+    assert.equal(earlierAttachmentsFor("Что было на картинке?", old, now).length, 1);
+    assert.equal(earlierAttachmentsFor("Объясни пятую лабораторную", old, now).length, 1);
+  });
+  it("прямое продолжение (файл — у предыдущего сообщения) — с файлом", () => {
+    assert.equal(earlierAttachmentsFor("Объясни подробнее", old.slice(0, 2), now).length, 1);
   });
 });
