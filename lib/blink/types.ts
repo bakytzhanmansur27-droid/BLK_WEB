@@ -228,4 +228,6 @@ export type BlinkEngine = (
   shown?: string[],
   /** Вложения сообщения — сразу в ИИ (локальный движок файлы не читает) */
   attachments?: BlinkAttachment[],
+  /** Последние вложения диалога — ИИ видит их и в следующих вопросах */
+  earlier?: BlinkAttachment[],
 ) => Promise<BlinkAnswer>;

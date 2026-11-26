@@ -48,6 +48,7 @@ import {
 } from "@/lib/blink/history";
 import {
   attachmentsLabel,
+  lastAttachments,
   type BlinkAttachment,
 } from "@/lib/blink/attachments";
 import { removeAttachments } from "@/lib/blink/attachments-client";
@@ -237,6 +238,8 @@ function BlinkChat({
         history,
         shown,
         attachments,
+        // Без новых файлов — последние файлы диалога: «что на картинке»
+        attachments.length ? [] : lastAttachments(messages),
       );
     } catch {
       result = {

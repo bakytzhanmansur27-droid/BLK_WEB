@@ -154,6 +154,7 @@ export async function POST(request: Request) {
     history?: unknown;
     shown?: unknown;
     attachments?: unknown;
+    earlierAttachments?: unknown;
   } | null;
   const subjects = body?.subjects;
   const shown = body?.shown ?? [];
@@ -163,10 +164,17 @@ export async function POST(request: Request) {
     auth.institutionId,
     auth.userId,
   );
+  // Прикреплённые раньше в диалоге: «на картинке», «это», «тут» — про них
+  const earlier = parseAttachments(
+    body?.earlierAttachments,
+    auth.institutionId,
+    auth.userId,
+  );
   if (
     !body ||
     typeof body.question !== "string" ||
     !attachments ||
+    !earlier ||
     // Без текста — только с файлами
     (!body.question.trim() && !attachments.length) ||
     !Array.isArray(subjects) ||
@@ -238,6 +246,16 @@ export async function POST(request: Request) {
       after(() =>
         removeOldAttachments(auth.supabase, institutionId, auth.userId),
       );
+  } else if (earlier.length) {
+    // Файлы прошлых сообщений: удалённые (7 дней) и неподходящие — без них
+    try {
+      const loaded = await loadAttachments(auth.supabase, earlier, {
+        earlier: true,
+      });
+      if (loaded.files.length) files = loaded;
+    } catch (e) {
+      logError("blink: earlier attachments", e);
+    }
   }
 
   // Лимит — в базе, до Gemini: превышение не тратит запрос к Google

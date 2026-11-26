@@ -40,6 +40,12 @@ export type BlinkAiRequest = {
   shown?: string[];
   /** Вложения сообщения: уже в своей папке бакета blink-attachments */
   attachments?: { path: string; name: string }[];
+  /**
+   * Последние вложения диалога (прикреплены раньше): уходят с каждым
+   * следующим вопросом, пока не прикрепят новые или не очистят чат —
+   * «объясни, что на картинке» видит ту же картинку
+   */
+  earlierAttachments?: { path: string; name: string }[];
 };
 
 /**
@@ -174,7 +180,10 @@ export async function aiAnswer(
   history: BlinkHistoryTurn[] = [],
   shown: string[] = [],
   attachments: { path: string; name: string }[] = [],
+  earlier: { path: string; name: string }[] = [],
 ): Promise<BlinkAnswer | null> {
+  // Новые файлы заменяют прежние
+  const previous = attachments.length ? [] : earlier;
   if (!isSupabaseConfigured) return null;
   // Сбой, после которого можно повторить тот же вопрос (с теми же файлами)
   const failed: BlinkAnswer = {
@@ -195,9 +204,17 @@ export async function aiAnswer(
         ...(attachments.length
           ? { attachments: attachments.map(({ path, name }) => ({ path, name })) }
           : {}),
+        ...(previous.length
+          ? {
+              earlierAttachments: previous.map(({ path, name }) => ({
+                path,
+                name,
+              })),
+            }
+          : {}),
       } satisfies BlinkAiRequest),
       signal: AbortSignal.timeout(
-        attachments.length ? FILES_TIMEOUT_MS : TIMEOUT_MS,
+        attachments.length || previous.length ? FILES_TIMEOUT_MS : TIMEOUT_MS,
       ),
     });
     data = (await res.json().catch(() => null)) as BlinkAiResponse | null;

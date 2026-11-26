@@ -19,6 +19,7 @@ export const answer: BlinkEngine = async (
   history,
   shown,
   attachments = [],
+  earlier = [],
 ) => {
   // R6 — без локального разбора и без сети (сервер проверяет так же)
   if (question.trim().length > BLINK_MAX_QUESTION)
@@ -30,7 +31,7 @@ export const answer: BlinkEngine = async (
   }
   const local = localAnswer(question, context);
   if (!local.unknown) return local;
-  const ai = await aiAnswer(question, context, history, shown);
+  const ai = await aiAnswer(question, context, history, shown, [], earlier);
   if (!ai) return local;
   return {
     ...ai,

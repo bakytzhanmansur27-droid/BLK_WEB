@@ -7,7 +7,7 @@
 /** Сообщение пользователя — не длиннее (иначе R6 без вызова ИИ). */
 export const BLINK_MAX_QUESTION = 1000;
 /** В модель уходит не больше стольких последних сообщений, включая текущее. */
-export const BLINK_MAX_HISTORY = 6;
+export const BLINK_MAX_HISTORY = 12;
 
 /** Язык ответа: язык последнего сообщения. */
 export type BlinkLang = "ru" | "kk" | "en";
