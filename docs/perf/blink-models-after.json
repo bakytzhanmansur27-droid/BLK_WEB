@@ -1,0 +1,138 @@
+{
+  "at": "2026-11-26T17:44:52.483Z",
+  "label": "after",
+  "runs": 3,
+  "availableFlash": [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-preview-tts",
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-image",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-omni-flash-preview",
+    "gemini-omni-1.1-flash",
+    "gemini-omni-1.2-flash",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts"
+  ],
+  "gemini-3.8-flash": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 437,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 242,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 162,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    },
+    "deep": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 265,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 150,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 173,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    }
+  },
+  "gemini-3.5-flash-lite": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "3/3",
+      "firstMsMedian": 1529,
+      "totalMsMedian": 2869,
+      "runs": [
+        {
+          "firstMs": 1077,
+          "totalMs": 3282,
+          "status": 200,
+          "chars": 3039
+        },
+        {
+          "firstMs": 2739,
+          "totalMs": 2869,
+          "status": 200,
+          "chars": 1864
+        },
+        {
+          "firstMs": 1529,
+          "totalMs": 1724,
+          "status": 200,
+          "chars": 2293
+        }
+      ]
+    },
+    "deep": {
+      "ok": "3/3",
+      "firstMsMedian": 1228,
+      "totalMsMedian": 5006,
+      "runs": [
+        {
+          "firstMs": 2121,
+          "totalMs": 7200,
+          "status": 200,
+          "chars": 27501
+        },
+        {
+          "firstMs": 1228,
+          "totalMs": 5006,
+          "status": 200,
+          "chars": 21604
+        },
+        {
+          "firstMs": 608,
+          "totalMs": 4855,
+          "status": 200,
+          "chars": 22037
+        }
+      ]
+    }
+  }
+}

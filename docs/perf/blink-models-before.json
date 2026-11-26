@@ -1,0 +1,138 @@
+{
+  "at": "2026-11-26T17:35:53.180Z",
+  "label": "before",
+  "runs": 3,
+  "availableFlash": [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-preview-tts",
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-image",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-omni-flash-preview",
+    "gemini-omni-1.1-flash",
+    "gemini-omni-1.2-flash",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts"
+  ],
+  "gemini-3.8-flash": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 550,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 254,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 164,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    },
+    "deep": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 5883,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 6203,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 164,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    }
+  },
+  "gemini-3.5-flash-lite": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "3/3",
+      "firstMsMedian": 2018,
+      "totalMsMedian": 2294,
+      "runs": [
+        {
+          "firstMs": 2238,
+          "totalMs": 2452,
+          "status": 200,
+          "chars": 2297
+        },
+        {
+          "firstMs": 2018,
+          "totalMs": 2294,
+          "status": 200,
+          "chars": 2298
+        },
+        {
+          "firstMs": 1388,
+          "totalMs": 1733,
+          "status": 200,
+          "chars": 2264
+        }
+      ]
+    },
+    "deep": {
+      "ok": "3/3",
+      "firstMsMedian": 933,
+      "totalMsMedian": 5389,
+      "runs": [
+        {
+          "firstMs": 933,
+          "totalMs": 4951,
+          "status": 200,
+          "chars": 21302
+        },
+        {
+          "firstMs": 1869,
+          "totalMs": 6227,
+          "status": 200,
+          "chars": 23817
+        },
+        {
+          "firstMs": 767,
+          "totalMs": 5389,
+          "status": 200,
+          "chars": 22887
+        }
+      ]
+    }
+  }
+}

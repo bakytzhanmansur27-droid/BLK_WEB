@@ -1,0 +1,246 @@
+{
+  "at": "2026-11-26T17:37:06.969Z",
+  "label": "candidates",
+  "runs": 3,
+  "availableFlash": [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-preview-tts",
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-image",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-omni-flash-preview",
+    "gemini-omni-1.1-flash",
+    "gemini-omni-1.2-flash",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts"
+  ],
+  "gemini-3.7-flash": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 458,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 255,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 162,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    },
+    "deep": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 152,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 158,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 174,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    }
+  },
+  "gemini-3.6-flash": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 2198,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 1446,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 1049,
+          "status": 503,
+          "chars": 0
+        }
+      ]
+    },
+    "deep": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 13216,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 2908,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 3698,
+          "status": 503,
+          "chars": 0
+        }
+      ]
+    }
+  },
+  "gemini-3.5-flash": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 1505,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 974,
+          "status": 503,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 152,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    },
+    "deep": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 160,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 149,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 948,
+          "status": 503,
+          "chars": 0
+        }
+      ]
+    }
+  },
+  "gemini-flash-latest": {
+    "exists": true,
+    "httpStatus": 200,
+    "quick": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 863,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 148,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 154,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    },
+    "deep": {
+      "ok": "0/3",
+      "firstMsMedian": null,
+      "totalMsMedian": null,
+      "runs": [
+        {
+          "firstMs": null,
+          "totalMs": 146,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 156,
+          "status": 429,
+          "chars": 0
+        },
+        {
+          "firstMs": null,
+          "totalMs": 155,
+          "status": 429,
+          "chars": 0
+        }
+      ]
+    }
+  }
+}
