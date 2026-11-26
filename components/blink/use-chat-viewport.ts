@@ -124,6 +124,7 @@ export function useStickToEnd(
    * Снимается касанием, колесом или когда прокрутка закончилась.
    */
   const auto = useRef(false);
+  const autoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [away, setAway] = useState(false);
   const [unread, setUnread] = useState(false);
 
@@ -132,7 +133,13 @@ export function useStickToEnd(
       const el = scrollRef.current;
       if (!el) return;
       stick.current = true;
-      auto.current = behavior === "smooth";
+      // Уже внизу — прокрутки (и её событий) не будет: флаг не ставим
+      const moves = el.scrollHeight - el.scrollTop - el.clientHeight > 1;
+      auto.current = behavior === "smooth" && moves;
+      clearTimeout(autoTimer.current);
+      // Страховка: флаг не живёт дольше самой длинной плавной прокрутки
+      if (auto.current)
+        autoTimer.current = setTimeout(() => (auto.current = false), 1000);
       el.scrollTo({ top: el.scrollHeight, behavior });
     },
     [scrollRef],
@@ -145,13 +152,20 @@ export function useStickToEnd(
     if (!el || !content) return;
     let lastTop = el.scrollTop;
     let lastHeight = content.offsetHeight;
+    let lastWidth = content.offsetWidth;
 
     const measure = () => {
       const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
       if (gap <= AT_END_PX) stick.current = true;
       // Вверх — только сам читатель (программная прокрутка — всегда вниз)
-      else if (!auto.current && el.scrollTop < lastTop - 1)
-        stick.current = false;
+      else if (el.scrollTop < lastTop - 1) {
+        // Плавная прокрутка догоняет растущую ленту рядом с низом; скачок
+        // дальше экрана от низа — уже читатель (клавиатура, полоса прокрутки)
+        if (!auto.current || gap > Math.max(400, el.clientHeight)) {
+          auto.current = false;
+          stick.current = false;
+        }
+      }
       lastTop = el.scrollTop;
       const far = gap > AWAY_FROM_END_PX;
       setAway(far);
@@ -159,8 +173,11 @@ export function useStickToEnd(
     };
     const onResize = () => {
       const height = content.offsetHeight;
-      const grew = height > lastHeight + 1;
+      const width = content.offsetWidth;
+      // Выше из-за другой ширины (поворот, окно) — не новое сообщение
+      const grew = height > lastHeight + 1 && width === lastWidth;
       lastHeight = height;
+      lastWidth = width;
       if (stick.current) {
         el.scrollTop = el.scrollHeight;
         lastTop = el.scrollTop;
@@ -192,14 +209,17 @@ export function useStickToEnd(
     el.addEventListener("touchstart", byUser, { passive: true });
     el.addEventListener("wheel", byUser, { passive: true });
     el.addEventListener("pointerdown", byUser, { passive: true });
+    el.addEventListener("keydown", byUser);
     return () => {
       clearTimeout(idle);
+      clearTimeout(autoTimer.current);
       ro.disconnect();
       el.removeEventListener("scroll", onScroll);
       el.removeEventListener("scrollend", settled);
       el.removeEventListener("touchstart", byUser);
       el.removeEventListener("wheel", byUser);
       el.removeEventListener("pointerdown", byUser);
+      el.removeEventListener("keydown", byUser);
     };
   }, [active, scrollRef, contentRef]);
 

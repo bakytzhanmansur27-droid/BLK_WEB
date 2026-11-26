@@ -189,6 +189,10 @@ test("Blink: чат — поле растёт до 6 строк, вставка 
   }, text);
   await expect(field(page)).toHaveValue(text);
   expect(Date.now() - started).toBeLessThan(3000);
+  // Высота меняется в следующем кадре (rAF)
+  await expect
+    .poll(() => field(page).evaluate((el) => el.getBoundingClientRect().height))
+    .toBeGreaterThan(140);
   const tall = await field(page).evaluate((el) => ({
     height: el.getBoundingClientRect().height,
     scrolls: el.scrollHeight > el.clientHeight,
@@ -241,6 +245,18 @@ test("Blink: чат — кнопка ↓, стриминг не дёргает �
   await jump(page).click();
   await expect.poll(() => gapToEnd(page)).toBeLessThan(30);
   await expect(jump(page)).toHaveAttribute("aria-hidden", "true");
+
+  // Отправил и сразу ушёл вверх (пока идёт плавная прокрутка) — лента стоит
+  await send(page, "Объясни тему номер 16: монизм");
+  await expect(page.getByText("Ответ: Объясни тему номер 16:")).toBeVisible();
+  await list(page).evaluate((el) => el.scrollTo({ top: 0 }));
+  await page.waitForTimeout(500);
+  await page.setViewportSize({ width: 360, height: 844 });
+  await expect(jump(page)).not.toHaveAttribute("aria-hidden", "true");
+  expect(await list(page).evaluate((el) => el.scrollTop)).toBeLessThan(50);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await jump(page).click();
+  await expect.poll(() => gapToEnd(page)).toBeLessThan(30);
 
   // Стриминг, пока читатель внизу, — лента следует за текстом
   await send(page, "STREAM объясни онтологию подробно");
