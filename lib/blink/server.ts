@@ -6,6 +6,7 @@ import {
   blinkContents,
   blinkContext,
   finalizeAnswer,
+  type BlinkFiles,
   type BlinkTurn,
 } from "@/lib/ai/blink-rules";
 import {
@@ -33,6 +34,8 @@ export type BlinkAiInput = {
   history?: BlinkTurn[];
   /** Названия с последних карточек (shownCards) */
   shown?: string[];
+  /** Вложения сообщения (attachments-server.ts: loadAttachments) */
+  files?: BlinkFiles;
 };
 
 /**
@@ -54,6 +57,15 @@ const BLINK_CALL: GeminiCall = {
   primaryBudgetMs: 15_000,
   retryMinLeftMs: 10_000,
   maxOutputTokens: BLINK_MAX_OUTPUT_TOKENS,
+};
+
+/**
+ * С вложениями — дольше: модель читает фото и PDF (maxDuration маршрута 60 с).
+ */
+const BLINK_FILES_CALL: GeminiCall = {
+  ...BLINK_CALL,
+  timeoutMs: 50_000,
+  primaryBudgetMs: 28_000,
 };
 
 export type BlinkAiResult = {
@@ -78,11 +90,12 @@ export async function blinkWithGemini(
         input.subjects,
         input.shown,
       ),
+      input.files,
     ),
     apiKey,
     models.primary,
     models.secondary,
-    BLINK_CALL,
+    input.files?.files.length ? BLINK_FILES_CALL : BLINK_CALL,
     trace,
   );
   const answer = finalizeAnswer(

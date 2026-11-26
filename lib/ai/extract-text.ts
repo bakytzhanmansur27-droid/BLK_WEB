@@ -8,7 +8,7 @@
  */
 
 import { MAX_SOURCE_CHARS } from "./test-generator";
-import { unescapeXml, unzip } from "@/lib/xlsx";
+import { docxText } from "./docx-text";
 
 export class ExtractTextError extends Error {}
 
@@ -38,26 +38,10 @@ function tidy(text: string) {
     .slice(0, MAX_SOURCE_CHARS);
 }
 
-async function docxText(bytes: Uint8Array) {
-  let xml: string | null = null;
-  try {
-    const files = await unzip(bytes);
-    // Некоторые архиваторы Windows пишут «\» вместо «/»
-    const get =
-      files.get("word/document.xml") ?? files.get("word\\document.xml");
-    if (get) xml = new TextDecoder().decode(await get());
-  } catch {
-    // ниже — общий текст ошибки
-  }
-  if (xml === null) throw new ExtractTextError("Файл .docx повреждён");
-  return xml
-    .split(/<\/w:p>/)
-    .map((p) =>
-      [...p.matchAll(/<w:(t|tab|br)\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:t>)/g)]
-        .map((m) => (m[1] === "t" ? unescapeXml(m[2] ?? "") : " "))
-        .join(""),
-    )
-    .join("\n");
+async function docxXml(bytes: Uint8Array) {
+  const text = await docxText(bytes).catch(() => null);
+  if (text === null) throw new ExtractTextError("Файл .docx повреждён");
+  return text;
 }
 
 async function pdfText(bytes: Uint8Array) {
@@ -108,7 +92,7 @@ export async function extractText(file: Blob, name: string): Promise<string> {
   if (ext === ".txt" || ext === ".md") return tidy(await file.text());
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (ext === ".docx") {
-    const text = tidy(await docxText(bytes));
+    const text = tidy(await docxXml(bytes));
     if (!text) throw new ExtractTextError("В документе нет текста");
     return text;
   }

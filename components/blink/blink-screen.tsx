@@ -9,6 +9,7 @@ import {
   Layers,
   MapPin,
   Mic,
+  RotateCcw,
   SendHorizontal,
   Sparkles,
   Trash2,
@@ -45,7 +46,21 @@ import {
   saveBlinkHistory,
   type StoredBlinkMessage,
 } from "@/lib/blink/history";
-import { useAccountKey } from "@/lib/data/provider";
+import {
+  attachmentsLabel,
+  type BlinkAttachment,
+} from "@/lib/blink/attachments";
+import { removeAttachments } from "@/lib/blink/attachments-client";
+import { useAccountKey, useDataStatus } from "@/lib/data/provider";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import {
+  AttachButton,
+  DraftStrip,
+  MessageAttachments,
+  PhotoViewer,
+  useDraftAttachments,
+  type AttachOwner,
+} from "./attachments";
 import { SubjectScore } from "@/components/student/subject-progress";
 import { useSwipeNav } from "@/components/student-mobile/use-swipe-nav";
 import { Avatar } from "@/components/ui/avatar";
@@ -104,7 +119,12 @@ function dialog(messages: Message[]) {
   messages.forEach((m, i) => {
     const next = messages[i + 1];
     if (m.role === "user" && next?.role === "blink")
-      out.push({ question: m.text, answer: next.answer });
+      out.push({
+        // Только файлы — в истории модели их имена вместо текста
+        question:
+          m.text || (m.attachments?.length ? attachmentsLabel(m.attachments) : ""),
+        answer: next.answer,
+      });
   });
   return out;
 }
@@ -146,9 +166,20 @@ function BlinkChat({
   const shownCount = useRef(messages.length);
   const paneRef = useRef<HTMLElement>(null);
   const busy = messages.some((m) => m.role === "pending");
+  // Вложения — только с Supabase (в демо нет ни Storage, ни ИИ)
+  const status = useDataStatus();
+  const user = status.state === "ready" ? status.user : null;
+  const owner: AttachOwner | null =
+    isSupabaseConfigured && user?.institutionId
+      ? { uid: user.id, institutionId: user.institutionId }
+      : null;
+  const files = useDraftAttachments(owner);
+  const [photo, setPhoto] = useState<{ src: string; name: string } | null>(
+    null,
+  );
 
   useSwipeNav(paneRef, {
-    enabled: active && !historyOpen && !voiceOpen,
+    enabled: active && !historyOpen && !voiceOpen && !photo,
     onPrev: () => closeBlink(),
     onNext: null,
   });
@@ -163,6 +194,12 @@ function BlinkChat({
   }, [account, messages]);
 
   function clearChat() {
+    // Файлы сообщений — из Storage сразу (иначе их удалит сервер через 7 дней)
+    void removeAttachments(
+      messages.flatMap((m) =>
+        m.role === "user" ? (m.attachments ?? []).map((a) => a.path) : [],
+      ),
+    );
     setMessages([]);
     if (account) clearBlinkHistory(account);
     setHistoryOpen(false);
@@ -179,42 +216,83 @@ function BlinkChat({
     shownCount.current = messages.length;
   }, [active, messages.length]);
 
-  async function ask(question: string) {
-    const text = question.trim();
-    if (!text || busy) return;
-    setDraft("");
+  /** Ответ на месте pendingId; сбой с вложениями — с кнопкой «Повторить». */
+  async function reply(
+    pendingId: number,
+    text: string,
+    attachments: BlinkAttachment[],
+  ) {
     const pairs = dialog(messages);
     const history = aiHistory(pairs);
     // Названия с карточек последних ответов: «как подготовиться к этим задачам»
     const shown = shownCards(pairs);
-    const userId = nextId.current++;
-    const pendingId = nextId.current++;
-    setMessages((list) => [
-      ...list,
-      { id: userId, at: Date.now(), role: "user", text },
-      { id: pendingId, role: "pending" },
-    ]);
-    let reply: BlinkAnswer;
+    let result: BlinkAnswer;
     try {
-      reply = await answer(text, contextAt(new Date()), history, shown);
+      result = await answer(
+        text,
+        contextAt(new Date()),
+        history,
+        shown,
+        attachments,
+      );
     } catch {
-      reply = {
+      result = {
         text: tr("common.blink_screen.ne_poluchilos_otvetit_esche_raz", { value: valueLabel(role === "student" ? tr("common.blink_screen.poprobuy") : tr("common.blink_screen.poprobuyte")) }),
         suggestions: chips,
+        retryable: true,
       };
     }
+    // Файлы уже в Storage — повтор отправит их же, без новой загрузки
+    if (result.retryable && attachments.length)
+      result = { ...result, retry: { question: text, attachments } };
     setMessages((list) =>
       list.map((m) =>
         m.id === pendingId
-          ? { id: pendingId, at: Date.now(), role: "blink", answer: reply }
+          ? { id: pendingId, at: Date.now(), role: "blink", answer: result }
           : m,
       ),
     );
   }
 
+  async function ask(question: string, attachments: BlinkAttachment[] = []) {
+    const text = question.trim();
+    if ((!text && !attachments.length) || busy) return;
+    setDraft("");
+    const userId = nextId.current++;
+    const pendingId = nextId.current++;
+    setMessages((list) => [
+      ...list,
+      {
+        id: userId,
+        at: Date.now(),
+        role: "user",
+        text,
+        ...(attachments.length ? { attachments } : {}),
+      },
+      { id: pendingId, role: "pending" },
+    ]);
+    await reply(pendingId, text, attachments);
+  }
+
+  /** «Повторить» под сбоем: тот же вопрос с теми же файлами на месте ответа. */
+  async function retry(
+    replyId: number,
+    again: NonNullable<BlinkAnswer["retry"]>,
+  ) {
+    if (busy) return;
+    setMessages((list) =>
+      list.map((m) => (m.id === replyId ? { id: replyId, role: "pending" } : m)),
+    );
+    await reply(replyId, again.question, again.attachments);
+  }
+
+  const canSend =
+    !busy && !files.uploading && (!!draft.trim() || files.drafts.length > 0);
+
   function submit(e: FormEvent) {
     e.preventDefault();
-    void ask(draft);
+    if (!canSend) return;
+    void ask(draft, files.take());
   }
 
   const ctx = now ? contextAt(now) : null;
@@ -274,13 +352,24 @@ function BlinkChat({
             <div
               key={m.id}
               id={messageId(m.id)}
-              className={`max-w-[85%] scroll-mt-24 self-end rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium text-[#1a1014] ${
+              className={`flex max-w-[85%] scroll-mt-24 flex-col items-end gap-1.5 self-end ${
                 m.id >= firstNewId
                   ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
                   : ""
               }`}
             >
-              {m.text}
+              {m.attachments?.length ? (
+                <MessageAttachments
+                  files={m.attachments}
+                  previews={files.previews}
+                  onOpenPhoto={(src, name) => setPhoto({ src, name })}
+                />
+              ) : null}
+              {m.text && (
+                <div className="rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium text-[#1a1014]">
+                  {m.text}
+                </div>
+              )}
             </div>
           ) : m.role === "pending" ? (
             <div
@@ -302,6 +391,11 @@ function BlinkChat({
               answer={m.answer}
               actions={actions}
               onPick={ask}
+              onRetry={
+                m.answer.retry
+                  ? () => void retry(m.id, m.answer.retry!)
+                  : undefined
+              }
               busy={busy}
               animate={m.id >= firstNewId}
             />
@@ -316,7 +410,14 @@ function BlinkChat({
             <Chips chips={chips} onPick={ask} disabled={busy} />
           </div>
         )}
+        <DraftStrip drafts={files.drafts} onRemove={files.remove} />
         <form onSubmit={submit} className="flex items-center gap-2 px-3 pt-2.5">
+          {owner && (
+            <AttachButton
+              onFiles={files.add}
+              disabled={busy || files.full}
+            />
+          )}
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -337,7 +438,7 @@ function BlinkChat({
           )}
           <button
             type="submit"
-            disabled={!draft.trim() || busy}
+            disabled={!canSend}
             aria-label={tr("common.report_problem.otpravit")}
             className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blk-accent text-[#1a1014] transition-opacity active:scale-[0.97] disabled:opacity-40"
           >
@@ -364,7 +465,9 @@ function BlinkChat({
                       className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left text-sm active:bg-(--blk-surface)"
                     >
                       <Clock className="size-4 shrink-0 text-blk-muted" />
-                      <span className="min-w-0 flex-1 truncate">{q.text}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {q.text || attachmentsLabel(q.attachments ?? [])}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -391,6 +494,8 @@ function BlinkChat({
           </div>
         </Modal>
       )}
+
+      {photo && <PhotoViewer photo={photo} onClose={() => setPhoto(null)} />}
 
       {VOICE_MODE && voiceOpen && (
         <Modal
@@ -473,12 +578,15 @@ function BlinkReply({
   answer,
   actions,
   onPick,
+  onRetry,
   busy,
   animate,
 }: {
   answer: BlinkAnswer;
   actions: BlinkScreenProps["actions"];
   onPick: (question: string) => void;
+  /** Сбой с вложениями: тот же вопрос с теми же файлами */
+  onRetry?: () => void;
   busy: boolean;
   /** Новый ответ — с анимацией появления; из истории — сразу на месте */
   animate: boolean;
@@ -525,6 +633,17 @@ function BlinkReply({
             <ArrowRight className="size-3.5" />
           </button>
         ))}
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={busy}
+          className={`${actionClass} disabled:opacity-50`}
+        >
+          <RotateCcw className="size-3.5" />
+          {tr("common.blink_attach.retry")}
+        </button>
+      )}
       {answer.suggestions && (
         <div className="ml-11 flex flex-wrap gap-2">
           {answer.suggestions.map((s) => (

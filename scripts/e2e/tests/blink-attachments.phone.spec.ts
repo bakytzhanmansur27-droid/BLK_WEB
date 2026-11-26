@@ -1,0 +1,307 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import {
+  E2E_EMAIL,
+  MOCK_BLINK_ANSWER,
+  TURNSTILE_DUMMY_TOKEN,
+  e2eTarget,
+} from "../config";
+import {
+  accounts,
+  adminDb,
+  clearGeminiCalls,
+  geminiCalls,
+  login,
+} from "../helpers";
+
+/**
+ * Вложения Blink (телефон): скрепка → меню; слишком большой файл и
+ * неподдерживаемый формат — понятная ошибка; фото и PDF уходят в ИИ (мок
+ * Gemini получает inlineData) и видны в сообщении; чужое вложение
+ * недоступно ни через Storage, ни через /api/ai/blink. Снимки 360 и 390 px —
+ * в выходной папке теста.
+ *
+ * Загрузка требует миграции 20261120120000_blink_attachments на staging:
+ * без бакета эти шаги пропускаются (SKIP с причиной), проверки в браузере
+ * (размер, формат) идут всегда.
+ */
+
+const BUCKET = "blink-attachments";
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
+
+const input = (page: Page, kind: "photo" | "camera" | "file") =>
+  page.locator(`input[data-blink-input="${kind}"]`).first();
+
+async function openBlink(page: Page) {
+  await login(page, "student");
+  await page.goto("/m/student#blink");
+  await expect(page.getByLabel("Вопрос для Blink")).toBeVisible();
+}
+
+async function bucketReady() {
+  const { data, error } = await adminDb().storage.getBucket(BUCKET);
+  return !error && !!data;
+}
+
+/** Сессия студента без браузера — проверить доступ к Storage напрямую. */
+async function studentClient() {
+  const t = e2eTarget();
+  const client = createClient(t.supabaseUrl, t.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: E2E_EMAIL.student,
+    password: accounts().password,
+    options: { captchaToken: TURNSTILE_DUMMY_TOKEN },
+  });
+  if (error || !data.user) throw new Error(`вход студента: ${error?.message}`);
+  return { client, uid: data.user.id };
+}
+
+async function profileOf(email: string) {
+  const { data } = await adminDb()
+    .from("profiles")
+    .select("id, institution_id")
+    .eq("email", email)
+    .single();
+  return data as { id: string; institution_id: string };
+}
+
+test("меню скрепки, слишком большой файл и неподдерживаемый формат", async ({
+  page,
+}) => {
+  await openBlink(page);
+  await page.getByRole("button", { name: "Прикрепить файл" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Фото" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Камера" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Файл" })).toBeVisible();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.screenshot({
+      path: test.info().outputPath(`blink-menu-${width}.png`),
+    });
+  }
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  await input(page, "file").setInputFiles({
+    name: "big.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.concat([PDF, Buffer.alloc(10 * 1024 * 1024)]),
+  });
+  await expect(page.getByText("Файл больше 10 МБ")).toBeVisible();
+
+  await input(page, "file").setInputFiles({
+    name: "setup.exe",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("MZ\x90\x00\x03\x00\x00\x00"),
+  });
+  await expect(page.getByText("Этот формат не поддерживается")).toBeVisible();
+  // Ни один файл не попал в превью
+  await expect(page.locator("[data-blink-drafts] li")).toHaveCount(0);
+});
+
+test("фото и PDF уходят в ИИ и видны в сообщении", async ({ page }) => {
+  test.skip(!(await bucketReady()), "нет бакета blink-attachments — миграция 20261120120000 не применена на staging");
+  await openBlink(page);
+  await clearGeminiCalls();
+
+  await input(page, "photo").setInputFiles({
+    name: "doska.png",
+    mimeType: "image/png",
+    buffer: PNG,
+  });
+  await input(page, "file").setInputFiles({
+    name: "konspekt.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  const drafts = page.locator("[data-blink-drafts] li");
+  await expect(drafts).toHaveCount(2);
+  await expect(page.locator("[data-blink-drafts] [aria-busy]")).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await page.getByLabel("Вопрос для Blink").fill("Объясни, что здесь");
+  await page.getByRole("button", { name: "Отправить" }).click();
+
+  await expect(page.getByText(MOCK_BLINK_ANSWER).last()).toBeVisible({
+    timeout: 30_000,
+  });
+  const message = page.locator("[data-blink-attachments]").last();
+  await expect(
+    message.getByRole("button", { name: /Открыть фото «doska\.png»/ }),
+  ).toBeVisible();
+  await expect(
+    message.getByRole("button", { name: /Открыть «konspekt\.pdf»/ }),
+  ).toBeVisible();
+
+  const calls = await geminiCalls();
+  const body = JSON.stringify(calls.at(-1)?.body ?? {});
+  expect(body).toContain('"mimeType":"image/png"');
+  expect(body).toContain('"mimeType":"application/pdf"');
+  expect(body).toContain("konspekt.pdf (PDF)");
+
+  // Фото — на весь экран
+  await message.getByRole("button", { name: /Открыть фото/ }).click();
+  await expect(page.getByRole("dialog", { name: "doska.png" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Файлы — в своей папке; убираем за собой
+  const own = await profileOf(E2E_EMAIL.student);
+  const { data: listed } = await adminDb()
+    .storage.from(BUCKET)
+    .list(`${own.institution_id}/${own.id}`);
+  expect((listed ?? []).length).toBeGreaterThanOrEqual(2);
+  await adminDb()
+    .storage.from(BUCKET)
+    .remove((listed ?? []).map((f) => `${own.institution_id}/${own.id}/${f.name}`));
+});
+
+test("чужое вложение недоступно: Storage и /api/ai/blink", async ({ page }) => {
+  test.skip(!(await bucketReady()), "нет бакета blink-attachments — миграция 20261120120000 не применена на staging");
+  const teacher = await profileOf(E2E_EMAIL.teacher);
+  const foreign = `${teacher.institution_id}/${teacher.id}/${crypto.randomUUID()}.png`;
+  const { error: upError } = await adminDb()
+    .storage.from(BUCKET)
+    .upload(foreign, PNG, { contentType: "image/png" });
+  expect(upError).toBeNull();
+  try {
+    const { client } = await studentClient();
+    const signed = await client.storage.from(BUCKET).createSignedUrl(foreign, 60);
+    expect(signed.data).toBeNull();
+    const download = await client.storage.from(BUCKET).download(foreign);
+    expect(download.data).toBeNull();
+    // Загрузить в чужую папку тоже нельзя
+    const intrude = await client.storage
+      .from(BUCKET)
+      .upload(`${teacher.institution_id}/${teacher.id}/${crypto.randomUUID()}.png`, PNG, {
+        contentType: "image/png",
+      });
+    expect(intrude.error).not.toBeNull();
+
+    await openBlink(page);
+    await clearGeminiCalls();
+    const status = await page.evaluate(async (path) => {
+      const res = await fetch("/api/ai/blink", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: "Что на фото?",
+          subjects: [],
+          attachments: [{ path, name: "x.png" }],
+        }),
+      });
+      return res.status;
+    }, foreign);
+    expect(status).toBe(400);
+    expect(await geminiCalls()).toEqual([]);
+  } finally {
+    await adminDb().storage.from(BUCKET).remove([foreign]);
+  }
+});
+
+/**
+ * Снимки экрана (360 и 390 px): шапка при прокрутке, быстрые кнопки, плашка
+ * «Blink», превью трёх вложений, сообщение с фото. Storage и ответ ИИ
+ * подменены в браузере — снимки не зависят от миграции на staging.
+ */
+test("снимки: шапка, быстрые кнопки, плашка Blink, превью и сообщение с фото", async ({
+  page,
+}) => {
+  // Storage — другой источник: ответы с CORS, preflight (OPTIONS) — тоже
+  const cors = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "*",
+    "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+  };
+  await page.route("**/storage/v1/object/upload/sign/**", (route) => {
+    const method = route.request().method();
+    if (method === "OPTIONS")
+      return route.fulfill({ status: 204, headers: cors });
+    return route.fulfill({
+      headers: cors,
+      json:
+        method === "POST"
+          ? { url: `/object/upload/sign/${BUCKET}/x?token=e2e` }
+          : { Key: "x" },
+    });
+  });
+  await page.route("**/api/ai/blink", (route) =>
+    route.fulfill({
+      json: {
+        text: "На доске — закон Ома: сила тока равна напряжению, делённому на сопротивление. С чего начнём разбор?",
+      },
+    }),
+  );
+  await openBlink(page);
+  const shot = async (name: string) => {
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.screenshot({
+        path: test.info().outputPath(`blink-${name}-${width}.png`),
+      });
+    }
+  };
+
+  // Быстрые кнопки: последняя — внутри экрана с отступом 16 px после прокрутки ленты
+  const chips = page.locator("[data-blink-chips]").filter({ visible: true }).first();
+  await page.setViewportSize({ width: 360, height: 844 });
+  const gap = await chips.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    const last = el.querySelectorAll("button");
+    const box = last[last.length - 1].getBoundingClientRect();
+    return el.getBoundingClientRect().right - box.right;
+  });
+  expect(gap).toBeGreaterThanOrEqual(15);
+  await chips.evaluate((el) => (el.scrollLeft = 0));
+  await shot("chips");
+
+  // Подзаголовок — целиком, без обрезки
+  const tagline = page.getByText("твой учебный ассистент");
+  const clipped = await tagline.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(clipped).toBe(false);
+
+  // Три вложения в превью
+  await input(page, "photo").setInputFiles([
+    { name: "doska.png", mimeType: "image/png", buffer: PNG },
+    { name: "tetrad.png", mimeType: "image/png", buffer: PNG },
+  ]);
+  await input(page, "file").setInputFiles({
+    name: "konspekt-po-fizike.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  await expect(page.locator("[data-blink-drafts] li")).toHaveCount(3);
+  await expect(page.locator("[data-blink-drafts] [aria-busy]")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Прикрепить файл" }),
+  ).toBeDisabled();
+  await shot("drafts");
+
+  await page.getByLabel("Вопрос для Blink").fill("Разбери, пожалуйста");
+  await page.getByRole("button", { name: "Отправить" }).click();
+  await expect(page.getByText("На доске — закон Ома").last()).toBeVisible();
+  await expect(page.getByText("Blink", { exact: true }).last()).toBeVisible();
+  await shot("message");
+
+  // Длинный диалог: прокрутка под шапку — текст под ней не читается
+  for (let i = 0; i < 4; i++) {
+    await page.getByLabel("Вопрос для Blink").fill(`Вопрос номер ${i + 1} про закон Ома и цепи`);
+    await page.getByRole("button", { name: "Отправить" }).click();
+    await expect(page.getByText(`Вопрос номер ${i + 1} про`)).toBeVisible();
+  }
+  await page.evaluate(() => window.scrollBy(0, -260));
+  await shot("header-scroll");
+  const header = await page.locator("header.g-header-blink").evaluate((el) => {
+    const before = getComputedStyle(el, "::before");
+    return { bg: before.backgroundImage + before.backgroundColor, blur: before.backdropFilter };
+  });
+  expect(header.bg).toMatch(/0\.8|0\.94/);
+});

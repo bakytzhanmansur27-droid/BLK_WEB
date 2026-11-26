@@ -202,8 +202,15 @@ export type GeminiCall = {
   maxOutputTokens?: number;
 };
 
-/** Сообщение диалога для contents (Blink — история до BLINK_MAX_HISTORY). */
-export type GeminiTurn = { role: "user" | "model"; text: string };
+/**
+ * Сообщение диалога для contents (Blink — история до BLINK_MAX_HISTORY).
+ * inline — файлы сообщения (фото, PDF вложений Blink): inlineData перед текстом.
+ */
+export type GeminiTurn = {
+  role: "user" | "model";
+  text: string;
+  inline?: { mimeType: string; data: string }[];
+};
 
 const TEST_CALL: GeminiCall = {
   system: SYSTEM,
@@ -318,7 +325,13 @@ export async function requestGemini(
   trace.inputChars = turns.reduce((n, t) => n + t.text.length, 0);
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: call.system }] },
-    contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+    contents: turns.map((t) => ({
+      role: t.role,
+      parts: [
+        ...(t.inline ?? []).map((inlineData) => ({ inlineData })),
+        { text: t.text },
+      ],
+    })),
     generationConfig: {
       ...(call.schema
         ? { responseMimeType: "application/json", responseSchema: call.schema }

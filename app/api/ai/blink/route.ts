@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { BlinkTurn } from "@/lib/ai/blink-rules";
 import { refundAiQuota, takeAiQuota } from "@/lib/ai/quota";
 import {
@@ -27,12 +27,22 @@ import {
   testText,
 } from "@/lib/blink/refusals";
 import { blinkWithGemini } from "@/lib/blink/server";
+import { BLINK_ATTACH_MAX, isOwnAttachmentPath } from "@/lib/blink/attachments";
+import {
+  AttachmentError,
+  loadAttachments,
+  removeOldAttachments,
+  type LoadedAttachments,
+} from "@/lib/blink/attachments-server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
 
-/** Короткий ответ: бюджет Gemini — 25 с (BLINK_CALL). */
-export const maxDuration = 30;
+/**
+ * Короткий ответ: бюджет Gemini — 25 с (BLINK_CALL); с вложениями — 50 с
+ * (BLINK_FILES_CALL) и скачивание файлов из Storage.
+ */
+export const maxDuration = 60;
 
 /** Сколько сообщений истории примем (в модель уйдут последние — blinkContents). */
 const MAX_HISTORY_IN = 50;
@@ -97,6 +107,35 @@ function parseHistory(raw: unknown): BlinkTurn[] | null {
 }
 
 /**
+ * Вложения из тела: не больше BLINK_ATTACH_MAX, только пути своей папки
+ * ({institution_id}/{uid}/<uuid>.<ext> — учреждение и uid из сессии).
+ * null — неверный запрос.
+ */
+function parseAttachments(
+  raw: unknown,
+  institutionId: string | null,
+  uid: string,
+): { path: string; name: string }[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > BLINK_ATTACH_MAX) return null;
+  const out: { path: string; name: string }[] = [];
+  for (const a of raw) {
+    const file = a as { path?: unknown; name?: unknown } | null;
+    if (
+      !file ||
+      typeof file.path !== "string" ||
+      typeof file.name !== "string" ||
+      file.name.length > 255 ||
+      !isOwnAttachmentPath(file.path, institutionId, uid) ||
+      out.some((f) => f.path === file.path)
+    )
+      return null;
+    out.push({ path: file.path, name: file.name });
+  }
+  return out;
+}
+
+/**
  * POST BlinkAiRequest — ответ Gemini на вопрос, который не распознал
  * локальный движок Blink. Студент или преподаватель; роль и язык — из
  * профиля. Без вызова ИИ: длина > BLINK_MAX_QUESTION — R6, идёт тест — R5,
@@ -114,14 +153,22 @@ export async function POST(request: Request) {
     subjects?: unknown;
     history?: unknown;
     shown?: unknown;
+    attachments?: unknown;
   } | null;
   const subjects = body?.subjects;
   const shown = body?.shown ?? [];
   const history = parseHistory(body?.history);
+  const attachments = parseAttachments(
+    body?.attachments,
+    auth.institutionId,
+    auth.userId,
+  );
   if (
     !body ||
     typeof body.question !== "string" ||
-    !body.question.trim() ||
+    !attachments ||
+    // Без текста — только с файлами
+    (!body.question.trim() && !attachments.length) ||
     !Array.isArray(subjects) ||
     subjects.length > BLINK_MAX_SUBJECTS * 2 ||
     subjects.some((s) => typeof s !== "string" || s.length > 200) ||
@@ -173,6 +220,26 @@ export async function POST(request: Request) {
     return error(503, overloadedText(lang), "overloaded");
   }
 
+  // Вложения — до лимита: неверный файл не тратит вопрос. Скачивание — под
+  // сессией (RLS: только свои), тип — по содержимому
+  let files: LoadedAttachments | undefined;
+  if (attachments.length) {
+    try {
+      files = await loadAttachments(auth.supabase, attachments);
+    } catch (e) {
+      if (e instanceof AttachmentError)
+        return error(e.status, e.message, "attachment");
+      logError("blink: attachments", e);
+      return error(502, "Не удалось прочитать вложения", "network");
+    }
+    // Файлы старше истории чата — после ответа
+    const institutionId = auth.institutionId;
+    if (institutionId)
+      after(() =>
+        removeOldAttachments(auth.supabase, institutionId, auth.userId),
+      );
+  }
+
   // Лимит — в базе, до Gemini: превышение не тратит запрос к Google
   const quota = await takeAiQuota(auth.supabase, "blink");
   if (!quota.ok) {
@@ -195,6 +262,7 @@ export async function POST(request: Request) {
           .slice(0, BLINK_MAX_SUBJECTS),
         history,
         shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
+        files,
       },
       apiKey,
       trace,

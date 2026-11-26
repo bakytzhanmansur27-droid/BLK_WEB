@@ -32,7 +32,7 @@ function crc32(data: Uint8Array) {
 }
 
 // ─── ZIP (STORE) ───────────────────────────────────────────────────────────
-function zip(files: { name: string; data: Uint8Array }[]): Uint8Array {
+export function zip(files: { name: string; data: Uint8Array }[]): Uint8Array {
   const now = new Date();
   const time =
     (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
@@ -350,11 +350,39 @@ export const XLSX_MIME =
 /** Файл не прочитан — текст для пользователя. */
 export class SpreadsheetError extends Error {}
 
-async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
+/** Распакованный файл архива больше лимита (zip-бомба в чужом файле). */
+export class ZipTooLargeError extends Error {}
+
+async function inflateRaw(
+  data: Uint8Array,
+  maxBytes?: number,
+): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart])
     .stream()
     .pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  if (maxBytes === undefined)
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  // С лимитом — по кускам: дальше лимита не распаковываем
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > maxBytes) {
+      void reader.cancel();
+      throw new ZipTooLargeError("zip entry too large");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
 }
 
 /** Файлы ZIP-архива по именам (без ZIP64 — для таблиц не нужен). Им же читается .docx. */
@@ -370,7 +398,8 @@ export async function unzip(bytes: Uint8Array) {
   const count = view.getUint16(end + 10, true);
   let pos = view.getUint32(end + 16, true);
   const decoder = new TextDecoder();
-  const files = new Map<string, () => Promise<Uint8Array>>();
+  // maxBytes — потолок распакованного файла (ZipTooLargeError)
+  const files = new Map<string, (maxBytes?: number) => Promise<Uint8Array>>();
   for (let n = 0; n < count; n++) {
     if (view.getUint32(pos, true) !== 0x02014b50)
       throw new SpreadsheetError(tr("errors.xlsx.fayl_povrezhden_ili_eto_ne"));
@@ -387,9 +416,13 @@ export async function unzip(bytes: Uint8Array) {
       view.getUint16(offset + 26, true) +
       view.getUint16(offset + 28, true);
     const data = bytes.subarray(dataStart, dataStart + size);
-    files.set(name, async () => {
-      if (method === 0) return data;
-      if (method === 8) return inflateRaw(data);
+    files.set(name, async (maxBytes?: number) => {
+      if (method === 0) {
+        if (maxBytes !== undefined && data.length > maxBytes)
+          throw new ZipTooLargeError("zip entry too large");
+        return data;
+      }
+      if (method === 8) return inflateRaw(data, maxBytes);
       throw new SpreadsheetError(tr("errors.xlsx.nepodderzhivaemoe_szhatie_v_xlsx"));
     });
     pos += 46 + nameLen + extraLen + commentLen;
