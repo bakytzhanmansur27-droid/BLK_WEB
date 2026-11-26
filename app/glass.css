@@ -770,22 +770,28 @@ button.g-chip {
  * ниже шапки — заголовок на текст не налезает.
  */
 /*
- * Слои явно: размытие — только у подложки (::before, z-index -1), всё
- * содержимое шапки — своим слоем поверх неё. Без этого WebKit (iPhone)
- * мог склеить заголовок со слоем backdrop-filter, и «Blink · онлайн»
- * выглядел размытым, а подзаголовок — чётким.
+ * Размытие — только у подложки .g-header-blink-bg: отдельный соседний слой
+ * (не псевдоэлемент и не родитель текста). У текста и всех его предков —
+ * никаких transform / translateZ, opacity < 1, filter, mask, will-change,
+ * isolation и анимаций: в WebKit (iPhone, Safari и PWA) любой из них
+ * переводит заголовок в отдельный слой, который растеризуется с размытием
+ * («Blink · онлайн» был мутным и после 0a6564e — из-за translateZ(0) на
+ * содержимом и маски с backdrop-filter у псевдоэлемента его родителя).
  */
-[data-glass] .g-header-blink {
-  isolation: isolate;
+.g-header-blink-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-blk-border) 60%, transparent);
+  background: color-mix(in srgb, var(--color-blk-bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 
-[data-glass] .g-header-blink > * {
-  position: relative;
-  z-index: 1;
-  transform: translateZ(0);
-}
-
-[data-glass] .g-header-blink::before {
+[data-glass] .g-header-blink-bg {
+  bottom: -14px;
+  border-bottom: 0;
   background: var(--g-fill-header-blink);
   -webkit-backdrop-filter: var(--g-backdrop-header-blink);
   backdrop-filter: var(--g-backdrop-header-blink);
@@ -928,7 +934,7 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   mask-composite: intersect;
 }
 
-[data-glass] [data-blink-wide] .g-header-blink::before {
+[data-glass] [data-blink-wide] .g-header-blink-bg {
   -webkit-mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
   mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
 }

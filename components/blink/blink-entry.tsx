@@ -62,8 +62,13 @@ export function BlinkHeader({
   // Тот же статус сети, что в шапке кабинета (navigator.onLine)
   const online = useOnline();
   return (
-    <header className="g-header g-header-blink sticky top-0 z-30 border-b border-blk-border/60 bg-blk-bg/90 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl">
-      <div className="flex items-center gap-2.5">
+    <header
+      data-blink-header
+      className="g-header-blink sticky top-0 z-30 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
+    >
+      {/* Подложка с размытием — соседний слой; текст ниже — без эффектов */}
+      <div aria-hidden className="g-header-blink-bg" />
+      <div className="relative z-[1] flex items-center gap-2.5">
         <button
           type="button"
           onClick={() => closeBlink()}

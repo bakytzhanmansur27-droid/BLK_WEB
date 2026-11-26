@@ -649,10 +649,36 @@ function Chips({
   /** Внутри колонки с px-4 (пустой экран): лента выходит к краям экрана */
   bleed?: boolean;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Намёк на прокрутку: мягкое затухание справа, пока есть что листать, и
+  // слева — после прокрутки. Маска на ленте, а не накладка цвета фона:
+  // под лентой — фон стекла, сплошная полоса была бы видна
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setEdges({ left: el.scrollLeft > 2, right: el.scrollLeft < max - 2 });
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [chips.length]);
+  const mask = `linear-gradient(to right, ${edges.left ? "transparent 0, #000 28px" : "#000 0"}, ${edges.right ? "#000 calc(100% - 40px), transparent 100%" : "#000 100%"})`;
   return (
     <div
+      ref={ref}
       data-no-swipe
       data-blink-chips
+      data-fade-left={edges.left || undefined}
+      data-fade-right={edges.right || undefined}
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
       className={`flex gap-2 overflow-x-auto pl-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${bleed ? "-mx-4" : ""}`}
     >
       {chips.map((chip) => (
@@ -834,8 +860,20 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               </div>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{l.subject}</div>
-              <div className="truncate text-sm text-blk-muted">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+                  {l.subject}
+                </span>
+                {/* Тип занятия — маленький бейдж */}
+                <span
+                  data-lesson-type
+                  className="shrink-0 rounded-full border border-blk-border px-2 py-px text-xs text-blk-muted"
+                >
+                  {valueLabel(l.type)}
+                </span>
+              </div>
+              {/* ФИО целиком, перенос на вторую строку — без «Д.…» */}
+              <div className="text-sm text-blk-muted [overflow-wrap:anywhere]">
                 {formatRoom(l.room)} ·{" "}
                 {card.who === "group" ? l.group : l.teacher}
               </div>

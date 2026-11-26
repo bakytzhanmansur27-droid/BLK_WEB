@@ -188,7 +188,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   return (
     <div
       data-blink-code
-      className="overflow-hidden rounded-xl border border-blk-border bg-[#0d0d11]"
+      className="max-w-full min-w-0 overflow-hidden rounded-xl border border-blk-border bg-[#0d0d11]"
     >
       <div className="flex items-center justify-between border-b border-blk-border px-3 py-1.5 text-sm text-blk-muted">
         <span className="font-mono">{lang || "code"}</span>
@@ -201,10 +201,10 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           {copied ? tr("common.blink_md.copied") : tr("common.blink_md.copy")}
         </button>
       </div>
+      {/* Перенос длинных строк: на 390 px блок не шире пузыря (без прокрутки вбок) */}
       <pre
-        data-no-swipe
         data-selectable
-        className="overflow-x-auto px-3 py-2.5 font-mono text-sm leading-relaxed text-[#e6e8f0]"
+        className="px-3 py-2.5 font-mono text-sm leading-relaxed whitespace-pre-wrap text-[#e6e8f0] [overflow-wrap:anywhere]"
       >
         <code>{highlight(code)}</code>
       </pre>

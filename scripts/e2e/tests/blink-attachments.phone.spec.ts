@@ -350,30 +350,31 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
   }
   await page.evaluate(() => window.scrollBy(0, -260));
   await shot("header-scroll");
-  const header = await page.locator("header.g-header-blink").evaluate((el) => {
-    const before = getComputedStyle(el, "::before");
-    return { bg: before.backgroundImage + before.backgroundColor, blur: before.backdropFilter };
+  const header = await page.locator("header.g-header-blink .g-header-blink-bg").evaluate((el) => {
+    const bg = getComputedStyle(el);
+    return { bg: bg.backgroundImage + bg.backgroundColor, blur: bg.backdropFilter };
   });
-  expect(header.bg).toMatch(/0\.8|0\.94/);
-  // Заголовок чёткий: размытие только у подложки (::before), содержимое —
-  // своим слоем поверх неё, без фильтров на тексте
-  const title = await page.locator("header.g-header-blink h1").evaluate((h1) => {
-    const header = h1.closest("header")!;
-    const row = header.firstElementChild as HTMLElement;
-    const filters: string[] = [];
-    for (let el: Element | null = h1; el && el !== header; el = el.parentElement)
-      filters.push(getComputedStyle(el).filter, getComputedStyle(el).backdropFilter);
-    return {
-      isolation: getComputedStyle(header).isolation,
-      rowZ: getComputedStyle(row).zIndex,
-      rowTransform: getComputedStyle(row).transform,
-      filters: filters.filter((f) => f !== "none"),
-    };
+  expect(header.bg).toMatch(/0.8|0.94/);
+  // Заголовок чёткий в WebKit: размытие — только у соседнего слоя-подложки;
+  // у текста и всех предков (до <body>) — ни transform, ни filter, ни mask,
+  // ни opacity < 1, ни will-change, ни isolation, ни анимации
+  const effects = await page.locator("header.g-header-blink h1").evaluate((h1) => {
+    const found: string[] = [];
+    for (let el: Element | null = h1; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      const tag = el.tagName.toLowerCase() + (el.className ? "." + String(el.className).split(" ")[0] : "");
+      if (cs.transform !== "none") found.push(tag + " transform " + cs.transform);
+      if (cs.filter !== "none") found.push(tag + " filter");
+      if (cs.backdropFilter !== "none") found.push(tag + " backdrop-filter");
+      if ((cs.maskImage || "none") !== "none") found.push(tag + " mask");
+      if (Number(cs.opacity) < 1) found.push(tag + " opacity " + cs.opacity);
+      if (cs.willChange !== "auto") found.push(tag + " will-change " + cs.willChange);
+      if (cs.isolation === "isolate") found.push(tag + " isolation");
+      if (cs.animationName !== "none") found.push(tag + " animation " + cs.animationName);
+    }
+    return found;
   });
-  expect(title.isolation).toBe("isolate");
-  expect(title.rowZ).toBe("1");
-  expect(title.rowTransform).not.toBe("none");
-  expect(title.filters).toEqual([]);
+  expect(effects).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .locator("header.g-header-blink")
