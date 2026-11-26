@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { tr } from "@/lib/i18n";
 
 /**
@@ -16,12 +16,24 @@ type Block =
   | { kind: "heading"; level: number; text: string }
   | { kind: "paragraph"; text: string }
   | { kind: "list"; ordered: boolean; start: number; items: string[] }
-  | { kind: "code"; lang: string; code: string };
+  | { kind: "code"; lang: string; code: string }
+  | { kind: "table"; head: string[]; rows: string[][] };
 
 const BULLET = /^\s*(?:[-*•—])\s+(.*)$/;
 const NUMBERED = /^\s*(\d{1,3})[.)]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const FENCE = /^\s*```\s*([\w+#.-]*)\s*$/;
+/** Строка таблицы «| a | b |» и разделитель под шапкой «|---|:--:|» */
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
 
 export function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/\r/g, "").split("\n");
@@ -41,6 +53,18 @@ export function parseMarkdown(source: string): Block[] {
       i++;
       while (i < lines.length && !FENCE.test(lines[i])) code.push(lines[i++]);
       blocks.push({ kind: "code", lang: fence[1].toLowerCase(), code: code.join("\n") });
+      continue;
+    }
+    // Таблица (промпт их не просит, но модель иногда присылает): шапка,
+    // разделитель, строки — в своей прокрутке вбок
+    if (TABLE_ROW.test(line) && TABLE_RULE.test(lines[i + 1] ?? "")) {
+      flush();
+      const head = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(cells(lines[i++]));
+      i--;
+      blocks.push({ kind: "table", head, rows });
       continue;
     }
     const heading = HEADING.exec(line);
@@ -201,10 +225,14 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           {copied ? tr("common.blink_md.copied") : tr("common.blink_md.copy")}
         </button>
       </div>
-      {/* Перенос длинных строк: на 390 px блок не шире пузыря (без прокрутки вбок) */}
+      {/*
+        Строки кода не переносятся: блок не шире пузыря, длинная строка
+        прокручивается вбок внутри него (свайп кабинета её не перехватывает)
+      */}
       <pre
         data-selectable
-        className="px-3 py-2.5 font-mono text-sm leading-relaxed whitespace-pre-wrap text-[#e6e8f0] [overflow-wrap:anywhere]"
+        data-no-swipe
+        className="overflow-x-auto overscroll-x-contain px-3 py-2.5 font-mono text-sm leading-relaxed whitespace-pre text-[#e6e8f0]"
       >
         <code>{highlight(code)}</code>
       </pre>
@@ -222,11 +250,69 @@ const HEADING_CLASS = [
   "text-sm font-semibold",
 ];
 
-/** Ответ ИИ с разметкой. */
-export function BlinkMarkdown({ text }: { text: string }) {
+/** Таблица — в своей прокрутке вбок: широкая не раздвигает пузырь. */
+function Table({
+  head,
+  rows,
+  id,
+}: {
+  head: string[];
+  rows: string[][];
+  id: string;
+}) {
+  return (
+    <div
+      data-blink-table
+      data-no-swipe
+      className="max-w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-xl border border-blk-border"
+    >
+      <table className="w-max min-w-full border-collapse text-left text-sm">
+        <thead className="bg-(--blk-surface)">
+          <tr>
+            {head.map((c, j) => (
+              <th
+                key={j}
+                className="max-w-64 border-b border-blk-border px-3 py-1.5 align-bottom font-semibold"
+              >
+                {inline(c, `${id}h${j}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, r) => (
+            <tr key={r} className="border-t border-blk-border first:border-t-0">
+              {head.map((_, j) => (
+                <td
+                  key={j}
+                  className="max-w-64 px-3 py-1.5 align-top [overflow-wrap:anywhere]"
+                >
+                  {inline(row[j] ?? "", `${id}r${r}c${j}`)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Ответ ИИ с разметкой. memo: готовые ответы в ленте не разбираются заново,
+ * пока печатается следующий.
+ */
+export const BlinkMarkdown = memo(function BlinkMarkdown({
+  text,
+}: {
+  text: string;
+}) {
   const blocks = parseMarkdown(text);
   return (
-    <div data-blink-md className="flex min-w-0 flex-col gap-2.5 text-sm leading-relaxed">
+    <div
+      data-blink-md
+      className="blink-text flex min-w-0 flex-col gap-2.5 text-sm leading-relaxed"
+    >
       {blocks.map((b, i) => {
         if (b.kind === "heading")
           return (
@@ -235,6 +321,8 @@ export function BlinkMarkdown({ text }: { text: string }) {
             </p>
           );
         if (b.kind === "code") return <CodeBlock key={i} lang={b.lang} code={b.code} />;
+        if (b.kind === "table")
+          return <Table key={i} id={`t${i}`} head={b.head} rows={b.rows} />;
         if (b.kind === "list") {
           const List = b.ordered ? "ol" : "ul";
           return (
@@ -259,4 +347,4 @@ export function BlinkMarkdown({ text }: { text: string }) {
       })}
     </div>
   );
-}
+});

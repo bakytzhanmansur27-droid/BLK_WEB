@@ -187,4 +187,18 @@ describe("отказы и формат", () => {
     // Незакрытый блок кода (идёт стриминг) — тоже блок
     assert.equal(parseMarkdown("```js\nconst a = 1;").at(-1)!.kind, "code");
   });
+
+  it("Markdown: таблица — отдельный блок (шапка, строки), без разделителя — текст", () => {
+    const blocks = parseMarkdown(
+      "Сравнение:\n| Учение | Суть |\n|---|:--:|\n| монизм | одно начало |\n| дуализм | два |\nИтог",
+    );
+    assert.deepEqual(
+      blocks.map((b) => b.kind),
+      ["paragraph", "table", "paragraph"],
+    );
+    const table = blocks[1] as { head: string[]; rows: string[][] };
+    assert.deepEqual(table.head, ["Учение", "Суть"]);
+    assert.deepEqual(table.rows[1], ["дуализм", "два"]);
+    assert.equal(parseMarkdown("| a | b |\n| c | d |")[0].kind, "paragraph");
+  });
 });

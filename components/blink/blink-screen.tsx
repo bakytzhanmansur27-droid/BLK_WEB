@@ -423,7 +423,7 @@ function BlinkChat({
             <div
               key={m.id}
               id={messageId(m.id)}
-              className={`flex max-w-[85%] scroll-mt-24 flex-col items-end gap-1.5 self-end ${
+              className={`flex max-w-[85%] min-w-0 scroll-mt-24 flex-col items-end gap-1.5 self-end ${
                 m.id >= firstNewId
                   ? "motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
                   : ""
@@ -437,7 +437,10 @@ function BlinkChat({
                 />
               ) : null}
               {m.text && (
-                <div className="rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium text-[#1a1014]">
+                <div
+                  data-blink-user-text
+                  className="max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-[#1a1014] [overflow-wrap:anywhere]"
+                >
                   {m.text}
                 </div>
               )}
@@ -449,9 +452,9 @@ function BlinkChat({
                 key={m.id}
                 aria-busy
                 data-blink-streaming
-                className="flex max-w-[92%] flex-col gap-2 self-start"
+                className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start"
               >
-                <div className="flex items-end gap-2">
+                <div className="flex min-w-0 items-end gap-2">
                   <BlinkMark />
                   <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
                     <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
@@ -721,11 +724,11 @@ function BlinkReply({
   const go = answer.action && actions[answer.action.target];
   return (
     <div
-      className={`flex max-w-[92%] flex-col gap-2 self-start ${
+      className={`flex max-w-[92%] min-w-0 flex-col gap-2 self-start ${
         animate ? "motion-safe:animate-[blk-fade-in_0.25s_ease-out]" : ""
       }`}
     >
-      <div className="flex items-end gap-2">
+      <div className="flex min-w-0 items-end gap-2">
         <BlinkMark />
         <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
           {/* Подпись — у каждого ответа: ИИ и по данным приложения */}
@@ -744,7 +747,7 @@ function BlinkReply({
           ) : (
             <p
               data-selectable
-              className="text-sm leading-relaxed whitespace-pre-line"
+              className="text-sm leading-relaxed break-words whitespace-pre-line [overflow-wrap:anywhere]"
             >
               {answer.text}
             </p>
