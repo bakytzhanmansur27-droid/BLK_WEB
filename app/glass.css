@@ -106,8 +106,12 @@
   --g-backdrop-header: blur(14px) saturate(1.6);
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.42), rgba(7, 7, 11, 0));
   /* Шапка чата Blink: под ней прокручиваются сообщения — плотнее и сильнее размыто */
-  --g-backdrop-header-blink: blur(20px) saturate(1.4);
-  --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.8), rgba(7, 7, 11, 0.68));
+  /* Шапка Blink — без размытия (см. .g-header-blink-bg), низ растворяется */
+  --g-fill-header-blink: linear-gradient(
+    rgba(7, 7, 11, 0.86),
+    rgba(7, 7, 11, 0.76) calc(100% - 14px),
+    rgba(7, 7, 11, 0)
+  );
   --g-composer-solid: #07070b;
   --g-composer-fade: 20px;
   --g-backdrop-island: blur(24px) saturate(1.9);
@@ -191,8 +195,7 @@
   --g-backdrop-saturate: none;
   --g-backdrop-header: none;
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
-  --g-backdrop-header-blink: none;
-  --g-fill-header-blink: rgba(7, 7, 11, 0.94);
+  --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.94) calc(100% - 14px), rgba(7, 7, 11, 0));
   --g-backdrop-island: none;
   --g-fill: linear-gradient(
     145deg,
@@ -765,18 +768,16 @@ button.g-chip {
 }
 
 /*
- * Шапка чата Blink: сообщения прокручиваются под ней, поэтому подложка
- * плотная и размывает текст под собой; растворяется только полоса 14 px
- * ниже шапки — заголовок на текст не налезает.
- */
-/*
- * Размытие — только у подложки .g-header-blink-bg: отдельный соседний слой
- * (не псевдоэлемент и не родитель текста). У текста и всех его предков —
- * никаких transform / translateZ, opacity < 1, filter, mask, will-change,
- * isolation и анимаций: в WebKit (iPhone, Safari и PWA) любой из них
- * переводит заголовок в отдельный слой, который растеризуется с размытием
- * («Blink · онлайн» был мутным и после 0a6564e — из-за translateZ(0) на
- * содержимом и маски с backdrop-filter у псевдоэлемента его родителя).
+ * Шапка чата Blink. Лента прокручивается в своём блоке ниже шапки (экран
+ * чата — fixed по visualViewport), под самой шапкой текста нет — поэтому
+ * без backdrop-filter: только плотный полупрозрачный градиент, который
+ * растворяется в полосе 14 px ниже шапки.
+ *
+ * Размытие у подложки (даже соседним слоем) в WebKit на iPhone, в Safari и
+ * PWA делало мутным заголовок «Blink · онлайн», а подзаголовок оставался
+ * чётким. У текста и всех его предков — никаких transform / translateZ,
+ * opacity < 1, filter, backdrop-filter, mask, will-change, isolation и
+ * анимаций: любой из них переводит заголовок в отдельный слой с размытием.
  */
 .g-header-blink-bg {
   position: absolute;
@@ -784,26 +785,13 @@ button.g-chip {
   z-index: 0;
   pointer-events: none;
   border-bottom: 1px solid color-mix(in srgb, var(--color-blk-border) 60%, transparent);
-  background: color-mix(in srgb, var(--color-blk-bg) 90%, transparent);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  background: color-mix(in srgb, var(--color-blk-bg) 94%, transparent);
 }
 
 [data-glass] .g-header-blink-bg {
   bottom: -14px;
   border-bottom: 0;
   background: var(--g-fill-header-blink);
-  -webkit-backdrop-filter: var(--g-backdrop-header-blink);
-  backdrop-filter: var(--g-backdrop-header-blink);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
-  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
-}
-
-/* Браузер без backdrop-filter: сообщения под шапкой не должны просвечивать */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-glass] .g-header-blink-bg {
-    background: rgba(7, 7, 11, 0.94);
-  }
 }
 
 /*
@@ -942,8 +930,8 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 }
 
 [data-glass] [data-blink-wide] .g-header-blink-bg {
-  -webkit-mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
-  mask-image: var(--g-fade-sides), linear-gradient(#000 calc(100% - 14px), transparent);
+  -webkit-mask-image: var(--g-fade-sides);
+  mask-image: var(--g-fade-sides);
 }
 
 /* Основа кабинета прозрачна: под ней фон зоны */

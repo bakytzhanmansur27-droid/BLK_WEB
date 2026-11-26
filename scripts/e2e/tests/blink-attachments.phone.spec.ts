@@ -355,7 +355,9 @@ test("снимки: шапка, быстрые кнопки, плашка Blink,
     const bg = getComputedStyle(el);
     return { bg: bg.backgroundImage + bg.backgroundColor, blur: bg.backdropFilter };
   });
-  expect(header.bg).toMatch(/0.8|0.94/);
+  expect(header.bg).toMatch(/0.86|0.94/);
+  // Под шапкой текста нет (лента — в своём блоке): подложка без размытия
+  expect(header.blur).toBe("none");
   // Заголовок чёткий в WebKit: размытие — только у соседнего слоя-подложки;
   // у текста и всех предков (до <body>) — ни transform, ни filter, ни mask,
   // ни opacity < 1, ни will-change, ни isolation, ни анимации
