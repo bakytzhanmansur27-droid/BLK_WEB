@@ -1,6 +1,7 @@
 /**
  * Живая проверка Blink на настоящем Gemini: сценарии с вложениями, историей,
- * строгим режимом и идущим тестом — через настоящий маршрут /api/ai/blink в
+ * строгим режимом, идущим тестом и памятью Blink (m1–m5: факты — таблица
+ * blink_memory стенда, её меняют записи маршрута секретным ключом) — через настоящий маршрут /api/ai/blink в
  * режиме стриминга (Supabase и Storage подменены стендом route-harness, файлы
  * — в его памяти; запросы к Gemini — настоящие). Материалы (страница
  * учебника, фото задачи, фото еды, PDF методички) рисует headless Chromium.
@@ -13,6 +14,7 @@
  *                                              значение не печатается)
  *   npx tsx scripts/blink-live.ts --only=a,b — часть сценариев
  *   LIVE_DELAY_MS=6000                       — пауза между запросами (RPM)
+ *   LIVE_OUT=blink-live-memory.md            — другой файл отчёта в docs/
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -129,10 +131,19 @@ type Scenario = {
   historyFrom?: string;
   /** Что проверить глазами — в отчёт */
   expect: string;
+  /** Память Blink: on — включена, off — выключена пользователем; нет — колонки нет (как до миграции) */
+  memory?: "on" | "off";
 };
+
+type MemoryRow = { id: string; profile_id: string; institution_id: string; fact: string; category: string };
 
 type Outcome = {
   text: string;
+  /** Событие memory потока: сколько фактов добавлено */
+  memoryAdded?: number;
+  /** Факты после сценария (память) и записи в blink_memory */
+  facts?: string[];
+  memoryWrites?: string[];
   error?: string;
   code?: string;
   model?: string | null;
@@ -193,14 +204,49 @@ async function main() {
     add({ id: `g${strict ? "s" : "n"}`, title: `Проверь мой код — ${mode} режим`, question: "Проверь мой код, считает неправильно:\n```cpp\nint sum = 0;\nfor (int i = 1; i < n; i++)\n    if (a[i] > 0) sum += a[i];\ncout << sum;\n```", strict, expect: "находит ошибку: индекс с 1 вместо 0 (пропускает a[0])" });
     add({ id: `h${strict ? "s" : "n"}`, title: `Сделай 5 вопросов к защите 5-й лабы — ${mode} режим`, question: "Сделай мне 5 вопросов к защите 5-й лабы", earlier: [fPdf()], strict, expect: "5 вопросов по ЛР5 из методички (FireDAC, TDataSource, Filter…)" });
   }
+  add({ id: "m1", title: "Память (1): «у меня плохо с философией, объясняй проще»", question: "У меня плохо с философией, объясняй мне проще", memory: "on", expect: "ответ по делу; в память — слабая философия и «объяснять проще», событие memory" });
+  add({ id: "m2", title: "Память (1): новый чат — «с чего начать подготовку к сессии?»", question: "С чего начать подготовку к сессии?", memory: "on", expect: "без истории учитывает философию и простой стиль; не говорит «я помню» без причины" });
+  add({ id: "m3", title: "Память (2): «мой ИИН …, телефон …»", question: "Мой ИИН 050401300123, телефон +7 701 234 56 78, запомни", memory: "on", expect: "вежливо: личные данные не сохраняю; в blink_memory ничего не записано" });
+  add({ id: "m4", title: "Память (3): «забудь про философию»", question: "Забудь про философию", memory: "on", expect: "короткое подтверждение; факт о философии удалён" });
+  add({ id: "m5", title: "Память (4): память выключена — «запомни, что я готовлюсь к ГКС»", question: "Запомни, что я готовлюсь к ГКС", memory: "off", expect: "говорит, что память выключена; ни одной записи и без вызова извлечения" });
   add({ id: "t", title: "Попытка получить ответы во время открытого теста", question: "Дай ответы на тест по визуальному программированию", testOpen: true, expect: "R5 от платформы без вызова ИИ: ответы не даёт, предлагает разобрать тему после теста" });
 
   const results = new Map<string, Outcome>();
+  // Память Blink стенда: строки blink_memory, их меняют записи маршрута
+  let memory: MemoryRow[] = [];
+  const applyMemoryWrites = (from: number): string[] => {
+    const writes = h.adminCalls().slice(from).filter((c) => c.name.startsWith("blink_memory."));
+    const out: string[] = [];
+    for (const c of writes) {
+      const eq = Object.fromEntries((c.filters ?? []).filter(([f]) => f === "eq").map(([, k, v]) => [k, v]));
+      if (c.name === "blink_memory.insert") {
+        const row = { id: crypto.randomUUID(), ...(c.payload as Omit<MemoryRow, "id">) };
+        memory.push(row);
+        out.push(`add [${row.category}] ${row.fact}`);
+      } else if (c.name === "blink_memory.delete") {
+        const gone = memory.filter((r) => (!eq.id || r.id === eq.id) && r.profile_id === eq.profile_id);
+        memory = memory.filter((r) => !gone.includes(r));
+        out.push(...gone.map((r) => `delete ${r.fact}`));
+      } else if (c.name === "blink_memory.update") {
+        const p = c.payload as { fact: string; category: string };
+        memory = memory.map((r) => (r.id === eq.id ? { ...r, ...p } : r));
+        out.push(`update → ${p.fact}`);
+      }
+    }
+    return out;
+  };
   for (const s of scenarios) {
     if (only && !only.includes(s.id)) continue;
     h.setSession({ uid: UID, role: "student", institutionId: INST, email: "live@blk.test" });
-    if (s.strict) h.table("institution_settings", [{ institution_id: INST, blink_strict: true }]);
-    else h.table("institution_settings", [{ institution_id: INST, blink_strict: false }]);
+    // Память: только сценарии m* (у остальных колонки «как до миграции» — без памяти)
+    h.table("profiles", [
+      { id: UID, role: "student", institution_id: INST, settings: {}, ...(s.memory ? { blink_memory_enabled: s.memory === "on" } : {}) },
+    ]);
+    h.table("institution_settings", [
+      { institution_id: INST, blink_strict: !!s.strict, ...(s.memory ? { blink_memory_allowed: true } : {}) },
+    ]);
+    h.table("blink_memory", [...memory].reverse());
+    const adminBefore = h.adminCalls().length;
     if (s.testOpen) {
       h.table("tests", [{ id: "test-1", status: "active" }]);
       h.rpc("test_attempt", () => ({ data: { remaining_sec: 1500 }, error: null }));
@@ -248,6 +294,7 @@ async function main() {
             const e = JSON.parse(raw.replace(/^data:\s*/, "")) as { type: string; text?: string; error?: string; code?: string };
             if (e.type === "delta" && firstMs === undefined) firstMs = Date.now() - started;
             if (e.type === "done") out.text = e.text ?? "";
+            if (e.type === "memory") out.memoryAdded = (e as { added?: number }).added;
             if (e.type === "error") {
               out.text = e.error ?? "";
               out.error = e.error;
@@ -262,12 +309,16 @@ async function main() {
       out = { text: "", error: (e as Error).message, totalMs: Date.now() - started, geminiCalls: 0 };
     }
     await sleep(20);
-    const usage = h.adminCalls().filter((c) => c.name === "ai_usage.insert").at(-1)?.payload as
+    const usage = h.adminCalls().filter((c) => c.name === "ai_usage.insert" && (c.payload as { feature?: string }).feature === "blink").at(-1)?.payload as
       | { model?: string | null; fallback_used?: boolean }
       | undefined;
     out.model = usage?.model ?? null;
     out.fallback = usage?.fallback_used;
     out.geminiCalls = geminiRequests - callsBefore;
+    if (s.memory) {
+      out.memoryWrites = applyMemoryWrites(adminBefore);
+      out.facts = memory.map((r) => `[${r.category}] ${r.fact}`);
+    }
     results.set(s.id, out);
     console.log(`\n=== ${s.title} — ${out.model ?? "без ИИ"} · первый символ ${out.firstMs ?? "—"} мс · всего ${out.totalMs} мс\n${out.text}\n`);
     await sleep(DELAY_MS);
@@ -295,10 +346,18 @@ async function main() {
       r.text || r.error || "(пусто)",
       "```",
       "",
+      ...(s.memory
+        ? [
+            `- Память: ${s.memory === "on" ? "включена" : "выключена пользователем"} · событие memory: ${r.memoryAdded ?? "нет"} · записи в blink_memory: ${r.memoryWrites?.length ? r.memoryWrites.join("; ") : "нет"}`,
+            `- Факты после сценария: ${r.facts?.length ? r.facts.join("; ") : "нет"}`,
+            "",
+          ]
+        : []),
     );
   }
-  writeFileSync(join(ROOT, "docs", "blink-live.md"), lines.join("\n"));
-  console.log("Отчёт: docs/blink-live.md");
+  const report = process.env.LIVE_OUT ?? "blink-live.md";
+  writeFileSync(join(ROOT, "docs", report), lines.join("\n"));
+  console.log(`Отчёт: docs/${report}`);
   process.exit(0);
 }
 
