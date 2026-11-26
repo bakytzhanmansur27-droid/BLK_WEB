@@ -67,6 +67,7 @@ const loadSettings = () => import("./settings-screen");
 const loadCertificates = () =>
   import("@/components/student/certificates-panel");
 const loadTuition = () => import("@/components/student/tuition-panel");
+const loadMemory = () => import("@/components/blink/memory-panel");
 const loadSupport = () => import("@/components/support/report-problem");
 const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
@@ -96,6 +97,9 @@ const CertificatesPanel = dynamic(() =>
   loadCertificates().then((m) => m.CertificatesPanel),
 );
 const TuitionPanel = dynamic(() => loadTuition().then((m) => m.TuitionPanel));
+const BlinkMemoryPanel = dynamic(() =>
+  loadMemory().then((m) => m.BlinkMemoryPanel),
+);
 const ReportProblemModal = dynamic(
   () => loadSupport().then((m) => m.ReportProblemModal),
   { ssr: false },
@@ -125,6 +129,7 @@ const PRELOAD = [
   loadTranscript,
   loadCertificates,
   loadTuition,
+  loadMemory,
   loadSupport,
 ];
 
@@ -184,6 +189,7 @@ const TITLES: Record<Screen, string> = lazyMap(() => ({
   settings: tr("student.screens.nastroyki"),
   certificates: valueLabel("Справки"),
   payment: valueLabel("Оплата"),
+  memory: tr("common.blink_memory.title"),
 }));
 
 /** Экраны острова: «Назад» ведёт туда, откуда их открыли. */
@@ -198,6 +204,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   subject: "grades",
   edit: "profile",
   certificates: "profile",
+  memory: "profile",
   schedule: "home",
   tests: "home",
   test: "home",
@@ -386,6 +393,7 @@ function MobileShell() {
     schedule: () => fromBlink("schedule"),
     grades: () => fromBlink("grades"),
     study: () => fromBlink("study"),
+    memory: () => fromBlink("memory"),
     // «Мои тесты»: «Назад» ведёт на экран, под которым был чат
     tests: () => {
       closeBlink({ toTop: true });
@@ -548,6 +556,9 @@ function MobileShell() {
           </div>
           <div data-screen hidden={screen !== "certificates"}>
             {shown("certificates") && <CertificatesPanel compact />}
+          </div>
+          <div data-screen hidden={screen !== "memory"}>
+            {shown("memory") && <BlinkMemoryPanel />}
           </div>
           <div data-screen hidden={screen !== "payment"}>
             {shown("payment") && <TuitionPanel compact />}

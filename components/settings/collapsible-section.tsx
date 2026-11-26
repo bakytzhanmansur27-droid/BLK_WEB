@@ -71,6 +71,11 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** Раскрыть раздел (переход к нему по ссылке, например «Blink запомнил»). */
+export function openSection(id: string) {
+  store(id, true);
+}
+
 function store(id: string, open: boolean) {
   const next = { ...snapshot(), [id]: open };
   memory = { ...memory, [id]: open };

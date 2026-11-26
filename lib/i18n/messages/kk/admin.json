@@ -1047,5 +1047,10 @@
   "blink_section.ne_sohraneno": "Blink баптауы сақталмады",
   "blink_section.ne_udalos_zagruzit": "Blink баптауларын жүктеу мүмкін болмады — бетті жаңартыңыз.",
   "blink_section.zagruzhaem": "Жүктелуде…",
-  "blink_section.tolko_administrator": "Blink баптауларын тек оқу орнының әкімшісі өзгерте алады"
+  "blink_section.tolko_administrator": "Blink баптауларын тек оқу орнының әкімшісі өзгерте алады",
+  "blink_section.pamyat": "Blink жады",
+  "blink_section.pamyat_on_text": "Қосулы: Blink студент не оқытушы оқу туралы өзі айтқанын чаттар арасында есте сақтайды — мақсаттар, қиын пәндер, қалай түсіндірген ыңғайлы. Жеке деректер сақталмайды; әркім өз фактілерін профилінде көріп, өшіре алады.",
+  "blink_section.pamyat_off_text": "Өшірулі: Blink жаңасын есте сақтамайды және сақталғанын пайдаланбайды. Сақталған фактілерді пайдаланушылар профилінде өшіре алады.",
+  "blink_section.pamyat_vklyuchena": "Blink жады қосылды",
+  "blink_section.pamyat_vyklyuchena": "Blink жады өшірілді"
 }

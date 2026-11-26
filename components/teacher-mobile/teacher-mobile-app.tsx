@@ -51,6 +51,7 @@ const loadSchedule = () => import("./schedule-screen");
 const loadSettings = () =>
   import("@/components/student-mobile/settings-screen");
 const loadQr = () => import("@/components/teacher/attendance-qr-screen");
+const loadMemory = () => import("@/components/blink/memory-panel");
 const loadAnnouncement = () =>
   import("@/components/notifications-center/announcement-modal");
 const JournalScreen = dynamic(() => loadJournal().then((m) => m.JournalScreen));
@@ -61,6 +62,9 @@ const ScheduleScreen = dynamic(() =>
 );
 const SettingsScreen = dynamic(() =>
   loadSettings().then((m) => m.SettingsScreen),
+);
+const BlinkMemoryPanel = dynamic(() =>
+  loadMemory().then((m) => m.BlinkMemoryPanel),
 );
 const AttendanceQrScreen = dynamic(
   () => loadQr().then((m) => m.AttendanceQrScreen),
@@ -83,6 +87,7 @@ const PRELOAD = [
   loadProfile,
   loadSettings,
   loadSchedule,
+  loadMemory,
 ];
 
 // Нижний остров: Главная · Уведомления · [QR] · Журнал · Настройки. Проверка,
@@ -95,7 +100,8 @@ type Screen =
   | "profile"
   | "settings"
   | "notifications"
-  | "schedule";
+  | "schedule"
+  | "memory";
 
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["today", "journal", "review", "profile"];
@@ -108,6 +114,7 @@ const TITLES: Record<Screen, string> = lazyMap(() => ({
   settings: tr("teacher.profile_screen.nastroyki"),
   notifications: tr("common.notification_bell.uvedomleniya"),
   schedule: tr("teacher.teacher_mobile_app.raspisanie"),
+  memory: tr("common.blink_memory.title"),
 }));
 
 /** Вложенные экраны: куда ведёт «Назад» */
@@ -115,6 +122,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   review: "today",
   profile: "today",
   schedule: "today",
+  memory: "profile",
 };
 
 /** Экраны острова: «Назад» ведёт туда, откуда их открыли. */
@@ -270,6 +278,10 @@ function MobileShell() {
       closeBlink();
       openQr();
     },
+    memory: () => {
+      closeBlink({ toTop: true });
+      go("memory");
+    },
   };
 
   return (
@@ -370,7 +382,10 @@ function MobileShell() {
           </div>
           <div data-screen hidden={screen !== "profile"}>
             {shown("profile") && (
-              <ProfileScreen onSettings={() => openIsland("settings")} />
+              <ProfileScreen
+                onSettings={() => openIsland("settings")}
+                onMemory={() => go("memory")}
+              />
             )}
           </div>
           <div data-screen hidden={screen !== "notifications"}>
@@ -390,6 +405,9 @@ function MobileShell() {
               <Megaphone className="size-4 text-blk-accent" />
               {tr("common.announcement_modal.obyavlenie_gruppe")}
             </button>
+          </div>
+          <div data-screen hidden={screen !== "memory"}>
+            {shown("memory") && <BlinkMemoryPanel />}
           </div>
           <div data-screen hidden={screen !== "settings"}>
             {shown("settings") && (

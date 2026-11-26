@@ -2,6 +2,7 @@
 
 import {
   BookCheck,
+  Brain,
   Camera,
   ChevronRight,
   ClipboardList,
@@ -34,7 +35,14 @@ const FULL_ONLY: { tab: string; label: string; icon: LucideIcon }[] = lazyList((
   { tab: "tests", label: tr("teacher.profile_screen.testy"), icon: ClipboardList },
 ]));
 
-export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
+export function ProfileScreen({
+  onSettings,
+  onMemory,
+}: {
+  onSettings: () => void;
+  /** «Память Blink» */
+  onMemory: () => void;
+}) {
   const { signOut, pending: signingOut } = useSignOut();
   const { id, teacher } = useCurrentTeacher();
   const groups = useTeacherGroups();
@@ -134,6 +142,16 @@ export function ProfileScreen({ onSettings }: { onSettings: () => void }) {
       </section>
 
       <div className="divide-y divide-blk-border rounded-2xl bg-blk-card">
+        <button
+          type="button"
+          data-open="memory"
+          onClick={onMemory}
+          className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
+        >
+          <Brain className="size-4 text-blk-accent" />
+          <span className="flex-1">{tr("common.blink_memory.title")}</span>
+          <ChevronRight className="size-4 text-blk-muted" />
+        </button>
         <button
           type="button"
           onClick={onSettings}

@@ -2,12 +2,14 @@
 
 import {
   Bell,
+  Brain,
   Languages,
   LifeBuoy,
   Palette,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { NotifySwitches } from "@/components/notifications-center/notify-switches";
@@ -19,6 +21,11 @@ import { AccentPicker } from "./accent-picker";
 import { HelpRows } from "./help-rows";
 import { PasswordForm } from "./password-form";
 import { SettingsCard } from "./settings-card";
+import { BLINK_MEMORY_ANCHOR, BLINK_MEMORY_SECTION } from "./sections";
+
+const BlinkMemoryPanel = dynamic(() =>
+  import("@/components/blink/memory-panel").then((m) => m.BlinkMemoryPanel),
+);
 
 /**
  * Вкладка «Настройки» веб-кабинета: профиль роли (profile) и общие разделы —
@@ -97,6 +104,15 @@ export function CabinetSettings({
               <NotifySwitches kinds={notifyKinds} />
             </div>
           </SettingsCard>
+          <div id={BLINK_MEMORY_ANCHOR} className="scroll-mt-24">
+            <SettingsCard
+              id={BLINK_MEMORY_SECTION}
+              icon={Brain}
+              title={tr("common.blink_memory.title")}
+            >
+              <BlinkMemoryPanel nested />
+            </SettingsCard>
+          </div>
           <SettingsCard
             id="cabinet.help"
             icon={LifeBuoy}

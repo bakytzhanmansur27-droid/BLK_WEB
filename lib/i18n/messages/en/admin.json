@@ -1047,5 +1047,10 @@
   "blink_section.ne_sohraneno": "The Blink setting was not saved",
   "blink_section.ne_udalos_zagruzit": "Couldn't load Blink settings — refresh the page.",
   "blink_section.zagruzhaem": "Loading…",
-  "blink_section.tolko_administrator": "Only the institution administrator can change Blink settings"
+  "blink_section.tolko_administrator": "Only the institution administrator can change Blink settings",
+  "blink_section.pamyat": "Blink memory",
+  "blink_section.pamyat_on_text": "On: between chats Blink remembers what a student or teacher has told it about their studies — goals, difficult subjects, how they prefer explanations. No personal data is stored; everyone can see and delete their facts in their profile.",
+  "blink_section.pamyat_off_text": "Off: Blink does not remember anything new and does not use what is saved. Users can delete already saved facts in their profile.",
+  "blink_section.pamyat_vklyuchena": "Blink memory is on",
+  "blink_section.pamyat_vyklyuchena": "Blink memory is off"
 }

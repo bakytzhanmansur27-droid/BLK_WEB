@@ -1047,5 +1047,10 @@
   "blink_section.ne_sohraneno": "Настройка Blink не сохранена",
   "blink_section.ne_udalos_zagruzit": "Не удалось загрузить настройки Blink — обновите страницу.",
   "blink_section.zagruzhaem": "Загружаем…",
-  "blink_section.tolko_administrator": "Менять настройки Blink может только администратор учреждения"
+  "blink_section.tolko_administrator": "Менять настройки Blink может только администратор учреждения",
+  "blink_section.pamyat": "Память Blink",
+  "blink_section.pamyat_on_text": "Включена: Blink помнит между чатами то, что студент или преподаватель сам рассказал об учёбе, — цели, трудные дисциплины, как удобнее объяснять. Личные данные не сохраняются; каждый видит и удаляет свои факты в профиле.",
+  "blink_section.pamyat_off_text": "Выключена: Blink не запоминает новое и не использует сохранённое. Уже сохранённые факты пользователи могут удалить в профиле.",
+  "blink_section.pamyat_vklyuchena": "Память Blink включена",
+  "blink_section.pamyat_vyklyuchena": "Память Blink выключена"
 }

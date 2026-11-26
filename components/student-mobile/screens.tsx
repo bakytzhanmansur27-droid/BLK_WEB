@@ -12,6 +12,7 @@ import {
   CircleCheck,
   ExternalLink,
   FileBadge,
+  Brain,
   Headphones,
   Wallet,
   ListChecks,
@@ -408,7 +409,12 @@ export function ScheduleScreen({ now }: { now: Date | null }) {
 
 // ─── Профиль ────────────────────────────────────────────────────────────────
 
-export type ProfileSection = "edit" | "settings" | "certificates" | "payment";
+export type ProfileSection =
+  | "edit"
+  | "settings"
+  | "certificates"
+  | "payment"
+  | "memory";
 
 export function ProfileScreen({
   onOpen,
@@ -510,6 +516,16 @@ export function ProfileScreen({
         >
           <FileBadge className="size-4 text-blk-accent" />
           <span className="flex-1">{tr("common.value.1gy7cqr")}</span>
+          <ChevronRight className="size-4 text-blk-muted" />
+        </button>
+        <button
+          type="button"
+          data-open="memory"
+          onClick={() => onOpen("memory")}
+          className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm"
+        >
+          <Brain className="size-4 text-blk-accent" />
+          <span className="flex-1">{tr("common.blink_memory.title")}</span>
           <ChevronRight className="size-4 text-blk-muted" />
         </button>
         <button

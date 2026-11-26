@@ -12,6 +12,7 @@ import {
   RotateCcw,
   SendHorizontal,
   Sparkles,
+  Brain,
   Trash2,
   User,
   UserX,
@@ -52,6 +53,7 @@ import {
   type BlinkAttachment,
 } from "@/lib/blink/attachments";
 import { removeAttachments } from "@/lib/blink/attachments-client";
+import { memoryChanged } from "@/lib/blink/memory-client";
 import { useAccountKey, useDataStatus } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
@@ -269,6 +271,19 @@ function BlinkChat({
     const history = aiHistory(pairs);
     // Названия с карточек последних ответов: «как подготовиться к этим задачам»
     const shown = shownCards(pairs);
+    // «Blink запомнил» приходит уже после ответа (поток дочитывается фоном)
+    let remembered = false;
+    const onMemory = () => {
+      remembered = true;
+      memoryChanged();
+      setMessages((list) =>
+        list.map((m) =>
+          m.id === pendingId && m.role === "blink"
+            ? { ...m, answer: { ...m.answer, remembered: true } }
+            : m,
+        ),
+      );
+    };
     let result: BlinkAnswer;
     try {
       result = await answer(
@@ -288,7 +303,9 @@ function BlinkChat({
                 : m,
             ),
           ),
+        onMemory,
       );
+      if (remembered) result = { ...result, remembered: true };
     } catch {
       result = {
         text: tr("common.blink_screen.ne_poluchilos_otvetit_esche_raz", { value: valueLabel(role === "student" ? tr("common.blink_screen.poprobuy") : tr("common.blink_screen.poprobuyte")) }),
@@ -711,6 +728,7 @@ function BlinkReply({
           <ReplyCard card={answer.card} />
         </div>
       )}
+      {answer.remembered && <RememberedNote go={actions.memory} />}
       {answer.action &&
         go &&
         (typeof go === "string" ? (
@@ -751,6 +769,41 @@ function BlinkReply({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * «Blink запомнил» — под ответом, после которого память добавила факт (не
+ * больше одной пометки на ответ). Нажатие — экран «Память Blink».
+ */
+function RememberedNote({ go }: { go?: (() => void) | string }) {
+  const className =
+    "ml-11 inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border border-blk-border bg-(--blk-surface) px-3 py-1 text-sm text-blk-muted motion-safe:animate-[blk-fade-in_0.2s_ease-out]";
+  const body = (
+    <>
+      <Brain className="size-3.5 text-blk-accent" aria-hidden />
+      {tr("common.blink_memory.remembered")}
+    </>
+  );
+  if (!go)
+    return (
+      <span data-blink-remembered className={className}>
+        {body}
+      </span>
+    );
+  return typeof go === "string" ? (
+    <Link data-blink-remembered href={go} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      data-blink-remembered
+      onClick={go}
+      className={className}
+    >
+      {body}
+    </button>
   );
 }
 

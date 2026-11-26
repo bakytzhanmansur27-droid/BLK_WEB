@@ -18,6 +18,11 @@ import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
+import { openSection } from "@/components/settings/collapsible-section";
+import {
+  BLINK_MEMORY_ANCHOR,
+  BLINK_MEMORY_SECTION,
+} from "@/components/settings/sections";
 import {
   usePreloadWhenIdle,
   useShownScreens,
@@ -216,6 +221,22 @@ export function StudentPortal() {
     study: () => fromBlink("assignments"),
     tests: () => fromBlink("testing"),
     test: () => fromBlink("testing"),
+    // «Blink запомнил» — раздел «Память Blink» вкладки «Настройки», раскрытый
+    memory: () => {
+      openSection(BLINK_MEMORY_SECTION);
+      closeBlink({
+        then: () => {
+          setTab("settings");
+          window.setTimeout(
+            () =>
+              document
+                .getElementById(BLINK_MEMORY_ANCHOR)
+                ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+            150,
+          );
+        },
+      });
+    },
   };
 
   const pendingCount = assignments.filter(
