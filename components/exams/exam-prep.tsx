@@ -12,7 +12,7 @@ import {
   Timer,
   TriangleAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Glass, GlassLabel, GlassSkeleton } from "@/components/glass/glass";
 import { useDatabase } from "@/lib/data/provider";
 import { examsApi, isSchemaPending } from "@/lib/exams/client";
@@ -27,8 +27,10 @@ import {
 import {
   EMPTY_POOL,
   examReadiness,
+  poolQuestions,
   questionsFor,
   type ExamPool,
+  type PoolQuestion,
   type PracticeAttempt,
   type PracticeMode,
 } from "@/lib/exams/readiness";
@@ -100,7 +102,12 @@ export function ExamPrep({
 }) {
   const db = useDatabase();
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
-  const [mode, setMode] = useState<PracticeMode | null>(null);
+  const [run, setRun] = useState<{
+    mode: PracticeMode;
+    questions: PoolQuestion[];
+    key: number;
+  } | null>(null);
+  const runs = useRef(0);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -136,11 +143,17 @@ export function ExamPrep({
         : examReadiness(EMPTY_POOL, []),
     [loaded],
   );
-  const [questions, setQuestions] = useState<ReturnType<typeof questionsFor>>([]);
   const start = useCallback(
-    (m: PracticeMode) => {
-      setQuestions(questionsFor(m, pool, readiness));
-      setMode(m);
+    (m: PracticeMode, ids?: string[]) => {
+      const only = ids && new Set(ids);
+      setRun({
+        mode: m,
+        // «Повторить ошибки» с экрана результата — ровно ошибки этой попытки
+        questions: only
+          ? poolQuestions(pool).filter((q) => only.has(q.id))
+          : questionsFor(m, pool, readiness),
+        key: ++runs.current,
+      });
     },
     [pool, readiness],
   );
@@ -331,14 +344,25 @@ export function ExamPrep({
         </div>
       )}
 
-      {mode && (
+      {run && (
         <PracticeRunner
+          key={run.key}
           exam={exam}
-          mode={mode}
-          questions={questions}
+          mode={run.mode}
+          questions={run.questions}
           studentId={studentId}
-          onClose={() => setMode(null)}
+          onClose={() => setRun(null)}
           onSaved={() => setVersion((v) => v + 1)}
+          onRestart={start}
+          onBlink={
+            onBlink
+              ? () => {
+                  const ask = blinkPrompts(exam).find((p) => p.id === "mistakes");
+                  setRun(null);
+                  if (ask) onBlink(ask.question);
+                }
+              : undefined
+          }
         />
       )}
     </div>

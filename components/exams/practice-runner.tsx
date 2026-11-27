@@ -34,9 +34,7 @@ import {
   type PracticeMode,
 } from "@/lib/exams/readiness";
 import { tr } from "@/lib/i18n";
-
-export const clock = (sec: number) =>
-  `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+import { clock, PracticeResultView } from "./practice-result";
 
 /** Буква варианта: A, B, C… (после Z — номер) */
 const letter = (i: number) =>
@@ -171,6 +169,8 @@ export function PracticeRunner({
   studentId,
   onClose,
   onSaved,
+  onBlink,
+  onRestart,
 }: {
   exam: Exam;
   mode: PracticeMode;
@@ -178,6 +178,10 @@ export function PracticeRunner({
   studentId: string;
   onClose: () => void;
   onSaved: () => void;
+  /** Результат: «Разобрать с Blink» — закрыть тренажёр и спросить Blink */
+  onBlink?: () => void;
+  /** Результат: заново тот же режим или «Работа над ошибками» по этим вопросам */
+  onRestart: (mode: PracticeMode, questionIds?: string[]) => void;
 }) {
   const db = useDatabase();
   const choose = needsSizeChoice(mode, pool.length);
@@ -192,6 +196,7 @@ export function PracticeRunner({
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<PracticeResult | null>(null);
+  const [elapsed, setElapsed] = useState<number | null>(null);
   const timed = mode === "exam";
   const [left, setLeft] = useState(() => examModeSeconds(pool.length));
   const submitRef = useRef<() => void>(() => {});
@@ -222,6 +227,9 @@ export function PracticeRunner({
         given,
         startedAt,
         studentId,
+      );
+      setElapsed(
+        Math.max(0, Math.round((Date.now() - Date.parse(startedAt)) / 1000)),
       );
       setResult(saved);
       onSaved();
@@ -271,59 +279,23 @@ export function PracticeRunner({
 
   const title = tr(`common.exams.mode_${mode}`);
 
-  if (result) {
-    const wrong = questions.filter((x) =>
-      result.results.some((r) => r.q === x.id && !r.ok),
-    );
+  if (result)
     return (
       <Modal title={title} onClose={onClose} screen closeOnBackdrop={false}>
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-          <div className="flex flex-col gap-5 px-5 py-6">
-            <div className="flex flex-col items-center gap-1 text-center">
-              <span className="text-5xl font-semibold tabular-nums">
-                {result.score}
-              </span>
-              <span className="text-sm text-blk-muted">
-                {tr("common.exams.result_line", {
-                  correct: result.correct,
-                  total: result.total,
-                })}
-              </span>
-            </div>
-            {wrong.length > 0 && (
-              <section className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium text-[#c9c9cf]">
-                  {tr("common.exams.result_wrong")}
-                </h3>
-                {wrong.map((x) => (
-                  <div
-                    key={x.id}
-                    className="rounded-xl border border-blk-border bg-(--blk-surface) p-3 text-sm"
-                  >
-                    <p className="[overflow-wrap:anywhere]">{x.text}</p>
-                    <p className="mt-1 text-emerald-300 [overflow-wrap:anywhere]">
-                      {tr("common.exams.correct_answer", {
-                        answer: x.correct.map((i) => x.options[i]).join(", "),
-                      })}
-                    </p>
-                  </div>
-                ))}
-              </section>
-            )}
-          </div>
-          <div className="g-dock">
-            <button
-              type="button"
-              onClick={onClose}
-              className={`${primaryButtonClass} min-h-12 w-full justify-center`}
-            >
-              {tr("common.exams.done")}
-            </button>
-          </div>
+          <PracticeResultView
+            mode={mode}
+            result={result}
+            questions={questions}
+            elapsedSec={timed ? elapsed : null}
+            onDone={onClose}
+            onBlink={onBlink}
+            onRetryMistakes={(ids) => onRestart("mistakes", ids)}
+            onRetry={() => onRestart(mode)}
+          />
         </div>
       </Modal>
     );
-  }
 
   if (size === null)
     return (
