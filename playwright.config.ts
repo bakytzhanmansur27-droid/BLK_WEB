@@ -71,9 +71,9 @@ export default defineConfig({
     },
     {
       // Чат Blink в WebKit (движок Safari / PWA на iPhone): вёрстка,
-      // прокрутка и поле ввода. Запуск: --project=phone-webkit
+      // прокрутка и поле ввода; снимки пилота. Запуск: --project=phone-webkit
       name: "phone-webkit",
-      testMatch: /blink-chat\.phone\.spec\.ts$/,
+      testMatch: /(blink-chat|pilot-shots)\.phone\.spec\.ts$/,
       use: {
         browserName: "webkit",
         viewport: { width: 390, height: 844 },
