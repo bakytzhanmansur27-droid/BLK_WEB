@@ -10,15 +10,15 @@ import { useTeacherId, useTeacherWeek } from "./data";
 import { tr } from "@/lib/i18n";
 
 // Экзамены — по первому открытию вкладки
-const ExamsManager = dynamic(
-  () => import("@/components/exams/exams-manager").then((m) => m.ExamsManager),
+const TeacherExams = dynamic(
+  () => import("@/components/exams/teacher-exams").then((m) => m.TeacherExams),
   { ssr: false, loading: () => <GlassSkeleton className="h-32 rounded-2xl" /> },
 );
 
 /**
  * Вкладка «Расписание» (/teacher#schedule): «Занятия» — свои пары на неделю
- * по всем группам; «Экзамены» — экзамены своих групп: добавить, изменить,
- * готовность группы.
+ * по всем группам; «Экзамены» — «Мои экзамены» (где назначен): материалы для
+ * подготовки и готовность группы. Экзамены создаёт администрация.
  */
 export function ScheduleSection({ now }: { now: Date | null }) {
   const { lessons, summary } = useTeacherWeek();
@@ -71,7 +71,7 @@ export function ScheduleSection({ now }: { now: Date | null }) {
         hidden={tab !== "exams"}
         className="max-w-4xl"
       >
-        {examsShown && <ExamsManager teacherId={teacherId} />}
+        {examsShown && teacherId && <TeacherExams teacherId={teacherId} />}
       </div>
     </div>
   );
