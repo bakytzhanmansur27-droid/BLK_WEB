@@ -2,6 +2,8 @@
 
 import { CircleAlert, FileUp, Sparkles, Wand2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { GlassTab, GlassTabs } from "@/components/glass/tabs";
+import { Pagination } from "@/components/glass/pagination";
 import { StatusBadge } from "@/components/glass/status-badge";
 import {
   fieldClass,
@@ -13,6 +15,7 @@ import {
   BANK_FILE_ACCEPT,
   BankFileError,
   finishImport,
+  hasSeveralCorrect,
   importSummary,
   issueText,
   readBankFile,
@@ -28,6 +31,11 @@ const letter = (i: number) => String.fromCharCode(65 + i);
 /** Таблица → текст для «Умного разбора»: строка листа — строка текста. */
 const sourceText = (s: BankSource) =>
   s.kind === "text" ? s.text : s.rows.map((r) => r.filter(Boolean).join(" | ")).join("\n");
+
+type PreviewFilter = "all" | "errors" | "noAnswer" | "several";
+
+/** Строк предпросмотра на странице (счётчики — по всем). */
+const PREVIEW_PAGE = 200;
 
 export type ImportChoice =
   | { kind: "import"; drafts: BankQuestionDraft[]; findAnswers: boolean }
@@ -78,8 +86,29 @@ export function BankImportModal({
     const { format, items } = parseBank(current);
     return { format, ...finishImport(items, existing, room) };
   }, [current, existing, room]);
-  const summary = parsed ? importSummary(parsed.items) : null;
-  const valid = parsed?.items.filter((i) => !i.errors.length) ?? [];
+  const summary = useMemo(() => (parsed ? importSummary(parsed.items) : null), [parsed]);
+  const valid = useMemo(() => parsed?.items.filter((i) => !i.errors.length) ?? [], [parsed]);
+  const [filter, setFilter] = useState<PreviewFilter>("all");
+  const [page, setPage] = useState(1);
+  const rows = useMemo(() => {
+    const items = parsed?.items ?? [];
+    if (filter === "errors") return items.filter((i) => i.errors.length && !hasSeveralCorrect(i));
+    if (filter === "noAnswer") return items.filter((i) => !i.errors.length && i.noAnswer);
+    if (filter === "several") return items.filter(hasSeveralCorrect);
+    return items;
+  }, [parsed, filter]);
+  const totalPages = Math.max(1, Math.ceil(rows.length / PREVIEW_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PREVIEW_PAGE;
+  const pageRows = rows.slice(pageStart, pageStart + PREVIEW_PAGE);
+  const filters: { id: PreviewFilter; label: string; n: number }[] = summary
+    ? [
+        { id: "all", label: tr("common.exam_bank.filter_all"), n: summary.total },
+        { id: "errors", label: tr("common.exam_bank.filter_errors"), n: summary.errors },
+        { id: "noAnswer", label: tr("common.exam_bank.filter_no_answer"), n: summary.noAnswer },
+        { id: "several", label: tr("common.exam_bank.filter_several"), n: summary.several },
+      ]
+    : [];
 
   async function pickFile(file: File | undefined) {
     if (!file) return;
@@ -130,7 +159,12 @@ export function BankImportModal({
               <FileUp aria-hidden className="size-4" />
               {fileName || tr("common.exam_bank.choose_file")}
             </button>
-            <p className="text-sm text-blk-muted">{tr("common.exam_bank.file_hint")}</p>
+            <p className="text-sm text-blk-muted">
+              {tr("common.exam_bank.file_hint", {
+                mb: settings.maxFileMb,
+                n: settings.maxQuestions,
+              })}
+            </p>
             {reading && <p className="text-sm text-blk-muted">{tr("common.exams.loading")}</p>}
             {fileError && (
               <p role="alert" data-selectable className="text-sm text-[#ff8fae]">
@@ -181,7 +215,25 @@ export function BankImportModal({
         )}
 
         {parsed && parsed.items.length > 0 && (
-          <div className="max-h-[50vh] overflow-auto rounded-2xl border border-blk-border">
+          <GlassTabs label={tr("common.exam_bank.filter_label")}>
+            {filters.map((f) => (
+              <GlassTab
+                key={f.id}
+                active={filter === f.id}
+                disabled={!f.n && f.id !== "all"}
+                onClick={() => {
+                  setFilter(f.id);
+                  setPage(1);
+                }}
+              >
+                {f.label} · {f.n}
+              </GlassTab>
+            ))}
+          </GlassTabs>
+        )}
+
+        {parsed && parsed.items.length > 0 && (
+          <div className="max-h-[50vh] overflow-auto rounded-2xl border border-blk-border" data-bank-preview>
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-(--blk-surface-2) text-[13px] text-[#c9c9cf]">
                 <tr>
@@ -192,9 +244,9 @@ export function BankImportModal({
                 </tr>
               </thead>
               <tbody>
-                {parsed.items.map((item, i) => (
+                {pageRows.map((item, i) => (
                   <tr
-                    key={`${item.line}-${i}`}
+                    key={`${item.line}-${pageStart + i}`}
                     data-row-error={item.errors.length ? "" : undefined}
                     className={`border-t border-blk-border align-top ${item.errors.length ? "bg-[#ff5c8a]/8" : ""}`}
                   >
@@ -239,6 +291,16 @@ export function BankImportModal({
                 ))}
               </tbody>
             </table>
+            {rows.length > PREVIEW_PAGE && (
+              <Pagination
+                page={currentPage}
+                totalPages={totalPages}
+                rangeStart={pageStart + 1}
+                rangeEnd={pageStart + pageRows.length}
+                total={rows.length}
+                onPageChange={setPage}
+              />
+            )}
           </div>
         )}
 

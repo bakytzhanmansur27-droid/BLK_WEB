@@ -12,7 +12,14 @@ export function Toaster() {
     <Sonner
       theme="dark"
       position="bottom-right"
-      mobileOffset={isMobileApp ? { bottom: 96 } : undefined}
+      // Над нижней панелью экрана (.g-dock: «Опубликовать», подсказки) —
+      // переменная --blk-toast-bottom из globals.css; в мобилке — ещё над островом
+      offset={{ bottom: "var(--blk-toast-bottom, 24px)" }}
+      mobileOffset={{
+        bottom: isMobileApp
+          ? "max(var(--blk-toast-bottom, 0px), 96px)"
+          : "var(--blk-toast-bottom, 16px)",
+      }}
       icons={{
         success: <CircleCheck className="size-[18px] text-blk-accent" />,
         error: <CircleAlert className="size-[18px] text-[#ff5c8a]" />,

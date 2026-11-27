@@ -1205,7 +1205,7 @@
   "exam_bank.f_topic": "Тема",
   "exam_bank.f_explanation": "Пояснение",
   "exam_bank.choose_file": "Выбрать файл",
-  "exam_bank.file_hint": ".txt, .csv, .xlsx или .docx до 5 МБ, до 1000 вопросов. Формат — как в шаблоне.",
+  "exam_bank.file_hint": "Форматы: Платонус (<question> / <variantright>), .txt, .csv, .xlsx, .docx. Файл разбирается на вашем устройстве. Предел учреждения — {mb} МБ на файл и {n} вопросов в банке.",
   "exam_bank.paste_label": "Текст с вопросами",
   "exam_bank.paste_placeholder": "1. Что изучает онтология?\nA) Учение о познании\nB) Учение о бытии\nОтвет: B",
   "exam_bank.preview_summary": "Вопросов: {total} · без ошибок: {valid} · с ошибками: {errors} (не импортируются) · ответ не указан: {noAnswer}",
@@ -1248,5 +1248,10 @@
   "exam_bank.job_import": "Сохраняем вопросы: {done} из {total}",
   "exam_bank.import_paused": "Импорт остановлен: сохранено {done} из {total}",
   "exam_bank.import_interrupted": "Импорт прерван: сохранено {done} из {total}. Сохранённое уже в черновике.",
-  "exam_bank.import_continue": "Продолжить импорт (осталось {n})"
+  "exam_bank.import_continue": "Продолжить импорт (осталось {n})",
+  "exam_bank.filter_label": "Показать",
+  "exam_bank.filter_all": "Все",
+  "exam_bank.filter_errors": "Только ошибки",
+  "exam_bank.filter_no_answer": "Только без ответа",
+  "exam_bank.filter_several": "Несколько правильных"
 }

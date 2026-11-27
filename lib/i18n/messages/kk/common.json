@@ -1205,7 +1205,7 @@
   "exam_bank.f_topic": "Тақырып",
   "exam_bank.f_explanation": "Түсініктеме",
   "exam_bank.choose_file": "Файлды таңдау",
-  "exam_bank.file_hint": ".txt, .csv, .xlsx немесе .docx, 5 МБ-қа дейін, 1000 сұраққа дейін. Пішімі — үлгідегідей.",
+  "exam_bank.file_hint": "Пішімдер: Платонус (<question> / <variantright>), .txt, .csv, .xlsx, .docx. Файл сіздің құрылғыңызда талданады. Оқу орнының шегі — файлға {mb} МБ және банкте {n} сұрақ.",
   "exam_bank.paste_label": "Сұрақтар мәтіні",
   "exam_bank.paste_placeholder": "1. Онтология нені зерттейді?\nA) Таным туралы ілім\nB) Болмыс туралы ілім\nЖауап: B",
   "exam_bank.preview_summary": "Сұрақтар: {total} · қатесіз: {valid} · қатемен: {errors} (импортталмайды) · жауап көрсетілмеген: {noAnswer}",
@@ -1248,5 +1248,10 @@
   "exam_bank.job_import": "Сұрақтар сақталуда: {total} ішінен {done}",
   "exam_bank.import_paused": "Импорт тоқтатылды: {total} ішінен {done} сақталды",
   "exam_bank.import_interrupted": "Импорт үзілді: {total} ішінен {done} сақталды. Сақталғаны жобада.",
-  "exam_bank.import_continue": "Импортты жалғастыру ({n} қалды)"
+  "exam_bank.import_continue": "Импортты жалғастыру ({n} қалды)",
+  "exam_bank.filter_label": "Көрсету",
+  "exam_bank.filter_all": "Барлығы",
+  "exam_bank.filter_errors": "Тек қателер",
+  "exam_bank.filter_no_answer": "Тек жауапсыз",
+  "exam_bank.filter_several": "Бірнеше дұрыс"
 }

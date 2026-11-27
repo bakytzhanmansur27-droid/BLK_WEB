@@ -412,3 +412,9 @@ html:has([data-blk-mobile]) {
   -webkit-hyphens: manual;
   hyphens: manual;
 }
+
+/* Тосты не закрывают нижнюю панель экрана (.g-dock — кнопки и подсказки под
+   ними): пока она на странице, тосты поднимаются над ней (components/toaster.tsx) */
+html:has(.g-dock) {
+  --blk-toast-bottom: 10rem;
+}

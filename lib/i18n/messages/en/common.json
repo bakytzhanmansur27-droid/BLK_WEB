@@ -1205,7 +1205,7 @@
   "exam_bank.f_topic": "Topic",
   "exam_bank.f_explanation": "Explanation",
   "exam_bank.choose_file": "Choose file",
-  "exam_bank.file_hint": ".txt, .csv, .xlsx or .docx up to 5 MB, up to 1000 questions. Format as in the template.",
+  "exam_bank.file_hint": "Formats: Platonus (<question> / <variantright>), .txt, .csv, .xlsx, .docx. The file is parsed on your device. Institution limit: {mb} MB per file and {n} questions per bank.",
   "exam_bank.paste_label": "Text with questions",
   "exam_bank.paste_placeholder": "1. What does ontology study?\nA) Theory of knowledge\nB) Theory of being\nAnswer: B",
   "exam_bank.preview_summary": "Questions: {total} · valid: {valid} · with errors: {errors} (not imported) · no answer: {noAnswer}",
@@ -1248,5 +1248,10 @@
   "exam_bank.job_import": "Saving questions: {done} of {total}",
   "exam_bank.import_paused": "Import stopped: {done} of {total} saved",
   "exam_bank.import_interrupted": "Import interrupted: {done} of {total} saved. Saved questions are already in the draft.",
-  "exam_bank.import_continue": "Continue import ({n} left)"
+  "exam_bank.import_continue": "Continue import ({n} left)",
+  "exam_bank.filter_label": "Show",
+  "exam_bank.filter_all": "All",
+  "exam_bank.filter_errors": "Errors only",
+  "exam_bank.filter_no_answer": "No answer only",
+  "exam_bank.filter_several": "Several correct"
 }
