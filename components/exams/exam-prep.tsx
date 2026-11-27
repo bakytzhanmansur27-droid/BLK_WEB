@@ -3,16 +3,20 @@
 import {
   ArrowLeft,
   CalendarClock,
+  Dumbbell,
   FileText,
   ListChecks,
   MapPin,
+  RotateCcw,
+  Timer,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Glass, GlassLabel, GlassSkeleton } from "@/components/glass/glass";
 import { useDatabase } from "@/lib/data/provider";
 import { examsApi, isSchemaPending } from "@/lib/exams/client";
 import {
+  examCountdown,
   examDayTitle,
   formatLabel,
   kindLabel,
@@ -22,11 +26,14 @@ import {
 import {
   EMPTY_POOL,
   examReadiness,
+  questionsFor,
   type ExamPool,
   type PracticeAttempt,
+  type PracticeMode,
 } from "@/lib/exams/readiness";
 import { tr } from "@/lib/i18n";
 import { CountdownChip } from "./exam-card";
+import { PracticeRunner } from "./practice-runner";
 
 type Loaded =
   | { status: "loading" }
@@ -69,7 +76,8 @@ export function ExamPrep({
 }) {
   const db = useDatabase();
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
-  const [version] = useState(0);
+  const [mode, setMode] = useState<PracticeMode | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -104,9 +112,18 @@ export function ExamPrep({
         : examReadiness(EMPTY_POOL, []),
     [loaded],
   );
+  const [questions, setQuestions] = useState<ReturnType<typeof questionsFor>>([]);
+  const start = useCallback(
+    (m: PracticeMode) => {
+      setQuestions(questionsFor(m, pool, readiness));
+      setMode(m);
+    },
+    [pool, readiness],
+  );
 
   const hasPool = readiness.total > 0;
   const place = placeLine(exam);
+  const past = now ? examCountdown(exam, now).kind === "past" : false;
 
   return (
     <div className="flex flex-col gap-4">
@@ -179,6 +196,34 @@ export function ExamPrep({
             </p>
           </Glass>
 
+          {hasPool && !past && (
+            <div className="grid gap-2 sm:grid-cols-3">
+              <ModeButton
+                icon={Dumbbell}
+                title={tr("common.exams.mode_training")}
+                hint={tr("common.exams.mode_training_hint")}
+                onClick={() => start("training")}
+              />
+              <ModeButton
+                icon={Timer}
+                title={tr("common.exams.mode_exam")}
+                hint={tr("common.exams.mode_exam_hint")}
+                onClick={() => start("exam")}
+              />
+              <ModeButton
+                icon={RotateCcw}
+                title={tr("common.exams.mode_mistakes")}
+                hint={
+                  readiness.mistakes.length
+                    ? tr("common.exams.mode_mistakes_hint", { n: readiness.mistakes.length })
+                    : tr("common.exams.mode_mistakes_none")
+                }
+                disabled={!readiness.mistakes.length}
+                onClick={() => start("mistakes")}
+              />
+            </div>
+          )}
+
           {readiness.weak.length > 0 && (
             <Glass className="flex flex-col gap-2 rounded-[var(--g-radius-card)] p-4">
               <GlassLabel className="flex items-center gap-1.5">
@@ -241,7 +286,45 @@ export function ExamPrep({
         </>
       )}
 
+      {mode && (
+        <PracticeRunner
+          exam={exam}
+          mode={mode}
+          questions={questions}
+          studentId={studentId}
+          onClose={() => setMode(null)}
+          onSaved={() => setVersion((v) => v + 1)}
+        />
+      )}
     </div>
   );
 }
 
+function ModeButton({
+  icon: Icon,
+  title,
+  hint,
+  disabled = false,
+  onClick,
+}: {
+  icon: typeof Dumbbell;
+  title: string;
+  hint: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex min-h-16 items-start gap-3 rounded-2xl border border-blk-border bg-(--blk-surface) p-3.5 text-left transition-colors hover:bg-(--blk-surface-2) disabled:opacity-50"
+    >
+      <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-blk-accent" />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-sm text-blk-muted">{hint}</span>
+      </span>
+    </button>
+  );
+}
