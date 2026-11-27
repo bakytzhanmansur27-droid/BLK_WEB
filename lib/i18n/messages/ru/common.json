@@ -1117,5 +1117,16 @@
   "value.1vs8vfc": "Экзамен завтра",
   "value.3pncvl": "ИГА через 3 дня",
   "value.6e5wjx": "Зачёт через 3 дня",
-  "value.mqp29n": "ИГА завтра"
+  "value.mqp29n": "ИГА завтра",
+  "exam_bank.err_empty_text": "Пустой текст вопроса",
+  "exam_bank.err_few_options": "Меньше 2 вариантов ответа",
+  "exam_bank.err_many_options": "Больше {value} вариантов ответа",
+  "exam_bank.err_correct_not_option": "Правильный ответ «{value}» не из вариантов",
+  "exam_bank.err_several_correct": "Отмечено несколько правильных — нужен один",
+  "exam_bank.err_duplicate": "Повтор вопроса (строка {value})",
+  "exam_bank.err_duplicate_options": "Варианты ответа повторяются",
+  "exam_bank.err_too_long": "Слишком длинный текст — не больше {value} символов",
+  "exam_bank.err_file_size": "Файл больше {mb} МБ",
+  "exam_bank.err_file_docx": "Не удалось прочитать документ Word — сохраните его как .docx или вставьте текст",
+  "exam_bank.err_file_type": "Поддерживаются .txt, .csv, .xlsx и .docx"
 }

@@ -1117,5 +1117,16 @@
   "value.1vs8vfc": "Exam tomorrow",
   "value.3pncvl": "Final attestation in 3 days",
   "value.6e5wjx": "Credit in 3 days",
-  "value.mqp29n": "Final attestation tomorrow"
+  "value.mqp29n": "Final attestation tomorrow",
+  "exam_bank.err_empty_text": "Question text is empty",
+  "exam_bank.err_few_options": "Fewer than 2 answer options",
+  "exam_bank.err_many_options": "More than {value} answer options",
+  "exam_bank.err_correct_not_option": "Correct answer “{value}” is not one of the options",
+  "exam_bank.err_several_correct": "Several correct answers marked — one is needed",
+  "exam_bank.err_duplicate": "Duplicate question (line {value})",
+  "exam_bank.err_duplicate_options": "Answer options repeat",
+  "exam_bank.err_too_long": "Text is too long — at most {value} characters",
+  "exam_bank.err_file_size": "File is larger than {mb} MB",
+  "exam_bank.err_file_docx": "Could not read the Word document — save it as .docx or paste the text",
+  "exam_bank.err_file_type": "Supported: .txt, .csv, .xlsx and .docx"
 }

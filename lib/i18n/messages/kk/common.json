@@ -1117,5 +1117,16 @@
   "value.1vs8vfc": "Емтихан ертең",
   "value.3pncvl": "ҚА-ға 3 күн қалды",
   "value.6e5wjx": "Сынаққа 3 күн қалды",
-  "value.mqp29n": "ҚА ертең"
+  "value.mqp29n": "ҚА ертең",
+  "exam_bank.err_empty_text": "Сұрақ мәтіні бос",
+  "exam_bank.err_few_options": "Жауап нұсқалары 2-ден аз",
+  "exam_bank.err_many_options": "Жауап нұсқалары {value}-дан көп",
+  "exam_bank.err_correct_not_option": "Дұрыс жауап «{value}» нұсқалардың ішінде жоқ",
+  "exam_bank.err_several_correct": "Бірнеше дұрыс жауап белгіленген — біреуі керек",
+  "exam_bank.err_duplicate": "Сұрақ қайталанады ({value}-жол)",
+  "exam_bank.err_duplicate_options": "Жауап нұсқалары қайталанады",
+  "exam_bank.err_too_long": "Мәтін тым ұзын — {value} таңбадан аспауы керек",
+  "exam_bank.err_file_size": "Файл {mb} МБ-тан үлкен",
+  "exam_bank.err_file_docx": "Word құжатын оқу мүмкін болмады — оны .docx ретінде сақтаңыз немесе мәтінді қойыңыз",
+  "exam_bank.err_file_type": ".txt, .csv, .xlsx және .docx қолдау көрсетіледі"
 }
