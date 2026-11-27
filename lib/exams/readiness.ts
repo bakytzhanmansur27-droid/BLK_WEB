@@ -1,0 +1,244 @@
+/**
+ * Подготовка к экзамену: пул вопросов, попытки, готовность, слабые темы,
+ * «работа над ошибками» и сводка группы для преподавателя. Чистые функции —
+ * формулы описаны в docs/exams-plan.md («Готовность»), проверки —
+ * scripts/exams.test.ts. Без выдуманных чисел: нет пула или попыток — null
+ * («Пока нет данных»), не 0 %.
+ */
+
+export type PoolQuestion = {
+  id: string;
+  testId: string;
+  position: number;
+  text: string;
+  options: string[];
+  /** Индексы правильных вариантов (с 0) */
+  correct: number[];
+};
+
+/** Тема подготовки = завершённый тест модуля. */
+export type PoolTopic = { testId: string; title: string; questions: PoolQuestion[] };
+
+export type PoolModule = {
+  id: string;
+  title: string;
+  description: string;
+  /** Названия файлов модуля — для Blink и списка тем */
+  materials: string[];
+};
+
+export type ExamPool = { topics: PoolTopic[]; modules: PoolModule[] };
+
+export const EMPTY_POOL: ExamPool = { topics: [], modules: [] };
+
+export const PRACTICE_MODES = ["training", "exam", "mistakes"] as const;
+export type PracticeMode = (typeof PRACTICE_MODES)[number];
+
+export type PracticeAnswer = { q: string; a: number[]; ok: boolean };
+
+export type PracticeAttempt = {
+  id: string;
+  examId: string;
+  studentId: string;
+  mode: PracticeMode;
+  answers: PracticeAnswer[];
+  correct: number;
+  total: number;
+  score: number;
+  /** ISO */
+  finishedAt: string;
+};
+
+/** Слабая тема — точность ниже этого (%), если на неё отвечали. */
+export const WEAK_TOPIC_ACCURACY = 60;
+/** Режим «Экзамен»: вопросов не больше. */
+export const EXAM_MODE_QUESTIONS = 20;
+/** Режим «Экзамен»: секунд на вопрос. */
+export const EXAM_MODE_SEC_PER_QUESTION = 90;
+
+export const poolQuestions = (pool: ExamPool) =>
+  pool.topics.flatMap((t) => t.questions);
+
+/** Последний ответ на каждый вопрос (по времени попыток): верно ли. */
+export function latestAnswers(attempts: PracticeAttempt[]): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  const ordered = [...attempts].sort((a, b) =>
+    a.finishedAt.localeCompare(b.finishedAt),
+  );
+  for (const attempt of ordered)
+    for (const answer of attempt.answers) out.set(answer.q, answer.ok);
+  return out;
+}
+
+export type TopicReadiness = {
+  testId: string;
+  title: string;
+  total: number;
+  answered: number;
+  correct: number;
+  /** Верных из отвеченных, %; null — ещё не отвечали */
+  accuracy: number | null;
+  /** Отвеченных из всех, % */
+  coverage: number;
+};
+
+export type Readiness = {
+  /** Верных последних ответов из всех вопросов пула, %; null — нет данных */
+  percent: number | null;
+  answered: number;
+  total: number;
+  topics: TopicReadiness[];
+  /** Слабые темы: отвечали, точность < WEAK_TOPIC_ACCURACY */
+  weak: TopicReadiness[];
+  /** Вопросы, последний ответ на которые неверный, — «Работа над ошибками» */
+  mistakes: string[];
+  attempts: number;
+};
+
+const pct = (part: number, whole: number) =>
+  whole ? Math.floor((part * 100) / whole) : 0;
+
+/**
+ * Готовность студента: верных последних ответов / вопросов пула (вниз до
+ * целого). Неотвеченный вопрос — как неверный: одно число учитывает и охват
+ * тем, и точность. Нет пула или ни одной попытки — percent = null.
+ */
+export function examReadiness(
+  pool: ExamPool,
+  attempts: PracticeAttempt[],
+): Readiness {
+  const latest = latestAnswers(attempts);
+  const topics: TopicReadiness[] = pool.topics.map((topic) => {
+    let answered = 0;
+    let correct = 0;
+    for (const q of topic.questions) {
+      const ok = latest.get(q.id);
+      if (ok === undefined) continue;
+      answered++;
+      if (ok) correct++;
+    }
+    return {
+      testId: topic.testId,
+      title: topic.title,
+      total: topic.questions.length,
+      answered,
+      correct,
+      accuracy: answered ? pct(correct, answered) : null,
+      coverage: pct(answered, topic.questions.length),
+    };
+  });
+  const total = topics.reduce((n, t) => n + t.total, 0);
+  const answered = topics.reduce((n, t) => n + t.answered, 0);
+  const correct = topics.reduce((n, t) => n + t.correct, 0);
+  const inPool = new Set(poolQuestions(pool).map((q) => q.id));
+  return {
+    percent: total && answered ? pct(correct, total) : null,
+    answered,
+    total,
+    topics,
+    weak: topics
+      .filter((t) => t.accuracy !== null && t.accuracy < WEAK_TOPIC_ACCURACY)
+      .sort((a, b) => (a.accuracy ?? 0) - (b.accuracy ?? 0)),
+    mistakes: [...latest]
+      .filter(([q, ok]) => !ok && inPool.has(q))
+      .map(([q]) => q),
+    attempts: attempts.length,
+  };
+}
+
+/** Вопросы режима: тренировка — все, ошибки — только неверные, экзамен — до 20 случайных. */
+export function questionsFor(
+  mode: PracticeMode,
+  pool: ExamPool,
+  readiness: Readiness,
+  random: () => number = Math.random,
+): PoolQuestion[] {
+  const all = poolQuestions(pool);
+  if (mode === "training") return all;
+  if (mode === "mistakes") {
+    const wrong = new Set(readiness.mistakes);
+    return all.filter((q) => wrong.has(q.id));
+  }
+  const shuffled = [...all];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, EXAM_MODE_QUESTIONS);
+}
+
+/** Верен ли ответ (как submit_exam_practice: одинаковые множества вариантов). */
+export function isCorrect(answer: number[], correct: number[]): boolean {
+  const a = [...new Set(answer)].sort((x, y) => x - y);
+  const c = [...new Set(correct)].sort((x, y) => x - y);
+  return a.length === c.length && a.every((v, i) => v === c[i]);
+}
+
+/** Балл попытки — как в базе: верных × 100 / всего, вниз. */
+export const practiceScore = (correct: number, total: number) =>
+  total ? Math.floor((correct * 100) / total) : 0;
+
+/** Таймер режима «Экзамен», секунды. */
+export const examModeSeconds = (questions: number) =>
+  questions * EXAM_MODE_SEC_PER_QUESTION;
+
+export type GroupReadiness = {
+  /** Студентов в группе (активных) */
+  students: number;
+  /** Тренировались хотя бы раз */
+  trained: number;
+  /** Средний балл последнего режима «Экзамен» у сдававших; null — никто */
+  avgExamScore: number | null;
+  /** Средняя готовность тренировавшихся; null — никто */
+  avgReadiness: number | null;
+  /** Слабые темы группы: у скольких студентов тема слабая */
+  weak: { title: string; students: number }[];
+  /** Кто не начинал — ФИО по порядку */
+  notStarted: string[];
+};
+
+/**
+ * Готовность группы (вид преподавателя): без рейтинга — только счётчики,
+ * средние и список тех, кто не начинал. Студентам не показывается.
+ */
+export function groupReadiness(
+  pool: ExamPool,
+  attempts: PracticeAttempt[],
+  roster: { id: string; name: string }[],
+): GroupReadiness {
+  const byStudent = new Map<string, PracticeAttempt[]>();
+  for (const a of attempts) {
+    const list = byStudent.get(a.studentId) ?? [];
+    list.push(a);
+    byStudent.set(a.studentId, list);
+  }
+  const trained = roster.filter((s) => byStudent.has(s.id));
+  const examScores: number[] = [];
+  const readiness: number[] = [];
+  const weak = new Map<string, number>();
+  for (const s of trained) {
+    const list = byStudent.get(s.id)!;
+    const lastExam = list
+      .filter((a) => a.mode === "exam")
+      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))[0];
+    if (lastExam) examScores.push(lastExam.score);
+    const r = examReadiness(pool, list);
+    if (r.percent !== null) readiness.push(r.percent);
+    for (const t of r.weak) weak.set(t.title, (weak.get(t.title) ?? 0) + 1);
+  }
+  const avg = (xs: number[]) =>
+    xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  return {
+    students: roster.length,
+    trained: trained.length,
+    avgExamScore: avg(examScores),
+    avgReadiness: avg(readiness),
+    weak: [...weak]
+      .map(([title, students]) => ({ title, students }))
+      .sort((a, b) => b.students - a.students || a.title.localeCompare(b.title)),
+    notStarted: roster
+      .filter((s) => !byStudent.has(s.id))
+      .map((s) => s.name)
+      .sort((a, b) => a.localeCompare(b)),
+  };
+}

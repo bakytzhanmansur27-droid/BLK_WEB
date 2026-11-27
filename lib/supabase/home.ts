@@ -83,6 +83,7 @@ export const ADMIN_SECTIONS = [
   "/rooms",
   "/curriculum",
   "/schedule",
+  "/exams",
   "/notifications",
   "/certificates",
   "/payments",
