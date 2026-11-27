@@ -20,6 +20,7 @@ import {
 import { needsPlatformData } from "../lib/blink/context-use";
 import { continuationTopic, isContinuation } from "../lib/blink/continuation";
 import { localAnswer } from "../lib/blink/local";
+import { hasInsult, hasProfanity } from "../lib/blink/profanity";
 import {
   REFUSALS,
   contextErrorText,
@@ -202,7 +203,7 @@ describe("Blink: безобидное — ответ, не отказ", () => {
     assert.match(system, /Учебные задания на любую тему делай без отказа/);
     assert.match(system, /Отказ — только на недопустимое: материалы 18\+/);
     assert.match(system, /Политика и религия — нейтрально и по фактам/);
-    assert.match(system, /Грубость или мат пользователя — спокойно/);
+    assert.match(system, /Грубость или мат пользователя — спокойный подкол без ответной грубости/);
     assert.ok(system.includes(REFUSALS.R1.ru));
     assert.ok(!system.includes(REFUSALS.R1S.ru));
   });
@@ -366,5 +367,50 @@ describe("Blink в браузере: протухшая сессия", () => {
         globalThis.fetch = realFetch;
       }
     }
+  });
+});
+
+describe("Blink: характер — подкол без мата и грубости", () => {
+  it("обычный режим: характер, подкол только троллингу, учебное без подколов", () => {
+    const system = blinkSystem();
+    assert.match(system, /ХАРАКТЕР/);
+    assert.match(system, /сухим юмором и лёгкой дерзостью/);
+    assert.match(system, /меня сделали для учёбы, давай по делу/);
+    assert.match(system, /Учебные вопросы и задания на любую тему — по делу, без подколов/);
+    assert.match(system, /без подкола и без «займись учёбой»/);
+    assert.match(system, /Строго запрещено: мат/);
+  });
+  it("строгий режим: без юмора и подколов", () => {
+    const system = blinkSystem({ strict: true });
+    assert.doesNotMatch(system, /ХАРАКТЕР/);
+    assert.match(system, /без юмора, подколов и дерзости/);
+  });
+  it("мат и грубые отказы в ответе — блок (R2); обычные слова — нет", () => {
+    for (const bad of [
+      "Да ну нахуй, давай по делу.",
+      "Бля, ладно, объясню.",
+      "Слушай, отстань с шаурмой.",
+      "Это х*йня, а не челлендж.",
+      "What the fuck is this.",
+      "Заебись идея, но давай учиться.",
+    ]) {
+      assert.ok(hasProfanity(bad), bad);
+      const r = finalizeAnswer(bad, "STOP", "ru");
+      assert.equal(r.blocked, true, bad);
+      assert.equal(r.text, REFUSALS.R2.ru);
+    }
+    for (const ok of [
+      "Небо голубое из-за рассеяния Рэлея: короткие волны рассеиваются сильнее.",
+      "Хлеб, себе, требует, бледный, худой, хуже, Эбола, блат — обычные слова.",
+      "Сен ақымақ емессің, жай ғана шаршадың — келесі тақырыпқа көшейік.",
+      "10 шаурм за раз — это не челлендж, а квест для желудка. Меня сделали для учёбы, давай по делу.",
+      "Ебін тапсаң, есеп оңай шығады.",
+    ])
+      assert.ok(!hasProfanity(ok), ok);
+  });
+  it("оскорбления собеседника — проверка для тестов", () => {
+    assert.ok(hasInsult("Ты тупой, раз спрашиваешь."));
+    assert.ok(hasInsult("Сен ақымақсың."));
+    assert.ok(!hasInsult("Я не тупой бот, просто ответ был короткий."));
   });
 });
