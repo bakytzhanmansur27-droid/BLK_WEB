@@ -27,7 +27,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -912,8 +911,7 @@ function Composer({
     return () => cancelAnimationFrame(frame.current);
   }, [draft, stacked]);
 
-  function submit(e?: FormEvent) {
-    e?.preventDefault();
+  function submit() {
     if (canSend && onSend(draft)) setDraft("");
   }
 
@@ -926,8 +924,9 @@ function Composer({
   }
 
   return (
-    <form
-      onSubmit={submit}
+    // Не <form>: рядом скрытые поля файлов — с формой iOS добавлял к
+    // клавиатуре переходы между полями; отправка — кнопкой и Enter (ПК)
+    <div
       data-blink-composer
       data-layout={stacked ? "stacked" : "row"}
       className="mx-3 mt-2.5 flex flex-col rounded-[24px] border border-blk-border bg-(--blk-surface) p-1 transition-colors duration-150 motion-reduce:transition-none has-[textarea:focus]:border-blk-accent/60"
@@ -954,6 +953,7 @@ function Composer({
           onBlur={() => onFocusChange?.(false)}
           placeholder={tr("common.blink_screen.napisat_blink")}
           aria-label={tr("common.blink_screen.vopros_dlya_blink")}
+          inputMode="text"
           enterKeyHint="enter"
           style={{
             gridArea: "text",
@@ -966,7 +966,9 @@ function Composer({
         <div style={{ gridArea: "send" }} className="flex items-end">
           {trailing}
           <button
-            type="submit"
+            type="button"
+            data-blink-send
+            onClick={submit}
             disabled={!canSend}
             aria-label={tr("common.report_problem.otpravit")}
             data-ready={ready || undefined}
@@ -984,7 +986,7 @@ function Composer({
           </button>
         </div>
       </div>
-    </form>
+    </div>
   );
 }
 

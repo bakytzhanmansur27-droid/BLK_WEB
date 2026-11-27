@@ -461,7 +461,7 @@ async function composerGeometry(page: Page) {
       return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
     };
     const text = form.querySelector("textarea")!;
-    const send = form.querySelector('button[type="submit"]')!;
+    const send = form.querySelector("[data-blink-send]")!;
     const fs = getComputedStyle(form);
     const ts = getComputedStyle(text);
     return {

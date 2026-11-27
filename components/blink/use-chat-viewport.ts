@@ -52,23 +52,43 @@ export function useChatViewport(
     const viewport = window.visualViewport;
     let frame = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const later: ReturnType<typeof setTimeout>[] = [];
+    // Высота окна без клавиатуры: на iOS innerHeight бывает сжат вместе с
+    // клавиатурой, и «innerHeight − visualViewport» её не видел
+    let baseline = Math.max(window.innerHeight, viewport?.height ?? 0);
+    const editing = () => {
+      const el = document.activeElement;
+      return (
+        !!el &&
+        root.contains(el) &&
+        (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement)
+      );
+    };
 
     const apply = () => {
       frame = 0;
       // Увеличение щипком (веб-кабинет) — не клавиатура: размер не трогаем
       if (viewport && viewport.scale > 1.01) return;
-      if (window.scrollY !== 0) window.scrollTo(0, 0);
       const height = viewport?.height ?? window.innerHeight;
+      if (!editing()) baseline = Math.max(window.innerHeight, height);
+      const keyboard = baseline - height > KEYBOARD_MIN_PX;
+      // Пока клавиатура открыта, окно не трогаем: scrollTo на iOS сдвигает
+      // видимую область без события scroll — offsetTop устаревал, корень
+      // вставал выше неё, и над клавиатурой оставалась пустая полоса
+      if (!keyboard && window.scrollY !== 0) window.scrollTo(0, 0);
       const top = viewport?.offsetTop ?? 0;
       root.style.setProperty("--blink-vvh", `${Math.round(height)}px`);
       root.style.setProperty("--blink-vvt", `${Math.round(top)}px`);
-      root.toggleAttribute(
-        "data-kb",
-        window.innerHeight - height > KEYBOARD_MIN_PX,
-      );
+      root.toggleAttribute("data-kb", keyboard);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(apply);
+    };
+    // Клавиатура открывается анимацией (~250 мс), resize iOS шлёт не всегда в
+    // конце: замер ещё несколько раз по ходу
+    const onFocus = () => {
+      later.splice(0).forEach(clearTimeout);
+      for (const ms of [0, 120, 300, 600]) later.push(setTimeout(schedule, ms));
     };
     // Клавиатуру закрыли (✓ или свайп): окно — на место, высота — заново
     const onBlur = () => {
@@ -85,9 +105,12 @@ export function useChatViewport(
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", schedule);
     root.addEventListener("focusout", onBlur);
+    root.addEventListener("focusin", onFocus);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      later.forEach(clearTimeout);
+      root.removeEventListener("focusin", onFocus);
       viewport?.removeEventListener("resize", schedule);
       viewport?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
