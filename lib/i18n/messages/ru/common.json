@@ -949,5 +949,6 @@
   "course_testing_tab.po_istechenii_vremeni_test_zavershitsya": "По истечении времени тест завершится автоматически",
   "course_testing_tab.voprosov": "Вопросов",
   "course_testing_tab.vremya": "Время",
-  "course_use_solution_upload.otvet": "Ответ"
+  "course_use_solution_upload.otvet": "Ответ",
+  "course_solution_form.fayl_short": "Файл"
 }

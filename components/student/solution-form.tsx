@@ -79,6 +79,18 @@ export function SolutionForm({
 
   const text = "text-sm";
   const chosen = file ?? (keep && a.file ? { name: a.file, size: null } : null);
+  const attachLabel = valueLabel(
+    chosen
+      ? tr("common.course_solution_form.zamenit_fayl")
+      : tr("common.course_solution_form.prikrepit_fayl"),
+  );
+  const submitLabel = valueLabel(
+    a.returned || a.status === "На проверке"
+      ? tr("common.course_solution_form.sdat_zanovo")
+      : tr("common.course_solution_form.sdat"),
+  );
+  /** Кнопка пары: высота 44 px, без переноса текста */
+  const pair = "h-11 min-w-0 justify-center whitespace-nowrap";
 
   return (
     <form
@@ -141,37 +153,49 @@ export function SolutionForm({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => inputRef.current?.click()}
-          className={`${secondaryButtonClass} ${compact ? "flex-1 justify-center" : "py-2"}`}
-        >
-          <Paperclip className="size-4" />
-          {valueLabel(chosen ? tr("common.course_solution_form.zamenit_fayl") : tr("common.course_solution_form.prikrepit_fayl"))}
-        </button>
-        <button
-          type="submit"
-          disabled={pending || disabled}
-          className={`${primaryButtonClass} ${compact ? "flex-1 justify-center" : "py-2"} disabled:cursor-wait disabled:opacity-70`}
-        >
-          <Send className="size-4" />
-          {valueLabel(a.returned || a.status === "На проверке" ? tr("common.course_solution_form.sdat_zanovo") : tr("common.course_solution_form.sdat"))}
-        </button>
-        {onCancel && (
+      {/* Пара «Прикрепить файл» / «Сдать»: поровну, одной высоты (44 px), текст
+          в одну строку; узкая карточка (< 380 px) — «Файл» со скрепкой */}
+      <div className={`@container ${compact ? "" : "sm:max-w-md"}`}>
+        <div className="grid grid-cols-2 gap-2" data-solution-actions>
           <button
             type="button"
-            onClick={onCancel}
-            className={`${secondaryButtonClass} ${compact ? "w-full justify-center" : "py-2"}`}
+            disabled={disabled}
+            onClick={() => inputRef.current?.click()}
+            aria-label={attachLabel}
+            className={`${secondaryButtonClass} ${pair}`}
           >
-            {tr("common.modal.otmena")}
+            <Paperclip className="size-4 shrink-0" />
+            <span className="hidden truncate @min-[380px]:inline">{attachLabel}</span>
+            <span className="truncate @min-[380px]:hidden">
+              {tr("common.course_solution_form.fayl_short")}
+            </span>
           </button>
-        )}
+          <button
+            type="submit"
+            disabled={pending || disabled}
+            aria-label={submitLabel}
+            className={`${primaryButtonClass} ${pair} disabled:cursor-wait disabled:opacity-70`}
+          >
+            <Send className="size-4 shrink-0" />
+            <span className="hidden truncate @min-[380px]:inline">{submitLabel}</span>
+            <span className="truncate @min-[380px]:hidden">
+              {valueLabel(tr("common.course_solution_form.sdat"))}
+            </span>
+          </button>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className={`${secondaryButtonClass} ${pair} col-span-2`}
+            >
+              {tr("common.modal.otmena")}
+            </button>
+          )}
+        </div>
         {!compact && (
-          <span className="text-xs text-blk-muted">
+          <p className="mt-2 text-xs text-blk-muted">
             {tr("common.course_solution_form.fayl_do_mb", { MAX_SOLUTION_MB })}
-          </span>
+          </p>
         )}
       </div>
     </form>

@@ -949,5 +949,6 @@
   "course_testing_tab.po_istechenii_vremeni_test_zavershitsya": "The test will finish automatically when time runs out",
   "course_testing_tab.voprosov": "Questions",
   "course_testing_tab.vremya": "Time",
-  "course_use_solution_upload.otvet": "Answer"
+  "course_use_solution_upload.otvet": "Answer",
+  "course_solution_form.fayl_short": "File"
 }

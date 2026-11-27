@@ -949,5 +949,6 @@
   "course_testing_tab.po_istechenii_vremeni_test_zavershitsya": "Уақыт біткенде тест автоматты түрде аяқталады",
   "course_testing_tab.voprosov": "Сұрақтар",
   "course_testing_tab.vremya": "Уақыт",
-  "course_use_solution_upload.otvet": "Жауап"
+  "course_use_solution_upload.otvet": "Жауап",
+  "course_solution_form.fayl_short": "Файл"
 }
