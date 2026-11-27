@@ -294,14 +294,24 @@ export function blinkContents(
   history: BlinkTurn[],
   context: string,
   files?: BlinkFiles,
+  /**
+   * Язык сообщения, если он не совпадает с языком интерфейса: «Сен ақымақ
+   * ботсың» при русском интерфейсе — ответ по-казахски
+   */
+  replyLang?: BlinkLang,
 ): GeminiTurn[] {
   const recent = history.slice(-(BLINK_MAX_HISTORY - 1));
   while (recent[0]?.role === "assistant") recent.shift();
+  const lang = replyLang
+    ? `${context}
+
+Язык ответа — ${LANGUAGE[replyLang]}: язык этого сообщения, а не интерфейса.`
+    : context;
   // «Да составь план» — к последней теме пользователя, не к его дисциплинам
   const topics = continuationTopic(question, recent);
   const full = !topics.length
-    ? context
-    : `${context}\n\nЭто сообщение — короткое продолжение. Оно относится к последней теме или задаче пользователя из его прошлых сообщений (новые — ниже), а не к дисциплинам из <context>:\n${topics.map((t) => `— ${inline(stripTags(t))}`).join("\n")}`;
+    ? lang
+    : `${lang}\n\nЭто сообщение — короткое продолжение. Оно относится к последней теме или задаче пользователя из его прошлых сообщений (новые — ниже), а не к дисциплинам из <context>:\n${topics.map((t) => `— ${inline(stripTags(t))}`).join("\n")}`;
   return [
     ...recent.map((t): GeminiTurn =>
       t.role === "user"

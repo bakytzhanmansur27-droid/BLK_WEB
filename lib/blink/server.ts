@@ -181,6 +181,8 @@ export async function blinkWithGemini(
         input.platform,
       ),
       input.files,
+      // Язык сообщения не совпал с интерфейсом — модель сказать явно
+      lang !== input.language ? lang : undefined,
     ),
     apiKey,
     chosen.primary,
