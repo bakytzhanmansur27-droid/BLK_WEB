@@ -10,8 +10,120 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import "./support/server-only";
-import { blinkSystem, finalizeAnswer } from "../lib/ai/blink-rules";
+import {
+  blinkContents,
+  blinkContext,
+  blinkSystem,
+  finalizeAnswer,
+} from "../lib/ai/blink-rules";
+import { continuationTopic, isContinuation } from "../lib/blink/continuation";
+import { localAnswer } from "../lib/blink/local";
 import { REFUSALS } from "../lib/blink/refusals";
+import type { StudentBlinkContext } from "../lib/blink/types";
+
+const HULK = "Составь план по написанию реферата по теме Халк из Мстителей";
+const HULK_DIALOG = [
+  { role: "user" as const, text: HULK },
+  { role: "assistant" as const, text: "Хорошо, вот план реферата про Халка: …" },
+  { role: "user" as const, text: "Тогда как ты можешь помочь по реферату?" },
+  { role: "assistant" as const, text: "Могу составить план, введение, выводы." },
+];
+
+describe("Blink: короткие продолжения — к последней теме пользователя", () => {
+  it("распознаёт продолжения (ru / kk / en) и не путает с новым вопросом", () => {
+    for (const q of [
+      "да",
+      "Да составь план",
+      "да, составь",
+      "давай",
+      "Продолжай",
+      "ещё",
+      "подробнее",
+      "Составь план",
+      "иә, жалғастыр",
+      "тағы",
+      "жарайды",
+      "yes please",
+      "go on",
+    ])
+      assert.ok(isContinuation(q), q);
+    for (const q of [
+      HULK,
+      "Что у меня по философии?",
+      "Кто сильнее, Халк или Тор?",
+      "Составь доклад про Месси на казахском языке",
+      "Почему небо голубое?",
+      "",
+    ])
+      assert.ok(!isContinuation(q), q);
+  });
+
+  it("локальный движок их не перехватывает — уходят в ИИ с историей", () => {
+    const student: StudentBlinkContext = {
+      role: "student",
+      now: new Date("2026-10-07T10:00:00+05:00"),
+      name: "Данияр",
+      group: "CS-2401",
+      lessons: [],
+      results: [],
+      gpa: null,
+      deadlines: [],
+      modules: [],
+      test: null,
+      passedTests: [],
+    };
+    for (const q of [
+      HULK,
+      "Тогда как ты можешь помочь по реферату?",
+      "Да составь план",
+      "давай",
+      "продолжай",
+      "ещё",
+      "подробнее",
+      "Кто сильнее, Халк или Тор?",
+      "Расскажи анекдот",
+    ])
+      assert.equal(localAnswer(q, student).unknown, true, q);
+  });
+
+  it("тема продолжения — прошлые сообщения пользователя, не продолжения", () => {
+    assert.deepEqual(continuationTopic("Да составь план", HULK_DIALOG), [
+      HULK,
+      "Тогда как ты можешь помочь по реферату?",
+    ]);
+    assert.deepEqual(
+      continuationTopic("ещё", [
+        ...HULK_DIALOG,
+        { role: "user", text: "давай" },
+        { role: "assistant", text: "…" },
+      ]),
+      [HULK, "Тогда как ты можешь помочь по реферату?"],
+    );
+    assert.deepEqual(continuationTopic("Почему небо голубое?", HULK_DIALOG), []);
+    assert.deepEqual(continuationTopic("да", []), []);
+  });
+
+  it("в модель: подсказка «короткое продолжение» с темой Халка", () => {
+    const ctx = blinkContext("student", "ru", ["Философия"]);
+    const turns = blinkContents("Да составь план", HULK_DIALOG, ctx);
+    const last = turns.at(-1)!.text;
+    assert.match(last, /короткое продолжение/);
+    assert.ok(last.includes(`— ${HULK}`));
+    assert.ok(last.indexOf("короткое продолжение") < last.indexOf("<question>"));
+    const plain = blinkContents("Почему небо голубое?", HULK_DIALOG, ctx).at(-1)!;
+    assert.doesNotMatch(plain.text, /короткое продолжение/);
+  });
+
+  it("промпт: тема пользователя главнее дисциплин, пример с Халком", () => {
+    for (const strict of [false, true]) {
+      const system = blinkSystem({ strict });
+      assert.match(system, /Тема — та, которую назвал пользователь/);
+      assert.match(system, /не пиши «по философии»/);
+      assert.match(system, /Короткие продолжения .* относятся к последней теме/);
+      assert.match(system, /план реферата про Халка/);
+    }
+  });
+});
 
 const ROOT = join(__dirname, "..");
 
