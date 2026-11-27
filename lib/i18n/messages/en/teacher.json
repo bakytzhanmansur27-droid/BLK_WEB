@@ -473,5 +473,14 @@
   "use_review.rabota_vozvraschena_na_dorabotku": "Work returned for revision",
   "use_teacher_day.blizhayshaya_para": "{value}. Nearest — {nextDayLabel}, period {value2} {start}–{end} · {subject}, {group}",
   "use_teacher_day.segodnya_par_bolshe_net": "No more classes today",
-  "use_teacher_day.zagruzhaem_raspisanie": "Loading the schedule…"
+  "use_teacher_day.zagruzhaem_raspisanie": "Loading the schedule…",
+  "module_preview.banner": "Preview — this is how students see the module",
+  "module_preview.back": "Back to editing",
+  "module_preview.mode": "Modules mode",
+  "module_preview.editor": "Editor",
+  "module_preview.student_view": "Student view",
+  "module_preview.width": "Preview width",
+  "module_preview.phone": "Phone",
+  "module_preview.desktop": "Desktop",
+  "module_preview.open": "Student view: {title}"
 }

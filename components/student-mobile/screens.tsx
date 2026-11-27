@@ -76,7 +76,7 @@ function lessonTiming(
   if (next.live) {
     const length = clockMinutes(slot.end) - start;
     return {
-      label: tr("student.assignment_card.do", { deadline: slot.end }),
+      label: tr("common.course_assignment_card.do", { deadline: slot.end }),
       progress: ((nowMin - start) / length) * 100,
     };
   }

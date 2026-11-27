@@ -153,13 +153,13 @@ export function StudyScreen({
               ))}
               {s.common.length > 0 && (
                 <section
-                  aria-label={tr("student.study_screen.obschee")}
+                  aria-label={tr("common.course_study_screen.obschee")}
                   className="rounded-2xl border border-blk-border bg-(--blk-surface-soft) p-3"
                 >
                   <div className="flex items-center gap-2 text-sm">
                     <FolderOpen className="size-4 text-blk-accent" />
-                    <span className="font-medium">{tr("student.study_screen.obschee")}</span>
-                    <span className="text-blk-muted">{tr("student.study_screen.dlya_vseh_grupp")}</span>
+                    <span className="font-medium">{tr("common.course_study_screen.obschee")}</span>
+                    <span className="text-blk-muted">{tr("common.course_study_screen.dlya_vseh_grupp")}</span>
                   </div>
                   <AttachedFiles files={s.common} compact kind={null} />
                 </section>
@@ -190,7 +190,7 @@ export function StudyScreen({
       {course.length === 0 && (
         <EmptyState
           icon={<Layers className="size-7 text-blk-muted" />}
-          text={tr("student.study_screen.prepodavateli_esche_ne_dobavili_moduli")}
+          text={tr("common.course_study_screen.prepodavateli_esche_ne_dobavili_moduli")}
         />
       )}
     </div>

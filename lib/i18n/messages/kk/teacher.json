@@ -473,5 +473,14 @@
   "use_review.rabota_vozvraschena_na_dorabotku": "Жұмыс пысықтауға қайтарылды",
   "use_teacher_day.blizhayshaya_para": "{value}. Жақыны — {nextDayLabel}, {value2}-сабақ {start}–{end} · {subject}, {group}",
   "use_teacher_day.segodnya_par_bolshe_net": "Бүгін басқа сабақ жоқ",
-  "use_teacher_day.zagruzhaem_raspisanie": "Кесте жүктелуде…"
+  "use_teacher_day.zagruzhaem_raspisanie": "Кесте жүктелуде…",
+  "module_preview.banner": "Алдын ала қарау — студенттер модульді осылай көреді",
+  "module_preview.back": "Өңдеуге оралу",
+  "module_preview.mode": "Модульдер режимі",
+  "module_preview.editor": "Редактор",
+  "module_preview.student_view": "Студент қалай көреді",
+  "module_preview.width": "Алдын ала қарау ені",
+  "module_preview.phone": "Телефон",
+  "module_preview.desktop": "Компьютер",
+  "module_preview.open": "Студент қалай көреді: {title}"
 }

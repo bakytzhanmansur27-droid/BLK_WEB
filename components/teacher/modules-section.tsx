@@ -11,14 +11,19 @@ import {
   EyeOff,
   FolderOpen,
   Layers,
+  Monitor,
   Paperclip,
   Pencil,
+  PencilRuler,
   Plus,
+  ScanEye,
+  Smartphone,
   Trash2,
   TriangleAlert,
   Upload,
   Users,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import { toastDataError } from "@/components/ui/data-error-toast";
@@ -66,6 +71,29 @@ import {
 import { ReviewModal, type ReviewResult } from "./review-modal";
 import { ReviewQueue } from "./review-queue";
 import { useReviewSubmission } from "./use-review";
+import { modulePreview } from "./module-preview-data";
+import type { PreviewWidth } from "./module-preview";
+
+/** «Как видит студент» — компоненты кабинета студента, грузятся по нажатию. */
+const ModulePreview = dynamic(
+  () => import("./module-preview").then((m) => m.ModulePreview),
+  { ssr: false },
+);
+
+/** Ширина предпросмотра по умолчанию: на узком экране — телефон. */
+const defaultWidth = (): PreviewWidth =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(min-width: 768px)").matches
+    ? "desktop"
+    : "phone";
+
+/** Сегмент переключателя: выбран — акцент. */
+const segment = (on: boolean) =>
+  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors ${
+    on
+      ? "bg-blk-accent/15 text-blk-accent"
+      : "text-blk-muted hover:text-blk-text"
+  }`;
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -113,6 +141,15 @@ export function ModulesSection() {
   const inputRef = useRef<HTMLInputElement>(null);
   const review = useReviewSubmission();
   const closeReview = useCallback(() => setReviewing(null), []);
+  // «Редактор» / «Как видит студент» (только чтение, ничего не пишет)
+  const [studentView, setStudentView] = useState(false);
+  const [previewWidth, setPreviewWidth] = useState<PreviewWidth>("desktop");
+  const [previewFocus, setPreviewFocus] = useState<string | null>(null);
+  function openPreview(moduleId: string | null) {
+    setPreviewWidth(defaultWidth());
+    setPreviewFocus(moduleId);
+    setStudentView(true);
+  }
 
   const views = scope
     ? moduleViews(db, teacherId, scope.group, scope.subjectId)
@@ -280,18 +317,79 @@ export function ModulesSection() {
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                onClick={() => setEditing("new")}
-                className={primaryButtonClass}
+              <div
+                role="group"
+                aria-label={tr("teacher.module_preview.mode")}
+                className="hidden items-center gap-1 rounded-xl border border-blk-border p-1 md:flex"
               >
-                <Plus className="size-4" />
-                {tr("teacher.assignment_modal.modul")}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={!studentView}
+                  onClick={() => setStudentView(false)}
+                  className={segment(!studentView)}
+                >
+                  <PencilRuler className="size-4" />
+                  {tr("teacher.module_preview.editor")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={studentView}
+                  onClick={() => (studentView ? undefined : openPreview(null))}
+                  className={segment(studentView)}
+                >
+                  <ScanEye className="size-4" />
+                  {tr("teacher.module_preview.student_view")}
+                </button>
+              </div>
+              {studentView ? (
+                <div
+                  role="group"
+                  aria-label={tr("teacher.module_preview.width")}
+                  className="hidden items-center gap-1 rounded-xl border border-blk-border p-1 md:flex"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={previewWidth === "phone"}
+                    onClick={() => setPreviewWidth("phone")}
+                    className={segment(previewWidth === "phone")}
+                  >
+                    <Smartphone className="size-4" />
+                    {tr("teacher.module_preview.phone")}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={previewWidth === "desktop"}
+                    onClick={() => setPreviewWidth("desktop")}
+                    className={segment(previewWidth === "desktop")}
+                  >
+                    <Monitor className="size-4" />
+                    {tr("teacher.module_preview.desktop")}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditing("new")}
+                  className={primaryButtonClass}
+                >
+                  <Plus className="size-4" />
+                  {tr("teacher.assignment_modal.modul")}
+                </button>
+              )}
             </div>
           )}
         </div>
 
+        {studentView && scope ? (
+          <div className="p-5">
+            <ModulePreview
+              data={modulePreview(db, teacherId, scope.group, scope.subjectId)}
+              width={previewWidth}
+              focus={previewFocus}
+              onBack={() => setStudentView(false)}
+            />
+          </div>
+        ) : (
         <div className="flex flex-col gap-4 p-5">
           {!scope && (
             <p className="rounded-xl border border-dashed border-blk-border px-4 py-10 text-center text-sm text-blk-muted">
@@ -314,6 +412,7 @@ export function ModulesSection() {
               onToggleHidden={() => toggleHidden(view.module)}
               onEdit={() => setEditing(view.module)}
               onCopy={() => setCopying(view.module)}
+              onPreview={() => openPreview(view.module.id)}
               onDelete={() => setRemoving(view)}
               onAddFile={() => pickFiles({ moduleId: view.module.id })}
               onAddVideo={() => setAddingVideo(view.module)}
@@ -338,6 +437,7 @@ export function ModulesSection() {
             />
           )}
         </div>
+        )}
       </section>
 
       <ReviewQueue />
@@ -410,6 +510,7 @@ function ModuleCard({
   onToggleHidden,
   onEdit,
   onCopy,
+  onPreview,
   onDelete,
   onAddFile,
   onAddVideo,
@@ -428,6 +529,8 @@ function ModuleCard({
   onToggleHidden: () => void;
   onEdit: () => void;
   onCopy: () => void;
+  /** «Как видит студент» — предпросмотр с прокруткой к этому модулю */
+  onPreview: () => void;
   onDelete: () => void;
   onAddFile: () => void;
   onAddVideo: () => void;
@@ -471,6 +574,16 @@ function ModuleCard({
           </div>
         </div>
         <div className="flex flex-wrap items-center">
+          <button
+            type="button"
+            aria-label={tr("teacher.module_preview.open", { title: m.title })}
+            title={tr("teacher.module_preview.student_view")}
+            onClick={onPreview}
+            className={iconButton}
+            data-module-preview-open
+          >
+            <ScanEye className="size-4" />
+          </button>
           <button
             type="button"
             aria-label={tr("teacher.modules_section.vyshe", { title: m.title })}

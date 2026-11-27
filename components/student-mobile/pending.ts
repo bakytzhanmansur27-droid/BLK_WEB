@@ -12,11 +12,11 @@ export function timeLeft(deadlineAt: string, now: Date) {
   const abs = Math.abs(ms);
   const value =
     abs < 3_600_000
-      ? tr("student.pending.min", { max: Math.max(1, Math.round(abs / 60_000)) })
+      ? tr("common.course_pending.min", { max: Math.max(1, Math.round(abs / 60_000)) })
       : abs < 86_400_000
-        ? tr("student.pending.ch", { round: Math.round(abs / 3_600_000) })
-        : tr("student.pending.dn", { floor: Math.floor(abs / 86_400_000) });
-  return ms >= 0 ? tr("common.student_pending.ostalos", { value }) : tr("student.pending.prosrocheno_na", { value });
+        ? tr("common.course_pending.ch", { round: Math.round(abs / 3_600_000) })
+        : tr("common.course_pending.dn", { floor: Math.floor(abs / 86_400_000) });
+  return ms >= 0 ? tr("common.student_pending.ostalos", { value }) : tr("common.course_pending.prosrocheno_na", { value });
 }
 
 /** Несданные задания: сначала просроченные, затем по ближайшему сроку. */

@@ -27,7 +27,7 @@ function StatusChip({ a }: { a: Assignment }) {
         className={`${base} border-emerald-400/20 bg-emerald-400/10 text-emerald-300`}
       >
         <CircleCheck className="size-3.5" />
-        {tr("student.assignment_card.oceneno", { grade: a.grade, maxScore: a.maxScore })}
+        {tr("common.course_assignment_card.oceneno", { grade: a.grade, maxScore: a.maxScore })}
       </span>
     );
   if (a.status === "На проверке")
@@ -44,7 +44,7 @@ function StatusChip({ a }: { a: Assignment }) {
       <span
         className={`${base} border-blk-accent/30 bg-blk-accent/10 text-blk-accent`}
       >
-        {tr("student.assignment_card.otpravka")}
+        {tr("common.course_assignment_card.otpravka")}
       </span>
     );
   if (a.returned)
@@ -74,11 +74,14 @@ export function AssignmentCard({
   onSubmit,
   compact = false,
   id,
+  preview = false,
 }: {
   a: Assignment;
   now: Date | null;
   onSubmit: (a: Assignment, input: SolutionInput) => Promise<boolean>;
   compact?: boolean;
+  /** Предпросмотр преподавателя: сдача видна, но неактивна */
+  preview?: boolean;
   /** id элемента — прокрутка к заданию из «Скоро сдавать» / уведомления */
   id?: string;
 }) {
@@ -112,11 +115,11 @@ export function AssignmentCard({
             className={`mt-1 flex flex-wrap items-center gap-1.5 text-sm ${overdue ? "text-[#ff8fae]" : "text-blk-muted"}`}
           >
             <CalendarClock className="size-3.5" />
-            {tr("student.assignment_card.do", { deadline: a.deadline })}
+            {tr("common.course_assignment_card.do", { deadline: a.deadline })}
             {now && a.status === "Не сдано" && (
               <span>· {timeLeft(a.deadlineAt, now)}</span>
             )}
-            {!compact && <span>{tr("student.assignment_card.maks", { maxScore: a.maxScore })}</span>}
+            {!compact && <span>{tr("common.course_assignment_card.maks", { maxScore: a.maxScore })}</span>}
           </div>
         </div>
       </div>
@@ -169,7 +172,9 @@ export function AssignmentCard({
         </div>
       )}
 
-      {canSubmit && <SolutionForm a={a} onSubmit={submit} compact={compact} />}
+      {canSubmit && (
+        <SolutionForm a={a} onSubmit={submit} compact={compact} disabled={preview} />
+      )}
 
       {canResubmit &&
         (editing ? (
@@ -186,13 +191,13 @@ export function AssignmentCard({
             className="mt-3 flex items-center gap-1.5 text-sm text-blk-accent hover:underline"
           >
             <Pencil className="size-3.5" />
-            {tr("student.assignment_card.izmenit_sdachu")}
+            {tr("common.course_assignment_card.izmenit_sdachu")}
           </button>
         ))}
 
       {compact && a.status === "Не сдано" && !beforeDeadline && now && (
         <p className="mt-2 text-sm text-[#ff8fae]">
-          {tr("student.assignment_card.srok_sdachi_proshel_obratites_k")}
+          {tr("common.course_assignment_card.srok_sdachi_proshel_obratites_k")}
         </p>
       )}
     </div>

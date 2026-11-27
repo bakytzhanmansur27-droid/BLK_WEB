@@ -56,7 +56,7 @@ export function ModulesTab({
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-blk-border px-6 py-14 text-center">
         <Layers className="size-7 text-[#3a3a42]" />
         <p className="text-sm text-blk-muted">
-          {tr("student.study_screen.prepodavateli_esche_ne_dobavili_moduli")}
+          {tr("common.course_study_screen.prepodavateli_esche_ne_dobavili_moduli")}
         </p>
       </div>
     );
@@ -101,13 +101,13 @@ export function ModulesTab({
 
       {current.common.length > 0 && (
         <section
-          aria-label={tr("student.study_screen.obschee")}
+          aria-label={tr("common.course_study_screen.obschee")}
           className="rounded-2xl border border-blk-border bg-(--blk-surface-soft) p-4"
         >
           <div className="flex items-center gap-2">
             <FolderOpen className="size-4 text-blk-accent" />
-            <h3 className="font-medium">{tr("student.study_screen.obschee")}</h3>
-            <span className="text-xs text-blk-muted">{tr("student.study_screen.dlya_vseh_grupp")}</span>
+            <h3 className="font-medium">{tr("common.course_study_screen.obschee")}</h3>
+            <span className="text-xs text-blk-muted">{tr("common.course_study_screen.dlya_vseh_grupp")}</span>
           </div>
           <AttachedFiles files={current.common} kind={null} />
         </section>

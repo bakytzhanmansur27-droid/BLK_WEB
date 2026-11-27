@@ -138,3 +138,74 @@ test("модули: преподаватель — модуль с файлом 
     await expect(mod.getByText("Хорошо, E2E.")).toBeVisible();
   });
 });
+
+/**
+ * «Как видит студент»: модули группы × дисциплины теми же компонентами, что у
+ * студента, с реальными данными; «Сдать», «Прикрепить файл», «Начать тест»
+ * видны, но неактивны; в базе ничего не появляется (сдачи, попытки тестов).
+ */
+test("модули: «Как видит студент» — только чтение, ширина «Телефон» / «Компьютер»", async ({
+  page,
+}) => {
+  const { adminDb } = await import("../helpers");
+  const db = adminDb();
+  const counts = async () => {
+    const [subs, attempts] = await Promise.all([
+      db
+        .from("submissions")
+        .select("id", { count: "exact", head: true })
+        .in("assignment_id", [E2E.assignments.lab, E2E.assignments.essay]),
+      db
+        .from("test_attempts")
+        .select("test_id", { count: "exact", head: true })
+        .eq("test_id", E2E.test),
+    ]);
+    return { subs: subs.count, attempts: attempts.count };
+  };
+  const before = await counts();
+
+  await login(page, "teacher");
+  await expect(page).toHaveURL(/\/teacher/);
+  await page
+    .getByRole("tablist", { name: "Разделы кабинета" })
+    .getByRole("tab", { name: "Модули" })
+    .click();
+  const panel = page.getByRole("tabpanel", { name: "Модули" });
+  await panel
+    .getByLabel("Группа и дисциплина")
+    .selectOption({ label: `${E2E.group} · Алгоритмы` });
+
+  await panel.getByRole("button", { name: "Как видит студент", exact: true }).click();
+  const preview = panel.locator("[data-module-preview]");
+  await expect(preview.getByText("Предпросмотр — так модуль видят студенты")).toBeVisible();
+  await expect(preview.getByText(E2E.labTitle)).toBeVisible();
+
+  // Кнопки студента видны, но неактивны
+  const submit = preview.getByRole("button", { name: "Сдать", exact: true });
+  await expect(submit.first()).toBeVisible();
+  for (const b of await submit.all()) await expect(b).toBeDisabled();
+  for (const b of await preview.getByRole("button", { name: "Прикрепить файл" }).all())
+    await expect(b).toBeDisabled();
+  await expect(preview.getByRole("textbox").first()).toBeDisabled();
+  await expect(preview.getByText(E2E.testTitle)).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Начать тест" })).toBeDisabled();
+  await submit.first().click({ force: true });
+
+  // Ширина: телефон 390 px и компьютер
+  await panel.getByRole("button", { name: "Телефон" }).click();
+  await expect(panel.locator('[data-module-preview="phone"]')).toBeVisible();
+  const box = await panel.locator('[data-module-preview="phone"] > div').nth(1).boundingBox();
+  expect(box!.width).toBeLessThanOrEqual(391);
+  await panel.getByRole("button", { name: "Компьютер" }).click();
+  await expect(panel.locator('[data-module-preview="desktop"]')).toBeVisible();
+
+  await preview.getByRole("button", { name: "Вернуться к редактированию" }).click();
+  await expect(panel.locator("[data-module-preview]")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Модуль", exact: true })).toBeVisible();
+
+  // С карточки модуля — сразу к нему
+  await panel.locator("[data-module-preview-open]").first().click();
+  await expect(panel.locator("[data-module-preview]")).toBeVisible();
+
+  expect(await counts()).toEqual(before);
+});

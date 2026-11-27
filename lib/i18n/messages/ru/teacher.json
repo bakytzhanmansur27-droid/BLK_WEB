@@ -473,5 +473,14 @@
   "use_review.rabota_vozvraschena_na_dorabotku": "Работа возвращена на доработку",
   "use_teacher_day.blizhayshaya_para": "{value}. Ближайшая — {nextDayLabel}, {value2} пара {start}–{end} · {subject}, {group}",
   "use_teacher_day.segodnya_par_bolshe_net": "Сегодня пар больше нет",
-  "use_teacher_day.zagruzhaem_raspisanie": "Загружаем расписание…"
+  "use_teacher_day.zagruzhaem_raspisanie": "Загружаем расписание…",
+  "module_preview.banner": "Предпросмотр — так модуль видят студенты",
+  "module_preview.back": "Вернуться к редактированию",
+  "module_preview.mode": "Режим модулей",
+  "module_preview.editor": "Редактор",
+  "module_preview.student_view": "Как видит студент",
+  "module_preview.width": "Ширина предпросмотра",
+  "module_preview.phone": "Телефон",
+  "module_preview.desktop": "Компьютер",
+  "module_preview.open": "Как видит студент: {title}"
 }

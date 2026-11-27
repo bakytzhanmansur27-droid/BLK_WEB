@@ -21,11 +21,17 @@ export function CourseModuleView({
   now,
   onSubmit,
   compact = false,
+  preview = false,
+  draft = false,
 }: {
   item: CourseModule;
   now: Date | null;
   onSubmit: (a: Assignment, input: SolutionInput) => Promise<boolean>;
   compact?: boolean;
+  /** Предпросмотр преподавателя («Как видит студент»): сдача неактивна */
+  preview?: boolean;
+  /** Скрыт от студентов — бейдж «Черновик» (только в предпросмотре) */
+  draft?: boolean;
 }) {
   const { module: m, files, videos, assignments } = item;
   const empty = !files.length && !videos.length && !assignments.length;
@@ -39,6 +45,14 @@ export function CourseModuleView({
         {m.checkpoint && (
           <span className="rounded-full border border-blk-accent/30 bg-blk-accent/10 px-2 py-0.5 text-xs text-blk-accent">
             {valueLabel(m.checkpoint)}
+          </span>
+        )}
+        {draft && (
+          <span
+            data-preview-draft
+            className="rounded-full border border-dashed border-(--blk-border-strong) px-2 py-0.5 text-xs text-blk-muted"
+          >
+            {valueLabel("Черновик")}
           </span>
         )}
       </div>
@@ -57,6 +71,7 @@ export function CourseModuleView({
             now={now}
             onSubmit={onSubmit}
             compact={compact}
+            preview={preview}
           />
         ))}
         {files.length > 0 && (
@@ -74,7 +89,7 @@ export function CourseModuleView({
           </div>
         ))}
         {empty && (
-          <p className="text-sm text-blk-muted">{tr("student.course_module.v_module_poka_nichego_net")}</p>
+          <p className="text-sm text-blk-muted">{tr("common.course_course_module.v_module_poka_nichego_net")}</p>
         )}
       </div>
     </section>

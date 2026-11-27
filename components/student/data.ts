@@ -330,7 +330,7 @@ export function studentCourse(
         }));
       return {
         subjectId,
-        subject: subjectId ? subjectName(db, subjectId) : tr("student.data.obschie_materialy"),
+        subject: subjectId ? subjectName(db, subjectId) : tr("common.course_data.obschie_materialy"),
         modules: own,
         common: common
           .filter((m) => (m.subjectId ?? "") === subjectId)
@@ -424,7 +424,7 @@ export function activeTest(
 }
 
 /** Название теста, которого нет в снимке: студента перевели, RLS тестов — по текущей группе. */
-export const OTHER_GROUP_TEST = () => tr("student.data.test_prezhney_gruppy");
+export const OTHER_GROUP_TEST = () => tr("common.course_data.test_prezhney_gruppy");
 
 /** Сданный тест в списке «Пройденные тесты». */
 export type PassedTest = {
@@ -535,7 +535,7 @@ export function studentTestResults(
 }
 
 /** Пометка у сданного теста, пока ключи закрыты (тест не завершён или статус неизвестен). */
-export const KEYS_PENDING = () => tr("student.data.klyuchi_posle_zaversheniya");
+export const KEYS_PENDING = () => tr("common.course_data.klyuchi_posle_zaversheniya");
 
 export function keysPending(test: PassedTest) {
   return test.finished !== true;
@@ -545,7 +545,7 @@ export function keysPending(test: PassedTest) {
 export const ALL_SUBJECTS = "";
 export const OTHER_GROUP_FILTER = "other-group";
 /** Заголовок группы и пункт фильтра для тестов прежней группы. */
-export const OTHER_GROUP_TESTS = () => tr("student.data.testy_prezhney_gruppy");
+export const OTHER_GROUP_TESTS = () => tr("common.course_data.testy_prezhney_gruppy");
 
 export function passedTestGroupKey(group: PassedTestGroup) {
   return group.subjectId ?? OTHER_GROUP_FILTER;

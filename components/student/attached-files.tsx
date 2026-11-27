@@ -11,7 +11,7 @@ import { tr } from "@/lib/i18n";
 function shownName(name: string) {
   if (!isOpaqueFileName(name)) return name;
   const ext = name.match(/\.([^.]+)$/)?.[1]?.toUpperCase() ?? "";
-  return tr("student.attached_files.fayl", { ext }).trim();
+  return tr("common.course_attached_files.fayl", { ext }).trim();
 }
 
 /**
@@ -21,7 +21,7 @@ function shownName(name: string) {
 export function AttachedFiles({
   files,
   compact = false,
-  kind = tr("student.attached_files.tz"),
+  kind = tr("common.course_attached_files.tz"),
 }: {
   files: AttachedFile[];
   compact?: boolean;
@@ -54,7 +54,7 @@ export function AttachedFiles({
             <button
               type="button"
               onClick={() => openFile("material", f.storagePath, f.name)}
-              aria-label={tr("student.attached_files.skachat", { name: f.name })}
+              aria-label={tr("common.course_attached_files.skachat", { name: f.name })}
               className={`flex shrink-0 items-center gap-1.5 rounded-lg border border-blk-border text-[#c9c9cf] transition-colors hover:border-blk-accent/40 hover:text-blk-accent active:bg-blk-accent/5 ${
                 compact ? "p-2" : "px-3 py-1.5 text-xs font-medium"
               }`}

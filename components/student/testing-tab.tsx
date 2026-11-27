@@ -1,12 +1,10 @@
 "use client";
 
-import { TestKindBadge } from "@/components/ui/test-kind-badge";
 import {
   ChevronLeft,
   ChevronRight,
   Flag,
   ListChecks,
-  Play,
   Timer,
 } from "lucide-react";
 import { useState } from "react";
@@ -19,63 +17,14 @@ import {
   ALL_SUBJECTS,
   studentTestResults,
   useStudentId,
-  type ActiveTest,
 } from "./data";
 import { PassedTestReview, PassedTests, TestResults } from "./passed-tests";
+import { TestStartCard } from "./test-start-card";
 import { formatTimer, type TestSession } from "./use-test-session";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
-
-function Intro({
-  test,
-  resuming,
-  onStart,
-}: {
-  test: ActiveTest;
-  resuming: boolean;
-  onStart: () => void;
-}) {
-  return (
-    <section className="mx-auto w-full max-w-2xl rounded-2xl border border-blk-border bg-blk-card p-7 text-center">
-      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blk-accent/10 text-blk-accent">
-        <ListChecks className="size-7" />
-      </div>
-      <div className="mt-4 flex items-center gap-2 text-xs text-blk-muted">
-        {test.subject} · {test.teacher}
-        <TestKindBadge kind={test.kind} />
-      </div>
-      <h2 className="mt-1 text-2xl font-semibold tracking-tight">
-        {test.title}
-      </h2>
-      <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-xl border border-blk-border bg-(--blk-surface) p-3">
-          <div className="text-xs text-blk-muted">{tr("student.testing_tab.voprosov")}</div>
-          <div className="text-lg font-semibold">{test.questions.length}</div>
-        </div>
-        <div className="rounded-xl border border-blk-border bg-(--blk-surface) p-3">
-          <div className="text-xs text-blk-muted">{tr("student.testing_tab.vremya")}</div>
-          <div className="text-lg font-semibold">{tr("student.testing_tab.min", { minutes: test.minutes })}</div>
-        </div>
-      </div>
-      <ul className="mx-auto mt-5 max-w-md list-disc space-y-1 pl-5 text-left text-sm text-[#c9c9cf] marker:text-blk-accent">
-        <li>{tr("student.testing_tab.odin_pravilnyy_otvet_v_kazhdom")}</li>
-        <li>{tr("student.testing_tab.mezhdu_voprosami_mozhno_svobodno_perehod")}</li>
-        <li>{tr("student.testing_tab.po_istechenii_vremeni_test_zavershitsya")}</li>
-      </ul>
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={resuming}
-        className={`${primaryButtonClass} mx-auto mt-6`}
-      >
-        <Play className="size-4" />
-        {tr("student.testing_tab.nachat_test")}
-      </button>
-    </section>
-  );
-}
 
 function NoTest() {
   return (
@@ -169,7 +118,7 @@ export function TestingTab({
       <div className="flex flex-col gap-6">
         {session.status === "idle" ? (
           <>
-            <Intro
+            <TestStartCard
               test={session.test}
               resuming={session.resuming}
               onStart={session.start}

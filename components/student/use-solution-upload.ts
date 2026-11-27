@@ -54,7 +54,7 @@ export function useAssignments() {
       return false;
     }
 
-    const label = file instanceof File ? file.name : tr("student.use_solution_upload.otvet");
+    const label = file instanceof File ? file.name : tr("common.course_use_solution_upload.otvet");
     setUploads((prev) => ({ ...prev, [a.id]: { file: label, progress: 0 } }));
     try {
       await api.submitSolution(a.id, input, (progress) =>

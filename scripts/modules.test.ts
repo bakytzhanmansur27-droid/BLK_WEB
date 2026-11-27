@@ -17,6 +17,7 @@ import {
   type Database,
 } from "../lib/data";
 import { createSeed } from "../lib/data/seed";
+import { modulePreview } from "../components/teacher/module-preview-data";
 
 describe("ссылка YouTube", () => {
   it("youtu.be, watch?v=, shorts, embed, live, nocookie, без https — id ролика", () => {
@@ -300,5 +301,44 @@ describe("демо-API модулей (как RPC и триггеры базы)"
       maxScore: 10,
     });
     assert.equal(task.moduleId, m1.id);
+  });
+});
+
+describe("«Как видит студент» — данные предпросмотра", () => {
+  it("скрытые модули — «Черновик», задания — как у несдавшего, вопросов тестов нет", () => {
+    const db = createSeed();
+    const m = db.modules.find((x) => x.teacherId && db.assignments.some((a) => a.moduleId === x.id))!;
+    db.modules = db.modules.map((x) => (x.id === m.id ? { ...x, hidden: true } : x));
+    db.tests = [
+      ...db.tests,
+      {
+        id: "t-draft",
+        title: "Черновой тест",
+        subjectId: m.subjectId,
+        group: m.group,
+        teacherId: m.teacherId,
+        timeLimit: 15,
+        status: "Черновик",
+        kind: "Обычный",
+        startedAt: "2026-11-27T10:00:00.000Z",
+      },
+    ];
+    db.testQuestions = [
+      ...db.testQuestions,
+      { id: "q1", testId: "t-draft", position: 1, text: "Секретный вопрос", options: ["A", "B"] },
+    ];
+    const data = modulePreview(db, m.teacherId, m.group, m.subjectId);
+    const item = data.modules.find((x) => x.module.id === m.id)!;
+    assert.equal(item.draft, true);
+    assert.ok(item.assignments.length > 0);
+    for (const a of item.assignments) {
+      assert.equal(a.status, "Не сдано");
+      assert.equal(a.answer, "");
+      assert.equal(a.file, undefined);
+    }
+    const t = data.tests.find((x) => x.test.id === "t-draft")!;
+    assert.equal(t.draft, true);
+    assert.equal(t.test.questions.length, 1);
+    assert.ok(!JSON.stringify(data).includes("Секретный вопрос"));
   });
 });

@@ -124,7 +124,7 @@ function TestBanner({
             ) : (
               <>
                 <Play className="size-4" />
-                {status === "running" ? tr("student.screens.prodolzhit_test") : tr("student.testing_tab.nachat_test")}
+                {status === "running" ? tr("student.screens.prodolzhit_test") : tr("common.course_testing_tab.nachat_test")}
               </>
             )}
           </button>
