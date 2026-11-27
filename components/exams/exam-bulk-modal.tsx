@@ -12,6 +12,7 @@ import {
   usePendingSubmit,
 } from "@/components/ui/modal";
 import { useDatabase } from "@/lib/data/provider";
+import { workingTeachers } from "@/lib/data/selectors";
 import { examsApi } from "@/lib/exams/client";
 import {
   EXAM_KINDS,
@@ -25,7 +26,7 @@ import {
 import { tr } from "@/lib/i18n";
 
 /**
- * Массовое добавление: группа и вид — один раз сверху, строки —
+ * Массовое добавление: группа, вид и преподаватель — один раз сверху, строки —
  * «дата; время; дисциплина; аудитория; форма». Предпросмотр с ошибками по
  * строкам; добавляются только строки без ошибок (одним запросом).
  */
@@ -44,6 +45,11 @@ export function ExamBulkModal({
   const [group, setGroup] = useState(groups[0] ?? "");
   const [kind, setKind] = useState<ExamKind>("exam");
   const [text, setText] = useState("");
+  const [teacherId, setTeacherId] = useState("");
+  const teachers = useMemo(
+    () => workingTeachers(db).sort((a, b) => a.name.localeCompare(b.name)),
+    [db],
+  );
   const [pending, submit] = usePendingSubmit();
   const year = new Date().getFullYear();
   const rows = useMemo(
@@ -59,7 +65,7 @@ export function ExamBulkModal({
       try {
         const added = await examsApi.createMany(
           db,
-          valid.map((r) => r.input!),
+          valid.map((r) => ({ ...r.input!, teacherId: teacherId || null, teacherName: "" })),
         );
         toast.success(tr("common.exams.bulk_added", { n: added.length }));
         onSaved();
@@ -93,6 +99,20 @@ export function ExamBulkModal({
                 {EXAM_KINDS.map((k) => (
                   <option key={k} value={k}>
                     {kindLabel(k)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={tr("common.exams.f_teacher")}>
+              <select
+                value={teacherId}
+                onChange={(e) => setTeacherId(e.target.value)}
+                className={fieldClass}
+              >
+                <option value="">{tr("common.exams.f_teacher_none")}</option>
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
                   </option>
                 ))}
               </select>

@@ -15,10 +15,11 @@ import {
 import { useNow } from "@/components/ui/use-now";
 import { compareGroupCodes } from "@/lib/data/groups";
 import { useDatabase } from "@/lib/data/provider";
-import { teacherSubjectsByGroup } from "@/lib/data/selectors";
 import { examsApi } from "@/lib/exams/client";
 import { isPastExam, type Exam } from "@/lib/exams/exams";
 import { tr } from "@/lib/i18n";
+import { BankEditor } from "./bank-editor";
+import { BankStatusLine, MaterialsButton, useBankStats } from "./bank-status";
 import { ExamCard } from "./exam-card";
 import { ExamBulkModal } from "./exam-bulk-modal";
 import { ExamDays } from "./exams-list";
@@ -29,34 +30,22 @@ import { useExams } from "./use-exams";
 const ALL = "";
 
 /**
- * Экзамены для админа (/exams) и преподавателя (/teacher → «Расписание →
- * Экзамены»): список по датам с фильтром группы, «Добавить экзамен»,
- * «Массовое добавление», изменить, удалить с подтверждением, готовность
- * группы. Права проверяет база (RLS): преподаватель — свои группы и модули.
+ * Экзамены админа (/exams): список по датам с фильтром группы, «Добавить
+ * экзамен» (с преподавателем), «Массовое добавление», изменить, удалить с
+ * подтверждением, материалы для подготовки (загрузить, проверить и
+ * опубликовать вместо преподавателя) и готовность группы. Создаёт и меняет
+ * экзамены только админ (RLS); преподаватель — «Мои экзамены».
  */
-export function ExamsManager({ teacherId }: { teacherId: string | null }) {
+export function ExamsManager() {
   const db = useDatabase();
   const now = useNow();
-  const groups = useMemo(() => {
-    const ids = teacherId
-      ? teacherSubjectsByGroup(db, teacherId).map((g) => g.group)
-      : db.groups.map((g) => g.id);
-    return [...new Set(ids)].sort(compareGroupCodes);
-  }, [db, teacherId]);
-  const ownModules = useMemo(
-    () =>
-      new Set(
-        teacherId
-          ? db.modules.filter((m) => m.teacherId === teacherId).map((m) => m.id)
-          : [],
-      ),
-    [db.modules, teacherId],
+  const groups = useMemo(
+    () => [...new Set(db.groups.map((g) => g.id))].sort(compareGroupCodes),
+    [db.groups],
   );
-  const { state, exams, reload } = useExams(
-    teacherId
-      ? (e) => groups.includes(e.group) || (!!e.moduleId && ownModules.has(e.moduleId))
-      : undefined,
-  );
+  const { state, exams, reload } = useExams();
+  const { stats, reload: reloadStats } = useBankStats(exams.map((e) => e.id));
+  const [materials, setMaterials] = useState<Exam | null>(null);
   const [group, setGroup] = useState(ALL);
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
   const [bulk, setBulk] = useState(false);
@@ -83,11 +72,14 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
   }
 
   const card = (exam: Exam, muted: boolean) => (
+    <div className="flex flex-col gap-2">
     <ExamCard
       exam={exam}
       now={now}
       muted={muted}
       action={
+        <>
+        <MaterialsButton subject={exam.subject} onClick={() => setMaterials(exam)} />
         <button
           type="button"
           onClick={() => setReadiness(exam)}
@@ -96,10 +88,22 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
           <Gauge aria-hidden className="size-4" />
           {tr("common.exams.group_readiness")}
         </button>
+        </>
       }
       onEdit={() => setEditing(exam)}
       onDelete={() => setDeleting(exam)}
     />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-3">
+        <BankStatusLine stats={stats.get(exam.id)} />
+        {!exam.teacherId && (
+          <span data-no-teacher className="text-sm text-amber-300">
+            {exam.teacherName
+              ? tr("common.exam_bank.teacher_outside")
+              : tr("common.exam_bank.teacher_none")}
+          </span>
+        )}
+      </div>
+    </div>
   );
 
   return (
@@ -181,7 +185,6 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
           exam={editing === "new" ? null : editing}
           groups={editing === "new" ? editableGroups : groups}
           exams={exams}
-          teacherModulesOnly={teacherId}
           onClose={() => setEditing(null)}
           onSaved={reload}
         />
@@ -192,6 +195,13 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
           exams={exams}
           onClose={() => setBulk(false)}
           onSaved={reload}
+        />
+      )}
+      {materials && (
+        <BankEditor
+          exam={materials}
+          onClose={() => setMaterials(null)}
+          onChanged={reloadStats}
         />
       )}
       {readiness && (

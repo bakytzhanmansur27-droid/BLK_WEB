@@ -41,7 +41,6 @@ export function ExamModal({
   exam,
   groups,
   exams,
-  teacherModulesOnly,
   onClose,
   onSaved,
 }: {
@@ -51,8 +50,6 @@ export function ExamModal({
   groups: string[];
   /** Все видимые — для предупреждения о дубле */
   exams: Exam[];
-  /** Преподаватель: в выборе модуля — только свои */
-  teacherModulesOnly: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -78,21 +75,6 @@ export function ExamModal({
     () => workingTeachers(db).sort((a, b) => a.name.localeCompare(b.name)),
     [db],
   );
-  const modules = useMemo(
-    () =>
-      db.modules
-        .filter(
-          (m) =>
-            m.group === form.group &&
-            (!teacherModulesOnly || m.teacherId === teacherModulesOnly),
-        )
-        .map((m) => ({
-          id: m.id,
-          label: `${db.subjects.find((s) => s.id === m.subjectId)?.name ?? m.subjectId} — ${m.title}`,
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [db, form.group, teacherModulesOnly],
-  );
   const duplicate =
     form.subject && form.date ? findDuplicate(exams, form, exam?.id) : null;
 
@@ -102,7 +84,8 @@ export function ExamModal({
       ...form,
       teacherId: teacherMode && teacherMode !== OUTSIDE ? teacherMode : null,
       teacherName: teacherMode === OUTSIDE ? form.teacherName : "",
-      moduleId: modules.some((m) => m.id === form.moduleId) ? form.moduleId : null,
+      // Модуль больше не используется: подготовка — материалы преподавателя
+      moduleId: exam?.moduleId ?? null,
     });
     const found = examErrors(input);
     setErrors(found);
@@ -132,10 +115,7 @@ export function ExamModal({
         <Field label={tr("common.exams.f_group")} error={errors.group}>
           <select
             value={form.group}
-            onChange={(e) => {
-              set("group", e.target.value);
-              set("moduleId", null);
-            }}
+            onChange={(e) => set("group", e.target.value)}
             className={fieldClass}
           >
             {groups.map((g) => (
@@ -265,20 +245,6 @@ export function ExamModal({
             />
           </Field>
         )}
-        <Field label={tr("common.exams.f_module")}>
-          <select
-            value={form.moduleId ?? ""}
-            onChange={(e) => set("moduleId", e.target.value || null)}
-            className={fieldClass}
-          >
-            <option value="">{tr("common.exams.f_module_none")}</option>
-            {modules.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </Field>
         <div className="sm:col-span-2">
           <Field label={tr("common.exams.f_note")} error={errors.note}>
             <textarea
@@ -291,7 +257,7 @@ export function ExamModal({
           </Field>
         </div>
         <p className="text-sm text-blk-muted sm:col-span-2">
-          {tr("common.exams.f_module_hint")}
+          {tr("common.exam_bank.f_teacher_hint")}
         </p>
         {duplicate && (
           <p

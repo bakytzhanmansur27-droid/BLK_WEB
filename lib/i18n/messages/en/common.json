@@ -954,7 +954,7 @@
   "exams.add": "Add",
   "exams.add_title": "Add exam",
   "exams.added": "Exam added",
-  "exams.admin_subtitle": "Group exams, credits and final attestation: students see them in “Schedule” and practise with the module tests",
+  "exams.admin_subtitle": "Group exams, credits and final attestation: students see them in “Schedule” and practise with the exam teacher’s materials",
   "exams.all_groups": "All groups",
   "exams.all_subjects": "All subjects",
   "exams.answer_right": "Correct",
@@ -1017,9 +1017,6 @@
   "exams.f_format": "Format",
   "exams.f_group": "Group",
   "exams.f_kind": "Type",
-  "exams.f_module": "Module for practice",
-  "exams.f_module_hint": "The module is optional: if chosen, students practise on the finished tests of its group and subject.",
-  "exams.f_module_none": "No module",
   "exams.f_note": "Note",
   "exams.f_room": "Room",
   "exams.f_room_type": "Room type",
@@ -1225,5 +1222,8 @@
   "exam_bank.ai_off_hint": "AI is not connected — regular import is available.",
   "exam_bank.smart_parse": "Smart parsing",
   "exam_bank.import_find_answers": "Find answers with AI",
-  "exam_bank.import_n": "Import ({n})"
+  "exam_bank.import_n": "Import ({n})",
+  "exam_bank.teacher_none": "No teacher assigned — only the administration can upload materials",
+  "exam_bank.teacher_outside": "The teacher is not in the system — only the administration can upload materials",
+  "exam_bank.f_teacher_hint": "The assigned teacher uploads preparation materials for students. If the teacher is not in the system, the administration uploads them."
 }

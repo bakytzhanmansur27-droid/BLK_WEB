@@ -14,7 +14,7 @@ export function ExamsAdminView() {
         <p className="mt-1 text-sm text-blk-muted">{tr("common.exams.admin_subtitle")}</p>
       </header>
       <div className="max-w-4xl">
-        <ExamsManager teacherId={null} />
+        <ExamsManager />
       </div>
     </main>
   );
