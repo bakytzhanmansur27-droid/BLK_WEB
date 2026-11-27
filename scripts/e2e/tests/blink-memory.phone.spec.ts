@@ -132,3 +132,53 @@ test("студент: «Память Blink» до миграции — «Фун�
   ).toBeVisible();
   await expect(page.getByRole("switch").filter({ visible: true })).toHaveCount(0);
 });
+
+test("студент: статус памяти — «Включена», «Выключена», «Выключена учреждением»", async ({
+  page,
+}) => {
+  const profile = await studentProfile();
+  await reset(profile, false);
+  const db = adminDb();
+  try {
+    await login(page, "student");
+    await expect(page).toHaveURL(/\/m\/student/);
+    const panel = page.locator("[data-blink-memory]").filter({ visible: true });
+    const status = panel.locator("[data-blink-memory-status]");
+    const open = async () => {
+      await page.getByRole("button", { name: /^Профиль/ }).first().click();
+      await page.locator('[data-open="memory"]').filter({ visible: true }).click();
+      await expect(panel).toBeVisible();
+    };
+
+    await test.step("включена: заголовок «Память Blink», статус «Включена»", async () => {
+      await open();
+      await expect(panel.getByText("Память Blink", { exact: true })).toBeVisible();
+      await expect(status).toHaveText("Включена");
+      await expect(panel.getByRole("switch")).toBeEnabled();
+    });
+
+    await test.step("выключена пользователем — «Выключена»", async () => {
+      await panel.getByRole("switch").click();
+      await expect(status).toHaveText("Выключена");
+      await expect(panel.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    });
+
+    await test.step("выключена учреждением — статус и неактивный переключатель", async () => {
+      await db.from("profiles").update({ blink_memory_enabled: true }).eq("id", profile.id);
+      await db
+        .from("institution_settings")
+        .update({ blink_memory_allowed: false })
+        .eq("institution_id", profile.institution_id);
+      await page.reload();
+      await open();
+      await expect(status).toHaveText("Выключена учреждением");
+      const sw = panel.getByRole("switch");
+      await expect(sw).toBeDisabled();
+      await expect(sw).toHaveAttribute("aria-checked", "false");
+      await expect(panel.getByText("Память включена")).toHaveCount(0);
+      await expect(panel.getByText("Память Blink выключена учебным заведением.")).toBeVisible();
+    });
+  } finally {
+    await reset(profile, false);
+  }
+});

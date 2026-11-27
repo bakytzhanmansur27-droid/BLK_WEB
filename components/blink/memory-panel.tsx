@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Modal, ModalActions, secondaryButtonClass } from "@/components/ui/modal";
 import { toastDataError } from "@/components/ui/data-error-toast";
+import { StatusBadge } from "@/components/glass/status-badge";
 import { SchemaPendingError } from "@/lib/data/supabase";
 import type { MemoryCategory } from "@/lib/blink/memory";
 import {
@@ -127,13 +128,24 @@ export function BlinkMemoryPanel({
     );
 
   const on = state.enabled && state.allowed;
+  // Статус рядом с заголовком: выключено учреждением — главнее своего выбора
+  const status = !state.allowed
+    ? { tone: "neutral" as const, text: tr("common.blink_memory.status_institution") }
+    : state.enabled
+      ? { tone: "success" as const, text: tr("common.blink_memory.status_on") }
+      : { tone: "neutral" as const, text: tr("common.blink_memory.status_off") };
   return (
     <div className="flex flex-col gap-4" data-blink-memory>
       <div className={`flex items-start justify-between gap-4 rounded-2xl ${box} px-4 py-3.5`}>
         <div className="min-w-0">
-          <p id="blink-memory-switch" className="text-sm font-medium">
-            {tr("common.blink_memory.switch")}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p id="blink-memory-switch" className="text-sm font-medium">
+              {tr("common.blink_memory.title")}
+            </p>
+            <StatusBadge tone={status.tone} dot data-blink-memory-status>
+              {status.text}
+            </StatusBadge>
+          </div>
           <p className="mt-1 text-sm text-blk-muted">
             {!state.allowed
               ? tr("common.blink_memory.institution_off")
@@ -149,7 +161,8 @@ export function BlinkMemoryPanel({
           aria-labelledby="blink-memory-switch"
           disabled={!state.allowed || busy === "switch"}
           onClick={() => void toggle()}
-          className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors before:absolute before:-inset-2.5 disabled:opacity-60 ${
+          title={!state.allowed ? tr("common.blink_memory.institution_off") : undefined}
+          className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors before:absolute before:-inset-2.5 disabled:cursor-not-allowed ${!state.allowed ? "opacity-40 grayscale" : "disabled:opacity-60"} ${
             on
               ? "border-blk-accent/60 bg-blk-accent"
               : "border-blk-border bg-(--blk-surface-2)"
