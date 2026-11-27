@@ -16,8 +16,11 @@ import {
   BLINK_MAX_HISTORY,
   BLINK_MAX_QUESTION,
   REFUSALS,
+  contextErrorText,
   cooldownText,
   detectLanguage,
+  exceptionText,
+  sessionExpiredText,
   limitText,
   overloadedText,
   testText,
@@ -62,8 +65,18 @@ export const maxDuration = 60;
 /** Сколько сообщений истории примем (в модель уйдут последние — blinkContents). */
 const MAX_HISTORY_IN = 50;
 
-const error = (status: number, message: string, code: BlinkAiErrorCode) =>
-  NextResponse.json<BlinkAiResponse>({ error: message, code }, { status });
+/**
+ * Ответ без модели — ранний выход или сбой: код причины (auth, limit,
+ * cooldown, disabled, context, exception, …) и строка в журнале сервера
+ * (только код, статус и место — без вопроса, пользователя и текстов).
+ */
+function error(status: number, message: string, code: BlinkAiErrorCode) {
+  console.warn("[blink: exit]", { code, status });
+  return NextResponse.json<BlinkAiResponse>(
+    { error: message, code },
+    { status },
+  );
+}
 
 type Supabase = Extract<
   Awaited<ReturnType<typeof requireRole>>,
@@ -159,8 +172,33 @@ function parseAttachments(
  */
 export async function POST(request: Request) {
   enterRequestLocale(request);
+  try {
+    return await answerQuestion(request);
+  } catch (e) {
+    // Непредвиденное — код exception, не «Сейчас не могу ответить»
+    logError("blink: exception", e);
+    return error(500, exceptionText(requestLocale(request)), "exception");
+  }
+}
+
+async function answerQuestion(request: Request) {
   const auth = await requireRole(request, ["student", "teacher"]);
-  if (!auth.ok) return auth.response;
+  if (!auth.ok) {
+    // Нет сессии (401: истекла, нужен код 2FA) или профиля / роли (403) —
+    // код auth: клиент обновит сессию и повторит, иначе «Войти»
+    const lang = requestLocale(request);
+    const status = auth.response.status;
+    const body = (await auth.response.json().catch(() => null)) as {
+      error?: string;
+    } | null;
+    return error(
+      status,
+      status === 401
+        ? sessionExpiredText(lang)
+        : (body?.error ?? sessionExpiredText(lang)),
+      "auth",
+    );
+  }
   const role = auth.role === "student" ? "student" : "teacher";
 
   const body = (await request.json().catch(() => null)) as {
@@ -222,12 +260,12 @@ export async function POST(request: Request) {
     return error(413, REFUSALS.R6[lang], "too_long");
 
   const apiKey = geminiApiKey();
-  if (!apiKey) return error(503, "ИИ не подключён", "unavailable");
+  // ИИ выключен (нет ключа) — клиент ответит локально
+  if (!apiKey) return error(503, "ИИ не подключён", "disabled");
 
   if (role === "student") {
     const minutes = await testMinutesLeft(auth.supabase);
-    if (minutes === null)
-      return error(503, "Не удалось проверить тесты", "network");
+    if (minutes === null) return error(503, contextErrorText(lang), "context");
     if (minutes > 0)
       return error(403, testText(lang, minutes), "test_in_progress");
   }
@@ -266,7 +304,7 @@ export async function POST(request: Request) {
       if (e instanceof AttachmentError)
         return error(e.status, e.message, "attachment");
       logError("blink: attachments", e);
-      return error(502, "Не удалось прочитать вложения", "network");
+      return error(502, contextErrorText(lang), "context");
     }
     // Файлы старше истории чата — после ответа
     const institutionId = auth.institutionId;
@@ -274,7 +312,10 @@ export async function POST(request: Request) {
       after(() =>
         removeOldAttachments(auth.supabase, institutionId, auth.userId),
       );
-  } else if (earlier.length && (aboutFiles(question) || isContinuation(question))) {
+  } else if (
+    earlier.length &&
+    (aboutFiles(question) || isContinuation(question))
+  ) {
     // Файлы прошлых сообщений — только если вопрос про них или продолжает
     // разговор о них; удалённые (7 дней) и неподходящие — без них
     try {
@@ -303,7 +344,7 @@ export async function POST(request: Request) {
   const quota = await takeAiQuota(auth.supabase, "blink");
   if (!quota.ok) {
     if (quota.reason === "error")
-      return error(503, "Не удалось проверить лимит", "network");
+      return error(503, contextErrorText(lang), "context");
     if (quota.reason === "cooldown")
       return error(429, cooldownText(lang), "cooldown");
     return error(429, limitText(lang, quota.retryAfter), "limit");
@@ -415,7 +456,9 @@ export async function POST(request: Request) {
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const send = (event: BlinkStreamEvent) =>
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
+          );
         let last = 0;
         try {
           const answer = await blinkWithGemini(

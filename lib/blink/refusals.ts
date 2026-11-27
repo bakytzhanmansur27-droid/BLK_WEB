@@ -154,6 +154,41 @@ export function overloadedText(lang: BlinkLang): string {
   }[lang];
 }
 
+/**
+ * Сессия истекла и не обновилась (код auth маршрута) — не «не могу
+ * ответить»: пользователь думал, что это лимиты. Под ответом — «Войти».
+ */
+export function sessionExpiredText(lang: BlinkLang): string {
+  return {
+    ru: "Сессия истекла — войди заново.",
+    kk: "Сессия аяқталды — қайта кір.",
+    en: "Your session has expired — sign in again.",
+  }[lang];
+}
+
+/** Кнопка под sessionExpiredText. */
+export function signInLabel(lang: BlinkLang): string {
+  return { ru: "Войти", kk: "Кіру", en: "Sign in" }[lang];
+}
+
+/** Не удалось собрать данные для ответа (тесты, лимит, файлы) — код context. */
+export function contextErrorText(lang: BlinkLang): string {
+  return {
+    ru: "Не получилось загрузить данные для ответа — повтори через пару секунд.",
+    kk: "Жауапқа деректерді жүктеу мүмкін болмады — бірнеше секундтан кейін қайталап көр.",
+    en: "Couldn't load the data for an answer — try again in a few seconds.",
+  }[lang];
+}
+
+/** Непредвиденная ошибка сервера — код exception. */
+export function exceptionText(lang: BlinkLang): string {
+  return {
+    ru: "Что-то пошло не так на сервере — повтори вопрос.",
+    kk: "Серверде бірдеңе дұрыс болмады — сұрақты қайталап көр.",
+    en: "Something went wrong on the server — ask again.",
+  }[lang];
+}
+
 /** Cooldown (3 с между вопросами) — не шаблон из правил, но тоже без ИИ. */
 export function cooldownText(lang: BlinkLang): string {
   return {

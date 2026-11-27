@@ -5,11 +5,12 @@
  * относятся к последней теме, ранние выходы маршрута — с кодом причины.
  * Запуск: npm test
  */
+import * as h from "./support/route-harness";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it } from "node:test";
-import "./support/server-only";
+import { beforeEach, describe, it } from "node:test";
+import { aiAnswer } from "../lib/blink/ai";
 import {
   blinkContents,
   blinkContext,
@@ -19,7 +20,12 @@ import {
 import { needsPlatformData } from "../lib/blink/context-use";
 import { continuationTopic, isContinuation } from "../lib/blink/continuation";
 import { localAnswer } from "../lib/blink/local";
-import { REFUSALS } from "../lib/blink/refusals";
+import {
+  REFUSALS,
+  contextErrorText,
+  exceptionText,
+  sessionExpiredText,
+} from "../lib/blink/refusals";
 import type { StudentBlinkContext } from "../lib/blink/types";
 
 const HULK = "Составь план по написанию реферата по теме Халк из Мстителей";
@@ -219,5 +225,146 @@ describe("Blink: безобидное — ответ, не отказ", () => {
           text,
         );
       }
+  });
+});
+
+// ─── Ранние выходы маршрута: код причины, журнал, не «не могу ответить» ────
+
+const INST = "11111111-1111-4111-8111-111111111111";
+const STUDENT: h.Session = {
+  uid: "u-student-pilot",
+  role: "student",
+  institutionId: INST,
+  email: "s@blk.test",
+};
+type Handler = (r: Request) => Promise<Response>;
+const post = (h.route("ai/blink") as Record<string, Handler>).POST;
+const NOT_NOW = /Сейчас не могу ответить/;
+
+async function ask(session: h.Session | null, question = "Что такое граф?") {
+  h.setSession(session);
+  const r = await h.respond(
+    await post(h.request("POST", "/api/ai/blink", { body: { question, subjects: [] } })),
+  );
+  return r as { status: number; json: { code?: string; error?: string } };
+}
+const exitLogged = (code: string) =>
+  h.logs.some((l) => l.includes("[blink: exit]") && l.includes(`"code":"${code}"`));
+
+describe("Blink: ранние выходы — код причины и строка в журнале", () => {
+  beforeEach(() => h.reset());
+
+  it("нет сессии → 401 auth «Сессия истекла», модель не вызвана", async () => {
+    const r = await ask(null);
+    assert.equal(r.status, 401);
+    assert.equal(r.json.code, "auth");
+    assert.equal(r.json.error, sessionExpiredText("ru"));
+    assert.equal(h.geminiCalls().length, 0);
+    assert.ok(exitLogged("auth"));
+  });
+
+  it("нет профиля → 403 auth", async () => {
+    const r = await ask({ ...STUDENT, role: null });
+    assert.equal(r.status, 403);
+    assert.equal(r.json.code, "auth");
+    assert.ok(exitLogged("auth"));
+  });
+
+  it("лимит пользователя → limit, частота → cooldown", async () => {
+    h.rpc("take_ai_quota", () => ({ data: { ok: false, reason: "hour", retry_after: 60 }, error: null }));
+    assert.equal((await ask(STUDENT)).json.code, "limit");
+    assert.ok(exitLogged("limit"));
+    h.rpc("take_ai_quota", () => ({ data: { ok: false, reason: "cooldown", retry_after: 2 }, error: null }));
+    assert.equal((await ask(STUDENT)).json.code, "cooldown");
+  });
+
+  it("ИИ выключен (нет ключа) → disabled", async () => {
+    const key = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const r = await ask(STUDENT);
+      assert.equal(r.json.code, "disabled");
+      assert.ok(exitLogged("disabled"));
+    } finally {
+      process.env.GEMINI_API_KEY = key;
+    }
+  });
+
+  it("ошибка контекста (лимит не проверен, тесты не проверены) → context", async () => {
+    h.rpc("take_ai_quota", () => ({ data: null, error: { code: "57014", message: "timeout" } }));
+    let r = await ask(STUDENT);
+    assert.equal(r.json.code, "context");
+    assert.equal(r.json.error, contextErrorText("ru"));
+    h.reset();
+    h.table("tests", [{ id: "t1", status: "active" }]);
+    h.rpc("test_attempt", () => ({ data: null, error: { code: "XX000", message: "boom" } }));
+    r = await ask(STUDENT);
+    assert.equal(r.json.code, "context");
+    assert.ok(exitLogged("context"));
+  });
+
+  it("исключение → 500 exception", async () => {
+    h.table("tests", [{ id: "t1", status: "active" }]);
+    h.rpc("test_attempt", () => {
+      throw new Error("неожиданно");
+    });
+    const r = await ask(STUDENT);
+    assert.equal(r.status, 500);
+    assert.equal(r.json.code, "exception");
+    assert.equal(r.json.error, exceptionText("ru"));
+    assert.ok(exitLogged("exception"));
+  });
+
+  it("ни один код раннего выхода не даёт «Сейчас не могу ответить»", () => {
+    for (const lang of ["ru", "kk", "en"] as const)
+      for (const text of [sessionExpiredText(lang), contextErrorText(lang), exceptionText(lang)])
+        assert.doesNotMatch(text, NOT_NOW);
+  });
+});
+
+describe("Blink в браузере: протухшая сессия", () => {
+  const realFetch = globalThis.fetch;
+  const ctx = { role: "student", results: [], lessons: [] } as unknown as Parameters<typeof aiAnswer>[1];
+  const reply = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  it("401 и refresh не удался → «Сессия истекла» и «Войти», без «не могу ответить»", async () => {
+    let calls = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/api/ai/blink")) {
+        calls++;
+        return reply(401, { error: sessionExpiredText("ru"), code: "auth" });
+      }
+      // Supabase Auth: refresh — отказ
+      return reply(400, { error: "invalid_grant", error_description: "Invalid Refresh Token" });
+    }) as typeof fetch;
+    try {
+      const a = await aiAnswer("Что такое граф?", ctx);
+      assert.equal(a?.text, sessionExpiredText("ru"));
+      assert.equal(a?.action?.target, "login");
+      assert.equal(a?.action?.label, "Войти");
+      assert.equal(a?.retryable, true);
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("context / exception / 403 auth — текст сервера, повторяемо", async () => {
+    for (const [status, code, text] of [
+      [503, "context", contextErrorText("ru")],
+      [500, "exception", exceptionText("ru")],
+    ] as const) {
+      globalThis.fetch = (async () => reply(status, { error: text, code })) as typeof fetch;
+      try {
+        const a = await aiAnswer("Что такое граф?", ctx);
+        assert.equal(a?.text, text);
+        assert.equal(a?.retryable, true);
+        assert.doesNotMatch(a?.text ?? "", NOT_NOW);
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    }
   });
 });

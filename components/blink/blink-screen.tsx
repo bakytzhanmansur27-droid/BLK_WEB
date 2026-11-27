@@ -58,6 +58,7 @@ import {
   type BlinkAttachment,
 } from "@/lib/blink/attachments";
 import { removeAttachments } from "@/lib/blink/attachments-client";
+import { signInAgain } from "@/lib/blink/ai";
 import { memoryChanged } from "@/lib/blink/memory-client";
 import { useAccountKey, useDataStatus } from "@/lib/data/provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -1066,7 +1067,12 @@ function BlinkReply({
   /** Новый ответ — с анимацией появления; из истории — сразу на месте */
   animate: boolean;
 }) {
-  const go = answer.action && actions[answer.action.target];
+  // «Войти» после «Сессия истекла» — сам экран, у ролей такой кнопки нет
+  const go =
+    answer.action &&
+    (answer.action.target === "login"
+      ? () => void signInAgain()
+      : actions[answer.action.target]);
   return (
     <div
       className={`flex max-w-[92%] min-w-0 flex-col gap-2 self-start ${

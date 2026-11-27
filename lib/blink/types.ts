@@ -162,7 +162,9 @@ export type BlinkTarget =
   | "tests"
   | "modules"
   /** Экран «Память Blink» (пометка «Blink запомнил») */
-  | "memory";
+  | "memory"
+  /** Сессия истекла: войти заново (экран делает это сам — signInAgain) */
+  | "login";
 
 /** Визуальный блок ответа — экран рисует его карточками. */
 export type BlinkCard =

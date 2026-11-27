@@ -1,9 +1,12 @@
+import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   BLINK_MAX_HISTORY,
   BLINK_MAX_QUESTION,
   cooldownText,
   detectLanguage,
+  sessionExpiredText,
+  signInLabel,
 } from "./refusals";
 import { slots } from "@/lib/data/calendar";
 import type { BlinkAnswer, BlinkCard, BlinkContext } from "./types";
@@ -60,8 +63,17 @@ export type BlinkAiRequest = {
  * unavailable — нет ключа Gemini (отвечает локальный движок), остальное —
  * «Сейчас не могу ответить». У test_in_progress / limit / too_long /
  * overloaded / cooldown error — готовый текст для экрана.
+ * Ранние выходы (пилот 27.11 — «Сейчас не могу ответить» на протухшую
+ * сессию): auth — нет сессии или профиля (клиент обновит сессию и повторит,
+ * иначе «Сессия истекла» и «Войти»), disabled — ИИ выключен (как
+ * unavailable), context — не удалось собрать данные (тесты, лимит, файлы),
+ * exception — непредвиденная ошибка; у всех error — готовый текст.
  */
 export type BlinkAiErrorCode =
+  | "auth"
+  | "disabled"
+  | "context"
+  | "exception"
   | "test_in_progress"
   | "overloaded"
   | "cooldown"
@@ -88,6 +100,34 @@ const ROUTE = "/api/ai/blink";
 const TIMEOUT_MS = 35_000;
 /** С вложениями маршрут работает дольше (maxDuration 60 с). */
 const FILES_TIMEOUT_MS = 65_000;
+
+/**
+ * Сессия истекла: обновить токены один раз (refresh); получилось — запрос
+ * повторяется. Без сети или с отозванной сессией — false.
+ */
+async function refreshSession(): Promise<boolean> {
+  try {
+    const { data, error } = await createClient().auth.refreshSession();
+    return !error && !!data.session;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * «Войти» под «Сессия истекла»: выйти только из сессии этого устройства
+ * (история чата blk:* остаётся — сообщение пользователя не теряется) и на
+ * вход с возвратом сюда.
+ */
+export async function signInAgain() {
+  try {
+    await createClient().auth.signOut({ scope: "local" });
+  } catch {
+    // Токены и так недействительны — вход всё равно нужен
+  }
+  const here = `${window.location.pathname}${window.location.hash}`;
+  window.location.replace(`/login?next=${encodeURIComponent(here)}`);
+}
 
 /** Кнопка под ответом, пока тест идёт: открыть идущий тест (mobile-app.tsx). */
 export const CONTINUE_TEST = {
@@ -154,7 +194,10 @@ export function cardSummary(card: BlinkCard): string {
       break;
     case "modules":
       text = `Показал модули: ${card.items
-        .map((m) => `«${m.title}» (${m.subject}${card.who === "teacher" ? `, группа ${m.group}` : ""})`)
+        .map(
+          (m) =>
+            `«${m.title}» (${m.subject}${card.who === "teacher" ? `, группа ${m.group}` : ""})`,
+        )
         .join("; ")}`;
       break;
     case "groups":
@@ -280,9 +323,10 @@ export async function aiAnswer(
     retryable: true,
   };
 
+  const lang = detectLanguage(question, "ru");
   let data: BlinkAiResponse | null = null;
-  try {
-    const res = await fetch(ROUTE, {
+  const send = () =>
+    fetch(ROUTE, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -291,7 +335,12 @@ export async function aiAnswer(
         history: history.slice(-(BLINK_MAX_HISTORY - 1)),
         shown: shown.slice(0, BLINK_MAX_SHOWN),
         ...(attachments.length
-          ? { attachments: attachments.map(({ path, name }) => ({ path, name })) }
+          ? {
+              attachments: attachments.map(({ path, name }) => ({
+                path,
+                name,
+              })),
+            }
           : {}),
         ...(previous.length
           ? {
@@ -307,6 +356,24 @@ export async function aiAnswer(
         attachments.length || previous.length ? FILES_TIMEOUT_MS : TIMEOUT_MS,
       ),
     });
+  try {
+    let res = await send();
+    // Протухшая сессия: один refresh и повтор; не вышло — «Сессия истекла»
+    if (res.status === 401) {
+      if (!(await refreshSession()))
+        return {
+          text: sessionExpiredText(lang),
+          action: { label: signInLabel(lang), target: "login" },
+          retryable: true,
+        };
+      res = await send();
+      if (res.status === 401)
+        return {
+          text: sessionExpiredText(lang),
+          action: { label: signInLabel(lang), target: "login" },
+          retryable: true,
+        };
+    }
     data = res.headers.get("content-type")?.includes("text/event-stream")
       ? await readStream(res, onText, onMemory)
       : ((await res.json().catch(() => null)) as BlinkAiResponse | null);
@@ -317,13 +384,24 @@ export async function aiAnswer(
   if ("text" in data) return { text: data.text, source: "ai" };
   switch (data.code) {
     case "unavailable":
+    case "disabled":
       return null;
+    case "auth":
+      // 403: профиль или роль — войти заново под нужным аккаунтом
+      return {
+        text: data.error || sessionExpiredText(lang),
+        action: { label: signInLabel(lang), target: "login" },
+        retryable: true,
+      };
+    case "context":
+    case "exception":
+      return { text: data.error, retryable: true };
     case "test_in_progress":
       // R5 — текст сервера
       return { text: data.error, action: CONTINUE_TEST };
     case "cooldown":
       return {
-        text: data.error || cooldownText(detectLanguage(question, "ru")),
+        text: data.error || cooldownText(lang),
         retryable: true,
       };
     case "overloaded":
@@ -376,9 +454,7 @@ function readStream(
       if (e.added > 0) onMemory?.();
     } else {
       result =
-        e.type === "done"
-          ? { text: e.text }
-          : { error: e.error, code: e.code };
+        e.type === "done" ? { text: e.text } : { error: e.error, code: e.code };
       settle(result);
     }
   };
