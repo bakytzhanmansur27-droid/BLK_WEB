@@ -381,6 +381,9 @@ function MobileShell() {
       case "payment":
         openIsland("payment");
         break;
+      case "exam":
+        go("schedule");
+        break;
       default:
         go("home");
     }

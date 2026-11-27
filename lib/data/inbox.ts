@@ -43,6 +43,8 @@ export const NOTIFY_SETTING_OF: Record<InboxKind, NotifyKind | null> = {
   payment: null,
   payment_due: null,
   payment_review: null,
+  // Экзамен через 3 дня / завтра — вместе с напоминаниями о сроках
+  exam: "deadlines",
 };
 
 /**

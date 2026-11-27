@@ -171,6 +171,7 @@ const NOTIFICATION_TAB: Partial<Record<InboxTarget, Tab>> = {
   "test-review": "testing",
   attendance: "overview",
   payment: "payment",
+  exam: "schedule",
 };
 
 export function StudentPortal() {

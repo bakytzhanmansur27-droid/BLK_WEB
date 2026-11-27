@@ -3,6 +3,7 @@
 import {
   AlarmClock,
   Award,
+  CalendarCheck,
   CalendarClock,
   ChevronRight,
   FileCheck2,
@@ -46,6 +47,7 @@ const KIND_ICON: Record<Exclude<InboxKind, "announcement">, LucideIcon> = {
   payment: Wallet,
   payment_due: CalendarClock,
   payment_review: ReceiptText,
+  exam: CalendarCheck,
 };
 
 const ACCENT_TILE = "bg-blk-accent/10 text-blk-accent";
@@ -65,7 +67,8 @@ function look(item: InboxItem): { icon: LucideIcon; tile: string } {
     tile:
       item.kind === "absent" ||
       item.kind === "deadline" ||
-      item.kind === "payment_due"
+      item.kind === "payment_due" ||
+      item.kind === "exam"
         ? WARN_TILE
         : ACCENT_TILE,
   };
