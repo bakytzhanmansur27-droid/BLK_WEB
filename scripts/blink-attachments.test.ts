@@ -283,8 +283,10 @@ describe("DOCX и правила", () => {
     assert.match(BLINK_SYSTEM, /решай задачу или похожий пример целиком/);
     assert.match(BLINK_SYSTEM, /Решение — всегда с объяснением/);
     assert.match(BLINK_SYSTEM, /закрывает сама платформа/);
-    assert.match(BLINK_SYSTEM, /Учебные материалы — всегда по теме: фото или скан учебника/);
-    assert.match(BLINK_SYSTEM, /Неучебное .* без грубого отказа: шаблон R1 и одна лёгкая фраза/);
+    assert.match(BLINK_SYSTEM, /Учебные материалы — фото или скан учебника/);
+    assert.match(BLINK_SYSTEM, /Отвечай на любые безобидные вопросы/);
+    assert.match(BLINK_SYSTEM, /Отказ — только на недопустимое/);
+    assert.doesNotMatch(BLINK_SYSTEM, /R1S/);
     assert.match(BLINK_SYSTEM, /файл или фото, он главнее блока <context>/);
     assert.match(BLINK_SYSTEM, /Сначала содержательный ответ, потом уточнения/);
     assert.doesNotMatch(BLINK_SYSTEM, /R3/);

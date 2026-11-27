@@ -1,6 +1,6 @@
 /**
  * Blink: стриминг ответа (SSE), выбор модели по вопросу, строгий режим
- * учреждения, мягкий R1 с предложением, Markdown в ответе. Gemini, Supabase
+ * учреждения, шаблоны отказа дословно, Markdown в ответе. Gemini, Supabase
  * и Next подменены (scripts/support/route-harness.ts).
  *
  *   npm test
@@ -159,11 +159,15 @@ describe("строгий режим учреждения", () => {
 });
 
 describe("отказы и формат", () => {
-  it("R1 + одна фраза с предложением остаётся; R2/R3 — дословно", () => {
+  it("R1, R1S, R2, R3 — дословно, одной фразой, без продолжений", () => {
     const offer = "Если есть конспект или задача по предмету — пришли, разберём.";
     assert.equal(
       finalizeAnswer(`${REFUSALS.R1.ru} ${offer} А ещё вот что.`, "STOP", "ru").text,
-      `${REFUSALS.R1.ru} ${offer}`,
+      REFUSALS.R1.ru,
+    );
+    assert.equal(
+      finalizeAnswer(`${REFUSALS.R1S.kk} ${offer}`, "STOP", "kk").text,
+      REFUSALS.R1S.kk,
     );
     assert.equal(
       finalizeAnswer(`${REFUSALS.R3.ru} Но скорее B.`, "STOP", "ru").text,
