@@ -1253,5 +1253,9 @@
   "exam_bank.filter_all": "Барлығы",
   "exam_bank.filter_errors": "Тек қателер",
   "exam_bank.filter_no_answer": "Тек жауапсыз",
-  "exam_bank.filter_several": "Бірнеше дұрыс"
+  "exam_bank.filter_several": "Бірнеше дұрыс",
+  "exam_bank.shuffle": "Нұсқаларды араластыру",
+  "exam_bank.shuffle_hint": "Студенттің әр әрекетінде сұрақтар мен нұсқалардың реті әртүрлі — дұрыс жауап әрдайым A емес. «Барлығы дұрыс», «A және B» сияқты сұрақтар араластырылмайды.",
+  "exam_bank.shuffle_on_saved": "Нұсқалар араластырылады",
+  "exam_bank.shuffle_off_saved": "Нұсқалар — банктегі ретпен"
 }

@@ -28,11 +28,18 @@ import {
   examModeSeconds,
   isCorrect,
   needsSizeChoice,
-  pickQuestions,
   PRACTICE_SIZES,
   type PoolQuestion,
   type PracticeMode,
 } from "@/lib/exams/readiness";
+import {
+  attemptKey,
+  attemptQuestions,
+  clearAttempt,
+  loadAttempt,
+  newSeed,
+  saveAttempt,
+} from "@/lib/exams/shuffle";
 import { tr } from "@/lib/i18n";
 import { clock, PracticeResultView } from "./practice-result";
 
@@ -162,6 +169,9 @@ function SizeChoice({
  * отвеченному вопросу — check_exam_answer; ключей в пуле нет); «Экзамен» — таймер, без подсказок, балл в
  * конце. Ответы проверяет и сохраняет база (submit_exam_practice). Больше 10
  * вопросов — сначала выбор объёма (только подмножество, балл — по отвеченным).
+ * Порядок вопросов и вариантов — свой у каждой попытки и фиксирован на её
+ * время (lib/exams/shuffle.ts: seed и ответы — в sessionStorage до сдачи);
+ * ответы хранятся и уходят в базу в исходных индексах вариантов.
  */
 export function PracticeRunner({
   exam,
@@ -172,10 +182,13 @@ export function PracticeRunner({
   onSaved,
   onBlink,
   onRestart,
+  shuffleOptions = true,
 }: {
   exam: Exam;
   mode: PracticeMode;
   questions: PoolQuestion[];
+  /** «Перемешивать варианты» экзамена */
+  shuffleOptions?: boolean;
   studentId: string;
   onClose: () => void;
   onSaved: () => void;
@@ -185,15 +198,32 @@ export function PracticeRunner({
   onRestart: (mode: PracticeMode, questionIds?: string[]) => void;
 }) {
   const db = useDatabase();
-  const choose = needsSizeChoice(mode, pool.length);
-  const [size, setSize] = useState<number | null>(choose ? null : pool.length);
-  const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
-  const questions = useMemo(
-    () => (size === null ? [] : pickQuestions(pool, size)),
-    [pool, size],
+  const storeKey = attemptKey(exam.id, studentId, mode);
+  // Незаконченная попытка этого режима (обновили страницу, закрыли и
+  // вернулись) — тот же порядок, ответы и вопрос
+  const [stored] = useState(() => loadAttempt(storeKey, pool));
+  const [seed] = useState(() => stored?.seed ?? newSeed());
+  const choose = !stored && needsSizeChoice(mode, pool.length);
+  const [size, setSize] = useState<number | null>(
+    stored ? stored.ids.length : choose ? null : pool.length,
   );
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number[]>>({});
+  const [startedAt, setStartedAt] = useState(
+    () => stored?.startedAt ?? new Date().toISOString(),
+  );
+  const questions = useMemo(
+    () =>
+      size === null
+        ? []
+        : attemptQuestions(pool, { seed, size, ids: stored?.ids, shuffleOptions }),
+    [pool, size, seed, stored, shuffleOptions],
+  );
+  const poolById = useMemo(() => new Map(pool.map((p) => [p.id, p])), [pool]);
+  const [index, setIndex] = useState(() =>
+    stored ? Math.max(0, Math.min(stored.index, stored.ids.length - 1)) : 0,
+  );
+  const [answers, setAnswers] = useState<Record<string, number[]>>(
+    () => stored?.answers ?? {},
+  );
   /** Проверенные ответы: ключ и пояснение — от базы (check_exam_answer) */
   const [checked, setChecked] = useState<
     Record<string, { correct: number[]; explanation: string }>
@@ -203,7 +233,13 @@ export function PracticeRunner({
   const [result, setResult] = useState<PracticeResult | null>(null);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const timed = mode === "exam";
-  const [left, setLeft] = useState(() => examModeSeconds(pool.length));
+  const [left, setLeft] = useState(() =>
+    Math.max(
+      1,
+      examModeSeconds(pool.length) -
+        (stored ? Math.round((Date.now() - Date.parse(stored.startedAt)) / 1000) : 0),
+    ),
+  );
   const submitRef = useRef<() => void>(() => {});
   const topRef = useRef<HTMLDivElement>(null);
 
@@ -215,6 +251,19 @@ export function PracticeRunner({
   const correctOf = key?.correct ?? [];
   const answeredCount = Object.values(answers).filter((a) => a.length).length;
   const last = index === questions.length - 1;
+
+  // Попытка — в sessionStorage до сдачи
+  useEffect(() => {
+    if (result || size === null || !questions.length) return;
+    saveAttempt(storeKey, {
+      v: 1,
+      seed,
+      ids: questions.map((x) => x.id),
+      answers,
+      index,
+      startedAt,
+    });
+  }, [storeKey, seed, questions, answers, index, startedAt, result, size]);
 
   async function submit() {
     if (saving || result) return;
@@ -238,6 +287,7 @@ export function PracticeRunner({
       setElapsed(
         Math.max(0, Math.round((Date.now() - Date.parse(startedAt)) / 1000)),
       );
+      clearAttempt(storeKey);
       setResult(saved);
       onSaved();
     } catch (e) {
@@ -271,8 +321,10 @@ export function PracticeRunner({
     topRef.current?.scrollIntoView({ block: "start" });
   }
 
-  function pick(option: number) {
+  /** option — позиция на экране; в ответе — исходный индекс варианта. */
+  function pick(shown: number) {
     if (!q || revealed) return;
+    const option = q.order[shown];
     setAnswers((a) => {
       const prev = a[q.id] ?? [];
       const next = multi
@@ -293,7 +345,7 @@ export function PracticeRunner({
           <PracticeResultView
             mode={mode}
             result={result}
-            questions={questions}
+            questions={questions.map((x) => poolById.get(x.id) ?? x)}
             elapsedSec={timed ? elapsed : null}
             onDone={onClose}
             onBlink={onBlink}
@@ -393,9 +445,10 @@ export function PracticeRunner({
             className="flex flex-col gap-2.5"
           >
             {q.options.map((option, i) => {
-              const on = chosen.includes(i);
-              const right = revealed && correctOf.includes(i);
-              const bad = revealed && on && !correctOf.includes(i);
+              const original = q.order[i];
+              const on = chosen.includes(original);
+              const right = revealed && correctOf.includes(original);
+              const bad = revealed && on && !correctOf.includes(original);
               const state = !revealed
                 ? undefined
                 : right

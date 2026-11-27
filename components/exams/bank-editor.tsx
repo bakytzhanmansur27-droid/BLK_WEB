@@ -53,6 +53,7 @@ import {
 } from "@/lib/exams/bank-import";
 import { bankSettingsApi } from "@/lib/exams/bank-settings";
 import { BANK_TEMPLATE_PLATONUS } from "@/lib/exams/bank-platonus";
+import { examsApi } from "@/lib/exams/client";
 import { examDayTitle, type Exam } from "@/lib/exams/exams";
 import { tr } from "@/lib/i18n";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -338,6 +339,7 @@ export function BankEditor({
           <p className="text-sm text-blk-muted">
             {exam.group} · {examDayTitle(exam.date)}, {exam.startsAt}
           </p>
+          <ShuffleSwitch exam={exam} />
         </header>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -706,6 +708,64 @@ export function BankEditor({
         </Modal>
       )}
     </Modal>
+  );
+}
+
+/**
+ * «Перемешивать варианты» экзамена (по умолчанию да): порядок вопросов и
+ * вариантов в каждой попытке студента свой. Вопросы с «Все перечисленное» и
+ * т. п. не перемешиваются никогда (lib/exams/shuffle.ts).
+ */
+function ShuffleSwitch({ exam }: { exam: Exam }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void examsApi.shuffleOptions(exam).then((v) => alive && setOn(v));
+    return () => {
+      alive = false;
+    };
+  }, [exam]);
+  if (on === null) return null;
+  async function toggle() {
+    const next = !on;
+    setPending(true);
+    try {
+      await examsApi.setShuffleOptions(exam, next);
+      setOn(next);
+      toast.success(next ? tr("common.exam_bank.shuffle_on_saved") : tr("common.exam_bank.shuffle_off_saved"));
+    } catch (e) {
+      toastDataError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="mt-2 flex items-start justify-between gap-4 rounded-xl border border-blk-border bg-(--blk-surface) px-4 py-3">
+      <div className="min-w-0">
+        <p id="bank-shuffle-label" className="text-sm font-medium">
+          {tr("common.exam_bank.shuffle")}
+        </p>
+        <p className="mt-0.5 text-sm text-blk-muted">{tr("common.exam_bank.shuffle_hint")}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby="bank-shuffle-label"
+        disabled={pending}
+        onClick={() => void toggle()}
+        className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-60 ${
+          on ? "border-blk-accent/60 bg-blk-accent" : "border-blk-border bg-(--blk-surface-2)"
+        }`}
+      >
+        <span
+          className={`inline-block size-4.5 rounded-full bg-white shadow transition-transform ${
+            on ? "translate-x-5.5" : "translate-x-0.5"
+          }`}
+        />
+      </button>
+    </div>
   );
 }
 

@@ -1253,5 +1253,9 @@
   "exam_bank.filter_all": "All",
   "exam_bank.filter_errors": "Errors only",
   "exam_bank.filter_no_answer": "No answer only",
-  "exam_bank.filter_several": "Several correct"
+  "exam_bank.filter_several": "Several correct",
+  "exam_bank.shuffle": "Shuffle options",
+  "exam_bank.shuffle_hint": "Each student attempt gets its own order of questions and options, so the correct answer is not always A. Questions with “All of the above”, “A and B” and similar are not shuffled.",
+  "exam_bank.shuffle_on_saved": "Options will be shuffled",
+  "exam_bank.shuffle_off_saved": "Options keep the bank order"
 }

@@ -136,11 +136,22 @@ function demoBankQuestions(db: Database, exam: Exam) {
   return bank?.status === "published" ? bank.questions.filter((q) => q.correct !== null) : null;
 }
 
+/** «Перемешивать варианты» в демо: id экзамена → false (нет записи — да). */
+const DEMO_SHUFFLE_KEY = "blk-exam-shuffle-demo";
+function demoShuffle(): Record<string, boolean> {
+  try {
+    return JSON.parse(window.localStorage.getItem(DEMO_SHUFFLE_KEY) ?? "{}") as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
 /** Пул демо — как exam_practice_pool: вопросы опубликованного банка без ключей. */
 export function demoPool(db: Database, exam: Exam): ExamPool {
   const questions = demoBankQuestions(db, exam);
   if (!questions) return EMPTY_POOL;
-  return poolFromQuestions(
+  const shuffleOptions = typeof window === "undefined" || demoShuffle()[exam.id] !== false;
+  return { ...poolFromQuestions(
     questions.map((q) => ({
       id: q.id,
       topic: q.topic,
@@ -151,7 +162,7 @@ export function demoPool(db: Database, exam: Exam): ExamPool {
       explanation: "",
     })),
     true,
-  );
+  ), shuffleOptions };
 }
 
 /** Ключ и пояснение вопроса в демо (как check_exam_answer). */
@@ -250,6 +261,27 @@ export const examsApi = {
   },
 
   /** Пул подготовки: вопросы опубликованного банка по темам, без ключей. */
+  /** «Перемешивать варианты» экзамена (редактор); колонки нет — да. */
+  async shuffleOptions(exam: Exam): Promise<boolean> {
+    if (!isSupabaseConfigured) return demoShuffle()[exam.id] !== false;
+    const { data, error } = await client()
+      .from("exams")
+      .select("shuffle_options")
+      .eq("id", exam.id)
+      .maybeSingle();
+    if (error) return true;
+    return (data as { shuffle_options?: boolean } | null)?.shuffle_options !== false;
+  },
+
+  /** Только админ или назначенный преподаватель (set_exam_shuffle). */
+  async setShuffleOptions(exam: Exam, on: boolean): Promise<void> {
+    if (!isSupabaseConfigured) {
+      window.localStorage.setItem(DEMO_SHUFFLE_KEY, JSON.stringify({ ...demoShuffle(), [exam.id]: on }));
+      return;
+    }
+    await run(client().rpc("set_exam_shuffle", { p_exam: exam.id, p_on: on }));
+  },
+
   async pool(db: Database, exam: Exam): Promise<ExamPool> {
     if (!isSupabaseConfigured) return demoPool(db, exam);
     const data = await run<PoolJson>(

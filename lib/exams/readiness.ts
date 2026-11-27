@@ -26,7 +26,8 @@ export type PoolQuestion = {
 export type PoolTopic = { key: string; title: string; questions: PoolQuestion[] };
 
 /** Пул подготовки = вопросы опубликованного банка экзамена, по темам. */
-export type ExamPool = { published: boolean; topics: PoolTopic[] };
+/** shuffleOptions — «Перемешивать варианты» экзамена (нет — да). */
+export type ExamPool = { published: boolean; topics: PoolTopic[]; shuffleOptions?: boolean };
 
 /** Тема без названия — «Общие вопросы». */
 export const topicTitle = (title: string) => title || tr("common.exam_bank.topic_general");

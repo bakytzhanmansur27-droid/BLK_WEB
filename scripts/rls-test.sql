@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261130130000_exam_bank_limits должны быть применены.
+-- Миграции до 20261130140000_exam_shuffle должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -2876,6 +2876,8 @@ declare
     'exam_bank_editor', 'check_exam_answer',
     -- остаток дневного лимита ИИ банка учреждения (миграция 20261130130000_exam_bank_limits)
     'exam_bank_ai_left',
+    -- «Перемешивать варианты» — только редактор экзамена (миграция 20261130140000_exam_shuffle)
+    'set_exam_shuffle',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -5789,6 +5791,91 @@ begin
   perform pg_temp.check('exam_bank_limits', 'сверх дневного лимита — отказ', s_take2 = 'false', s_take2);
   perform pg_temp.check('exam_bank_limits', 'остаток видит преподаватель', s_left_tea = '10', s_left_tea);
   perform pg_temp.check('exam_bank_limits', 'остаток студенту — нет', s_left_stu like 'error:%Нет доступа%', s_left_stu);
+end;
+$$;
+
+-- =============================================================================
+-- Перемешивание вариантов (миграция 20261130140000_exam_shuffle):
+-- exams.shuffle_options — по умолчанию да, меняет редактор экзамена
+-- (назначенный преподаватель или админ) через set_exam_shuffle; студент и
+-- преподаватель без назначения — нет; студент получает значение в пуле.
+-- Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  v_inst uuid;
+  v_group text;
+  v_tid text;
+  e1 uuid;
+  e2 uuid;
+  s_err text;
+  s_default text;
+  s_stu text;
+  s_tea text;
+  s_tea_other text;
+  s_adm text;
+  s_pool text;
+  s_direct text;
+begin
+  select s.institution_id, s.group_id into v_inst, v_group
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id into v_tid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_inst is null or v_tid is null or adm is null
+     or not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'exams'
+                       and column_name = 'shuffle_options') then
+    perform pg_temp.check('exam_shuffle', 'перемешивание вариантов', null,
+      'нет тестовых аккаунтов или колонки exams.shuffle_options — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at, teacher_id)
+    values (v_inst, v_group, 'rls-test перемешивание', date '2026-12-20', '09:00', '10:00', v_tid)
+    returning id into e1;
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at)
+    values (v_inst, v_group, 'rls-test без преподавателя', date '2026-12-21', '09:00', '10:00')
+    returning id into e2;
+    select shuffle_options::text into s_default from public.exams where id = e1;
+
+    s_stu := pg_temp.val(stu, format('select public.set_exam_shuffle(%L, false)::text', e1));
+    s_tea_other := pg_temp.val(tea, format('select public.set_exam_shuffle(%L, false)::text', e2));
+    s_direct := pg_temp.run(tea, format('update public.exams set shuffle_options = false where id = %L', e1));
+    s_tea := pg_temp.val(tea, format('select public.set_exam_shuffle(%L, false)::text', e1));
+    -- val откатывает свою запись — записываем по-настоящему
+    perform pg_temp.login(tea);
+    perform public.set_exam_shuffle(e1, false);
+    reset role;
+    perform pg_temp.clear_claims();
+    s_pool := pg_temp.val(stu, format('select (public.exam_practice_pool(%L) ->> ''shuffle_options'')', e1));
+    s_adm := pg_temp.val(adm, format('select public.set_exam_shuffle(%L, true)::text', e2));
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then s_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('exam_shuffle', 'сценарии выполнились без ошибок', s_err is null, s_err);
+  perform pg_temp.check('exam_shuffle', 'по умолчанию — перемешивать', s_default = 'true', s_default);
+  perform pg_temp.check('exam_shuffle', 'студент не меняет', s_stu like 'error:%Нет доступа%', s_stu);
+  perform pg_temp.check('exam_shuffle', 'преподаватель без назначения не меняет', s_tea_other like 'error:%Нет доступа%', s_tea_other);
+  perform pg_temp.check('exam_shuffle', 'напрямую update преподавателю закрыт', pg_temp.denied(s_direct), s_direct);
+  perform pg_temp.check('exam_shuffle', 'назначенный преподаватель выключает', s_tea = 'false', s_tea);
+  perform pg_temp.check('exam_shuffle', 'студент видит настройку в пуле', s_pool = 'false', s_pool);
+  perform pg_temp.check('exam_shuffle', 'админ меняет у любого экзамена', s_adm = 'true', s_adm);
 end;
 $$;
 

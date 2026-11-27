@@ -67,6 +67,8 @@ export const examRow = (e: ExamInput) => ({
  */
 export type PoolJson = {
   published?: boolean;
+  /** Миграция 20261130140000_exam_shuffle; нет — перемешивать */
+  shuffle_options?: boolean;
   questions?: {
     id: string;
     position: number;
@@ -76,8 +78,8 @@ export type PoolJson = {
   }[];
 };
 
-export const mapPool = (p: PoolJson | null): ExamPool =>
-  poolFromQuestions(
+export const mapPool = (p: PoolJson | null): ExamPool => ({
+  ...poolFromQuestions(
     (Array.isArray(p?.questions) ? p.questions : []).map((q) => ({
       id: q.id,
       position: q.position,
@@ -88,4 +90,6 @@ export const mapPool = (p: PoolJson | null): ExamPool =>
       explanation: "",
     })),
     p?.published === true,
-  );
+  ),
+  shuffleOptions: p?.shuffle_options !== false,
+});

@@ -333,6 +333,7 @@ export function ExamPrep({
           exam={exam}
           mode={run.mode}
           questions={run.questions}
+          shuffleOptions={pool.shuffleOptions !== false}
           studentId={studentId}
           onClose={() => setRun(null)}
           onSaved={() => setVersion((v) => v + 1)}
