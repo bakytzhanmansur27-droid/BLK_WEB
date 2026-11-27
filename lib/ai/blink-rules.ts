@@ -223,8 +223,7 @@ ${stripTags(platform)}
   return `<context>
 Роль: ${ROLE[role]}.
 Язык интерфейса: ${LANGUAGE[language]}.
-Дисциплины пользователя: ${list.length ? list.join(", ") : "не указаны"}.
-${data}${onScreen}${known}Разделы приложения (называй только их):
+${list.length ? `Дисциплины пользователя (называй, только если вопрос про них): ${list.join(", ")}.\n` : ""}${data}${onScreen}${known}Разделы приложения (называй только их):
 ${BLINK_NAVIGATION[role].map((s) => `— ${s.name}: ${s.what}`).join("\n")}
 </context>`;
 }

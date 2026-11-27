@@ -9,6 +9,7 @@
  * проверяет тип и размер: фото и PDF — в Gemini как inline-данные, TXT и
  * DOCX — извлечённым текстом.
  */
+import { isContinuation } from "./continuation";
 
 export const BLINK_ATTACH_BUCKET = "blink-attachments";
 /** Не больше файлов в одном сообщении. */
@@ -218,9 +219,12 @@ export function lastAttachments(
 const ABOUT_FILES =
   /картин|фото|сурет|скрин|изображ|файл|документ|pdf|пдф|методич|лаб|зертхана|тетрад|конспект на|на листе|image|photo|picture|file|document|screenshot|\blab/i;
 
+/** Вопрос явно про файл или фото («на картинке», «в методичке», «лаба»). */
+export const aboutFiles = (question: string) => ABOUT_FILES.test(question);
+
 /**
- * Прежние вложения диалога — в запрос, только если вопрос про них: прямое
- * продолжение (вложения — у предыдущего сообщения пользователя) или явное
+ * Прежние вложения диалога — в запрос, только если вопрос про них: короткое
+ * продолжение («подробнее», «ещё») сразу после сообщения с вложениями или явное
  * упоминание файла / фото. Иначе старый файл перебивал разговор: «вот по этим
  * предметам» после карточки пар уходило в модель с давней методичкой.
  */
@@ -233,6 +237,6 @@ export function earlierAttachmentsFor(
   if (!files.length) return [];
   const users = messages.filter((m) => m.role === "user");
   const previous = users[users.length - 1];
-  if (previous?.attachments?.length) return files;
-  return ABOUT_FILES.test(question) ? files : [];
+  if (previous?.attachments?.length && isContinuation(question)) return files;
+  return aboutFiles(question) ? files : [];
 }

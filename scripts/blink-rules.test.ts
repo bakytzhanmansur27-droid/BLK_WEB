@@ -199,7 +199,10 @@ describe("A4. В Gemini — минимум данных", () => {
     assert.equal(body.systemInstruction.parts[0].text, BLINK_SYSTEM);
     const last = body.contents.at(-1)!.parts[0].text;
     assert.match(last, /Роль: студент\./);
-    assert.match(last, /Дисциплины пользователя: Алгоритмы, Базы данных\./);
+    assert.match(
+      last,
+      /Дисциплины пользователя \(называй, только если вопрос про них\): Алгоритмы, Базы данных\./,
+    );
     for (const section of ["Главная", "Оценки", "QR", "Учёба", "Профиль"])
       assert.ok(last.includes(`— ${section}:`), section);
     assert.match(last, /<question>\nМои оценки по алгоритмам\n<\/question>$/);
@@ -485,6 +488,7 @@ describe("A7. ai_usage — каждый вызов, без текстов", () =
     assert.equal(rows.length, 1);
     const payload = rows[0].payload as Record<string, unknown>;
     assert.deepEqual(Object.keys(payload).sort(), [
+      "context",
       "fallback_used",
       "feature",
       "http_429",
@@ -499,6 +503,17 @@ describe("A7. ai_usage — каждый вызов, без текстов", () =
     assert.equal(payload.status, "ok");
     assert.equal(payload.feature, "blink");
     assert.equal(payload.output_chars, reply.length);
+    // Источники контекста — только флаги и счётчики
+    assert.deepEqual(payload.context, {
+      platform_data: false,
+      history_n: 0,
+      attachments_n: 0,
+      earlier_n: 0,
+      memory: "none",
+      memory_n: 0,
+      continuation: false,
+      strict: false,
+    });
     const json = JSON.stringify(payload);
     for (const text of [question, reply, STUDENT.uid, STUDENT.email!])
       assert.ok(!json.includes(text), `в журнале: ${text}`);

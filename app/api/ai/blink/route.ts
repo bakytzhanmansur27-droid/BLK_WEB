@@ -13,6 +13,7 @@ import {
   type BlinkStreamEvent,
 } from "@/lib/blink/ai";
 import {
+  BLINK_MAX_HISTORY,
   BLINK_MAX_QUESTION,
   REFUSALS,
   cooldownText,
@@ -27,7 +28,11 @@ import {
   blinkWithGemini,
   type BlinkAiInput,
 } from "@/lib/blink/server";
-import { BLINK_ATTACH_MAX, isOwnAttachmentPath } from "@/lib/blink/attachments";
+import {
+  BLINK_ATTACH_MAX,
+  aboutFiles,
+  isOwnAttachmentPath,
+} from "@/lib/blink/attachments";
 import {
   AttachmentError,
   loadAttachments,
@@ -41,6 +46,9 @@ import {
   type MemoryState,
 } from "@/lib/blink/memory-server";
 import { buildPlatformContext } from "@/lib/blink/platform-server";
+import { isContinuation } from "@/lib/blink/continuation";
+import { needsPlatformData } from "@/lib/blink/context-use";
+import type { AiContextFlags } from "@/lib/ai/usage";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
 import { enterRequestLocale, requestLocale } from "@/lib/i18n/server";
@@ -197,6 +205,14 @@ export async function POST(request: Request) {
   )
     return error(400, "Неверный запрос", "invalid");
   const question = body.question.trim();
+  const subjectList = (subjects as string[])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, BLINK_MAX_SUBJECTS);
+  const shownList = (shown as string[]).map((s) => s.trim()).filter(Boolean);
+  // Данные платформы и дисциплины — только когда вопрос про них (пилот 27.11:
+  // «Да составь план» про Халка получил план «по философии»)
+  const useData = needsPlatformData(question, history, subjectList, shownList);
 
   const language = requestLocale(request);
   const lang = detectLanguage(question, language);
@@ -218,6 +234,17 @@ export async function POST(request: Request) {
 
   const trace = newTrace();
   const startedAt = Date.now();
+  // Источники контекста — в журнал (флаги и счётчики, без текстов)
+  const context: AiContextFlags = {
+    platform_data: false,
+    history_n: Math.min(history.length, BLINK_MAX_HISTORY - 1),
+    attachments_n: attachments.length,
+    earlier_n: 0,
+    memory: "none",
+    memory_n: 0,
+    continuation: isContinuation(question),
+    strict: false,
+  };
   const log = (status: Parameters<typeof logAiUsage>[0]["status"]) =>
     logAiUsage({
       institutionId: auth.institutionId,
@@ -226,6 +253,7 @@ export async function POST(request: Request) {
       status,
       trace,
       startedAt,
+      context,
     });
 
   // Вложения — до лимита: неверный файл не тратит вопрос. Скачивание — под
@@ -246,13 +274,17 @@ export async function POST(request: Request) {
       after(() =>
         removeOldAttachments(auth.supabase, institutionId, auth.userId),
       );
-  } else if (earlier.length) {
-    // Файлы прошлых сообщений: удалённые (7 дней) и неподходящие — без них
+  } else if (earlier.length && (aboutFiles(question) || isContinuation(question))) {
+    // Файлы прошлых сообщений — только если вопрос про них или продолжает
+    // разговор о них; удалённые (7 дней) и неподходящие — без них
     try {
       const loaded = await loadAttachments(auth.supabase, earlier, {
         earlier: true,
       });
-      if (loaded.files.length) files = loaded;
+      if (loaded.files.length) {
+        files = loaded;
+        context.earlier_n = loaded.files.length;
+      }
     } catch (e) {
       logError("blink: earlier attachments", e);
     }
@@ -286,20 +318,27 @@ export async function POST(request: Request) {
     loadMemory(auth.supabase, auth.userId, auth.institutionId).catch(
       (): MemoryState => ({ enabled: false, reason: "unavailable" }),
     ),
-    buildPlatformContext(auth.supabase, role, auth.userId),
+    useData
+      ? buildPlatformContext(auth.supabase, role, auth.userId)
+      : Promise.resolve(null),
   ]);
+  context.platform_data = useData;
+  context.strict = strict;
+  context.memory = memory.enabled
+    ? "on"
+    : memory.reason === "unavailable"
+      ? "none"
+      : "off";
+  context.memory_n = memory.enabled ? memory.facts.length : 0;
 
   const userId = auth.userId;
   const input: BlinkAiInput = {
     question,
     role,
     language,
-    subjects: (subjects as string[])
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, BLINK_MAX_SUBJECTS),
+    subjects: useData ? subjectList : [],
     history,
-    shown: (shown as string[]).map((s) => s.trim()).filter(Boolean),
+    shown: shownList,
     files,
     strict,
     platform,

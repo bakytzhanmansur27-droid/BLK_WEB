@@ -10,6 +10,27 @@ import { GenerateTestError } from "./test-generator";
 export type AiFeature = "blink" | "generate-test" | "blink-memory";
 
 /**
+ * Источники контекста вопроса Blink — колонка ai_usage.context (миграция
+ * 20261127120000_ai_usage_context): только флаги и счётчики, без текстов.
+ */
+export type AiContextFlags = {
+  /** «Данные студента / преподавателя» и список дисциплин ушли в модель */
+  platform_data: boolean;
+  /** Сообщений истории диалога в запросе (до BLINK_MAX_HISTORY - 1) */
+  history_n: number;
+  /** Вложений этого сообщения */
+  attachments_n: number;
+  /** Прежних вложений диалога */
+  earlier_n: number;
+  /** Память Blink: on — включена, off — выключена, none — нет в базе */
+  memory: "on" | "off" | "none";
+  memory_n: number;
+  /** Короткое продолжение («да», «ещё») — с подсказкой темы */
+  continuation: boolean;
+  strict: boolean;
+};
+
+/**
  * Итог вызова — колонка ai_usage.status (check — миграция
  * 20261104120000_ai_fallback): ok — ответила основная модель, fallback —
  * запасная; quota_429 / overloaded — не ответила ни одна (последняя — 429
@@ -88,6 +109,8 @@ export function logAiUsage(entry: {
   status: AiUsageStatus;
   trace: GeminiTrace;
   startedAt: number;
+  /** Источники контекста (Blink); без колонки — запись без них */
+  context?: AiContextFlags;
 }) {
   if (!isSupabaseConfigured || !process.env.SUPABASE_SECRET_KEY) return;
   const latency = Math.max(0, Date.now() - entry.startedAt);
@@ -98,30 +121,34 @@ export function logAiUsage(entry: {
         role: entry.role,
         feature: entry.feature,
       };
-      const { error } = await createAdminClient()
-        .from("ai_usage")
-        .insert([
-          {
-            ...base,
-            model: entry.trace.model,
-            fallback_used: entry.trace.fallbackUsed,
-            status: entry.status,
-            latency_ms: latency,
-            input_chars: entry.trace.inputChars,
-            output_chars: entry.trace.outputChars,
-            http_429: entry.trace.http429,
-          },
-          ...handledAttempts(entry.status, entry.trace).map((a) => ({
-            ...base,
-            model: a.model,
-            fallback_used: true,
-            status: a.status,
-            latency_ms: Math.max(0, Math.round(a.latencyMs)),
-            input_chars: 0,
-            output_chars: 0,
-            http_429: 0,
-          })),
-        ]);
+      const rows = (withContext: boolean) => [
+        {
+          ...base,
+          ...(withContext && entry.context ? { context: entry.context } : {}),
+          model: entry.trace.model,
+          fallback_used: entry.trace.fallbackUsed,
+          status: entry.status,
+          latency_ms: latency,
+          input_chars: entry.trace.inputChars,
+          output_chars: entry.trace.outputChars,
+          http_429: entry.trace.http429,
+        },
+        ...handledAttempts(entry.status, entry.trace).map((a) => ({
+          ...base,
+          model: a.model,
+          fallback_used: true,
+          status: a.status,
+          latency_ms: Math.max(0, Math.round(a.latencyMs)),
+          input_chars: 0,
+          output_chars: 0,
+          http_429: 0,
+        })),
+      ];
+      const admin = createAdminClient();
+      let { error } = await admin.from("ai_usage").insert(rows(true));
+      // Колонки context ещё нет (код раньше миграции) — без неё
+      if (error && entry.context && /PGRST204|42703/.test(error.code ?? ""))
+        ({ error } = await admin.from("ai_usage").insert(rows(false)));
       if (error) console.warn("[ai/usage]", error.message);
     } catch (e) {
       console.warn("[ai/usage]", (e as Error).message);

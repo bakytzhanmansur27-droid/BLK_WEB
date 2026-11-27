@@ -16,6 +16,7 @@ import {
   blinkSystem,
   finalizeAnswer,
 } from "../lib/ai/blink-rules";
+import { needsPlatformData } from "../lib/blink/context-use";
 import { continuationTopic, isContinuation } from "../lib/blink/continuation";
 import { localAnswer } from "../lib/blink/local";
 import { REFUSALS } from "../lib/blink/refusals";
@@ -28,6 +29,46 @@ const HULK_DIALOG = [
   { role: "user" as const, text: "Тогда как ты можешь помочь по реферату?" },
   { role: "assistant" as const, text: "Могу составить план, введение, выводы." },
 ];
+
+describe("Blink: контекст только по делу", () => {
+  const subjects = ["Философия", "Базы данных"];
+  it("данные платформы — только когда вопрос про пары, оценки, сроки, свои предметы", () => {
+    for (const q of [
+      "Что у меня по философии?",
+      "Какие пары завтра?",
+      "Мои оценки",
+      "Что горит по дедлайнам?",
+      "Как подготовиться к экзамену?",
+      "Ертең қандай сабақ бар?",
+      "What is my schedule today?",
+    ])
+      assert.ok(needsPlatformData(q, [], subjects), q);
+    for (const q of [
+      HULK,
+      "Тогда как ты можешь помочь по реферату?",
+      "Кто сильнее, Халк или Тор?",
+      "Расскажи анекдот",
+      "Почему небо голубое?",
+      "Какую игру поиграть вечером?",
+      "Месси туралы баяндама жаса",
+    ])
+      assert.ok(!needsPlatformData(q, [], subjects), q);
+  });
+  it("«Да составь план» про Халка — без данных; «эти предметы» после карточки — с данными", () => {
+    assert.ok(!needsPlatformData("Да составь план", HULK_DIALOG, subjects));
+    const card = [
+      { role: "user" as const, text: "Пары завтра" },
+      { role: "assistant" as const, text: "Показал: Пары завтра: 09:00 Философия" },
+    ];
+    assert.ok(needsPlatformData("Вот по этим надо подготовиться", card, subjects));
+    assert.ok(needsPlatformData("давай", card, subjects));
+  });
+  it("в модель без данных — нет строки дисциплин", () => {
+    const ctx = blinkContext("student", "ru", []);
+    assert.doesNotMatch(ctx, /Дисциплины пользователя/);
+    assert.doesNotMatch(ctx, /Данные студента/);
+  });
+});
 
 describe("Blink: короткие продолжения — к последней теме пользователя", () => {
   it("распознаёт продолжения (ru / kk / en) и не путает с новым вопросом", () => {
