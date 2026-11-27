@@ -1117,7 +1117,7 @@
   "exam_bank.err_few_options": "Fewer than 2 answer options",
   "exam_bank.err_many_options": "More than {value} answer options",
   "exam_bank.err_correct_not_option": "Correct answer “{value}” is not one of the options",
-  "exam_bank.err_several_correct": "Several correct answers marked — one is needed",
+  "exam_bank.err_several_correct": "Several correct answers (not supported)",
   "exam_bank.err_duplicate": "Duplicate question (line {value})",
   "exam_bank.err_duplicate_options": "Answer options repeat",
   "exam_bank.err_too_long": "Text is too long — at most {value} characters",
@@ -1224,5 +1224,9 @@
   "exam_bank.teacher_none": "No teacher assigned — only the administration can upload materials",
   "exam_bank.teacher_outside": "The teacher is not in the system — only the administration can upload materials",
   "exam_bank.f_teacher_hint": "The assigned teacher uploads preparation materials for students. If the teacher is not in the system, the administration uploads them.",
-  "exam_bank.topic_general": "General questions"
+  "exam_bank.topic_general": "General questions",
+  "exam_bank.format_platonus": "Format: Platonus",
+  "exam_bank.preview_several": "Several correct answers (not supported): {n} — these questions are not imported",
+  "exam_bank.preview_media": "{n} questions contained images or tables — they were not imported",
+  "exam_bank.template_platonus": "Platonus template"
 }

@@ -47,6 +47,7 @@ import {
   finishImport,
   type AiConfidence,
 } from "@/lib/exams/bank-import";
+import { BANK_TEMPLATE_PLATONUS } from "@/lib/exams/bank-platonus";
 import { examDayTitle, type Exam } from "@/lib/exams/exams";
 import { tr } from "@/lib/i18n";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -299,6 +300,19 @@ export function BankEditor({
           >
             <Download aria-hidden className="size-4" />
             {tr("common.exam_bank.template_csv")}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              download(
+                new Blob([BANK_TEMPLATE_PLATONUS.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" }),
+                tr("common.exam_bank.template_file", { ext: "platonus.txt" }),
+              )
+            }
+            className={secondaryButtonClass}
+          >
+            <Download aria-hidden className="size-4" />
+            {tr("common.exam_bank.template_platonus")}
           </button>
           <button
             type="button"

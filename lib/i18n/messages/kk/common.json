@@ -1117,7 +1117,7 @@
   "exam_bank.err_few_options": "Жауап нұсқалары 2-ден аз",
   "exam_bank.err_many_options": "Жауап нұсқалары {value}-дан көп",
   "exam_bank.err_correct_not_option": "Дұрыс жауап «{value}» нұсқалардың ішінде жоқ",
-  "exam_bank.err_several_correct": "Бірнеше дұрыс жауап белгіленген — біреуі керек",
+  "exam_bank.err_several_correct": "Бірнеше дұрыс жауап (қолдау көрсетілмейді)",
   "exam_bank.err_duplicate": "Сұрақ қайталанады ({value}-жол)",
   "exam_bank.err_duplicate_options": "Жауап нұсқалары қайталанады",
   "exam_bank.err_too_long": "Мәтін тым ұзын — {value} таңбадан аспауы керек",
@@ -1224,5 +1224,9 @@
   "exam_bank.teacher_none": "Оқытушы тағайындалмаған — материалдарды тек әкімшілік жүктей алады",
   "exam_bank.teacher_outside": "Оқытушы жүйеде жоқ — материалдарды тек әкімшілік жүктей алады",
   "exam_bank.f_teacher_hint": "Тағайындалған оқытушы студенттердің дайындығына материалдар жүктейді. Оқытушы жүйеде болмаса, материалдарды әкімшілік жүктейді.",
-  "exam_bank.topic_general": "Жалпы сұрақтар"
+  "exam_bank.topic_general": "Жалпы сұрақтар",
+  "exam_bank.format_platonus": "Пішім: Платонус",
+  "exam_bank.preview_several": "Бірнеше дұрыс жауап (қолдау көрсетілмейді): {n} — бұл сұрақтар импортталмайды",
+  "exam_bank.preview_media": "{n} сұрақта суреттер немесе кестелер болды — олар импортталмады",
+  "exam_bank.template_platonus": "Платонус үлгісі"
 }

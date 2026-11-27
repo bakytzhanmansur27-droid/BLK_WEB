@@ -9,17 +9,40 @@
  * Таблица: вопрос, A…F, правильный, тема, пояснение (заголовки — по-русски,
  * по-казахски или по-английски; без заголовка — по порядку колонок).
  *
+ * Формат Платонуса (<question>, <variant>, <variantright>) — bank-platonus.ts,
+ * выбор формата — parseBank() в bank-parse.ts.
+ *
  * Вопрос без правильного ответа — не ошибка, а «ответ не указан»: его потом
  * находит ИИ или преподаватель. Ошибки — с номером строки источника.
- * Пределы — как check и триггер exam_bank_questions_guard в базе.
+ * Пределы длины — как check и триггер exam_bank_questions_guard в базе
+ * (миграция 20261130130000_exam_bank_limits: только защита от мусора).
+ * Число вопросов в банке и размер файла — настройки учреждения
+ * (BankSettings, по умолчанию BANK_DEFAULTS).
  */
 import { tr } from "@/lib/i18n";
 
+/** Настройки банка учреждения (institution_settings, миграция 20261130130000). */
+export type BankSettings = {
+  /** exam_bank_max_questions — вопросов в одном банке */
+  maxQuestions: number;
+  /** exam_bank_max_file_mb — размер файла импорта */
+  maxFileMb: number;
+  /** ai_daily_question_limit — вопросов ИИ-обработки на учреждение в сутки */
+  aiDailyLimit: number;
+};
+
+export const BANK_DEFAULTS: BankSettings = {
+  maxQuestions: 20_000,
+  maxFileMb: 50,
+  aiDailyLimit: 1500,
+};
+
 export const BANK_LIMITS = {
-  questions: 1000,
-  fileBytes: 5 * 1024 * 1024,
-  text: 2000,
-  option: 500,
+  /** По умолчанию; настоящий предел — BankSettings.maxQuestions */
+  questions: BANK_DEFAULTS.maxQuestions,
+  fileBytes: BANK_DEFAULTS.maxFileMb * 1024 * 1024,
+  text: 20_000,
+  option: 20_000,
   topic: 200,
   explanation: 1000,
   minOptions: 2,
@@ -60,6 +83,10 @@ export type ParsedBankQuestion = {
   errors: BankIssue[];
   /** Ответ не указан — не ошибка */
   noAnswer: boolean;
+  /** Платонус: уровень из <questionN> */
+  level?: number;
+  /** В вопросе были картинки или таблицы — не импортированы */
+  media?: boolean;
 };
 
 /** Текст ошибки на языке интерфейса. */
@@ -79,7 +106,7 @@ export function cleanBankText(text: string): string {
   return text
     .replace(/\*\*|__/g, "")
     .replace(/[   ]/g, " ")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/[\u0000-\u001f\u007f\uE000-\uE002]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -400,7 +427,7 @@ export function questionIssues(q: BankQuestionDraft): BankIssue[] {
   return errors;
 }
 
-function finish(
+export function finish(
   line: number,
   question: BankQuestionDraft,
   errors: BankIssue[],
@@ -464,14 +491,33 @@ export function finishImport(
   };
 }
 
-/** Сводка предпросмотра. */
+/** Несколько правильных ответов — отдельная строка предпросмотра. */
+export const hasSeveralCorrect = (item: ParsedBankQuestion) =>
+  item.errors.some((e) => e.code === "several_correct");
+
+/**
+ * Сводка предпросмотра. errors — с ошибками, кроме «несколько правильных»
+ * (их — several), media — вопросов с пропущенными картинками и таблицами.
+ */
 export function importSummary(items: ParsedBankQuestion[]) {
-  const valid = items.filter((i) => !i.errors.length);
+  let valid = 0;
+  let noAnswer = 0;
+  let several = 0;
+  let media = 0;
+  for (const i of items) {
+    if (i.media) media++;
+    if (!i.errors.length) {
+      valid++;
+      if (i.noAnswer) noAnswer++;
+    } else if (hasSeveralCorrect(i)) several++;
+  }
   return {
     total: items.length,
-    valid: valid.length,
-    errors: items.length - valid.length,
-    noAnswer: valid.filter((i) => i.noAnswer).length,
+    valid,
+    errors: items.length - valid - several,
+    noAnswer,
+    several,
+    media,
   };
 }
 
@@ -488,14 +534,20 @@ const extension = (name: string) => name.toLowerCase().split(".").pop() ?? "";
 /** Поддерживаемые расширения (accept у input). */
 export const BANK_FILE_ACCEPT = ".txt,.md,.csv,.xlsx,.docx";
 
-/** Файл → текст или таблица. Не больше 5 МБ; .doc, .pdf — объяснение. */
-export async function readBankFile(file: {
-  name: string;
-  size: number;
-  arrayBuffer: () => Promise<ArrayBuffer>;
-}): Promise<BankSource> {
-  if (file.size > BANK_LIMITS.fileBytes)
-    throw new BankFileError(tr("common.exam_bank.err_file_size", { mb: 5 }));
+/**
+ * Файл → текст или таблица (в браузере: файл на сервер не уходит). Не больше
+ * maxMb (настройка учреждения); .doc, .pdf — объяснение.
+ */
+export async function readBankFile(
+  file: {
+    name: string;
+    size: number;
+    arrayBuffer: () => Promise<ArrayBuffer>;
+  },
+  maxMb: number = BANK_DEFAULTS.maxFileMb,
+): Promise<BankSource> {
+  if (file.size > maxMb * 1024 * 1024)
+    throw new BankFileError(tr("common.exam_bank.err_file_size", { mb: maxMb }));
   const ext = extension(file.name);
   if (ext === "txt" || ext === "md") {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -511,16 +563,17 @@ export async function readBankFile(file: {
   }
   if (ext === "docx") {
     const { docxText } = await import("@/lib/ai/docx-text");
-    const text = await docxText(new Uint8Array(await file.arrayBuffer()), 20 * 1024 * 1024);
+    // XML .docx больше самого файла (сжат): потолок — с запасом, но конечный
+    const xmlMax = Math.min(400, Math.max(20, maxMb * 8)) * 1024 * 1024;
+    const text = await docxText(new Uint8Array(await file.arrayBuffer()), xmlMax, {
+      media: true,
+    });
     if (text === null) throw new BankFileError(tr("common.exam_bank.err_file_docx"));
     return { kind: "text", text };
   }
   throw new BankFileError(tr("common.exam_bank.err_file_type"));
 }
 
-/** Разбор источника любого вида. */
-export const parseBankSource = (source: BankSource) =>
-  source.kind === "text" ? parseBankText(source.text) : parseBankTable(source.rows);
 
 // ─── Шаблоны ────────────────────────────────────────────────────────────────
 

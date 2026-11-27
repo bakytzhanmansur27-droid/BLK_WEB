@@ -110,12 +110,19 @@ describe("банк: импорт текста", () => {
 
   it("сводка: без ошибок, с ошибками, без ответа", () => {
     const { items } = finishImport(parseBankText(BANK_TEMPLATE_TXT + "\n4. Сломан\nA) x"));
-    assert.deepEqual(importSummary(items), { total: 4, valid: 3, errors: 1, noAnswer: 1 });
+    assert.deepEqual(importSummary(items), {
+      total: 4,
+      valid: 3,
+      errors: 1,
+      noAnswer: 1,
+      several: 0,
+      media: 0,
+    });
   });
 
-  it("больше 1000 вопросов — лишние отброшены", () => {
+  it("больше места в банке (настройка учреждения) — лишние отброшены", () => {
     const text = Array.from({ length: 1003 }, (_, i) => `${i + 1}. Вопрос ${i}?\nA) x\nB) y`).join("\n");
-    const result = finishImport(parseBankText(text));
+    const result = finishImport(parseBankText(text), [], 1000);
     assert.equal(result.items.length, 1000);
     assert.equal(result.truncated, true);
   });

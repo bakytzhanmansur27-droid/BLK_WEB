@@ -15,11 +15,11 @@ import {
   finishImport,
   importSummary,
   issueText,
-  parseBankSource,
   readBankFile,
   type BankQuestionDraft,
   type BankSource,
 } from "@/lib/exams/bank-import";
+import { parseBank } from "@/lib/exams/bank-parse";
 import { tr } from "@/lib/i18n";
 
 const letter = (i: number) => String.fromCharCode(65 + i);
@@ -69,10 +69,11 @@ export function BankImportModal({
     () => (mode === "text" ? (text.trim() ? { kind: "text", text } : null) : source),
     [mode, text, source],
   );
-  const parsed = useMemo(
-    () => (current ? finishImport(parseBankSource(current), existing, room) : null),
-    [current, existing, room],
-  );
+  const parsed = useMemo(() => {
+    if (!current) return null;
+    const { format, items } = parseBank(current);
+    return { format, ...finishImport(items, existing, room) };
+  }, [current, existing, room]);
   const summary = parsed ? importSummary(parsed.items) : null;
   const valid = parsed?.items.filter((i) => !i.errors.length) ?? [];
 
@@ -146,16 +147,33 @@ export function BankImportModal({
           </label>
         )}
 
-        {summary && (
-          <p role="status" className="text-sm">
-            {tr("common.exam_bank.preview_summary", {
-              total: summary.total,
-              valid: summary.valid,
-              errors: summary.errors,
-              noAnswer: summary.noAnswer,
-            })}
-            {parsed?.truncated && ` ${tr("common.exam_bank.preview_truncated", { n: room })}`}
-          </p>
+        {summary && parsed && (
+          <div role="status" className="flex flex-col gap-1 text-sm">
+            {parsed.format === "platonus" && (
+              <p data-bank-format="platonus" className="text-blk-muted">
+                {tr("common.exam_bank.format_platonus")}
+              </p>
+            )}
+            <p>
+              {tr("common.exam_bank.preview_summary", {
+                total: summary.total,
+                valid: summary.valid,
+                errors: summary.errors,
+                noAnswer: summary.noAnswer,
+              })}
+              {parsed.truncated && ` ${tr("common.exam_bank.preview_truncated", { n: room })}`}
+            </p>
+            {summary.several > 0 && (
+              <p className="text-amber-300">
+                {tr("common.exam_bank.preview_several", { n: summary.several })}
+              </p>
+            )}
+            {summary.media > 0 && (
+              <p className="text-amber-300">
+                {tr("common.exam_bank.preview_media", { n: summary.media })}
+              </p>
+            )}
+          </div>
         )}
 
         {parsed && parsed.items.length > 0 && (

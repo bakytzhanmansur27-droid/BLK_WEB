@@ -1117,7 +1117,7 @@
   "exam_bank.err_few_options": "Меньше 2 вариантов ответа",
   "exam_bank.err_many_options": "Больше {value} вариантов ответа",
   "exam_bank.err_correct_not_option": "Правильный ответ «{value}» не из вариантов",
-  "exam_bank.err_several_correct": "Отмечено несколько правильных — нужен один",
+  "exam_bank.err_several_correct": "Несколько правильных ответов (не поддерживается)",
   "exam_bank.err_duplicate": "Повтор вопроса (строка {value})",
   "exam_bank.err_duplicate_options": "Варианты ответа повторяются",
   "exam_bank.err_too_long": "Слишком длинный текст — не больше {value} символов",
@@ -1224,5 +1224,9 @@
   "exam_bank.teacher_none": "Преподаватель не назначен — материалы может загрузить только администрация",
   "exam_bank.teacher_outside": "Преподавателя нет в системе — материалы может загрузить только администрация",
   "exam_bank.f_teacher_hint": "Назначенный преподаватель загружает материалы для подготовки студентов. Если преподавателя нет в системе, материалы загружает администрация.",
-  "exam_bank.topic_general": "Общие вопросы"
+  "exam_bank.topic_general": "Общие вопросы",
+  "exam_bank.format_platonus": "Формат: Платонус",
+  "exam_bank.preview_several": "Несколько правильных ответов (не поддерживается): {n} — эти вопросы не импортируются",
+  "exam_bank.preview_media": "В {n} вопросах были изображения или таблицы — они не импортированы",
+  "exam_bank.template_platonus": "Шаблон Платонус"
 }
