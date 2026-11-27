@@ -483,7 +483,8 @@ test("Blink: чат — единое поле ввода: ряд, стопка, 
   await openChat(page);
   await send(page, "Объясни монизм");
   await expect(page.getByText("Ответ: Объясни монизм")).toBeVisible();
-  const chipsRow = page.locator("[data-blink-chips-row]").filter({ visible: true });
+  // Без фильтра visible: свёрнутый ряд (высота 0) Playwright считает невидимым
+  const chipsRow = page.locator("[data-blink-root] [data-blink-chips-row]").first();
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 844 });
@@ -502,11 +503,11 @@ test("Blink: чат — единое поле ввода: ряд, стопка, 
     if (g.attach) expect(g.attach.w).toBeGreaterThanOrEqual(44);
 
     // Одна строка — в ряд по низу, «Отправить» акцентная
-    await field(page).fill("Как подготовиться к экзамену");
+    await field(page).fill("Мои оценки");
     await expect(page.getByRole("button", { name: "Отправить" })).toBeEnabled();
+    await expect.poll(async () => (await composerGeometry(page)).sendFace).not.toBe(muted);
     g = await composerGeometry(page);
     expect(g.layout).toBe("row");
-    expect(g.sendFace).not.toBe(muted);
     expect(Math.abs(g.send.b - g.text.b)).toBeLessThanOrEqual(1);
     expect(g.send.x).toBeGreaterThanOrEqual(g.text.r - 1);
     if (g.attach) {

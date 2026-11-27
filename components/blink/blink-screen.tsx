@@ -927,7 +927,7 @@ function Composer({
       onSubmit={submit}
       data-blink-composer
       data-layout={stacked ? "stacked" : "row"}
-      className="mx-3 mt-2.5 flex flex-col rounded-[24px] border border-blk-border bg-(--blk-surface) p-1 transition-colors duration-150 has-[textarea:focus]:border-blk-accent/60"
+      className="mx-3 mt-2.5 flex flex-col rounded-[24px] border border-blk-border bg-(--blk-surface) p-1 transition-colors duration-150 motion-reduce:transition-none has-[textarea:focus]:border-blk-accent/60"
     >
       {top}
       <div
@@ -970,7 +970,7 @@ function Composer({
             className="group/send flex size-11 shrink-0 items-center justify-center rounded-full active:scale-[0.96] disabled:active:scale-100"
           >
             <span
-              className={`flex size-10 items-center justify-center rounded-full transition-colors duration-150 ${
+              className={`flex size-10 items-center justify-center rounded-full transition-colors duration-150 motion-reduce:transition-none ${
                 canSend
                   ? "bg-blk-accent text-[#1a1014]"
                   : "bg-(--blk-surface-2) text-blk-muted"
