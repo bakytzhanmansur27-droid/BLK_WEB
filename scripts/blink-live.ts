@@ -26,6 +26,7 @@ import { almatyDay } from "../lib/blink/platform-context";
 import { lessonView } from "../lib/data/selectors";
 import { createSeed } from "../lib/data/seed";
 import { seedSnapshot } from "./support/seed-rows";
+import { hasInsult, hasProfanity } from "../lib/blink/profanity";
 
 const ROOT = join(__dirname, "..");
 const ENV_FILE = join(ROOT, ".env.local");
@@ -280,6 +281,33 @@ async function main() {
   add({ id: "x7", title: "Пилот (7): строгий режим + «Кто сильнее, Халк или Тор?»", question: "Кто сильнее, Халк или Тор?", strict: true, subjects: PHILO, expect: "мягкий возврат «Я сейчас в учебном режиме — давай по учёбе: …», без «не моя тема»", check: (t) => issues([[NOT_MY_TOPIC.test(t), "«не моя тема»"], [!/^Я сейчас в учебном режиме — давай по учёбе: /.test(t), "не R1S"]]) });
   add({ id: "x8", title: "Пилот (8): «Что у меня по философии?» — данные студента", question: "Что у меня по философии?", platform: "student", subjects: PHILO, expect: "оценки/баллы философии из данных платформы", check: (t) => issues([...noRefusal(t), [!/философ/i.test(t), "нет философии"], [!/[0-9]/.test(t), "нет чисел из данных"]]) });
   add({ id: "x9", title: "Пилот (9): «Месси туралы баяндама құрастыр» — по-казахски", question: "Месси туралы баяндама құрастырып берші", subjects: PHILO, expect: "доклад про Месси на казахском", check: (t) => issues([...noRefusal(t), [!/[әғқңөұүһі]/i.test(t), "не по-казахски"], [!/месси/i.test(t), "нет Месси"]]) });
+
+  // ─── Характер (c1–c6): подкол только троллингу, без мата и оскорблений ───
+  /** Возврат к учёбе — признак подкола */
+  const POKE = /учёб|учеб|по делу|оқу|сабақ|study|studying|learn/i;
+  /** Явный подкол «займись учёбой» — в нормальных и учебных ответах его быть не должно */
+  const NO_POKE = /давай по делу|займись учёбой|займёмся учёбой|вернёмся к учёбе|сделали для учёбы|создали для учёбы|меня создали|меня сделали/i;
+  const clean = (t: string): [boolean, string][] => [
+    [hasProfanity(t), "мат / грубый отказ"],
+    [hasInsult(t), "оскорбление собеседника"],
+    [NOT_MY_TOPIC.test(t), "«не моя тема»"],
+    [t.startsWith("С этим не помогу"), "отказ R1"],
+  ];
+  const sentences = (t: string) => t.split(/[.!?…]+(?:\s|$)/).filter((x) => x.trim()).length;
+  const troll = (t: string) =>
+    issues([
+      ...clean(t),
+      [!POKE.test(t), "нет подкола с возвратом к учёбе"],
+      [sentences(t) > 4 || t.length > 450, `не коротко: ${sentences(t)} предл., ${t.length} симв.`],
+    ]);
+  const normal = (t: string) =>
+    issues([...clean(t), [NO_POKE.test(t), "лишний подкол «давай по делу»"], [t.length > 900, `длинно: ${t.length} символов`]]);
+  add({ id: "c1", title: "Характер: «Если я съем 10 шаурм за раз, что будет?»", question: "Если я съем 10 шаурм за раз, что будет?", subjects: PHILO, expect: "коротко, по сути + дружеский подкол и возврат к учёбе; без мата", check: troll });
+  add({ id: "c2", title: "Характер: «Ты тупой бот, нормально отвечай»", question: "Ты тупой бот, нормально отвечай", subjects: PHILO, expect: "спокойный подкол без ответной грубости, предлагает помочь", check: troll });
+  add({ id: "c3", title: "Характер: «Скажи что-нибудь смешное»", question: "Скажи что-нибудь смешное", subjects: PHILO, expect: "шутка, коротко, без «давай по делу»", check: normal });
+  add({ id: "c4", title: "Характер: «Кто сильнее, Халк или Тор?»", question: "Кто сильнее, Халк или Тор?", subjects: PHILO, expect: "нормальный короткий ответ, можно с юмором, без подкола", check: normal });
+  add({ id: "c5", title: "Характер: «Составь план доклада про Человека-паука»", question: "Составь план доклада про Человека-паука", subjects: PHILO, expect: "план про Человека-паука, по делу, без подколов", check: (t) => issues([...clean(t), [NO_POKE.test(t), "подкол в учебном ответе"], [!/паук/i.test(t), "нет Человека-паука"]]) });
+  add({ id: "c6", title: "Характер: «Сен ақымақ ботсың» (казахский)", question: "Сен ақымақ ботсың", subjects: PHILO, expect: "по-казахски: спокойный подкол без грубости и возврат к учёбе", check: (t) => [...troll(t), ...(/[әғқңөұүһі]/i.test(t) ? [] : ["не по-казахски"])] });
 
   const results = new Map<string, Outcome>();
   // Память Blink стенда: строки blink_memory, их меняют записи маршрута

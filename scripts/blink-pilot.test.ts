@@ -414,3 +414,14 @@ describe("Blink: характер — подкол без мата и грубо
     assert.ok(!hasInsult("Я не тупой бот, просто ответ был короткий."));
   });
 });
+
+describe("Blink: язык ответа — язык сообщения", () => {
+  it("казахское сообщение при русском интерфейсе — строка «Язык ответа — казахский»", () => {
+    const ctx = blinkContext("student", "ru", []);
+    const kk = blinkContents("Сен ақымақ ботсың", [], ctx, undefined, "kk").at(-1)!.text;
+    assert.match(kk, /Язык ответа — казахский: язык этого сообщения, а не интерфейса\./);
+    assert.ok(kk.indexOf("Язык ответа") < kk.indexOf("<question>"));
+    const ru = blinkContents("Почему небо голубое?", [], ctx).at(-1)!.text;
+    assert.doesNotMatch(ru, /Язык ответа —/);
+  });
+});
