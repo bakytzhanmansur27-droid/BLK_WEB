@@ -66,9 +66,19 @@ export function BlinkHeader({
       data-blink-header
       className="g-header-blink relative z-30 shrink-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
     >
-      {/* Подложка с размытием — соседний слой; текст ниже — без эффектов */}
+      {/*
+        Полоса под статус-баром — fixed, сплошной background-color: WebKit
+        (Safari и PWA на iPhone) берёт его цвет для зоны статус-бара, а не
+        размывает под ней верх страницы вместе с заголовком. Без отступа
+        safe-area (ПК, Android без выреза) — высота 0.
+      */}
+      <div aria-hidden data-blink-statusbar className="g-blink-statusbar" />
+      {/* Подложка — соседний слой без размытия и масок; текст выше неё */}
       <div aria-hidden className="g-header-blink-bg" />
-      <div className="relative z-[1] flex items-center gap-2.5">
+      <div
+        data-blink-header-text
+        className="relative z-[2] flex items-center gap-2.5"
+      >
         <button
           type="button"
           onClick={() => closeBlink()}

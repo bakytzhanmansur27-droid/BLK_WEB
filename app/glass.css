@@ -795,6 +795,24 @@ button.g-chip {
 }
 
 /*
+ * Полоса под статус-баром (iPhone: вырез / Dynamic Island). Fixed у верхнего
+ * края видимой области и сплошной background-color — по нему WebKit красит
+ * зону статус-бара (Safari 26 и PWA black-translucent); с градиентом или
+ * прозрачным фоном он размывал верх страницы, и «Blink · онлайн» у
+ * статус-бара выглядел мутным. Без filter / backdrop-filter / mask.
+ */
+.g-blink-statusbar {
+  position: fixed;
+  top: var(--blink-vvt, 0px);
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: env(safe-area-inset-top, 0px);
+  pointer-events: none;
+  background-color: var(--g-composer-solid, #0a0a0c);
+}
+
+/*
  * Поле ввода Blink: сообщения прокручиваются под ним, поэтому само поле —
  * на непрозрачной подложке (текст сквозь него не читается). Переход в
  * прозрачность — над полем, псевдоэлементом: у подложки нет видимого
@@ -929,9 +947,16 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   mask-composite: intersect;
 }
 
+/* Веб: затухание к краям — градиентом фона, не маской (в зоне шапки масок нет) */
 [data-glass] [data-blink-wide] .g-header-blink-bg {
-  -webkit-mask-image: var(--g-fade-sides);
-  mask-image: var(--g-fade-sides);
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(7, 7, 11, 0),
+    rgba(7, 7, 11, 0.86) 12px,
+    rgba(7, 7, 11, 0.86) calc(100% - 12px),
+    rgba(7, 7, 11, 0)
+  );
 }
 
 /* Основа кабинета прозрачна: под ней фон зоны */

@@ -308,3 +308,94 @@ test("Blink: чат — кнопка ↓, стриминг не дёргает �
     .locator("header.g-header-blink")
     .screenshot({ path: test.info().outputPath("blink-header-390.png"), scale: "device" });
 });
+
+/**
+ * Над заголовком шапки нет слоёв с размытием: ни у предков заголовка, ни у
+ * элементов, перекрывающих шапку, — backdrop-filter / filter / mask. У
+ * предков — ещё transform, opacity, will-change, isolation (отдельный слой
+ * в WebKit). Playwright WebKit под Windows backdrop-filter не рисует, поэтому
+ * проверка — по вычисленным стилям, не по снимку.
+ */
+async function headerLayers(page: Page) {
+  return page.evaluate(() => {
+    const title = document.querySelector<HTMLElement>(
+      "[data-blink-root] header.g-header-blink h1",
+    )!;
+    const header = title.closest("header")!;
+    const zone = header.getBoundingClientRect();
+    const effects = (el: Element) => {
+      const s = getComputedStyle(el);
+      const w = s as CSSStyleDeclaration & Record<string, string>;
+      return [
+        ["backdrop-filter", s.backdropFilter || w.webkitBackdropFilter],
+        ["filter", s.filter],
+        ["mask-image", s.maskImage || w.webkitMaskImage],
+      ].filter(([, v]) => v && v !== "none");
+    };
+    const ancestors: string[] = [];
+    for (let el: Element | null = title; el; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      const bad = [
+        ...effects(el).map(([k, v]) => `${k}: ${v}`),
+        s.transform !== "none" && `transform: ${s.transform}`,
+        Number(s.opacity) < 1 && `opacity: ${s.opacity}`,
+        s.willChange !== "auto" && `will-change: ${s.willChange}`,
+        s.isolation === "isolate" && "isolation",
+      ].filter(Boolean);
+      if (bad.length) ancestors.push(`${el.tagName}.${el.className}: ${bad.join(", ")}`);
+    }
+    const overlapping: string[] = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (r.bottom <= zone.top || r.top >= zone.bottom) continue;
+      if (r.right <= zone.left || r.left >= zone.right) continue;
+      for (const pseudo of [null, "::before", "::after"] as const) {
+        const s = getComputedStyle(el, pseudo);
+        if (pseudo && (s.content === "none" || s.content === "normal")) continue;
+        const list = pseudo
+          ? [
+              ["backdrop-filter", s.backdropFilter],
+              ["filter", s.filter],
+              ["mask-image", s.maskImage],
+            ].filter(([, v]) => v && v !== "none")
+          : effects(el);
+        if (list.length)
+          overlapping.push(
+            `${el.tagName}.${String(el.className).slice(0, 60)}${pseudo ?? ""}: ${list.map(([k, v]) => `${k}: ${v}`).join(", ")}`,
+          );
+      }
+    }
+    const bar = document.querySelector<HTMLElement>("[data-blink-statusbar]");
+    return {
+      ancestors,
+      overlapping,
+      titleZ: getComputedStyle(title.parentElement!.parentElement!).zIndex,
+      bar: bar && {
+        position: getComputedStyle(bar).position,
+        background: getComputedStyle(bar).backgroundColor,
+      },
+    };
+  });
+}
+
+test("Blink: чат — шапка без размытия над заголовком (computed style)", async ({
+  page,
+}) => {
+  await openChat(page);
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const r = await headerLayers(page);
+    expect(r.ancestors).toEqual([]);
+    expect(r.overlapping).toEqual([]);
+    expect(r.bar?.position).toBe("fixed");
+    // Сплошной цвет, не прозрачный
+    expect(r.bar?.background).toMatch(/^rgb\(/);
+  }
+  // С лентой сообщений и прокруткой — то же
+  await send(page, "TABLE объясни сравнение учений");
+  await expect(page.locator("[data-blink-table]").last()).toBeVisible();
+  const r = await headerLayers(page);
+  expect(r.ancestors).toEqual([]);
+  expect(r.overlapping).toEqual([]);
+});

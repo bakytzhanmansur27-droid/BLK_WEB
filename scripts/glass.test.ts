@@ -234,3 +234,58 @@ describe("акцент и системные списки", () => {
       assert.doesNotMatch(readFileSync(f, "utf8"), /MOBILE_HOME\}#|"\/m\//);
   });
 });
+
+/** Правила CSS, селектор которых содержит один из классов: [селектор, тело]. */
+function cssRules(source: string, classes: string[]) {
+  const out: [string, string][] = [];
+  const plain = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = m[1].trim();
+    if (classes.some((c) => selector.includes(c))) out.push([selector, m[2]]);
+  }
+  return out;
+}
+
+describe("шапка Blink: без размытия над заголовком", () => {
+  const glass = readFileSync("app/glass.css", "utf8");
+  const entry = readFileSync("components/blink/blink-entry.tsx", "utf8");
+  const header = entry.slice(
+    entry.indexOf("export function BlinkHeader"),
+    entry.indexOf("export const BLINK_ROOT"),
+  );
+
+  it("подложка, полоса статус-бара и шапка — без filter / backdrop-filter / mask", () => {
+    const rules = cssRules(glass, [
+      ".g-header-blink",
+      ".g-blink-statusbar",
+    ]);
+    assert.ok(rules.length >= 3);
+    for (const [selector, body] of rules)
+      assert.doesNotMatch(
+        body,
+        /(^|[\s;])(-webkit-)?(backdrop-filter|filter|mask|mask-image|transform|will-change|isolation)\s*:/,
+        selector,
+      );
+  });
+
+  it("полоса под статус-баром — fixed со сплошным background-color", () => {
+    const [[, body]] = cssRules(glass, [".g-blink-statusbar"]);
+    assert.match(body, /position:\s*fixed/);
+    assert.match(body, /height:\s*env\(safe-area-inset-top/);
+    assert.match(body, /background-color:/);
+    assert.doesNotMatch(body, /gradient/);
+  });
+
+  it("в разметке шапки нет классов размытия, масок, прозрачности и анимаций", () => {
+    assert.ok(header.includes("data-blink-statusbar"));
+    assert.doesNotMatch(
+      header,
+      /backdrop-blur|\bblur-|\bmask-|\bopacity-|\bisolate\b|will-change|\banimate-|\btransform\b|translate-|\bscale-/,
+    );
+  });
+
+  it("корень экрана чата — без transform и фильтров (иначе fixed и слои меняются)", () => {
+    const root = entry.match(/export const BLINK_ROOT =\s*"([^"]+)"/)![1];
+    assert.doesNotMatch(root, /blur|mask|opacity|transform|translate|scale|isolate/);
+  });
+});
