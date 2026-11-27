@@ -5,7 +5,7 @@
  * кабинета — раздел пишет «Функция появится после обновления базы данных».
  *
  * Без Supabase — демо в localStorage (DEMO_KEY, не blk:* — переживает выход):
- * экзамены группы демо-студента и тренировки; пул — тесты демо-данных.
+ * экзамены группы демо-студента и тренировки; пул — демо-банки (bank-client).
  */
 import { DataError } from "@/lib/data/api";
 import { SchemaPendingError, toDataError } from "@/lib/data/supabase";
@@ -20,16 +20,18 @@ import {
   type Exam,
   type ExamInput,
 } from "./exams";
+import { readDemoBanks, setDemoBankSeed } from "./bank-client";
 import {
+  EMPTY_POOL,
   isCorrect,
+  poolFromQuestions,
   practiceScore,
   type ExamPool,
-  type PoolQuestion,
   type PracticeAnswer,
   type PracticeAttempt,
   type PracticeMode,
 } from "./readiness";
-import { demoExams } from "./demo";
+import { demoBankSeed, demoExams } from "./demo";
 import {
   EXAM_COLUMNS,
   examRow,
@@ -44,8 +46,8 @@ export type PracticeResult = {
   correct: number;
   total: number;
   score: number;
-  /** По вопросу: верно ли и правильные варианты */
-  results: { q: string; a: number[]; ok: boolean; correct: number[] }[];
+  /** По вопросу: верно ли, правильные варианты и пояснение из банка */
+  results: { q: string; a: number[]; ok: boolean; correct: number[]; explanation?: string }[];
 };
 
 type AttemptRow = {
@@ -127,51 +129,35 @@ const demoId = () =>
     ? crypto.randomUUID()
     : `demo-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
 
-/** Пул демо — как exam_practice_pool: завершённые тесты группы × дисциплины модуля. */
+/** Банк экзамена в демо: опубликованный — вопросы с ключами (только для проверки здесь). */
+function demoBankQuestions(db: Database, exam: Exam) {
+  setDemoBankSeed(() => demoBankSeed(db, readDemo(db).exams));
+  const bank = readDemoBanks()[exam.id];
+  return bank?.status === "published" ? bank.questions.filter((q) => q.correct !== null) : null;
+}
+
+/** Пул демо — как exam_practice_pool: вопросы опубликованного банка без ключей. */
 export function demoPool(db: Database, exam: Exam): ExamPool {
-  const base = db.modules.find((m) => m.id === exam.moduleId);
-  if (!base) return { topics: [], modules: [] };
-  const keys = new Map(db.testKeys.map((k) => [k.questionId, k.correct]));
-  const topics = db.tests
-    .filter(
-      (t) =>
-        t.status === "Завершен" &&
-        t.group === base.group &&
-        t.subjectId === base.subjectId,
-    )
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-    .map((t) => ({
-      testId: t.id,
-      title: t.title,
-      questions: db.testQuestions
-        .filter((q) => q.testId === t.id && keys.has(q.id))
-        .sort((a, b) => a.position - b.position)
-        .map<PoolQuestion>((q) => ({
-          id: q.id,
-          testId: t.id,
-          position: q.position,
-          text: q.text,
-          options: q.options,
-          correct: keys.get(q.id)!,
-        })),
-    }))
-    .filter((t) => t.questions.length);
-  const modules = db.modules
-    .filter(
-      (m) =>
-        m.group === base.group && m.subjectId === base.subjectId && !m.hidden,
-    )
-    .sort((a, b) => a.position - b.position)
-    .map((m) => ({
-      id: m.id,
-      title: m.title,
-      description: m.description,
-      materials: db.materials
-        .filter((x) => x.moduleId === m.id)
-        .map((x) => x.name)
-        .sort(),
-    }));
-  return { topics, modules };
+  const questions = demoBankQuestions(db, exam);
+  if (!questions) return EMPTY_POOL;
+  return poolFromQuestions(
+    questions.map((q) => ({
+      id: q.id,
+      topic: q.topic,
+      position: q.position,
+      text: q.text,
+      options: q.options,
+      correct: [],
+      explanation: "",
+    })),
+    true,
+  );
+}
+
+/** Ключ и пояснение вопроса в демо (как check_exam_answer). */
+function demoKey(db: Database, exam: Exam, questionId: string) {
+  const q = demoBankQuestions(db, exam)?.find((x) => x.id === questionId);
+  return q ? { correct: [q.correct!], explanation: q.explanation } : null;
 }
 
 // ─── API ────────────────────────────────────────────────────────────────────
@@ -181,7 +167,11 @@ const client = () => createClient();
 export const examsApi = {
   /** Все видимые экзамены по дате и времени (в демо — все, фильтрует экран). */
   async list(db: Database): Promise<Exam[]> {
-    if (!isSupabaseConfigured) return sortExams(readDemo(db).exams);
+    if (!isSupabaseConfigured) {
+      const exams = readDemo(db).exams;
+      setDemoBankSeed(() => demoBankSeed(db, exams));
+      return sortExams(exams);
+    }
     const rows = await run<ExamRow[]>(
       client()
         .from("exams")
@@ -259,14 +249,42 @@ export const examsApi = {
       throw new DataError(tr("errors.supabase.nedostatochno_prav_dlya_etogo_deystviya"));
   },
 
-  /** Пул подготовки: темы (завершённые тесты модуля) и модули. */
+  /** Пул подготовки: вопросы опубликованного банка по темам, без ключей. */
   async pool(db: Database, exam: Exam): Promise<ExamPool> {
     if (!isSupabaseConfigured) return demoPool(db, exam);
-    if (!exam.moduleId) return { topics: [], modules: [] };
     const data = await run<PoolJson>(
       client().rpc("exam_practice_pool", { p_exam: exam.id }),
     );
     return mapPool(data);
+  },
+
+  /**
+   * Проверить один ответ («Тренировка», «Работа над ошибками»): верно ли,
+   * правильный вариант и пояснение — считает база (check_exam_answer).
+   */
+  async check(
+    db: Database,
+    exam: Exam,
+    questionId: string,
+    answer: number,
+  ): Promise<{ ok: boolean; correct: number[]; explanation: string }> {
+    if (!isSupabaseConfigured) {
+      const key = demoKey(db, exam, questionId);
+      if (!key) throw new DataError(tr("common.exams.no_questions"));
+      return { ok: isCorrect([answer], key.correct), ...key };
+    }
+    const data = await run<{ ok: boolean; correct: number[]; explanation: string | null }>(
+      client().rpc("check_exam_answer", {
+        p_exam: exam.id,
+        p_question: questionId,
+        p_answer: answer,
+      }),
+    );
+    return {
+      ok: !!data.ok,
+      correct: (data.correct ?? []).map(Number),
+      explanation: data.explanation ?? "",
+    };
   },
 
   /** Тренировки по экзаменам (студенту — свои, преподавателю — группы). */
@@ -302,17 +320,16 @@ export const examsApi = {
     studentId: string,
   ): Promise<PracticeResult> {
     if (!isSupabaseConfigured) {
-      const questions = new Map(
-        demoPool(db, exam)
-          .topics.flatMap((t) => t.questions)
-          .map((q) => [q.id, q]),
-      );
       const results = Object.entries(answers)
-        .filter(([q]) => questions.has(q))
-        .map(([q, a]) => {
-          const correct = questions.get(q)!.correct;
-          return { q, a: [...new Set(a)].sort(), ok: isCorrect(a, correct), correct };
-        });
+        .map(([q, a]) => ({ q, a, key: demoKey(db, exam, q) }))
+        .filter((r) => r.key)
+        .map(({ q, a, key }) => ({
+          q,
+          a: [...new Set(a)].sort(),
+          ok: isCorrect(a, key!.correct),
+          correct: key!.correct,
+          explanation: key!.explanation,
+        }));
       if (!results.length) throw new DataError(tr("common.exams.no_questions"));
       const correct = results.filter((r) => r.ok).length;
       const attempt: PracticeAttempt = {
@@ -345,6 +362,7 @@ export const examsApi = {
         a: (r.a ?? []).map(Number),
         ok: !!r.ok,
         correct: (r.correct ?? []).map(Number),
+        explanation: r.explanation ?? "",
       })),
     };
   },

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   CalendarClock,
   Dumbbell,
-  FileText,
   ListChecks,
   MapPin,
   RotateCcw,
@@ -29,6 +28,7 @@ import {
   examReadiness,
   poolQuestions,
   questionsFor,
+  topicTitle,
   type ExamPool,
   type PoolQuestion,
   type PracticeAttempt,
@@ -81,9 +81,10 @@ function Bar({ value, label }: { value: number; label: string }) {
 }
 
 /**
- * Экран экзамена («Сессия»): дата и отсчёт, готовность, темы (тесты модуля),
- * слабые темы, режимы тренировки и вопросы Blink. Без пула и попыток —
- * «Пока нет данных», без выдуманных процентов.
+ * Экран экзамена («Сессия»): дата и отсчёт, готовность, темы (поле «тема»
+ * вопросов банка), слабые темы, режимы тренировки и вопросы Blink. Пока
+ * преподаватель не опубликовал материалы — «Преподаватель ещё не загрузил
+ * материалы», режимов нет. Без попыток — «Пока нет данных».
  */
 export function ExamPrep({
   exam,
@@ -269,8 +270,8 @@ export function ExamPrep({
               </GlassLabel>
               <ul className="flex flex-col gap-1.5">
                 {readiness.weak.map((t) => (
-                  <li key={t.testId} className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{t.title}</span>
+                  <li key={t.key} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{topicTitle(t.title)}</span>
                     <span className="shrink-0 text-amber-300 tabular-nums">{t.accuracy}%</span>
                   </li>
                 ))}
@@ -286,40 +287,22 @@ export function ExamPrep({
               </GlassLabel>
               <ul className="flex flex-col gap-3">
                 {readiness.topics.map((t) => (
-                  <li key={t.testId} className="flex flex-col gap-1.5">
+                  <li key={t.key} className="flex flex-col gap-1.5">
                     <div className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{t.title}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{topicTitle(t.title)}</span>
                       <span className="shrink-0 text-blk-muted tabular-nums">
                         {t.accuracy === null
                           ? tr("common.exams.topic_not_started", { total: t.total })
                           : tr("common.exams.topic_stats", { answered: t.answered, total: t.total, accuracy: t.accuracy })}
                       </span>
                     </div>
-                    <Bar value={t.coverage} label={t.title} />
+                    <Bar value={t.coverage} label={topicTitle(t.title)} />
                   </li>
                 ))}
               </ul>
             </Glass>
           )}
 
-          {pool.modules.length > 0 && (
-            <Glass className="flex flex-col gap-2 rounded-[var(--g-radius-card)] p-4">
-              <GlassLabel className="flex items-center gap-1.5">
-                <FileText aria-hidden className="size-3.5" />
-                {tr("common.exams.modules")}
-              </GlassLabel>
-              <ul className="flex flex-col gap-1.5 text-sm">
-                {pool.modules.map((m) => (
-                  <li key={m.id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{m.title}</span>
-                    <span className="shrink-0 text-blk-muted">
-                      {tr("common.exams.module_files", { n: m.materials.length })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Glass>
-          )}
         </>
       )}
 

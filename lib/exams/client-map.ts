@@ -3,7 +3,7 @@
  * для браузера (client.ts) и сервера (Blink, platform-server.ts).
  */
 import type { Exam, ExamFormat, ExamInput, ExamKind } from "./exams";
-import type { ExamPool } from "./readiness";
+import { poolFromQuestions, type ExamPool } from "./readiness";
 
 export type ExamRow = {
   id: string;
@@ -61,39 +61,31 @@ export const examRow = (e: ExamInput) => ({
   note: e.note,
 });
 
+/**
+ * Ответ exam_practice_pool (миграция 20261130120000_exam_bank): вопросы
+ * опубликованного банка без ключей и пояснений.
+ */
 export type PoolJson = {
-  tests: {
+  published?: boolean;
+  questions?: {
     id: string;
-    title: string;
-    questions: {
-      id: string;
-      position: number;
-      text: string;
-      options: string[];
-      correct: number[];
-    }[];
+    position: number;
+    text: string;
+    options: unknown;
+    topic?: string | null;
   }[];
-  modules: { id: string; title: string; description: string; materials: string[] }[];
 };
 
-export const mapPool = (p: PoolJson | null): ExamPool => ({
-  topics: (p?.tests ?? []).map((t) => ({
-    testId: t.id,
-    title: t.title,
-    questions: t.questions.map((q) => ({
+export const mapPool = (p: PoolJson | null): ExamPool =>
+  poolFromQuestions(
+    (Array.isArray(p?.questions) ? p.questions : []).map((q) => ({
       id: q.id,
-      testId: t.id,
       position: q.position,
       text: q.text,
       options: Array.isArray(q.options) ? q.options.map(String) : [],
-      correct: (q.correct ?? []).map(Number),
+      topic: q.topic ?? "",
+      correct: [],
+      explanation: "",
     })),
-  })),
-  modules: (p?.modules ?? []).map((m) => ({
-    id: m.id,
-    title: m.title,
-    description: m.description ?? "",
-    materials: m.materials ?? [],
-  })),
-});
-
+    p?.published === true,
+  );

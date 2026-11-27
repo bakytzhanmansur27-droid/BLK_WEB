@@ -358,7 +358,7 @@ async function main() {
       h.table("students", [{ id: "ST-24002", profile_id: UID }]);
       h.table("teachers", [{ id: "T-001", profile_id: UID }]);
     } else h.rpc("cabinet_snapshot", () => ({ data: null, error: { code: "PGRST202", message: "нет" } }));
-    // Экзамены: демо-сессия группы студента, пул — у экзамена с модулем
+    // Экзамены: демо-сессия группы студента, пул — опубликованный демо-банк
     {
       const seed = createSeed();
       const exams = s.exams ? demoExams(seed) : [];
@@ -370,8 +370,8 @@ async function main() {
         const pool = demoPool(seed, exam);
         return {
           data: {
-            tests: pool.topics.map((t) => ({ id: t.testId, title: t.title, questions: t.questions })),
-            modules: pool.modules,
+            published: pool.published,
+            questions: pool.topics.flatMap((t) => t.questions),
           },
           error: null,
         };

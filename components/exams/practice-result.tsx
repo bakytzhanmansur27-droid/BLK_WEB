@@ -189,6 +189,11 @@ export function PracticeResultView({
                       <p style={{ color: "var(--g-online)" }}>
                         {tr("common.exams.correct_answer", { answer: right })}
                       </p>
+                      {r.explanation && (
+                        <p data-explanation className="text-sm text-[#c9c9cf]">
+                          {r.explanation}
+                        </p>
+                      )}
                     </div>
                   </li>
                 );

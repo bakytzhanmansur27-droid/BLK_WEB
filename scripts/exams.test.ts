@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { examsContext, mentionedExam } from "../lib/blink/exams-context";
+import { blinkBankSelection, examsContext, mentionedExam } from "../lib/blink/exams-context";
 import { needsExamData, needsPlatformData } from "../lib/blink/context-use";
 import { localAnswer } from "../lib/blink/local";
 import type { StudentBlinkContext } from "../lib/blink/types";
@@ -34,6 +34,8 @@ import {
   needsSizeChoice,
   pickQuestions,
   questionsFor,
+  EMPTY_POOL,
+  poolFromQuestions,
   type ExamPool,
   type PracticeAttempt,
 } from "../lib/exams/readiness";
@@ -54,27 +56,15 @@ const exam = (over: Partial<Exam> = {}): Exam => ({
   ...over,
 });
 
-const POOL: ExamPool = {
-  topics: [
-    {
-      testId: "t1",
-      title: "Стеки",
-      questions: [
-        { id: "q1", testId: "t1", position: 1, text: "LIFO?", options: ["Стек", "Очередь"], correct: [0] },
-        { id: "q2", testId: "t1", position: 2, text: "FIFO?", options: ["Стек", "Очередь"], correct: [1] },
-      ],
-    },
-    {
-      testId: "t2",
-      title: "Сложность",
-      questions: [
-        { id: "q3", testId: "t2", position: 1, text: "O(log n)?", options: ["Бинарный поиск", "Перебор"], correct: [0] },
-        { id: "q4", testId: "t2", position: 2, text: "O(n)?", options: ["Перебор", "Хеш"], correct: [0] },
-      ],
-    },
+const POOL: ExamPool = poolFromQuestions(
+  [
+    { id: "q1", topic: "Стеки", position: 1, text: "LIFO?", options: ["Стек","Очередь"], correct: [0], explanation: "" },
+    { id: "q2", topic: "Стеки", position: 2, text: "FIFO?", options: ["Стек","Очередь"], correct: [1], explanation: "" },
+    { id: "q3", topic: "Сложность", position: 3, text: "O(log n)?", options: ["Бинарный поиск","Перебор"], correct: [0], explanation: "" },
+    { id: "q4", topic: "Сложность", position: 4, text: "O(n)?", options: ["Перебор","Хеш"], correct: [0], explanation: "" },
   ],
-  modules: [{ id: "m1", title: "Структуры данных", description: "", materials: ["lecture.pdf"] }],
-};
+  true,
+);
 
 const attempt = (
   answers: [string, boolean][],
@@ -192,7 +182,7 @@ describe("отсчёт и группировка", () => {
 describe("готовность", () => {
   it("нет попыток или пула — нет данных, а не 0 %", () => {
     assert.equal(examReadiness(POOL, []).percent, null);
-    assert.equal(examReadiness({ topics: [], modules: [] }, [attempt([["q1", true]], "1")]).percent, null);
+    assert.equal(examReadiness(EMPTY_POOL, [attempt([["q1", true]], "1")]).percent, null);
   });
   it("верных последних ответов / вопросов пула; неотвеченное — как неверное", () => {
     const r = examReadiness(POOL, [attempt([["q1", true], ["q2", false], ["q3", true]], "2026-12-01")]);
@@ -228,7 +218,8 @@ describe("готовность", () => {
     assert.equal(needsSizeChoice("exam", 62), false);
     const many = Array.from({ length: 62 }, (_, i) => ({
       id: `q${i}`,
-      testId: "t",
+      topic: "",
+      explanation: "",
       position: i,
       text: `Вопрос ${i}`,
       options: ["a", "b"],
@@ -264,16 +255,25 @@ describe("готовность", () => {
     assert.deepEqual(g.weak, [{ title: "Сложность", students: 1 }]);
     assert.deepEqual(g.notStarted, ["Ветров В."]);
   });
-  it("демо: «Алгоритмы» привязаны к модулю, пул — только завершённые тесты", () => {
+  it("демо: у экзамена с преподавателем — опубликованный банк, пул без ключей", () => {
     const db = createSeed();
     const exams = demoExams(db);
-    const algo = exams.find((e) => e.moduleId);
-    assert.ok(algo, "экзамен с модулем");
+    const algo = exams.find((e) => e.teacherId);
+    assert.ok(algo, "экзамен с преподавателем");
     const pool = demoPool(db, algo!);
+    assert.equal(pool.published, true);
     assert.ok(pool.topics.length > 0);
-    const finished = new Set(db.tests.filter((t) => t.status === "Завершен").map((t) => t.id));
-    assert.ok(pool.topics.every((t) => finished.has(t.testId)));
+    assert.ok(pool.topics.every((t) => t.questions.every((x) => x.correct.length === 0 && !x.explanation)));
+    const none = exams.find((e) => !e.teacherId)!;
+    assert.deepEqual(demoPool(db, none), EMPTY_POOL);
     assert.ok(exams.every((e) => !/\*/.test(e.subject)));
+  });
+  it("темы — по полю «тема» банка в порядке вопросов; без темы — одна общая", () => {
+    const pool = poolFromQuestions(
+      [{ id: "a", topic: "", position: 2, text: "x", options: ["a","b"], correct: [0], explanation: "" }, { id: "b", topic: "Логика", position: 1, text: "y", options: ["a","b"], correct: [0], explanation: "" }, { id: "c", topic: "", position: 3, text: "z", options: ["a","b"], correct: [0], explanation: "" }],
+      true,
+    );
+    assert.deepEqual(pool.topics.map((t) => [t.title, t.questions.map((x) => x.id)]), [["Логика", ["b"]], ["", ["a", "c"]]]);
   });
 });
 
@@ -312,24 +312,52 @@ describe("Blink: экзамены", () => {
     assert.match(text, /не добавлено ни одного/);
     assert.doesNotMatch(text, /\d{2}\.12\.2026,/);
   });
-  it("блок: даты из данных, фокус — названный экзамен, вопросы с ключом", () => {
-    const exams = [exam({ id: "e0", subject: "Численные методы", date: "2026-12-14", startsAt: "09:00", endsAt: "10:30" }), exam({ id: "e1", moduleId: "m1" })];
+  it("блок: даты из данных, фокус — названный экзамен, вопросы банка с ключом и пояснением", () => {
+    const exams = [exam({ id: "e0", subject: "Численные методы", date: "2026-12-14", startsAt: "09:00", endsAt: "10:30" }), exam({ id: "e1" })];
     assert.equal(mentionedExam("план подготовки к философии", exams)?.id, "e1");
-    const text = examsContext({
+    const input = {
       exams,
       pools: { e1: POOL },
       attempts: [attempt([["q1", false]], "1")],
       question: "спроси меня по философии",
       now: NOW,
+    };
+    const selection = blinkBankSelection(input);
+    assert.equal(selection?.examId, "e1");
+    assert.deepEqual(selection?.mistakes, ["q1"]);
+    assert.ok(!selection?.quiz.includes("q1"));
+    const text = examsContext({
+      ...input,
+      keys: { q1: { correct: 0, explanation: "Стек — последним пришёл, первым ушёл" }, q2: { correct: 1, explanation: "" } },
     });
     assert.match(text, /пн 14\.12\.2026, 09:00–10:30: Численные методы/);
     assert.match(text, /вт 15\.12\.2026, 14:15–15:45: Философия .*завтра/);
     assert.match(text, /Подготовка к «Философия»/);
-    assert.match(text, /LIFO\? \| А\) Стек Б\) Очередь \| ключ: А/);
-    assert.match(text, /ответ студента: Очередь; правильно: Стек/);
+    assert.match(text, /Материалы преподавателя: 4 вопр\.; темы: «Стеки» \(2\), «Сложность» \(2\)/);
+    assert.match(text, /ответ студента: Очередь; правильно: А\) Стек; пояснение преподавателя: Стек — последним/);
+    assert.match(text, /\[Стеки\] FIFO\? \| А\) Стек Б\) Очередь \| ключ: Б/);
+    assert.match(text, /не спорь с ним/);
   });
-  it("блок: без тестов модуля — материалов нет, ничего не выдумывать", () => {
+  it("блок: опрос — сначала названная тема, затем слабые; весь банк не уходит", () => {
+    const many = poolFromQuestions(
+      Array.from({ length: 40 }, (_, i) => ({
+        id: `x${i}`,
+        topic: i < 30 ? "Общая" : "Рекурсия",
+        position: i,
+        text: `Вопрос ${i}?`,
+        options: ["a", "b"],
+        correct: [],
+        explanation: "",
+      })),
+      true,
+    );
+    const sel = blinkBankSelection({ exams: [exam({ id: "e1" })], pools: { e1: many }, attempts: [], question: "спроси меня про рекурсию", now: NOW });
+    assert.equal(sel?.quiz.length, 12);
+    assert.deepEqual(sel?.quiz.slice(0, 10), Array.from({ length: 10 }, (_, i) => `x${30 + i}`));
+  });
+  it("блок: банк не опубликован — материалов преподавателя нет, ничего не выдумывать", () => {
     const text = examsContext({ exams: [exam()], pools: {}, attempts: [], question: "спроси меня", now: NOW });
-    assert.match(text, /Тестов и материалов модуля к этому экзамену в платформе нет/);
+    assert.match(text, /Материалов преподавателя к этому экзамену пока нет/);
+    assert.match(text, /не выдумывай/);
   });
 });

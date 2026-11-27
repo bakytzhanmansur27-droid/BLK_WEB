@@ -2,13 +2,15 @@
  * Блок «Экзамены» в данных студента для Blink: ближайшие экзамены группы
  * (дисциплина, дата, время, форма, место, сколько дней, готовность) и
  * подготовка к одному экзамену — названному в вопросе, иначе ближайшему:
- * модули и файлы, слабые темы, последние ошибки и вопросы для «спроси меня»
- * из завершённых тестов модуля. Чистые функции; сервер собирает данные под
- * сессией студента (platform-server.ts, RLS — только своя группа).
+ * темы банка преподавателя, слабые темы, последние ошибки и вопросы для
+ * «спроси меня» — из опубликованного банка вопросов экзамена. Весь банк в
+ * модель не уходит: только ошибки студента и до QUIZ_MAX вопросов по
+ * названной / слабым темам (blinkBankSelection). Ключи и пояснения этих
+ * вопросов сервер берёт отдельно (platform-server.ts). Чистые функции.
  *
  * Только когда вопрос про экзамены, сессию, подготовку или ошибки —
  * needsExamData(). Ничего выдуманного: нет экзаменов — так и пишем, нет
- * тестов модуля — пишем, что материалов нет.
+ * опубликованных материалов — пишем, что материалов преподавателя нет.
  */
 import { daysUntil, sortExams, type Exam } from "@/lib/exams/exams";
 import {
@@ -62,12 +64,64 @@ export function mentionedExam(question: string, exams: Exam[]): Exam | null {
 
 export type ExamsContextInput = {
   exams: Exam[];
-  /** Пул подготовки по id экзамена (только экзамены с модулем) */
+  /** Пул подготовки (опубликованный банк, без ключей) по id экзамена */
   pools: Record<string, ExamPool>;
   attempts: PracticeAttempt[];
   question: string;
   now: Date;
+  /** Ключи и пояснения выбранных вопросов (blinkBankSelection) */
+  keys?: Record<string, BankKey>;
 };
+
+/** Ключ вопроса банка для Blink: индекс правильного и пояснение. */
+export type BankKey = { correct: number; explanation: string };
+
+const upcomingOf = (exams: Exam[], now: Date) =>
+  sortExams(exams).filter((e) => daysUntil(e.date, now) >= 0);
+
+/**
+ * Какие вопросы банка нужны Blink с ключами: экзамен в фокусе (названный
+ * или ближайший), его ошибки (до MISTAKES_MAX) и вопросы для «спроси меня»
+ * (до QUIZ_MAX): сначала тема, названная в вопросе, затем слабые темы,
+ * затем остальные — не весь банк.
+ */
+export function blinkBankSelection({
+  exams,
+  pools,
+  attempts,
+  question,
+  now,
+}: Omit<ExamsContextInput, "keys">): { examId: string; mistakes: string[]; quiz: string[] } | null {
+  const upcoming = upcomingOf(exams, now);
+  const focus = mentionedExam(question, upcoming) ?? upcoming[0];
+  const pool = focus ? pools[focus.id] : undefined;
+  if (!focus || !pool || !pool.topics.length) return null;
+  const r = examReadiness(pool, attempts.filter((a) => a.examId === focus.id));
+  const mistakes = r.mistakes.slice(0, MISTAKES_MAX);
+  const q = lower(question);
+  const named = pool.topics.filter(
+    (t) =>
+      !!t.title &&
+      lower(t.title)
+        .split(/[s,()-]+/)
+        .some((w) => w.length >= 5 && q.includes(w.slice(0, 6))),
+  );
+  const weak = new Set(r.weak.map((t) => t.key));
+  const ordered = [
+    ...named,
+    ...pool.topics.filter((t) => weak.has(t.key) && !named.includes(t)),
+    ...pool.topics.filter((t) => !weak.has(t.key) && !named.includes(t)),
+  ];
+  const taken = new Set(mistakes);
+  const quiz: string[] = [];
+  for (const t of ordered)
+    for (const x of t.questions)
+      if (quiz.length < QUIZ_MAX && !taken.has(x.id)) {
+        quiz.push(x.id);
+        taken.add(x.id);
+      }
+  return { examId: focus.id, mistakes, quiz };
+}
 
 /**
  * Текст блока. Прошедшие экзамены не перечисляются; фокус — названный или
@@ -79,8 +133,9 @@ export function examsContext({
   attempts,
   question,
   now,
+  keys = {},
 }: ExamsContextInput): string {
-  const upcoming = sortExams(exams).filter((e) => daysUntil(e.date, now) >= 0);
+  const upcoming = upcomingOf(exams, now);
   const today = new Date(now.getTime() + 5 * 3600_000).toISOString().slice(0, 10);
   const out: string[] = [`Сегодня: ${dateText(today)}.`];
   // Неделя считается здесь, а не моделью: «на этой неделе» — пн…вс
@@ -100,7 +155,7 @@ export function examsContext({
   }
   const readinessOf = (e: Exam) => {
     const pool = pools[e.id];
-    if (!pool) return "нет тестов модуля";
+    if (!pool || !pool.topics.length) return "материалов преподавателя нет";
     const r = examReadiness(pool, attempts.filter((a) => a.examId === e.id));
     return r.percent === null ? "нет данных (ещё не тренировался)" : `${r.percent}%`;
   };
@@ -123,20 +178,18 @@ export function examsContext({
   out.push(
     `Подготовка к «${oneLine(focus.subject)}» — экзамен ${dateText(focus.date)} в ${focus.startsAt}, до него ${left} дн. (в плане назови эту дату; дней в плане — не больше ${left}):`,
   );
-  if (!pool || (!pool.topics.length && !pool.modules.length)) {
+  if (!pool || !pool.topics.length) {
     out.push(
-      "  Тестов и материалов модуля к этому экзамену в платформе нет. Если просят «спроси меня» или разбор материала — прямо скажи, что материалов нет, и предложи общий разбор темы по названию дисциплины, не выдавая это за программу курса.",
+      "  Материалов преподавателя к этому экзамену пока нет (банк вопросов не опубликован). Если просят «спроси меня» или «разбери ошибки» — честно скажи, что материалов преподавателя пока нет, и предложи общий разбор темы по названию дисциплины; вопросов «из программы курса» и правильных ответов не выдумывай.",
     );
     return cap(out);
   }
-  if (pool.modules.length)
-    out.push(
-      `  Модули: ${pool.modules
-        .map((m) => `«${oneLine(m.title)}»${m.materials.length ? ` (файлы: ${m.materials.slice(0, 5).map(oneLine).join(", ")})` : ""}`)
-        .join("; ")}`,
-    );
   const mine = attempts.filter((a) => a.examId === focus.id);
   const r = examReadiness(pool, mine);
+  const total = pool.topics.reduce((n, t) => n + t.questions.length, 0);
+  out.push(
+    `  Материалы преподавателя: ${total} вопр.; темы: ${pool.topics.map((t) => `«${oneLine(t.title || "Общие вопросы")}» (${t.questions.length})`).join(", ")}.`,
+  );
   out.push(
     r.percent === null
       ? "  Готовность: нет данных — студент ещё не тренировался."
@@ -144,37 +197,47 @@ export function examsContext({
   );
   if (r.weak.length)
     out.push(
-      `  Слабые темы: ${r.weak.map((t) => `«${oneLine(t.title)}» — ${t.accuracy}% верных`).join("; ")}.`,
+      `  Слабые темы: ${r.weak.map((t) => `«${oneLine(t.title || "Общие вопросы")}» — ${t.accuracy}% верных`).join("; ")}.`,
     );
+  out.push(
+    "  Ключ банка — ответ преподавателя: не спорь с ним и не придумывай другой правильный ответ. Если пояснения нет — объясни сам, не противореча ключу.",
+  );
   const questions = new Map(pool.topics.flatMap((t) => t.questions).map((q) => [q.id, q]));
+  const keyText = (id: string) => {
+    const q = questions.get(id);
+    const k = keys[id];
+    if (!q || !k) return "";
+    return `правильно: ${LETTERS[k.correct] ?? k.correct + 1}) ${oneLine(q.options[k.correct] ?? "")}${k.explanation ? `; пояснение преподавателя: ${oneLine(k.explanation)}` : ""}`;
+  };
+  const selection = blinkBankSelection({ exams, pools, attempts, question, now });
   if (r.mistakes.length) {
     const given = new Map<string, number[]>();
     for (const a of [...mine].sort((x, y) => x.finishedAt.localeCompare(y.finishedAt)))
       for (const ans of a.answers) given.set(ans.q, ans.a);
     out.push("  Ошибки (последний ответ неверный):");
-    for (const id of r.mistakes.slice(0, MISTAKES_MAX)) {
+    for (const id of selection?.mistakes ?? []) {
       const q = questions.get(id);
       if (!q) continue;
       const mineText = (given.get(id) ?? []).map((i) => q.options[i]).filter(Boolean).join(", ") || "—";
-      out.push(
-        `    — ${oneLine(q.text)} — ответ студента: ${oneLine(mineText)}; правильно: ${q.correct.map((i) => oneLine(q.options[i] ?? "")).join(", ")}`,
-      );
+      const key = keyText(id);
+      out.push(`    — ${oneLine(q.text)} — ответ студента: ${oneLine(mineText)}${key ? `; ${key}` : ""}`);
     }
   } else if (r.percent !== null) out.push("  Ошибок в последних ответах нет.");
-  const quiz = [...questions.values()].slice(0, QUIZ_MAX);
+  const quiz = (selection?.quiz ?? []).flatMap((id) => {
+    const q = questions.get(id);
+    return q ? [q] : [];
+  });
   if (quiz.length) {
     out.push(
-      "  Вопросы для «спроси меня» (из завершённых тестов модуля; задавай по одному, ключ не показывай до ответа студента, других вопросов по программе не выдумывай):",
+      "  Вопросы для «спроси меня» (из материалов преподавателя; задавай по одному, ключ не показывай до ответа студента, других вопросов по программе не выдумывай):",
     );
-    quiz.forEach((q, i) =>
+    quiz.forEach((q, i) => {
+      const k = keys[q.id];
       out.push(
-        `    ${i + 1}. ${oneLine(q.text)} | ${q.options.map((o, k) => `${LETTERS[k] ?? k + 1}) ${oneLine(o)}`).join(" ")} | ключ: ${q.correct.map((k) => LETTERS[k] ?? k + 1).join(", ")}`,
-      ),
-    );
-  } else
-    out.push(
-      "  Завершённых тестов модуля нет — для «спроси меня» вопросов нет: скажи об этом и предложи общий разбор темы.",
-    );
+        `    ${i + 1}. [${oneLine(q.topic || "Общие вопросы")}] ${oneLine(q.text)} | ${q.options.map((o, n) => `${LETTERS[n] ?? n + 1}) ${oneLine(o)}`).join(" ")}${k ? ` | ключ: ${LETTERS[k.correct] ?? k.correct + 1}${k.explanation ? `; пояснение: ${oneLine(k.explanation)}` : ""}` : ""}`,
+      );
+    });
+  }
   return cap(out);
 }
 

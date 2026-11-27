@@ -1,11 +1,14 @@
 /**
  * Демо-экзамены (без Supabase): сессия группы демо-студента 14–23 декабря
- * 2026 и один прошедший зачёт. Преподаватели — вымышленные, «Алгоритмы»
- * привязаны к модулю демо-данных — у них есть пул подготовки.
+ * 2026 и один прошедший зачёт. Преподаватели — вымышленные; у «Алгоритмов»
+ * преподаватель из демо-данных и опубликованный банк (demoBankSeed).
  */
 import { CURRENT_STUDENT_ID } from "@/lib/data/session";
 import type { Database } from "@/lib/data/types";
+import type { Bank, BankQuestion } from "./bank";
 import type { Exam } from "./exams";
+
+export type DemoBank = Bank & { questions: BankQuestion[] };
 
 type Row = Omit<Exam, "id" | "group" | "moduleId" | "teacherId" | "note"> & {
   linkSubject?: string;
@@ -147,4 +150,49 @@ export function demoExams(db: Database): Exam[] {
       note: "",
     };
   });
+}
+
+/**
+ * Демо-банки (без Supabase): у экзамена с преподавателем из демо-данных —
+ * опубликованный банк из вопросов завершённых демо-тестов группы по этой
+ * дисциплине (тема — название теста). Остальные — без материалов.
+ */
+export function demoBankSeed(db: Database, exams: Exam[]): Record<string, DemoBank> {
+  const keys = new Map(db.testKeys.map((k) => [k.questionId, k.correct]));
+  const out: Record<string, DemoBank> = {};
+  for (const exam of exams) {
+    if (!exam.teacherId) continue;
+    const subject = db.subjects.find((s) => s.name === exam.subject);
+    if (!subject) continue;
+    let position = 0;
+    const questions: BankQuestion[] = db.tests
+      .filter((t) => t.status === "Завершен" && t.group === exam.group && t.subjectId === subject.id)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+      .flatMap((t) =>
+        db.testQuestions
+          .filter((q) => q.testId === t.id && keys.get(q.id)?.length === 1)
+          .sort((a, b) => a.position - b.position)
+          .map((q) => ({
+            id: q.id,
+            position: ++position,
+            text: q.text,
+            options: q.options,
+            correct: keys.get(q.id)![0],
+            topic: t.title,
+            explanation: "",
+            answerSource: "teacher" as const,
+            aiConfidence: null,
+            confirmed: true,
+          })),
+      );
+    if (!questions.length) continue;
+    out[exam.id] = {
+      id: `demo-bank-${exam.id}`,
+      examId: exam.id,
+      status: "published",
+      publishedAt: "2026-11-25T09:00:00+05:00",
+      questions,
+    };
+  }
+  return out;
 }

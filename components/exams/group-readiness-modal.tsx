@@ -9,6 +9,7 @@ import { examsApi, isSchemaPending } from "@/lib/exams/client";
 import { examDayTitle, type Exam } from "@/lib/exams/exams";
 import { groupReadiness, type GroupReadiness } from "@/lib/exams/readiness";
 import { tr } from "@/lib/i18n";
+import { topicTitle } from "@/lib/exams/readiness";
 
 type State =
   | { status: "loading" }
@@ -102,7 +103,7 @@ export function GroupReadinessModal({
                 <ul className="flex flex-col gap-1 text-sm">
                   {state.data.weak.map((w) => (
                     <li key={w.title} className="flex justify-between gap-3">
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{w.title}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{topicTitle(w.title)}</span>
                       <span className="shrink-0 text-amber-300">
                         {tr("common.exams.group_weak_students", { n: w.students })}
                       </span>

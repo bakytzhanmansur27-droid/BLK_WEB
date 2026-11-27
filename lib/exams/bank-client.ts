@@ -20,6 +20,7 @@ import {
 } from "./bank";
 import type { BankAiAnswer } from "./bank-ai";
 import { BANK_LIMITS, type BankQuestionDraft } from "./bank-import";
+import type { DemoBank } from "./demo";
 
 type QuestionRow = {
   id: string;
@@ -83,7 +84,6 @@ const client = () => createClient();
 // ─── Демо ───────────────────────────────────────────────────────────────────
 
 const DEMO_KEY = "blk-exam-banks-demo";
-type DemoBank = Bank & { questions: BankQuestion[] };
 type DemoState = Record<string, DemoBank>;
 
 const demoId = () =>

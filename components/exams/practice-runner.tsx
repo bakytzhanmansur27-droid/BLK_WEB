@@ -158,7 +158,8 @@ function SizeChoice({
 
 /**
  * Тренажёр: «Тренировка» и «Работа над ошибками» — после ответа верно /
- * неверно и правильный вариант; «Экзамен» — таймер, без подсказок, балл в
+ * неверно, правильный вариант и пояснение (их отдаёт база по одному
+ * отвеченному вопросу — check_exam_answer; ключей в пуле нет); «Экзамен» — таймер, без подсказок, балл в
  * конце. Ответы проверяет и сохраняет база (submit_exam_practice). Больше 10
  * вопросов — сначала выбор объёма (только подмножество, балл — по отвеченным).
  */
@@ -193,7 +194,11 @@ export function PracticeRunner({
   );
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number[]>>({});
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  /** Проверенные ответы: ключ и пояснение — от базы (check_exam_answer) */
+  const [checked, setChecked] = useState<
+    Record<string, { correct: number[]; explanation: string }>
+  >({});
+  const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<PracticeResult | null>(null);
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -205,7 +210,9 @@ export function PracticeRunner({
   const q = questions[index];
   const chosen = q ? (answers[q.id] ?? []) : [];
   const multi = (q?.correct.length ?? 0) > 1;
-  const revealed = !timed && !!q && checked[q.id];
+  const key = q ? checked[q.id] : undefined;
+  const revealed = !timed && !!key;
+  const correctOf = key?.correct ?? [];
   const answeredCount = Object.values(answers).filter((a) => a.length).length;
   const last = index === questions.length - 1;
 
@@ -321,7 +328,20 @@ export function PracticeRunner({
       </Modal>
     );
 
-  const ok = revealed ? isCorrect(chosen, q.correct) : null;
+  const ok = revealed ? isCorrect(chosen, correctOf) : null;
+
+  async function check() {
+    if (!q || !chosen.length || checking) return;
+    setChecking(true);
+    try {
+      const res = await examsApi.check(db, exam, q.id, chosen[0]);
+      setChecked((c) => ({ ...c, [q.id]: { correct: res.correct, explanation: res.explanation } }));
+    } catch (e) {
+      toastDataError(e);
+    } finally {
+      setChecking(false);
+    }
+  }
   const timerChip = (
     <span
       role="timer"
@@ -374,8 +394,8 @@ export function PracticeRunner({
           >
             {q.options.map((option, i) => {
               const on = chosen.includes(i);
-              const right = revealed && q.correct.includes(i);
-              const bad = revealed && on && !q.correct.includes(i);
+              const right = revealed && correctOf.includes(i);
+              const bad = revealed && on && !correctOf.includes(i);
               const state = !revealed
                 ? undefined
                 : right
@@ -430,6 +450,11 @@ export function PracticeRunner({
                 : tr("common.exams.answer_wrong")}
             </p>
           )}
+          {revealed && key?.explanation && (
+            <p data-explanation className="rounded-xl bg-(--blk-surface-2) px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere]">
+              {key.explanation}
+            </p>
+          )}
         </div>
         <div className="g-dock flex flex-col gap-1">
           <div className="flex gap-2">
@@ -445,10 +470,11 @@ export function PracticeRunner({
             {!timed && !revealed ? (
               <button
                 type="button"
-                disabled={!chosen.length}
-                onClick={() => setChecked((c) => ({ ...c, [q.id]: true }))}
+                disabled={!chosen.length || checking}
+                onClick={() => void check()}
                 className={`${primaryButtonClass} min-h-12 flex-1 justify-center disabled:opacity-50`}
               >
+                {checking && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
                 {tr("common.exams.check")}
               </button>
             ) : !last ? (

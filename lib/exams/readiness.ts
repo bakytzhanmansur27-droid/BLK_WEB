@@ -1,35 +1,49 @@
 /**
  * Подготовка к экзамену: пул вопросов, попытки, готовность, слабые темы,
  * «работа над ошибками» и сводка группы для преподавателя. Чистые функции —
- * формулы описаны в docs/exams-plan.md («Готовность»), проверки —
+ * формулы описаны в docs/exams-bank-plan.md («Готовность»), проверки —
  * scripts/exams.test.ts. Без выдуманных чисел: нет пула или попыток — null
  * («Пока нет данных»), не 0 %.
  */
+import { tr } from "@/lib/i18n";
 
 export type PoolQuestion = {
   id: string;
-  testId: string;
+  /** Тема из банка; "" — без темы («Общие вопросы») */
+  topic: string;
   position: number;
   text: string;
   options: string[];
-  /** Индексы правильных вариантов (с 0) */
+  /**
+   * Индексы правильных вариантов (с 0). Студенту пул приходит без ключей —
+   * [] (ключ и пояснение отдаёт база после ответа: check_exam_answer).
+   */
   correct: number[];
+  explanation: string;
 };
 
-/** Тема подготовки = завершённый тест модуля. */
-export type PoolTopic = { testId: string; title: string; questions: PoolQuestion[] };
+/** Тема подготовки = поле «тема» вопросов банка (key = title, "" — без темы). */
+export type PoolTopic = { key: string; title: string; questions: PoolQuestion[] };
 
-export type PoolModule = {
-  id: string;
-  title: string;
-  description: string;
-  /** Названия файлов модуля — для Blink и списка тем */
-  materials: string[];
-};
+/** Пул подготовки = вопросы опубликованного банка экзамена, по темам. */
+export type ExamPool = { published: boolean; topics: PoolTopic[] };
 
-export type ExamPool = { topics: PoolTopic[]; modules: PoolModule[] };
+/** Тема без названия — «Общие вопросы». */
+export const topicTitle = (title: string) => title || tr("common.exam_bank.topic_general");
 
-export const EMPTY_POOL: ExamPool = { topics: [], modules: [] };
+export const EMPTY_POOL: ExamPool = { published: false, topics: [] };
+
+/** Вопросы → темы в порядке первого появления. */
+export function poolFromQuestions(questions: PoolQuestion[], published: boolean): ExamPool {
+  const topics = new Map<string, PoolTopic>();
+  for (const q of [...questions].sort((x, y) => x.position - y.position)) {
+    const key = q.topic.trim();
+    const t = topics.get(key) ?? { key, title: key, questions: [] };
+    t.questions.push(q);
+    topics.set(key, t);
+  }
+  return { published, topics: [...topics.values()] };
+}
 
 export const PRACTICE_MODES = ["training", "exam", "mistakes"] as const;
 export type PracticeMode = (typeof PRACTICE_MODES)[number];
@@ -71,7 +85,7 @@ export function latestAnswers(attempts: PracticeAttempt[]): Map<string, boolean>
 }
 
 export type TopicReadiness = {
-  testId: string;
+  key: string;
   title: string;
   total: number;
   answered: number;
@@ -118,7 +132,7 @@ export function examReadiness(
       if (ok) correct++;
     }
     return {
-      testId: topic.testId,
+      key: topic.key,
       title: topic.title,
       total: topic.questions.length,
       answered,

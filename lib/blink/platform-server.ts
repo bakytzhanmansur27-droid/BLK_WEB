@@ -9,7 +9,8 @@ import {
   studentPlatformContext,
   teacherPlatformContext,
 } from "./platform-context";
-import { examsContext } from "./exams-context";
+import { blinkBankSelection, examsContext } from "./exams-context";
+import { loadBankKeys } from "@/lib/exams/bank-blink-server";
 import { mapExam, mapPool, type ExamRow, type PoolJson } from "@/lib/exams/client-map";
 import { daysUntil } from "@/lib/exams/exams";
 import type { ExamPool, PracticeAttempt } from "@/lib/exams/readiness";
@@ -100,13 +101,15 @@ ${examsBlock}` : base;
   }
 }
 
-/** Сколько пулов подготовки просить (ближайшие экзамены с модулем). */
+/** Сколько пулов подготовки просить (ближайшие экзамены). */
 const POOLS_MAX = 5;
 
 /**
  * Блок «Экзамены» (exams-context.ts): экзамены своей группы, свои
- * тренировки и пулы подготовки ближайших — всё под сессией студента (RLS и
- * exam_practice_pool). Таблиц нет (код раньше миграции) или сбой — null.
+ * тренировки и пулы подготовки ближайших — под сессией студента (RLS и
+ * exam_practice_pool: опубликованный банк без ключей). Ключи и пояснения —
+ * только выбранных вопросов экзамена в фокусе (blinkBankSelection,
+ * loadBankKeys). Таблиц нет (код раньше миграции) или сбой — null.
  */
 async function loadExamsBlock(
   supabase: Supabase,
@@ -118,7 +121,7 @@ async function loadExamsBlock(
       supabase
         .from("exams")
         .select(
-          "id, group_id, subject, module_id, kind, format, date, starts_at, ends_at, building, room, room_type, teacher_id, teacher_name, note",
+          "id, institution_id, group_id, subject, module_id, kind, format, date, starts_at, ends_at, building, room, room_type, teacher_id, teacher_name, note",
         )
         .order("date")
         .order("starts_at")
@@ -133,7 +136,8 @@ async function loadExamsBlock(
       logError("blink: exams context", examRows.error);
       return null;
     }
-    const exams = ((examRows.data ?? []) as ExamRow[]).map(mapExam);
+    const rows = (examRows.data ?? []) as (ExamRow & { institution_id: string })[];
+    const exams = rows.map(mapExam);
     const attempts: PracticeAttempt[] = (
       (attemptRows.data ?? []) as {
         id: string;
@@ -158,7 +162,7 @@ async function loadExamsBlock(
       finishedAt: r.finished_at,
     }));
     const withModule = exams
-      .filter((e) => e.moduleId && daysUntil(e.date, now) >= 0)
+      .filter((e) => daysUntil(e.date, now) >= 0)
       .slice(0, POOLS_MAX);
     const pools: Record<string, ExamPool> = {};
     await Promise.all(
@@ -169,7 +173,16 @@ async function loadExamsBlock(
         if (!error) pools[e.id] = mapPool(data as PoolJson);
       }),
     );
-    return examsContext({ exams, pools, attempts, question, now });
+    const selection = blinkBankSelection({ exams, pools, attempts, question, now });
+    const institutionId = rows.find((r) => r.id === selection?.examId)?.institution_id;
+    const keys =
+      selection && institutionId
+        ? await loadBankKeys(institutionId, selection.examId, [
+            ...selection.mistakes,
+            ...selection.quiz,
+          ])
+        : {};
+    return examsContext({ exams, pools, attempts, question, now, keys });
   } catch (e) {
     logError("blink: exams context", e);
     return null;
