@@ -160,9 +160,8 @@ export function PracticeResultView({
             className="flex flex-col gap-2.5"
             aria-labelledby="practice-wrong"
           >
-            <h3 id="practice-wrong" className="g-label flex items-center gap-2">
-              {tr("common.exams.result_wrong")}
-              <span className="tabular-nums">· {wrong.length}</span>
+            <h3 id="practice-wrong" className="g-label tabular-nums">
+              {tr("common.exams.result_wrong")} · {wrong.length}
             </h3>
             <ol className="flex flex-col gap-2.5">
               {wrong.map(({ r, q }, i) => {
@@ -228,23 +227,19 @@ export function PracticeResultView({
                 {tr("common.exams.review_blink")}
               </button>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => onRetryMistakes(wrong.map((w) => w.q.id))}
-                className={
-                  onBlink
-                    ? `${secondaryButtonClass} min-h-12 justify-center`
-                    : `${primaryButtonClass} min-h-12 justify-center`
-                }
+                className={`${onBlink ? secondaryButtonClass : primaryButtonClass} min-h-12 min-w-0 flex-1 justify-center px-3 text-center`}
               >
-                <RotateCcw aria-hidden className="size-4" />
+                <RotateCcw aria-hidden className="size-4 shrink-0" />
                 {tr("common.exams.retry_mistakes")}
               </button>
               <button
                 type="button"
                 onClick={onDone}
-                className={`${secondaryButtonClass} min-h-12 justify-center`}
+                className={`${secondaryButtonClass} min-h-12 shrink-0 justify-center px-5`}
               >
                 {tr("common.exams.done")}
               </button>

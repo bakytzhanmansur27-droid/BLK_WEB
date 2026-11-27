@@ -93,7 +93,7 @@ async function main() {
     await dialog.getByRole("timer").waitFor();
     await shot(page, "exam-mode-question", false);
     const total = Number(
-      (await dialog.getByText(/^Вопрос 1 из \d+$/).textContent())!.match(/из (\d+)/)![1],
+      await dialog.getByRole("progressbar").getAttribute("aria-valuemax"),
     );
     for (let i = 0; i < total; i++) {
       // Демо: верный каждый второй (первый вариант)

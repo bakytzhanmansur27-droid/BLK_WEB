@@ -541,6 +541,15 @@ button.g-chip {
   box-shadow: none;
 }
 
+/*
+ * Шапка окна-экрана: заливка та же (.sticky выше), но без inset-кромки
+ * .bg-blk-card — она давала светлую вертикальную линию у левого края.
+ */
+[data-glass] [role="dialog"].g-dialog-screen > .sticky {
+  background-image: none;
+  box-shadow: none;
+}
+
 /* Нижняя панель действий экрана: прилипает к низу, над полоской «домой» */
 .g-dock {
   position: sticky;
