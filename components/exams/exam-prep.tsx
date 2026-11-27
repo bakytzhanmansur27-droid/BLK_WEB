@@ -8,6 +8,7 @@ import {
   ListChecks,
   MapPin,
   RotateCcw,
+  Sparkles,
   Timer,
   TriangleAlert,
 } from "lucide-react";
@@ -40,6 +41,28 @@ type Loaded =
   | { status: "error"; message: string }
   | { status: "ready"; pool: ExamPool; attempts: PracticeAttempt[] };
 
+/** Вопросы для Blink-чипов — на языке интерфейса, с названием и датой экзамена. */
+export function blinkPrompts(exam: Exam) {
+  const date = examDayTitle(exam.date);
+  return [
+    {
+      id: "plan",
+      label: tr("common.exams.chip_plan"),
+      question: tr("common.exams.ask_plan", { subject: exam.subject, date }),
+    },
+    {
+      id: "mistakes",
+      label: tr("common.exams.chip_mistakes"),
+      question: tr("common.exams.ask_mistakes", { subject: exam.subject }),
+    },
+    {
+      id: "quiz",
+      label: tr("common.exams.chip_quiz"),
+      question: tr("common.exams.ask_quiz", { subject: exam.subject }),
+    },
+  ];
+}
+
 function Bar({ value, label }: { value: number; label: string }) {
   return (
     <div
@@ -65,6 +88,7 @@ export function ExamPrep({
   now,
   studentId,
   onBack,
+  onBlink,
 }: {
   exam: Exam;
   now: Date | null;
@@ -284,6 +308,27 @@ export function ExamPrep({
             </Glass>
           )}
         </>
+      )}
+
+      {onBlink && (
+        <div className="flex flex-col gap-2">
+          <GlassLabel className="flex items-center gap-1.5">
+            <Sparkles aria-hidden className="size-3.5" />
+            {tr("common.exams.blink_title")}
+          </GlassLabel>
+          <div className="flex flex-wrap gap-2">
+            {blinkPrompts(exam).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onBlink(p.question)}
+                className="g-chip min-h-10 px-3.5 text-sm"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {mode && (

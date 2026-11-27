@@ -9,6 +9,10 @@ import {
   studentPlatformContext,
   teacherPlatformContext,
 } from "./platform-context";
+import { examsContext } from "./exams-context";
+import { mapExam, mapPool, type ExamRow, type PoolJson } from "@/lib/exams/client-map";
+import { daysUntil } from "@/lib/exams/exams";
+import type { ExamPool, PracticeAttempt } from "@/lib/exams/readiness";
 
 type Supabase = Extract<
   Awaited<ReturnType<typeof requireRole>>,
@@ -50,15 +54,20 @@ export async function buildPlatformContext(
   role: "student" | "teacher",
   profileId: string,
   now = new Date(),
+  /** Вопрос про экзамены: добавить блок «Экзамены» (только студенту) */
+  exams?: { question: string },
 ): Promise<string | null> {
   try {
-    const [snapshot, person] = await Promise.all([
+    const [snapshot, person, examsBlock] = await Promise.all([
       supabase.rpc("cabinet_snapshot", { p_keys: KEYS }),
       supabase
         .from(role === "student" ? "students" : "teachers")
         .select("id")
         .eq("profile_id", profileId)
         .maybeSingle(),
+      role === "student" && exams
+        ? loadExamsBlock(supabase, exams.question, now)
+        : Promise.resolve(null),
     ]);
     if (snapshot.error || person.error) {
       logError("blink: platform context", snapshot.error ?? person.error);
@@ -76,14 +85,93 @@ export async function buildPlatformContext(
     const before = institution();
     setActiveInstitution(db.institution);
     try {
-      return role === "student"
-        ? studentPlatformContext(db, id, now)
-        : teacherPlatformContext(db, id, now);
+      const base =
+        role === "student"
+          ? studentPlatformContext(db, id, now)
+          : teacherPlatformContext(db, id, now);
+      return examsBlock ? `${base}
+${examsBlock}` : base;
     } finally {
       setActiveInstitution(before);
     }
   } catch (e) {
     logError("blink: platform context", e);
+    return null;
+  }
+}
+
+/** Сколько пулов подготовки просить (ближайшие экзамены с модулем). */
+const POOLS_MAX = 5;
+
+/**
+ * Блок «Экзамены» (exams-context.ts): экзамены своей группы, свои
+ * тренировки и пулы подготовки ближайших — всё под сессией студента (RLS и
+ * exam_practice_pool). Таблиц нет (код раньше миграции) или сбой — null.
+ */
+async function loadExamsBlock(
+  supabase: Supabase,
+  question: string,
+  now: Date,
+): Promise<string | null> {
+  try {
+    const [examRows, attemptRows] = await Promise.all([
+      supabase
+        .from("exams")
+        .select(
+          "id, group_id, subject, module_id, kind, format, date, starts_at, ends_at, building, room, room_type, teacher_id, teacher_name, note",
+        )
+        .order("date")
+        .order("starts_at")
+        .limit(200),
+      supabase
+        .from("exam_practice_attempts")
+        .select("id, exam_id, student_id, mode, answers, correct, total, score, finished_at")
+        .order("finished_at")
+        .limit(500),
+    ]);
+    if (examRows.error) {
+      logError("blink: exams context", examRows.error);
+      return null;
+    }
+    const exams = ((examRows.data ?? []) as ExamRow[]).map(mapExam);
+    const attempts: PracticeAttempt[] = (
+      (attemptRows.data ?? []) as {
+        id: string;
+        exam_id: string;
+        student_id: string;
+        mode: PracticeAttempt["mode"];
+        answers: PracticeAttempt["answers"];
+        correct: number;
+        total: number;
+        score: number;
+        finished_at: string;
+      }[]
+    ).map((r) => ({
+      id: r.id,
+      examId: r.exam_id,
+      studentId: r.student_id,
+      mode: r.mode,
+      answers: Array.isArray(r.answers) ? r.answers : [],
+      correct: r.correct,
+      total: r.total,
+      score: r.score,
+      finishedAt: r.finished_at,
+    }));
+    const withModule = exams
+      .filter((e) => e.moduleId && daysUntil(e.date, now) >= 0)
+      .slice(0, POOLS_MAX);
+    const pools: Record<string, ExamPool> = {};
+    await Promise.all(
+      withModule.map(async (e) => {
+        const { data, error } = await supabase.rpc("exam_practice_pool", {
+          p_exam: e.id,
+        });
+        if (!error) pools[e.id] = mapPool(data as PoolJson);
+      }),
+    );
+    return examsContext({ exams, pools, attempts, question, now });
+  } catch (e) {
+    logError("blink: exams context", e);
     return null;
   }
 }

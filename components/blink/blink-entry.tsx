@@ -26,7 +26,7 @@ export function BlinkTile({
     <button
       ref={ref}
       type="button"
-      onClick={openBlink}
+      onClick={() => openBlink()}
       onPointerDown={() => void preload().catch(() => {})}
       className={`g-tile g-pressable ${neon ? "g-neon" : "g-surface"}`}
     >

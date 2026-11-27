@@ -81,6 +81,11 @@ const STEMS = {
   ],
 };
 const EXACT = { deadlines: ["дз"], grades: ["рк", "рк1", "рк2"] };
+/** Экзамены, зачёты, ИГА, сессия — расписание экзаменов (не оценки). */
+const EXAM_STEMS = ["экзамен", "емтихан", "сесси", "зачет", "сынақ", "сынак"];
+const EXAM_EXACT = ["ига", "гиа"];
+/** С этими словами «экзамен» — про оценку (РК1, РК2, экзамен в ведомости). */
+const EXAM_GRADE_WORDS = ["оценк", "оценок", "получ", "набрал", "балл", "итог", "баға", "бағал", "ұпай", "gpa", "гпа", "рейтинг"];
 const ATTENDANCE = [
   "посещ",
   "пропуск",
@@ -333,6 +338,14 @@ export function studentAnswer(question: string, ctx: Ctx): BlinkAnswer {
   )
     return myTestsAnswer(ctx);
   if (has(w, COMMON_STEMS.tests)) return testAnswer(ctx);
+  // Экзамены и сессия (расписание экзаменов, подготовка, «спроси меня») —
+  // к ИИ с блоком «Экзамены»; «оценка за экзамен» — по-прежнему оценки
+  if (
+    (has(w, EXAM_STEMS) || exact(w, EXAM_EXACT)) &&
+    !has(w, EXAM_GRADE_WORDS) &&
+    !exact(w, EXACT.grades)
+  )
+    return UNKNOWN;
   if (has(w, STEMS.grades) || exact(w, EXACT.grades))
     return gradesAnswer(ctx, w);
   if (has(w, ATTENDANCE)) return attendanceAnswer(ctx, w);

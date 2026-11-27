@@ -35,8 +35,22 @@ const isOpen = () => window.location.hash === BLINK_HASH;
 // pushState / replaceState событий не шлют — сообщаем подписчикам сами
 const changed = () => listeners.forEach((onChange) => onChange());
 
-export function openBlink() {
-  if (isOpen()) return;
+/** Вопрос, который чат отправит сам при открытии (чипы экрана экзамена). */
+let queued: string | null = null;
+
+/** Вопрос из openBlink(question) — один раз; чат забирает его, когда готов. */
+export function takeBlinkQuestion(): string | null {
+  const q = queued;
+  queued = null;
+  return q;
+}
+
+export function openBlink(question?: string) {
+  if (typeof question === "string" && question.trim()) queued = question.trim();
+  if (isOpen()) {
+    changed();
+    return;
+  }
   scrollBefore = window.scrollY;
   window.history.pushState({ [MARK]: true }, "", BLINK_HASH);
   changed();

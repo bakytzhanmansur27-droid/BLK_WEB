@@ -139,7 +139,7 @@ function BlinkCard() {
   return (
     <button
       type="button"
-      onClick={openBlink}
+      onClick={() => openBlink()}
       className="g-surface g-pressable flex min-h-[88px] w-full items-center gap-3.5 rounded-[var(--g-radius-card)] px-5 text-left"
     >
       <span className="g-primary flex size-[46px] shrink-0 items-center justify-center rounded-[15px] text-(--g-on-accent)">

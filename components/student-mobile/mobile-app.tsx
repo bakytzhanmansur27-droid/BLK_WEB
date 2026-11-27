@@ -17,7 +17,11 @@ import {
   type Term,
 } from "@/lib/data";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
-import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
+import {
+  closeBlink,
+  openBlink,
+  useBlinkOpen,
+} from "@/components/blink/use-blink-open";
 import type { Exam } from "@/lib/exams/exams";
 import { NotificationsScreen } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
@@ -553,6 +557,7 @@ function MobileShell() {
                 exam={prepExam}
                 now={now}
                 studentId={student.id}
+                onBlink={(question) => openBlink(question)}
               />
             )}
           </div>

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { openBlink } from "@/components/blink/use-blink-open";
 import { StudentSchedule } from "@/components/exams/student-schedule";
 import { WeekSchedule } from "@/components/ui/week-schedule";
 import type { Exam } from "@/lib/exams/exams";
@@ -28,6 +29,7 @@ export function ScheduleTab({ now }: { now: Date | null }) {
             now={now}
             studentId={student.id}
             onBack={() => setExam(null)}
+            onBlink={(question) => openBlink(question)}
           />
         </div>
       )}

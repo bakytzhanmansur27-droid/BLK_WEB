@@ -83,7 +83,7 @@ import {
   BlinkHeader,
   BlinkMark,
 } from "./blink-entry";
-import { closeBlink } from "./use-blink-open";
+import { closeBlink, takeBlinkQuestion } from "./use-blink-open";
 import { useChatViewport, useStickToEnd } from "./use-chat-viewport";
 import { BlinkMarkdown } from "./markdown";
 import { tr } from "@/lib/i18n";
@@ -394,6 +394,15 @@ function BlinkChat({
     (src: string, name: string) => setPhoto({ src, name }),
     [],
   );
+
+  // Вопрос из openBlink(question) (чипы экрана экзамена) — отправить сразу,
+  // как только чат открыт и знает время
+  const ready = now !== null;
+  useEffect(() => {
+    if (!active || !ready) return;
+    const queued = takeBlinkQuestion();
+    if (queued) void handlers.current.ask(queued);
+  }, [active, ready]);
 
   const ctx = now ? contextAt(now) : null;
   const hint = ctx ? contextHint(ctx) : null;

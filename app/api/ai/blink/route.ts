@@ -50,7 +50,7 @@ import {
 } from "@/lib/blink/memory-server";
 import { buildPlatformContext } from "@/lib/blink/platform-server";
 import { isContinuation } from "@/lib/blink/continuation";
-import { needsPlatformData } from "@/lib/blink/context-use";
+import { needsExamData, needsPlatformData } from "@/lib/blink/context-use";
 import type { AiContextFlags } from "@/lib/ai/usage";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
@@ -250,7 +250,11 @@ async function answerQuestion(request: Request) {
   const shownList = (shown as string[]).map((s) => s.trim()).filter(Boolean);
   // Данные платформы и дисциплины — только когда вопрос про них (пилот 27.11:
   // «Да составь план» про Халка получил план «по философии»)
-  const useData = needsPlatformData(question, history, subjectList, shownList);
+  // Экзамены (блок «Экзамены»: даты, готовность, вопросы модуля) — студенту,
+  // только когда разговор про экзамены, сессию, подготовку или ошибки
+  const useExams = role === "student" && needsExamData(question, history);
+  const useData =
+    useExams || needsPlatformData(question, history, subjectList, shownList);
 
   const language = requestLocale(request);
   const lang = detectLanguage(question, language);
@@ -360,7 +364,13 @@ async function answerQuestion(request: Request) {
       (): MemoryState => ({ enabled: false, reason: "unavailable" }),
     ),
     useData
-      ? buildPlatformContext(auth.supabase, role, auth.userId)
+      ? buildPlatformContext(
+          auth.supabase,
+          role,
+          auth.userId,
+          new Date(),
+          useExams ? { question } : undefined,
+        )
       : Promise.resolve(null),
   ]);
   context.platform_data = useData;
