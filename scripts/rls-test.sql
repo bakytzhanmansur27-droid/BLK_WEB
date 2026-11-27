@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261129120000_exam_reminders_reschedule должны быть применены.
+-- Миграции до 20261130120000_exam_bank должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -1634,6 +1634,15 @@ begin
         insert into public.exam_practice_attempts (institution_id, exam_id, student_id, mode, correct, total, score)
         select %L, e.id, %L, 'training', 1, 1, 100 from e$e$, i2, v_sgroup, i2, v_sid);
     end if;
+    -- Банк вопросов к этому экзамену (миграция 20261130120000_exam_bank)
+    if to_regclass('public.exam_banks') is not null then
+      execute format($e$
+        with b as (
+          insert into public.exam_banks (institution_id, exam_id)
+          select %L, e.id from public.exams e where e.institution_id = %L limit 1 returning id)
+        insert into public.exam_bank_questions (institution_id, bank_id, position, text, options, correct)
+        select %L, b.id, 1, 'rls-test 2 + 2?', '["3", "4"]', 1 from b$e$, i2, i2, i2);
+    end if;
 
     -- Тест и QR-сессия учреждения тестовых аккаунтов (для проверок функций)
     insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
@@ -2862,6 +2871,9 @@ declare
     -- экзамены: пул подготовки и сдача тренировки (миграция 20261128120000_exams;
     -- чужой и не своей группы экзамен — «не найден», проверки — раздел exams)
     'exam_practice_pool', 'submit_exam_practice',
+    -- банк вопросов (миграция 20261130120000_exam_bank): права на материалы,
+    -- проверка ответа студента; чужой экзамен — false / «не найден» (раздел exam_bank)
+    'exam_bank_editor', 'check_exam_answer',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -5267,12 +5279,15 @@ end;
 $$;
 
 -- =============================================================================
--- Экзамены (миграция 20261128120000_exams): студент читает только экзамены
--- своей группы и не пишет; преподаватель — своих групп и модулей (читает и
--- меняет), чужую группу — нет; админ — учреждение; другое учреждение и anon —
--- ничего. Тексты чистятся («**»), конец позже начала, модуль — той же группы.
--- Пул подготовки — только завершённые тесты модуля, чужой экзамен — «не
--- найден»; тренировку пишет только submit_exam_practice (балл — база).
+-- Экзамены и банк вопросов (миграции 20261128120000_exams,
+-- 20261130120000_exam_bank): студент читает только экзамены своей группы и не
+-- пишет; преподаватель только читает (свои группы и где назначен) — создаёт,
+-- меняет и удаляет админ; другое учреждение и anon — ничего. Тексты чистятся
+-- («**»), конец позже начала, модуль — той же группы. Материалы (банк) правят
+-- назначенный преподаватель и админ; студенту таблицы банка закрыты, черновик
+-- не виден, пул — без ключей; опубликовать нельзя с вопросом без ответа или
+-- неподтверждённым ответом ИИ; публикация — уведомление группе. Тренировку
+-- проверяет и пишет только база (check_exam_answer, submit_exam_practice).
 -- Напоминания за 3 дня и 1 день, удалённый экзамен убирает их. Всё
 -- откатывается.
 -- =============================================================================
@@ -5291,14 +5306,15 @@ declare
   v_tid text;
   v_subject text;
   v_other text;
-  v_module uuid;
   v_other_module uuid;
-  v_test uuid;
-  v_active uuid;
+  v_bank uuid;
   q1 uuid;
   q2 uuid;
   q3 uuid;
+  q4 uuid;
+  q_draft uuid;
   e1 uuid;
+  e2 uuid;
   e_other uuid;
   x_err text;
   x_stu_own text;
@@ -5308,9 +5324,35 @@ declare
   x_stu_del text;
   x_tea_own text;
   x_tea_ins text;
-  x_tea_ins_other text;
+  x_tea_upd text;
+  x_tea_del text;
   x_tea_upd_other text;
   x_adm text;
+  x_adm_ins text;
+  x_bank_imp text;
+  x_ai_unconfirmed text;
+  x_tea_imp_other text;
+  x_tea_bank_other text;
+  x_stu_imp text;
+  x_stu_bank text;
+  x_stu_q_upd text;
+  x_far_bank text;
+  x_editor text;
+  x_ai_insert text;
+  x_bad_correct text;
+  x_pool_draft text;
+  x_pub_missing text;
+  x_pub_ai text;
+  x_pub text;
+  x_pub_notify text;
+  x_pub_unready text;
+  x_check text;
+  x_check_tea text;
+  x_check_other text;
+  x_adm_imp text;
+  x_submit_draft text;
+  x_quota_stu text;
+  x_quota_tea text;
   x_far text;
   x_anon text;
   x_clean text;
@@ -5322,7 +5364,6 @@ declare
   x_pool_tea text;
   x_submit text;
   x_submit_tea text;
-  x_submit_active text;
   x_attempts_stu text;
   x_attempts_tea text;
   x_attempts_far text;
@@ -5370,33 +5411,20 @@ begin
     insert into auth.users (id, email) values (u_far, far);
     update public.profiles set institution_id = i2, role = 'student' where id = u_far;
 
-    -- Модуль группы студента и модуль чужой группы; завершённый тест (в пуле)
-    -- и активный (не в пуле)
-    insert into public.modules (institution_id, teacher_id, group_id, subject_id, title)
-    values (v_inst, v_tid, v_group, v_subject, 'rls-test модуль экзамена') returning id into v_module;
+    -- Модуль чужой группы — только для проверки exams_clean (module_id больше
+    -- нигде не используется)
     insert into public.modules (institution_id, teacher_id, group_id, subject_id, title)
     values (v_inst, v_tid, v_other, v_subject, 'rls-test модуль чужой группы') returning id into v_other_module;
-    insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at, finished_at)
-    values (v_inst, 'rls-test тема 1', v_subject, v_group, v_tid, 10, 'finished', now() - interval '7 days', now() - interval '6 days')
-    returning id into v_test;
-    insert into public.test_questions (institution_id, test_id, position, text, options)
-    values (v_inst, v_test, 1, '1 + 1?', '["1", "2"]') returning id into q1;
-    insert into public.test_questions (institution_id, test_id, position, text, options)
-    values (v_inst, v_test, 2, '2 + 2?', '["4", "5"]') returning id into q2;
-    insert into public.test_question_keys (institution_id, question_id, correct_options)
-    values (v_inst, q1, '{1}'), (v_inst, q2, '{0}');
-    insert into public.tests (institution_id, title, subject_id, group_id, teacher_id, time_limit_min, status, started_at)
-    values (v_inst, 'rls-test идёт', v_subject, v_group, v_tid, 10, 'active', now())
-    returning id into v_active;
-    insert into public.test_questions (institution_id, test_id, position, text, options)
-    values (v_inst, v_active, 1, '3 + 3?', '["6", "7"]') returning id into q3;
-    insert into public.test_question_keys (institution_id, question_id, correct_options)
-    values (v_inst, q3, '{0}');
 
-    insert into public.exams (institution_id, group_id, subject, module_id, kind, format, date, starts_at, ends_at, room)
-    values (v_inst, v_group, '**rls-test   Философия**', v_module, 'exam', 'computer_test',
-            (now() at time zone 'Asia/Almaty')::date + 3, '09:00', '11:00', '2.4-305')
+    -- e1 — группа студента, назначен преподаватель; e2 — та же группа, без
+    -- назначенного; e_other — чужая группа
+    insert into public.exams (institution_id, group_id, subject, kind, format, date, starts_at, ends_at, room, teacher_id)
+    values (v_inst, v_group, '**rls-test   Философия**', 'exam', 'computer_test',
+            (now() at time zone 'Asia/Almaty')::date + 3, '09:00', '11:00', '2.4-305', v_tid)
     returning id into e1;
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at)
+    values (v_inst, v_group, 'rls-test без преподавателя', date '2026-12-16', '09:00', '10:00')
+    returning id into e2;
     insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at)
     values (v_inst, v_other, 'rls-test чужая группа', date '2026-12-15', '09:00', '10:00')
     returning id into e_other;
@@ -5419,28 +5447,105 @@ begin
       'insert into public.exams (group_id, subject, date, starts_at, ends_at) values (%L, ''x'', date ''2026-12-20'', ''09:00'', ''10:00'')', v_group));
     x_stu_upd := pg_temp.run(stu, format('update public.exams set room = ''1'' where id = %L', e1));
     x_stu_del := pg_temp.run(stu, format('delete from public.exams where id = %L', e1));
-    x_tea_own := pg_temp.val(tea, format('select count(*) from public.exams where id in (%L, %L)', e1, e_other));
+    x_tea_own := pg_temp.val(tea, format('select count(*) from public.exams where id in (%L, %L, %L)', e1, e2, e_other));
     x_tea_ins := pg_temp.run(tea, format(
       'insert into public.exams (group_id, subject, date, starts_at, ends_at) values (%L, ''rls-test преп'', date ''2026-12-20'', ''09:00'', ''10:00'')', v_group));
-    x_tea_ins_other := pg_temp.run(tea, format(
-      'insert into public.exams (group_id, subject, date, starts_at, ends_at) values (%L, ''rls-test преп'', date ''2026-12-20'', ''09:00'', ''10:00'')', v_other));
+    x_tea_upd := pg_temp.run(tea, format('update public.exams set room = ''1'' where id = %L', e1));
+    x_tea_del := pg_temp.run(tea, format('delete from public.exams where id = %L', e1));
     x_tea_upd_other := pg_temp.run(tea, format('update public.exams set room = ''1'' where id = %L', e_other));
-    x_adm := pg_temp.val(adm, format('select count(*) from public.exams where id in (%L, %L)', e1, e_other));
+    x_adm := pg_temp.val(adm, format('select count(*) from public.exams where id in (%L, %L, %L)', e1, e2, e_other));
+    x_adm_ins := pg_temp.run(adm, format(
+      'insert into public.exams (group_id, subject, date, starts_at, ends_at, teacher_id) values (%L, ''rls-test админ'', date ''2026-12-20'', ''09:00'', ''10:00'', %L)', v_group, v_tid));
     x_far := pg_temp.val(far, format('select count(*) from public.exams where institution_id = %L', v_inst));
     x_anon := pg_temp.val(null, 'select count(*) from public.exams');
 
-    -- Пул: только завершённый тест (2 вопроса), ключи есть; чужой — «не найден»
+    -- Банк e1: преподаватель импортирует 4 вопроса (2 с ответом, 1 ответ ИИ,
+    -- 1 без ответа)
+    perform pg_temp.login(tea);
+    x_bank_imp := public.exam_bank_import(e1, jsonb_build_array(
+      jsonb_build_object('text', '1 + 1?', 'options', jsonb_build_array('1', '2'), 'correct', 1,
+                         'topic', 'Арифметика', 'explanation', 'Один плюс один — два'),
+      jsonb_build_object('text', '2 + 2?', 'options', jsonb_build_array('4', '5'), 'correct', 0,
+                         'topic', 'Арифметика'),
+      jsonb_build_object('text', '3 + 3?', 'options', jsonb_build_array('6', '7'), 'correct', 0,
+                         'answer_source', 'ai', 'ai_confidence', 'high'),
+      jsonb_build_object('text', 'Столица?', 'options', jsonb_build_array('А', 'Б')))) ->> 'added';
+    reset role;
+    perform pg_temp.clear_claims();
+    select b.id into v_bank from public.exam_banks b where b.exam_id = e1;
+    select id into q1 from public.exam_bank_questions where bank_id = v_bank and text = '1 + 1?';
+    select id into q2 from public.exam_bank_questions where bank_id = v_bank and text = '2 + 2?';
+    select id into q3 from public.exam_bank_questions where bank_id = v_bank and text = '3 + 3?';
+    select id into q4 from public.exam_bank_questions where bank_id = v_bank and text = 'Столица?';
+    select confirmed::text into x_ai_unconfirmed from public.exam_bank_questions where id = q3;
+
+    -- Чужие материалы: преподаватель не назначен на e2, студент и другое
+    -- учреждение — ничего
+    x_tea_imp_other := pg_temp.run(tea, format(
+      'select public.exam_bank_import(%L, ''[{"text": "x?", "options": ["a", "b"]}]''::jsonb)', e2));
+    x_tea_bank_other := pg_temp.run(tea, format('insert into public.exam_banks (exam_id) values (%L)', e2));
+    x_stu_imp := pg_temp.run(stu, format(
+      'select public.exam_bank_import(%L, ''[{"text": "x?", "options": ["a", "b"]}]''::jsonb)', e1));
+    x_stu_bank := pg_temp.val(stu, format(
+      'select (select count(*) from public.exam_banks where exam_id = %L) || '':'' || (select count(*) from public.exam_bank_questions)', e1));
+    x_stu_q_upd := pg_temp.run(stu, format('update public.exam_bank_questions set correct = 0 where id = %L', q1));
+    x_far_bank := pg_temp.val(far, format(
+      'select (select count(*) from public.exam_banks where institution_id = %L) || '':'' || (select count(*) from public.exam_bank_questions where institution_id = %L)', v_inst, v_inst));
+    x_editor := pg_temp.val(tea, format('select public.exam_bank_editor(%L) || '':'' || public.exam_bank_editor(%L)', e1, e2))
+      || '/' || pg_temp.val(stu, format('select public.exam_bank_editor(%L)', e1))
+      || '/' || pg_temp.val(far, format('select public.exam_bank_editor(%L)', e1))
+      || '/' || pg_temp.val(adm, format('select public.exam_bank_editor(%L)', e2));
+    x_ai_insert := pg_temp.val(tea, format($q$
+      with x as (insert into public.exam_bank_questions (bank_id, text, options, correct, answer_source, ai_confidence, confirmed)
+                 values (%L, 'ИИ?', '["a", "b"]', 0, 'ai', 'high', true) returning confirmed)
+      select confirmed::text from x$q$, v_bank));
+    x_bad_correct := pg_temp.run(tea, format(
+      'update public.exam_bank_questions set correct = 5 where id = %L', q4));
+
+    -- Черновик студенту не виден
+    x_pool_draft := pg_temp.val(stu, format(
+      'select (p ->> ''published'') || '':'' || jsonb_array_length(p -> ''questions'') from (select public.exam_practice_pool(%L) p) x', e1));
+
+    -- Публикация: есть вопрос без ответа → нет; ответ ИИ не подтверждён → нет
+    x_pub_missing := pg_temp.run(tea, format('update public.exam_banks set status = ''published'' where id = %L', v_bank));
+    perform pg_temp.login(tea);
+    update public.exam_bank_questions set correct = 0 where id = q4;
+    reset role;
+    perform pg_temp.clear_claims();
+    x_pub_ai := pg_temp.run(tea, format('update public.exam_banks set status = ''published'' where id = %L', v_bank));
+    delete from public.inbox where profile_id = v_suid and kind = 'exam';
+    perform pg_temp.login(tea);
+    update public.exam_bank_questions set confirmed = true where id = q3;
+    update public.exam_banks set status = 'published' where id = v_bank;
+    reset role;
+    perform pg_temp.clear_claims();
+    select status into x_pub from public.exam_banks where id = v_bank;
+    select count(*)::text into x_pub_notify from public.inbox
+     where profile_id = v_suid and kind = 'exam' and title like 'Преподаватель загрузил материалы к экзамену%';
+    x_pub_unready := pg_temp.run(tea, format('update public.exam_bank_questions set correct = null where id = %L', q1));
+
+    -- Пул опубликованного: 4 вопроса, без ключей и пояснений
     x_pool := pg_temp.val(stu, format($q$
-      select ((p -> 'tests') @> jsonb_build_array(jsonb_build_object('id', %L::uuid)))::text
-             || '/' || (not ((p -> 'tests') @> jsonb_build_array(jsonb_build_object('id', %L::uuid))))::text
-             || '/' || (select jsonb_array_length(t -> 'questions') || ':' || (t -> 'questions' -> 0 ->> 'correct')
-                          from jsonb_array_elements(p -> 'tests') t where t ->> 'id' = %L)
-             || '/' || ((p -> 'modules') @> jsonb_build_array(jsonb_build_object('id', %L::uuid)))::text
-        from (select public.exam_practice_pool(%L) p) x$q$, v_test, v_active, v_test, v_module, e1));
+      select jsonb_array_length(p -> 'questions') || ':' || (p -> 'questions' -> 0 ? 'correct')::text
+             || ':' || (p -> 'questions' -> 0 ? 'explanation')::text || ':' || (p -> 'questions' -> 0 ->> 'topic')
+        from (select public.exam_practice_pool(%L) p) x$q$, e1));
     x_pool_other := pg_temp.run(stu, format('select public.exam_practice_pool(%L)', e_other));
     x_pool_far := pg_temp.run(far, format('select public.exam_practice_pool(%L)', e1));
     x_pool_tea := pg_temp.val(tea, format(
-      'select ((public.exam_practice_pool(%L) -> ''tests'') @> jsonb_build_array(jsonb_build_object(''id'', %L::uuid)))::text', e1, v_test));
+      'select jsonb_array_length(public.exam_practice_pool(%L) -> ''questions'')', e1));
+    x_check := pg_temp.val(stu, format(
+      'select (r ->> ''ok'') || '':'' || (r -> ''correct'' ->> 0) || '':'' || (r ->> ''explanation'') from (select public.check_exam_answer(%L, %L, 0) r) x', e1, q1));
+    x_check_tea := pg_temp.run(tea, format('select public.check_exam_answer(%L, %L, 0)', e1, q1));
+    x_check_other := pg_temp.run(stu, format('select public.check_exam_answer(%L, %L, 0)', e_other, q1));
+
+    -- Черновик e2 (админ — редактор любого экзамена учреждения)
+    perform pg_temp.login(adm);
+    x_adm_imp := public.exam_bank_import(e2, jsonb_build_array(
+      jsonb_build_object('text', 'Черновик?', 'options', jsonb_build_array('a', 'b'), 'correct', 0))) ->> 'added';
+    reset role;
+    perform pg_temp.clear_claims();
+    select q.id into q_draft from public.exam_bank_questions q
+      join public.exam_banks b on b.id = q.bank_id where b.exam_id = e2;
 
     -- Тренировка: один верный, один неверный → 50; запись — только RPC
     perform pg_temp.login(stu);
@@ -5450,8 +5555,8 @@ begin
     perform pg_temp.clear_claims();
     x_submit_tea := pg_temp.run(tea, format(
       'select public.submit_exam_practice(%L, ''training'', %L::jsonb)', e1, jsonb_build_object(q1::text, '[1]'::jsonb)));
-    x_submit_active := pg_temp.run(stu, format(
-      'select public.submit_exam_practice(%L, ''training'', %L::jsonb)', e1, jsonb_build_object(q3::text, '[0]'::jsonb)));
+    x_submit_draft := pg_temp.run(stu, format(
+      'select public.submit_exam_practice(%L, ''training'', %L::jsonb)', e2, jsonb_build_object(q_draft::text, '[0]'::jsonb)));
     x_attempts_stu := pg_temp.val(stu, format(
       'select count(*) || '':'' || max(score) from public.exam_practice_attempts where exam_id = %L', e1));
     x_attempts_tea := pg_temp.val(tea, format(
@@ -5461,6 +5566,10 @@ begin
     x_attempt_ins := pg_temp.run(stu, format(
       'insert into public.exam_practice_attempts (exam_id, student_id, mode, correct, total, score) values (%L, %L, ''exam'', 1, 1, 100)',
       e1, v_sid));
+
+    -- Лимит ИИ банка: студенту — нет, преподавателю — да
+    x_quota_stu := pg_temp.run(stu, 'select public.take_ai_quota(''exam-bank'')');
+    x_quota_tea := pg_temp.val(tea, 'select public.take_ai_quota(''exam-bank'') ->> ''ok''');
 
     -- Напоминания: экзамен через 3 дня → студенту группы, один раз
     delete from public.inbox where profile_id = v_suid and kind = 'exam';
@@ -5513,20 +5622,46 @@ begin
   perform pg_temp.check('exams', 'студент не создаёт экзамен', pg_temp.denied(x_stu_ins), x_stu_ins);
   perform pg_temp.check('exams', 'студент не меняет экзамен', pg_temp.denied(x_stu_upd), x_stu_upd);
   perform pg_temp.check('exams', 'студент не удаляет экзамен', pg_temp.denied(x_stu_del), x_stu_del);
-  perform pg_temp.check('exams', 'преподаватель видит экзамены только своих групп', x_tea_own = '1', x_tea_own);
-  perform pg_temp.check('exams', 'преподаватель создаёт экзамен своей группе', x_tea_ins = 'ok:1', x_tea_ins);
-  perform pg_temp.check('exams', 'преподаватель не создаёт экзамен чужой группе', pg_temp.denied(x_tea_ins_other), x_tea_ins_other);
+  perform pg_temp.check('exams', 'преподаватель видит экзамены только своих групп', x_tea_own = '2', x_tea_own);
+  perform pg_temp.check('exams', 'преподаватель не создаёт экзамен', pg_temp.denied(x_tea_ins), x_tea_ins);
+  perform pg_temp.check('exams', 'преподаватель не меняет свой экзамен', pg_temp.denied(x_tea_upd), x_tea_upd);
+  perform pg_temp.check('exams', 'преподаватель не удаляет свой экзамен', pg_temp.denied(x_tea_del), x_tea_del);
   perform pg_temp.check('exams', 'преподаватель не меняет экзамен чужой группы', pg_temp.denied(x_tea_upd_other), x_tea_upd_other);
-  perform pg_temp.check('exams', 'админ видит экзамены учреждения', x_adm = '2', x_adm);
+  perform pg_temp.check('exams', 'админ видит экзамены учреждения', x_adm = '3', x_adm);
+  perform pg_temp.check('exams', 'админ создаёт экзамен с преподавателем', x_adm_ins = 'ok:1', x_adm_ins);
   perform pg_temp.check('exams', 'другое учреждение не видит экзамены', x_far = '0', x_far);
   perform pg_temp.check('exams', 'anon не видит экзамены', x_anon = '0' or x_anon like 'error:%', x_anon);
-  perform pg_temp.check('exams', 'пул: только завершённый тест, с ключами и модулями', x_pool = 'true/true/2:[1]/true', x_pool);
+  perform pg_temp.check('exam_bank', 'назначенный преподаватель импортирует материалы', x_bank_imp = '4', x_bank_imp);
+  perform pg_temp.check('exam_bank', 'ответ ИИ при импорте — не подтверждён', x_ai_unconfirmed = 'false', x_ai_unconfirmed);
+  perform pg_temp.check('exam_bank', 'ответ ИИ не вставить подтверждённым', x_ai_insert = 'false', x_ai_insert);
+  perform pg_temp.check('exam_bank', 'правильный вне вариантов — не принимается', x_bad_correct like 'error:%correct_range%', x_bad_correct);
+  perform pg_temp.check('exam_bank', 'преподаватель не грузит материалы в чужой экзамен', x_tea_imp_other like 'error:%Нет доступа%', x_tea_imp_other);
+  perform pg_temp.check('exam_bank', 'преподаватель не создаёт банк чужого экзамена', pg_temp.denied(x_tea_bank_other), x_tea_bank_other);
+  perform pg_temp.check('exam_bank', 'студент не грузит материалы', x_stu_imp like 'error:%Нет доступа%', x_stu_imp);
+  perform pg_temp.check('exam_bank', 'студент не читает банк и ключи', x_stu_bank = '0:0', x_stu_bank);
+  perform pg_temp.check('exam_bank', 'студент не меняет вопросы', pg_temp.denied(x_stu_q_upd), x_stu_q_upd);
+  perform pg_temp.check('exam_bank', 'другое учреждение не видит банк', x_far_bank = '0:0', x_far_bank);
+  perform pg_temp.check('exam_bank', 'редактор: назначенный и админ — да, остальные — нет',
+    x_editor = 'true:false/false/false/true', x_editor);
+  perform pg_temp.check('exam_bank', 'черновик студенту не виден', x_pool_draft = 'false:0', x_pool_draft);
+  perform pg_temp.check('exam_bank', 'с вопросом без ответа не опубликовать', x_pub_missing like 'error:%без правильного ответа%', x_pub_missing);
+  perform pg_temp.check('exam_bank', 'с неподтверждённым ответом ИИ не опубликовать', x_pub_ai like 'error:%ждут подтверждения%', x_pub_ai);
+  perform pg_temp.check('exam_bank', 'готовый банк публикуется', x_pub = 'published', x_pub);
+  perform pg_temp.check('exam_bank', 'публикация — одно уведомление студенту', x_pub_notify = '1', x_pub_notify);
+  perform pg_temp.check('exam_bank', 'в опубликованном нельзя убрать ответ', x_pub_unready like 'error:%опубликованы%', x_pub_unready);
+  perform pg_temp.check('exam_bank', 'пул: 4 вопроса без ключей и пояснений, с темой', x_pool = '4:false:false:Арифметика', x_pool);
   perform pg_temp.check('exams', 'пул чужой группы — «не найден»', x_pool_other like 'error:%не найден%', x_pool_other);
   perform pg_temp.check('exams', 'пул из другого учреждения — «не найден»', x_pool_far like 'error:%не найден%', x_pool_far);
-  perform pg_temp.check('exams', 'преподаватель группы видит пул', x_pool_tea = 'true', x_pool_tea);
+  perform pg_temp.check('exams', 'преподаватель группы видит пул', x_pool_tea = '4', x_pool_tea);
+  perform pg_temp.check('exam_bank', 'проверка ответа: верно ли, ключ и пояснение', x_check = 'false:1:Один плюс один — два', x_check);
+  perform pg_temp.check('exam_bank', 'преподаватель не проверяет как студент', x_check_tea like 'error:%не найден%', x_check_tea);
+  perform pg_temp.check('exam_bank', 'проверка ответа чужой группы — «не найден»', x_check_other like 'error:%не найден%', x_check_other);
+  perform pg_temp.check('exam_bank', 'админ грузит материалы в любой экзамен', x_adm_imp = '1', x_adm_imp);
+  perform pg_temp.check('exam_bank', 'вопрос черновика не засчитывается', x_submit_draft like 'error:%Нет вопросов%', x_submit_draft);
+  perform pg_temp.check('exam_bank', 'лимит ИИ банка: студенту — нет', x_quota_stu like 'error:%Нет доступа%', x_quota_stu);
+  perform pg_temp.check('exam_bank', 'лимит ИИ банка: преподавателю — да', x_quota_tea = 'true', x_quota_tea);
   perform pg_temp.check('exams', 'тренировку проверяет база: 1 из 2 → 50', x_submit = '50', x_submit);
   perform pg_temp.check('exams', 'преподаватель не сдаёт тренировку', x_submit_tea like 'error:%не найден%', x_submit_tea);
-  perform pg_temp.check('exams', 'вопрос активного теста не засчитывается', x_submit_active like 'error:%Нет вопросов%', x_submit_active);
   perform pg_temp.check('exams', 'студент видит свою тренировку', x_attempts_stu = '1:50', x_attempts_stu);
   perform pg_temp.check('exams', 'преподаватель видит тренировки по своему экзамену', x_attempts_tea = '1', x_attempts_tea);
   perform pg_temp.check('exams', 'другое учреждение не видит тренировки', x_attempts_far = '0', x_attempts_far);
