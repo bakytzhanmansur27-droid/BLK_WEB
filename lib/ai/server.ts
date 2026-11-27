@@ -39,6 +39,17 @@ export const geminiModel = () =>
   envModel(process.env.GEMINI_MODEL, DEFAULT_GEMINI_MODEL);
 export const geminiFallbackModel = () =>
   envModel(process.env.GEMINI_FALLBACK_MODEL, DEFAULT_GEMINI_FALLBACK_MODEL);
+/**
+ * Вторая лёгкая модель (GEMINI_LITE_FALLBACK_MODEL) — последняя в цепочке
+ * Blink: у каждой модели свой лимит бесплатного ключа, поэтому 429 у
+ * flash-lite 3.5 не мешает ответить flash-lite 3.1.
+ */
+export const DEFAULT_GEMINI_LITE_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+export const geminiLiteFallbackModel = () =>
+  envModel(
+    process.env.GEMINI_LITE_FALLBACK_MODEL,
+    DEFAULT_GEMINI_LITE_FALLBACK_MODEL,
+  );
 
 const GOOGLE_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 /**
@@ -200,6 +211,14 @@ export type GeminiCall = {
   retryMinLeftMs: number;
   /** generationConfig.maxOutputTokens; без него — потолок модели */
   maxOutputTokens?: number;
+  /**
+   * Короткий повтор (Blink): на 429 / 503 — один повтор той же модели через
+   * время из retryDelay / Retry-After, если оно не больше этого числа мс (у
+   * 503 без подсказки — SHORT_RETRY_DEFAULT_MS); дольше — сразу следующая
+   * модель. Один повтор на запрос. Без него — прежнее правило: повтор
+   * первой модели на 500/503 через RETRY_DELAY_MS.
+   */
+  shortRetryMaxMs?: number;
 };
 
 /**
@@ -236,6 +255,18 @@ export type GeminiTrace = {
   http429: number;
   /** Ни одна модель не ответила: quota — последняя 429 или все на паузе, busy — 500/503/таймаут */
   failure: "quota" | "busy" | null;
+  /**
+   * Неудачные попытки по порядку (модель, тип, мс): 429, 500/503, таймаут.
+   * Обработанные — после которых ответила следующая модель или повтор —
+   * пишутся в ai_usage отдельными строками (lib/ai/usage.ts).
+   */
+  attempts: GeminiAttempt[];
+};
+
+export type GeminiAttempt = {
+  model: string;
+  kind: "quota" | "busy" | "timeout";
+  ms: number;
 };
 
 export const newTrace = (): GeminiTrace => ({
@@ -246,6 +277,7 @@ export const newTrace = (): GeminiTrace => ({
   outputChars: 0,
   http429: 0,
   failure: null,
+  attempts: [],
 });
 
 // ─── Квота моделей (429) ───────────────────────────────────────────────────
@@ -289,16 +321,51 @@ export function modelSlowFor(model: string, now = Date.now()): number {
   return Math.ceil((until - now) / 1000);
 }
 
+/**
+ * Последний ответ 429 любой модели на этом инстансе: извлечение памяти
+ * Blink пропускается, пока лимиты под давлением (lib/blink/memory-server.ts).
+ */
+let last429At = 0;
+export function quotaPressure(withinMs: number, now = Date.now()): boolean {
+  return last429At > 0 && now - last429At < withinMs;
+}
+
 /** Сброс пауз — только для тестов. */
 export function resetModelPauses() {
   modelPause.clear();
   slowPause.clear();
+  last429At = 0;
 }
 
 /** Все модели вызова на паузе после 429 — Gemini не зовём, «перегружен». */
-export function geminiOverloaded(primary: string, secondary: string): boolean {
-  return [primary, secondary].every((m) => modelPausedFor(m) > 0);
+export function geminiOverloaded(...models: string[]): boolean {
+  return models.every((m) => modelPausedFor(m) > 0);
 }
+
+/**
+ * Подсказка Google, через сколько мс повторить: Retry-After или RetryInfo
+ * (retryDelay «2.5s») из тела; нет — null.
+ */
+export function retryHintMs(res: Response, body: unknown): number | null {
+  const header = res.headers.get("retry-after")?.trim();
+  if (header) {
+    if (/^\d+(\.\d+)?$/.test(header)) return Math.max(0, Number(header) * 1000);
+    const at = Date.parse(header);
+    if (!Number.isNaN(at)) return Math.max(0, at - Date.now());
+  }
+  const details = (body as { error?: { details?: unknown } } | null)?.error
+    ?.details;
+  if (Array.isArray(details))
+    for (const d of details) {
+      const delay = (d as { retryDelay?: unknown } | null)?.retryDelay;
+      const m = typeof delay === "string" && /^(\d+(?:\.\d+)?)s$/.exec(delay);
+      if (m) return Number(m[1]) * 1000;
+    }
+  return null;
+}
+
+/** 503 без подсказки времени — короткий повтор через столько мс. */
+export const SHORT_RETRY_DEFAULT_MS = 1_000;
 
 /** Через сколько секунд Google снова примет запросы к модели. */
 export function quotaPauseSec(res: Response, body: unknown): number {
@@ -404,17 +471,20 @@ async function readStream(
 }
 
 /**
- * Текст ответа модели. Порядок — primary, затем secondary (если другая);
- * модель на паузе после 429 пропускается сразу, без запроса. primary — с
- * одним повтором при 500/503, если в её бюджете (primaryBudgetMs) осталось
- * ≥ retryMinLeftMs. Следующая модель — при 429, 500/503 или таймауте; не
- * ответила последняя — GenerateTestError "overloaded". Всё — в timeoutMs.
+ * Текст ответа модели. Порядок — primary, затем запасные (fallbacks: одна
+ * или цепочка, повторы убираются); модель на паузе после 429 пропускается
+ * сразу, без запроса. Повтор: с call.shortRetryMaxMs — один на запрос, на
+ * 429 / 503 любой модели через время из retryDelay (не дольше этого числа);
+ * без него — primary на 500/503, если в её бюджете (primaryBudgetMs)
+ * осталось ≥ retryMinLeftMs. Следующая модель — при 429, 500/503 или
+ * таймауте; не ответила последняя — GenerateTestError "overloaded". Всё — в
+ * timeoutMs. Бюджет primaryBudgetMs — у каждой модели, кроме последней.
  */
 export async function requestGemini(
   text: string | GeminiTurn[],
   apiKey: string,
   primary: string,
-  secondary: string,
+  fallbacks: string | readonly string[],
   call: GeminiCall,
   trace: GeminiTrace = newTrace(),
   /**
@@ -497,7 +567,8 @@ export async function requestGemini(
     });
   };
 
-  const models = secondary !== primary ? [primary, secondary] : [primary];
+  const chain = typeof fallbacks === "string" ? [fallbacks] : fallbacks;
+  const models = [...new Set([primary, ...chain])];
   const ready = models.filter((m) => {
     const paused = modelPausedFor(m);
     if (paused)
@@ -516,56 +587,85 @@ export async function requestGemini(
 
   let res: Response | null = null;
   let model = ready[0];
+  // Короткий повтор (shortRetryMaxMs) — один на весь запрос
+  let retried = false;
   for (const [i, m] of ready.entries()) {
     model = m;
     const last = i === ready.length - 1;
-    // Первой модели — её бюджет, последней — всё оставшееся время
+    // Каждой модели, кроме последней, — её бюджет; последней — всё оставшееся
     const deadline = last
       ? end
       : Math.min(end, Date.now() + call.primaryBudgetMs);
     if (m !== primary) trace.fallbackUsed = true;
     res = null;
-    try {
-      res = await post(m, deadline);
-      if (
-        m === primary &&
-        isOverloaded(res) &&
-        deadline - Date.now() >= call.retryMinLeftMs
-      ) {
-        console.warn(`[ai/gemini] ${m} HTTP ${res.status}, повтор`);
-        await res.body?.cancel();
-        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    for (;;) {
+      const started = Date.now();
+      try {
         res = await post(m, deadline);
+        if (
+          call.shortRetryMaxMs === undefined &&
+          m === primary &&
+          isOverloaded(res) &&
+          deadline - Date.now() >= call.retryMinLeftMs
+        ) {
+          console.warn(`[ai/gemini] ${m} HTTP ${res.status}, повтор`);
+          await res.body?.cancel();
+          await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+          res = await post(m, deadline);
+        }
+      } catch (e) {
+        // Нет сети — следующая модель не поможет; не успела — пробуем следующую
+        if (!isTimeout(e)) throw networkError(e);
+        console.warn(`[ai/gemini] ${m} timeout`);
+        // Не успела в своём бюджете — ближайшие минуты её первой не ставим
+        if (!last) slowPause.set(m, Date.now() + SLOW_PAUSE_SEC * 1000);
+        trace.failure = "busy";
+        trace.attempts.push({ model: m, kind: "timeout", ms: Date.now() - started });
+        res = null;
+        break;
       }
-    } catch (e) {
-      // Нет сети — следующая модель не поможет; не успела — пробуем следующую
-      if (!isTimeout(e)) throw networkError(e);
-      console.warn(`[ai/gemini] ${m} timeout`);
-      // Не успела в бюджете первой — ближайшие минуты её первой не ставим
-      if (!last) slowPause.set(m, Date.now() + SLOW_PAUSE_SEC * 1000);
-      trace.failure = "busy";
+      if (res.status !== 429 && !isOverloaded(res)) {
+        trace.failure = null;
+        break;
+      }
+      const quota = res.status === 429;
+      const reply = quota ? await res.json().catch(() => null) : null;
+      if (!quota) await res.body?.cancel();
+      trace.attempts.push({
+        model: m,
+        kind: quota ? "quota" : "busy",
+        ms: Date.now() - started,
+      });
+      trace.failure = quota ? "quota" : "busy";
+      if (quota) {
+        trace.http429++;
+        last429At = Date.now();
+      }
+      // Один короткий повтор той же модели: Google просит подождать ≤ N мс
+      const hint = retryHintMs(res, reply);
+      const wait = quota ? hint : (hint ?? SHORT_RETRY_DEFAULT_MS);
+      if (
+        call.shortRetryMaxMs !== undefined &&
+        !retried &&
+        wait !== null &&
+        wait <= call.shortRetryMaxMs &&
+        deadline - Date.now() > wait + 1_500
+      ) {
+        retried = true;
+        console.warn(`[ai/gemini] ${m} HTTP ${res.status}, повтор через ${Math.round(wait)} мс`);
+        res = null;
+        await new Promise((r) => setTimeout(r, wait));
+        continue;
+      }
+      if (quota) {
+        const pause = quotaPauseSec(res, reply);
+        modelPause.set(m, Date.now() + pause * 1000);
+        console.warn(`[ai/gemini] ${m} HTTP 429 → пауза ${pause} с`);
+      } else console.warn(`[ai/gemini] ${m} HTTP ${res.status}`);
       res = null;
-      continue;
+      break;
     }
-    if (res.status === 429) {
-      const reply = await res.json().catch(() => null);
-      const pause = quotaPauseSec(res, reply);
-      modelPause.set(m, Date.now() + pause * 1000);
-      trace.http429++;
-      trace.failure = "quota";
-      console.warn(`[ai/gemini] ${m} HTTP 429 → пауза ${pause} с`);
-      res = null;
-      continue;
-    }
-    if (isOverloaded(res)) {
-      console.warn(`[ai/gemini] ${m} HTTP ${res.status}`);
-      await res.body?.cancel();
-      trace.failure = "busy";
-      res = null;
-      continue;
-    }
-    trace.failure = null;
-    break;
+    if (res) break;
   }
   if (!res) {
     clearTimeout(streamTimer);

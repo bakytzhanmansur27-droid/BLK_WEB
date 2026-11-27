@@ -105,6 +105,7 @@ async function main() {
     GEMINI_BASE_URL: `${MOCK_GEMINI_BASE}/v1beta/models`,
     GEMINI_MODEL: "",
     GEMINI_FALLBACK_MODEL: "",
+    GEMINI_LITE_FALLBACK_MODEL: "",
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: "",
     VAPID_PRIVATE_KEY: "",
     PUSH_DISPATCH_SECRET: "",

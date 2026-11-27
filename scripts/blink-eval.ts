@@ -127,7 +127,7 @@ async function main() {
             },
             API_KEY,
             newTrace(),
-            { primary: model, secondary: model },
+            { primary: model, fallbacks: [] },
           );
           const why = check(c, res.text, c.expect);
           return {

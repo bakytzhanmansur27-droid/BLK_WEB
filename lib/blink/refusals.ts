@@ -133,24 +133,16 @@ export function testText(lang: BlinkLang, minutesLeft: number): string {
   }[lang];
 }
 
-/** Ни основная, ни запасная модель не ответили (429 / 503 / таймаут) — лимит не списан. */
+/**
+ * Ни одна модель цепочки не ответила (429 / 503 / таймаут, после короткого
+ * повтора) или все на паузе после 429 — лимит не списан, на экране
+ * «Повторить» с тем же вопросом.
+ */
 export function overloadedText(lang: BlinkLang): string {
   return {
-    ru: "ИИ сейчас перегружен — попробуй через несколько минут.",
-    kk: "ЖИ қазір шамадан тыс жүктелген — бірнеше минуттан кейін қайталап көр.",
-    en: "The AI is overloaded right now — try again in a few minutes.",
-  }[lang];
-}
-
-/**
- * Исчерпана квота ключа Gemini (429 у обеих моделей): не «перегружен», а
- * лимит — с тем, что работает и без ИИ.
- */
-export function quotaText(lang: BlinkLang): string {
-  return {
-    ru: "Лимит запросов к ИИ сейчас исчерпан — попробуй через несколько минут. Расписание, оценки и дедлайны я покажу и без ИИ.",
-    kk: "ЖИ-ге сұраныс лимиті қазір таусылды — бірнеше минуттан кейін қайталап көр. Кесте, баға және мерзімдерді ЖИ-сіз де көрсетемін.",
-    en: "The AI request limit is used up for now — try again in a few minutes. I can still show your schedule, grades and deadlines without the AI.",
+    ru: "Blink сейчас перегружен, повтори через минуту.",
+    kk: "Blink қазір шамадан тыс жүктелген, бір минуттан кейін қайталап көр.",
+    en: "Blink is overloaded right now, try again in a minute.",
   }[lang];
 }
 

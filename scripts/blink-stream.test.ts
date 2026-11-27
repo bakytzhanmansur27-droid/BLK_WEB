@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { blinkSystem, finalizeAnswer } from "../lib/ai/blink-rules";
 import { resetModelPauses } from "../lib/ai/server";
-import { REFUSALS, quotaText } from "../lib/blink/refusals";
+import { REFUSALS, overloadedText } from "../lib/blink/refusals";
 import { blinkMode, blinkModels } from "../lib/blink/server";
 import { parseMarkdown } from "../components/blink/markdown";
 
@@ -102,7 +102,7 @@ describe("стриминг ответа", () => {
     const last = list.at(-1)!;
     assert.equal(last.type, "error");
     assert.equal(last.code, "overloaded");
-    assert.equal(last.error, quotaText("ru"));
+    assert.equal(last.error, overloadedText("ru"));
   });
 });
 
@@ -129,7 +129,9 @@ describe("модель по вопросу — одно место выбора"
     );
     const quick = blinkModels("quick");
     const deep = blinkModels("deep");
-    assert.deepEqual(deep, { primary: quick.secondary, secondary: quick.primary });
+    // deep — сильная модель первой, затем та же цепочка лёгких
+    assert.notEqual(deep.primary, quick.primary);
+    assert.deepEqual(deep.fallbacks, [quick.primary, ...quick.fallbacks]);
   });
 
   it("deep — сильная модель первой и больше места под ответ", async () => {

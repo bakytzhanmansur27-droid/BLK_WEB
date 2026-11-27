@@ -321,12 +321,13 @@ function BlinkChat({
               : tr("common.blink_screen.poprobuyte"),
           ),
         }),
-        suggestions: chips,
         retryable: true,
       };
     }
-    // Файлы уже в Storage — повтор отправит их же, без новой загрузки
-    if (result.retryable && attachments.length)
+    // Сбой, после которого можно повторить («Blink перегружен», сеть, частота):
+    // «Повторить» под ответом с тем же вопросом — сообщение пользователя не
+    // теряется. Файлы уже в Storage — повтор отправит их же, без новой загрузки
+    if (result.retryable)
       result = { ...result, retry: { question: text, attachments } };
     setMessages((list) =>
       list.map((m) =>
@@ -383,10 +384,6 @@ function BlinkChat({
   useLayoutEffect(() => {
     handlers.current = { ask, retry };
   });
-  const onPick = useCallback(
-    (question: string) => void handlers.current.ask(question),
-    [],
-  );
   const onRetry = useCallback(
     (id: number, again: NonNullable<BlinkAnswer["retry"]>) =>
       void handlers.current.retry(id, again),
@@ -468,7 +465,6 @@ function BlinkChat({
                 previews={files.previews}
                 actions={actions}
                 busy={busy}
-                onPick={onPick}
                 onRetry={onRetry}
                 onOpenPhoto={onOpenPhoto}
               />
@@ -666,7 +662,6 @@ const MessageItem = memo(function MessageItem({
   previews,
   actions,
   busy,
-  onPick,
   onRetry,
   onOpenPhoto,
 }: {
@@ -676,7 +671,6 @@ const MessageItem = memo(function MessageItem({
   previews: Map<string, string>;
   actions: BlinkScreenProps["actions"];
   busy: boolean;
-  onPick: (question: string) => void;
   onRetry: (id: number, again: NonNullable<BlinkAnswer["retry"]>) => void;
   onOpenPhoto: (src: string, name: string) => void;
 }) {
@@ -742,7 +736,6 @@ const MessageItem = memo(function MessageItem({
       <BlinkReply
         answer={m.answer}
         actions={actions}
-        onPick={onPick}
         onRetry={
           m.answer.retry ? () => onRetry(m.id, m.answer.retry!) : undefined
         }
@@ -1054,18 +1047,20 @@ function Chips({
 const actionClass =
   "ml-11 flex items-center gap-1 self-start px-1 py-1 text-sm font-medium text-blk-accent";
 
+/**
+ * Ответ Blink. Быстрые вопросы под ответом не дублируются: они — в нижнем
+ * ряду над полем ввода (answer.suggestions на экране не рисуется).
+ */
 function BlinkReply({
   answer,
   actions,
-  onPick,
   onRetry,
   busy,
   animate,
 }: {
   answer: BlinkAnswer;
   actions: BlinkScreenProps["actions"];
-  onPick: (question: string) => void;
-  /** Сбой с вложениями: тот же вопрос с теми же файлами */
+  /** Сбой, который можно повторить: тот же вопрос (с теми же файлами) */
   onRetry?: () => void;
   busy: boolean;
   /** Новый ответ — с анимацией появления; из истории — сразу на месте */
@@ -1133,21 +1128,6 @@ function BlinkReply({
           <RotateCcw className="size-3.5" />
           {tr("common.blink_attach.retry")}
         </button>
-      )}
-      {answer.suggestions && (
-        <div className="ml-11 flex flex-wrap gap-2">
-          {answer.suggestions.map((s) => (
-            <button
-              key={s}
-              type="button"
-              disabled={busy}
-              onClick={() => onPick(s)}
-              className="rounded-full border border-blk-accent/30 bg-blk-accent/10 px-3 py-1.5 text-sm text-blk-accent disabled:opacity-50"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { after } from "next/server";
 import type { Role } from "@/lib/supabase/home";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import type { GeminiTrace } from "./server";
+import type { GeminiAttempt, GeminiTrace } from "./server";
 import { GenerateTestError } from "./test-generator";
 
 export type AiFeature = "blink" | "generate-test" | "blink-memory";
@@ -48,12 +48,38 @@ export function aiUsageStatus(e: unknown, trace: GeminiTrace): AiUsageStatus {
   }
 }
 
+/** Тип неудачной попытки → статус журнала: 429 — quota_429, 500/503 и таймаут — overloaded. */
+const attemptStatus = (a: GeminiAttempt): AiUsageStatus =>
+  a.kind === "quota" ? "quota_429" : "overloaded";
+
+/**
+ * Обработанные ошибки вызова — попытки, после которых ответила следующая
+ * модель или повтор (при неудаче всего вызова последняя попытка — это сама
+ * строка вызова). Каждая — своя строка журнала: тип и модель, чтобы панель
+ * показывала реальные отказы моделей, а не только итог.
+ */
+export function handledAttempts(
+  status: AiUsageStatus,
+  trace: GeminiTrace,
+): { model: string; status: AiUsageStatus; latencyMs: number }[] {
+  const answered =
+    status === "ok" || status === "fallback" || status === "blocked";
+  const handled = answered ? trace.attempts : trace.attempts.slice(0, -1);
+  return handled.map((a) => ({
+    model: a.model,
+    status: attemptStatus(a),
+    latencyMs: a.ms,
+  }));
+}
+
 /**
  * Строка в ai_usage — после ответа (after), секретным ключом: клиенту таблица
  * закрыта. Без пользователя и текстов: учреждение (фильтр панели), роль,
  * функция, модель, статус, задержка, длины и число ответов 429. Отказ
  * «перегружен» без запроса (все модели на паузе после 429) — тоже строка,
- * model = null. Сбой записи не влияет на ответ.
+ * model = null. Плюс по строке на обработанную ошибку (handledAttempts:
+ * fallback_used = true, длины и http_429 — 0, их считает строка вызова).
+ * Сбой записи не влияет на ответ.
  */
 export function logAiUsage(entry: {
   institutionId: string;
@@ -67,18 +93,35 @@ export function logAiUsage(entry: {
   const latency = Math.max(0, Date.now() - entry.startedAt);
   after(async () => {
     try {
-      const { error } = await createAdminClient().from("ai_usage").insert({
+      const base = {
         institution_id: entry.institutionId,
         role: entry.role,
         feature: entry.feature,
-        model: entry.trace.model,
-        fallback_used: entry.trace.fallbackUsed,
-        status: entry.status,
-        latency_ms: latency,
-        input_chars: entry.trace.inputChars,
-        output_chars: entry.trace.outputChars,
-        http_429: entry.trace.http429,
-      });
+      };
+      const { error } = await createAdminClient()
+        .from("ai_usage")
+        .insert([
+          {
+            ...base,
+            model: entry.trace.model,
+            fallback_used: entry.trace.fallbackUsed,
+            status: entry.status,
+            latency_ms: latency,
+            input_chars: entry.trace.inputChars,
+            output_chars: entry.trace.outputChars,
+            http_429: entry.trace.http429,
+          },
+          ...handledAttempts(entry.status, entry.trace).map((a) => ({
+            ...base,
+            model: a.model,
+            fallback_used: true,
+            status: a.status,
+            latency_ms: Math.max(0, Math.round(a.latencyMs)),
+            input_chars: 0,
+            output_chars: 0,
+            http_429: 0,
+          })),
+        ]);
       if (error) console.warn("[ai/usage]", error.message);
     } catch (e) {
       console.warn("[ai/usage]", (e as Error).message);

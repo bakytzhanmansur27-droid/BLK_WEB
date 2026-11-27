@@ -62,8 +62,17 @@ async function ask(
 }
 
 const quotaCalls = () => h.calls.filter((c) => c.name === "take_ai_quota");
+/** Строки ai_usage: вызов и обработанные ошибки пишутся одним insert массивом. */
 const usageRows = () =>
-  h.adminCalls().filter((c) => c.name === "ai_usage.insert");
+  h
+    .adminCalls()
+    .filter((c) => c.name === "ai_usage.insert")
+    .flatMap((c) =>
+      (Array.isArray(c.payload) ? c.payload : [c.payload]).map((payload) => ({
+        ...c,
+        payload,
+      })),
+    );
 type GeminiBody = {
   systemInstruction: { parts: { text: string }[] };
   contents: { role: string; parts: { text: string }[] }[];

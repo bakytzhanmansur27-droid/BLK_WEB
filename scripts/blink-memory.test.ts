@@ -11,13 +11,20 @@ import * as h from "./support/route-harness";
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { blinkContext } from "../lib/ai/blink-rules";
-import { resetModelPauses } from "../lib/ai/server";
+import { quotaPressure, resetModelPauses } from "../lib/ai/server";
 import {
   cleanFact,
   isMemoryCommand,
   memoryFactError,
 } from "../lib/blink/memory";
-import { parseMemoryOps, worthExtracting } from "../lib/blink/memory-server";
+import {
+  MEMORY_EVERY,
+  MEMORY_QUOTA_QUIET_MS,
+  memoryDue,
+  parseMemoryOps,
+  resetMemoryCounters,
+  worthExtracting,
+} from "../lib/blink/memory-server";
 
 type Handler = (r: Request) => Promise<Response>;
 const INST = "11111111-1111-4111-8111-111111111111";
@@ -217,11 +224,51 @@ const memoryWrites = () =>
 beforeEach(() => {
   h.reset();
   resetModelPauses();
+  resetMemoryCounters();
+});
+
+describe("память: когда звать модель извлечения", () => {
+  it("не чаще раза в 3 ответа; «запомни» / «забудь» — всегда", () => {
+    const due = Array.from({ length: 7 }, () =>
+      memoryDue("u1", "Объясни, как решать квадратные уравнения"),
+    );
+    assert.equal(MEMORY_EVERY, 3);
+    assert.deepEqual(due, [false, false, true, false, false, true, false]);
+    assert.equal(memoryDue("u1", "Запомни: я готовлюсь к сессии"), true);
+    assert.equal(memoryDue("u1", "Забудь про философию"), true);
+    // Счётчик у каждого пользователя свой
+    assert.equal(memoryDue("u2", "Объясни, что такое граф"), false);
+  });
+
+  it("был 429 за последние 60 с — пропускаем, кроме явной команды", async () => {
+    // 429 у модели — отметка давления на лимиты
+    h.onGemini(() =>
+      new Response(JSON.stringify({ error: { code: 429 } }), { status: 429 }),
+    );
+    const { requestGemini, newTrace } = await import("../lib/ai/server");
+    await requestGemini("q", "k", "m-a", "m-a", {
+      system: "",
+      timeoutMs: 1000,
+      primaryBudgetMs: 1000,
+      retryMinLeftMs: 2000,
+    }, newTrace()).catch(() => null);
+    assert.equal(quotaPressure(MEMORY_QUOTA_QUIET_MS), true);
+    for (let i = 0; i < 5; i++)
+      assert.equal(memoryDue("u3", "Объясни, как решать квадратные уравнения"), false);
+    assert.equal(memoryDue("u3", "Запомни: слабая дисциплина — физика"), true);
+    // Через минуту давление снято
+    assert.equal(
+      quotaPressure(MEMORY_QUOTA_QUIET_MS, Date.now() + MEMORY_QUOTA_QUIET_MS + 1),
+      false,
+    );
+  });
 });
 
 describe("маршрут: память", () => {
   it("факты уходят в модель, новый факт записывается, событие memory — после done", async () => {
     setup();
+    // Это третий ответ пользователю — пора извлекать (раз в 3 ответа)
+    for (let i = 1; i < MEMORY_EVERY; i++) memoryDue(UID, "прошлый вопрос про сессию");
     gemini([{ op: "add", fact: "Просит объяснять проще, с примерами", category: "learning_style" }]);
     const list = await ask("С чего начать подготовку к сессии? Объясняй проще, с примерами");
     assert.deepEqual(list.slice(-2).map((e) => e.type), ["done", "memory"]);

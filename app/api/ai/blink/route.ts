@@ -1,13 +1,7 @@
 import { after, NextResponse } from "next/server";
 import type { BlinkTurn } from "@/lib/ai/blink-rules";
 import { refundAiQuota, takeAiQuota } from "@/lib/ai/quota";
-import {
-  geminiApiKey,
-  geminiFallbackModel,
-  geminiModel,
-  geminiOverloaded,
-  newTrace,
-} from "@/lib/ai/server";
+import { geminiApiKey, geminiOverloaded, newTrace } from "@/lib/ai/server";
 import { aiUsageStatus, answeredStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import {
@@ -25,10 +19,14 @@ import {
   detectLanguage,
   limitText,
   overloadedText,
-  quotaText,
   testText,
 } from "@/lib/blink/refusals";
-import { blinkWithGemini, type BlinkAiInput } from "@/lib/blink/server";
+import {
+  blinkMode,
+  blinkModels,
+  blinkWithGemini,
+  type BlinkAiInput,
+} from "@/lib/blink/server";
 import { BLINK_ATTACH_MAX, isOwnAttachmentPath } from "@/lib/blink/attachments";
 import {
   AttachmentError,
@@ -36,7 +34,12 @@ import {
   removeOldAttachments,
   type LoadedAttachments,
 } from "@/lib/blink/attachments-server";
-import { loadMemory, rememberExchange, type MemoryState } from "@/lib/blink/memory-server";
+import {
+  loadMemory,
+  memoryDue,
+  rememberExchange,
+  type MemoryState,
+} from "@/lib/blink/memory-server";
 import { buildPlatformContext } from "@/lib/blink/platform-server";
 import { logError } from "@/lib/supabase/errors";
 import { requireRole } from "@/lib/supabase/route-auth";
@@ -225,15 +228,6 @@ export async function POST(request: Request) {
       startedAt,
     });
 
-  // Обе модели на паузе после 429 — «перегружен» сразу: без запроса к
-  // Google и без списания лимита пользователя
-  if (geminiOverloaded(geminiModel(), geminiFallbackModel())) {
-    trace.failure = "quota";
-    log("quota_429");
-    // Пауза ставится только после 429 — это квота ключа, не перегрузка
-    return error(503, quotaText(lang), "overloaded");
-  }
-
   // Вложения — до лимита: неверный файл не тратит вопрос. Скачивание — под
   // сессией (RLS: только свои), тип — по содержимому
   let files: LoadedAttachments | undefined;
@@ -262,6 +256,15 @@ export async function POST(request: Request) {
     } catch (e) {
       logError("blink: earlier attachments", e);
     }
+  }
+
+  // Все модели цепочки этого вопроса на паузе после 429 — «перегружен»
+  // сразу: без запроса к Google и без списания лимита пользователя
+  const chain = blinkModels(blinkMode({ question, files }));
+  if (geminiOverloaded(chain.primary, ...chain.fallbacks)) {
+    trace.failure = "quota";
+    log("quota_429");
+    return error(503, overloadedText(lang), "overloaded");
   }
 
   // Лимит — в базе, до Gemini: превышение не тратит запрос к Google
@@ -309,11 +312,14 @@ export async function POST(request: Request) {
 
   /**
    * Запомнить обмен (лёгкая модель → факты): после ответа, не дольше
-   * оставшегося бюджета маршрута. Сколько фактов добавлено.
+   * оставшегося бюджета маршрута. Не при давлении на лимиты и не чаще раза
+   * в 3 ответа, кроме «запомни …» (memoryDue). Сколько фактов добавлено.
    */
-  const remember = (answer: string) => {
+  const remember = async (answer: string) => {
+    if (!memoryDue(userId, question)) return 0;
     const memoryTrace = newTrace();
     const memoryStarted = Date.now();
+    let failed: unknown = null;
     return rememberExchange({
       memory,
       question,
@@ -323,13 +329,19 @@ export async function POST(request: Request) {
       apiKey,
       timeoutMs: Math.min(12_000, startedAt + 57_000 - Date.now()),
       trace: memoryTrace,
+      onFailure: (e) => {
+        failed = e;
+      },
     }).then((added) => {
+      // Сбой модели памяти — тоже строка журнала (тип и модель)
       if (memoryTrace.model)
         logAiUsage({
           institutionId: auth.institutionId,
           role: auth.role,
           feature: "blink-memory",
-          status: answeredStatus(memoryTrace),
+          status: failed
+            ? aiUsageStatus(failed, memoryTrace)
+            : answeredStatus(memoryTrace),
           trace: memoryTrace,
           startedAt: memoryStarted,
         });
@@ -342,16 +354,11 @@ export async function POST(request: Request) {
     e: unknown,
   ): Promise<{ status: number; message: string; code: BlinkAiErrorCode }> {
     log(aiUsageStatus(e, trace));
-    // Ни одна модель не ответила (429 / 503 / таймаут) — лимит вернуть
+    // Ни одна модель цепочки не ответила (429 / 503 / таймаут) — лимит
+    // вернуть; на экране «Повторить» с тем же вопросом
     if (e instanceof GenerateTestError && e.code === "overloaded") {
       await refundAiQuota(userId, "blink");
-      // Квота бесплатного ключа Google (429) — свой текст, не «перегружен»
-      return {
-        status: 503,
-        message:
-          trace.failure === "quota" ? quotaText(lang) : overloadedText(lang),
-        code: "overloaded",
-      };
+      return { status: 503, message: overloadedText(lang), code: "overloaded" };
     }
     // Ключ задан, но Google отказал — «Сейчас не могу ответить»
     // (unavailable здесь означал бы локальный ответ вместо ИИ)

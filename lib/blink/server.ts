@@ -16,6 +16,7 @@ import {
 } from "@/lib/ai/blink-rules";
 import {
   geminiFallbackModel,
+  geminiLiteFallbackModel,
   geminiModel,
   requestGemini,
   type GeminiCall,
@@ -75,23 +76,38 @@ export function blinkMode(input: Pick<BlinkAiInput, "question" | "files">): Blin
 }
 
 /**
- * Модели Blink — единственное место выбора. quick: первой быстрая
- * GEMINI_FALLBACK_MODEL (flash-lite, 1,5–7 с), запасная — GEMINI_MODEL.
- * deep: первой GEMINI_MODEL (flash) — лучше читает фото, PDF и код и
- * держит длинный разбор, запасная — flash-lite. 429 / 503 / таймаут первой —
- * вторая (lib/ai/server.ts).
+ * Модели Blink — единственное место выбора. quick: цепочка лёгких моделей —
+ * GEMINI_FALLBACK_MODEL (flash-lite 3.5, 1,5–7 с), затем
+ * GEMINI_LITE_FALLBACK_MODEL (flash-lite 3.1): у каждой свой лимит
+ * бесплатного ключа. deep: первой GEMINI_MODEL (flash) — лучше читает фото,
+ * PDF и код и держит длинный разбор, затем те же лёгкие. 429 / 503 — один
+ * короткий повтор (SHORT_RETRY_MAX_MS), затем следующая модель; таймаут —
+ * сразу следующая (lib/ai/server.ts).
  */
-export const blinkModels = (mode: BlinkMode = "quick") =>
+export type BlinkModels = { primary: string; fallbacks: string[] };
+
+export const blinkModels = (mode: BlinkMode = "quick"): BlinkModels =>
   mode === "deep"
-    ? { primary: geminiModel(), secondary: geminiFallbackModel() }
-    : { primary: geminiFallbackModel(), secondary: geminiModel() };
+    ? {
+        primary: geminiModel(),
+        fallbacks: [geminiFallbackModel(), geminiLiteFallbackModel()],
+      }
+    : { primary: geminiFallbackModel(), fallbacks: [geminiLiteFallbackModel()] };
+
+/**
+ * 429 / 503: один повтор той же модели, если Google просит подождать не
+ * дольше стольких мс (retryDelay / Retry-After); дольше — следующая модель.
+ */
+export const SHORT_RETRY_MAX_MS = 3_000;
 
 /** Короткий ответ (maxDuration маршрута 60 с). */
 const QUICK_CALL: Omit<GeminiCall, "system"> = {
   timeoutMs: 25_000,
-  primaryBudgetMs: 15_000,
+  // У каждой модели цепочки, кроме последней
+  primaryBudgetMs: 10_000,
   retryMinLeftMs: 10_000,
   maxOutputTokens: BLINK_MAX_OUTPUT_TOKENS,
+  shortRetryMaxMs: SHORT_RETRY_MAX_MS,
 };
 
 /**
@@ -107,6 +123,7 @@ const DEEP_CALL: Omit<GeminiCall, "system"> = {
   primaryBudgetMs: 8_000,
   retryMinLeftMs: 6_000,
   maxOutputTokens: BLINK_DEEP_OUTPUT_TOKENS,
+  shortRetryMaxMs: SHORT_RETRY_MAX_MS,
 };
 
 export type BlinkAiResult = {
@@ -123,7 +140,7 @@ export async function blinkWithGemini(
   input: BlinkAiInput,
   apiKey: string,
   trace?: GeminiTrace,
-  models?: { primary: string; secondary: string },
+  models?: BlinkModels,
   /**
    * Стриминг: проверенный текст ответа на данный момент. Фильтр выхода
    * (checkOutput) — на каждом шаге; не прошёл — дальше ничего не
@@ -167,7 +184,7 @@ export async function blinkWithGemini(
     ),
     apiKey,
     chosen.primary,
-    chosen.secondary,
+    chosen.fallbacks,
     {
       system: blinkSystem({ strict: !!input.strict }),
       ...(mode === "deep" ? DEEP_CALL : QUICK_CALL),
