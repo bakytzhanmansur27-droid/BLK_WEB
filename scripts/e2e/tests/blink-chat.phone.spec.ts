@@ -85,6 +85,8 @@ const field = (page: Page) => page.getByLabel("Вопрос для Blink");
 const list = (page: Page) =>
   page.locator("[data-blink-scroll]").filter({ visible: true });
 const jump = (page: Page) => page.locator("[data-blink-jump]");
+const composerForm = (page: Page) =>
+  page.locator("[data-blink-composer]").filter({ visible: true });
 
 async function openChat(page: Page) {
   await mockBlinkStream(page);
@@ -200,10 +202,11 @@ test("Blink: чат — поле растёт до 6 строк, вставка 
   expect(tall.height).toBeLessThanOrEqual(166);
   expect(tall.height).toBeGreaterThan(140);
   expect(tall.scrolls).toBe(true);
-  // Скрепка (если есть) и «Отправить» — по низу поля
+  // Длинный текст — раскладка «текст сверху, кнопки под ним»
+  await expect(composerForm(page)).toHaveAttribute("data-layout", "stacked");
   const sendBox = await page.getByRole("button", { name: "Отправить" }).boundingBox();
   const fieldBox = await field(page).boundingBox();
-  expect(Math.abs(sendBox!.y + sendBox!.height - (fieldBox!.y + fieldBox!.height))).toBeLessThanOrEqual(1);
+  expect(sendBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height - 1);
   await expectFits(page);
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
@@ -398,4 +401,180 @@ test("Blink: чат — шапка без размытия над заголов
   const r = await headerLayers(page);
   expect(r.ancestors).toEqual([]);
   expect(r.overlapping).toEqual([]);
+});
+
+const PNG_1PX = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/**
+ * Снимки поля ввода (360/390/430): пустое, 1 строка, 3 строки, вставка
+ * длинного текста, с вложением; шапка. Папка — docs/design/screens/
+ * blink-composer/<BLINK_SHOTS>/ (before / after), без переменной — выход теста.
+ */
+test("Blink: чат — снимки поля ввода и шапки", async ({ page }) => {
+  await openChat(page);
+  const label = process.env.BLINK_SHOTS;
+  const out = (name: string) =>
+    label
+      ? `docs/design/screens/blink-composer/${label}/${name}.png`
+      : test.info().outputPath(`${name}.png`);
+  const composer = page.locator(".g-composer").filter({ visible: true });
+  const shoot = async (state: string) => {
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(120);
+      await composer.screenshot({ path: out(`${state}-${width}`) });
+    }
+  };
+  await send(page, "Объясни монизм");
+  await expect(page.getByText("Ответ: Объясни монизм")).toBeVisible();
+  await page.locator("body").click({ position: { x: 5, y: 300 } });
+  await shoot("empty");
+  await field(page).fill("Как подготовиться к экзамену");
+  await shoot("one-line");
+  await field(page).fill("Первая строка вопроса\nвторая строка\nтретья строка");
+  await shoot("three-lines");
+  await field(page).fill("Материя первична, сознание вторично. ".repeat(60));
+  await shoot("long");
+  await field(page).fill("");
+  const photo = page.locator('input[data-blink-input="photo"]').first();
+  if (await photo.count()) {
+    await photo.setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: PNG_1PX });
+    await expect(page.locator("[data-blink-drafts]").first()).toBeVisible();
+    await field(page).fill("Что на фото?");
+    await shoot("attachment");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator("header.g-header-blink")
+    .screenshot({ path: out("header-390"), scale: "device" });
+});
+
+/** Геометрия поля ввода: контейнер, текст, скрепка, «Отправить». */
+async function composerGeometry(page: Page) {
+  return composerForm(page).evaluate((form) => {
+    const box = (el: Element | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
+    };
+    const text = form.querySelector("textarea")!;
+    const send = form.querySelector('button[type="submit"]')!;
+    const fs = getComputedStyle(form);
+    const ts = getComputedStyle(text);
+    return {
+      layout: form.getAttribute("data-layout"),
+      form: box(form)!,
+      text: box(text)!,
+      send: box(send)!,
+      sendFace: getComputedStyle(send.firstElementChild!).backgroundColor,
+      attach: box(form.querySelector('[aria-haspopup="menu"]')),
+      radius: parseFloat(fs.borderTopLeftRadius),
+      textBorder: parseFloat(ts.borderTopWidth),
+      textBg: ts.backgroundColor,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+}
+
+test("Blink: чат — единое поле ввода: ряд, стопка, фокус и чипы", async ({ page }) => {
+  await openChat(page);
+  await send(page, "Объясни монизм");
+  await expect(page.getByText("Ответ: Объясни монизм")).toBeVisible();
+  const chipsRow = page.locator("[data-blink-chips-row]").filter({ visible: true });
+
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 844 });
+    await field(page).fill("");
+    await field(page).blur();
+    // Пусто — ряд, «Отправить» приглушена и неактивна; у поля нет своей рамки и фона
+    await expect(composerForm(page)).toHaveAttribute("data-layout", "row");
+    await expect(page.getByRole("button", { name: "Отправить" })).toBeDisabled();
+    let g = await composerGeometry(page);
+    expect(g.radius).toBeGreaterThanOrEqual(20);
+    expect(g.textBorder).toBe(0);
+    expect(g.textBg).toBe("rgba(0, 0, 0, 0)");
+    expect(g.overflowX).toBeLessThanOrEqual(0);
+    const muted = g.sendFace;
+    expect(g.send.w).toBeGreaterThanOrEqual(44);
+    if (g.attach) expect(g.attach.w).toBeGreaterThanOrEqual(44);
+
+    // Одна строка — в ряд по низу, «Отправить» акцентная
+    await field(page).fill("Как подготовиться к экзамену");
+    await expect(page.getByRole("button", { name: "Отправить" })).toBeEnabled();
+    g = await composerGeometry(page);
+    expect(g.layout).toBe("row");
+    expect(g.sendFace).not.toBe(muted);
+    expect(Math.abs(g.send.b - g.text.b)).toBeLessThanOrEqual(1);
+    expect(g.send.x).toBeGreaterThanOrEqual(g.text.r - 1);
+    if (g.attach) {
+      expect(Math.abs(g.attach.b - g.text.b)).toBeLessThanOrEqual(1);
+      expect(g.attach.r).toBeLessThanOrEqual(g.text.x + 1);
+    }
+    // Всё внутри одного контейнера
+    for (const b of [g.text, g.send, g.attach].filter(Boolean))
+      expect(b!.x >= g.form.x - 0.5 && b!.r <= g.form.r + 0.5).toBe(true);
+
+    // Три строки — стопка: текст на всю ширину, под ним скрепка и «Отправить»
+    await field(page).fill("Первая строка\nвторая строка\nтретья строка");
+    await expect(composerForm(page)).toHaveAttribute("data-layout", "stacked");
+    await expect.poll(async () => (await composerGeometry(page)).text.h).toBeGreaterThan(80);
+    g = await composerGeometry(page);
+    expect(g.text.w).toBeGreaterThan(g.form.w - 16);
+    expect(g.send.y).toBeGreaterThanOrEqual(g.text.b - 1);
+    expect(g.form.r - g.send.r).toBeLessThanOrEqual(8);
+    if (g.attach) {
+      expect(g.attach.y).toBeGreaterThanOrEqual(g.text.b - 1);
+      expect(g.attach.x - g.form.x).toBeLessThanOrEqual(8);
+    }
+
+    // 6+ строк — не выше ~6 строк, прокрутка внутри
+    await field(page).fill(Array.from({ length: 12 }, (_, i) => `строка ${i + 1}`).join("\n"));
+    await expect
+      .poll(() => field(page).evaluate((el) => el.scrollHeight > el.clientHeight))
+      .toBe(true);
+    g = await composerGeometry(page);
+    expect(g.text.h).toBeLessThanOrEqual(166);
+    expect(g.overflowX).toBeLessThanOrEqual(0);
+    await expectFits(page);
+  }
+
+  // Граница: длинная строка без переносов — стопка, стёрли до короткой — ряд,
+  // и раскладка не мигает туда-обратно
+  await page.setViewportSize({ width: 390, height: 844 });
+  await field(page).fill("Материя первична, сознание вторично — так считают материалисты");
+  await expect(composerForm(page)).toHaveAttribute("data-layout", "stacked");
+  const layouts: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    layouts.push((await composerForm(page).getAttribute("data-layout"))!);
+    await page.waitForTimeout(50);
+  }
+  expect(new Set(layouts).size).toBe(1);
+  await field(page).fill("Материя первична");
+  await expect(composerForm(page)).toHaveAttribute("data-layout", "row");
+  const one = await field(page).evaluate((el) => el.getBoundingClientRect().height);
+  expect(one).toBeLessThanOrEqual(47);
+
+  // Фокус — ряд чипов свёрнут, blur — вернулся
+  await field(page).focus();
+  await expect(chipsRow).toHaveAttribute("data-hidden", "true");
+  await expect.poll(() => chipsRow.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(2);
+  await field(page).blur();
+  await expect(chipsRow).not.toHaveAttribute("data-hidden", "true");
+  await expect.poll(() => chipsRow.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(30);
+
+  // Кнопка ↓ — над контейнером поля (и над чипами), с учётом его высоты
+  for (let i = 1; i <= 12; i++) {
+    await send(page, `Объясни тему ${i}: монизм и дуализм`);
+    await expect(page.getByText(`Ответ: Объясни тему ${i}:`)).toBeVisible();
+  }
+  await field(page).fill("Первая строка\nвторая строка\nтретья строка\nчетвёртая");
+  await list(page).evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect(jump(page)).toHaveCSS("opacity", "1");
+  const jumpBox = (await jump(page).boundingBox())!;
+  const formBox = (await composerForm(page).boundingBox())!;
+  expect(jumpBox.y + jumpBox.height).toBeLessThanOrEqual(formBox.y);
+  await expectFits(page);
 });

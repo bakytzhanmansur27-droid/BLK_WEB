@@ -147,7 +147,7 @@ export function BlinkSkeleton({
           <div className="h-10 w-2/3 animate-pulse rounded-full bg-blk-card" />
         </div>
         <div className="g-composer relative z-30 shrink-0 border-t border-blk-border/60 bg-blk-bg/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="h-11 rounded-xl border border-blk-border bg-(--blk-surface)" />
+          <div className="h-[54px] rounded-[24px] border border-blk-border bg-(--blk-surface)" />
         </div>
       </div>
     </div>

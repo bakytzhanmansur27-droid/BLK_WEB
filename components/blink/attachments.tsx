@@ -151,16 +151,19 @@ export function useDraftAttachments(owner: AttachOwner | null) {
     [owner, previews],
   );
 
-  const remove = useCallback((draft: DraftAttachment) => {
-    draft.abort.abort();
-    count.current = Math.max(0, count.current - 1);
-    setDrafts((list) => list.filter((d) => d.key !== draft.key));
-    if (draft.uploaded) {
-      previews.delete(draft.uploaded.path);
-      void removeAttachments([draft.uploaded.path]);
-    }
-    if (draft.preview) URL.revokeObjectURL(draft.preview);
-  }, [previews]);
+  const remove = useCallback(
+    (draft: DraftAttachment) => {
+      draft.abort.abort();
+      count.current = Math.max(0, count.current - 1);
+      setDrafts((list) => list.filter((d) => d.key !== draft.key));
+      if (draft.uploaded) {
+        previews.delete(draft.uploaded.path);
+        void removeAttachments([draft.uploaded.path]);
+      }
+      if (draft.preview) URL.revokeObjectURL(draft.preview);
+    },
+    [previews],
+  );
 
   /** Готовые файлы — в сообщение; поле очищается (миниатюры остаются в previews). */
   const take = useCallback((): BlinkAttachment[] => {
@@ -260,7 +263,7 @@ export function AttachButton({
         aria-label={tr("common.blink_attach.attach")}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex size-11 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted transition-colors active:text-blk-accent disabled:opacity-40 aria-expanded:text-blk-accent"
+        className="flex size-11 items-center justify-center rounded-full text-blk-muted transition-colors active:bg-white/5 active:text-blk-accent disabled:opacity-40 aria-expanded:text-blk-accent"
       >
         <Paperclip className="size-5" />
       </button>
@@ -349,7 +352,7 @@ function FileBadge({ mime }: { mime: BlinkAttachmentMime | null }) {
   );
 }
 
-/** Превью над полем ввода: миниатюра фото или плашка файла, крестик, прогресс. */
+/** Превью внутри поля ввода (над текстом): миниатюра фото или плашка файла, крестик, прогресс. */
 export function DraftStrip({
   drafts,
   onRemove,
@@ -362,7 +365,7 @@ export function DraftStrip({
     <ul
       data-no-swipe
       data-blink-drafts
-      className="flex gap-2 overflow-x-auto pt-2.5 pl-4 [scrollbar-width:none] after:w-2 after:shrink-0 after:content-[''] [&::-webkit-scrollbar]:hidden"
+      className="flex gap-2 overflow-x-auto px-1.5 pt-2.5 pb-1 [scrollbar-width:none] after:w-2 after:shrink-0 after:content-[''] [&::-webkit-scrollbar]:hidden"
     >
       {drafts.map((d) => {
         const loading = !d.uploaded;
@@ -510,12 +513,16 @@ function AttachmentFile({ file }: { file: BlinkAttachment }) {
     >
       <FileBadge mime={file.mime} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-blk-text">{file.name}</span>
+        <span className="block truncate text-sm text-blk-text">
+          {file.name}
+        </span>
         <span className="block truncate text-sm text-blk-muted">
           {fileSizeLabel(file.size)}
         </span>
       </span>
-      {busy && <LoaderCircle className="size-4 shrink-0 animate-spin text-blk-accent" />}
+      {busy && (
+        <LoaderCircle className="size-4 shrink-0 animate-spin text-blk-accent" />
+      )}
     </button>
   );
 }

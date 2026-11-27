@@ -11,7 +11,7 @@ import {
   MapPin,
   Mic,
   RotateCcw,
-  SendHorizontal,
+  ArrowUp,
   Sparkles,
   Brain,
   Trash2,
@@ -211,6 +211,14 @@ function BlinkChat({
   );
 
   const [attachOpen, setAttachOpen] = useState(false);
+  // Поле ввода в фокусе на сенсорном экране — клавиатура открыта
+  const [focused, setFocused] = useState(false);
+  const [coarse] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: coarse)").matches,
+  );
+  const typing = focused && coarse;
 
   useSwipeNav(paneRef, {
     enabled: active && !historyOpen && !voiceOpen && !photo && !attachOpen,
@@ -483,16 +491,32 @@ function BlinkChat({
             onClick={() => scrollToEnd("smooth")}
           />
           {messages.length > 0 && (
-            <div className="pt-2.5">
-              <Chips chips={chips} onPick={ask} disabled={busy} />
+            // Поле в фокусе на телефоне (клавиатура открыта) — ряд чипов
+            // сворачивается: ленте нужно место. blur — возвращается
+            <div
+              data-blink-chips-row
+              data-hidden={typing || undefined}
+              inert={typing}
+              className={`grid transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none ${
+                typing
+                  ? "grid-rows-[0fr] opacity-0"
+                  : "grid-rows-[1fr] opacity-100"
+              }`}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <div className="pt-2.5">
+                  <Chips chips={chips} onPick={ask} disabled={busy} />
+                </div>
+              </div>
             </div>
           )}
-          <DraftStrip drafts={files.drafts} onRemove={files.remove} />
           <Composer
             busy={busy}
             uploading={files.uploading}
             hasFiles={files.drafts.length > 0}
             onSend={send}
+            onFocusChange={setFocused}
+            top={<DraftStrip drafts={files.drafts} onRemove={files.remove} />}
             leading={
               owner && (
                 <AttachButton
@@ -509,7 +533,7 @@ function BlinkChat({
                   type="button"
                   onClick={() => setVoiceOpen(true)}
                   aria-label={tr("common.blink_screen.golosovoy_vvod")}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-blk-border bg-(--blk-surface) text-blk-muted active:text-blk-accent"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full text-blk-muted active:text-blk-accent"
                 >
                   <Mic className="size-5" />
                 </button>
@@ -791,17 +815,44 @@ function JumpToEnd({
 const COMPOSER_MAX_LINES = 6;
 
 /**
- * Поле ввода Blink. Текст — своё состояние: набор и вставка не
- * перерисовывают ленту. Высота растёт по содержимому один раз за кадр (rAF:
- * вставка 15 000 символов — одно чтение scrollHeight, не на каждый символ).
- * Enter: с мышью — отправить (Shift+Enter — новая строка), на сенсорном
- * экране — новая строка, отправка — кнопкой.
+ * Запас ширины при возврате в один ряд: текст должен помещаться в узкое
+ * поле с запасом, иначе на границе раскладка переключалась бы туда-обратно.
+ */
+const ROW_FIT_MARGIN = 24;
+
+let measureCanvas: HTMLCanvasElement | null = null;
+/** Ширина строки текста шрифтом поля (без переносов). */
+function textWidth(text: string, el: HTMLElement): number {
+  measureCanvas ??= document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) return Infinity;
+  const s = getComputedStyle(el);
+  ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+  return ctx.measureText(text).width;
+}
+
+/**
+ * Поле ввода Blink — один скруглённый контейнер (как в Claude / ChatGPT):
+ * общая рамка и фокус, внутри — превью вложений, текст, скрепка и
+ * «Отправить» без своих рамок. Раскладка: одна строка — [скрепка] [текст]
+ * [отправить] в ряд по низу; две и больше (или перенос строки, вставка) —
+ * текст сверху на всю ширину, под ним скрепка слева и «Отправить» справа.
+ * Назад в ряд — когда текст без переносов снова помещается в узкое поле с
+ * запасом ROW_FIT_MARGIN (на границе раскладка не прыгает).
+ *
+ * Текст — своё состояние: набор и вставка не перерисовывают ленту. Высота
+ * растёт по содержимому один раз за кадр (rAF: вставка 15 000 символов —
+ * одно чтение scrollHeight, не на каждый символ). Enter: с мышью —
+ * отправить (Shift+Enter — новая строка), на сенсорном экране — новая
+ * строка, отправка — кнопкой.
  */
 function Composer({
   busy,
   uploading,
   hasFiles,
   onSend,
+  onFocusChange,
+  top,
   leading,
   trailing,
 }: {
@@ -810,25 +861,53 @@ function Composer({
   hasFiles: boolean;
   /** true — отправлено, поле очищается */
   onSend: (text: string) => boolean;
+  /** Фокус в поле (на телефоне — клавиатура открыта) */
+  onFocusChange?: (focused: boolean) => void;
+  /** Над текстом внутри контейнера: превью вложений */
+  top?: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
 }) {
   const [draft, setDraft] = useState("");
+  const [stacked, setStacked] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const frame = useRef(0);
+  // Ширина текста в однострочной раскладке — по ней решаем, вернуться ли в ряд
+  const rowWidth = useRef(0);
   const canSend = !busy && !uploading && (!!draft.trim() || hasFiles);
+  const ready = !!draft.trim() || hasFiles;
 
-  // Высота — по содержимому, не чаще раза в кадр
+  // Высота и раскладка — по содержимому, не чаще раза в кадр
   useLayoutEffect(() => {
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       const el = ref.current;
       if (!el) return;
       el.style.height = "auto";
+      const s = getComputedStyle(el);
+      const padX = parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
+      const padY = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom);
+      const line = parseFloat(s.lineHeight) || 24;
+      if (!stacked) {
+        rowWidth.current = el.clientWidth - padX;
+        const lines = Math.round((el.scrollHeight - padY) / line);
+        if (draft.includes("\n") || lines > 1) {
+          setStacked(true);
+          return;
+        }
+      } else if (
+        !draft ||
+        (!draft.includes("\n") &&
+          draft.length < 400 &&
+          textWidth(draft, el) <= rowWidth.current - ROW_FIT_MARGIN)
+      ) {
+        setStacked(false);
+        return;
+      }
       el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`;
     });
     return () => cancelAnimationFrame(frame.current);
-  }, [draft]);
+  }, [draft, stacked]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -847,32 +926,61 @@ function Composer({
     <form
       onSubmit={submit}
       data-blink-composer
-      className="flex items-end gap-2 px-3 pt-2.5"
+      data-layout={stacked ? "stacked" : "row"}
+      className="mx-3 mt-2.5 flex flex-col rounded-[24px] border border-blk-border bg-(--blk-surface) p-1 transition-colors duration-150 has-[textarea:focus]:border-blk-accent/60"
     >
-      {leading}
-      <textarea
-        ref={ref}
-        rows={1}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={tr("common.blink_screen.napisat_blink")}
-        aria-label={tr("common.blink_screen.vopros_dlya_blink")}
-        enterKeyHint="enter"
+      {top}
+      <div
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end"
         style={{
-          maxHeight: `min(${COMPOSER_MAX_LINES * 1.5 + 1.25}rem, calc(var(--blink-vvh, 100dvh) * 0.4))`,
+          gridTemplateAreas: stacked
+            ? '"text text text" "lead . send"'
+            : '"lead text send"',
         }}
-        className="block min-h-11 min-w-0 flex-1 resize-none overflow-y-auto overscroll-contain rounded-xl border border-blk-border bg-(--blk-surface) px-3.5 py-[9px] text-base leading-6 text-blk-text outline-none [overflow-wrap:anywhere] placeholder:text-blk-muted focus:border-blk-accent/60"
-      />
-      {trailing}
-      <button
-        type="submit"
-        disabled={!canSend}
-        aria-label={tr("common.report_problem.otpravit")}
-        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blk-accent text-[#1a1014] transition-opacity active:scale-[0.97] disabled:opacity-40"
       >
-        <SendHorizontal className="size-5" />
-      </button>
+        <div style={{ gridArea: "lead" }} className="flex">
+          {leading}
+        </div>
+        <textarea
+          ref={ref}
+          rows={1}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          onFocus={() => onFocusChange?.(true)}
+          onBlur={() => onFocusChange?.(false)}
+          placeholder={tr("common.blink_screen.napisat_blink")}
+          aria-label={tr("common.blink_screen.vopros_dlya_blink")}
+          enterKeyHint="enter"
+          style={{
+            gridArea: "text",
+            maxHeight: `min(${COMPOSER_MAX_LINES * 1.5 + 1.25}rem, calc(var(--blink-vvh, 100dvh) * 0.4))`,
+          }}
+          className={`block min-h-11 min-w-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent py-[10px] text-base leading-6 text-blk-text outline-none [overflow-wrap:anywhere] placeholder:text-blk-muted ${
+            stacked ? "px-3" : leading ? "px-1.5" : "px-3"
+          }`}
+        />
+        <div style={{ gridArea: "send" }} className="flex items-end">
+          {trailing}
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label={tr("common.report_problem.otpravit")}
+            data-ready={ready || undefined}
+            className="group/send flex size-11 shrink-0 items-center justify-center rounded-full active:scale-[0.96] disabled:active:scale-100"
+          >
+            <span
+              className={`flex size-10 items-center justify-center rounded-full transition-colors duration-150 ${
+                canSend
+                  ? "bg-blk-accent text-[#1a1014]"
+                  : "bg-(--blk-surface-2) text-blk-muted"
+              }`}
+            >
+              <ArrowUp className="size-5" strokeWidth={2.4} aria-hidden />
+            </span>
+          </button>
+        </div>
+      </div>
     </form>
   );
 }
