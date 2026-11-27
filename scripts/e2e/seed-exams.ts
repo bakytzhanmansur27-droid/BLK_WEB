@@ -17,6 +17,17 @@ export const E2E_EXAMS = {
   algoSubject: "Алгоритмы и структуры данных",
   longSubject: "Компьютерная графика и анимация",
   longRoom: "2.4-310 (Лаборатория мультимедиа и дизайна интерфейсов)",
+  /** Студент группы E2E-2 — проверки RLS «чужая группа» с настоящей сессией */
+  otherStudent: "E2E-S9",
+  otherStudentName: "Другая Группа Тест",
+  otherEmail: "e2e.other@example.com",
+  /** Правильные ответы теста подготовки — по тексту вопроса */
+  answers: {
+    "Какая структура работает по принципу FIFO?": "Очередь",
+    "Сложность бинарного поиска:": "O(log n)",
+    "Двусторонняя очередь называется:": "deque",
+    "Доступ к элементу массива по индексу:": "O(1)",
+  } as Record<string, string>,
 } as const;
 
 type Ids = {
@@ -24,6 +35,9 @@ type Ids = {
   group: string;
   teacher: string;
   algo: string;
+  /** Аккаунт с паролем прогона: создать или найти (ensureUser сида) */
+  user: (email: string) => Promise<string>;
+  termsVersion: string;
 };
 
 const ROWS = [
@@ -71,6 +85,46 @@ export async function seedExams(db: SupabaseClient, ids: Ids): Promise<boolean> 
       [{ institution_id: ids.inst, id: E2E_EXAMS.otherGroup, course: 2 }],
       { onConflict: "institution_id,id" },
     ),
+  );
+  // Студент другой группы с аккаунтом: «чужая группа» — настоящей сессией
+  await ok(
+    "студент E2E-2",
+    db.from("students").upsert(
+      [
+        {
+          institution_id: ids.inst,
+          id: E2E_EXAMS.otherStudent,
+          full_name: E2E_EXAMS.otherStudentName,
+          email: E2E_EXAMS.otherEmail,
+          group_id: E2E_EXAMS.otherGroup,
+          status: "active",
+          archived_at: null,
+        },
+      ],
+      { onConflict: "institution_id,id" },
+    ),
+  );
+  const otherUid = await ids.user(E2E_EXAMS.otherEmail);
+  await ok(
+    "профиль студента E2E-2",
+    db
+      .from("profiles")
+      .update({
+        role: "student",
+        institution_id: ids.inst,
+        must_change_password: false,
+        terms_version: ids.termsVersion,
+        terms_accepted_at: new Date().toISOString(),
+      })
+      .eq("id", otherUid),
+  );
+  await ok(
+    "привязка студента E2E-2",
+    db
+      .from("students")
+      .update({ profile_id: otherUid })
+      .eq("institution_id", ids.inst)
+      .eq("id", E2E_EXAMS.otherStudent),
   );
   // Модуль и завершённый тест «Алгоритмов» — пул тренировки
   await ok(

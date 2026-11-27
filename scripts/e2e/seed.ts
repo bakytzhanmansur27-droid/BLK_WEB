@@ -758,6 +758,8 @@ export async function seedE2E(log: (s: string) => void = console.log) {
     group: E2E.group,
     teacher: E2E.teacher,
     algo: E2E.subjects.algo,
+    user: (email) => ensureUser(db, email, password),
+    termsVersion: TERMS_VERSION,
   });
   if (!exams) log("E2E: таблицы exams нет — миграция 20261128120000 не применена, сценарии экзаменов пропускаются");
   // Inbox студента — после всех триггеров (новое задание, тест)

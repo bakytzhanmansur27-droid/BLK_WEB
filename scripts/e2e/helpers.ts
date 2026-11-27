@@ -306,3 +306,18 @@ export async function openSettingsSection(
     await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
 }
+
+/** Сессия любого E2E-аккаунта без браузера (пароль прогона): проверки RLS. */
+export async function sessionClient(email: string): Promise<SupabaseClient> {
+  const t = e2eTarget();
+  const client = createClient(t.supabaseUrl, t.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await client.auth.signInWithPassword({
+    email,
+    password: accounts().password,
+    options: { captchaToken: TURNSTILE_DUMMY_TOKEN },
+  });
+  if (error) throw new Error(`вход ${email}: ${error.message}`);
+  return client;
+}
