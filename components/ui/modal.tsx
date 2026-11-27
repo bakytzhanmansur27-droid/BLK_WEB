@@ -122,6 +122,8 @@ export function Modal({
   size = "md",
   closeOnBackdrop = true,
   sheet = false,
+  screen = false,
+  headerExtra,
 }: {
   title: string;
   onClose: () => void;
@@ -131,7 +133,16 @@ export function Modal({
   closeOnBackdrop?: boolean;
   /** Шторка снизу на телефоне (в зоне стекла); шире — обычное окно. */
   sheet?: boolean;
+  /**
+   * Экран приложения во весь размер (тренажёр экзамена): фон — свечение зоны
+   * стекла (.g-dialog-screen), окно — колонка, крестик 44×44. Подразумевает
+   * size="full".
+   */
+  screen?: boolean;
+  /** Справа в шапке, перед крестиком (таймер) */
+  headerExtra?: ReactNode;
 }) {
+  const box = screen ? "full" : size;
   const titleId = useId();
 
   // onClose — новая функция на каждый рендер: держим в ref, чтобы эффект
@@ -157,7 +168,7 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${sheet ? "g-sheet" : ""} ${size === "full" ? "" : "p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm ${sheet ? "g-sheet" : ""} ${box === "full" ? "" : "p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"}`}
       onMouseDown={(e) =>
         closeOnBackdrop && e.target === e.currentTarget && onClose()
       }
@@ -166,22 +177,29 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-full w-full ${sizeClass[size]} overflow-y-auto border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_color-mix(in_srgb,var(--color-blk-accent)_4%,transparent)]`}
+        className={`max-h-full w-full ${sizeClass[box]} ${screen ? "g-dialog-screen flex flex-col" : ""} overflow-y-auto border-blk-border bg-blk-card shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9),0_0_0_1px_color-mix(in_srgb,var(--color-blk-accent)_4%,transparent)]`}
       >
         <div
-          className={`sticky top-0 z-10 flex items-center justify-between border-b border-blk-border bg-blk-card px-6 py-4 ${size === "full" ? "pt-[max(1rem,env(safe-area-inset-top))]" : ""}`}
+          className={`sticky top-0 z-10 flex items-center justify-between border-b border-blk-border bg-blk-card px-6 py-4 ${box === "full" ? "pt-[max(1rem,env(safe-area-inset-top))]" : ""}`}
         >
           <h2 id={titleId} className="text-lg font-medium">
             {title}
           </h2>
-          <button
-            type="button"
-            aria-label={tr("common.modal.zakryt")}
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text"
-          >
-            <X className="size-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerExtra}
+            <button
+              type="button"
+              aria-label={tr("common.modal.zakryt")}
+              onClick={onClose}
+              className={
+                screen
+                  ? "-my-2 -mr-3 flex size-11 items-center justify-center rounded-xl text-[#e4e5ec] transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blk-accent"
+                  : "rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text"
+              }
+            >
+              <X className={screen ? "size-5" : "size-4"} />
+            </button>
+          </div>
         </div>
         {children}
       </div>
