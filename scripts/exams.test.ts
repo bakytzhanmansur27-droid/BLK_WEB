@@ -31,6 +31,8 @@ import {
   examReadiness,
   groupReadiness,
   isCorrect,
+  needsSizeChoice,
+  pickQuestions,
   questionsFor,
   type ExamPool,
   type PracticeAttempt,
@@ -218,6 +220,29 @@ describe("готовность", () => {
     assert.equal(questionsFor("exam", POOL, r, () => 0.5).length, 4);
     assert.ok(isCorrect([1, 0, 1], [0, 1]));
     assert.ok(!isCorrect([0], [0, 1]));
+  });
+  it("объём тренировки: выбор только больше 10, подборка — в порядке пула", () => {
+    assert.equal(needsSizeChoice("training", 10), false);
+    assert.equal(needsSizeChoice("training", 11), true);
+    assert.equal(needsSizeChoice("mistakes", 62), true);
+    assert.equal(needsSizeChoice("exam", 62), false);
+    const many = Array.from({ length: 62 }, (_, i) => ({
+      id: `q${i}`,
+      testId: "t",
+      position: i,
+      text: `Вопрос ${i}`,
+      options: ["a", "b"],
+      correct: [0],
+    }));
+    let seed = 7;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const ten = pickQuestions(many, 10, rnd);
+    assert.equal(ten.length, 10);
+    assert.equal(new Set(ten.map((q) => q.id)).size, 10);
+    const order = ten.map((q) => q.position);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+    assert.equal(pickQuestions(many, 100).length, 62);
+    assert.equal(pickQuestions(many.slice(0, 4), 10).length, 4);
   });
   it("готовность группы: без рейтинга, кто не начинал", () => {
     const g = groupReadiness(

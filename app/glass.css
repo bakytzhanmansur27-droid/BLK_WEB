@@ -632,6 +632,11 @@ button.g-chip {
   color: #eceef5;
 }
 
+/* Несколько правильных — квадратный бейдж, как чекбокс */
+.g-option-badge[data-shape="square"] {
+  border-radius: 10px;
+}
+
 .g-option[aria-checked="true"] .g-option-badge {
   border-color: transparent;
   background: var(--g-fill-primary);

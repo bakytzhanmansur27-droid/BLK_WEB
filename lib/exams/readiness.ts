@@ -167,6 +167,32 @@ export function questionsFor(
   return shuffled.slice(0, EXAM_MODE_QUESTIONS);
 }
 
+/** Объём «Тренировки» и «Работы над ошибками»: выбор, если вопросов больше первого. */
+export const PRACTICE_SIZES = [10, 20] as const;
+
+/** Нужен ли выбор объёма перед стартом (режим «Экзамен» — свои 20). */
+export const needsSizeChoice = (mode: PracticeMode, available: number) =>
+  mode !== "exam" && available > PRACTICE_SIZES[0];
+
+/**
+ * Подборка из n вопросов: случайные, в порядке пула. Только выбор
+ * подмножества — балл и запись попытки считаются по отвеченным, как раньше.
+ */
+export function pickQuestions(
+  questions: PoolQuestion[],
+  n: number,
+  random: () => number = Math.random,
+): PoolQuestion[] {
+  if (n >= questions.length) return questions;
+  const idx = questions.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  const keep = new Set(idx.slice(0, Math.max(0, n)));
+  return questions.filter((_, i) => keep.has(i));
+}
+
 /** Верен ли ответ (как submit_exam_practice: одинаковые множества вариантов). */
 export function isCorrect(answer: number[], correct: number[]): boolean {
   const a = [...new Set(answer)].sort((x, y) => x - y);
