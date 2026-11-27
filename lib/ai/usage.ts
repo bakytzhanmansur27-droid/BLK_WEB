@@ -7,7 +7,15 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { GeminiAttempt, GeminiTrace } from "./server";
 import { GenerateTestError } from "./test-generator";
 
-export type AiFeature = "blink" | "generate-test" | "blink-memory";
+export type AiFeature = "blink" | "generate-test" | "blink-memory" | "exam-bank";
+
+/** Контекст задачи материалов экзамена: режим и размер пачки, без текстов. */
+export type ExamBankContext = {
+  source: "exam_bank";
+  mode: "parse" | "answers";
+  items: number;
+  job_start: boolean;
+};
 
 /**
  * Источники контекста вопроса Blink — колонка ai_usage.context (миграция
@@ -110,7 +118,7 @@ export function logAiUsage(entry: {
   trace: GeminiTrace;
   startedAt: number;
   /** Источники контекста (Blink); без колонки — запись без них */
-  context?: AiContextFlags;
+  context?: AiContextFlags | ExamBankContext;
 }) {
   if (!isSupabaseConfigured || !process.env.SUPABASE_SECRET_KEY) return;
   const latency = Math.max(0, Date.now() - entry.startedAt);

@@ -10,10 +10,17 @@ import { logError } from "@/lib/supabase/errors";
  *   blink      — студент 30 в час и 100 за сутки, преподаватель 60 / 200,
  *                не чаще раза в BLINK_COOLDOWN_SEC = 3 с;
  *   generate   — не чаще раза в GENERATE_COOLDOWN_SEC = 10 с;
- *   regenerate — не чаще раза в REGENERATE_COOLDOWN_SEC = 3 с.
+ *   regenerate — не чаще раза в REGENERATE_COOLDOWN_SEC = 3 с;
+ *   exam-bank  — ИИ-задача материалов экзамена: 10 в час (преподаватель, админ);
+ *   exam-bank-batch — пачка такой задачи: 150 в час (миграция 20261130120000).
  * Удачная проверка сразу записывает вызов; превышение — ответ без Gemini.
  */
-export type AiQuotaFeature = "blink" | "generate" | "regenerate";
+export type AiQuotaFeature =
+  | "blink"
+  | "generate"
+  | "regenerate"
+  | "exam-bank"
+  | "exam-bank-batch";
 
 export type AiQuota =
   | { ok: true }

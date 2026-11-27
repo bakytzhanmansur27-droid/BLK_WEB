@@ -264,6 +264,27 @@ const ROUTES: RouteCase[] = [
     denied: STUDENT,
     needsSession: true,
   },
+  {
+    path: "ai/exam-bank",
+    method: "GET",
+    allowed: TEACHER,
+    denied: STUDENT,
+    needsSession: true,
+  },
+  {
+    path: "ai/exam-bank",
+    method: "POST",
+    allowed: TEACHER,
+    denied: STUDENT,
+    needsSession: true,
+    body: {
+      examId: "33333333-3333-4333-8333-333333333333",
+      mode: "answers",
+      jobStart: true,
+      jobSize: 1,
+      questions: [{ text: "2 + 2?", options: ["3", "4"] }],
+    },
+  },
 ];
 
 const route = (path: string, method = "POST") =>
@@ -468,6 +489,28 @@ describe("чужие id в теле запроса", () => {
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.equal((r.json.added as unknown[]).length, 0);
     assert.equal(h.calls.filter((c) => c.name === "import_groups").length, 0);
+  });
+
+  it("exam-bank: не редактор экзамена — 403, лимит и Gemini не тронуты", async () => {
+    h.rpc("exam_bank_editor", () => ({ data: false, error: null }));
+    const r = await call(route("ai/exam-bank"), TEACHER);
+    assert.equal(r.status, 403);
+    assert.equal(r.json.code, "forbidden");
+    const check = h.calls.find((c) => c.name === "exam_bank_editor")!;
+    assert.equal(check.client, "session");
+    assert.equal(h.calls.some((c) => c.name === "take_ai_quota"), false);
+    untouched();
+  });
+
+  it("exam-bank: больше 20 вопросов в пачке — 400 без лимита", async () => {
+    h.rpc("exam_bank_editor", () => ({ data: true, error: null }));
+    const body = route("ai/exam-bank").body as { questions: unknown[] };
+    const r = await call(route("ai/exam-bank"), TEACHER, {
+      body: { ...body, questions: Array.from({ length: 21 }, () => body.questions[0]) },
+    });
+    assert.equal(r.status, 400);
+    assert.equal(h.calls.some((c) => c.name === "take_ai_quota"), false);
+    untouched();
   });
 
   it("generate-test: чужая группа × дисциплина — 403, Gemini не вызван", async () => {

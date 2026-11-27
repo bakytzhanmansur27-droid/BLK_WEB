@@ -1128,5 +1128,16 @@
   "exam_bank.err_too_long": "Text is too long — at most {value} characters",
   "exam_bank.err_file_size": "File is larger than {mb} MB",
   "exam_bank.err_file_docx": "Could not read the Word document — save it as .docx or paste the text",
-  "exam_bank.err_file_type": "Supported: .txt, .csv, .xlsx and .docx"
+  "exam_bank.err_file_type": "Supported: .txt, .csv, .xlsx and .docx",
+  "exam_bank.ai_invalid": "Invalid AI request",
+  "exam_bank.ai_forbidden": "Only the exam’s teacher or the administration can upload its materials",
+  "exam_bank.ai_unavailable": "AI is not connected on the server — upload without AI",
+  "exam_bank.ai_overloaded": "AI is overloaded right now — upload without AI or try again in a minute",
+  "exam_bank.ai_quota_error": "Could not check the AI limit — please try again",
+  "exam_bank.ai_cooldown": "Wait {sec} s before the next AI request",
+  "exam_bank.ai_limit": "AI task limit reached (10 per hour) — try again in {min} min or upload without AI",
+  "exam_bank.ai_bad_response": "AI returned an unreadable answer — retry or upload without AI",
+  "exam_bank.ai_network": "No connection to AI — try again in a minute",
+  "exam_bank.ai_cancelled": "Stopped. Everything processed so far is saved in the draft",
+  "exam_bank.ai_too_much_text": "Text is too long for one AI task (up to 300 questions) — split the file"
 }

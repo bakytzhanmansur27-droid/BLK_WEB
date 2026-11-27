@@ -16,6 +16,17 @@ import {
   parseBankText,
   resolveCorrect,
 } from "../lib/exams/bank-import";
+import {
+  BANK_AI_BATCH,
+  BANK_AI_JOB_MAX,
+  BankAiError,
+  bankAiRequestError,
+  chunk,
+  chunkText,
+  parseModelJson,
+  validateAnswers,
+  validateParsed,
+} from "../lib/exams/bank-ai";
 
 const codes = (q: { errors: { code: string }[] }) => q.errors.map((e) => e.code);
 
@@ -158,5 +169,99 @@ describe("банк: импорт таблицы", () => {
     assert.equal(resolveCorrect("гегель", o), 1);
     assert.equal(resolveCorrect("", o), null);
     assert.equal(resolveCorrect("7", o), undefined);
+  });
+});
+
+describe("банк: ответ модели", () => {
+  const qs = [
+    { text: "2 + 2?", options: ["3", "4", "5"] },
+    { text: "Столица Казахстана?", options: ["Алматы", "Астана"] },
+    { text: "Неоднозначный?", options: ["a", "b"] },
+  ];
+
+  it("лишний текст и ```json вокруг объекта", () => {
+    const data = parseModelJson('Вот ответ:\n```json\n{"answers": []}\n```\nГотово.');
+    assert.deepEqual(data, { answers: [] });
+  });
+
+  it("пустой ответ и битый JSON — bad_response", () => {
+    for (const text of ["", "   ", "нет json", '{"answers": [', "{oops}"])
+      assert.throws(() => parseModelJson(text), (e: unknown) => e instanceof BankAiError && e.code === "bad_response");
+  });
+
+  it("ответы: неверный индекс — без ответа и low; нет уверенности — low; пропуск — low", () => {
+    const answers = validateAnswers(
+      {
+        answers: [
+          { index: 0, correct: 1, confidence: "high", explanation: "  Два плюс два — **четыре**.  " },
+          { index: 1, correct: 7, confidence: "high", explanation: "x" },
+        ],
+      },
+      qs,
+    );
+    assert.deepEqual(answers[0], { correct: 1, confidence: "high", explanation: "Два плюс два — четыре." });
+    assert.deepEqual(answers[1], { correct: null, confidence: "low", explanation: "" });
+    assert.deepEqual(answers[2], { correct: null, confidence: "low", explanation: "" });
+    const noConf = validateAnswers({ answers: [{ index: 0, correct: "1" }] }, qs);
+    assert.deepEqual(noConf[0], { correct: 1, confidence: "low", explanation: "" });
+  });
+
+  it("ответы: не уверен — null с low, даже если модель прислала high", () => {
+    const [a] = validateAnswers({ answers: [{ index: 0, correct: null, confidence: "high" }] }, qs);
+    assert.deepEqual(a, { correct: null, confidence: "low", explanation: "" });
+  });
+
+  it("ответы без массива — bad_response", () => {
+    assert.throws(() => validateAnswers({ questions: [] }, qs), BankAiError);
+  });
+
+  it("умный разбор: битые вопросы отброшены, повтор вариантов убран, ключ вне вариантов — null", () => {
+    const out = validateParsed({
+      questions: [
+        { text: "**1. Что?**", options: ["A", "B", "b"], correct: 1, topic: "Т", explanation: "" },
+        { text: "Нет вариантов", options: ["одна"], correct: 0 },
+        { text: "", options: ["x", "y"], correct: 0 },
+        { text: "Ключ мимо", options: ["x", "y"], correct: 5 },
+        { text: "Ключ на повторе", options: ["x", "x", "y"], correct: 2 },
+        "мусор",
+      ],
+    });
+    assert.equal(out.length, 3);
+    assert.deepEqual(out[0].options, ["A", "B"]);
+    assert.equal(out[0].correct, 1);
+    assert.equal(out[0].answerSource, "file");
+    assert.equal(out[1].correct, null);
+    assert.deepEqual(out[2].options, ["x", "y"]);
+    assert.equal(out[2].correct, 1);
+  });
+
+  it("нарезка: пачки по 20, текст — по границам вопросов и не длиннее предела", () => {
+    assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+    const text = Array.from({ length: 60 }, (_, i) => `${i + 1}. Вопрос номер ${i}?\nA) да\nB) нет`).join("\n");
+    const parts = chunkText(text, 500);
+    assert.ok(parts.length > 1);
+    assert.ok(parts.every((p) => p.length <= 500));
+    assert.ok(parts.every((p) => /^\d+\./.test(p)));
+    assert.equal(parts.join("\n").replace(/\s/g, ""), text.replace(/\s/g, ""));
+    assert.ok(chunkText("x".repeat(1200), 500).every((p) => p.length <= 500));
+  });
+
+  it("лимиты запроса: до 20 вопросов в пачке, до 300 в задаче, текст — до 15 кусков", () => {
+    const ok = {
+      examId: "33333333-3333-4333-8333-333333333333",
+      mode: "answers",
+      jobStart: true,
+      jobSize: 300,
+      questions: Array.from({ length: BANK_AI_BATCH }, () => ({ text: "q?", options: ["a", "b"] })),
+    };
+    assert.equal(bankAiRequestError(ok), null);
+    assert.equal(bankAiRequestError({ ...ok, jobSize: BANK_AI_JOB_MAX + 1 }), "jobSize");
+    assert.equal(bankAiRequestError({ ...ok, questions: [...ok.questions, ok.questions[0]] }), "questions");
+    assert.equal(bankAiRequestError({ ...ok, questions: [{ text: "q?", options: ["a"] }] }), "questions");
+    assert.equal(bankAiRequestError({ ...ok, examId: "x" }), "examId");
+    const parse = { examId: ok.examId, mode: "parse", jobStart: false, jobSize: 15, text: "1. x" };
+    assert.equal(bankAiRequestError(parse), null);
+    assert.equal(bankAiRequestError({ ...parse, jobSize: 16 }), "jobSize");
+    assert.equal(bankAiRequestError({ ...parse, text: "" }), "text");
   });
 });
