@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261130120000_exam_bank должны быть применены.
+-- Миграции до 20261130130000_exam_bank_limits должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -2874,6 +2874,8 @@ declare
     -- банк вопросов (миграция 20261130120000_exam_bank): права на материалы,
     -- проверка ответа студента; чужой экзамен — false / «не найден» (раздел exam_bank)
     'exam_bank_editor', 'check_exam_answer',
+    -- остаток дневного лимита ИИ банка учреждения (миграция 20261130130000_exam_bank_limits)
+    'exam_bank_ai_left',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -5674,6 +5676,119 @@ begin
   perform pg_temp.check('exams', 'перенос убирает прежнее напоминание', x_resched = '0', x_resched);
   perform pg_temp.check('exams', 'после переноса — одно напоминание с новым временем',
     x_renotify like '1:%10:00%', x_renotify);
+end;
+$$;
+
+-- =============================================================================
+-- Лимиты банка вопросов (миграция 20261130130000_exam_bank_limits):
+-- exam_bank_max_questions / exam_bank_max_file_mb / ai_daily_question_limit —
+-- читают все своего учреждения, меняет только админ; предел банка — раз на
+-- оператор; импорт — до 1000 за вызов; дневной лимит ИИ учреждения — только
+-- секретным ключом, остаток — преподавателю и админу. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  v_inst uuid;
+  v_group text;
+  v_tid text;
+  v_tuid uuid;
+  e1 uuid;
+  s_err text;
+  s_default text;
+  s_tea_read text;
+  s_stu_upd text;
+  s_tea_upd text;
+  s_adm_upd text;
+  s_bad text;
+  s_over text;
+  s_fit text;
+  s_big text;
+  s_take_client text;
+  s_take1 text;
+  s_take2 text;
+  s_left_tea text;
+  s_left_stu text;
+  s_long text;
+begin
+  select s.institution_id, s.group_id into v_inst, v_group
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id, t.profile_id into v_tid, v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_inst is null or v_tid is null or adm is null
+     or not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'institution_settings'
+                       and column_name = 'ai_daily_question_limit') then
+    perform pg_temp.check('exam_bank_limits', 'лимиты банка', null,
+      'нет тестовых аккаунтов или колонок лимитов банка — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    select exam_bank_max_questions || ':' || exam_bank_max_file_mb || ':' || ai_daily_question_limit
+      into s_default from public.institution_settings where institution_id = v_inst;
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at, teacher_id)
+    values (v_inst, v_group, 'rls-test лимиты', date '2026-12-20', '09:00', '10:00', v_tid)
+    returning id into e1;
+
+    s_tea_read := pg_temp.val(tea, 'select ai_daily_question_limit::text from public.institution_settings');
+    s_stu_upd := pg_temp.run(stu, 'update public.institution_settings set exam_bank_max_questions = 100');
+    s_tea_upd := pg_temp.run(tea, 'update public.institution_settings set ai_daily_question_limit = 0');
+    s_bad := pg_temp.run(adm, 'update public.institution_settings set exam_bank_max_file_mb = 0');
+    s_adm_upd := pg_temp.run(adm, 'update public.institution_settings set exam_bank_max_questions = 100, ai_daily_question_limit = 30');
+    reset role;
+    perform pg_temp.clear_claims();
+    update public.institution_settings set exam_bank_max_questions = 100, ai_daily_question_limit = 30
+     where institution_id = v_inst;
+
+    -- Предел банка: 101 вопрос не входит, 100 — входит
+    s_over := pg_temp.run(tea, format('select public.exam_bank_import(%L, (select jsonb_agg(jsonb_build_object(''text'', ''Q'' || i, ''options'', jsonb_build_array(''a'', ''b''), ''correct'', 0)) from generate_series(1, 101) i))', e1));
+    s_fit := pg_temp.val(tea, format('select public.exam_bank_import(%L, (select jsonb_agg(jsonb_build_object(''text'', ''Q'' || i, ''options'', jsonb_build_array(''a'', ''b''), ''correct'', 0)) from generate_series(1, 100) i)) ->> ''added''', e1));
+    s_big := pg_temp.run(tea, format('select public.exam_bank_import(%L, (select jsonb_agg(jsonb_build_object(''text'', ''Q'' || i, ''options'', jsonb_build_array(''a'', ''b''))) from generate_series(1, 1001) i))', e1));
+    s_long := pg_temp.val(tea, format('select public.exam_bank_import(%L, jsonb_build_array(jsonb_build_object(''text'', repeat(''я'', 15000), ''options'', jsonb_build_array(repeat(''a'', 3000), ''b''))), true) ->> ''added''', e1));
+
+    -- Дневной лимит ИИ: клиенту списывать нельзя, сервер — до 30
+    s_take_client := pg_temp.run(tea, format('select public.take_exam_bank_ai(%L, 1)', v_tuid));
+    reset role;
+    perform pg_temp.clear_claims();
+    s_take1 := (public.take_exam_bank_ai(v_tuid, 20)) ->> 'remaining';
+    s_take2 := (public.take_exam_bank_ai(v_tuid, 20)) ->> 'ok';
+    s_left_tea := pg_temp.val(tea, 'select public.exam_bank_ai_left() ->> ''remaining''');
+    s_left_stu := pg_temp.val(stu, 'select public.exam_bank_ai_left() ->> ''remaining''');
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then s_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('exam_bank_limits', 'сценарии выполнились без ошибок', s_err is null, s_err);
+  perform pg_temp.check('exam_bank_limits', 'по умолчанию — 20000 вопросов, 50 МБ, 1500 ИИ в сутки',
+    s_default = '20000:50:1500', s_default);
+  perform pg_temp.check('exam_bank_limits', 'преподаватель читает лимиты своего учреждения', s_tea_read = '1500', s_tea_read);
+  perform pg_temp.check('exam_bank_limits', 'студент не меняет лимиты', pg_temp.denied(s_stu_upd), s_stu_upd);
+  perform pg_temp.check('exam_bank_limits', 'преподаватель не меняет лимиты', pg_temp.denied(s_tea_upd), s_tea_upd);
+  perform pg_temp.check('exam_bank_limits', 'админ меняет лимиты', s_adm_upd = 'ok:1', s_adm_upd);
+  perform pg_temp.check('exam_bank_limits', 'размер файла 0 МБ — не принимается', s_bad like 'error:%check%', s_bad);
+  perform pg_temp.check('exam_bank_limits', 'сверх предела банка — отказ', s_over like 'error:%не больше 100 вопросов%', s_over);
+  perform pg_temp.check('exam_bank_limits', 'в предел — импорт одним оператором', s_fit = '100', s_fit);
+  perform pg_temp.check('exam_bank_limits', 'больше 1000 за вызов — отказ', s_big like 'error:%порциями%', s_big);
+  perform pg_temp.check('exam_bank_limits', 'вопрос 15000 и вариант 3000 символов принимаются', s_long = '1', s_long);
+  perform pg_temp.check('exam_bank_limits', 'дневной лимит ИИ клиенту не списать', s_take_client like 'error:%permission denied%', s_take_client);
+  perform pg_temp.check('exam_bank_limits', 'сервер списывает: осталось 10 из 30', s_take1 = '10', s_take1);
+  perform pg_temp.check('exam_bank_limits', 'сверх дневного лимита — отказ', s_take2 = 'false', s_take2);
+  perform pg_temp.check('exam_bank_limits', 'остаток видит преподаватель', s_left_tea = '10', s_left_tea);
+  perform pg_temp.check('exam_bank_limits', 'остаток студенту — нет', s_left_stu like 'error:%Нет доступа%', s_left_stu);
 end;
 $$;
 

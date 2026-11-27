@@ -9,7 +9,11 @@
  *   answers — «Найти правильные ответы»: для вопросов без ключа вариант,
  *             пояснение и уверенность (answer_source = ai, не подтверждён);
  *             не уверен — без ответа с low.
- * Задача — не больше BANK_AI_JOB_MAX вопросов, пачка — до BANK_AI_BATCH.
+ * Задача — любого размера: клиент сам режет её на пачки по BANK_AI_BATCH
+ * вопросов (или куски текста по BANK_AI_TEXT_CHUNK). Ограничители — дневной
+ * лимит ИИ учреждения (ai_daily_question_limit, take_exam_bank_ai) и часовые
+ * лимиты пользователя (take_ai_quota: BANK_AI_JOBS_PER_HOUR,
+ * BANK_AI_BATCHES_PER_HOUR).
  */
 import {
   BANK_LIMITS,
@@ -21,12 +25,28 @@ import {
 
 /** Вопросов в одной пачке (один запрос к модели). */
 export const BANK_AI_BATCH = 20;
-/** Вопросов в одной ИИ-задаче. */
-export const BANK_AI_JOB_MAX = 300;
 /** Символов текста в пачке «Умного разбора» (≈ 20 вопросов). */
 export const BANK_AI_TEXT_CHUNK = 4000;
-/** Пачек «Умного разбора» в задаче (300 вопросов / 20). */
-export const BANK_AI_TEXT_CHUNKS_MAX = 15;
+/**
+ * Часовые лимиты одного пользователя — те же числа в take_ai_quota
+ * (миграция 20261130130000_exam_bank_limits; сверяет
+ * scripts/exam-bank-limits.test.ts): ИИ-задач и пачек в час.
+ */
+export const BANK_AI_JOBS_PER_HOUR = 30;
+export const BANK_AI_BATCHES_PER_HOUR = 300;
+/** Защита маршрута от мусора: размер задачи в запросе (вопросов или кусков). */
+export const BANK_AI_JOB_SANITY = 100_000;
+
+/**
+ * Сколько вопросов списать с дневного лимита за кусок текста «Умного
+ * разбора»: по строкам-началам вопросов (и тегам Платонуса), 1…50.
+ */
+export function estimateQuestions(text: string): number {
+  let lines = 0;
+  for (const line of text.split("\n")) if (QUESTION_START.test(line)) lines++;
+  const tags = (text.match(/<\s*question\s*\d*\s*>/gi) ?? []).length;
+  return Math.max(1, Math.min(50, Math.max(lines, tags)));
+}
 /** Пояснение ИИ — 1–2 предложения. */
 export const BANK_AI_EXPLANATION_MAX = 300;
 
@@ -55,9 +75,11 @@ export type BankAiAnswer = {
   explanation: string;
 };
 
-export type BankAiResponse =
+/** remaining — осталось сегодня вопросов ИИ-обработки учреждения (null — лимита нет). */
+export type BankAiResponse = { remaining?: number | null } & (
   | { mode: "parse"; questions: BankQuestionDraft[] }
-  | { mode: "answers"; answers: BankAiAnswer[] };
+  | { mode: "answers"; answers: BankAiAnswer[] }
+);
 
 export type BankAiErrorCode =
   | "invalid"
@@ -66,6 +88,7 @@ export type BankAiErrorCode =
   | "overloaded"
   | "cooldown"
   | "limit"
+  | "daily_limit"
   | "bad_response"
   | "network"
   | "cancelled";
@@ -89,7 +112,8 @@ export function chunk<T>(items: T[], size: number = BANK_AI_BATCH): T[][] {
 }
 
 /** Начало нового вопроса в тексте: «12.», «12)», «Вопрос 3». */
-const QUESTION_START = /^\s*(?:(?:вопрос|question|сұрақ)\s*)?(?:№\s*)?\d{1,4}\s*[.)\]:]/i;
+const QUESTION_START =
+  /^\s*(?:(?:вопрос|question|сұрақ)\s*)?(?:№\s*)?\d{1,4}\s*[.)\]:]|^\s*<\s*question\s*\d*\s*>/i;
 
 /**
  * Текст → куски до max символов. Режем перед строкой нового вопроса или по
@@ -98,7 +122,12 @@ const QUESTION_START = /^\s*(?:(?:вопрос|question|сұрақ)\s*)?(?:№\s
 export function chunkText(text: string, max: number = BANK_AI_TEXT_CHUNK): string[] {
   // Блоки: вопрос целиком (от строки с номером или пустой строки до следующей)
   const blocks: string[][] = [[]];
-  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+  // Платонус одной строкой: каждый <question…> — с новой строки
+  const lines = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/(<\s*question\s*\d*\s*>)/gi, "\n$1")
+    .split("\n");
+  for (const raw of lines) {
     if (QUESTION_START.test(raw) || !raw.trim()) blocks.push([]);
     for (let i = 0; i < Math.max(1, Math.ceil(raw.length / max)); i++)
       blocks[blocks.length - 1].push(raw.slice(i * max, (i + 1) * max));
@@ -244,13 +273,12 @@ export function bankAiRequestError(body: unknown): string | null {
   if (b.mode !== "parse" && b.mode !== "answers") return "mode";
   if (typeof b.jobStart !== "boolean") return "jobStart";
   if (typeof b.jobSize !== "number" || !Number.isInteger(b.jobSize) || b.jobSize < 1) return "jobSize";
+  if (b.jobSize > BANK_AI_JOB_SANITY) return "jobSize";
   if (b.mode === "parse") {
-    if (b.jobSize > BANK_AI_TEXT_CHUNKS_MAX) return "jobSize";
     if (typeof b.text !== "string" || !b.text.trim() || b.text.length > BANK_AI_TEXT_CHUNK * 1.5)
       return "text";
     return null;
   }
-  if (b.jobSize > BANK_AI_JOB_MAX) return "jobSize";
   const qs = b.questions;
   if (!Array.isArray(qs) || !qs.length || qs.length > BANK_AI_BATCH) return "questions";
   for (const q of qs) {

@@ -18,7 +18,7 @@ import {
 } from "../lib/exams/bank-import";
 import {
   BANK_AI_BATCH,
-  BANK_AI_JOB_MAX,
+  BANK_AI_JOB_SANITY,
   BankAiError,
   bankAiRequestError,
   chunk,
@@ -253,7 +253,7 @@ describe("банк: ответ модели", () => {
     assert.ok(chunkText("x".repeat(1200), 500).every((p) => p.length <= 500));
   });
 
-  it("лимиты запроса: до 20 вопросов в пачке, до 300 в задаче, текст — до 15 кусков", () => {
+  it("лимиты запроса: до 20 вопросов в пачке, размер задачи не ограничен (кроме мусора)", () => {
     const ok = {
       examId: "33333333-3333-4333-8333-333333333333",
       mode: "answers",
@@ -262,13 +262,14 @@ describe("банк: ответ модели", () => {
       questions: Array.from({ length: BANK_AI_BATCH }, () => ({ text: "q?", options: ["a", "b"] })),
     };
     assert.equal(bankAiRequestError(ok), null);
-    assert.equal(bankAiRequestError({ ...ok, jobSize: BANK_AI_JOB_MAX + 1 }), "jobSize");
+    assert.equal(bankAiRequestError({ ...ok, jobSize: 5000 }), null);
+    assert.equal(bankAiRequestError({ ...ok, jobSize: BANK_AI_JOB_SANITY + 1 }), "jobSize");
     assert.equal(bankAiRequestError({ ...ok, questions: [...ok.questions, ok.questions[0]] }), "questions");
     assert.equal(bankAiRequestError({ ...ok, questions: [{ text: "q?", options: ["a"] }] }), "questions");
     assert.equal(bankAiRequestError({ ...ok, examId: "x" }), "examId");
     const parse = { examId: ok.examId, mode: "parse", jobStart: false, jobSize: 15, text: "1. x" };
     assert.equal(bankAiRequestError(parse), null);
-    assert.equal(bankAiRequestError({ ...parse, jobSize: 16 }), "jobSize");
+    assert.equal(bankAiRequestError({ ...parse, jobSize: 400 }), null);
     assert.equal(bankAiRequestError({ ...parse, text: "" }), "text");
   });
 });

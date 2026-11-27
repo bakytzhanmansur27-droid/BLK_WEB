@@ -6,6 +6,7 @@
  * (DEMO_KEY, не blk:* — переживает выход) с теми же правилами.
  */
 import { DataError } from "@/lib/data/api";
+import { readAllPages } from "@/lib/data/pagination";
 import { SchemaPendingError, toDataError } from "@/lib/data/supabase";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -19,7 +20,7 @@ import {
   type BankStatus,
 } from "./bank";
 import type { BankAiAnswer } from "./bank-ai";
-import { BANK_LIMITS, type BankQuestionDraft } from "./bank-import";
+import { type BankQuestionDraft } from "./bank-import";
 import type { DemoBank } from "./demo";
 
 type QuestionRow = {
@@ -142,6 +143,19 @@ function demoChange(examId: string, change: (bank: DemoBank) => DemoBank) {
 
 // ─── API ────────────────────────────────────────────────────────────────────
 
+/** Вопросов в одной порции записи. */
+export const BANK_IMPORT_CHUNK = 500;
+
+/** Импорт оборвался: done — сколько вопросов уже записано. */
+export class BankImportError extends Error {
+  constructor(
+    readonly cause: unknown,
+    readonly done: number,
+  ) {
+    super((cause as Error | null)?.message ?? "import");
+  }
+}
+
 export type LoadedBank = { bank: Bank | null; questions: BankQuestion[] };
 
 export const bankApi = {
@@ -198,15 +212,18 @@ export const bankApi = {
     );
     const b = banks[0];
     if (!b) return { bank: null, questions: [] };
-    const rows = await run<QuestionRow[]>(
+    // Банк бывает на тысячи вопросов: PostgREST отдаёт ≤ 1000 строк за раз
+    const rows = await readAllPages<QuestionRow>((from, to) =>
       client()
         .from("exam_bank_questions")
         .select(QUESTION_COLUMNS)
         .eq("bank_id", b.id)
         .order("position")
         .order("id")
-        .limit(BANK_LIMITS.questions),
-    );
+        .range(from, to),
+    ).catch((e) => {
+      throw dataError(e);
+    });
     return {
       bank: { id: b.id, examId: b.exam_id, status: b.status, publishedAt: b.published_at },
       questions: rows.map(mapQuestion),
@@ -247,6 +264,39 @@ export const bankApi = {
       }),
     );
     return res;
+  },
+
+  /**
+   * Импорт порциями по BANK_IMPORT_CHUNK (большие файлы: запрос и вставка не
+   * упираются в размер и время). Первая порция с replace — замена, дальше —
+   * добавление. onProgress — после каждой порции. Обрыв на порции — ошибка
+   * с done: сколько уже записано (вызывающий продолжит с drafts.slice(done)).
+   */
+  async importChunked(
+    examId: string,
+    drafts: BankQuestionDraft[],
+    opts: {
+      replace?: boolean;
+      onProgress?: (done: number, total: number) => void;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<{ added: number; status: BankStatus | null; done: number }> {
+    let done = 0;
+    let status: BankStatus | null = null;
+    opts.onProgress?.(0, drafts.length);
+    for (let i = 0; i < drafts.length; i += BANK_IMPORT_CHUNK) {
+      if (opts.signal?.aborted) break;
+      const part = drafts.slice(i, i + BANK_IMPORT_CHUNK);
+      try {
+        const res = await bankApi.import(examId, part, !!opts.replace && i === 0);
+        status = res.status;
+      } catch (e) {
+        throw new BankImportError(e, done);
+      }
+      done += part.length;
+      opts.onProgress?.(done, drafts.length);
+    }
+    return { added: done, status, done };
   },
 
   async update(examId: string, id: string, draft: BankQuestionDraft): Promise<void> {

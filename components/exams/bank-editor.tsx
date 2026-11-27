@@ -14,9 +14,10 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, GlassSkeleton } from "@/components/glass/glass";
+import { Pagination } from "@/components/glass/pagination";
 import { StatusBadge, type StatusTone } from "@/components/glass/status-badge";
 import { download } from "@/components/teacher/report-export";
 import { toastDataError } from "@/components/ui/data-error-toast";
@@ -39,14 +40,18 @@ import {
   smartParseJob,
   type JobProgress,
 } from "@/lib/exams/bank-ai-client";
-import { bankApi, type LoadedBank } from "@/lib/exams/bank-client";
+import { bankApi, BankImportError, type LoadedBank } from "@/lib/exams/bank-client";
 import {
-  BANK_LIMITS,
+  BANK_DEFAULTS,
   BANK_TEMPLATE_TXT,
   bankTemplateCsv,
   finishImport,
+  markDuplicates,
   type AiConfidence,
+  type BankQuestionDraft,
+  type BankSettings,
 } from "@/lib/exams/bank-import";
+import { bankSettingsApi } from "@/lib/exams/bank-settings";
 import { BANK_TEMPLATE_PLATONUS } from "@/lib/exams/bank-platonus";
 import { examDayTitle, type Exam } from "@/lib/exams/exams";
 import { tr } from "@/lib/i18n";
@@ -62,7 +67,13 @@ const CONFIDENCE_TONE: Record<AiConfidence, StatusTone> = {
   low: "danger",
 };
 
-type Job = { kind: "answers" | "smart"; progress: JobProgress; abort: AbortController };
+type Job = { kind: "answers" | "smart" | "import"; progress: JobProgress; abort: AbortController };
+
+/** Импорт оборвался: оставшиеся вопросы — «Продолжить импорт». */
+type Resume = { drafts: BankQuestionDraft[]; done: number; total: number; findAnswers: boolean };
+
+/** Вопросов на странице списка банка. */
+const PAGE_SIZE = 50;
 
 /**
  * «Материалы для подготовки» одного экзамена — преподаватель экзамена или
@@ -91,6 +102,10 @@ export function BankEditor({
   const [deleting, setDeleting] = useState<BankQuestion | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
+  const [settings, setSettings] = useState<BankSettings>(BANK_DEFAULTS);
+  const [aiLeft, setAiLeft] = useState<number | null>(null);
+  const [resume, setResume] = useState<Resume | null>(null);
+  const [page, setPage] = useState(1);
   const alive = useRef(true);
 
   const reload = useCallback(async () => {
@@ -108,17 +123,33 @@ export function BankEditor({
       .load(exam.id)
       .then((loaded) => alive.current && setData(loaded))
       .catch((e) => alive.current && setLoadError((e as Error).message || tr("common.exam_bank.load_error")));
-    if (isSupabaseConfigured) void bankAiAvailable().then((v) => alive.current && setAi(v));
+    void bankSettingsApi
+      .get()
+      .then((s) => alive.current && setSettings(s))
+      .catch(() => undefined);
+    if (isSupabaseConfigured)
+      void bankAiAvailable().then((v) => {
+        if (!alive.current) return;
+        setAi(v);
+        if (v) void bankSettingsApi.aiLeft().then((l) => alive.current && setAiLeft(l?.remaining ?? null));
+      });
     return () => {
       alive.current = false;
     };
   }, [exam.id]);
 
-  const questions = data?.questions ?? [];
+  const questions = useMemo(() => data?.questions ?? [], [data]);
   const counts = bankCounts(questions);
   const published = data?.bank?.status === "published";
   const publishable = canPublish(counts);
   const highPending = highConfidencePending(questions);
+  const totalPages = Math.max(1, Math.ceil(questions.length / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const pageStart = (current - 1) * PAGE_SIZE;
+  const pageQuestions = useMemo(
+    () => questions.slice(pageStart, pageStart + PAGE_SIZE),
+    [questions, pageStart],
+  );
 
   async function act(task: () => Promise<void>, done?: string) {
     if (busy) return;
@@ -138,8 +169,21 @@ export function BankEditor({
   /** ИИ: ответы для вопросов без ключа (после импорта или по кнопке). */
   async function runAnswers() {
     const fresh = await bankApi.load(exam.id);
-    const todo = fresh.questions.filter((q) => q.correct === null);
+    let todo = fresh.questions.filter((q) => q.correct === null);
     if (!todo.length) return;
+    // Дневной лимит учреждения: сколько осталось — столько и отправляем
+    const left = await bankSettingsApi.aiLeft();
+    if (left) {
+      setAiLeft(left.remaining);
+      if (left.remaining <= 0) {
+        toast.error(tr("common.exam_bank.ai_daily_limit", { n: left.limit }));
+        return;
+      }
+      if (left.remaining < todo.length) {
+        toast(tr("common.exam_bank.ai_partial", { n: left.remaining, total: todo.length }));
+        todo = todo.slice(0, left.remaining);
+      }
+    }
     const abort = new AbortController();
     const current = new Map(fresh.questions.map((q) => [q.id, q]));
     setJob({ kind: "answers", progress: { done: 0, total: todo.length }, abort });
@@ -148,7 +192,10 @@ export function BankEditor({
         examId: exam.id,
         questions: todo.map((q) => ({ id: q.id, text: q.text, options: q.options })),
         signal: abort.signal,
-        onProgress: (progress) => setJob((j) => (j ? { ...j, progress } : j)),
+        onProgress: (progress) => {
+          if (typeof progress.remaining === "number") setAiLeft(progress.remaining);
+          setJob((j) => (j ? { ...j, progress } : j));
+        },
         onBatch: async (answers) => {
           await bankApi.saveAiAnswers(exam.id, answers, current);
           await reload();
@@ -176,13 +223,16 @@ export function BankEditor({
         examId: exam.id,
         text,
         signal: abort.signal,
-        onProgress: (progress) => setJob((j) => (j ? { ...j, progress } : j)),
+        onProgress: (progress) => {
+          if (typeof progress.remaining === "number") setAiLeft(progress.remaining);
+          setJob((j) => (j ? { ...j, progress } : j));
+        },
         onBatch: async (found) => {
           // Дубли и предел банка — как при обычном импорте
           const { items } = finishImport(
             found.map((q, i) => ({ line: i + 1, question: q, errors: [], noAnswer: q.correct === null })),
             existing,
-            BANK_LIMITS.questions - existing.length,
+            settings.maxQuestions - existing.length,
           );
           const drafts = items.filter((i) => !i.errors.length).map((i) => i.question);
           if (!drafts.length && !first) return;
@@ -210,6 +260,63 @@ export function BankEditor({
     else toastDataError(e);
   }
 
+  /**
+   * Запись вопросов порциями с прогрессом. Обрыв или отмена — «Продолжить
+   * импорт» с оставшихся (сделанное уже в черновике).
+   */
+  async function importDrafts(
+    drafts: BankQuestionDraft[],
+    replace: boolean,
+    findAnswers: boolean,
+    offset = 0,
+    total = drafts.length,
+  ) {
+    const abort = new AbortController();
+    setResume(null);
+    setJob({ kind: "import", progress: { done: offset, total }, abort });
+    let ok = false;
+    try {
+      const res = await bankApi.importChunked(exam.id, drafts, {
+        replace,
+        signal: abort.signal,
+        onProgress: (done) =>
+          setJob((j) => (j ? { ...j, progress: { done: offset + done, total } } : j)),
+      });
+      if (res.done < drafts.length) {
+        setResume({ drafts: drafts.slice(res.done), done: offset + res.done, total, findAnswers });
+        toast(tr("common.exam_bank.import_paused", { done: offset + res.done, total }));
+      } else {
+        ok = true;
+        toast.success(tr("common.exam_bank.imported", { n: total }));
+      }
+    } catch (e) {
+      if (e instanceof BankImportError) {
+        setResume({ drafts: drafts.slice(e.done), done: offset + e.done, total, findAnswers });
+        toastDataError(e.cause);
+      } else toastDataError(e);
+    } finally {
+      setJob(null);
+      await reload();
+      onChanged();
+    }
+    if (ok && findAnswers) await runAnswers();
+  }
+
+  /** Продолжить импорт: что уже записалось (ответ потерялся в сети) — пропускаем. */
+  async function continueImport() {
+    if (!resume) return;
+    const fresh = await bankApi.load(exam.id).catch(() => null);
+    const existing = fresh?.questions.map((q) => q.text) ?? [];
+    const rest = markDuplicates(
+      resume.drafts.map((question, i) => ({ line: i + 1, question, errors: [], noAnswer: false })),
+      existing,
+    )
+      .filter((i) => !i.errors.length)
+      .map((i) => i.question);
+    const skipped = resume.drafts.length - rest.length;
+    await importDrafts(rest, false, resume.findAnswers, resume.done + skipped, resume.total);
+  }
+
   function onChoose(choice: ImportChoice) {
     const replace = importing?.replace ?? false;
     setImporting(null);
@@ -217,15 +324,7 @@ export function BankEditor({
       void runSmart(choice.text, replace);
       return;
     }
-    void act(async () => {
-      const res = await bankApi.import(exam.id, choice.drafts, replace);
-      toast.success(tr("common.exam_bank.imported", { n: res.added }));
-      if (choice.findAnswers) {
-        await reload();
-        setBusy(false);
-        await runAnswers();
-      }
-    });
+    void importDrafts(choice.drafts, replace, choice.findAnswers);
   }
 
   const running = !!job;
@@ -316,7 +415,7 @@ export function BankEditor({
           </button>
           <button
             type="button"
-            disabled={disabled || counts.total >= BANK_LIMITS.questions}
+            disabled={disabled || counts.total >= settings.maxQuestions}
             onClick={() => setEditing("new")}
             className={`${secondaryButtonClass} disabled:opacity-50`}
           >
@@ -335,6 +434,32 @@ export function BankEditor({
             </button>
           )}
         </div>
+        {ai && aiLeft !== null && (
+          <p data-ai-left className="text-sm text-blk-muted">
+            {tr("common.exam_bank.ai_left", { n: aiLeft })}
+          </p>
+        )}
+
+        {resume && !job && (
+          <div
+            data-import-resume
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/30 bg-amber-300/5 p-3.5 text-sm"
+          >
+            <span>{tr("common.exam_bank.import_interrupted", { done: resume.done, total: resume.total })}</span>
+            <span className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setResume(null)} className={secondaryButtonClass}>
+                {tr("common.modal.otmena")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void continueImport()}
+                className={primaryButtonClass}
+              >
+                {tr("common.exam_bank.import_continue", { n: resume.drafts.length })}
+              </button>
+            </span>
+          </div>
+        )}
 
         {job && (
           <div className="flex flex-col gap-2 rounded-2xl border border-blk-border bg-(--blk-surface) p-3.5" aria-live="polite">
@@ -343,7 +468,9 @@ export function BankEditor({
                 <LoaderCircle aria-hidden className="size-4 animate-spin" />
                 {job.kind === "answers"
                   ? tr("common.exam_bank.job_answers", job.progress)
-                  : tr("common.exam_bank.job_smart", job.progress)}
+                  : job.kind === "import"
+                    ? tr("common.exam_bank.job_import", job.progress)
+                    : tr("common.exam_bank.job_smart", job.progress)}
               </span>
               <button
                 type="button"
@@ -396,11 +523,12 @@ export function BankEditor({
         ) : !questions.length ? (
           <EmptyState text={tr("common.exam_bank.empty")} />
         ) : (
+          <div className="flex flex-col gap-3">
           <ol className="flex flex-col gap-3">
-            {questions.map((q, i) => (
+            {pageQuestions.map((q, i) => (
               <QuestionCard
                 key={q.id}
-                n={i + 1}
+                n={pageStart + i + 1}
                 q={q}
                 disabled={disabled}
                 onConfirm={() => void act(() => bankApi.confirm(exam.id, [q.id]))}
@@ -409,6 +537,17 @@ export function BankEditor({
               />
             ))}
           </ol>
+          {questions.length > PAGE_SIZE && (
+            <Pagination
+              page={current}
+              totalPages={totalPages}
+              rangeStart={pageStart + 1}
+              rangeEnd={pageStart + pageQuestions.length}
+              total={questions.length}
+              onPageChange={setPage}
+            />
+          )}
+          </div>
         )}
       </div>
 
@@ -481,7 +620,8 @@ export function BankEditor({
           mode={importing.mode}
           replace={importing.replace}
           existing={importing.replace ? [] : questions.map((q) => q.text)}
-          room={importing.replace ? BANK_LIMITS.questions : BANK_LIMITS.questions - questions.length}
+          room={importing.replace ? settings.maxQuestions : settings.maxQuestions - questions.length}
+          settings={settings}
           aiAvailable={ai}
           onClose={() => setImporting(null)}
           onChoose={onChoose}

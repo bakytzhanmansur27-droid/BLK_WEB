@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { geminiApiKey, geminiOverloaded, newTrace } from "@/lib/ai/server";
-import { refundAiQuota, takeAiQuota, type AiQuotaFeature } from "@/lib/ai/quota";
+import {
+  refundAiQuota,
+  takeAiQuota,
+  takeBankAiDaily,
+  type AiQuotaFeature,
+} from "@/lib/ai/quota";
 import { aiUsageStatus, answeredStatus, logAiUsage } from "@/lib/ai/usage";
 import { GenerateTestError } from "@/lib/ai/test-generator";
 import { blinkModels } from "@/lib/blink/server";
 import {
   BankAiError,
   bankAiRequestError,
+  estimateQuestions,
   type BankAiErrorCode,
   type BankAiRequest,
 } from "@/lib/exams/bank-ai";
@@ -24,7 +30,8 @@ const error = (
   message: string,
   code: BankAiErrorCode,
   retryAfter?: number,
-) => NextResponse.json({ error: message, code, retryAfter }, { status });
+  extra?: Record<string, unknown>,
+) => NextResponse.json({ error: message, code, retryAfter, ...extra }, { status });
 
 /** GET — подключён ли ИИ (только факт, без ключа). */
 export async function GET(request: Request) {
@@ -38,9 +45,12 @@ export async function GET(request: Request) {
  * POST BankAiRequest — одна пачка ИИ-задачи материалов экзамена («Умный
  * разбор» или «Найти ответы»). Только преподаватель экзамена или админ
  * учреждения (exam_bank_editor под сессией). Лимиты — в базе: задача
- * (jobStart) — 10 в час, пачка — 150 в час. Ни одна модель не ответила —
- * «перегружен», лимиты возвращаются. Запись в ai_usage — feature exam-bank,
- * context.source = exam_bank.
+ * (jobStart) — BANK_AI_JOBS_PER_HOUR, пачка — BANK_AI_BATCHES_PER_HOUR на
+ * пользователя; вопросы — дневной лимит учреждения (ai_daily_question_limit,
+ * takeBankAiDaily — секретным ключом после проверки прав). Ни одна модель не
+ * ответила — «перегружен», лимиты возвращаются. В ответе — remaining
+ * (осталось сегодня, null — лимита нет). Запись в ai_usage — feature
+ * exam-bank, context.source = exam_bank.
  */
 export async function POST(request: Request) {
   enterRequestLocale(request);
@@ -106,15 +116,34 @@ export async function POST(request: Request) {
     taken.push(feature);
   }
 
+  // Дневной лимит учреждения — по числу вопросов пачки
+  const daily = await takeBankAiDaily(
+    auth.userId,
+    body.mode === "parse" ? estimateQuestions(body.text!) : items,
+  );
+  if (!daily.ok) {
+    for (const f of taken) await refundAiQuota(auth.userId, f);
+    if ("error" in daily) return error(503, tr("common.exam_bank.ai_quota_error"), "network");
+    return error(
+      429,
+      tr("common.exam_bank.ai_daily_limit", { n: daily.limit }),
+      "daily_limit",
+      undefined,
+      { remaining: daily.remaining },
+    );
+  }
+  if (daily.remaining !== null) taken.push("exam-bank-questions");
+  const remaining = daily.remaining;
+
   try {
     if (body.mode === "parse") {
       const questions = await parseWithGemini(body.text!, apiKey, trace);
       log(answeredStatus(trace));
-      return NextResponse.json({ mode: "parse", questions });
+      return NextResponse.json({ mode: "parse", questions, remaining });
     }
     const answers = await answersWithGemini(body.questions!, apiKey, trace);
     log(answeredStatus(trace));
-    return NextResponse.json({ mode: "answers", answers });
+    return NextResponse.json({ mode: "answers", answers, remaining });
   } catch (e) {
     if (e instanceof BankAiError) {
       log("bad_response");

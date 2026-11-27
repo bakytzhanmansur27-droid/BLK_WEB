@@ -17,6 +17,7 @@ import {
   issueText,
   readBankFile,
   type BankQuestionDraft,
+  type BankSettings,
   type BankSource,
 } from "@/lib/exams/bank-import";
 import { parseBank } from "@/lib/exams/bank-parse";
@@ -43,10 +44,13 @@ export function BankImportModal({
   replace,
   existing,
   room,
+  settings,
   aiAvailable,
   onClose,
   onChoose,
 }: {
+  /** Настройки учреждения: размер файла и число вопросов */
+  settings: BankSettings;
   mode: "file" | "text";
   /** Заменить материалы целиком (подтверждено раньше) */
   replace: boolean;
@@ -83,7 +87,7 @@ export function BankImportModal({
     setReading(true);
     setFileName(file.name);
     try {
-      setSource(await readBankFile(file));
+      setSource(await readBankFile(file, settings.maxFileMb));
     } catch (e) {
       setSource(null);
       setFileError(
