@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ClipboardPaste, Plus } from "lucide-react";
+import { ChevronDown, ClipboardPaste, Gauge, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, GlassSkeleton } from "@/components/glass/glass";
@@ -23,6 +23,7 @@ import { ExamCard } from "./exam-card";
 import { ExamBulkModal } from "./exam-bulk-modal";
 import { ExamDays } from "./exams-list";
 import { ExamModal } from "./exam-modal";
+import { GroupReadinessModal } from "./group-readiness-modal";
 import { useExams } from "./use-exams";
 
 const ALL = "";
@@ -30,7 +31,8 @@ const ALL = "";
 /**
  * Экзамены для админа (/exams) и преподавателя (/teacher → «Расписание →
  * Экзамены»): список по датам с фильтром группы, «Добавить экзамен»,
- * «Массовое добавление», изменить, удалить с подтверждением. Права проверяет база (RLS): преподаватель — свои группы и модули.
+ * «Массовое добавление», изменить, удалить с подтверждением, готовность
+ * группы. Права проверяет база (RLS): преподаватель — свои группы и модули.
  */
 export function ExamsManager({ teacherId }: { teacherId: string | null }) {
   const db = useDatabase();
@@ -59,6 +61,7 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
   const [bulk, setBulk] = useState(false);
   const [deleting, setDeleting] = useState<Exam | null>(null);
+  const [readiness, setReadiness] = useState<Exam | null>(null);
   const [pending, submit] = usePendingSubmit();
 
   const shown = exams.filter((e) => group === ALL || e.group === group);
@@ -84,6 +87,16 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
       exam={exam}
       now={now}
       muted={muted}
+      action={
+        <button
+          type="button"
+          onClick={() => setReadiness(exam)}
+          className="flex min-h-9 items-center gap-1.5 rounded-xl bg-blk-accent/15 px-3 text-sm font-medium text-blk-accent hover:bg-blk-accent/25"
+        >
+          <Gauge aria-hidden className="size-4" />
+          {tr("common.exams.group_readiness")}
+        </button>
+      }
       onEdit={() => setEditing(exam)}
       onDelete={() => setDeleting(exam)}
     />
@@ -180,6 +193,9 @@ export function ExamsManager({ teacherId }: { teacherId: string | null }) {
           onClose={() => setBulk(false)}
           onSaved={reload}
         />
+      )}
+      {readiness && (
+        <GroupReadinessModal exam={readiness} onClose={() => setReadiness(null)} />
       )}
       {deleting && (
         <Modal title={tr("common.exams.delete_title")} onClose={() => setDeleting(null)}>
