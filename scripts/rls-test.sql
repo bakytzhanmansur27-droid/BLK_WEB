@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261128120000_exams должны быть применены.
+-- Миграции до 20261129120000_exam_reminders_reschedule должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -5330,6 +5330,10 @@ declare
   x_remind text;
   x_inbox text;
   x_inbox_after text;
+  x_resched text;
+  x_renotify text;
+  x_skip text;
+  x_nodate text;
 begin
   select s.profile_id, s.institution_id, s.id, s.group_id into v_suid, v_inst, v_sid, v_group
     from public.students s join auth.users u on u.id = s.profile_id
@@ -5466,6 +5470,29 @@ begin
      where profile_id = v_suid and kind = 'exam' and ref ->> 'examId' = e1::text;
     x_remind := (select title from public.inbox
                   where profile_id = v_suid and kind = 'exam' and ref ->> 'examId' = e1::text limit 1);
+    -- Прошедший и «через 2 дня» — без напоминаний
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at)
+    values (v_inst, v_group, 'rls-test прошёл', (now() at time zone 'Asia/Almaty')::date - 3, '09:00', '10:00'),
+           (v_inst, v_group, 'rls-test через 2 дня', (now() at time zone 'Asia/Almaty')::date + 2, '09:00', '10:00');
+    perform public.notify_exam_reminders();
+    select count(*)::text into x_skip from public.inbox i
+      join public.exams e on e.id::text = i.ref ->> 'examId'
+     where i.profile_id = v_suid and i.kind = 'exam' and e.subject in ('rls-test прошёл', 'rls-test через 2 дня');
+    -- Без даты экзамен не сохранить
+    begin
+      insert into public.exams (institution_id, group_id, subject, starts_at, ends_at)
+      values (v_inst, v_group, 'rls-test без даты', '09:00', '10:00');
+      x_nodate := 'ok';
+    exception when others then x_nodate := 'error:' || sqlerrm; end;
+    -- Перенос: прежнее напоминание убирается, по новой дате — снова одно
+    update public.exams set date = (now() at time zone 'Asia/Almaty')::date + 10 where id = e1;
+    select count(*)::text into x_resched from public.inbox
+     where profile_id = v_suid and kind = 'exam' and ref ->> 'examId' = e1::text;
+    update public.exams set date = (now() at time zone 'Asia/Almaty')::date + 3, starts_at = '10:00', ends_at = '12:00' where id = e1;
+    perform public.notify_exam_reminders();
+    perform public.notify_exam_reminders();
+    select count(*)::text || ':' || coalesce(max(body), '') into x_renotify from public.inbox
+     where profile_id = v_suid and kind = 'exam' and ref ->> 'examId' = e1::text;
     delete from public.exams where id = e1;
     select count(*)::text into x_inbox_after from public.inbox
      where profile_id = v_suid and kind = 'exam' and ref ->> 'examId' = e1::text;
@@ -5507,6 +5534,11 @@ begin
   perform pg_temp.check('exams', 'напоминание за 3 дня — одно', x_inbox = '1' and x_remind like 'Экзамен через 3 дня%',
     coalesce(x_inbox, 'null') || ' · ' || coalesce(x_remind, 'null'));
   perform pg_temp.check('exams', 'удалённый экзамен убирает напоминания', x_inbox_after = '0', x_inbox_after);
+  perform pg_temp.check('exams', 'прошедший экзамен и «через 2 дня» — без напоминаний', x_skip = '0', x_skip);
+  perform pg_temp.check('exams', 'экзамен без даты не сохраняется', x_nodate like 'error:%date%', x_nodate);
+  perform pg_temp.check('exams', 'перенос убирает прежнее напоминание', x_resched = '0', x_resched);
+  perform pg_temp.check('exams', 'после переноса — одно напоминание с новым временем',
+    x_renotify like '1:%10:00%', x_renotify);
 end;
 $$;
 
