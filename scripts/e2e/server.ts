@@ -34,6 +34,51 @@ const readBody = (req: IncomingMessage) =>
     req.on("end", () => resolve(raw));
   });
 
+type MockBody = {
+  contents?: { parts?: { text?: string }[] }[];
+  generationConfig?: { responseSchema?: { properties?: Record<string, unknown> } };
+};
+
+/**
+ * Материалы экзамена (/api/ai/exam-bank) — детерминированно: «Найти ответы»
+ * — первый вариант с high, вопрос со словом «неоднозначн» — без ответа и
+ * low; «Умный разбор» — блоки «N. вопрос» с вариантами «- …», ответ —
+ * строка «Ответ: N». null — не запрос банка.
+ */
+function examBankMock(body: MockBody): string | null {
+  const props = body?.generationConfig?.responseSchema?.properties ?? {};
+  const text = body?.contents?.at(-1)?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  if ("answers" in props) {
+    const blocks = text.split(/\n(?=\d+\. )/).filter((b) => /^\s*\d+\. /.test(b) || /<questions>\n\d+\. /.test(b));
+    const answers = blocks.map((b, i) =>
+      /неоднозначн/i.test(b)
+        ? { index: i, correct: null, confidence: "low", explanation: "" }
+        : { index: i, correct: 0, confidence: "high", explanation: "Пояснение заглушки E2E." },
+    );
+    return JSON.stringify({ answers });
+  }
+  if ("questions" in props) {
+    const questions = text
+      .split(/\n(?=\d+\. )/)
+      .map((b) => b.replace(/<\/?material>/g, "").trim())
+      .filter((b) => /^\d+\. /.test(b))
+      .map((b) => {
+        const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
+        const options = lines.filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
+        const answer = /Ответ:\s*(\d+)/.exec(b);
+        return {
+          text: lines[0].replace(/^\d+\.\s*/, ""),
+          options,
+          correct: answer ? Number(answer[1]) - 1 : null,
+          topic: "",
+          explanation: "",
+        };
+      });
+    return JSON.stringify({ questions });
+  }
+  return null;
+}
+
 function startGeminiMock() {
   const server = createServer(async (req, res) => {
     const url = req.url ?? "/";
@@ -76,12 +121,13 @@ function startGeminiMock() {
       );
       return;
     }
+    const bankText = examBankMock(body as MockBody);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({
         candidates: [
           {
-            content: { parts: [{ text: MOCK_GEMINI_TEXT }] },
+            content: { parts: [{ text: bankText ?? MOCK_GEMINI_TEXT }] },
             finishReason: "STOP",
           },
         ],

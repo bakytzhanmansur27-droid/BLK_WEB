@@ -78,7 +78,7 @@ test("студент: «Расписание → Экзамены» — толь
       .click();
     const prep = page.locator("[data-screen]:not([hidden])");
     await expect(prep.getByText("Пока нет данных")).toBeVisible();
-    await expect(prep.getByText(E2E_EXAMS.practiceTitle)).toBeVisible();
+    await expect(prep.getByText(E2E_EXAMS.algoTopic)).toBeVisible();
     await prep.getByRole("button", { name: /^Экзамен/ }).click();
     const dialog = page.getByRole("dialog", { name: "Экзамен" });
     await expect(dialog.getByRole("timer")).toBeVisible();
@@ -103,30 +103,4 @@ test("студент: «Расписание → Экзамены» — толь
   });
 });
 
-test("преподаватель: добавляет экзамен своей группе", async ({ page }) => {
-  test.setTimeout(120_000);
-  await login(page, "teacher");
-  await page.goto("/teacher#schedule");
-  await page.getByRole("tab", { name: "Экзамены" }).click();
-  await page.getByRole("button", { name: "Добавить экзамен" }).click();
-  const dialog = page.getByRole("dialog", { name: "Добавить экзамен" });
-  await dialog.getByLabel("Дисциплина").fill("**E2E: экзамен преподавателя**");
-  await dialog.getByLabel("Дата").fill("2026-12-24");
-  await dialog.getByLabel("Начало").fill("10:00");
-  await dialog.getByLabel("Конец").fill("09:00");
-  await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
-  await expect(dialog.getByText("Конец должен быть позже начала")).toBeVisible();
-  await dialog.getByLabel("Конец").fill("11:30");
-  await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("article", { name: "E2E: экзамен преподавателя" }),
-  ).toBeVisible();
-  const { data } = await adminDb()
-    .from("exams")
-    .select("subject, group_id, ends_at")
-    .eq("subject", "E2E: экзамен преподавателя");
-  expect(data).toEqual([
-    { subject: "E2E: экзамен преподавателя", group_id: E2E.group, ends_at: "11:30:00" },
-  ]);
-});
+// Создание экзаменов преподавателем убрано (только админ) — exams-bank.desktop.spec.ts

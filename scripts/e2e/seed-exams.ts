@@ -1,20 +1,26 @@
 /**
- * E2E-сид экзаменов (миграция 20261128120000_exams): группа E2E-1 — 9
- * экзаменов 14–23 декабря 2026 (дисциплины как в референсе, преподаватели
- * вымышленные), «Алгоритмы» — с модулем и завершённым тестом (пул
- * тренировки); группа E2E-2 — свой экзамен (студент E2E-1 его не видит).
- * Таблиц ещё нет (миграция на TEST не применена) — false, сценарии
- * экзаменов пропускаются.
+ * E2E-сид экзаменов (миграции 20261128120000_exams, 20261130120000_exam_bank):
+ * группа E2E-1 — 9 экзаменов 14–23 декабря 2026 (дисциплины как в
+ * референсе, преподаватели вымышленные). Преподаватель E2E назначен на
+ * «Алгоритмы» (опубликованный банк из 4 вопросов — тренировка), «Философию»
+ * (опубликованный банк из 20 вопросов по темам, с пояснениями) и «Цифровые
+ * технологии» (черновик: вопросы без ключа и ответы ИИ, ждущие
+ * подтверждения). Группа E2E-2 — свой экзамен с опубликованным банком
+ * (студент E2E-1 его не видит). Таблиц ещё нет (миграция на TEST не
+ * применена) — false, сценарии пропускаются.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const E2E_EXAMS = {
   otherGroup: "E2E-2",
   otherSubject: "Чужая дисциплина E2E",
-  module: "e2e0e0a0-0000-4000-8000-000000000001",
-  practiceTest: "e2e0e0a0-0000-4000-8000-000000000002",
-  practiceTitle: "Тест E2E: структуры данных (завершён)",
   algoSubject: "Алгоритмы и структуры данных",
+  philosophySubject: "Философия",
+  /** Тема банка «Алгоритмов» */
+  algoTopic: "Структуры данных",
+  draftSubject: "Цифровые технологии",
+  /** Вопросов в опубликованном банке «Философии» */
+  philosophyCount: 20,
   longSubject: "Компьютерная графика и анимация",
   longRoom: "2.4-310 (Лаборатория мультимедиа и дизайна интерфейсов)",
   /** Студент группы E2E-2 — проверки RLS «чужая группа» с настоящей сессией */
@@ -58,6 +64,41 @@ const QUESTIONS = [
   ["Двусторонняя очередь называется:", ["heap", "deque", "trie", "set"], 1],
   ["Доступ к элементу массива по индексу:", ["O(1)", "O(n)", "O(log n)", "O(n²)"], 0],
 ] as const;
+
+/** Экзамены, где назначен преподаватель E2E */
+const ASSIGNED: string[] = ["Алгоритмы и структуры данных", "Философия", "Цифровые технологии"];
+
+/** Философия: 20 вопросов по 4 темам, правильный — индекс, у части — пояснение */
+export const PHILOSOPHY: [string, string, string[], number, string][] = [
+  ["Онтология", "Что изучает онтология?", ["Познание", "Бытие", "Ценности", "Язык"], 1, "Онтология — учение о бытии и сущем."],
+  ["Онтология", "Кто ввёл понятие «идея» как истинное бытие?", ["Платон", "Аристотель", "Демокрит", "Сократ"], 0, "У Платона идеи — подлинное бытие, вещи — их тени."],
+  ["Онтология", "Монизм утверждает, что в основе мира:", ["Одно начало", "Два начала", "Много начал", "Нет начал"], 0, ""],
+  ["Онтология", "Материализм считает первичным:", ["Сознание", "Материю", "Бога", "Язык"], 1, ""],
+  ["Онтология", "Автор понятия «субстанция — причина самой себя»:", ["Спиноза", "Кант", "Юм", "Локк"], 0, ""],
+  ["Гносеология", "Гносеология — это учение о:", ["Бытии", "Познании", "Морали", "Красоте"], 1, "Гносеология (теория познания) изучает природу и границы знания."],
+  ["Гносеология", "Эмпиризм считает источником знания:", ["Разум", "Опыт", "Откровение", "Интуицию"], 1, ""],
+  ["Гносеология", "Автор «Критики чистого разума»:", ["Гегель", "Кант", "Декарт", "Юм"], 1, ""],
+  ["Гносеология", "«Мыслю, следовательно, существую» — слова:", ["Декарта", "Бэкона", "Локка", "Канта"], 0, "Cogito ergo sum — исходный пункт философии Декарта."],
+  ["Гносеология", "Скептицизм сомневается в:", ["Существовании бога", "Возможности достоверного знания", "Ценности искусства", "Пользе науки"], 1, ""],
+  ["Логика", "Вывод от общего к частному называется:", ["Индукция", "Дедукция", "Аналогия", "Абдукция"], 1, "Дедукция идёт от общих посылок к частному выводу."],
+  ["Логика", "Вывод от частного к общему:", ["Дедукция", "Индукция", "Силлогизм", "Определение"], 1, ""],
+  ["Логика", "Закон тождества: A есть…", ["не-A", "A", "B", "ничто"], 1, ""],
+  ["Логика", "Основатель формальной логики:", ["Аристотель", "Платон", "Сократ", "Зенон"], 0, ""],
+  ["Логика", "Силлогизм состоит из:", ["Одной посылки", "Двух посылок и вывода", "Трёх выводов", "Определения"], 1, ""],
+  ["Этика", "Этика изучает:", ["Мораль", "Природу", "Число", "Язык"], 0, "Этика — философское учение о морали и нравственности."],
+  ["Этика", "Категорический императив сформулировал:", ["Кант", "Милль", "Ницше", "Гоббс"], 0, ""],
+  ["Этика", "Утилитаризм оценивает поступок по:", ["Намерению", "Последствиям для счастья", "Традиции", "Закону"], 1, ""],
+  ["Этика", "Автор «Никомаховой этики»:", ["Аристотель", "Эпикур", "Сенека", "Платон"], 0, ""],
+  ["Этика", "Гедонизм считает высшим благом:", ["Долг", "Удовольствие", "Знание", "Власть"], 1, ""],
+];
+
+/** Черновик «Цифровых технологий»: без ключа и ответы ИИ (high, medium) */
+export const DRAFT: [string, string[], number | null, "high" | "medium" | null][] = [
+  ["Что такое облачные вычисления?", ["Вычисления в сети по запросу", "Расчёт погоды", "Работа без интернета", "Сжатие файлов"], null, null],
+  ["Единица измерения информации:", ["Бит", "Герц", "Ватт", "Ом"], null, null],
+  ["Протокол защищённого веба:", ["HTTP", "HTTPS", "FTP", "SMTP"], 1, "high"],
+  ["Что такое фишинг?", ["Вид рыбалки", "Мошенничество с поддельными сайтами", "Антивирус", "Тип кабеля"], 1, "medium"],
+];
 
 const missingTable = (e: unknown) => {
   const code = (e as { code?: string } | null)?.code ?? "";
@@ -126,58 +167,6 @@ export async function seedExams(db: SupabaseClient, ids: Ids): Promise<boolean> 
       .eq("institution_id", ids.inst)
       .eq("id", E2E_EXAMS.otherStudent),
   );
-  // Модуль и завершённый тест «Алгоритмов» — пул тренировки
-  await ok(
-    "модуль экзамена",
-    db.from("modules").insert({
-      institution_id: ids.inst,
-      id: E2E_EXAMS.module,
-      teacher_id: ids.teacher,
-      group_id: ids.group,
-      subject_id: ids.algo,
-      title: "Подготовка к экзамену: структуры данных",
-    }),
-  );
-  await ok(
-    "тест подготовки",
-    db.from("tests").insert({
-      institution_id: ids.inst,
-      id: E2E_EXAMS.practiceTest,
-      title: E2E_EXAMS.practiceTitle,
-      subject_id: ids.algo,
-      group_id: ids.group,
-      teacher_id: ids.teacher,
-      time_limit_min: 15,
-      status: "finished",
-      started_at: "2026-11-01T05:00:00Z",
-      finished_at: "2026-11-01T06:00:00Z",
-    }),
-  );
-  const qid = (i: number) => `e2e0e0a1-0000-4000-8000-00000000000${i + 1}`;
-  await ok(
-    "вопросы подготовки",
-    db.from("test_questions").insert(
-      QUESTIONS.map(([text, options], i) => ({
-        institution_id: ids.inst,
-        id: qid(i),
-        test_id: E2E_EXAMS.practiceTest,
-        position: i,
-        text,
-        options,
-      })),
-    ),
-  );
-  await ok(
-    "ключи подготовки",
-    db.from("test_question_keys").insert(
-      QUESTIONS.map(([, , correct], i) => ({
-        institution_id: ids.inst,
-        question_id: qid(i),
-        correct_options: [correct],
-      })),
-    ),
-  );
-
   await ok(
     "экзамены",
     db.from("exams").insert([
@@ -194,8 +183,7 @@ export async function seedExams(db: SupabaseClient, ids: Ids): Promise<boolean> 
         room,
         room_type,
         teacher_name,
-        teacher_id: subject === E2E_EXAMS.algoSubject ? ids.teacher : null,
-        module_id: subject === E2E_EXAMS.algoSubject ? E2E_EXAMS.module : null,
+        teacher_id: ASSIGNED.includes(subject.replace(/\*/g, "")) ? ids.teacher : null,
       })),
       {
         institution_id: ids.inst,
@@ -208,6 +196,88 @@ export async function seedExams(db: SupabaseClient, ids: Ids): Promise<boolean> 
         ends_at: "10:00",
       },
     ]),
+  );
+  return true;
+}
+
+/**
+ * Банки вопросов (миграция 20261130120000_exam_bank). Таблиц нет — false.
+ * Публикация идёт через триггер (проверка готовности); уведомления о
+ * публикации сид потом чистит вместе с inbox.
+ */
+export async function seedExamBanks(db: SupabaseClient, inst: string): Promise<boolean> {
+  const probe = await db.from("exam_banks").select("id").limit(1);
+  if (probe.error) {
+    if (missingTable(probe.error)) return false;
+    throw new Error(`exam_banks: ${(probe.error as { message?: string }).message}`);
+  }
+  const { data: exams, error } = await db
+    .from("exams")
+    .select("id, subject, group_id")
+    .eq("institution_id", inst);
+  if (error) throw new Error(`exams: ${error.message}`);
+  const examOf = (subject: string) =>
+    (exams as { id: string; subject: string }[]).find((e) => e.subject === subject)!.id;
+
+  async function bank(
+    examId: string,
+    questions: Record<string, unknown>[],
+    publish: boolean,
+  ) {
+    const { data, error: e } = await db
+      .from("exam_banks")
+      .insert({ institution_id: inst, exam_id: examId })
+      .select("id")
+      .single();
+    if (e) throw new Error(`банк: ${e.message}`);
+    const id = (data as { id: string }).id;
+    await ok(
+      "вопросы банка",
+      db.from("exam_bank_questions").insert(
+        questions.map((q, i) => ({ institution_id: inst, bank_id: id, position: i + 1, ...q })),
+      ),
+    );
+    if (publish)
+      await ok("публикация банка", db.from("exam_banks").update({ status: "published" }).eq("id", id));
+  }
+
+  await bank(
+    examOf(E2E_EXAMS.algoSubject),
+    QUESTIONS.map(([text, options, correct]) => ({
+      text,
+      options,
+      correct,
+      topic: E2E_EXAMS.algoTopic,
+    })),
+    true,
+  );
+  await bank(
+    examOf(E2E_EXAMS.philosophySubject),
+    PHILOSOPHY.map(([topic, text, options, correct, explanation]) => ({
+      text,
+      options,
+      correct,
+      topic,
+      explanation,
+    })),
+    true,
+  );
+  await bank(
+    examOf(E2E_EXAMS.draftSubject),
+    DRAFT.map(([text, options, correct, confidence]) => ({
+      text,
+      options,
+      correct,
+      answer_source: confidence ? "ai" : "file",
+      ai_confidence: confidence,
+      explanation: confidence ? "Пояснение ИИ (E2E)." : "",
+    })),
+    false,
+  );
+  await bank(
+    examOf(E2E_EXAMS.otherSubject),
+    [{ text: "Вопрос чужой группы E2E?", options: ["да", "нет"], correct: 0 }],
+    true,
   );
   return true;
 }

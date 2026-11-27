@@ -67,6 +67,8 @@ export type E2EAccounts = {
   seededAt: string;
   /** Засеяны ли экзамены (нет таблицы — сценарии экзаменов пропускаются) */
   exams?: boolean;
+  /** Банк вопросов к экзамену (миграция 20261130120000_exam_bank) засеян */
+  examBank?: boolean;
 };
 
 let cached: Target | null = null;
