@@ -65,6 +65,8 @@ export type E2EAccounts = {
   /** Есть ли сейчас пара в окне QR (иначе QR-сценарий пропускается) */
   qrLesson: { id: string; slot: number; date: string } | null;
   seededAt: string;
+  /** Засеяны ли экзамены (нет таблицы — сценарии экзаменов пропускаются) */
+  exams?: boolean;
 };
 
 let cached: Target | null = null;

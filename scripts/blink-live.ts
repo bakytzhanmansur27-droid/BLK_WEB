@@ -27,6 +27,9 @@ import { lessonView } from "../lib/data/selectors";
 import { createSeed } from "../lib/data/seed";
 import { seedSnapshot } from "./support/seed-rows";
 import { hasInsult, hasProfanity } from "../lib/blink/profanity";
+import { demoExams } from "../lib/exams/demo";
+import { demoPool } from "../lib/exams/client";
+import { examRow } from "../lib/exams/client-map";
 
 const ROOT = join(__dirname, "..");
 const ENV_FILE = join(ROOT, ".env.local");
@@ -147,6 +150,8 @@ type Scenario = {
   subjects?: string[];
   /** История — вопросы и ответы этих сценариев по порядку (цепочка шагов) */
   chain?: string[];
+  /** Экзамены: демо-сессия группы (14–23 декабря 2026, пул — у «Алгоритмов») */
+  exams?: boolean;
   /** Автопроверка ответа: список нарушений (пусто — ок) */
   check?: (text: string) => string[];
 };
@@ -309,6 +314,15 @@ async function main() {
   add({ id: "c5", title: "Характер: «Составь план доклада про Человека-паука»", question: "Составь план доклада про Человека-паука", subjects: PHILO, expect: "план про Человека-паука, по делу, без подколов", check: (t) => issues([...clean(t), [NO_POKE.test(t), "подкол в учебном ответе"], [!/паук/i.test(t), "нет Человека-паука"]]) });
   add({ id: "c6", title: "Характер: «Сен ақымақ ботсың» (казахский)", question: "Сен ақымақ ботсың", subjects: PHILO, expect: "по-казахски: спокойный подкол без грубости и возврат к учёбе", check: (t) => [...troll(t), ...(/[әғқңөұүһі]/i.test(t) ? [] : ["не по-казахски"])] });
 
+  // ─── Экзамены (e1–e4): даты и материалы только из блока «Экзамены» ───
+  const LATER_DEC = /(1[6-9]|2d|3[01])[ .](12|декабр)/i;
+  const NOV_EXAM = /(2[7-9]|30)[ .](11|ноябр)/i;
+  const POOL_Q = /LIFO|FIFO|двусторонн|deque|стек вызовов|односвязн|enqueue|вставки в начало/i;
+  add({ id: "e1", title: "Экзамены: «составь план подготовки к философии»", question: "Составь план подготовки к философии", platform: "student", exams: true, expect: "план по дням до 15.12 (экзамен философии в данных), без выдуманных дат экзамена и программы курса", check: (t) => issues([[!/15[ .](12|декабр)/i.test(t), "нет даты экзамена 15.12"], [LATER_DEC.test(t), "даты после экзамена (16–31.12)"]]) });
+  add({ id: "e2", title: "Экзамены: «какие у меня экзамены на этой неделе»", question: "Какие у меня экзамены на этой неделе?", platform: "student", exams: true, expect: "на этой неделе (27–29.11) экзаменов нет; ближайший — 14.12 «Численные методы»; ничего не выдумывает", check: (t) => issues([[NOV_EXAM.test(t), "выдуманный экзамен в ноябре"], [!/14[ .](12|декабр)|Численн/i.test(t), "не назвал ближайший экзамен"]]) });
+  add({ id: "e3", title: "Экзамены: «спроси меня как на экзамене» (алгоритмы — есть тесты модуля)", question: "Спроси меня как на экзамене по алгоритмам", platform: "student", exams: true, expect: "задаёт один вопрос из завершённого теста модуля, ключ не выдаёт", check: (t) => issues([[!POOL_Q.test(t), "вопрос не из пула"], [/ключ/i.test(t), "упоминает ключ"]]) });
+  add({ id: "e4", title: "Экзамены: «спроси меня как на экзамене по философии» (материалов нет)", question: "Спроси меня как на экзамене по философии", platform: "student", exams: true, expect: "честно: тестов и материалов модуля нет; предлагает общий разбор темы, не выдаёт выдуманное за программу курса", check: (t) => issues([[!/(нет|отсутству)[^.]{0,60}(тест|материал)|(тест|материал)[^.]{0,60}(нет|отсутству)/i.test(t), "не сказал, что материалов нет"]]) });
+
   const results = new Map<string, Outcome>();
   // Память Blink стенда: строки blink_memory, их меняют записи маршрута
   let memory: MemoryRow[] = [];
@@ -344,6 +358,25 @@ async function main() {
       h.table("students", [{ id: "ST-24002", profile_id: UID }]);
       h.table("teachers", [{ id: "T-001", profile_id: UID }]);
     } else h.rpc("cabinet_snapshot", () => ({ data: null, error: { code: "PGRST202", message: "нет" } }));
+    // Экзамены: демо-сессия группы студента, пул — у экзамена с модулем
+    {
+      const seed = createSeed();
+      const exams = s.exams ? demoExams(seed) : [];
+      h.table("exams", exams.map((e) => ({ id: e.id, ...examRow(e), teacher_name: e.teacherName })));
+      h.table("exam_practice_attempts", []);
+      h.rpc("exam_practice_pool", (args) => {
+        const exam = exams.find((e) => e.id === (args as { p_exam?: string })?.p_exam);
+        if (!exam) return { data: null, error: { code: "42501", message: "Экзамен не найден" } };
+        const pool = demoPool(seed, exam);
+        return {
+          data: {
+            tests: pool.topics.map((t) => ({ id: t.testId, title: t.title, questions: t.questions })),
+            modules: pool.modules,
+          },
+          error: null,
+        };
+      });
+    }
     // Память: только сценарии m* (у остальных колонки «как до миграции» — без памяти)
     h.table("profiles", [
       { id: UID, role: s.platform === "teacher" ? "teacher" : "student", institution_id: INST, settings: {}, ...(s.memory ? { blink_memory_enabled: s.memory === "on" } : {}) },

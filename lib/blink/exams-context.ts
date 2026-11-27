@@ -83,6 +83,15 @@ export function examsContext({
   const upcoming = sortExams(exams).filter((e) => daysUntil(e.date, now) >= 0);
   const today = new Date(now.getTime() + 5 * 3600_000).toISOString().slice(0, 10);
   const out: string[] = [`Сегодня: ${dateText(today)}.`];
+  // Неделя считается здесь, а не моделью: «на этой неделе» — пн…вс
+  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const shift = (n: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const weekEnd = shift(6 - weekday);
+  const thisWeek = upcoming.filter((e) => e.date <= weekEnd);
+  out.push(
+    `Эта неделя: ${dateText(shift(-weekday))} — ${dateText(weekEnd)}; экзаменов на этой неделе: ${thisWeek.length ? thisWeek.map((e) => `«${oneLine(e.subject)}» ${dateText(e.date)}`).join(", ") : "нет"}.`,
+  );
   if (!upcoming.length) {
     out.push(
       "Экзамены (раздел «Расписание → Экзамены»): студенту пока не добавлено ни одного предстоящего экзамена. Дат не придумывай — скажи, что экзамены ещё не добавлены, и предложи общий план подготовки без дат.",
@@ -110,7 +119,10 @@ export function examsContext({
 
   const focus = mentionedExam(question, upcoming) ?? upcoming[0];
   const pool = pools[focus.id];
-  out.push(`Подготовка к «${oneLine(focus.subject)}» (${dateText(focus.date)}):`);
+  const left = daysUntil(focus.date, now);
+  out.push(
+    `Подготовка к «${oneLine(focus.subject)}» — экзамен ${dateText(focus.date)} в ${focus.startsAt}, до него ${left} дн. (в плане назови эту дату; дней в плане — не больше ${left}):`,
+  );
   if (!pool || (!pool.topics.length && !pool.modules.length)) {
     out.push(
       "  Тестов и материалов модуля к этому экзамену в платформе нет. Если просят «спроси меня» или разбор материала — прямо скажи, что материалов нет, и предложи общий разбор темы по названию дисциплины, не выдавая это за программу курса.",

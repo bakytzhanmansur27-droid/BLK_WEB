@@ -30,6 +30,7 @@ import {
   type E2ERole,
 } from "./config";
 import { totp, totpStep } from "./totp";
+import { seedExams } from "./seed-exams";
 import { activeTerm } from "../../lib/data/calendar";
 import { TERMS_VERSION } from "../../lib/legal/terms";
 
@@ -751,6 +752,14 @@ export async function seedE2E(log: (s: string) => void = console.log) {
       })),
     ),
   );
+  log("E2E: экзамены");
+  const exams = await seedExams(db, {
+    inst: INST,
+    group: E2E.group,
+    teacher: E2E.teacher,
+    algo: E2E.subjects.algo,
+  });
+  if (!exams) log("E2E: таблицы exams нет — миграция 20261128120000 не применена, сценарии экзаменов пропускаются");
   // Inbox студента — после всех триггеров (новое задание, тест)
   await must(
     "очистка inbox",
@@ -776,6 +785,7 @@ export async function seedE2E(log: (s: string) => void = console.log) {
     uids,
     qrLesson: qr ? { id: E2E.qrLesson, slot: qr.slot, date: qr.date } : null,
     seededAt: nowIso,
+    exams,
   };
   writeAccounts(accounts);
   log(
