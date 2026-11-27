@@ -18,6 +18,7 @@ import {
 } from "@/lib/data";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
+import type { Exam } from "@/lib/exams/exams";
 import { NotificationsScreen } from "@/components/notifications-center/mobile";
 import { useInbox } from "@/components/notifications-center/use-inbox";
 import { useNow } from "@/components/ui/use-now";
@@ -68,6 +69,7 @@ const loadCertificates = () =>
   import("@/components/student/certificates-panel");
 const loadTuition = () => import("@/components/student/tuition-panel");
 const loadMemory = () => import("@/components/blink/memory-panel");
+const loadExamPrep = () => import("@/components/exams/exam-prep");
 const loadSupport = () => import("@/components/support/report-problem");
 const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
@@ -100,6 +102,7 @@ const TuitionPanel = dynamic(() => loadTuition().then((m) => m.TuitionPanel));
 const BlinkMemoryPanel = dynamic(() =>
   loadMemory().then((m) => m.BlinkMemoryPanel),
 );
+const ExamPrep = dynamic(() => loadExamPrep().then((m) => m.ExamPrep));
 const ReportProblemModal = dynamic(
   () => loadSupport().then((m) => m.ReportProblemModal),
   { ssr: false },
@@ -131,6 +134,7 @@ const PRELOAD = [
   loadTuition,
   loadMemory,
   loadSupport,
+  loadExamPrep,
 ];
 
 // Главная — карточки разделов: Blink, Расписание, Оценки, Тесты, Учёба, Профиль.
@@ -150,6 +154,7 @@ type Screen =
   | "notifications"
   | "plan"
   | "transcript"
+  | "exam"
   | ProfileSection;
 
 /** Экраны, которые открываются ссылкой /m/student#…. */
@@ -190,6 +195,7 @@ const TITLES: Record<Screen, string> = lazyMap(() => ({
   certificates: valueLabel("Справки"),
   payment: valueLabel("Оплата"),
   memory: tr("common.blink_memory.title"),
+  exam: tr("common.exams.prep_title"),
 }));
 
 /** Экраны острова: «Назад» ведёт туда, откуда их открыли. */
@@ -210,6 +216,7 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   test: "home",
   plan: "study",
   transcript: "grades",
+  exam: "schedule",
 };
 
 export function MobileStudentApp() {
@@ -239,6 +246,8 @@ function MobileShell() {
   const [supportOpen, setSupportOpen] = useState(false);
   const [markedAt, setMarkedAt] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  // Экзамен на экране подготовки (из «Расписание → Экзамены»)
+  const [prepExam, setPrepExam] = useState<Exam | null>(null);
   // «Мои тесты» и разбор: фильтр дисциплины, открытый тест, откуда пришли («Назад»)
   const [testsFilter, setTestsFilter] = useState(ALL_SUBJECTS);
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -529,7 +538,23 @@ function MobileShell() {
             />
           </div>
           <div data-screen hidden={screen !== "schedule"}>
-            <ScheduleScreen now={now} />
+            <ScheduleScreen
+              now={now}
+              onPrepare={(exam) => {
+                setPrepExam(exam);
+                go("exam");
+              }}
+            />
+          </div>
+          <div data-screen hidden={screen !== "exam"}>
+            {shown("exam") && prepExam && (
+              <ExamPrep
+                key={prepExam.id}
+                exam={prepExam}
+                now={now}
+                studentId={student.id}
+              />
+            )}
           </div>
           <div data-screen hidden={screen !== "profile"}>
             <ProfileScreen

@@ -44,6 +44,8 @@ import { Chip, Glass, GlassLabel, GlassSkeleton } from "@/components/glass/glass
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { WeekScheduleDays } from "@/components/ui/week-schedule";
+import { StudentSchedule } from "@/components/exams/student-schedule";
+import type { Exam } from "@/lib/exams/exams";
 import {
   formatTimer,
   type TestSession,
@@ -396,13 +398,27 @@ export function HomeScreen({
   );
 }
 
-export function ScheduleScreen({ now }: { now: Date | null }) {
+/** «Расписание»: Занятия | Экзамены | ИГА; «Подготовиться» — экран экзамена. */
+export function ScheduleScreen({
+  now,
+  onPrepare,
+}: {
+  now: Date | null;
+  onPrepare: (exam: Exam) => void;
+}) {
   const { lessons } = useCurrentStudent();
   return (
-    <WeekScheduleDays
-      lessons={lessons}
+    <StudentSchedule
+      idPrefix="m-schedule"
       now={now}
-      secondary={(l) => l.teacher}
+      onPrepare={onPrepare}
+      lessons={
+        <WeekScheduleDays
+          lessons={lessons}
+          now={now}
+          secondary={(l) => l.teacher}
+        />
+      }
     />
   );
 }
