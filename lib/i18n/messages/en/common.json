@@ -1257,5 +1257,6 @@
   "exam_bank.shuffle": "Shuffle options",
   "exam_bank.shuffle_hint": "Each student attempt gets its own order of questions and options, so the correct answer is not always A. Questions with “All of the above”, “A and B” and similar are not shuffled.",
   "exam_bank.shuffle_on_saved": "Options will be shuffled",
-  "exam_bank.shuffle_off_saved": "Options keep the bank order"
+  "exam_bank.shuffle_off_saved": "Options keep the bank order",
+  "exam_bank.settings_only_admin": "Only an administrator can change question bank settings"
 }

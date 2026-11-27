@@ -232,7 +232,10 @@ const CONFIDENCE: AiConfidence[] = ["high", "medium", "low"];
  * «Найти ответы»: { answers: [{index, correct, confidence, explanation}] }
  * → по ответу на каждый вопрос пачки (по порядку). Нет ответа на вопрос,
  * индекс вне вариантов — без ответа и low; low без ответа — так и
- * остаётся; ответ без уверенности — low.
+ * остаётся; ответ без уверенности — low. answer — текст выбранного
+ * варианта (модель повторяет его дословно): не совпал с вариантом по
+ * индексу — берём вариант с этим текстом, такого нет — ответ от другого
+ * вопроса пачки (модель сбилась с номера), без ответа и low.
  */
 export function validateAnswers(
   data: unknown,
@@ -250,7 +253,20 @@ export function validateAnswers(
   return questions.map((q, i) => {
     const r = byIndex.get(i);
     if (!r) return { correct: null, confidence: "low", explanation: "" };
-    const correct = index(r.correct, q.options.length);
+    let correct = index(r.correct, q.options.length);
+    let unsure = false;
+    if (correct !== null && typeof r.answer === "string" && r.answer.trim()) {
+      const key = questionKey(r.answer);
+      if (questionKey(q.options[correct]) !== key) {
+        const byText = q.options.findIndex((o) => questionKey(o) === key);
+        if (byText >= 0) correct = byText;
+        else {
+          correct = null;
+          unsure = true;
+        }
+      }
+    }
+    if (unsure) return { correct: null, confidence: "low", explanation: "" };
     const confidence =
       correct === null
         ? "low"

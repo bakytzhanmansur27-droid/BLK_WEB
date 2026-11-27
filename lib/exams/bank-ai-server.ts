@@ -39,6 +39,7 @@ const ANSWERS_SYSTEM = `${COMMON}
 Задача: «Найти правильные ответы». Во входе — пронумерованные вопросы с вариантами (индексы вариантов с 0).
 Для каждого вопроса верни объект с тем же index:
 - correct — индекс правильного варианта, если ты уверен; если не уверен, вопрос неоднозначен, правильных несколько или правильного нет — correct = null и confidence = "low". Не угадывай.
+- answer — текст выбранного варианта дословно, как во входе (без индекса в скобках); без ответа — пустая строка. Сверь: answer должен быть вариантом именно этого вопроса.
 - confidence — "high" (бесспорный факт), "medium" (скорее всего), "low" (не уверен).
 - explanation — 1–2 коротких предложения на языке вопроса, почему этот вариант правильный. Без ответа — пустая строка.`;
 
@@ -74,11 +75,12 @@ const ANSWERS_SCHEMA = {
         properties: {
           index: { type: "INTEGER" },
           correct: { type: "INTEGER", nullable: true },
+          answer: { type: "STRING" },
           confidence: { type: "STRING", enum: ["high", "medium", "low"] },
           explanation: { type: "STRING" },
         },
-        required: ["index", "correct", "confidence"],
-        propertyOrdering: ["index", "correct", "confidence", "explanation"],
+        required: ["index", "correct", "answer", "confidence"],
+        propertyOrdering: ["index", "correct", "answer", "confidence", "explanation"],
       },
     },
   },

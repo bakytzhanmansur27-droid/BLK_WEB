@@ -78,7 +78,7 @@ test("студент: «Расписание → Экзамены» — толь
       .click();
     const prep = page.locator("[data-screen]:not([hidden])");
     await expect(prep.getByText("Пока нет данных")).toBeVisible();
-    await expect(prep.getByText(E2E_EXAMS.algoTopic)).toBeVisible();
+    await expect(prep.getByText(E2E_EXAMS.algoTopic, { exact: true })).toBeVisible();
     await prep.getByRole("button", { name: /^Экзамен/ }).click();
     const dialog = page.getByRole("dialog", { name: "Экзамен" });
     await expect(dialog.getByRole("timer")).toBeVisible();

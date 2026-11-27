@@ -47,7 +47,8 @@ test("студент: тренировка по банку с пояснения
     await expect(prep.getByText(/Преподаватель ещё не загрузил материалы/)).toBeVisible();
     await expect(prep.getByRole("button", { name: /^Тренировка/ })).toHaveCount(0);
     await page.screenshot({ path: "docs/design/screens/exams/student-bank-draft-390.png" });
-    await page.goBack();
+    // Экран подготовки — внутри мобилки, без записи в историю: «Назад» в шапке
+    await page.getByRole("button", { name: "Назад" }).filter({ visible: true }).first().click();
   });
 
   await test.step("опубликовано: темы и «Тренировка» с пояснением", async () => {

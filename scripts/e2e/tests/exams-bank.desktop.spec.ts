@@ -96,7 +96,7 @@ test("преподаватель: файл с битым вопросом → и
   });
   await expect(upload.locator("tr[data-row-error]")).toHaveCount(1);
   await expect(upload.getByText("Меньше 2 вариантов ответа")).toBeVisible();
-  await expect(upload.getByText("Ответ не указан")).toHaveCount(3);
+  await expect(upload.locator("[data-bank-preview]").getByText("Ответ не указан")).toHaveCount(3);
   await upload.getByRole("button", { name: "Найти ответы с помощью ИИ" }).click();
   await expect(upload).toBeHidden();
 
@@ -114,7 +114,9 @@ test("преподаватель: файл с битым вопросом → и
     .select("id, exam_banks(id, status)")
     .eq("subject", SUBJECT)
     .single();
-  const bankId = (bank.data as unknown as { exam_banks: { id: string }[] }).exam_banks[0].id;
+  // Связь один к одному (exam_banks_exam_key) — PostgREST отдаёт объект, не массив
+  const embedded = (bank.data as unknown as { exam_banks: { id: string } | { id: string }[] }).exam_banks;
+  const bankId = Array.isArray(embedded) ? embedded[0].id : embedded.id;
   const teacher = await sessionClient(E2E_EMAIL.teacher);
   const early = await teacher.from("exam_banks").update({ status: "published" }).eq("id", bankId);
   expect(early.error?.message).toMatch(/без правильного ответа|ждут подтверждения/);

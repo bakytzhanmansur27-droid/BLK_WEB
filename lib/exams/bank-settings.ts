@@ -93,7 +93,7 @@ export const bankSettingsApi = {
       .eq("institution_id", institution as string)
       .select("institution_id");
     if (error) throw isPending(error) ? new SchemaPendingError() : toDataError(error);
-    if (!data?.length) throw new DataError(tr("admin.blink_section.tolko_administrator"));
+    if (!data?.length) throw new DataError(tr("common.exam_bank.settings_only_admin"));
   },
 
   /**

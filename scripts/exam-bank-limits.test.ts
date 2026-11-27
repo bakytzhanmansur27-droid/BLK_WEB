@@ -17,6 +17,7 @@ import {
   chunk,
   chunkText,
   estimateQuestions,
+  validateAnswers,
 } from "../lib/exams/bank-ai";
 import { findAnswersJob } from "../lib/exams/bank-ai-client";
 import { BANK_IMPORT_CHUNK, BankImportError, bankApi } from "../lib/exams/bank-client";
@@ -57,6 +58,27 @@ describe("банк: лимиты", () => {
     assert.deepEqual(Object.keys(bad).sort(), ["aiDailyLimit", "maxFileMb", "maxQuestions"]);
     assert.deepEqual(bankSettingsErrors({ ...BANK_DEFAULTS, aiDailyLimit: 0 }), {});
     assert.ok(bankSettingsErrors({ ...BANK_DEFAULTS, maxFileMb: 1.5 }).maxFileMb);
+  });
+
+  it("ответ ИИ сверяется с текстом варианта: сбился с номера — без ответа", () => {
+    const qs = [
+      { text: "2+2?", options: ["3", "4", "5"] },
+      { text: "Столица?", options: ["Астана", "Алматы"] },
+      { text: "1+1?", options: ["2", "3"] },
+    ];
+    const res = validateAnswers(
+      {
+        answers: [
+          { index: 0, correct: 1, answer: "4", confidence: "high", explanation: "x" },
+          // индекс не тот, текст — вариант этого вопроса: берём по тексту
+          { index: 1, correct: 1, answer: "Астана", confidence: "high", explanation: "" },
+          // текст — от другого вопроса: без ответа
+          { index: 2, correct: 0, answer: "Алматы", confidence: "high", explanation: "" },
+        ],
+      },
+      qs,
+    );
+    assert.deepEqual(res.map((r) => [r.correct, r.confidence]), [[1, "high"], [0, "high"], [null, "low"]]);
   });
 
   it("нарезка: 1000 вопросов → 50 пачек по 20, порядок сохранён", () => {

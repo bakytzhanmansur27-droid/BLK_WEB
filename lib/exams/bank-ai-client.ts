@@ -57,6 +57,28 @@ async function post(body: BankAiRequest, signal?: AbortSignal): Promise<BankAiRe
 }
 
 /** remaining — осталось сегодня вопросов ИИ-обработки учреждения (после пачки). */
+/**
+ * Пачка с повтором после короткой паузы между запросами (cooldown базы —
+ * 1–2 с): ответ модели бывает быстрее, задача не должна обрываться.
+ */
+async function postBatch(body: BankAiRequest, signal?: AbortSignal): Promise<BankAiResponse> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await post(body, signal);
+    } catch (e) {
+      if (!(e instanceof BankAiError) || e.code !== "cooldown" || attempt >= 3) throw e;
+      const wait = Math.min(10, Math.max(1, e.retryAfter ?? 1)) * 1000;
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(resolve, wait);
+        signal?.addEventListener("abort", () => {
+          clearTimeout(t);
+          reject(new BankAiError(tr("common.exam_bank.ai_cancelled"), "cancelled"));
+        });
+      });
+    }
+  }
+}
+
 export type JobProgress = { done: number; total: number; remaining?: number | null };
 
 /**
@@ -78,7 +100,7 @@ export async function findAnswersJob(opts: {
   opts.onProgress?.(progress);
   for (const [i, batch] of batches.entries()) {
     if (opts.signal?.aborted) break;
-    const res = await post(
+    const res = await postBatch(
       {
         examId: opts.examId,
         mode: "answers",
@@ -112,7 +134,7 @@ export async function smartParseJob(opts: {
   opts.onProgress?.(progress);
   for (const [i, text] of parts.entries()) {
     if (opts.signal?.aborted) break;
-    const res = await post(
+    const res = await postBatch(
       { examId: opts.examId, mode: "parse", jobStart: i === 0, jobSize: parts.length, text },
       opts.signal,
     );

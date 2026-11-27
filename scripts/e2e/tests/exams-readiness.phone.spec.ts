@@ -124,7 +124,7 @@ test("студент тренируется → попытки в базе → �
     await expect(stats.getByText("50", { exact: true })).toBeVisible();
     await expect(stats.getByText("50%", { exact: true })).toBeVisible();
     const dialog = teacher.getByRole("dialog");
-    await expect(dialog.getByText(E2E_EXAMS.algoTopic)).toBeVisible();
+    await expect(dialog.getByText(E2E_EXAMS.algoTopic, { exact: true })).toBeVisible();
     await expect(dialog.getByText("слабая у 1")).toBeVisible();
     await expect(dialog.getByText("Не начинали: 2")).toBeVisible();
     await expect(dialog.getByText(E2E.names.second)).toBeVisible();
