@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261130140000_exam_shuffle должны быть применены.
+-- Миграции до 20261201120000_curator_group должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -621,11 +621,12 @@ begin
   -- ---------------------------------------------------------------------------
   v := pg_temp.val(tea,
     'select count(*) from public.grades g
-      where not public.teaches_subject(public.student_group(g.student_id), g.subject_id)');
+      where not public.teaches_subject(public.student_group(g.student_id), g.subject_id)
+        and not public.curates_student(g.student_id)');
   perform pg_temp.check('teacher', 'видит оценки только своих дисциплин', v = '0', v);
   v := pg_temp.val(tea,
     'select count(*) from public.attendance a join public.lessons l on l.id = a.lesson_id
-      where l.teacher_id <> public.current_teacher_id()');
+      where l.teacher_id <> public.current_teacher_id() and not public.curates_student(a.student_id)');
   perform pg_temp.check('teacher', 'видит посещаемость только своих пар', v = '0', v);
   v := pg_temp.val(tea, 'select count(*) from public.students where not public.teaches_group(group_id)');
   perform pg_temp.check('teacher', 'видит студентов только своих групп', v = '0', v);
@@ -1611,6 +1612,7 @@ begin
     insert into public.student_private (institution_id, student_id, iin) values (i2, v_sid, '990101300009');
     insert into public.teacher_private (institution_id, teacher_id, phone) values (i2, v_tid, '+7 700 000 00 02');
     insert into public.student_funding (institution_id, student_id, funding) values (i2, v_sid, 'paid');
+    insert into public.student_contacts (institution_id, student_id, phone) values (i2, v_sid, '+7 700 000 00 03');
     insert into public.login_events (institution_id, profile_id, device) values (i2, u_stu2, 'rls-test');
     insert into public.certificate_templates (institution_id, body) values (i2, 'rls-test справка {ФИО}');
     insert into public.certificates (institution_id, student_id) values (i2, v_sid);
@@ -2878,6 +2880,10 @@ declare
     'exam_bank_ai_left',
     -- «Перемешивать варианты» — только редактор экзамена (миграция 20261130140000_exam_shuffle)
     'set_exam_shuffle',
+    -- куратор группы (миграция 20261201120000_curator_group): множества и
+    -- проверки вошедшего; чужая справка / группа — отказ (раздел curator)
+    'my_curated_groups', 'my_curated_students', 'is_group_curator', 'curates_student',
+    'curator_review_certificate', 'log_curator_export',
     -- множества вошедшего преподавателя для политик RLS (миграция 20261105120000)
     'my_lesson_ids', 'my_teaching_grade_keys', 'my_teaching_groups',
     -- модули, видимые вошедшему студенту (миграция 20261108120000_modules)
@@ -3085,8 +3091,15 @@ begin
       select coalesce(string_agg(x.k || ' ' || x.a || '≠' || x.b, ', '), 'ok') from (
         select k, jsonb_array_length(s -> k) as a,
           case k
-            when 'grades' then (select count(*) from public.grades)
-            when 'attendance' then (select count(*) from public.attendance)
+            -- куратору таблица открывает и свою группу, снимок — только свои дисциплины и пары
+            when 'grades' then (select count(*) from public.grades
+                     where (select public.current_teacher_id()) is null or (select public.is_admin())
+                        or not public.curates_student(student_id)
+                        or (student_id, subject_id) in (select k.student_id, k.subject_id from public.my_teaching_grade_keys() k))
+            when 'attendance' then (select count(*) from public.attendance
+                     where (select public.current_teacher_id()) is null or (select public.is_admin())
+                        or not public.curates_student(student_id)
+                        or lesson_id in (select public.my_lesson_ids()))
             when 'students' then (select count(*) from public.students)
             when 'teachers' then (select count(*) from public.teachers)
             when 'groups' then (select count(*) from public.groups)
@@ -3659,6 +3672,11 @@ begin
   begin
     perform pg_temp.clear_claims();
     update public.app_settings set maintenance = false where id;
+    -- Тестовый преподаватель — не куратор (права куратора — раздел curator)
+    update public.groups g set curator_id = null
+      from public.teachers t join auth.users u on u.id = t.profile_id
+     where lower(u.email) = tea and t.institution_id = g.institution_id
+       and g.institution_id = v_inst and g.curator_id = t.id;
     perform set_config('blk.institution', v_inst::text, true);
     delete from public.student_funding where institution_id = v_inst and student_id in (v_sid, v_other);
     insert into public.student_funding (institution_id, student_id, funding)
@@ -3976,6 +3994,11 @@ begin
   begin
     perform pg_temp.clear_claims();
     update public.app_settings set maintenance = false where id;
+    -- Тестовый преподаватель — не куратор (права куратора — раздел curator)
+    update public.groups g set curator_id = null
+      from public.teachers t join auth.users u on u.id = t.profile_id
+     where lower(u.email) = tea and t.institution_id = g.institution_id
+       and g.institution_id = v_inst and g.curator_id = t.id;
     update public.students set status = 'active', archived_at = null
      where institution_id = v_inst and id = v_sid;
     -- ИИН студента — проверить, что в справку он не попадает
@@ -4283,6 +4306,11 @@ begin
   begin
     perform pg_temp.clear_claims();
     update public.app_settings set maintenance = false where id;
+    -- Тестовый преподаватель — не куратор (права куратора — раздел curator)
+    update public.groups g set curator_id = null
+      from public.teachers t join auth.users u on u.id = t.profile_id
+     where lower(u.email) = tea and t.institution_id = g.institution_id
+       and g.institution_id = v_inst and g.curator_id = t.id;
     update public.students set status = 'active', archived_at = null
      where institution_id = v_inst and id = v_sid;
     insert into auth.users (id, email) values (u_oth, oth);
@@ -5876,6 +5904,296 @@ begin
   perform pg_temp.check('exam_shuffle', 'назначенный преподаватель выключает', s_tea = 'false', s_tea);
   perform pg_temp.check('exam_shuffle', 'студент видит настройку в пуле', s_pool = 'false', s_pool);
   perform pg_temp.check('exam_shuffle', 'админ меняет у любого экзамена', s_adm = 'true', s_adm);
+end;
+$$;
+
+-- =============================================================================
+-- Куратор группы (миграция 20261201120000_curator_group): тестовый
+-- преподаватель — куратор группы тестового студента. Видит её студентов,
+-- основу обучения, оценки по дисциплинам, которые сам не ведёт, планы оплаты,
+-- справки, экзамены и пул; чужую группу — нет. Подтверждает и отклоняет
+-- справки, правит контакты, пишет объявления, выгрузка — в журнал. Не меняет
+-- оценки, посещаемость, оплату, студентов и группу. Снятый куратор — снова
+-- обычный преподаватель. Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  v_inst uuid;
+  v_sid text;
+  v_group text;
+  v_tid text;
+  v_tuid uuid;
+  v_ogroup text;    -- чужая группа: не ведёт и не курирует
+  v_osid text;      -- её студент
+  v_subject text;   -- дисциплина группы, которую куратор не ведёт
+  v_cert uuid;
+  v_ocert uuid;
+  v_exam uuid;
+  v_oexam uuid;
+  c_err text;
+  c_students text;
+  c_students_real text;
+  c_ostudents text;
+  c_grade text;
+  c_fund text;
+  c_ofund text;
+  c_plan text;
+  c_oplan text;
+  c_payments text;
+  c_cert text;
+  c_ocert text;
+  c_exam text;
+  c_oexam text;
+  c_pool text;
+  c_contact_ins text;
+  c_contact_bad text;
+  c_ocontact_ins text;
+  c_ocontact_sel text;
+  c_review_other text;
+  c_review_short text;
+  c_review_direct text;
+  c_confirmed text;
+  c_revoked text;
+  c_grade_upd text;
+  c_grade_ins text;
+  c_att_upd text;
+  c_pay_upd text;
+  c_plan_upd text;
+  c_status text;
+  c_delete text;
+  c_group_upd text;
+  c_notify text;
+  c_onotify text;
+  c_export_other text;
+  c_audit_cert int;
+  c_audit_contact int;
+  c_audit_notify int;
+  c_audit_export int;
+  c_stu_contacts text;
+  n_fund text;
+  n_contact text;
+  n_cert text;
+  n_review text;
+  n_export text;
+  n_notify text;
+begin
+  select s.id, s.group_id, s.institution_id into v_sid, v_group, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.id, u.id into v_tid, v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea and t.institution_id = v_inst;
+  if v_sid is null or v_tid is null then
+    perform pg_temp.check('curator', 'куратор группы', null, 'нет тестовых аккаунтов — см. setup');
+    return;
+  end if;
+  select g.id into v_ogroup from public.groups g
+   where g.institution_id = v_inst and g.id <> v_group
+     and not exists (select 1 from public.lessons l where l.institution_id = v_inst
+                       and l.group_id = g.id and l.teacher_id = v_tid)
+     and not exists (select 1 from public.curriculum c where c.institution_id = v_inst
+                       and c.group_id = g.id and c.teacher_id = v_tid)
+     and exists (select 1 from public.students s where s.institution_id = v_inst
+                   and s.group_id = g.id and s.status = 'active' and s.archived_at is null)
+   order by g.id limit 1;
+  select s.id into v_osid from public.students s
+   where s.institution_id = v_inst and s.group_id = v_ogroup
+     and s.status = 'active' and s.archived_at is null
+   order by s.id limit 1;
+  select sb.id into v_subject from public.subjects sb
+   where sb.institution_id = v_inst
+     and not exists (select 1 from public.lessons l where l.institution_id = v_inst
+                       and l.group_id = v_group and l.subject_id = sb.id and l.teacher_id = v_tid)
+     and not exists (select 1 from public.curriculum c where c.institution_id = v_inst
+                       and c.group_id = v_group and c.subject_id = sb.id and c.teacher_id = v_tid)
+   order by sb.id limit 1;
+  if v_ogroup is null or v_osid is null or v_subject is null then
+    perform pg_temp.check('curator', 'куратор группы', null,
+      'нет второй группы без пар преподавателя или дисциплины, которую он не ведёт — см. seed');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    perform set_config('blk.institution', v_inst::text, true);
+    update public.groups set curator_id = v_tid where institution_id = v_inst and id = v_group;
+    update public.groups set curator_id = null where institution_id = v_inst and id = v_ogroup;
+
+    -- Данные обеих групп (как от админа / сервера)
+    delete from public.grades where institution_id = v_inst and student_id = v_sid and subject_id = v_subject;
+    insert into public.grades (institution_id, student_id, subject_id, semester, rk1)
+    values (v_inst, v_sid, v_subject, 1, 70);
+    delete from public.student_funding where institution_id = v_inst and student_id in (v_sid, v_osid);
+    insert into public.student_funding (institution_id, student_id, funding)
+    values (v_inst, v_sid, 'paid'), (v_inst, v_osid, 'paid');
+    delete from public.tuition_plans where institution_id = v_inst and student_id in (v_sid, v_osid) and academic_year = 2099;
+    insert into public.tuition_plans (institution_id, student_id, academic_year, total)
+    values (v_inst, v_sid, 2099, 100000), (v_inst, v_osid, 2099, 100000);
+    insert into public.certificate_templates (institution_id, body) values (v_inst, 'rls-test справка {ФИО}')
+    on conflict (institution_id) do nothing;
+    insert into public.certificates (institution_id, student_id) values (v_inst, v_sid) returning id into v_cert;
+    insert into public.certificates (institution_id, student_id) values (v_inst, v_osid) returning id into v_ocert;
+    insert into public.student_contacts (institution_id, student_id, phone) values (v_inst, v_osid, '+7 700 111 22 33');
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at)
+    values (v_inst, v_group, 'rls-test экзамен куратора', date '2026-12-22', '09:00', '10:00') returning id into v_exam;
+    insert into public.exams (institution_id, group_id, subject, date, starts_at, ends_at)
+    values (v_inst, v_ogroup, 'rls-test экзамен чужой группы', date '2026-12-22', '09:00', '10:00') returning id into v_oexam;
+    select count(*)::text into c_students_real from public.students
+     where institution_id = v_inst and group_id = v_group;
+
+    -- Чтение
+    c_students := pg_temp.val(tea, format('select count(*) from public.students where group_id = %L', v_group));
+    c_ostudents := pg_temp.val(tea, format('select count(*) from public.students where group_id = %L', v_ogroup));
+    c_grade := pg_temp.val(tea, format(
+      'select count(*) from public.grades where student_id = %L and subject_id = %L', v_sid, v_subject));
+    c_fund := pg_temp.val(tea, format('select count(*) from public.student_funding where student_id = %L', v_sid));
+    c_ofund := pg_temp.val(tea, format('select count(*) from public.student_funding where student_id = %L', v_osid));
+    c_plan := pg_temp.val(tea, format(
+      'select count(*) from public.tuition_plans where student_id = %L and academic_year = 2099', v_sid));
+    c_oplan := pg_temp.val(tea, format(
+      'select count(*) from public.tuition_plans where student_id = %L and academic_year = 2099', v_osid));
+    c_payments := pg_temp.run(tea, 'select * from public.payments');
+    c_cert := pg_temp.val(tea, format('select count(*) from public.certificates where id = %L', v_cert));
+    c_ocert := pg_temp.val(tea, format('select count(*) from public.certificates where id = %L', v_ocert));
+    c_exam := pg_temp.val(tea, format('select count(*) from public.exams where id = %L', v_exam));
+    c_oexam := pg_temp.val(tea, format('select count(*) from public.exams where id = %L', v_oexam));
+    c_pool := pg_temp.val(tea, format('select (public.exam_practice_pool(%L) ? ''questions'')::text', v_exam));
+
+    -- Контакты
+    c_contact_ins := pg_temp.run(tea, format(
+      'insert into public.student_contacts (student_id, phone, email) values (%L, ''+7 701 000 00 01'', ''Parent@Example.com'')', v_sid));
+    c_contact_bad := pg_temp.run(tea, format(
+      'insert into public.student_contacts (student_id, phone) values (%L, ''звоните мне'')', v_sid));
+    c_ocontact_ins := pg_temp.run(tea, format(
+      'update public.student_contacts set phone = ''+7 702 000 00 02'' where student_id = %L', v_osid));
+    c_ocontact_sel := pg_temp.val(tea, format('select count(*) from public.student_contacts where student_id = %L', v_osid));
+
+    -- Справки: чужая, короткая причина, напрямую
+    c_review_other := pg_temp.run(tea, format('select public.curator_review_certificate(%L, true)', v_ocert));
+    c_review_short := pg_temp.run(tea, format('select public.curator_review_certificate(%L, false, ''x'')', v_cert));
+    c_review_direct := pg_temp.run(tea, format(
+      'update public.certificates set curator_confirmed_at = now() where id = %L', v_cert));
+
+    -- Запреты
+    c_grade_upd := pg_temp.run(tea, format(
+      'update public.grades set rk1 = 10 where student_id = %L and subject_id = %L', v_sid, v_subject));
+    c_grade_ins := pg_temp.run(tea, format(
+      'insert into public.grades (student_id, subject_id, semester, rk1) values (%L, %L, 2, 10)', v_sid, v_subject));
+    c_att_upd := pg_temp.run(tea, format(
+      'update public.attendance set status = ''absent'' where student_id = %L
+         and lesson_id in (select id from public.lessons where teacher_id <> %L)', v_sid, v_tid));
+    c_pay_upd := pg_temp.run(tea, format(
+      'update public.payments set status = ''confirmed'' where student_id = %L', v_sid));
+    c_plan_upd := pg_temp.run(tea, format(
+      'update public.tuition_plans set total = 1 where student_id = %L', v_sid));
+    c_status := pg_temp.run(tea, format('update public.students set status = status where id = %L', v_sid));
+    c_delete := pg_temp.run(tea, format('delete from public.students where id = %L', v_sid));
+    c_group_upd := pg_temp.run(tea, format(
+      'update public.groups set curator_id = null where id = %L', v_group));
+    c_onotify := pg_temp.run(tea, format(
+      'insert into public.notifications (title, message, audience, group_id, author_id)
+       values (''rls-test'', ''текст'', ''group'', %L, %L)', v_ogroup, v_tuid));
+    c_export_other := pg_temp.run(tea, format('select public.log_curator_export(%L, 1)', v_ogroup));
+
+    -- Разрешённое — по-настоящему (журнал): контакт, подтверждение, отклонение,
+    -- объявление, выгрузка
+    perform pg_temp.login(tea);
+    insert into public.student_contacts (student_id, phone) values (v_sid, '+7 701 000 00 01');
+    perform public.curator_review_certificate(v_cert, true);
+    insert into public.notifications (title, message, audience, group_id, author_id)
+    values ('rls-test куратор', 'текст', 'group', v_group, v_tuid);
+    c_notify := 'ok';
+    perform public.log_curator_export(v_group, 3);
+    reset role;
+    perform pg_temp.clear_claims();
+    select coalesce(curator_confirmed_by = v_tuid, false)::text into c_confirmed
+      from public.certificates where id = v_cert;
+    perform pg_temp.login(tea);
+    perform public.curator_review_certificate(v_cert, false, 'rls-test: ошибка в данных');
+    reset role;
+    perform pg_temp.clear_claims();
+    select status || ':' || coalesce((revoked_by = v_tuid)::text, 'null') into c_revoked
+      from public.certificates where id = v_cert;
+    select count(*) into c_audit_cert from public.audit_log
+     where table_name = 'certificates' and record_id = v_cert::text and actor_id = v_tuid;
+    select count(*) into c_audit_contact from public.audit_log
+     where table_name = 'student_contacts' and record_id = v_sid and actor_id = v_tuid;
+    select count(*) into c_audit_notify from public.audit_log
+     where table_name = 'notifications' and actor_id = v_tuid and new_data ->> 'title' = 'rls-test куратор';
+    select count(*) into c_audit_export from public.audit_log
+     where table_name = 'curator_group' and action = 'EXPORT' and record_id = v_group and actor_id = v_tuid;
+    c_stu_contacts := pg_temp.val(stu, 'select count(*) from public.student_contacts');
+
+    -- Снятый куратор — обычный преподаватель: лишнего не видит
+    update public.groups set curator_id = null where institution_id = v_inst and id = v_group;
+    n_fund := pg_temp.val(tea, format('select count(*) from public.student_funding where student_id = %L', v_sid));
+    n_contact := pg_temp.val(tea, format('select count(*) from public.student_contacts where student_id = %L', v_sid));
+    n_cert := pg_temp.val(tea, format('select count(*) from public.certificates where student_id = %L', v_sid));
+    n_review := pg_temp.run(tea, format('select public.curator_review_certificate(%L, true)', v_cert));
+    n_export := pg_temp.run(tea, format('select public.log_curator_export(%L, 1)', v_group));
+    n_notify := pg_temp.run(tea, format(
+      'insert into public.notifications (title, message, audience, group_id, author_id)
+       values (''rls-test'', ''текст'', ''group'', %L, %L)', v_ogroup, v_tuid));
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then c_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('curator', 'сценарии выполнились без ошибок', c_err is null, c_err);
+  perform pg_temp.check('curator', 'видит всех студентов своей группы', c_students = c_students_real,
+    c_students || ' из ' || c_students_real);
+  perform pg_temp.check('curator', 'не видит студентов чужой группы', c_ostudents = '0', c_ostudents);
+  perform pg_temp.check('curator', 'видит оценку по дисциплине, которую не ведёт', c_grade = '1', c_grade);
+  perform pg_temp.check('curator', 'видит основу обучения своей группы', c_fund = '1', c_fund);
+  perform pg_temp.check('curator', 'не видит основу обучения чужой группы', c_ofund = '0', c_ofund);
+  perform pg_temp.check('curator', 'видит план оплаты своей группы', c_plan = '1', c_plan);
+  perform pg_temp.check('curator', 'не видит план оплаты чужой группы', c_oplan = '0', c_oplan);
+  perform pg_temp.check('curator', 'читает чеки без ошибки', c_payments like 'ok:%', c_payments);
+  perform pg_temp.check('curator', 'видит справку своей группы', c_cert = '1', c_cert);
+  perform pg_temp.check('curator', 'не видит справку чужой группы', c_ocert = '0', c_ocert);
+  perform pg_temp.check('curator', 'видит экзамен своей группы', c_exam = '1', c_exam);
+  perform pg_temp.check('curator', 'не видит экзамен чужой группы', c_oexam = '0', c_oexam);
+  perform pg_temp.check('curator', 'пул экзамена своей группы (готовность)', c_pool = 'true', c_pool);
+  perform pg_temp.check('curator', 'правит контакты студента своей группы', c_contact_ins = 'ok:1', c_contact_ins);
+  perform pg_temp.check('curator', 'неверный телефон база не принимает',
+    c_contact_bad like 'error:%student_contacts_phone_format%', c_contact_bad);
+  perform pg_temp.check('curator', 'не правит контакты чужой группы', pg_temp.denied(c_ocontact_ins), c_ocontact_ins);
+  perform pg_temp.check('curator', 'не видит контакты чужой группы', c_ocontact_sel = '0', c_ocontact_sel);
+  perform pg_temp.check('curator', 'справка чужой группы — «не найдена»',
+    c_review_other like 'error:%Справка не найдена%', c_review_other);
+  perform pg_temp.check('curator', 'отклонение без причины — отказ',
+    c_review_short like 'error:%причину%', c_review_short);
+  perform pg_temp.check('curator', 'напрямую update справки закрыт', pg_temp.denied(c_review_direct), c_review_direct);
+  perform pg_temp.check('curator', 'подтверждает справку (отметка — кто)', c_confirmed = 'true', c_confirmed);
+  perform pg_temp.check('curator', 'отклоняет справку (аннулирована им)', c_revoked = 'revoked:true', c_revoked);
+  perform pg_temp.check('curator', 'не меняет оценки', pg_temp.denied(c_grade_upd), c_grade_upd);
+  perform pg_temp.check('curator', 'не выставляет оценки по чужой дисциплине', pg_temp.denied(c_grade_ins), c_grade_ins);
+  perform pg_temp.check('curator', 'не меняет посещаемость чужих пар', pg_temp.denied(c_att_upd), c_att_upd);
+  perform pg_temp.check('curator', 'не подтверждает оплату', pg_temp.denied(c_pay_upd), c_pay_upd);
+  perform pg_temp.check('curator', 'не меняет план оплаты', pg_temp.denied(c_plan_upd), c_plan_upd);
+  perform pg_temp.check('curator', 'не меняет статус студента', pg_temp.denied(c_status), c_status);
+  perform pg_temp.check('curator', 'не удаляет студента', pg_temp.denied(c_delete), c_delete);
+  perform pg_temp.check('curator', 'не меняет группу и куратора', pg_temp.denied(c_group_upd), c_group_upd);
+  perform pg_temp.check('curator', 'пишет объявление своей группе', c_notify = 'ok', c_notify);
+  perform pg_temp.check('curator', 'не пишет объявление чужой группе', pg_temp.denied(c_onotify), c_onotify);
+  perform pg_temp.check('curator', 'выгрузка чужой группы — отказ', c_export_other like 'error:%куратор%', c_export_other);
+  perform pg_temp.check('curator', 'журнал: подтверждение и отклонение справки', c_audit_cert = 2, c_audit_cert::text);
+  perform pg_temp.check('curator', 'журнал: правка контактов', c_audit_contact = 1, c_audit_contact::text);
+  perform pg_temp.check('curator', 'журнал: объявление группе', c_audit_notify = 1, c_audit_notify::text);
+  perform pg_temp.check('curator', 'журнал: выгрузка Excel', c_audit_export = 1, c_audit_export::text);
+  perform pg_temp.check('curator', 'студент видит свои контакты', c_stu_contacts = '1', c_stu_contacts);
+  perform pg_temp.check('curator', 'не куратор: основы обучения не видит', n_fund = '0', n_fund);
+  perform pg_temp.check('curator', 'не куратор: контактов не видит', n_contact = '0', n_contact);
+  perform pg_temp.check('curator', 'не куратор: справок не видит', n_cert = '0', n_cert);
+  perform pg_temp.check('curator', 'не куратор: справку не подтверждает',
+    n_review like 'error:%Справка не найдена%', n_review);
+  perform pg_temp.check('curator', 'не куратор: выгрузка группы — отказ', n_export like 'error:%куратор%', n_export);
+  perform pg_temp.check('curator', 'не куратор: объявление чужой группе — отказ', pg_temp.denied(n_notify), n_notify);
 end;
 $$;
 
