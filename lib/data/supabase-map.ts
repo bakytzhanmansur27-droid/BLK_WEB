@@ -1013,6 +1013,9 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       return `Выгрузка справок в Excel: ${count}`;
     if (r.table_name === "payments")
       return `Выгрузка должников в Excel: ${peopleLabel("students", count)}`;
+    // Куратор (миграция 20261201120000_curator_group)
+    if (r.table_name === "curator_group")
+      return `Куратор выгрузил группу ${str(row.group)} в Excel: ${peopleLabel("students", count)}`;
     return r.table_name === "students" || r.table_name === "teachers"
       ? `Выгрузка в Excel: ${peopleLabel(r.table_name, count)}`
       : null;
@@ -1081,8 +1084,19 @@ export function activityText(r: AuditRow, subjects: Subject[]): string | null {
       return `Аудитория ${str(row.name)} ${{ INSERT: "добавлена", UPDATE: "изменена", DELETE: "удалена" }[r.action]}`;
     // Справки (миграция 20261111120100_certificates): журнал пишет только аннулирование
     case "certificates":
-      return row.status === "revoked"
-        ? `Справка № ${str(row.number)} (${str(row.student_name)}) аннулирована: ${str(row.revoke_reason)}`
+      if (row.status === "revoked")
+        return `Справка № ${str(row.number)} (${str(row.student_name)}) аннулирована: ${str(row.revoke_reason)}`;
+      // Подтверждение куратором (миграция 20261201120000_curator_group)
+      return changed("curator_confirmed_at") && row.curator_confirmed_at
+        ? `Справка № ${str(row.number)} (${str(row.student_name)}) подтверждена куратором`
+        : null;
+    // Контакты студента (куратор, админ) — без значений в ленте
+    case "student_contacts":
+      return `Контакты студента ${str(row.student_id)} ${{ INSERT: "добавлены", UPDATE: "изменены", DELETE: "удалены" }[r.action]}`;
+    // Объявление группе (преподаватель, куратор)
+    case "notifications":
+      return r.action === "INSERT" && row.audience === "group"
+        ? `Объявление группе ${str(row.group_id)}: «${str(row.title)}»`
         : null;
     // Оплата (миграция 20261112120000_tuition_payments): чеки и планы; график —
     // вместе с планом, отдельных строк в ленте нет
