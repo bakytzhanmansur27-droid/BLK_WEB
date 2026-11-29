@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { after, NextResponse } from "next/server";
 import { recordLogin } from "@/lib/auth/login-events-server";
+import { noteLogin } from "@/lib/telegram-notify/alerts";
 import type { LoginErrorCode, LoginResponse } from "@/lib/auth/login";
 import {
   bodyCaptchaToken,
@@ -148,13 +149,16 @@ async function login(request: Request, timer: StepTimer) {
     admin.rpc("login_throttle_check", keys),
   );
   if (checkError) logError("auth/login: throttle", checkError);
-  else if (typeof wait === "number" && wait > 0)
+  else if (typeof wait === "number" && wait > 0) {
+    // Попытка, остановленная лимитом, — тоже неудача для дежурного
+    noteLogin(false);
     return fail(
       429,
       tr("common.route.slishkom_mnogo_popytok_vhoda_poprobuyte", { minutes: minutes(wait) }),
       "rate_limited",
       wait,
     );
+  }
 
   // Дальше два независимых шага — одновременно (раньше шли подряд, каждый —
   // круг до базы):
@@ -225,6 +229,7 @@ async function login(request: Request, timer: StepTimer) {
     after(async () => {
       await record(false);
     });
+    noteLogin(false);
     return fail(400, INVALID(), "invalid_credentials");
   }
 
@@ -252,6 +257,7 @@ async function login(request: Request, timer: StepTimer) {
   const keepChosen =
     picked && saved === DEFAULT_LOCALE && chosen !== DEFAULT_LOCALE;
   const locale = keepChosen ? chosen : readLocale(saved ?? chosen);
+  noteLogin(true);
   after(async () => {
     await Promise.all([
       record(true),
