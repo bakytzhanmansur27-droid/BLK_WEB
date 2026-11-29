@@ -26,6 +26,7 @@ const MARKERS = [
   /VAPID_PRIVATE/,
   /PUSH_DISPATCH_SECRET/,
   /CRON_SECRET/,
+  /TELEGRAM_BOT_TOKEN/,
   /GEMINI_(EVAL_)?API_KEY/,
   /SENTRY_AUTH_TOKEN/,
   // Токены Sentry: пользовательский sntryu_ и организации sntrys_

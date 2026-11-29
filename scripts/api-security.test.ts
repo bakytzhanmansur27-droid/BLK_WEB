@@ -1367,3 +1367,41 @@ describe("push/dispatch: секрет", () => {
     assert.equal(r.status, 503);
   });
 });
+
+describe("cron/daily-report: CRON_SECRET («Telegram-дежурный»)", () => {
+  const get = handler("cron/daily-report", "GET");
+  const send = async (auth?: string, query = "") =>
+    h.respond(
+      await get(
+        h.request("GET", `/api/cron/daily-report${query}`, {
+          headers: auth ? { authorization: auth } : {},
+        }),
+      ),
+    );
+
+  it("без Bearer и с неверным — 401, базу не трогает", async () => {
+    assert.equal((await send()).status, 401);
+    assert.equal((await send("Bearer wrong-secret-wrong-secret")).status, 401);
+    assert.equal((await send(`Bearer ${h.PUSH_SECRET}x`)).status, 401);
+    assert.equal(h.adminCalls().length, 0);
+  });
+
+  it("верный, но бот не настроен — 503 без отправки", async () => {
+    assert.equal((await send(`Bearer ${h.PUSH_SECRET}`)).status, 503);
+    assert.equal(h.fetches.filter((f) => f.url.includes("telegram")).length, 0);
+  });
+
+  it("?dry=1 — тексты сводки в ответе, в Telegram ничего", async () => {
+    const zero = { groups: 0 };
+    h.rpc("telegram_platform_stats", () => ({ data: { institutions: [], server_errors: [] }, error: null }));
+    h.rpc("telegram_pilot_stats", () => ({ data: zero, error: null }));
+    h.rpc("telegram_login_progress", () => ({ data: [], error: null }));
+    const r = await send(`Bearer ${h.PUSH_SECRET}`, "?dry=1&weekly=1");
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const { messages } = r.json as { messages: string[] };
+    assert.equal(messages.length, 2);
+    assert.match(messages[0], /Утренняя сводка/);
+    assert.match(messages[1], /Неделя/);
+    assert.equal(h.fetches.filter((f) => f.url.includes("telegram")).length, 0);
+  });
+});

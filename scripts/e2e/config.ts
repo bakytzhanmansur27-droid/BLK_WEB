@@ -22,6 +22,12 @@ export const E2E_PORT = Number(process.env.E2E_PORT || 3100);
 export const MOCK_GEMINI_PORT = E2E_PORT + 1;
 export const E2E_BASE = `http://127.0.0.1:${E2E_PORT}`;
 export const MOCK_GEMINI_BASE = `http://127.0.0.1:${MOCK_GEMINI_PORT}`;
+/**
+ * «Telegram-дежурный» в E2E: фиктивный бот, Bot API — заглушка на том же
+ * порту, что мок Gemini (TELEGRAM_API_BASE), CRON_SECRET — только для стенда.
+ */
+export const E2E_TELEGRAM_TOKEN = "e2e-telegram-token-not-real";
+export const E2E_CRON_SECRET = "e2e-cron-secret-not-a-real-secret";
 
 /** Ответ мок-модели Gemini (scripts/e2e/server.ts) — его ищут сценарии. */
 export const MOCK_BLINK_ANSWER =
