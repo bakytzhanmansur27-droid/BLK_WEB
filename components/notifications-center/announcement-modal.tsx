@@ -26,14 +26,22 @@ const TITLE_MAX = 80;
 const MESSAGE_MAX = 500;
 
 /**
- * Объявление преподавателя своей группе (RLS «teacher: send to own groups»).
+ * Объявление преподавателя своей группе (RLS «teacher: send to own groups»),
+ * куратора — кураторской (`groups`, «curator: send to own groups»).
  * В ленты студентов его разносит триггер notifications_fanout.
  */
-export function AnnouncementModal({ onClose }: { onClose: () => void }) {
+export function AnnouncementModal({
+  onClose,
+  groups: only,
+}: {
+  onClose: () => void;
+  /** Только эти группы (раздел «Моя группа»); нет — группы, где ведёт пары */
+  groups?: string[];
+}) {
   const db = useDatabase();
   const api = useDataApi();
   const teacherId = useTeacherId();
-  const groups = teacherSubjectsByGroup(db, teacherId).map((g) => g.group);
+  const groups = only ?? teacherSubjectsByGroup(db, teacherId).map((g) => g.group);
   const [group, setGroup] = useState(groups[0] ?? "");
   const [type, setType] = useState<NotificationType>("Инфо");
   const [title, setTitle] = useState("");
