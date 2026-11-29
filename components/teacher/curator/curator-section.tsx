@@ -193,7 +193,10 @@ function CuratorGroup({ group, now }: { group: Group; now: Date | null }) {
           </p>
           <h2 className="mt-1 text-xl font-semibold break-words">{line}</h2>
           <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <Stat label={tr("teacher.curator.stat_students")} value={String(summary.students)} />
+            <Stat
+              label={tr("teacher.curator.stat_students")}
+              value={String(roster.filter((s) => s.status === "Активен").length)}
+            />
             <Stat
               label={tr("teacher.curator.stat_attendance")}
               value={
