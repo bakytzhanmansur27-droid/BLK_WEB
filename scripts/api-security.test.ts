@@ -243,6 +243,7 @@ const ROUTES: RouteCase[] = [
   },
   // Публичная проверка справки: без сессии, но не с чужого сайта
   { path: "verify", method: "GET", allowed: null, denied: null },
+  { path: "cron/daily-report", method: "GET", allowed: null, denied: null },
   {
     path: "admin/payments/plans",
     method: "GET",
