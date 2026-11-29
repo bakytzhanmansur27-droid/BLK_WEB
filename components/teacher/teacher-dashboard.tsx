@@ -13,6 +13,7 @@ import {
   MapPin,
   NotebookPen,
   Settings,
+  UserRoundCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import { AfterFullLoad } from "@/components/ui/after-full-load";
 import { TabSkeleton } from "@/components/ui/tab-skeleton";
 import { useActiveTabInView, useHashTab } from "@/components/ui/use-hash-tab";
 import { CurrentLesson } from "./current-lesson";
+import { curatedGroups } from "@/lib/curator/data";
 import {
   teacherGroups,
   teacherWorkDay,
@@ -61,6 +63,7 @@ type Tab =
   | "tests"
   | "assignments"
   | "reports"
+  | "curator"
   | "settings";
 
 const tabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
@@ -71,6 +74,8 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => ([
   { id: "tests", label: tr("teacher.profile_screen.testy"), icon: ClipboardList },
   { id: "assignments", label: tr("teacher.modules_section.moduli"), icon: Layers },
   { id: "reports", label: tr("teacher.teacher_dashboard.otchety"), icon: ChartColumn },
+  // «Моя группа» — только у куратора группы (groups.curator_id)
+  { id: "curator", label: tr("teacher.curator.tab"), icon: UserRoundCheck },
   { id: "settings", label: tr("teacher.profile_screen.nastroyki"), icon: Settings },
 ]));
 
@@ -87,6 +92,7 @@ const PRELOAD = [
   () => import("./modules-section"),
   () => import("./reports-section"),
   () => import("./settings-section"),
+  () => import("./curator/curator-section"),
 ];
 const ScheduleSection = dynamic(
   () => import("./schedule-section").then((m) => m.ScheduleSection),
@@ -110,6 +116,11 @@ const ModulesSection = dynamic(
 );
 const ReportsSection = dynamic(
   () => import("./reports-section").then((m) => m.ReportsSection),
+  { loading },
+);
+
+const CuratorSection = dynamic(
+  () => import("./curator/curator-section").then((m) => m.CuratorSection),
   { loading },
 );
 
@@ -303,7 +314,10 @@ export function TeacherDashboard() {
   const todayCount = day?.isToday ? day.lessons.length : 0;
   // Вкладка — в адресе (/teacher#gradebook: ссылки из мобилки, перезагрузка);
   // null — адрес ещё не прочитан: панель — «Обзор», подсветки нет
-  const [hashTab, setTab] = useHashTab(TAB_IDS, "overview");
+  const [rawHashTab, setTab] = useHashTab(TAB_IDS, "overview");
+  // «Моя группа» без кураторской группы (#curator по старой ссылке) — «Обзор»
+  const isCurator = curatedGroups(db, teacherId).length > 0;
+  const hashTab = rawHashTab === "curator" && !isCurator ? "overview" : rawHashTab;
   const tab = hashTab ?? "overview";
   // Вкладка монтируется при первом открытии и дальше держится под hidden
   const shown = useShownScreens<Tab>(tab);
@@ -361,7 +375,7 @@ export function TeacherDashboard() {
         aria-label={tr("teacher.teacher_dashboard.razdely_kabineta")}
         className="g-surface g-blur g-tabs flex scroll-mt-4 gap-1 overflow-x-auto rounded-[1.75rem] px-3"
       >
-        {tabs.map(({ id, label, icon: Icon }) => {
+        {tabs.filter((t) => t.id !== "curator" || isCurator).map(({ id, label, icon: Icon }) => {
           const active = hashTab === id;
           return (
             <button
@@ -503,6 +517,18 @@ export function TeacherDashboard() {
           </AfterFullLoad>
         )}
       </div>
+
+      {isCurator && (
+        <div
+          id="panel-curator"
+          role="tabpanel"
+          data-screen
+          aria-labelledby="tab-curator"
+          hidden={tab !== "curator"}
+        >
+          {shown("curator") && <CuratorSection now={now} />}
+        </div>
+      )}
 
       <div
         id="panel-settings"

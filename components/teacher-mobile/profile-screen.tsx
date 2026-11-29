@@ -11,6 +11,7 @@ import {
   LogOut,
   Monitor,
   Settings,
+  UserRoundCheck,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +26,8 @@ import { InstitutionBadge } from "@/components/ui/institution-badge";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { useCurrentTeacher, useTeacherGroups } from "@/components/teacher/data";
 import { ROLE_HOME } from "@/lib/supabase/home";
+import { useDatabase } from "@/lib/data/provider";
+import { curatedGroups } from "@/lib/curator/data";
 import { tr, lazyList } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -46,6 +49,18 @@ export function ProfileScreen({
   const { signOut, pending: signingOut } = useSignOut();
   const { id, teacher } = useCurrentTeacher();
   const groups = useTeacherGroups();
+  const curated = curatedGroups(useDatabase(), id);
+  // Куратору — ещё «Моя группа» (/teacher#curator)
+  const fullOnly = curated.length
+    ? [
+        ...FULL_ONLY,
+        {
+          tab: "curator",
+          label: tr("teacher.curator.mobile_link", { groups: curated.map((g) => g.id).join(", ") }),
+          icon: UserRoundCheck,
+        },
+      ]
+    : FULL_ONLY;
   const name = teacher?.name ?? "Преподаватель";
   const { path: photo } = useTeacherPhoto();
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -127,7 +142,7 @@ export function ProfileScreen({
           {tr("teacher.profile_screen.v_polnoy_versii")}
         </h2>
         <div className="mt-2 divide-y divide-blk-border rounded-2xl bg-blk-card">
-          {FULL_ONLY.map(({ tab, label, icon: Icon }) => (
+          {fullOnly.map(({ tab, label, icon: Icon }) => (
             <Link
               key={tab}
               href={`${ROLE_HOME.teacher}#${tab}`}

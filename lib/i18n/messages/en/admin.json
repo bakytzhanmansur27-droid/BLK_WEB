@@ -1052,5 +1052,6 @@
   "blink_section.pamyat_on_text": "On: between chats Blink remembers what a student or teacher has told it about their studies — goals, difficult subjects, how they prefer explanations. No personal data is stored; everyone can see and delete their facts in their profile.",
   "blink_section.pamyat_off_text": "Off: Blink does not remember anything new and does not use what is saved. Users can delete already saved facts in their profile.",
   "blink_section.pamyat_vklyuchena": "Blink memory is on",
-  "blink_section.pamyat_vyklyuchena": "Blink memory is off"
+  "blink_section.pamyat_vyklyuchena": "Blink memory is off",
+  "group_modal.curator_hint": "The curator will see the group in the teacher cabinet — “My group” section"
 }
