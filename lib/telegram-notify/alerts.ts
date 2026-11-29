@@ -22,6 +22,7 @@ import {
   serverWindow,
   type AiRow,
 } from "./rules";
+import { checkFirstLogins } from "./digest";
 import { dutyEnabled, inBackground, sendTelegram } from "./send";
 import { alertTransition, bump, sumCounts, windowCounts } from "./state";
 
@@ -34,8 +35,6 @@ import { alertTransition, bump, sumCounts, windowCounts } from "./state";
  */
 
 const TICK_MS = 20_000;
-
-export type DutyCheck = "ai" | "server" | "login";
 
 async function checkAi(admin: AdminClient, now: Date) {
   const { data, error } = await admin
@@ -73,12 +72,9 @@ const CHECKS = new Map<string, Check>([
   ["ai", checkAi],
   ["server", checkServer],
   ["login", checkLogin],
+  // Дайджест первых входов (тихие часы — внутри)
+  ["firstlogin", checkFirstLogins],
 ]);
-
-/** Дополнительная проверка (дайджест первых входов) — тем же тиком. */
-export function registerCheck(name: string, check: Check) {
-  CHECKS.set(name, check);
-}
 
 const lastRun = new Map<string, number>();
 
@@ -109,6 +105,12 @@ export const resetTick = () => lastRun.clear();
 /** После записи ai_usage (уже внутри after()). */
 export async function afterAiUsage(admin: AdminClient) {
   await dutyTick(admin);
+}
+
+/** Вход по ссылке из письма (/auth/confirm) — проверить первые входы. */
+export function noteSignIn() {
+  if (!dutyEnabled()) return;
+  inBackground(() => dutyTick(createAdminClient()));
 }
 
 /** Итог входа по паролю: счётчик и проверка — после ответа. */

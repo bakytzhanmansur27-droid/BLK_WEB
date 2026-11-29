@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import { sameSite } from "@/lib/supabase/route-auth";
 import { isCronSecret, dailyMessages } from "@/lib/telegram-notify/daily";
+import { dutyTick } from "@/lib/telegram-notify/alerts";
+import { morningExtras } from "@/lib/telegram-notify/digest";
 import { dutyEnabled, sendTelegram } from "@/lib/telegram-notify/send";
 import { tr } from "@/lib/i18n";
 import { enterRequestLocale } from "@/lib/i18n/server";
@@ -35,12 +37,18 @@ export async function GET(request: Request) {
   try {
     const admin = createAdminClient();
     const now = new Date();
+    const extras = await morningExtras(admin, now);
     const messages = await dailyMessages(admin, now, {
       weekly: params.get("weekly") === "1" ? true : undefined,
+      extra: extras.lines,
     });
     if (dry) return NextResponse.json({ ok: true, messages });
     let sent = 0;
     for (const text of messages) if (await sendTelegram(text)) sent++;
+    // Накопленное за ночь сброшено, только если сводка дошла
+    if (sent > 0) await extras.commit();
+    // Заодно — проверки алертов («восстановилось» после тихой ночи)
+    await dutyTick(admin, { force: true });
     return NextResponse.json({ ok: true, sent, total: messages.length });
   } catch (e) {
     logError("cron/daily-report", e);

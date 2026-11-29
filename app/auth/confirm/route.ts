@@ -9,6 +9,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { logError } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
+import { noteSignIn } from "@/lib/telegram-notify/alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -53,5 +54,7 @@ export async function GET(request: NextRequest) {
       });
     return fail(failure);
   }
+  // «Telegram-дежурный»: первый вход приглашённого — в дайджест
+  noteSignIn();
   return go(afterConfirm(type));
 }
