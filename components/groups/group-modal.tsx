@@ -181,6 +181,9 @@ export function GroupModal({
                   </option>
                 ))}
               </select>
+              <span className="text-xs text-blk-muted">
+                {tr("admin.group_modal.curator_hint")}
+              </span>
             </Field>
           </div>
           <div className="col-span-2">
