@@ -223,6 +223,15 @@ export async function answerCalls() {
     (c) => !JSON.stringify(c.body).includes("долговременную память"),
   );
 }
+/** Сообщения заглушки Telegram (scripts/e2e/server.ts). */
+export async function telegramMessages(): Promise<
+  { chat_id: string; text: string; parse_mode: string }[]
+> {
+  return (await fetch(`${MOCK_GEMINI_BASE}/__telegram`)).json();
+}
+export async function clearTelegramMessages() {
+  await fetch(`${MOCK_GEMINI_BASE}/__telegram`, { method: "DELETE" });
+}
 export async function clearGeminiCalls() {
   await fetch(`${MOCK_GEMINI_BASE}/__calls`, { method: "DELETE" });
 }

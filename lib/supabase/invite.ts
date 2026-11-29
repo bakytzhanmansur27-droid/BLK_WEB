@@ -5,6 +5,7 @@ import type { AdminClient } from "./admin";
 import { errorInfo, logError } from "./errors";
 import { tr } from "@/lib/i18n";
 import { readLocale } from "@/lib/i18n/config";
+import { noteInvites } from "@/lib/telegram-notify/digest";
 
 type AuthError = { code?: string; status?: number; message?: string };
 
@@ -189,5 +190,11 @@ export async function invitePeople(
     });
     if (audit.error) logError("invite: audit_log", audit.error);
   }
+  // «Telegram-дежурный»: одно сообщение на рассылку (без бота — ничего)
+  noteInvites(
+    institutionId,
+    kind,
+    results.filter((r) => r.status === "sent" || r.status === "resent").map((r) => r.id),
+  );
   return results;
 }

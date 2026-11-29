@@ -10,6 +10,8 @@
  *
  *   E2E_SKIP_BUILD=1 — без сборки (уже собрано этой командой)
  *
+ * Заглушка Telegram: POST /bot<токен>/sendMessage → ok; GET /__telegram —
+ * принятые сообщения, DELETE — очистить.
  * Мок Gemini: POST …:generateContent → короткий ответ; GET /__calls —
  * тела запросов (тест проверяет, что ушло в модель), DELETE /__calls —
  * очистить.
@@ -17,7 +19,9 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { connectHosts, nextBuild, nextStart } from "../support/next-server";
 import {
+  E2E_CRON_SECRET,
   E2E_PORT,
+  E2E_TELEGRAM_TOKEN,
   E2E_TURNSTILE_SITE_KEY,
   MOCK_GEMINI_TEXT,
   MOCK_GEMINI_BASE,
@@ -26,6 +30,8 @@ import {
 } from "./config";
 
 const calls: { model: string; body: unknown }[] = [];
+/** Сообщения заглушки Bot API (sendMessage) — GET / DELETE /__telegram */
+const telegram: unknown[] = [];
 
 const readBody = (req: IncomingMessage) =>
   new Promise<string>((resolve) => {
@@ -82,6 +88,20 @@ function examBankMock(body: MockBody): string | null {
 function startGeminiMock() {
   const server = createServer(async (req, res) => {
     const url = req.url ?? "/";
+    if (url === "/__telegram") {
+      if (req.method === "DELETE") telegram.length = 0;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(telegram));
+      return;
+    }
+    if (req.method === "POST" && url === `/bot${E2E_TELEGRAM_TOKEN}/sendMessage`) {
+      try {
+        telegram.push(JSON.parse(await readBody(req)));
+      } catch {}
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, result: { message_id: telegram.length } }));
+      return;
+    }
     if (url === "/__calls") {
       if (req.method === "DELETE") calls.length = 0;
       res.writeHead(200, { "content-type": "application/json" });
@@ -155,7 +175,10 @@ async function main() {
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: "",
     VAPID_PRIVATE_KEY: "",
     PUSH_DISPATCH_SECRET: "",
-    CRON_SECRET: "",
+    CRON_SECRET: E2E_CRON_SECRET,
+    TELEGRAM_BOT_TOKEN: E2E_TELEGRAM_TOKEN,
+    TELEGRAM_CHAT_ID: "1",
+    TELEGRAM_API_BASE: MOCK_GEMINI_BASE,
     NEXT_PUBLIC_SENTRY_DSN: "",
     SENTRY_AUTH_TOKEN: "",
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: E2E_TURNSTILE_SITE_KEY,

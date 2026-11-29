@@ -6197,6 +6197,98 @@ begin
 end;
 $$;
 
+-- =============================================================================
+-- telegram: «Telegram-дежурный» (миграции 20261202120000…120200) — таблицы и
+-- функции только для сервера (секретный ключ); в сводках нет личных данных
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  t_state text;
+  t_counts text;
+  t_days text;
+  t_bump text;
+  t_platform text;
+  t_pilot text;
+  t_progress text;
+  t_acts text;
+  t_anon text;
+  v_puid uuid;
+  v_group text;
+  v_name text;
+  v_email text;
+  v_before int;
+  v_after int;
+  v_days int;
+  v_n int;
+  v_pilot jsonb;
+  v_platform jsonb;
+  v_progress jsonb;
+begin
+  t_state := pg_temp.run(stu, 'select * from public.telegram_alert_state');
+  t_counts := pg_temp.run(stu, 'select * from public.telegram_event_counts');
+  t_days := pg_temp.run(stu, 'select * from public.telegram_blink_days');
+  t_bump := pg_temp.run(stu, 'select public.telegram_bump(''server_5xx'', ''/x'', 1)');
+  t_platform := pg_temp.run(stu, 'select public.telegram_platform_stats(now() - interval ''1 day'', now())');
+  t_pilot := pg_temp.run(stu, 'select public.telegram_pilot_stats(''CS-2401'', now() - interval ''1 day'', now())');
+  t_progress := pg_temp.run(stu, 'select public.telegram_login_progress()');
+  t_acts := pg_temp.run(stu, 'select count(*) from public.telegram_acts(now() - interval ''1 day'', now())');
+  t_anon := pg_temp.run(null, 'select public.telegram_login_progress()');
+  reset role;
+  perform pg_temp.clear_claims();
+
+  select s.profile_id, s.group_id, s.full_name, s.email into v_puid, v_group, v_name, v_email
+    from public.students s where lower(s.email) = stu limit 1;
+
+  -- Запись от postgres (как сервер) — с откатом
+  begin
+    select coalesce(sum(n), 0) into v_before from public.telegram_event_counts where kind = 'server_5xx' and label = '/rls-test';
+    perform public.telegram_bump('server_5xx', '/rls-test', 2);
+    perform public.telegram_bump('server_5xx', '/rls-test', 3);
+    select coalesce(sum(n), 0) into v_after from public.telegram_event_counts where kind = 'server_5xx' and label = '/rls-test';
+    if v_puid is not null then
+      insert into public.ai_rate_events (profile_id, feature) values (v_puid, 'blink'), (v_puid, 'blink');
+      select coalesce(sum(n), 0) into v_days from public.telegram_blink_days
+       where profile_id = v_puid and day = (now() at time zone 'Asia/Almaty')::date;
+    end if;
+    v_pilot := public.telegram_pilot_stats(coalesce(v_group, ''), now() - interval '1 day', now() + interval '1 day');
+    v_platform := public.telegram_platform_stats(now() - interval '1 day', now() + interval '1 day');
+    v_progress := public.telegram_login_progress();
+    raise exception 'rollback';
+  exception when others then
+    if sqlerrm <> 'rollback' then
+      perform pg_temp.check('telegram', 'запись от сервера', false, sqlerrm);
+    end if;
+  end;
+
+  perform pg_temp.check('telegram', 'клиенту закрыты таблицы дежурного',
+    pg_temp.denied(t_state) and pg_temp.denied(t_counts) and pg_temp.denied(t_days),
+    concat_ws(' · ', t_state, t_counts, t_days));
+  perform pg_temp.check('telegram', 'клиенту закрыты функции дежурного (студент и anon)',
+    t_bump like 'error:%' and t_platform like 'error:%' and t_pilot like 'error:%'
+      and t_progress like 'error:%' and t_acts like 'error:%' and t_anon like 'error:%',
+    concat_ws(' · ', t_bump, t_platform, t_pilot, t_progress, t_acts, t_anon));
+  perform pg_temp.check('telegram', 'telegram_bump складывает счётчик минуты', v_after - v_before = 5,
+    format('%s → %s', v_before, v_after));
+  perform pg_temp.check('telegram', 'Blink студента попадает в telegram_blink_days',
+    case when v_puid is not null then v_days >= 2 end, coalesce(v_days::text, 'нет аккаунта студента'));
+  select count(*) into v_n from jsonb_array_elements(coalesce(v_platform -> 'institutions', '[]')) e
+   where e ? 'name' and e ? 'students' and e ? 'top_groups';
+  perform pg_temp.check('telegram', 'сводка платформы — по учреждениям, ошибки сервера отдельно',
+    v_n >= 1 and v_platform ? 'server_errors', left(v_platform::text, 200));
+  perform pg_temp.check('telegram', 'пилот: группа найдена, студенты посчитаны, Blink виден',
+    case when v_group is not null then (v_pilot ->> 'groups')::int >= 1 and (v_pilot ->> 'students')::int >= 1
+      and (v_puid is null or (v_pilot ->> 'blink_requests')::int >= 2) end,
+    left(v_pilot::text, 200));
+  perform pg_temp.check('telegram', 'в сводках нет ФИО и email',
+    case when v_name is not null then
+      position(v_name in v_pilot::text || v_platform::text || v_progress::text) = 0
+      and position(lower(v_email) in lower(v_pilot::text || v_platform::text || v_progress::text)) = 0
+      and position('@' in v_pilot::text || v_platform::text || v_progress::text) = 0 end,
+    'проверено по студенту ' || coalesce(v_group, '—'));
+end;
+$$;
+
 select n, area, result, check_name, detail
   from pg_temp.rls_results
  order by (result = 'PASS'), n;

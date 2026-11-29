@@ -4,6 +4,7 @@ import { after } from "next/server";
 import type { Role } from "@/lib/supabase/home";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { afterAiUsage } from "@/lib/telegram-notify/alerts";
 import type { GeminiAttempt, GeminiTrace } from "./server";
 import { GenerateTestError } from "./test-generator";
 
@@ -158,6 +159,8 @@ export function logAiUsage(entry: {
       if (error && entry.context && /PGRST204|42703/.test(error.code ?? ""))
         ({ error } = await admin.from("ai_usage").insert(rows(false)));
       if (error) console.warn("[ai/usage]", error.message);
+      // «Telegram-дежурный»: доля ошибок ИИ за 15 мин (без бота — ничего)
+      else await afterAiUsage(admin);
     } catch (e) {
       console.warn("[ai/usage]", (e as Error).message);
     }
