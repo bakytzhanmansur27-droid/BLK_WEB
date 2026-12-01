@@ -13,6 +13,7 @@ export function SettingsTab() {
   return (
     <CabinetSettings
       notifyKinds={STUDENT_NOTIFY_KINDS}
+      backgrounds
       profile={
         <div className="flex flex-col gap-5">
           <StudentPhotoEditor />

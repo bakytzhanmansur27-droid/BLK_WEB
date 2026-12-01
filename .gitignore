@@ -64,3 +64,6 @@ next-env.d.ts
 !/docs/design/screens/staff-after/a-students-1440-ru-rose.png
 !/docs/design/screens/staff-before/s-login-1440-ru-rose.png
 !/docs/design/screens/staff-after/s-login-1440-ru-rose.png
+
+# исходный архив фонов (распакован в public/backgrounds/src)
+/backgrounds.zip

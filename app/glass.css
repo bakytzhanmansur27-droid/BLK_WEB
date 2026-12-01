@@ -302,6 +302,87 @@ html:has([data-glass]) {
   }
 }
 
+/*
+ * Фон студента (Настройки → «Фоны», components/glass/student-background.tsx):
+ * один слой поверх .g-aurora. Размытие и затемнение — здесь, на слое: карточки
+ * не меняются. Края картинки выходят за экран на два радиуса размытия, иначе
+ * blur() просвечивает по краям. Градиенты сверху и снизу — под шапкой,
+ * статус-баром и островом. Облегчённый режим слой не трогает: он статичен.
+ */
+.g-bg {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #07070b;
+  transform: translateZ(0);
+}
+
+.g-bg-preview {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 0;
+}
+
+.g-bg-img {
+  position: absolute;
+  top: calc(var(--g-bg-blur) * -2);
+  left: calc(var(--g-bg-blur) * -2);
+  width: calc(100% + var(--g-bg-blur) * 4);
+  height: calc(100% + var(--g-bg-blur) * 4);
+  max-width: none;
+  object-fit: cover;
+  filter: blur(var(--g-bg-blur));
+}
+
+.g-bg-full {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.g-bg-full[data-loaded="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-bg-full {
+    transition: none;
+  }
+}
+
+.g-bg-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 5, 9, var(--g-bg-dim));
+}
+
+.g-bg-edges {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(5, 5, 9, 0.55), rgba(5, 5, 9, 0) 160px),
+    linear-gradient(to top, rgba(5, 5, 9, 0.6), rgba(5, 5, 9, 0) 180px);
+}
+
+/*
+ * Выбран фон (html[data-student-bg] ставит слой; в предпросмотре — рамка):
+ * сцена видна почти без размытия, читаемость держат стекло карточек
+ * (подложка плотнее) и подписи светлее. minDim каждого фона посчитан с этими
+ * значениями (scripts/backgrounds-build.mjs). «Без фона» — как раньше.
+ */
+html[data-student-bg] [data-glass],
+[data-glass] .g-bg-frame[data-bg-on] {
+  --g-scrim: rgba(6, 6, 10, 0.4);
+  --g-scrim-island: rgba(6, 6, 10, 0.5);
+  --color-blk-muted: #c4c6ce;
+}
+
 /* ─── Материал ──────────────────────────────────────────────────────────── */
 
 /* Поверхность без backdrop-filter: на размытом фоне выглядит так же */
@@ -1265,4 +1346,10 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   font-size: 0;
   background: var(--g-neon);
   box-shadow: 0 0 8px var(--g-glow);
+}
+
+/* Предпросмотр фона (Настройки → «Фоны»): Aurora и слой — внутри рамки */
+.g-bg-frame {
+  background: #07070b;
+  isolation: isolate;
 }

@@ -8,6 +8,7 @@ import {
   Palette,
   ShieldCheck,
   UserRound,
+  Wallpaper,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
@@ -23,6 +24,10 @@ import { PasswordForm } from "./password-form";
 import { SettingsCard } from "./settings-card";
 import { BLINK_MEMORY_ANCHOR, BLINK_MEMORY_SECTION } from "./sections";
 
+const BackgroundPicker = dynamic(() =>
+  import("./background-picker").then((m) => m.BackgroundPicker),
+);
+
 const BlinkMemoryPanel = dynamic(() =>
   import("@/components/blink/memory-panel").then((m) => m.BlinkMemoryPanel),
 );
@@ -34,9 +39,12 @@ const BlinkMemoryPanel = dynamic(() =>
 export function CabinetSettings({
   notifyKinds,
   profile,
+  backgrounds = false,
 }: {
   notifyKinds: NotifyKind[];
   profile: ReactNode;
+  /** Раздел «Фоны» — только у студента */
+  backgrounds?: boolean;
 }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
 
@@ -124,6 +132,19 @@ export function CabinetSettings({
             </div>
           </SettingsCard>
         </div>
+        {/* Во всю ширину под двумя колонками: сетка фонов и предпросмотр */}
+        {backgrounds && (
+          <div className="min-w-0 lg:col-span-2">
+            <SettingsCard
+              id="cabinet.backgrounds"
+              icon={Wallpaper}
+              title={tr("common.backgrounds.title")}
+              description={tr("common.backgrounds.description")}
+            >
+              <BackgroundPicker />
+            </SettingsCard>
+          </div>
+        )}
       </div>
     </MyProfileProvider>
   );

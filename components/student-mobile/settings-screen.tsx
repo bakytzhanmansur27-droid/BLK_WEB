@@ -10,8 +10,10 @@ import {
   LoaderCircle,
   LogOut,
   Palette,
+  Wallpaper,
   type LucideIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { AccentPicker } from "@/components/settings/accent-picker";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
@@ -22,6 +24,12 @@ import { NotifySwitches } from "@/components/notifications-center/notify-switche
 import { TwoFactorRow } from "@/components/auth/two-factor-settings";
 import { STUDENT_NOTIFY_KINDS, type NotifyKind } from "@/lib/data";
 import { useMyProfile } from "./my-profile";
+
+const BackgroundPicker = dynamic(() =>
+  import("@/components/settings/background-picker").then(
+    (m) => m.BackgroundPicker,
+  ),
+);
 
 /** Раздел настроек мобилки: сворачиваемая карточка, строки — без полей. */
 function Group({
@@ -62,9 +70,12 @@ function Group({
 export function SettingsScreen({
   notifyKinds = STUDENT_NOTIFY_KINDS,
   email,
+  backgrounds = false,
 }: {
   notifyKinds?: NotifyKind[];
   email?: string;
+  /** Раздел «Фоны» — только у студента */
+  backgrounds?: boolean;
 } = {}) {
   const { profile } = useMyProfile();
   const { signOut, pending: signingOut } = useSignOut();
@@ -129,6 +140,22 @@ export function SettingsScreen({
           <AccentPicker />
         </div>
       </Group>
+
+      {backgrounds && (
+        <CollapsibleSection
+          id="mobile.backgrounds"
+          icon={Wallpaper}
+          title={tr("common.backgrounds.title")}
+          compact
+        >
+          <div className="flex flex-col gap-3 p-4">
+            <p className="text-sm text-blk-muted">
+              {tr("common.backgrounds.description")}
+            </p>
+            <BackgroundPicker />
+          </div>
+        </CollapsibleSection>
+      )}
 
       <Group id="about" icon={Info} title={tr("common.student_settings_screen.o_prilozhenii")}>
         <HelpRows

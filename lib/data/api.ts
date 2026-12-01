@@ -1,4 +1,10 @@
 import {
+  BACKGROUND_STORAGE_KEY,
+  NO_BACKGROUND,
+  rawPrefs,
+  type BackgroundPrefs,
+} from "@/lib/background-prefs";
+import {
   materialPath,
   submissionPath,
   type FileKind,
@@ -396,6 +402,14 @@ export type DataApi = {
   getMyAccent: () => Promise<AccentId | null>;
   /** null — снова акцент учреждения. Кеш на устройстве — setPersonalAccent(). */
   setMyAccent: (accent: AccentId | null) => Promise<void>;
+  /**
+   * Фон кабинета (миграция 20261203120000_ui_prefs): нет строки или таблицы
+   * ещё нет — «Без фона». Как сохранено, без проверки по каталогу —
+   * normalizePrefs() у вызывающего. Кеш на устройстве — setPersonalBackground().
+   */
+  getMyBackground: () => Promise<BackgroundPrefs>;
+  /** Сохранить фон; backgroundId null — «Без фона». */
+  setMyBackground: (prefs: BackgroundPrefs) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
 
   // Настройки учреждения (lib/data/institution.ts) — только админ.
@@ -2335,6 +2349,18 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async setMyAccent() {},
+
+    // В демо фон живёт только в кеше на устройстве
+    async getMyBackground() {
+      try {
+        const raw = localStorage.getItem(BACKGROUND_STORAGE_KEY);
+        return raw ? rawPrefs(JSON.parse(raw)) : NO_BACKGROUND;
+      } catch {
+        return NO_BACKGROUND;
+      }
+    },
+
+    async setMyBackground() {},
 
     async updateInstitution(input) {
       checkInstitution(db(), input);
