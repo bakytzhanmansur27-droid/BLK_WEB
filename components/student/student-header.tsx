@@ -84,11 +84,17 @@ export function StudentHeader({
 
   return (
     <header className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
-      {/* z-20: панель колокольчика — над вкладками (blur создаёт свой слой) */}
-      <Glass
-        blur
-        className="z-20 flex min-h-[104px] items-center gap-[18px] rounded-[1.75rem] px-6 py-4"
-      >
+      {/* z-20: панель колокольчика — над вкладками */}
+      <Glass className="z-20 flex min-h-[104px] items-center gap-[18px] rounded-[1.75rem] px-6 py-4">
+        {/*
+          Размытие — только на подложке под текстом: backdrop-filter у самой
+          карточки делал имя и группу мутными (WebKit рисует текст в слое
+          с фильтром).
+        */}
+        <span
+          aria-hidden
+          className="g-blur pointer-events-none absolute inset-0 -z-10 rounded-[inherit]"
+        />
         <Avatar seed={student.id} name={student.name} size="web" glass />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[22px] font-semibold tracking-[-0.015em]">
