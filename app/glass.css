@@ -1334,3 +1334,9 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   background: var(--g-neon);
   box-shadow: 0 0 8px var(--g-glow);
 }
+
+/* Предпросмотр фона (Настройки → «Фоны»): Aurora и слой — внутри рамки */
+.g-bg-frame {
+  background: #07070b;
+  isolation: isolate;
+}

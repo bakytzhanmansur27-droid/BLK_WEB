@@ -585,7 +585,7 @@ function MobileShell() {
             {shown("gpa") && <GpaCalculator />}
           </div>
           <div data-screen hidden={screen !== "settings"}>
-            {shown("settings") && <SettingsScreen />}
+            {shown("settings") && <SettingsScreen backgrounds />}
           </div>
           <div data-screen hidden={screen !== "certificates"}>
             {shown("certificates") && <CertificatesPanel compact />}

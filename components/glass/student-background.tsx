@@ -49,9 +49,12 @@ function useBackgroundSync() {
 export function BackgroundLayer({
   prefs,
   preview = false,
+  scale = 1,
 }: {
   prefs: BackgroundPrefs;
   preview?: boolean;
+  /** Рамка меньше экрана: размытие — в той же доле, что на телефоне */
+  scale?: number;
 }) {
   const bg = backgroundById(prefs.backgroundId);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -59,7 +62,7 @@ export function BackgroundLayer({
   if (!bg || failed === bg.id) return null;
 
   const style = {
-    "--g-bg-blur": `${prefs.blur}px`,
+    "--g-bg-blur": `${(prefs.blur * scale).toFixed(1)}px`,
     "--g-bg-dim": prefs.dim / 100,
   } as CSSProperties;
   return (
