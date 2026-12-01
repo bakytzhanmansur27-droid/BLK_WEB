@@ -12,7 +12,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       {/* Холодный старт: «Blvck.App» поверх загрузки */}
       <AppIntro />
       {/* «Жидкое стекло»: зона токенов app/glass.css */}
-      <div data-glass className="contents">
+      <div data-glass data-student className="contents">
         <Aurora />
         {/* Фон из Настроек → «Фоны»; по умолчанию его нет */}
         <StudentBackground />

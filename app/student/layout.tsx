@@ -9,7 +9,7 @@ import "@/app/glass.css";
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     // «Жидкое стекло»: зона токенов app/glass.css
-    <div data-glass className="contents">
+    <div data-glass data-student className="contents">
       {/* Холодный старт: «Blvck.App» поверх загрузки */}
       <AppIntro />
       <Aurora />
