@@ -63,6 +63,7 @@ import { normalizeDepartmentName } from "./departments";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET, toAccentId } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
+import { NO_BACKGROUND, normalizePrefs } from "@/lib/backgrounds";
 import { retryStatementTimeout } from "./pagination";
 import { readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
@@ -2489,6 +2490,49 @@ export function createSupabaseData(
     async setMyAccent(accent) {
       const { error } = await client().rpc("set_my_accent", {
         p_accent: accent,
+      });
+      if (!error) return;
+      if (error.code === "PGRST202" || error.code === "42883")
+        throw new SchemaPendingError();
+      throw toDataError(error);
+    },
+
+    async getMyBackground() {
+      const id = currentUser()?.id;
+      if (!id) return NO_BACKGROUND;
+      const { data, error } = await client()
+        .from("ui_prefs")
+        .select("background_id, background_blur, background_dim")
+        .eq("profile_id", id)
+        .maybeSingle();
+      if (error) {
+        // Миграции ещё нет — у всех «Без фона», как раньше
+        if (
+          ["42P01", "PGRST205", "42703", "PGRST204"].includes(error.code)
+        )
+          return NO_BACKGROUND;
+        throw toDataError(error);
+      }
+      const row = data as {
+        background_id: string | null;
+        background_blur: number;
+        background_dim: number;
+      } | null;
+      return normalizePrefs(
+        row && {
+          backgroundId: row.background_id,
+          blur: row.background_blur,
+          dim: row.background_dim,
+        },
+      );
+    },
+
+    async setMyBackground(prefs) {
+      const p = normalizePrefs(prefs);
+      const { error } = await client().rpc("set_my_background", {
+        p_background: p.backgroundId,
+        p_blur: p.blur,
+        p_dim: p.dim,
       });
       if (!error) return;
       if (error.code === "PGRST202" || error.code === "42883")

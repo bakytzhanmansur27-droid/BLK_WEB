@@ -302,6 +302,74 @@ html:has([data-glass]) {
   }
 }
 
+/*
+ * Фон студента (Настройки → «Фоны», components/glass/student-background.tsx):
+ * один слой поверх .g-aurora. Размытие и затемнение — здесь, на слое: карточки
+ * не меняются. Края картинки выходят за экран на два радиуса размытия, иначе
+ * blur() просвечивает по краям. Градиенты сверху и снизу — под шапкой,
+ * статус-баром и островом. Облегчённый режим слой не трогает: он статичен.
+ */
+.g-bg {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #07070b;
+  transform: translateZ(0);
+}
+
+.g-bg-preview {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 0;
+}
+
+.g-bg-img {
+  position: absolute;
+  top: calc(var(--g-bg-blur) * -2);
+  left: calc(var(--g-bg-blur) * -2);
+  width: calc(100% + var(--g-bg-blur) * 4);
+  height: calc(100% + var(--g-bg-blur) * 4);
+  max-width: none;
+  object-fit: cover;
+  filter: blur(var(--g-bg-blur));
+}
+
+.g-bg-full {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.g-bg-full[data-loaded="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-bg-full {
+    transition: none;
+  }
+}
+
+.g-bg-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 5, 9, var(--g-bg-dim));
+}
+
+.g-bg-edges {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(5, 5, 9, 0.55), rgba(5, 5, 9, 0) 160px),
+    linear-gradient(to top, rgba(5, 5, 9, 0.6), rgba(5, 5, 9, 0) 180px);
+}
+
 /* ─── Материал ──────────────────────────────────────────────────────────── */
 
 /* Поверхность без backdrop-filter: на размытом фоне выглядит так же */

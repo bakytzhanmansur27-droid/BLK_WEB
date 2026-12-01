@@ -314,3 +314,6 @@ export function withBackground(
 export const samePrefs = (a: BackgroundPrefs, b: BackgroundPrefs) =>
   a.backgroundId === b.backgroundId &&
   (a.backgroundId === null || (a.blur === b.blur && a.dim === b.dim));
+
+/** Кеш выбора на устройстве (lib/data/personal-background.ts); blk:* — стирается при выходе. */
+export const BACKGROUND_STORAGE_KEY = "blk:background";

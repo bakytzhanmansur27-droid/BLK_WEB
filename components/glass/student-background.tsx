@@ -1,0 +1,90 @@
+"use client";
+
+import { useEffect, useState, type CSSProperties } from "react";
+import { backgroundById, type BackgroundPrefs } from "@/lib/backgrounds";
+import {
+  setPersonalBackground,
+  usePersonalBackground,
+} from "@/lib/data/personal-background";
+import { useDataApi, useDataStatus } from "@/lib/data/provider";
+
+/**
+ * Фон кабинета студента (Настройки → «Фоны»): один фиксированный слой под всем
+ * интерфейсом, поверх Aurora. Размытие и затемнение — на самом слое, не на
+ * карточках: стекло показывает фон своим backdrop-filter как раньше.
+ * «Без фона» (по умолчанию) — слоя нет, вид прежний. Сначала миниатюра, потом
+ * полная картинка с проявлением; полная не загрузилась — «Без фона».
+ */
+export function StudentBackground() {
+  const prefs = usePersonalBackground();
+  useBackgroundSync();
+  return <BackgroundLayer prefs={prefs} />;
+}
+
+/** Выбор из базы → кеш на устройстве (один раз на вход). */
+function useBackgroundSync() {
+  const api = useDataApi();
+  const status = useDataStatus();
+  const userId = status.state === "ready" ? status.user?.id : null;
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    api
+      .getMyBackground()
+      .then((prefs) => {
+        if (alive) setPersonalBackground(prefs);
+      })
+      // Нет сети — остаётся фон из кеша
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [api, userId]);
+}
+
+/**
+ * Слой фона. preview — внутри рамки предпросмотра (position: absolute вместо
+ * fixed, картинка телефона).
+ */
+export function BackgroundLayer({
+  prefs,
+  preview = false,
+}: {
+  prefs: BackgroundPrefs;
+  preview?: boolean;
+}) {
+  const bg = backgroundById(prefs.backgroundId);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!bg || failed === bg.id) return null;
+
+  const style = {
+    "--g-bg-blur": `${prefs.blur}px`,
+    "--g-bg-dim": prefs.dim / 100,
+  } as CSSProperties;
+  return (
+    <div
+      aria-hidden
+      className={preview ? "g-bg g-bg-preview" : "g-bg"}
+      data-background={bg.id}
+      style={style}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- фон из public как есть, без пережатия */}
+      <img className="g-bg-img" src={bg.thumb} alt="" decoding="async" />
+      <picture>
+        {!preview && <source media="(min-aspect-ratio: 1/1)" srcSet={bg.web} />}
+        <img
+          className="g-bg-img g-bg-full"
+          data-loaded={loaded === bg.id}
+          src={bg.mobile}
+          alt=""
+          decoding="async"
+          onLoad={() => setLoaded(bg.id)}
+          onError={() => setFailed(bg.id)}
+        />
+      </picture>
+      <div className="g-bg-dim" />
+      <div className="g-bg-edges" />
+    </div>
+  );
+}
