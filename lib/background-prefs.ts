@@ -6,9 +6,9 @@
  */
 
 /** Размытие слоя, CSS px. */
-export const BLUR_MIN = 8;
-export const BLUR_MAX = 40;
-export const BLUR_DEFAULT = 20;
+export const BLUR_MIN = 0;
+export const BLUR_MAX = 30;
+export const BLUR_DEFAULT = 6;
 /** Затемнение слоя, %: нижняя граница — minDim фона. */
 export const DIM_MAX = 75;
 export const DIM_DEFAULT = 35;

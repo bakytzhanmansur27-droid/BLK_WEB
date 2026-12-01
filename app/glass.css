@@ -370,6 +370,19 @@ html:has([data-glass]) {
     linear-gradient(to top, rgba(5, 5, 9, 0.6), rgba(5, 5, 9, 0) 180px);
 }
 
+/*
+ * Выбран фон (html[data-student-bg] ставит слой; в предпросмотре — рамка):
+ * сцена видна почти без размытия, читаемость держат стекло карточек
+ * (подложка плотнее) и подписи светлее. minDim каждого фона посчитан с этими
+ * значениями (scripts/backgrounds-build.mjs). «Без фона» — как раньше.
+ */
+html[data-student-bg] [data-glass],
+[data-glass] .g-bg-frame[data-bg-on] {
+  --g-scrim: rgba(6, 6, 10, 0.4);
+  --g-scrim-island: rgba(6, 6, 10, 0.5);
+  --color-blk-muted: #c4c6ce;
+}
+
 /* ─── Материал ──────────────────────────────────────────────────────────── */
 
 /* Поверхность без backdrop-filter: на размытом фоне выглядит так же */

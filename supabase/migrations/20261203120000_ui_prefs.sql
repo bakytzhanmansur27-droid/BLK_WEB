@@ -2,7 +2,7 @@
 -- Фон кабинета (Настройки студента → «Фоны», lib/backgrounds.ts).
 --
 --   * public.ui_prefs — строка на профиль: background_id (null — «Без фона»,
---     как было до этой миграции), размытие слоя 8–40 px, затемнение 0–75 %.
+--     как было до этой миграции), размытие слоя 0–30 px (по умолчанию 6), затемнение 0–75 %.
 --     Нижняя граница затемнения у каждого фона своя (minDim каталога) — её
 --     держит клиент, база проверяет только общий диапазон.
 --   * Читает только владелец: ни админ учреждения, ни преподаватель, ни
@@ -25,8 +25,8 @@ create table public.ui_prefs (
   background_id text
     constraint ui_prefs_background_format
       check (background_id is null or background_id ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
-  background_blur smallint not null default 20
-    constraint ui_prefs_blur_range check (background_blur between 8 and 40),
+  background_blur smallint not null default 6
+    constraint ui_prefs_blur_range check (background_blur between 0 and 30),
   background_dim smallint not null default 35
     constraint ui_prefs_dim_range check (background_dim between 0 and 75),
   updated_at timestamptz not null default now()
@@ -75,8 +75,8 @@ begin
   if p_background is not null and p_background !~ '^[a-z0-9][a-z0-9-]{0,39}$' then
     raise exception 'Неизвестный фон' using errcode = '22023';
   end if;
-  if p_blur is null or p_blur not between 8 and 40 then
-    raise exception 'Размытие — от 8 до 40' using errcode = '22023';
+  if p_blur is null or p_blur not between 0 and 30 then
+    raise exception 'Размытие — от 0 до 30' using errcode = '22023';
   end if;
   if p_dim is null or p_dim not between 0 and 75 then
     raise exception 'Затемнение — от 0 до 75' using errcode = '22023';

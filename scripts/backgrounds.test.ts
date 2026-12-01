@@ -30,7 +30,7 @@ import {
 import { BACKGROUND_FILES } from "../lib/backgrounds-data";
 
 const ROOT = join(__dirname, "..");
-const SRC = join(ROOT, "public/backgrounds/src");
+const SRC = join(ROOT, "design/backgrounds/src");
 const OPT = join(ROOT, "public/backgrounds/opt");
 
 const ids = (...list: number[]) => list.map((n) => String(n).padStart(4, "0"));
@@ -115,9 +115,9 @@ test("у каждого фона название ru / kk / en и категор
   for (const b of BACKGROUNDS) assert.match(b.id, /^[a-z0-9][a-z0-9-]{0,39}$/);
 });
 
-test("по умолчанию — «Без фона», размытие 20, затемнение 35", () => {
-  assert.deepEqual(NO_BACKGROUND, { backgroundId: null, blur: 20, dim: 35 });
-  assert.equal(BLUR_DEFAULT, 20);
+test("по умолчанию — «Без фона», размытие 6, затемнение 35", () => {
+  assert.deepEqual(NO_BACKGROUND, { backgroundId: null, blur: 6, dim: 35 });
+  assert.equal(BLUR_DEFAULT, 6);
   assert.equal(DIM_DEFAULT, 35);
   assert.deepEqual(normalizePrefs(null), NO_BACKGROUND);
   assert.deepEqual(
@@ -128,13 +128,13 @@ test("по умолчанию — «Без фона», размытие 20, за
     assert.equal(defaultDim(b), Math.max(35, b.minDim));
 });
 
-test("границы ползунков: размытие 8–40, затемнение от minDim фона до 75", () => {
-  assert.equal(BLUR_MIN, 8);
-  assert.equal(BLUR_MAX, 40);
+test("границы ползунков: размытие 0–30, затемнение от minDim фона до 75", () => {
+  assert.equal(BLUR_MIN, 0);
+  assert.equal(BLUR_MAX, 30);
   assert.equal(DIM_MAX, 75);
-  assert.equal(clampBlur(2), 8);
-  assert.equal(clampBlur(99), 40);
-  assert.equal(clampBlur("x"), 20);
+  assert.equal(clampBlur(-2), 0);
+  assert.equal(clampBlur(99), 30);
+  assert.equal(clampBlur("x"), 6);
   assert.equal(clampBlur(17.6), 18);
   const dark = BACKGROUNDS.find(
     (b) => b.minDim === Math.min(...BACKGROUNDS.map((x) => x.minDim)),
@@ -147,21 +147,22 @@ test("границы ползунков: размытие 8–40, затемне
   assert.equal(clampDim(100, light), 75);
   assert.equal(clampDim(0, dark), dimMin(dark));
   assert.equal(dimMin(null), 0);
-  const saved = normalizePrefs({ backgroundId: light.id, blur: 3, dim: 1 });
+  const saved = normalizePrefs({ backgroundId: light.id, blur: -3, dim: 1 });
   assert.deepEqual(saved, {
     backgroundId: light.id,
-    blur: 8,
+    blur: 0,
     dim: light.minDim,
   });
 });
 
 test("смена фона: размытие остаётся, затемнение не ниже minDim нового", () => {
   const dark = BACKGROUNDS.find((b) => b.minDim <= 10)!;
-  const light = BACKGROUNDS.find((b) => b.minDim >= 60)!;
+  const light = BACKGROUNDS.reduce((a, b) => (b.minDim > a.minDim ? b : a));
+  assert.ok(light.minDim > 36, `самый светлый: ${light.minDim}`);
   const first = withBackground(NO_BACKGROUND, dark.id);
   assert.deepEqual(first, {
     backgroundId: dark.id,
-    blur: 20,
+    blur: 6,
     dim: defaultDim(dark),
   });
   const lighter = withBackground({ ...first, blur: 12, dim: 36 }, light.id);

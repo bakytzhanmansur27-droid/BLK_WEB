@@ -11,7 +11,7 @@ import { useDataApi, useDataStatus } from "@/lib/data/provider";
 /**
  * Фон кабинета студента (Настройки → «Фоны»): один фиксированный слой под всем
  * интерфейсом, поверх Aurora. Размытие и затемнение — на самом слое, не на
- * карточках: стекло показывает фон своим backdrop-filter как раньше.
+ * карточках; пока фон виден, у стекла подложка плотнее (html[data-student-bg]).
  * «Без фона» (по умолчанию) — слоя нет, вид прежний. Сначала миниатюра, потом
  * полная картинка с проявлением; полная не загрузилась — «Без фона».
  */
@@ -59,7 +59,15 @@ export function BackgroundLayer({
   const bg = backgroundById(prefs.backgroundId);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  if (!bg || failed === bg.id) return null;
+  const shown = Boolean(bg) && failed !== bg?.id;
+  // Стекло плотнее и подписи светлее, пока фон под кабинетом виден (glass.css)
+  useEffect(() => {
+    if (preview || !shown) return;
+    const root = document.documentElement;
+    root.setAttribute("data-student-bg", "");
+    return () => root.removeAttribute("data-student-bg");
+  }, [preview, shown]);
+  if (!bg || !shown) return null;
 
   const style = {
     "--g-bg-blur": `${(prefs.blur * scale).toFixed(1)}px`,

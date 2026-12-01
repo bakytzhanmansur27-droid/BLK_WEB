@@ -5318,7 +5318,7 @@ $$;
 -- Фон кабинета (миграция 20261203120000_ui_prefs): ui_prefs — строка на
 -- профиль. Читает только владелец: преподаватель, админ учреждения, anon —
 -- не видят. Пишет только set_my_background (свой профиль, учреждение из
--- профиля); прямых insert / update / delete у клиента нет; размытие 8–40,
+-- профиля); прямых insert / update / delete у клиента нет; размытие 0–30,
 -- затемнение 0–75, id фона — только [a-z0-9-]. null — «Без фона». Всё
 -- откатывается.
 -- =============================================================================
@@ -5378,7 +5378,7 @@ begin
     u_upd := pg_temp.run(stu, 'update public.ui_prefs set background_dim = 0');
     u_del := pg_temp.run(stu, 'delete from public.ui_prefs');
     u_bad_id := pg_temp.run(stu, 'select public.set_my_background(''../etc'', 20, 40)');
-    u_blur := pg_temp.run(stu, 'select public.set_my_background(''0894'', 7, 40)');
+    u_blur := pg_temp.run(stu, 'select public.set_my_background(''0894'', 31, 40)');
     u_dim := pg_temp.run(stu, 'select public.set_my_background(''0894'', 20, 80)');
     u_anon_rpc := pg_temp.run(null, 'select public.set_my_background(''0894'', 20, 40)');
     -- Преподаватель пишет только свою строку — студенческая не меняется
@@ -5413,7 +5413,7 @@ begin
   perform pg_temp.check('ui_prefs', 'клиент не меняет строку напрямую', pg_temp.denied(u_upd), u_upd);
   perform pg_temp.check('ui_prefs', 'клиент не удаляет строку напрямую', pg_temp.denied(u_del), u_del);
   perform pg_temp.check('ui_prefs', 'неизвестный формат id — отказ', u_bad_id like 'error:%', u_bad_id);
-  perform pg_temp.check('ui_prefs', 'размытие вне 8–40 — отказ', u_blur like 'error:%', u_blur);
+  perform pg_temp.check('ui_prefs', 'размытие вне 0–30 — отказ', u_blur like 'error:%', u_blur);
   perform pg_temp.check('ui_prefs', 'затемнение вне 0–75 — отказ', u_dim like 'error:%', u_dim);
   perform pg_temp.check('ui_prefs', 'anon не вызывает set_my_background', u_anon_rpc like 'error:%', u_anon_rpc);
   perform pg_temp.check('ui_prefs', 'другой пользователь пишет только свою строку', u_tea_own = '2 · 0894', u_tea_own);

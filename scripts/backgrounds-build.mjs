@@ -1,5 +1,6 @@
 /**
- * Фоны кабинета студента: public/backgrounds/src → public/backgrounds/opt.
+ * Фоны кабинета студента: design/backgrounds/src → public/backgrounds/opt
+ * (исходники в деплой не попадают).
  * Запуск: npm run backgrounds:build (новый фон — файл IMG_NNNN.* в src и строка
  * с названием и категорией в lib/backgrounds.ts).
  *
@@ -11,9 +12,12 @@
  *      размытое продолжение той же картинки, переход мягкий, без чёрных полос.
  *   4. Светлый верх (шапка, ~20 % высоты) — запекается мягкий тёмный градиент.
  *   5. minDim — наименьшее затемнение слоя, при котором серые подписи
- *      (#a6a8b3, --color-blk-muted) на стеклянной карточке дают ≥ 4.5:1 у 90 %
- *      точек экрана при самом слабом размытии (8 px на экране 390 px).
- *      Белый текст светлее — проходит раньше.
+ *      (--color-blk-muted при выбранном фоне — #c4c6ce; белый проходит раньше)
+ *      дают ≥ 4.5:1 в зонах текста, без размытия слоя (ползунок — от 0):
+ *      шапка — на фоне под градиентом .g-bg-edges, середина — на стеклянных
+ *      карточках (при выбранном фоне подложка стекла плотнее — glass.css), низ — на острове под нижним градиентом; веб — карточки по
+ *      всему экрану. Фон под строкой текста — среднее по блоку 12 × 12 px,
+ *      в каждой зоне должны проходить 95 % блоков.
  *   6. WebP: телефон ~1200, веб ~1920, миниатюра 300 px. Имя — с хэшем
  *      содержимого: пересобранный фон получает новый адрес (кеш браузера).
  *
@@ -30,7 +34,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-const SRC = "public/backgrounds/src";
+const SRC = "design/backgrounds/src";
 const OUT = "public/backgrounds/opt";
 const DATA = "lib/backgrounds-data.ts";
 const PUBLIC_PREFIX = "/backgrounds/opt";
@@ -46,17 +50,33 @@ const MAX_TOTAL_MB = 15;
 
 /** Затемнение слоя: границы ползунка (lib/backgrounds.ts — те же). */
 const DIM_MAX = 0.75;
-/** Экран телефона в CSS px и самое слабое размытие слоя. */
-const SCREEN_W = 390;
-const MIN_BLUR_PX = 8;
-/** Стеклянная карточка (app/glass.css): --g-scrim и самый светлый край --g-fill. */
-const CARD_SCRIM = 0.14;
+/** Экраны в CSS px: телефон (Главная 390 × 844) и веб. */
+const SCREEN = { w: 390, h: 844 };
+const WEB_SCREEN = { w: 1440, h: 900 };
+/** Блок «фон под строкой текста», px. */
+const BLOCK = 12;
+/** Зоны Главной мобилки по высоте, px: шапка, карточки, остров. */
+const HEADER_END = 95;
+const ISLAND_START = 740;
+/** Градиенты слоя (.g-bg-edges): сверху 0.55 → 0 за 160 px, снизу 0.6 → 0 за 180 px. */
+const EDGE_TOP = { alpha: 0.55, px: 160 };
+const EDGE_BOTTOM = { alpha: 0.6, px: 180 };
+/**
+ * Стеклянная карточка при выбранном фоне (app/glass.css, html[data-student-bg]):
+ * --g-scrim 0.4 и самый светлый край --g-fill.
+ */
+const CARD_SCRIM = 0.4;
 const CARD_FILL = 0.08;
-/** Серые подписи — самые тёмные из текстов на карточках. */
-const MUTED = "#a6a8b3";
+/** Остров при выбранном фоне: --g-scrim-island 0.5 и светлый край --g-fill-island. */
+const ISLAND_SCRIM = 0.5;
+const ISLAND_FILL = 0.1;
+/** Серые подписи при выбранном фоне (--color-blk-muted) — самые тёмные из текстов. */
+const MUTED = "#c4c6ce";
 const CONTRAST = 4.5;
-/** Доля точек экрана, где контраст должен выполняться. */
-const COVERAGE = 0.9;
+/** Доля блоков зоны, где контраст должен выполняться. */
+const COVERAGE = 0.95;
+/** Ручная поправка minDim (доли) после просмотра сетки: фон → не ниже. */
+const MIN_DIM_OVERRIDE = {};
 /** Светлый верх: выше этого среднего (0…1) запекаем градиент. */
 const LIGHT_TOP = 0.32;
 
@@ -252,32 +272,92 @@ async function webVersion(src, focus) {
     .toBuffer();
 }
 
-/** Наименьшее затемнение (шаг 0.05), при котором подписи на карточке читаются. */
-async function minDim(buf) {
-  const h = Math.round((SCREEN_W * MOBILE.h) / MOBILE.w);
+/** Средний цвет блоков BLOCK × BLOCK картинки, вписанной в экран cover. */
+async function blocks(buf, screen) {
   const { data } = await sharp(buf)
-    .resize(SCREEN_W, h)
-    .blur(MIN_BLUR_PX)
+    .resize(screen.w, screen.h, { fit: "cover" })
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const px = data.length / 3;
+  const out = [];
+  for (let by = 0; by + BLOCK <= screen.h; by += BLOCK)
+    for (let bx = 0; bx + BLOCK <= screen.w; bx += BLOCK) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let y = by; y < by + BLOCK; y++)
+        for (let x = bx; x < bx + BLOCK; x++) {
+          const i = (y * screen.w + x) * 3;
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+        }
+      const n = BLOCK * BLOCK;
+      out.push({ y: by + BLOCK / 2, rgb: [r / n, g / n, b / n] });
+    }
+  return out;
+}
+
+const edge = (alpha, px, dist) => Math.max(0, alpha * (1 - dist / px));
+
+/** Что лежит над фоном в блоке телефона: множитель и добавка (sRGB). */
+function mobileCover(y) {
+  if (y < HEADER_END)
+    return {
+      k: 1 - edge(EDGE_TOP.alpha, EDGE_TOP.px, y),
+      add: 0,
+      zone: "шапка",
+    };
+  if (y >= ISLAND_START) {
+    const k =
+      (1 - edge(EDGE_BOTTOM.alpha, EDGE_BOTTOM.px, SCREEN.h - y)) *
+      (1 - ISLAND_SCRIM) *
+      (1 - ISLAND_FILL);
+    return { k, add: 255 * ISLAND_FILL, zone: "остров" };
+  }
+  return {
+    k: (1 - CARD_SCRIM) * (1 - CARD_FILL),
+    add: 255 * CARD_FILL,
+    zone: "карточки",
+  };
+}
+const WEB_COVER = {
+  k: (1 - CARD_SCRIM) * (1 - CARD_FILL),
+  add: 255 * CARD_FILL,
+  zone: "веб",
+};
+
+/**
+ * Наименьшее затемнение (шаг 0.05), при котором подписи читаются во всех
+ * зонах текста телефона и веба. Возвращает и зону, которая его задала.
+ */
+async function minDim(mobile, web) {
+  const cells = [
+    ...(await blocks(mobile, SCREEN)).map((c) => ({
+      ...c,
+      ...mobileCover(c.y),
+    })),
+    ...(await blocks(web, WEB_SCREEN)).map((c) => ({ ...c, ...WEB_COVER })),
+  ];
+  const zones = [...new Set(cells.map((c) => c.zone))];
+  let binding = null;
   for (let step = 0; step <= DIM_MAX * 100; step += 5) {
     const d = step / 100;
-    const k = (1 - d) * (1 - CARD_SCRIM) * (1 - CARD_FILL);
-    const add = 255 * CARD_FILL;
-    let ok = 0;
-    for (let i = 0; i < data.length; i += 3) {
-      const L = lum(
-        data[i] * k + add,
-        data[i + 1] * k + add,
-        data[i + 2] * k + add,
-      );
-      if (L <= MAX_BG_L) ok++;
+    let worst = null;
+    for (const zone of zones) {
+      const ls = cells
+        .filter((c) => c.zone === zone)
+        .map(({ rgb, k, add }) => lum(...rgb.map((v) => v * (1 - d) * k + add)))
+        .sort((a, b) => a - b);
+      const p = ls[Math.min(ls.length - 1, Math.floor(ls.length * COVERAGE))];
+      if (p > MAX_BG_L) worst = zone;
     }
-    if (ok / px >= COVERAGE) return { minDim: d, reached: true };
+    if (!worst) return { minDim: d, reached: true, zone: binding };
+    binding = worst;
+    if (step + 5 > DIM_MAX * 100)
+      return { minDim: DIM_MAX, reached: false, zone: worst };
   }
-  return { minDim: DIM_MAX, reached: false };
+  return { minDim: DIM_MAX, reached: false, zone: null };
 }
 
 // ---------------------------------------------------------------------------
@@ -302,23 +382,23 @@ for (const file of sources) {
   const shade = shadeAlpha(topLuma);
   let mobile = await withShade(mobileRaw, MOBILE.w, MOBILE.h, shade);
   let web = await withShade(await webVersion(src, focus), WEB.w, WEB.h, shade);
-  let { minDim: dim, reached } = await minDim(mobile);
+  let { minDim: dim, reached, zone } = await minDim(mobile, web);
   // Слишком светлый даже при DIM_MAX — приглушаем саму картинку, пока не уложится
   let dimmed = 1;
   while (!reached && dimmed > 0.6) {
     dimmed = +(dimmed - 0.1).toFixed(2);
     const darker = (buf) =>
       sharp(buf).modulate({ brightness: dimmed }).toBuffer();
-    const m = await darker(
+    mobile = await darker(
       await withShade(mobileRaw, MOBILE.w, MOBILE.h, shade),
     );
-    ({ minDim: dim, reached } = await minDim(m));
-    mobile = m;
     web = await darker(
       await withShade(await webVersion(src, focus), WEB.w, WEB.h, shade),
     );
+    ({ minDim: dim, reached, zone } = await minDim(mobile, web));
   }
   if (dimmed < 1) console.log(`${id}: картинка приглушена до ${dimmed}`);
+  if (MIN_DIM_OVERRIDE[id] > dim) dim = MIN_DIM_OVERRIDE[id];
 
   const outputs = {
     mobile: await sharp(mobile)
@@ -353,7 +433,7 @@ for (const file of sources) {
   console.log(
     `${id}: яркость ${luma.toFixed(2)}, верх ${topLuma.toFixed(2)}` +
       `${shade ? `, градиент ${shade.toFixed(2)}` : ""}, minDim ${dim}` +
-      `${reached ? "" : " (предел)"}${trimmed}${focus ? " · фокус вручную" : ""}`,
+      `${zone ? ` · ${zone}` : ""}${reached ? "" : " (предел)"}${trimmed}${focus ? " · фокус вручную" : ""}`,
   );
 }
 

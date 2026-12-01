@@ -334,6 +334,7 @@ function PreviewPhone({ prefs }: { prefs: BackgroundPrefs }) {
   return (
     <div
       style={{ "--preview-w": `${PREVIEW_WIDTH}px` } as CSSProperties}
+      data-bg-on={prefs.backgroundId ? "" : undefined}
       className="g-bg-frame relative aspect-[9/19.5] w-[var(--preview-w)] overflow-hidden rounded-[28px] border border-blk-border"
       aria-hidden
     >
