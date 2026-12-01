@@ -1416,3 +1416,51 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/*
+ * ─── Чат Blink студента ────────────────────────────────────────────────────
+ *
+ * Поле ввода — у нижнего края: обычный отступ 8 px и safe-area один раз
+ * (нижнего меню в чате нет); клавиатура открыта (data-kb) — только 8 px.
+ */
+[data-student] [data-blink-root] .g-composer {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+[data-student] [data-blink-root][data-kb] .g-composer {
+  padding-bottom: 0.5rem;
+}
+
+/* Пузыри Blink — та же ровная рамка, что у плиток */
+[data-student] [data-blink-bubble] {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/*
+ * Выбран фон: шапка и нижняя панель — стекло, картинка видна и под ними.
+ * Шапка — полупрозрачная подложка с мягким переходом к ленте градиентом,
+ * без backdrop-filter и маски: в WebKit они делали заголовок «Blink» мутным
+ * (scripts/glass.test.ts); слой фона под ней и так размыт. Панель ввода —
+ * размытие только у подложки (::before), поле — выше, без filter.
+ * «Без фона» — как раньше (плотная подложка).
+ */
+html[data-student-bg] [data-student] [data-blink-root] .g-header-blink-bg {
+  bottom: -18px;
+  background: linear-gradient(
+    rgba(7, 7, 11, 0.62),
+    rgba(7, 7, 11, 0.62) calc(100% - 18px),
+    rgba(7, 7, 11, 0)
+  );
+}
+
+html[data-student-bg] [data-student] [data-blink-root] .g-composer::before {
+  inset: -18px 0 0;
+  background: rgba(7, 7, 11, 0.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(transparent, #000 18px);
+  mask-image: linear-gradient(transparent, #000 18px);
+}
+

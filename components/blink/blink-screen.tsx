@@ -717,7 +717,10 @@ const MessageItem = memo(function MessageItem({
         >
           <div className="flex min-w-0 items-end gap-2">
             <BlinkMark />
-            <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+            <div
+              data-blink-bubble
+              className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5"
+            >
               <span className="mb-1 flex items-center gap-1 text-sm font-medium text-blk-accent">
                 <Sparkles className="size-3.5" aria-hidden />
                 Blink
@@ -730,6 +733,7 @@ const MessageItem = memo(function MessageItem({
       ) : (
         <div
           aria-label={tr("common.blink_screen.blink_pechataet")}
+          data-blink-bubble
           className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-blk-card px-4 py-3.5"
         >
           {[0, 150, 300].map((delay) => (
@@ -1092,7 +1096,10 @@ function BlinkReply({
     >
       <div className="flex min-w-0 items-end gap-2">
         <BlinkMark />
-        <div className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5">
+        <div
+          data-blink-bubble
+          className="min-w-0 rounded-2xl rounded-bl-md bg-blk-card px-3.5 py-2.5"
+        >
           {/* Подпись — у каждого ответа: ИИ и по данным приложения */}
           <span
             data-blink-label

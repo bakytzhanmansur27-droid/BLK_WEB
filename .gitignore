@@ -67,3 +67,6 @@ next-env.d.ts
 
 # исходный архив фонов (распакован в public/backgrounds/src)
 /backgrounds.zip
+
+# снимки scripts/student-polish-shots.ts — пересобираются скриптом
+/docs/student-polish/

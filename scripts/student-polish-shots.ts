@@ -146,7 +146,8 @@ async function textLayerProblems(page: Page, selector: string) {
         if (before.content !== "none") {
           if ((before.backdropFilter || "none") !== "none")
             bad.push(`::before backdrop ${before.backdropFilter}`);
-          if ((before.maskImage || "none") !== "none") bad.push("::before mask");
+          if ((before.maskImage || "none") !== "none")
+            bad.push("::before mask");
         }
         if (bad.length)
           out.push(
@@ -250,6 +251,71 @@ async function main() {
         path: join(OUT, `head-${size.width}-${locale}.png`),
         clip: { x: 0, y: 0, width: size.width, height: 110 },
       });
+      await ctx.close();
+    }
+
+  // 5. Blink: ответ, затем «клавиатура» (фокус + область просмотра ниже на
+  // 290 px, как iOS): поле в видимой области, последний ответ над панелью
+  for (const size of [
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+  ])
+    for (const bg of [null, BRIGHT[0]]) {
+      const ctx = await context(browser, size, bg ? prefsOf(bg) : null);
+      const page = await ctx.newPage();
+      await page.goto(`${base}/m/student#blink`);
+      await settle(page);
+      const box = page.getByRole("textbox", { name: /Blink/ });
+      for (const q of ["какие пары завтра", "мои оценки"]) {
+        await box.fill(q);
+        await box.press("Enter");
+        await page
+          .getByRole("button", { name: /Отправить/ })
+          .click()
+          .catch(() => {});
+        await page.waitForTimeout(1500);
+      }
+      await box.blur();
+      await page.waitForTimeout(400);
+      const tag = `${size.width}x${size.height}-${bg ?? "none"}`;
+      await jpg(await page.screenshot(), `m-blink-chat-${tag}.jpg`);
+      await box.focus();
+      await page.setViewportSize({
+        width: size.width,
+        height: size.height - 290,
+      });
+      await page.waitForTimeout(900);
+      const kb = (await page.evaluate(
+        `(() => {
+          const root = document.querySelector("[data-blink-root]");
+          const composer = document.querySelector(".g-composer").getBoundingClientRect();
+          const field = document.querySelector("[data-blink-composer]").getBoundingClientRect();
+          const scroll = document.querySelector("[data-blink-scroll]");
+          scroll.scrollTop = scroll.scrollHeight;
+          const content = scroll.firstElementChild;
+          const last = content.lastElementChild.getBoundingClientRect();
+          return { kb: root.hasAttribute("data-kb"), vh: innerHeight, fieldBottom: field.bottom, composerTop: composer.top, lastBottom: last.bottom, scrollBottom: scroll.getBoundingClientRect().bottom };
+        })()`,
+      )) as {
+        kb: boolean;
+        vh: number;
+        fieldBottom: number;
+        composerTop: number;
+        lastBottom: number;
+        scrollBottom: number;
+      };
+      const issues = [
+        !kb.kb && "data-kb не выставлен",
+        kb.fieldBottom > kb.vh + 0.5 &&
+          `поле ниже видимой области (${kb.fieldBottom} > ${kb.vh})`,
+        kb.lastBottom > kb.composerTop + 0.5 &&
+          `последний ответ под панелью (${kb.lastBottom} > ${kb.composerTop})`,
+      ].filter(Boolean);
+      console.log(
+        `blink ${tag} клавиатура: поле до ${Math.round(kb.fieldBottom)} из ${kb.vh}, ответ до ${Math.round(kb.lastBottom)}, панель с ${Math.round(kb.composerTop)}${issues.length ? ` — ${issues.join("; ")}` : " — ok"}`,
+      );
+      problems += issues.length;
+      await jpg(await page.screenshot(), `m-blink-kb-${tag}.jpg`);
       await ctx.close();
     }
 
