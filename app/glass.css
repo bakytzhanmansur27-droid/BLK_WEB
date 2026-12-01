@@ -1388,3 +1388,31 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   display: none;
 }
 
+
+/*
+ * Чёткая шапка внутренних экранов мобилки: у подложки под заголовком нет
+ * backdrop-filter и mask — в WebKit (iPhone, Safari, PWA) они переводили
+ * заголовок в отдельный слой, и он выглядел мутным (как было у шапки Blink).
+ * Подложка — плотный градиент, растворяется в полосе ниже шапки.
+ */
+[data-student] .g-header::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: linear-gradient(
+    rgba(7, 7, 11, 0.9),
+    rgba(7, 7, 11, 0.82) calc(100% - 14px),
+    rgba(7, 7, 11, 0)
+  );
+}
+
+/*
+ * Вкладки веба: подписи — внутри прокручиваемой полосы, подложку с размытием
+ * под ними не положить; над Aurora и слоем фона (он уже размыт) разница
+ * незаметна — без backdrop-filter у предка текста.
+ */
+[data-student] .g-tabs.g-blur {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

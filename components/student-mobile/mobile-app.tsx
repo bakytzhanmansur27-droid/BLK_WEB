@@ -428,7 +428,8 @@ function MobileShell() {
         hidden={blinkOpen}
         className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col text-blk-text"
       >
-        <header>
+        {/* Над слоем фона и его верхним градиентом: текст шапки — свой слой без filter */}
+        <header className="relative z-10">
           {screen === "home" ? (
             <div className="pt-[max(1.75rem,env(safe-area-inset-top))]">
               <h1 className="sr-only">{TITLES.home}</h1>
