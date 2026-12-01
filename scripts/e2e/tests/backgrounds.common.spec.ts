@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_EMAIL } from "../config";
-import { adminDb, login, openSettingsSection } from "../helpers";
+import {
+  adminDb,
+  login,
+  openSettingsSection,
+  simulatePendingSchema,
+} from "../helpers";
 import { backgroundById } from "../../../lib/backgrounds";
 
 /**
@@ -142,4 +147,33 @@ test("студент: фон — выбрать, ползунки, примен�
   } finally {
     await adminDb().from("ui_prefs").delete().eq("profile_id", profileId);
   }
+});
+
+test("студент: до миграции — «Применить» объясняет, кабинет без фона", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  await simulatePendingSchema(page, {
+    tables: ["ui_prefs"],
+    rpcs: ["set_my_background"],
+  });
+  await login(page, "student");
+  await openBackgrounds(page, phone);
+  const scope = page.locator("main, body").first();
+  await scope
+    .getByRole("tab", { name: "Природа" })
+    .filter({ visible: true })
+    .click();
+  await scope
+    .getByRole("button", { name: LAKE.name.ru })
+    .filter({ visible: true })
+    .click();
+  await scope
+    .getByRole("button", { name: "Применить" })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByText(/Функция появится после обновления базы данных/),
+  ).toBeVisible();
+  await expect(layer(page)).toHaveCount(0);
 });

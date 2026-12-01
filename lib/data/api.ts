@@ -1,9 +1,9 @@
 import {
   BACKGROUND_STORAGE_KEY,
   NO_BACKGROUND,
-  normalizePrefs,
+  rawPrefs,
   type BackgroundPrefs,
-} from "@/lib/backgrounds";
+} from "@/lib/background-prefs";
 import {
   materialPath,
   submissionPath,
@@ -404,7 +404,8 @@ export type DataApi = {
   setMyAccent: (accent: AccentId | null) => Promise<void>;
   /**
    * Фон кабинета (миграция 20261203120000_ui_prefs): нет строки или таблицы
-   * ещё нет — «Без фона». Кеш на устройстве — setPersonalBackground().
+   * ещё нет — «Без фона». Как сохранено, без проверки по каталогу —
+   * normalizePrefs() у вызывающего. Кеш на устройстве — setPersonalBackground().
    */
   getMyBackground: () => Promise<BackgroundPrefs>;
   /** Сохранить фон; backgroundId null — «Без фона». */
@@ -2353,7 +2354,7 @@ export function createDataApi(store: DataStore): DataApi {
     async getMyBackground() {
       try {
         const raw = localStorage.getItem(BACKGROUND_STORAGE_KEY);
-        return raw ? normalizePrefs(JSON.parse(raw)) : NO_BACKGROUND;
+        return raw ? rawPrefs(JSON.parse(raw)) : NO_BACKGROUND;
       } catch {
         return NO_BACKGROUND;
       }

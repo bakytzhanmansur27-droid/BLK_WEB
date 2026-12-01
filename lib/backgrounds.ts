@@ -9,7 +9,18 @@
  * Акцент учреждения и личный акцент — отдельно, фон их не меняет.
  */
 import { BACKGROUND_FILES, type BackgroundFile } from "./backgrounds-data";
+import {
+  BLUR_DEFAULT,
+  BLUR_MAX,
+  BLUR_MIN,
+  DIM_DEFAULT,
+  DIM_MAX,
+  NO_BACKGROUND,
+  type BackgroundPrefs,
+} from "./background-prefs";
 import type { Locale } from "./i18n/config";
+
+export * from "./background-prefs";
 
 export const BACKGROUND_CATEGORIES = [
   "city",
@@ -21,13 +32,6 @@ export const BACKGROUND_CATEGORIES = [
 ] as const;
 export type BackgroundCategory = (typeof BACKGROUND_CATEGORIES)[number];
 
-/** Размытие слоя, CSS px. */
-export const BLUR_MIN = 8;
-export const BLUR_MAX = 40;
-export const BLUR_DEFAULT = 20;
-/** Затемнение слоя, %: нижняя граница — minDim фона. */
-export const DIM_MAX = 75;
-export const DIM_DEFAULT = 35;
 
 type Names = Record<Locale, string>;
 const n = (ru: string, kk: string, en: string): Names => ({ ru, kk, en });
@@ -249,19 +253,6 @@ export const backgroundsOf = (category: BackgroundCategory) =>
 export const backgroundName = (b: Background, lang: Locale) =>
   b.name[lang] ?? b.name.ru;
 
-/** Выбор пользователя: фон (null — «Без фона»), размытие px, затемнение %. */
-export type BackgroundPrefs = {
-  backgroundId: string | null;
-  blur: number;
-  dim: number;
-};
-
-export const NO_BACKGROUND: BackgroundPrefs = {
-  backgroundId: null,
-  blur: BLUR_DEFAULT,
-  dim: DIM_DEFAULT,
-};
-
 /** Нижняя граница затемнения фона, %. */
 export const dimMin = (b: Background | null) =>
   b ? Math.min(DIM_MAX, b.minDim) : 0;
@@ -314,6 +305,3 @@ export function withBackground(
 export const samePrefs = (a: BackgroundPrefs, b: BackgroundPrefs) =>
   a.backgroundId === b.backgroundId &&
   (a.backgroundId === null || (a.blur === b.blur && a.dim === b.dim));
-
-/** Кеш выбора на устройстве (lib/data/personal-background.ts); blk:* — стирается при выходе. */
-export const BACKGROUND_STORAGE_KEY = "blk:background";

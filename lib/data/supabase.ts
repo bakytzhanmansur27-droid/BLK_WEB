@@ -63,7 +63,7 @@ import { normalizeDepartmentName } from "./departments";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET, toAccentId } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
-import { NO_BACKGROUND, normalizePrefs } from "@/lib/backgrounds";
+import { NO_BACKGROUND, rawPrefs } from "@/lib/background-prefs";
 import { retryStatementTimeout } from "./pagination";
 import { readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
@@ -2518,7 +2518,7 @@ export function createSupabaseData(
         background_blur: number;
         background_dim: number;
       } | null;
-      return normalizePrefs(
+      return rawPrefs(
         row && {
           backgroundId: row.background_id,
           blur: row.background_blur,
@@ -2528,11 +2528,11 @@ export function createSupabaseData(
     },
 
     async setMyBackground(prefs) {
-      const p = normalizePrefs(prefs);
+      // Границы по каталогу проверил вызывающий (normalizePrefs), база — общие
       const { error } = await client().rpc("set_my_background", {
-        p_background: p.backgroundId,
-        p_blur: p.blur,
-        p_dim: p.dim,
+        p_background: prefs.backgroundId,
+        p_blur: Math.round(prefs.blur),
+        p_dim: Math.round(prefs.dim),
       });
       if (!error) return;
       if (error.code === "PGRST202" || error.code === "42883")
