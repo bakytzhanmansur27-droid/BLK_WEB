@@ -9,7 +9,7 @@
 --   b.sarsenbaev@blk.edu (T-001), d.seitkazy@blk.edu (ST-24002) и хотя бы один
 --   профиль с role = 'admin' в их учреждении (берётся первый по created_at)
 -- и демо-данные (seed.sql): пары, задания, сдачи, оценки.
--- Миграции до 20261201120000_curator_group должны быть применены.
+-- Миграции до 20261203120000_ui_prefs должны быть применены.
 -- Раздел tenants создаёт второе учреждение с теми же кодами (группа CS-2401,
 -- T-001, ST-24002), своими админом, преподавателем и студентом, раздел
 -- groups — группу «ИС 2-23 (каз)», раздел import — учреждение с админом,
@@ -1627,6 +1627,8 @@ begin
     -- Память Blink студента второго (как от сервера)
     insert into public.blink_memory (institution_id, profile_id, fact, category)
     values (i2, u_stu2, 'rls-test: готовлюсь к сессии', 'goal');
+    -- Фон кабинета студента второго (как от set_my_background)
+    insert into public.ui_prefs (institution_id, profile_id, background_id) values (i2, u_stu2, '0894');
     -- Экзамен группы второго и его тренировка (как от submit_exam_practice)
     if to_regclass('public.exams') is not null then
       execute format($e$
@@ -2870,6 +2872,8 @@ declare
     'blink_attachment_upload_ok',
     -- свой флаг памяти Blink (миграция 20261126120000_blink_memory)
     'set_my_blink_memory',
+    -- свой фон кабинета (миграция 20261203120000_ui_prefs)
+    'set_my_background',
     -- экзамены: пул подготовки и сдача тренировки (миграция 20261128120000_exams;
     -- чужой и не своей группы экзамен — «не найден», проверки — раздел exams)
     'exam_practice_pool', 'submit_exam_practice',
@@ -5307,6 +5311,113 @@ begin
   perform pg_temp.check('blink_memory', 'студент не меняет флаг учреждения', pg_temp.denied(m_inst_stu), m_inst_stu);
   perform pg_temp.check('blink_memory', 'админ меняет флаг своего учреждения', m_inst_adm = 'ok:1', m_inst_adm);
   perform pg_temp.check('blink_memory', 'память выключена учреждением — база не пишет', m_off_inst like 'error:%выключена%', m_off_inst);
+end;
+$$;
+
+-- =============================================================================
+-- Фон кабинета (миграция 20261203120000_ui_prefs): ui_prefs — строка на
+-- профиль. Читает только владелец: преподаватель, админ учреждения, anon —
+-- не видят. Пишет только set_my_background (свой профиль, учреждение из
+-- профиля); прямых insert / update / delete у клиента нет; размытие 8–40,
+-- затемнение 0–75, id фона — только [a-z0-9-]. null — «Без фона». Всё
+-- откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  adm text;
+  v_inst uuid;
+  v_suid uuid;
+  u_err text;
+  u_saved text;
+  u_own text;
+  u_tea text;
+  u_adm text;
+  u_anon text;
+  u_ins text;
+  u_upd text;
+  u_del text;
+  u_bad_id text;
+  u_blur text;
+  u_dim text;
+  u_anon_rpc text;
+  u_reset text;
+  u_tea_own text;
+begin
+  select s.profile_id, s.institution_id into v_suid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_suid is null or adm is null or to_regclass('public.ui_prefs') is null then
+    perform pg_temp.check('ui_prefs', 'фон кабинета', null,
+      'нет тестовых аккаунтов или таблицы ui_prefs — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+
+    perform pg_temp.login(stu);
+    perform public.set_my_background('0894', 24, 60);
+    reset role;
+    perform pg_temp.clear_claims();
+    select concat_ws(' · ', background_id, background_blur, background_dim, (institution_id = v_inst)::text)
+      into u_saved from public.ui_prefs where profile_id = v_suid;
+
+    u_own := pg_temp.val(stu, 'select background_id from public.ui_prefs');
+    u_tea := pg_temp.val(tea, format('select count(*) from public.ui_prefs where profile_id = %L', v_suid));
+    u_adm := pg_temp.val(adm, format('select count(*) from public.ui_prefs where profile_id = %L', v_suid));
+    u_anon := pg_temp.val(null, 'select count(*) from public.ui_prefs');
+    u_ins := pg_temp.run(tea, format(
+      'insert into public.ui_prefs (institution_id, profile_id, background_id) values (%L, %L, ''0895'')', v_inst, v_suid));
+    u_upd := pg_temp.run(stu, 'update public.ui_prefs set background_dim = 0');
+    u_del := pg_temp.run(stu, 'delete from public.ui_prefs');
+    u_bad_id := pg_temp.run(stu, 'select public.set_my_background(''../etc'', 20, 40)');
+    u_blur := pg_temp.run(stu, 'select public.set_my_background(''0894'', 7, 40)');
+    u_dim := pg_temp.run(stu, 'select public.set_my_background(''0894'', 20, 80)');
+    u_anon_rpc := pg_temp.run(null, 'select public.set_my_background(''0894'', 20, 40)');
+    -- Преподаватель пишет только свою строку — студенческая не меняется
+    perform pg_temp.login(tea);
+    perform public.set_my_background('0930', 10, 50);
+    reset role;
+    perform pg_temp.clear_claims();
+    select count(*)::text || ' · ' || (select background_id from public.ui_prefs where profile_id = v_suid)
+      into u_tea_own from public.ui_prefs;
+
+    perform pg_temp.login(stu);
+    perform public.set_my_background(null, 20, 35);
+    reset role;
+    perform pg_temp.clear_claims();
+    select coalesce(background_id, 'null') into u_reset from public.ui_prefs where profile_id = v_suid;
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then u_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('ui_prefs', 'сценарии выполнились без ошибок', u_err is null, u_err);
+  perform pg_temp.check('ui_prefs', 'set_my_background сохраняет свой фон (учреждение — из профиля)',
+    u_saved = '0894 · 24 · 60 · true', u_saved);
+  perform pg_temp.check('ui_prefs', 'студент видит свой фон', u_own = '0894', u_own);
+  perform pg_temp.check('ui_prefs', 'преподаватель не видит фон студента', u_tea = '0', u_tea);
+  perform pg_temp.check('ui_prefs', 'админ учреждения не видит фон студента', u_adm = '0', u_adm);
+  perform pg_temp.check('ui_prefs', 'anon не видит', u_anon = '0' or u_anon like 'error:%', u_anon);
+  perform pg_temp.check('ui_prefs', 'клиент не вставляет строку напрямую', u_ins like 'error:%permission denied%', u_ins);
+  perform pg_temp.check('ui_prefs', 'клиент не меняет строку напрямую', pg_temp.denied(u_upd), u_upd);
+  perform pg_temp.check('ui_prefs', 'клиент не удаляет строку напрямую', pg_temp.denied(u_del), u_del);
+  perform pg_temp.check('ui_prefs', 'неизвестный формат id — отказ', u_bad_id like 'error:%', u_bad_id);
+  perform pg_temp.check('ui_prefs', 'размытие вне 8–40 — отказ', u_blur like 'error:%', u_blur);
+  perform pg_temp.check('ui_prefs', 'затемнение вне 0–75 — отказ', u_dim like 'error:%', u_dim);
+  perform pg_temp.check('ui_prefs', 'anon не вызывает set_my_background', u_anon_rpc like 'error:%', u_anon_rpc);
+  perform pg_temp.check('ui_prefs', 'другой пользователь пишет только свою строку', u_tea_own = '2 · 0894', u_tea_own);
+  perform pg_temp.check('ui_prefs', 'null — снова «Без фона»', u_reset = 'null', u_reset);
 end;
 $$;
 
