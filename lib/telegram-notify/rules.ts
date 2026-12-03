@@ -80,6 +80,48 @@ export function reportRanges(now: Date, pilotStart: string) {
   };
 }
 
+/** Сводка «за последние N дней» (?days=N): допустимые N. */
+export const REPORT_DAYS_MIN = 1;
+export const REPORT_DAYS_MAX = 60;
+
+/**
+ * ?days= из адреса: null — параметра нет, "invalid" — не целое число
+ * в пределах REPORT_DAYS_MIN…REPORT_DAYS_MAX (только цифры, без знаков).
+ */
+export function parseReportDays(value: string | null): number | null | "invalid" {
+  if (value === null) return null;
+  if (!/^\d{1,3}$/.test(value)) return "invalid";
+  const n = Number(value);
+  return n >= REPORT_DAYS_MIN && n <= REPORT_DAYS_MAX ? n : "invalid";
+}
+
+/**
+ * N полных дней Алматы до сегодня и N дней перед ними. Подпись — «ДД.ММ–ДД.ММ»,
+ * у одного дня — «ДД.ММ».
+ */
+export function periodRanges(now: Date, days: number) {
+  const today = almatyDate(now);
+  const range = (from: string, to: string): Range => {
+    const last = addDays(to, -1);
+    return {
+      from: almatyDayStart(from),
+      to: almatyDayStart(to),
+      label: from === last ? shortDate(from) : `${shortDate(from)}–${shortDate(last)}`,
+    };
+  };
+  const start = addDays(today, -days);
+  return { cur: range(start, today), prev: range(addDays(start, -days), start) };
+}
+
+/** «1 день», «3 дня», «14 дней», «21 день». */
+export function daysWord(n: number) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} день`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} дня`;
+  return `${n} дней`;
+}
+
 // -----------------------------------------------------------------------------
 // Кулдауны и «восстановилось»
 // -----------------------------------------------------------------------------

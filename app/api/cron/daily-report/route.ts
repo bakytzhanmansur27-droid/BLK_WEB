@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/supabase/errors";
 import { sameSite } from "@/lib/supabase/route-auth";
 import { isCronSecret, dailyMessages } from "@/lib/telegram-notify/daily";
+import { parseReportDays } from "@/lib/telegram-notify/rules";
 import { dutyTick } from "@/lib/telegram-notify/alerts";
 import { morningExtras } from "@/lib/telegram-notify/digest";
 import { dutyEnabled, sendTelegram } from "@/lib/telegram-notify/send";
@@ -16,7 +17,9 @@ export const maxDuration = 60;
  * GET — утренняя сводка «Telegram-дежурного» (Vercel Cron, 03:00 UTC =
  * 08:00 Алматы; по понедельникам — ещё недельная). Доступ — только
  * Authorization: Bearer CRON_SECRET. ?dry=1 — тексты в ответе без отправки,
- * ?weekly=1 — недельная в любой день. В тексте только числа и названия
+ * ?weekly=1 — недельная в любой день, ?days=N (1–60) — вместо недельной
+ * сводка за последние N дней против N дней перед ними (иное значение — 400).
+ * В тексте только числа и названия
  * групп и учреждений.
  */
 export async function GET(request: Request) {
@@ -31,6 +34,9 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
   const dry = params.get("dry") === "1";
+  const days = parseReportDays(params.get("days"));
+  if (days === "invalid")
+    return NextResponse.json({ ok: false, error: "invalid_days" }, { status: 400 });
   if (!process.env.SUPABASE_SECRET_KEY || (!dry && !dutyEnabled()))
     return NextResponse.json({ ok: false, error: "telegram_not_configured" }, { status: 503 });
 
@@ -40,6 +46,7 @@ export async function GET(request: Request) {
     const extras = await morningExtras(admin, now);
     const messages = await dailyMessages(admin, now, {
       weekly: params.get("weekly") === "1" ? true : undefined,
+      days: days ?? undefined,
       extra: extras.lines,
     });
     if (dry) return NextResponse.json({ ok: true, messages });
