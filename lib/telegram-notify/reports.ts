@@ -4,7 +4,7 @@
  * только текст. Чистые функции: проверки — scripts/telegram-duty.test.ts.
  */
 import { escapeHtml, num, pct } from "./format";
-import { percent, shortDate, trend } from "./rules";
+import { daysWord, percent, shortDate, trend } from "./rules";
 
 export type InstitutionStats = {
   name: string;
@@ -163,8 +163,7 @@ export function dailyText(parts: { date: string; pilot: string; platform: string
 const cmp = (label: string, cur: number, prev: number) =>
   `${label}: ${num(cur)} (было ${num(prev)}, ${trend(cur, prev)})`;
 
-/** Недельная сводка: те же показатели за 7 дней против прошлых 7. */
-export function weeklyText(p: {
+export type ComparisonParts = {
   label: string;
   prevLabel: string;
   cur: PlatformStats;
@@ -172,11 +171,20 @@ export function weeklyText(p: {
   pilotGroup?: string;
   pilotCur?: PilotStats;
   pilotPrev?: PilotStats;
-}) {
+};
+
+/** Недельная сводка: те же показатели за 7 дней против прошлых 7. */
+export const weeklyText = (p: ComparisonParts) => comparisonText("Неделя", p);
+
+/** Сводка «за последние N дней» (?days=N) против N дней перед ними. */
+export const periodText = (days: number, p: ComparisonParts) =>
+  comparisonText(`За ${daysWord(days)}`, p);
+
+function comparisonText(title: string, p: ComparisonParts) {
   const c = platformTotals(p.cur);
   const v = platformTotals(p.prev);
   const lines = [
-    `<b>Неделя · ${escapeHtml(p.label)}</b>`,
+    `<b>${escapeHtml(title)} · ${escapeHtml(p.label)}</b>`,
     `Сравнение с ${escapeHtml(p.prevLabel)}`,
     "",
     "<b>Вся платформа</b>",

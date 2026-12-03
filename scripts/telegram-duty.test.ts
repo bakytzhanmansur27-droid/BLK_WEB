@@ -12,11 +12,16 @@ import {
   aiWindow,
   alertStep,
   almatyDate,
+  daysWord,
   digestDue,
   isQuietHours,
   loginWindow,
+  parseReportDays,
   percent,
+  periodRanges,
   pilotConfig,
+  REPORT_DAYS_MAX,
+  REPORT_DAYS_MIN,
   reportRanges,
   serverWindow,
   trend,
@@ -24,6 +29,7 @@ import {
 } from "../lib/telegram-notify/rules";
 import {
   dailyText,
+  periodText,
   pilotBlock,
   pilotNotStarted,
   platformBlock,
@@ -267,6 +273,68 @@ describe("тексты сводок", () => {
     assert.match(t, /Активные студенты: 30 \(было 20, ↑ 50%\)/);
     assert.match(t, /Ошибок сервера: 0 \(было 4, ↓ 100%\)/);
     assert.match(t, /Пройдено тестов: 7 \(было 14, ↓ 50%\)/);
+  });
+
+  it("?days=N: границы 1–60, остальное — invalid, без параметра — null", () => {
+    assert.equal(REPORT_DAYS_MIN, 1);
+    assert.equal(REPORT_DAYS_MAX, 60);
+    assert.equal(parseReportDays(null), null);
+    assert.equal(parseReportDays("1"), 1);
+    assert.equal(parseReportDays("14"), 14);
+    assert.equal(parseReportDays("60"), 60);
+    assert.equal(parseReportDays("01"), 1);
+    for (const bad of ["", "0", "61", "100", "-1", "1.5", "7d", " 7", "1e1", "0x10", "abc", "9999"])
+      assert.equal(parseReportDays(bad), "invalid", bad);
+  });
+
+  it("?days=N: периоды — N полных дней Алматы до сегодня и N перед ними", () => {
+    // 03.12.2026 10:00 Алматы
+    const now = new Date("2026-12-03T05:00:00Z");
+    const p = periodRanges(now, 14);
+    assert.equal(p.cur.label, "19.11–02.12");
+    assert.equal(p.prev.label, "05.11–18.11");
+    assert.equal(p.cur.to.toISOString(), "2026-12-02T19:00:00.000Z");
+    assert.equal(p.cur.from.toISOString(), "2026-11-18T19:00:00.000Z");
+    assert.equal(p.prev.to.getTime(), p.cur.from.getTime());
+    assert.equal(p.cur.to.getTime() - p.cur.from.getTime(), 14 * 86_400_000);
+    const one = periodRanges(now, 1);
+    assert.equal(one.cur.label, "02.12");
+    assert.equal(one.prev.label, "01.12");
+    const max = periodRanges(now, 60);
+    assert.equal(max.cur.label, "04.10–02.12");
+    assert.equal(max.prev.label, "05.08–03.10");
+    // Совпадает с недельной при N = 7
+    const w = reportRanges(now, "2026-11-30");
+    const seven = periodRanges(now, 7);
+    assert.deepEqual(seven.cur, w.week);
+    assert.deepEqual(seven.prev, w.prevWeek);
+  });
+
+  it("?days=N: формат — заголовок «За N дней», те же показатели, что в недельной", () => {
+    assert.equal(daysWord(1), "1 день");
+    assert.equal(daysWord(3), "3 дня");
+    assert.equal(daysWord(11), "11 дней");
+    assert.equal(daysWord(14), "14 дней");
+    assert.equal(daysWord(21), "21 день");
+    assert.equal(daysWord(22), "22 дня");
+    assert.equal(daysWord(60), "60 дней");
+    const cur: PlatformStats = { institutions: [inst("К", 30)], server_errors: [] };
+    const prev: PlatformStats = { institutions: [inst("К", 20)], server_errors: [{ route: "/x", n: 4 }] };
+    const parts = {
+      label: "19.11–02.12", prevLabel: "05.11–18.11", cur, prev,
+      pilotGroup: "ПРПО-1", pilotCur: PILOT, pilotPrev: { ...PILOT, tests: 14 },
+    };
+    const t = periodText(14, parts);
+    assert.match(t, /^<b>За 14 дней · 19\.11–02\.12<\/b>\nСравнение с 05\.11–18\.11\n/);
+    assert.match(t, /<b>Вся платформа<\/b>/);
+    assert.match(t, /Активные студенты: 30 \(было 20, ↑ 50%\)/);
+    assert.match(t, /<b>Пилот ПРПО-1<\/b>/);
+    assert.match(t, /Пройдено тестов: 7 \(было 14, ↓ 50%\)/);
+    // Тело — как у недельной, отличается только заголовок
+    const body = (s: string) => s.split("\n").slice(1).join("\n");
+    assert.equal(body(t), body(weeklyText(parts)));
+    assert.match(weeklyText(parts), /^<b>Неделя · 19\.11–02\.12<\/b>/);
+    assert.match(periodText(1, { ...parts, label: "02.12" }), /^<b>За 1 день · 02\.12<\/b>/);
   });
 
   it("в текстах нет личных данных: только числа, группы, учреждения", () => {

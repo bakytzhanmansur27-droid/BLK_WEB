@@ -5,13 +5,14 @@ import type { AdminClient } from "@/lib/supabase/admin";
 import {
   dailyText,
   pilotBlock,
+  periodText,
   pilotNotStarted,
   platformBlock,
   weeklyText,
   type PilotStats,
   type PlatformStats,
 } from "./reports";
-import { pilotConfig, reportRanges, type Range } from "./rules";
+import { periodRanges, pilotConfig, reportRanges, type Range } from "./rules";
 
 /** Bearer = CRON_SECRET (Vercel Cron), сравнение без утечки по времени. */
 export function isCronSecret(authorization: string | null) {
@@ -46,13 +47,14 @@ async function pilot(admin: AdminClient, group: string, r: Range): Promise<Pilot
 
 /**
  * Сообщения утренней сводки на момент now: сводка дня и по понедельникам
- * (или weekly) — недельная. extra — строки «за ночь» (первые входы и
- * приглашения, накопленные в тихие часы).
+ * (или weekly) — недельная; days — вместо недельной сводка за последние
+ * N дней против N дней перед ними. extra — строки «за ночь» (первые входы
+ * и приглашения, накопленные в тихие часы).
  */
 export async function dailyMessages(
   admin: AdminClient,
   now: Date,
-  opts: { weekly?: boolean; extra?: string[] } = {},
+  opts: { weekly?: boolean; days?: number; extra?: string[] } = {},
 ): Promise<string[]> {
   const { group, start } = pilotConfig();
   const r = reportRanges(now, start);
@@ -74,24 +76,29 @@ export async function dailyMessages(
     }),
   ];
 
-  if (opts.weekly ?? r.isMonday) {
-    const [cur, prev, pilotCur, pilotPrev] = await Promise.all([
-      platform(admin, r.week),
-      platform(admin, r.prevWeek),
-      r.pilotStarted ? pilot(admin, group, r.week) : Promise.resolve(undefined),
-      r.pilotStarted ? pilot(admin, group, r.prevWeek) : Promise.resolve(undefined),
+  const compare = async (cur: Range, prev: Range) => {
+    const [c, p, pilotCur, pilotPrev] = await Promise.all([
+      platform(admin, cur),
+      platform(admin, prev),
+      r.pilotStarted ? pilot(admin, group, cur) : Promise.resolve(undefined),
+      r.pilotStarted ? pilot(admin, group, prev) : Promise.resolve(undefined),
     ]);
-    messages.push(
-      weeklyText({
-        label: r.week.label,
-        prevLabel: r.prevWeek.label,
-        cur,
-        prev,
-        pilotGroup: group,
-        pilotCur,
-        pilotPrev,
-      }),
-    );
+    return {
+      label: cur.label,
+      prevLabel: prev.label,
+      cur: c,
+      prev: p,
+      pilotGroup: group,
+      pilotCur,
+      pilotPrev,
+    };
+  };
+
+  if (opts.days) {
+    const p = periodRanges(now, opts.days);
+    messages.push(periodText(opts.days, await compare(p.cur, p.prev)));
+  } else if (opts.weekly ?? r.isMonday) {
+    messages.push(weeklyText(await compare(r.week, r.prevWeek)));
   }
   return messages;
 }
