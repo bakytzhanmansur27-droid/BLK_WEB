@@ -57,3 +57,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" "https://<адрес>/api/cron/dail
 # отправить сводку (и недельную в любой день)
 curl -H "Authorization: Bearer $CRON_SECRET" "https://<адрес>/api/cron/daily-report?weekly=1"
 ```
+
+## QR-отметки в сводке (03.12)
+
+27.11 сводка показала «QR-отметок: 0», хотя 7 студентов ПРПО отсканировали QR: преподаватель сразу поправил им «опоздал» на «присутствовал», а правка с клиента ставит `method = manual` (`attendance_direct_write`, `session_id` остаётся). Сводки считали только `method = 'qr'`. Теперь QR — `telegram_is_qr()` (миграция `20261203130000_telegram_qr_metric`): present/late и `method = qr` или строка сессии QR, изменённая до её завершения; «отсутствовал», исправленный после «Завершить», — не QR. Проверка — раздел `telegram` `rls-test.sql`.
