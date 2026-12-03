@@ -6400,6 +6400,48 @@ begin
 end;
 $$;
 
+-- telegram: QR-отметка в сводке — скан, даже если преподаватель потом
+-- поправил статус (method → manual, session_id остаётся; миграция
+-- 20261203130000_telegram_qr_metric). Сессия — с откатом
+do $$
+declare
+  v_lesson public.lessons;
+  v_session uuid;
+  v_res text;
+  r jsonb;
+begin
+  select * into v_lesson from public.lessons limit 1;
+  if v_lesson.id is null then
+    perform pg_temp.check('telegram', 'QR в сводке: скан с поправленным статусом', null, 'нет пар');
+    return;
+  end if;
+  begin
+    insert into public.attendance_sessions (institution_id, lesson_id, teacher_id, date, started_at, closed_at)
+    values (v_lesson.institution_id, v_lesson.id, v_lesson.teacher_id, current_date,
+            now() - interval '30 minutes', now() - interval '5 minutes')
+    returning id into v_session;
+    r := jsonb_build_object('institution_id', v_lesson.institution_id, 'lesson_id', v_lesson.id,
+                            'date', current_date, 'student_id', 'x', 'present', true);
+    select string_agg(public.telegram_is_qr(jsonb_populate_record(null::public.attendance, r || c))::text, ',' order by n)
+      into v_res
+      from (values
+        (1, jsonb_build_object('status', 'late', 'method', 'qr', 'session_id', v_session, 'marked_at', now() - interval '20 minutes')),
+        (2, jsonb_build_object('status', 'absent', 'method', 'qr', 'session_id', v_session, 'marked_at', now() - interval '5 minutes')),
+        (3, jsonb_build_object('status', 'present', 'method', 'manual', 'session_id', v_session, 'marked_at', now() - interval '19 minutes')),
+        (4, jsonb_build_object('status', 'present', 'method', 'manual', 'session_id', v_session, 'marked_at', now())),
+        (5, jsonb_build_object('status', 'late', 'method', 'manual', 'marked_at', now() - interval '19 minutes'))
+      ) t(n, c);
+    raise exception 'rollback';
+  exception when others then
+    if sqlerrm <> 'rollback' then v_res := 'error: ' || sqlerrm; end if;
+  end;
+  -- скан; «отсутствовал» от «Завершить»; скан, поправленный до завершения;
+  -- «отсутствовал», исправленный после завершения; ручная без сессии
+  perform pg_temp.check('telegram', 'QR в сводке: скан с поправленным статусом считается, ручные — нет',
+    v_res = 'true,false,true,false,false', v_res);
+end;
+$$;
+
 select n, area, result, check_name, detail
   from pg_temp.rls_results
  order by (result = 'PASS'), n;
