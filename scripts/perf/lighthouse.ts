@@ -64,6 +64,12 @@ const ALL_PAGES: { key: string; path: string; flags: string[] }[] = [
     path: "/m/teacher",
     flags: ["--force-prefers-reduced-motion"],
   },
+  // Кабинет студента в демо (без входа) и его экраны Blink и Расписание
+  { key: "student-web", path: "/student", flags: ["--force-prefers-reduced-motion"] },
+  { key: "student-web#blink", path: "/student#blink", flags: ["--force-prefers-reduced-motion"] },
+  { key: "student-web#schedule", path: "/student#schedule", flags: ["--force-prefers-reduced-motion"] },
+  { key: "/m/student#blink", path: "/m/student#blink", flags: ["--force-prefers-reduced-motion"] },
+  { key: "/m/student#schedule", path: "/m/student#schedule", flags: ["--force-prefers-reduced-motion"] },
 ];
 
 const args = process.argv.slice(2);
@@ -76,6 +82,8 @@ const runs = Math.max(1, Number(opt("runs", "3")) || 3);
 const throttling =
   opt("throttling", "devtools") === "simulate" ? "simulate" : "devtools";
 const target = opt("target", "demo") === "staging" ? "staging" : "demo";
+/** --preset desktop — настольный профиль Lighthouse (иначе mobile) */
+const preset = opt("preset", "mobile") === "desktop" ? "desktop" : "mobile";
 /** --pages /,/kk — только эти страницы (ключи ALL_PAGES через запятую) */
 const only = opt("pages", "")
   .split(",")
@@ -239,6 +247,10 @@ async function main() {
       throw new Error("STOP: сборка не на staging — пересоберите");
 
     const { default: lighthouse } = await import("lighthouse");
+    const config =
+      preset === "desktop"
+        ? (await import("lighthouse/core/config/desktop-config.js")).default
+        : undefined;
     const chromeLauncher = await import("chrome-launcher");
     const outDir = join(OUT_ROOT, ".lighthouse", label);
     mkdirSync(outDir, { recursive: true });
@@ -264,7 +276,7 @@ async function main() {
             onlyCategories: ["performance", "accessibility"],
             throttlingMethod: throttling,
             ...(cookie ? { extraHeaders: { Cookie: cookie } } : {}),
-          });
+          }, config);
           if (!res) throw new Error(`Lighthouse не вернул отчёт для ${page}`);
           writeFileSync(
             join(outDir, `${page.replace(/\W+/g, "_")}-${i + 1}.json`),
@@ -298,6 +310,7 @@ async function main() {
           label,
           date: new Date().toISOString(),
           target,
+          preset,
           throttling,
           runs,
           pages: results,
@@ -310,7 +323,7 @@ async function main() {
     const kb = (b: number) => `${Math.round(b / 1024)} КБ`;
     const s = (ms: number) => `${(ms / 1000).toFixed(2)} с`;
     console.log(
-      `\nLighthouse mobile (${target}, ${throttling}), ${label}, медиана из ${runs}:`,
+      `\nLighthouse ${preset} (${target}, ${throttling}), ${label}, медиана из ${runs}:`,
     );
     console.log(
       "страница | score | a11y | FCP | LCP | TBT | CLS | JS до load (запросов) | JS всего | шрифты",

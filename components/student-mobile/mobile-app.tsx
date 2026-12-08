@@ -95,6 +95,10 @@ const loadScanner = () => import("./qr-scanner");
 const loadTest = () => import("./mobile-test");
 // Blink — свой экран (#blink): код — когда карточка на Главной видна (BlinkEntry)
 const loadBlink = () => import("./blink");
+// Холодный старт сразу в чате (/m/student#blink, ссылка /m/student/blink):
+// код чата качается параллельно с гидрацией, а не после неё
+if (typeof window !== "undefined" && window.location.hash === "#blink")
+  void loadBlink();
 const GradesScreen = dynamic(() => loadGrades().then((m) => m.GradesScreen));
 const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
 const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));

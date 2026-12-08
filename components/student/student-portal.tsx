@@ -60,6 +60,9 @@ const PRELOAD = [
   () => import("./deanery-tab"),
   () => import("./web-blink"),
 ];
+// Холодный старт сразу в чате (/student#blink): код чата — параллельно с гидрацией
+if (typeof window !== "undefined" && window.location.hash === "#blink")
+  void import("./web-blink");
 const WebBlink = dynamic(() => import("./web-blink").then((m) => m.WebBlink), {
   ssr: false,
   loading: () => <BlinkSkeleton role="student" wide />,

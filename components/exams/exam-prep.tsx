@@ -36,7 +36,16 @@ import {
 } from "@/lib/exams/readiness";
 import { tr } from "@/lib/i18n";
 import { CountdownChip } from "./exam-card";
-import { PracticeRunner } from "./practice-runner";
+import dynamic from "next/dynamic";
+import { usePreloadWhenIdle } from "@/components/ui/lazy-screens";
+
+// Тренажёр — только после выбора режима: свой чанк, экран подготовки легче
+const loadRunner = () => import("./practice-runner");
+const PracticeRunner = dynamic(
+  () => loadRunner().then((m) => m.PracticeRunner),
+  { ssr: false },
+);
+const PRELOAD_RUNNER = [loadRunner];
 
 type Loaded =
   | { status: "loading" }
@@ -102,6 +111,7 @@ export function ExamPrep({
   onBlink?: (question: string) => void;
 }) {
   const db = useDatabase();
+  usePreloadWhenIdle(PRELOAD_RUNNER);
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [run, setRun] = useState<{
     mode: PracticeMode;
