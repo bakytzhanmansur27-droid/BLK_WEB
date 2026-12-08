@@ -1,7 +1,9 @@
 import {
   BACKGROUND_STORAGE_KEY,
+  DEMO_PHOTO_PATH,
   NO_BACKGROUND,
   rawPrefs,
+  type BackgroundPhoto,
   type BackgroundPrefs,
 } from "@/lib/background-prefs";
 import {
@@ -233,6 +235,9 @@ export type PushSubscriptionInput = {
  * Две реализации с одним интерфейсом: localStorage (ниже) и Supabase
  * (./supabase). Изменяющие методы возвращают Promise и бросают DataError.
  */
+/** Демо: своё фото фона (blk:* — стирается при выходе). */
+const DEMO_PHOTO_KEY = "blk:background-photo";
+
 export type DataApi = {
   /** Откуда данные: браузер или база Supabase. */
   source: "local" | "supabase";
@@ -403,13 +408,27 @@ export type DataApi = {
   /** null — снова акцент учреждения. Кеш на устройстве — setPersonalAccent(). */
   setMyAccent: (accent: AccentId | null) => Promise<void>;
   /**
-   * Фон кабинета (миграция 20261203120000_ui_prefs): нет строки или таблицы
-   * ещё нет — «Без фона». Как сохранено, без проверки по каталогу —
-   * normalizePrefs() у вызывающего. Кеш на устройстве — setPersonalBackground().
+   * Фон кабинета (миграции 20261203120000_ui_prefs,
+   * 20261208120000_student_background_photo): нет строки или таблицы ещё
+   * нет — «Без фона». Как сохранено — normalizePrefs() у вызывающего. Кеш на
+   * устройстве — setPersonalBackground().
    */
   getMyBackground: () => Promise<BackgroundPrefs>;
-  /** Сохранить фон; backgroundId null — «Без фона». */
+  /** Сохранить выбор и ползунки; backgroundId null — «Без фона». */
   setMyBackground: (prefs: BackgroundPrefs) => Promise<void>;
+  /**
+   * Загрузить своё фото (уже сжатое, lib/image-compress.ts) в
+   * student-backgrounds/{uid}/bg.{ext} и выбрать его. Прежний файл с другим
+   * расширением удаляется. Возвращает путь и версию.
+   */
+  uploadBackgroundPhoto: (
+    blob: Blob,
+    ext: "webp" | "jpg",
+  ) => Promise<BackgroundPhoto>;
+  /** Удалить своё фото — и «Без фона». */
+  deleteBackgroundPhoto: () => Promise<void>;
+  /** Временная ссылка на фото (в демо — data: URL). */
+  getBackgroundPhotoUrl: (path: string) => Promise<string>;
   changePassword: (current: string, next: string) => Promise<void>;
 
   // Настройки учреждения (lib/data/institution.ts) — только админ.
@@ -2361,6 +2380,40 @@ export function createDataApi(store: DataStore): DataApi {
     },
 
     async setMyBackground() {},
+
+    // Демо: своё фото — data: URL на устройстве (~400 КБ после сжатия)
+    async uploadBackgroundPhoto(blob) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () =>
+          reject(new DataError(tr("errors.api.ne_udalos_prochitat_foto")));
+        reader.readAsDataURL(blob);
+      });
+      try {
+        localStorage.setItem(DEMO_PHOTO_KEY, dataUrl);
+      } catch {
+        throw new DataError(tr("common.backgrounds.ne_sohranilos"));
+      }
+      return {
+        path: DEMO_PHOTO_PATH,
+        version: Date.now(),
+      } satisfies BackgroundPhoto;
+    },
+
+    async deleteBackgroundPhoto() {
+      try {
+        localStorage.removeItem(DEMO_PHOTO_KEY);
+      } catch {
+        // Недоступно — удалять нечего
+      }
+    },
+
+    async getBackgroundPhotoUrl() {
+      const url = localStorage.getItem(DEMO_PHOTO_KEY);
+      if (!url) throw new DataError(tr("common.backgrounds.ne_sohranilos"));
+      return url;
+    },
 
     async updateInstitution(input) {
       checkInstitution(db(), input);

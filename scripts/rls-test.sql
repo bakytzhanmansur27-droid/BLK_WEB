@@ -1628,7 +1628,7 @@ begin
     insert into public.blink_memory (institution_id, profile_id, fact, category)
     values (i2, u_stu2, 'rls-test: готовлюсь к сессии', 'goal');
     -- Фон кабинета студента второго (как от set_my_background)
-    insert into public.ui_prefs (institution_id, profile_id, background_id) values (i2, u_stu2, '0894');
+    insert into public.ui_prefs (institution_id, profile_id, background_blur) values (i2, u_stu2, 12);
     -- Экзамен группы второго и его тренировка (как от submit_exam_practice)
     if to_regclass('public.exams') is not null then
       execute format($e$
@@ -2872,8 +2872,10 @@ declare
     'blink_attachment_upload_ok',
     -- свой флаг памяти Blink (миграция 20261126120000_blink_memory)
     'set_my_blink_memory',
-    -- свой фон кабинета (миграция 20261203120000_ui_prefs)
-    'set_my_background',
+    -- свой фон кабинета (миграция 20261203120000_ui_prefs) и своё фото
+    -- (миграция 20261208120000_student_background_photo; чужой путь — отказ,
+    -- раздел student_backgrounds)
+    'set_my_background', 'set_my_background_photo', 'student_background_path_ok',
     -- экзамены: пул подготовки и сдача тренировки (миграция 20261128120000_exams;
     -- чужой и не своей группы экзамен — «не найден», проверки — раздел exams)
     'exam_practice_pool', 'submit_exam_practice',
@@ -5319,8 +5321,9 @@ $$;
 -- профиль. Читает только владелец: преподаватель, админ учреждения, anon —
 -- не видят. Пишет только set_my_background (свой профиль, учреждение из
 -- профиля); прямых insert / update / delete у клиента нет; размытие 0–30,
--- затемнение 0–75, id фона — только [a-z0-9-]. null — «Без фона». Всё
--- откатывается.
+-- затемнение 0–75, фон — только null или 'photo' (миграция
+-- 20261208120000_student_background_photo: готовых фонов больше нет), 'photo'
+-- — только с загруженным фото. null — «Без фона». Всё откатывается.
 -- =============================================================================
 do $$
 declare
@@ -5344,6 +5347,7 @@ declare
   u_anon_rpc text;
   u_reset text;
   u_tea_own text;
+  u_no_photo text;
 begin
   select s.profile_id, s.institution_id into v_suid, v_inst
     from public.students s join auth.users u on u.id = s.profile_id
@@ -5362,8 +5366,13 @@ begin
     perform pg_temp.clear_claims();
     update public.app_settings set maintenance = false where id;
 
+    -- Фото уже загружено (как после upload в student-backgrounds)
+    insert into storage.objects (bucket_id, name, owner)
+    values ('student-backgrounds', v_suid || '/bg.webp', v_suid);
+    u_no_photo := pg_temp.run(stu, 'select public.set_my_background(''photo'', 24, 60)');
     perform pg_temp.login(stu);
-    perform public.set_my_background('0894', 24, 60);
+    perform public.set_my_background_photo(v_suid || '/bg.webp', 1765000000000);
+    perform public.set_my_background('photo', 24, 60);
     reset role;
     perform pg_temp.clear_claims();
     select concat_ws(' · ', background_id, background_blur, background_dim, (institution_id = v_inst)::text)
@@ -5374,16 +5383,16 @@ begin
     u_adm := pg_temp.val(adm, format('select count(*) from public.ui_prefs where profile_id = %L', v_suid));
     u_anon := pg_temp.val(null, 'select count(*) from public.ui_prefs');
     u_ins := pg_temp.run(tea, format(
-      'insert into public.ui_prefs (institution_id, profile_id, background_id) values (%L, %L, ''0895'')', v_inst, v_suid));
+      'insert into public.ui_prefs (institution_id, profile_id, background_blur) values (%L, %L, 10)', v_inst, v_suid));
     u_upd := pg_temp.run(stu, 'update public.ui_prefs set background_dim = 0');
     u_del := pg_temp.run(stu, 'delete from public.ui_prefs');
-    u_bad_id := pg_temp.run(stu, 'select public.set_my_background(''../etc'', 20, 40)');
-    u_blur := pg_temp.run(stu, 'select public.set_my_background(''0894'', 31, 40)');
-    u_dim := pg_temp.run(stu, 'select public.set_my_background(''0894'', 20, 80)');
-    u_anon_rpc := pg_temp.run(null, 'select public.set_my_background(''0894'', 20, 40)');
+    u_bad_id := pg_temp.run(stu, 'select public.set_my_background(''0894'', 20, 40)');
+    u_blur := pg_temp.run(stu, 'select public.set_my_background(''photo'', 31, 40)');
+    u_dim := pg_temp.run(stu, 'select public.set_my_background(''photo'', 20, 80)');
+    u_anon_rpc := pg_temp.run(null, 'select public.set_my_background(null, 20, 40)');
     -- Преподаватель пишет только свою строку — студенческая не меняется
     perform pg_temp.login(tea);
-    perform public.set_my_background('0930', 10, 50);
+    perform public.set_my_background(null, 10, 50);
     reset role;
     perform pg_temp.clear_claims();
     select count(*)::text || ' · ' || (select background_id from public.ui_prefs where profile_id = v_suid)
@@ -5403,21 +5412,193 @@ begin
   perform pg_temp.clear_claims();
 
   perform pg_temp.check('ui_prefs', 'сценарии выполнились без ошибок', u_err is null, u_err);
+  perform pg_temp.check('ui_prefs', '«Своё фото» без загруженного фото — отказ',
+    u_no_photo like 'error:%Сначала загрузите фото%', u_no_photo);
   perform pg_temp.check('ui_prefs', 'set_my_background сохраняет свой фон (учреждение — из профиля)',
-    u_saved = '0894 · 24 · 60 · true', u_saved);
-  perform pg_temp.check('ui_prefs', 'студент видит свой фон', u_own = '0894', u_own);
+    u_saved = 'photo · 24 · 60 · true', u_saved);
+  perform pg_temp.check('ui_prefs', 'студент видит свой фон', u_own = 'photo', u_own);
   perform pg_temp.check('ui_prefs', 'преподаватель не видит фон студента', u_tea = '0', u_tea);
   perform pg_temp.check('ui_prefs', 'админ учреждения не видит фон студента', u_adm = '0', u_adm);
   perform pg_temp.check('ui_prefs', 'anon не видит', u_anon = '0' or u_anon like 'error:%', u_anon);
   perform pg_temp.check('ui_prefs', 'клиент не вставляет строку напрямую', u_ins like 'error:%permission denied%', u_ins);
   perform pg_temp.check('ui_prefs', 'клиент не меняет строку напрямую', pg_temp.denied(u_upd), u_upd);
   perform pg_temp.check('ui_prefs', 'клиент не удаляет строку напрямую', pg_temp.denied(u_del), u_del);
-  perform pg_temp.check('ui_prefs', 'неизвестный формат id — отказ', u_bad_id like 'error:%', u_bad_id);
+  perform pg_temp.check('ui_prefs', 'готовый фон из прежней коллекции — отказ', u_bad_id like 'error:%Неизвестный фон%', u_bad_id);
   perform pg_temp.check('ui_prefs', 'размытие вне 0–30 — отказ', u_blur like 'error:%', u_blur);
   perform pg_temp.check('ui_prefs', 'затемнение вне 0–75 — отказ', u_dim like 'error:%', u_dim);
   perform pg_temp.check('ui_prefs', 'anon не вызывает set_my_background', u_anon_rpc like 'error:%', u_anon_rpc);
-  perform pg_temp.check('ui_prefs', 'другой пользователь пишет только свою строку', u_tea_own = '2 · 0894', u_tea_own);
+  perform pg_temp.check('ui_prefs', 'другой пользователь пишет только свою строку', u_tea_own = '2 · photo', u_tea_own);
   perform pg_temp.check('ui_prefs', 'null — снова «Без фона»', u_reset = 'null', u_reset);
+end;
+$$;
+
+-- =============================================================================
+-- Своё фото фона (миграция 20261208120000_student_background_photo): приватный
+-- бакет student-backgrounds, путь {uid}/bg.webp | {uid}/bg.jpg. Студент
+-- читает, загружает, заменяет и удаляет только своё; фото другого студента
+-- своего учреждения и другого учреждения — не читает, не меняет, не удаляет,
+-- в чужую папку не загружает; другое имя файла — нет; преподаватель и админ
+-- фото не загружают и чужое не видят; anon — ничего. set_my_background_photo —
+-- только свой путь и только загруженный файл; null — фото и выбор сброшены.
+-- Всё откатывается.
+-- =============================================================================
+do $$
+declare
+  stu constant text := 'd.seitkazy@blk.edu';
+  tea constant text := 'b.sarsenbaev@blk.edu';
+  oth constant text := 'bg.other@rls.test';
+  far constant text := 'bg.far@rls.test';
+  u_oth constant uuid := 'c0000000-0000-4000-8000-0000000000e1';
+  u_far constant uuid := 'c0000000-0000-4000-8000-0000000000e2';
+  i2 uuid := gen_random_uuid();
+  adm text;
+  v_inst uuid;
+  v_suid uuid;
+  v_tuid uuid;
+  s_err text;
+  s_bucket text;
+  s_own text;
+  s_oth text;
+  s_far text;
+  s_tea text;
+  s_adm text;
+  s_anon text;
+  s_up_own text;
+  s_up_name text;
+  s_up_oth text;
+  s_up_tea text;
+  s_upd_own text;
+  s_upd_oth text;
+  s_del_oth text;
+  s_del_far text;
+  s_del_own text;
+  s_rpc_oth text;
+  s_rpc_missing text;
+  s_rpc_tea text;
+  s_rpc_ok text;
+  s_rpc_null text;
+begin
+  select s.profile_id, s.institution_id into v_suid, v_inst
+    from public.students s join auth.users u on u.id = s.profile_id
+   where lower(u.email) = stu;
+  select t.profile_id into v_tuid
+    from public.teachers t join auth.users u on u.id = t.profile_id
+   where lower(u.email) = tea;
+  select lower(u.email) into adm
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.role = 'admin' and not p.is_developer and p.institution_id = v_inst
+   order by p.created_at, p.id limit 1;
+  if v_suid is null or v_tuid is null or adm is null
+     or not exists (select 1 from storage.buckets where id = 'student-backgrounds') then
+    perform pg_temp.check('student_backgrounds', 'своё фото фона', null,
+      'нет тестовых аккаунтов или бакета student-backgrounds — см. setup');
+    return;
+  end if;
+
+  begin
+    perform pg_temp.clear_claims();
+    update public.app_settings set maintenance = false where id;
+    insert into public.institutions (id, name) values (i2, 'rls-test: фото фона');
+    insert into auth.users (id, email) values (u_oth, oth), (u_far, far);
+    update public.profiles set institution_id = v_inst, role = 'student' where id = u_oth;
+    update public.profiles set institution_id = i2, role = 'student' where id = u_far;
+    insert into storage.objects (bucket_id, name, owner) values
+      ('student-backgrounds', v_suid || '/bg.webp', v_suid),
+      ('student-backgrounds', u_oth || '/bg.webp', u_oth),
+      ('student-backgrounds', u_far || '/bg.jpg', u_far);
+
+    select public || ' ' || file_size_limit || ' ' || array_to_string(allowed_mime_types, ',')
+      into s_bucket from storage.buckets where id = 'student-backgrounds';
+
+    s_own := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''student-backgrounds'' and name = %L', v_suid || '/bg.webp'));
+    s_oth := pg_temp.val(stu, format(
+      'select count(*) from storage.objects where bucket_id = ''student-backgrounds'' and name = %L', u_oth || '/bg.webp'));
+    s_far := pg_temp.val(far, format(
+      'select count(*) from storage.objects where bucket_id = ''student-backgrounds'' and name = %L', v_suid || '/bg.webp'));
+    s_tea := pg_temp.val(tea,
+      'select count(*) from storage.objects where bucket_id = ''student-backgrounds''');
+    s_adm := pg_temp.val(adm,
+      'select count(*) from storage.objects where bucket_id = ''student-backgrounds''');
+    s_anon := pg_temp.val(null,
+      'select count(*) from storage.objects where bucket_id = ''student-backgrounds''');
+
+    s_up_own := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''student-backgrounds'', %L, auth.uid())',
+      v_suid || '/bg.jpg'));
+    s_up_name := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''student-backgrounds'', %L, auth.uid())',
+      v_suid || '/other.webp'));
+    s_up_oth := pg_temp.run(stu, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''student-backgrounds'', %L, auth.uid())',
+      u_oth || '/bg.jpg'));
+    s_up_tea := pg_temp.run(tea, format(
+      'insert into storage.objects (bucket_id, name, owner) values (''student-backgrounds'', %L, auth.uid())',
+      v_tuid || '/bg.webp'));
+    s_upd_own := pg_temp.run(stu, format(
+      'update storage.objects set name = name where bucket_id = ''student-backgrounds'' and name = %L', v_suid || '/bg.webp'));
+    s_upd_oth := pg_temp.run(stu, format(
+      'update storage.objects set name = name where bucket_id = ''student-backgrounds'' and name = %L', u_oth || '/bg.webp'));
+    s_del_oth := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''student-backgrounds'' and name = %L', u_oth || '/bg.webp'));
+    s_del_far := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''student-backgrounds'' and name = %L', u_far || '/bg.jpg'));
+    s_del_own := pg_temp.run(stu, format(
+      'delete from storage.objects where bucket_id = ''student-backgrounds'' and name = %L', v_suid || '/bg.webp'));
+
+    s_rpc_oth := pg_temp.run(stu, format(
+      'select public.set_my_background_photo(%L, 1)', u_oth || '/bg.webp'));
+    s_rpc_missing := pg_temp.run(stu, format(
+      'select public.set_my_background_photo(%L, 1)', v_suid || '/bg.jpg'));
+    s_rpc_tea := pg_temp.run(tea, format(
+      'select public.set_my_background_photo(%L, 1)', v_tuid || '/bg.webp'));
+
+    perform pg_temp.login(stu);
+    perform public.set_my_background_photo(v_suid || '/bg.webp', 1765000000000);
+    reset role;
+    perform pg_temp.clear_claims();
+    select concat_ws(' · ', background_id, (background_photo = v_suid || '/bg.webp')::text, background_photo_version)
+      into s_rpc_ok from public.ui_prefs where profile_id = v_suid;
+
+    perform pg_temp.login(stu);
+    perform public.set_my_background_photo(null, null);
+    reset role;
+    perform pg_temp.clear_claims();
+    select concat_ws(' · ', coalesce(background_id, 'null'), coalesce(background_photo, 'null'))
+      into s_rpc_null from public.ui_prefs where profile_id = v_suid;
+
+    raise exception 'blk:rollback';
+  exception when others then
+    if sqlerrm <> 'blk:rollback' then s_err := sqlerrm; end if;
+  end;
+  reset role;
+  perform pg_temp.clear_claims();
+
+  perform pg_temp.check('student_backgrounds', 'сценарии выполнились без ошибок', s_err is null, s_err);
+  perform pg_temp.check('student_backgrounds', 'бакет приватный, до 1 МБ, только WebP и JPEG',
+    s_bucket = 'false 1048576 image/webp,image/jpeg', s_bucket);
+  perform pg_temp.check('student_backgrounds', 'студент видит своё фото', s_own = '1', s_own);
+  perform pg_temp.check('student_backgrounds', 'фото другого студента своего учреждения не видно', s_oth = '0', s_oth);
+  perform pg_temp.check('student_backgrounds', 'студент другого учреждения не видит', s_far = '0', s_far);
+  perform pg_temp.check('student_backgrounds', 'преподаватель не видит фото студентов', s_tea = '0', s_tea);
+  perform pg_temp.check('student_backgrounds', 'админ не видит фото студентов', s_adm = '0', s_adm);
+  perform pg_temp.check('student_backgrounds', 'anon не видит', s_anon = '0' or s_anon like 'error:%', s_anon);
+  perform pg_temp.check('student_backgrounds', 'загрузка в свою папку — да', s_up_own = 'ok:1', s_up_own);
+  perform pg_temp.check('student_backgrounds', 'другое имя файла — нет', s_up_name like 'error:%', s_up_name);
+  perform pg_temp.check('student_backgrounds', 'в чужую папку — нет', s_up_oth like 'error:%', s_up_oth);
+  perform pg_temp.check('student_backgrounds', 'преподаватель фото фона не загружает', s_up_tea like 'error:%', s_up_tea);
+  perform pg_temp.check('student_backgrounds', 'замена своего (upsert) — да', s_upd_own = 'ok:1', s_upd_own);
+  perform pg_temp.check('student_backgrounds', 'чужое не меняется', pg_temp.denied(s_upd_oth), s_upd_oth);
+  perform pg_temp.check('student_backgrounds', 'чужое своего учреждения не удаляется', pg_temp.denied(s_del_oth), s_del_oth);
+  perform pg_temp.check('student_backgrounds', 'другого учреждения не удаляется', pg_temp.denied(s_del_far), s_del_far);
+  perform pg_temp.check('student_backgrounds', 'своё удаляется', s_del_own = 'ok:1', s_del_own);
+  perform pg_temp.check('student_backgrounds', 'set_my_background_photo: чужой путь — отказ', s_rpc_oth like 'error:%', s_rpc_oth);
+  perform pg_temp.check('student_backgrounds', 'set_my_background_photo: файл не загружен — отказ',
+    s_rpc_missing like 'error:%не загружено%', s_rpc_missing);
+  perform pg_temp.check('student_backgrounds', 'set_my_background_photo: преподаватель — отказ', s_rpc_tea like 'error:%', s_rpc_tea);
+  perform pg_temp.check('student_backgrounds', 'загруженное фото сразу выбрано, путь и версия сохранены',
+    s_rpc_ok = 'photo · true · 1765000000000', s_rpc_ok);
+  perform pg_temp.check('student_backgrounds', 'null — фото и выбор сброшены', s_rpc_null = 'null · null', s_rpc_null);
 end;
 $$;
 

@@ -7,36 +7,38 @@ import {
   ClipboardList,
   GraduationCap,
   ImageOff,
+  ImagePlus,
+  LoaderCircle,
   Sparkles,
+  Trash2,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
-import { GlassTab, GlassTabs } from "@/components/glass/tabs";
-import { BackgroundLayer } from "@/components/glass/student-background";
+import {
+  BackgroundLayer,
+  useBackgroundPhoto,
+} from "@/components/glass/student-background";
 import { useStudentId } from "@/components/student/data";
 import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/modal";
 import {
-  BACKGROUND_CATEGORIES,
   BLUR_MAX,
   BLUR_MIN,
   DIM_MAX,
   NO_BACKGROUND,
-  backgroundById,
-  backgroundName,
-  backgroundsOf,
+  PHOTO_BACKGROUND,
   clampBlur,
   clampDim,
   dimMin,
+  photoShown,
   samePrefs,
-  withBackground,
-  type BackgroundCategory,
   type BackgroundPrefs,
-} from "@/lib/backgrounds";
+} from "@/lib/background-prefs";
+import { storePhoto } from "@/lib/background-photo";
 import { DataError } from "@/lib/data";
 import {
   setPersonalBackground,
@@ -44,41 +46,35 @@ import {
 } from "@/lib/data/personal-background";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 import { groupLine } from "@/lib/data/selectors";
-import { locale, tr } from "@/lib/i18n";
+import {
+  compressPhoto,
+  photoInputError,
+  type PhotoError,
+} from "@/lib/image-compress";
+import { tr } from "@/lib/i18n";
 
 /** Ширина рамки предпросмотра; экран телефона — 390 */
 const PREVIEW_WIDTH = 180;
 
-function categoryLabel(c: BackgroundCategory) {
-  switch (c) {
-    case "city":
-      return tr("common.backgrounds.cat_city");
-    case "anime":
-      return tr("common.backgrounds.cat_anime");
-    case "cars":
-      return tr("common.backgrounds.cat_cars");
-    case "nature":
-      return tr("common.backgrounds.cat_nature");
-    case "space":
-      return tr("common.backgrounds.cat_space");
-    case "mono":
-      return tr("common.backgrounds.cat_mono");
-  }
-}
+const photoErrorText = (e: PhotoError) =>
+  e === "type"
+    ? tr("common.backgrounds.err_type")
+    : e === "size"
+      ? tr("common.backgrounds.err_size")
+      : tr("common.backgrounds.err_decode");
 
 /**
- * Настройки студента → «Фоны»: коллекция по категориям, живой предпросмотр
- * главного экрана с текущими ползунками, «Применить» и «Сбросить». Пока не
- * применено — меняется только предпросмотр. Акцент — отдельный раздел.
+ * Настройки студента → «Фоны»: «Без фона» или «Своё фото» (загрузить,
+ * заменить, удалить), ползунки «Размытие» и «Затемнение», живой предпросмотр
+ * главного экрана. Загрузка сразу применяет фото; выбор и ползунки — по
+ * «Применить». Акцент — отдельный раздел.
  */
 export function BackgroundPicker() {
   const api = useDataApi();
   const saved = usePersonalBackground();
   const [draft, setDraft] = useState<BackgroundPrefs>(saved);
-  const [category, setCategory] = useState<BackgroundCategory>(
-    () => backgroundById(saved.backgroundId)?.category ?? "city",
-  );
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   // Выбор пришёл с сервера позже (другое устройство) — черновик следом,
   // если его ещё не трогали
   const [base, setBase] = useState(saved);
@@ -86,25 +82,26 @@ export function BackgroundPicker() {
     setBase(saved);
     if (samePrefs(draft, base)) setDraft(saved);
   }
+  const inputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  // Вкладка выбранного фона может быть за краем ленты — прокрутить к ней
-  useEffect(() => {
-    const list = tabsRef.current;
-    const on = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!list || !on) return;
-    const box = list.getBoundingClientRect();
-    const tab = on.getBoundingClientRect();
-    list.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
-  }, [category]);
-  const lang = locale();
 
-  const bg = backgroundById(draft.backgroundId);
+  const on = photoShown(draft);
+  const photo = saved.photo;
+  const thumb = useBackgroundPhoto(photo);
   const changed = !samePrefs(draft, saved);
+  const busy = saving || uploading;
 
-  function choose(id: string | null) {
-    setDraft((d) => withBackground(d, id));
-    // На телефоне предпросмотр выше сетки — показать его
+  function choose(next: typeof PHOTO_BACKGROUND | null) {
+    if (next === PHOTO_BACKGROUND && !photo) {
+      inputRef.current?.click();
+      return;
+    }
+    setDraft((d) => ({
+      ...d,
+      photo,
+      backgroundId: next,
+      dim: next ? clampDim(d.dim) : d.dim,
+    }));
     previewRef.current?.scrollIntoView({
       block: "nearest",
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -114,7 +111,7 @@ export function BackgroundPicker() {
   }
 
   async function save(next: BackgroundPrefs, done: string) {
-    if (saving) return;
+    if (busy) return;
     const before = saved;
     setPersonalBackground(next);
     setSaving(true);
@@ -133,12 +130,72 @@ export function BackgroundPicker() {
     }
   }
 
-  function reset() {
-    setDraft(NO_BACKGROUND);
-    void save(NO_BACKGROUND, tr("common.backgrounds.sbrosheno"));
+  async function upload(file: File) {
+    const bad = photoInputError(file);
+    if (bad) {
+      toast.error(photoErrorText(bad));
+      return;
+    }
+    setUploading(true);
+    try {
+      let compressed;
+      try {
+        compressed = await compressPhoto(file);
+      } catch (e) {
+        toast.error(photoErrorText(typeof e === "string" ? (e as PhotoError) : "decode"));
+        return;
+      }
+      const uploaded = await api.uploadBackgroundPhoto(
+        compressed.blob,
+        compressed.ext,
+      );
+      // Сразу в кеш устройства — показ без повторного скачивания
+      await storePhoto(uploaded, compressed.blob);
+      const next: BackgroundPrefs = {
+        backgroundId: PHOTO_BACKGROUND,
+        blur: clampBlur(draft.blur),
+        dim: clampDim(draft.dim),
+        photo: uploaded,
+      };
+      // Загрузка уже выбрала фото в базе; ползунки — как в черновике
+      await api.setMyBackground(next).catch(() => {});
+      setPersonalBackground(next);
+      setDraft(next);
+      toast.success(tr("common.backgrounds.zagruzheno"));
+    } catch (e) {
+      toast.error(
+        e instanceof DataError
+          ? e.message
+          : tr("common.backgrounds.err_upload"),
+      );
+    } finally {
+      setUploading(false);
+    }
   }
 
-  const minDim = dimMin(bg);
+  async function remove() {
+    if (busy || !photo) return;
+    const before = saved;
+    setPersonalBackground(NO_BACKGROUND);
+    setDraft(NO_BACKGROUND);
+    setSaving(true);
+    try {
+      await api.deleteBackgroundPhoto();
+      toast.success(tr("common.backgrounds.udaleno"));
+    } catch (e) {
+      setPersonalBackground(before);
+      setDraft(before);
+      toast.error(
+        e instanceof DataError
+          ? e.message
+          : tr("common.backgrounds.ne_sohranilos"),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const minDim = dimMin(on);
 
   return (
     <div className="flex flex-col gap-5 md:flex-row md:items-start">
@@ -148,11 +205,126 @@ export function BackgroundPicker() {
       >
         <PreviewPhone prefs={draft} />
         <p className="text-center text-xs text-blk-muted" aria-live="polite">
-          {bg ? backgroundName(bg, lang) : tr("common.backgrounds.bez_fona")}
+          {on
+            ? tr("common.backgrounds.svoe_foto")
+            : tr("common.backgrounds.bez_fona")}
         </p>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div
+          role="radiogroup"
+          aria-label={tr("common.backgrounds.title")}
+          className="grid grid-cols-2 gap-2"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!draft.backgroundId}
+            disabled={busy}
+            onClick={() => choose(null)}
+            className={`flex min-h-24 flex-col items-start justify-between gap-2 rounded-xl border-2 p-3 text-left text-sm ${
+              draft.backgroundId
+                ? "border-blk-border"
+                : "border-blk-accent bg-(--blk-surface)"
+            }`}
+          >
+            <span className="flex w-full items-center justify-between">
+              <ImageOff className="size-5 text-blk-muted" />
+              {!draft.backgroundId && (
+                <Check className="size-4 text-blk-accent" />
+              )}
+            </span>
+            <span className="font-medium">
+              {tr("common.backgrounds.bez_fona")}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={busy}
+            onClick={() => choose(PHOTO_BACKGROUND)}
+            className={`relative flex min-h-24 flex-col items-start justify-between gap-2 overflow-hidden rounded-xl border-2 p-3 text-left text-sm ${
+              on ? "border-blk-accent" : "border-blk-border"
+            }`}
+          >
+            {thumb && (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- своё фото из кеша устройства */}
+                <img
+                  src={thumb}
+                  alt=""
+                  className="absolute inset-0 size-full object-cover"
+                />
+                <span className="absolute inset-0 bg-linear-to-t from-black/80 to-black/20" />
+              </>
+            )}
+            <span className="relative flex w-full items-center justify-between">
+              <ImagePlus className="size-5 text-white" />
+              {on && (
+                <span className="grid size-6 place-items-center rounded-full bg-blk-accent text-(--blk-on-accent)">
+                  <Check className="size-4" />
+                </span>
+              )}
+            </span>
+            <span className="relative font-medium text-white">
+              {tr("common.backgrounds.svoe_foto")}
+              {!photo && (
+                <span className="block text-xs font-normal text-[#c9c9cf]">
+                  {tr("common.backgrounds.net_foto")}
+                </span>
+              )}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`${secondaryButtonClass} disabled:opacity-50`}
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+          >
+            {uploading ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <ImagePlus className="size-4" />
+            )}
+            {uploading
+              ? tr("common.backgrounds.zagruzka")
+              : photo
+                ? tr("common.backgrounds.zamenit")
+                : tr("common.backgrounds.zagruzit")}
+          </button>
+          {photo && (
+            <button
+              type="button"
+              className={`${secondaryButtonClass} text-[#ff8fae] disabled:opacity-50`}
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              <Trash2 className="size-4" />
+              {tr("common.backgrounds.udalit")}
+            </button>
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            data-testid="background-photo-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void upload(file);
+            }}
+          />
+        </div>
+        <p className="text-xs text-blk-muted">
+          {tr("common.backgrounds.formaty")}
+        </p>
+
         <div className="flex flex-col gap-3">
           <Slider
             label={tr("common.backgrounds.razmytie")}
@@ -160,7 +332,7 @@ export function BackgroundPicker() {
             min={BLUR_MIN}
             max={BLUR_MAX}
             unit="px"
-            disabled={!bg}
+            disabled={!on}
             onChange={(v) => setDraft((d) => ({ ...d, blur: clampBlur(v) }))}
           />
           <Slider
@@ -169,10 +341,10 @@ export function BackgroundPicker() {
             min={minDim}
             max={DIM_MAX}
             unit="%"
-            disabled={!bg}
-            onChange={(v) => setDraft((d) => ({ ...d, dim: clampDim(v, bg) }))}
+            disabled={!on}
+            onChange={(v) => setDraft((d) => ({ ...d, dim: clampDim(v) }))}
           />
-          {bg && minDim > 0 && (
+          {on && minDim > 0 && (
             <p className="text-xs text-blk-muted">
               {tr("common.backgrounds.min_dim", { min: minDim })}
             </p>
@@ -183,7 +355,7 @@ export function BackgroundPicker() {
           <button
             type="button"
             className={`${primaryButtonClass} disabled:opacity-50`}
-            disabled={!changed || saving}
+            disabled={!changed || busy}
             onClick={() => void save(draft, tr("common.backgrounds.primeneno"))}
           >
             {tr("common.backgrounds.primenit")}
@@ -191,86 +363,15 @@ export function BackgroundPicker() {
           <button
             type="button"
             className={`${secondaryButtonClass} disabled:opacity-50`}
-            disabled={saving || (!saved.backgroundId && !draft.backgroundId)}
-            onClick={reset}
+            disabled={busy || (!saved.backgroundId && !draft.backgroundId)}
+            onClick={() => {
+              const next = { ...NO_BACKGROUND, photo };
+              setDraft(next);
+              void save(next, tr("common.backgrounds.sbrosheno"));
+            }}
           >
             {tr("common.backgrounds.sbrosit")}
           </button>
-        </div>
-
-        <button
-          type="button"
-          aria-pressed={!draft.backgroundId}
-          onClick={() => choose(null)}
-          className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm ${
-            draft.backgroundId
-              ? "border-blk-border"
-              : "border-blk-accent bg-(--blk-surface)"
-          }`}
-        >
-          <ImageOff className="size-4 shrink-0 text-blk-muted" />
-          <span className="flex-1">{tr("common.backgrounds.bez_fona")}</span>
-          {!draft.backgroundId && (
-            <Check className="size-4 shrink-0 text-blk-accent" />
-          )}
-        </button>
-
-        <GlassTabs
-          ref={tabsRef}
-          label={tr("common.backgrounds.kategorii")}
-          data-no-swipe
-        >
-          {BACKGROUND_CATEGORIES.map((c) => (
-            <GlassTab
-              key={c}
-              active={c === category}
-              panel="backgrounds-grid"
-              onClick={() => setCategory(c)}
-            >
-              {categoryLabel(c)}
-            </GlassTab>
-          ))}
-        </GlassTabs>
-
-        <div
-          id="backgrounds-grid"
-          role="tabpanel"
-          className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7"
-        >
-          {backgroundsOf(category).map((b) => {
-            const on = b.id === draft.backgroundId;
-            const name = backgroundName(b, lang);
-            return (
-              <button
-                key={b.id}
-                type="button"
-                aria-pressed={on}
-                aria-label={name}
-                title={name}
-                onClick={() => choose(b.id)}
-                className={`relative aspect-[9/16] overflow-hidden rounded-xl border-2 ${
-                  on ? "border-blk-accent" : "border-transparent"
-                }`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- миниатюра как есть */}
-                <img
-                  src={b.thumb}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 size-full object-cover"
-                />
-                <span className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/80 to-transparent px-1.5 pt-4 pb-1 text-left text-xs text-white">
-                  {name}
-                </span>
-                {on && (
-                  <span className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-blk-accent text-[#1a1014]">
-                    <Check className="size-4" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
         </div>
       </div>
     </div>
@@ -334,7 +435,7 @@ function PreviewPhone({ prefs }: { prefs: BackgroundPrefs }) {
   return (
     <div
       style={{ "--preview-w": `${PREVIEW_WIDTH}px` } as CSSProperties}
-      data-bg-on={prefs.backgroundId ? "" : undefined}
+      data-bg-on={photoShown(prefs) ? "" : undefined}
       className="g-bg-frame relative aspect-[9/19.5] w-[var(--preview-w)] overflow-hidden rounded-[28px] border border-blk-border"
       aria-hidden
     >

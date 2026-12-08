@@ -63,7 +63,12 @@ import { normalizeDepartmentName } from "./departments";
 import { INBOX_LIMIT } from "./inbox";
 import { BRANDING_BUCKET, toAccentId } from "./institution";
 import { changePasswordRequest } from "@/lib/auth/change-password";
-import { NO_BACKGROUND, rawPrefs } from "@/lib/background-prefs";
+import {
+  NO_BACKGROUND,
+  photoPath,
+  rawPrefs,
+  type BackgroundPhoto,
+} from "@/lib/background-prefs";
 import { retryStatementTimeout } from "./pagination";
 import { readSettings } from "./profile";
 import { nextStudentId, nextTeacherId } from "./selectors";
@@ -1124,6 +1129,8 @@ export function createSupabaseData(
   // ---------- Аватары: временные ссылки пачкой (список из 30 студентов —
   // один запрос), кеш на время жизни ссылки
   const AVATAR_TTL_SEC = SIGNED_URL_TTL_SEC.avatar;
+  /** Своё фото фона студента (миграция 20261208120000_student_background_photo) */
+  const BACKGROUND_BUCKET = "student-backgrounds";
   const avatarUrls = new Map<string, { url: Promise<string>; until: number }>();
   let avatarQueue: {
     path: string;
@@ -2502,7 +2509,9 @@ export function createSupabaseData(
       if (!id) return NO_BACKGROUND;
       const { data, error } = await client()
         .from("ui_prefs")
-        .select("background_id, background_blur, background_dim")
+        .select(
+          "background_id, background_blur, background_dim, background_photo, background_photo_version",
+        )
         .eq("profile_id", id)
         .maybeSingle();
       if (error) {
@@ -2517,12 +2526,18 @@ export function createSupabaseData(
         background_id: string | null;
         background_blur: number;
         background_dim: number;
+        background_photo: string | null;
+        background_photo_version: number | string | null;
       } | null;
       return rawPrefs(
         row && {
           backgroundId: row.background_id,
           blur: row.background_blur,
           dim: row.background_dim,
+          photo: row.background_photo && {
+            path: row.background_photo,
+            version: Number(row.background_photo_version),
+          },
         },
       );
     },
@@ -2538,6 +2553,61 @@ export function createSupabaseData(
       if (error.code === "PGRST202" || error.code === "42883")
         throw new SchemaPendingError();
       throw toDataError(error);
+    },
+
+    async uploadBackgroundPhoto(blob, ext) {
+      const user = requireUser();
+      const path = photoPath(user.id, ext);
+      const other = photoPath(user.id, ext === "webp" ? "jpg" : "webp");
+      const bucket = client().storage.from(BACKGROUND_BUCKET);
+      // Тот же путь — замена (upsert): файл у пользователя всегда один
+      const { error } = await bucket.upload(path, blob, {
+        contentType: ext === "webp" ? "image/webp" : "image/jpeg",
+        upsert: true,
+        cacheControl: "0",
+      });
+      if (error) {
+        if (/bucket not found/i.test(error.message))
+          throw new SchemaPendingError();
+        throw toDataError(error);
+      }
+      const photo: BackgroundPhoto = { path, version: Date.now() };
+      const { error: rpcError } = await client().rpc(
+        "set_my_background_photo",
+        { p_path: path, p_version: photo.version },
+      );
+      if (rpcError) {
+        if (rpcError.code === "PGRST202" || rpcError.code === "42883")
+          throw new SchemaPendingError();
+        throw toDataError(rpcError);
+      }
+      // Прежнее фото другого формата (WebP ↔ JPEG) — удалить
+      void bucket.remove([other]);
+      return photo;
+    },
+
+    async deleteBackgroundPhoto() {
+      const user = requireUser();
+      const { error } = await client().rpc("set_my_background_photo", {
+        p_path: null,
+        p_version: null,
+      });
+      if (error) {
+        if (error.code === "PGRST202" || error.code === "42883")
+          throw new SchemaPendingError();
+        throw toDataError(error);
+      }
+      await client()
+        .storage.from(BACKGROUND_BUCKET)
+        .remove([photoPath(user.id, "webp"), photoPath(user.id, "jpg")]);
+    },
+
+    async getBackgroundPhotoUrl(path) {
+      const { data, error } = await client()
+        .storage.from(BACKGROUND_BUCKET)
+        .createSignedUrl(path, SIGNED_URL_TTL_SEC.avatar);
+      if (error || !data) throw toDataError(error ?? { statusCode: "404" });
+      return data.signedUrl;
     },
 
     // ---------- Настройки учреждения (миграция institution_settings)

@@ -341,6 +341,16 @@ html:has([data-glass]) {
   filter: blur(var(--g-bg-blur));
 }
 
+/* Фото ещё декодируется — слоя не видно: ни подложки, ни затемнения */
+.g-bg:not([data-ready]) {
+  background: none;
+}
+
+.g-bg:not([data-ready]) > .g-bg-dim,
+.g-bg:not([data-ready]) > .g-bg-edges {
+  display: none;
+}
+
 .g-bg-full {
   opacity: 0;
   transition: opacity 200ms ease-out;

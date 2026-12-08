@@ -7,7 +7,7 @@ import {
   normalizePrefs,
   samePrefs,
   type BackgroundPrefs,
-} from "@/lib/backgrounds";
+} from "@/lib/background-prefs";
 
 /**
  * Фон кабинета (ui_prefs): кеш на устройстве и подписка — фон рисуется сразу

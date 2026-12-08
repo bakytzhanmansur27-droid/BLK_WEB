@@ -7,6 +7,7 @@ import { STORAGE_KEY } from "@/lib/data/version";
 import { disablePush } from "@/lib/push/client";
 import { createClient } from "@/lib/supabase/client";
 import { clearLocalData } from "@/lib/local-data";
+import { clearPhotoCache } from "@/lib/background-photo";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { tr } from "@/lib/i18n";
 
@@ -71,6 +72,11 @@ export function useSignOut() {
       }
     }
     clearDeviceData();
+    // Своё фото фона — из кеша устройства (Cache Storage, не localStorage)
+    await Promise.race([
+      clearPhotoCache(),
+      new Promise((r) => setTimeout(r, 1_000)),
+    ]);
     window.location.replace("/login");
   }
 
