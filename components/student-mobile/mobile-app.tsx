@@ -533,7 +533,7 @@ function MobileShell() {
         className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col text-blk-text"
       >
         {/* Над слоем фона и его верхним градиентом: текст шапки — свой слой без filter */}
-        <header ref={headerRef} className="relative z-10">
+        <header ref={headerRef} data-nav-header className="relative z-10">
           {screen === "home" ? (
             <div className="pt-[max(1.75rem,env(safe-area-inset-top))]">
               <h1 className="sr-only">{TITLES.home}</h1>
@@ -563,6 +563,7 @@ function MobileShell() {
 
         <main
           ref={paneRef}
+          data-nav-pane
           className={`flex-1 pt-4 ${screen === "home" ? "px-5" : "px-4"} ${keyboardOpen ? "pb-6" : "pb-[calc(8.25rem+env(safe-area-inset-bottom))]"}`}
         >
           <div data-screen hidden={screen !== "home"}>

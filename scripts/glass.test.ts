@@ -404,3 +404,24 @@ describe("Главная и шапки экранов студента: без �
     assert.match(body, /mask-image:\s*none/);
   });
 });
+
+describe("переходы между экранами мобилки: только transform у живого экрана", () => {
+  const swipe = readFileSync("components/student-mobile/use-swipe-nav.ts", "utf8");
+  const nav = readFileSync("components/student-mobile/screen-history.ts", "utf8");
+
+  it("свайп двигает экран без прозрачности", () => {
+    assert.doesNotMatch(swipe, /style\.opacity|opacity\s*\$\{/);
+  });
+
+  it("живой экран и шапка анимируются только сдвигом, прозрачность — у снимка", () => {
+    const start = nav.indexOf("for (const el of live)");
+    assert.ok(start > 0);
+    const liveAnim = nav.slice(start, nav.indexOf("const finish", start));
+    assert.doesNotMatch(liveAnim, /opacity/);
+    assert.match(liveAnim, /transform/);
+  });
+
+  it("без View Transitions API (WebKit падал на нём при первом показе экрана)", () => {
+    assert.doesNotMatch(nav, /startViewTransition\(/);
+  });
+});

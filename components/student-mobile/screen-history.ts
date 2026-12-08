@@ -10,6 +10,9 @@ import { flushSync } from "react-dom";
  * экран и глубина (0 — первая запись кабинета: на ней «Назад» уходит, как
  * раньше). Состояние Next (__NA) в записи сохраняется: без него его роутер
  * перезагрузил бы страницу на popstate.
+ *
+ * Переходы — сдвигом живого экрана и снимком уходящего (navTransition), не
+ * View Transitions API: WebKit падал на нём при первом показе экрана.
  */
 const SCREEN = "blkScreen";
 const DEPTH = "blkDepth";
@@ -193,10 +196,128 @@ export function navBack({ animated = true }: { animated?: boolean } = {}) {
   return true;
 }
 
+/** Переход вперёд / назад — как в iOS: ~280 мс, кривая UIKit. */
+const NAV_MS = 280;
+/** Вкладки острова — короткая смена. */
+const TAB_MS = 180;
+const NAV_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+/** Идущий переход: закончить сразу (новый переход, повторное нажатие). */
+let finishRunning: (() => void) | null = null;
+
 /**
- * Обновление экрана с анимацией перехода. Этап истории — без анимации:
- * анимации переходов — отдельно.
+ * Снимок уходящего экрана — копия DOM (вид, не поведение) на месте
+ * оригинала, position: fixed в том же контейнере (стили зоны стекла те же).
+ * У главного блока — только видимый экран, не все смонтированные.
  */
-export function navTransition(_dir: NavDir, update: () => void) {
+function ghostOf(el: HTMLElement, z: number): HTMLElement {
+  const rect = el.getBoundingClientRect();
+  let ghost: HTMLElement;
+  if (el.hasAttribute("data-nav-pane")) {
+    ghost = el.cloneNode(false) as HTMLElement;
+    const shown = el.querySelector(":scope > [data-screen]:not([hidden])");
+    if (shown) ghost.append(shown.cloneNode(true));
+  } else ghost = el.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("data-nav-pane");
+  ghost.removeAttribute("data-nav-header");
+  ghost.removeAttribute("id");
+  ghost.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  Object.assign(ghost.style, {
+    position: "fixed",
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    margin: "0",
+    pointerEvents: "none",
+    zIndex: String(z),
+  });
+  el.parentElement!.append(ghost);
+  return ghost;
+}
+
+/**
+ * Обновление экрана с переходом. Анимируются только transform и opacity:
+ * живой экран (и шапка) — только сдвигом (прозрачность у предка стекла
+ * мутит его), прозрачность — только у снимка уходящего экрана.
+ *  - forward — новый экран заезжает справа поверх уходящего, тот
+ *    сдвигается влево и гаснет;
+ *  - back — уходящий уезжает вправо поверх прежнего, прежний выезжает
+ *    из-под него слева;
+ *  - tab — уходящий гаснет поверх нового (вкладки острова).
+ * «Уменьшение движения», вкладка в фоне — без анимации.
+ */
+export function navTransition(dir: NavDir, update: () => void) {
+  finishRunning?.();
+  const pane = document.querySelector<HTMLElement>("[data-nav-pane]");
+  if (
+    !pane ||
+    typeof pane.animate !== "function" ||
+    document.visibilityState !== "visible" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    flushSync(update);
+    return;
+  }
+  const header = document.querySelector<HTMLElement>("[data-nav-header]");
+  const live = header ? [header, pane] : [pane];
+  const box = pane.parentElement!;
+  const width = pane.getBoundingClientRect().width;
+  // Уходящий — под новым (вперёд) или над прежним (назад, вкладки)
+  const ghosts = live.map((el) => ghostOf(el, dir === "forward" ? 0 : 35));
+  const html = document.documentElement;
+  html.dataset.nav = dir;
+  // Сдвиг за край не расширяет страницу
+  box.style.overflowX = "clip";
+  pane.style.position = "relative";
+  pane.style.zIndex = "1";
+
   flushSync(update);
+
+  const timing: KeyframeAnimationOptions = {
+    duration: dir === "tab" ? TAB_MS : NAV_MS,
+    easing: dir === "tab" ? "ease-out" : NAV_EASE,
+  };
+  const animations: Animation[] = [];
+  const x = (px: number) => `translate3d(${px}px, 0, 0)`;
+  for (const g of ghosts) {
+    const frames: Keyframe[] =
+      dir === "forward"
+        ? [
+            { transform: x(0), opacity: 1 },
+            { transform: x(-width * 0.25), opacity: 0 },
+          ]
+        : dir === "back"
+          ? [
+              { transform: x(0), opacity: 1 },
+              { transform: x(width), opacity: 0.4 },
+            ]
+          : [{ opacity: 1 }, { opacity: 0 }];
+    animations.push(g.animate(frames, timing));
+  }
+  if (dir !== "tab")
+    for (const el of live)
+      animations.push(
+        el.animate(
+          [
+            { transform: x(dir === "forward" ? width : -width * 0.25) },
+            { transform: "none" },
+          ],
+          timing,
+        ),
+      );
+
+  const finish = () => {
+    if (finishRunning !== finish) return;
+    finishRunning = null;
+    for (const a of animations) a.cancel();
+    for (const g of ghosts) g.remove();
+    box.style.overflowX = "";
+    pane.style.position = "";
+    pane.style.zIndex = "";
+    if (html.dataset.nav === dir) delete html.dataset.nav;
+  };
+  finishRunning = finish;
+  Promise.all(animations.map((a) => a.finished)).then(finish, finish);
 }

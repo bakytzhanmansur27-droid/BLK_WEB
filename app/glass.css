@@ -492,7 +492,24 @@ html[data-student-bg] [data-glass],
 }
 
 .g-pressable:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+}
+
+/*
+ * Отклик нажатия в мобилке — у всех кнопок и ссылок зоны стекла: только
+ * transform (без задержки клика и сдвига вёрстки; scale-/translate-
+ * Tailwind — свои свойства, не transform, и не перебиваются). Своего
+ * transition здесь нет — он перебил бы переходы цвета и прозрачности
+ * у кнопок; плавно — у .g-pressable. Пункты острова — .g-island-item:active.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-blk-mobile]
+    [data-glass]
+    :is(button, a[href], [role="button"]):not(:disabled):not(
+      .g-island-item
+    ):active {
+    transform: scale(0.97);
+  }
 }
 
 /* ─── Мелкие детали ─────────────────────────────────────────────────────── */
@@ -606,6 +623,10 @@ button.g-chip {
 @media (prefers-reduced-motion: no-preference) {
   [data-glass] [data-screen]:not([hidden]) {
     animation: g-enter var(--g-enter) var(--g-ease);
+  }
+  /* Переход между экранами (screen-history.ts) — свой сдвиг, без этого */
+  html[data-nav] [data-glass] [data-screen]:not([hidden]) {
+    animation: none;
   }
 }
 
