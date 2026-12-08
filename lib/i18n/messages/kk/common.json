@@ -1050,7 +1050,6 @@
   "exams.finish": "Аяқтау",
   "exams.answered_label": "Жауаптар: {total} ішінен {n}",
   "exams.size_title": "Неше сұрақ?",
-  "exams.size_hint": "Іріктемедегі сұрақтар: {n}. Балл жауап берілгендер бойынша есептеледі.",
   "exams.size_n": "{n} сұрақ",
   "exams.size_all": "Барлығы ({n})",
   "exams.start": "Бастау",
@@ -1090,7 +1089,7 @@
   "exams.mode_mistakes_hint": "Тек қате жауаптар: {n}",
   "exams.mode_mistakes_none": "Әзірге қате жоқ",
   "exams.mode_training": "Жаттығу",
-  "exams.mode_training_hint": "Барлық сұрақ, жауап бірден көрінеді",
+  "exams.mode_training_hint": "Жауап пен түсініктеме бірден көрінеді",
   "exams.multi_hint": "Дұрыс нұсқалар бірнешеу",
   "exams.next": "Келесі",
   "exams.no_data": "Әзірге деректер жоқ",
@@ -1307,5 +1306,9 @@
   "blink_chats.pokazat": "Чаттарды көрсету",
   "blink_chats.na_ustroystve": "Чаттар тек осы құрылғыда сақталады — 7 күн — және аккаунттан шыққанда жойылады.",
   "blink_chats.otmenit": "Болдырмау",
-  "exams.tab_plan": "ЖОЖ"
+  "exams.tab_plan": "ЖОЖ",
+  "exams.size_custom": "Өз санын енгізу",
+  "exams.size_custom_label": "Неше сұрақ: 1-ден {n}-ге дейін",
+  "exams.size_custom_error": "1-ден {n}-ге дейінгі бүтін сан енгізіңіз",
+  "exams.size_pool_hint": "Банкте {n} сұрақ — кездейсоқ таңдаймыз. Балл жауап берілгендер бойынша есептеледі."
 }

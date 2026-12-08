@@ -1050,7 +1050,6 @@
   "exams.finish": "Завершить",
   "exams.answered_label": "Ответов: {n} из {total}",
   "exams.size_title": "Сколько вопросов?",
-  "exams.size_hint": "Вопросов в подборке: {n}. Балл считается по отвеченным.",
   "exams.size_n": "{n} вопросов",
   "exams.size_all": "Все ({n})",
   "exams.start": "Начать",
@@ -1090,7 +1089,7 @@
   "exams.mode_mistakes_hint": "Только неверные ответы: {n}",
   "exams.mode_mistakes_none": "Ошибок пока нет",
   "exams.mode_training": "Тренировка",
-  "exams.mode_training_hint": "Все вопросы, ответ видно сразу",
+  "exams.mode_training_hint": "Ответ и пояснение видно сразу",
   "exams.multi_hint": "Правильных вариантов несколько",
   "exams.next": "Далее",
   "exams.no_data": "Пока нет данных",
@@ -1307,5 +1306,9 @@
   "blink_chats.pokazat": "Показать чаты",
   "blink_chats.na_ustroystve": "Чаты хранятся только на этом устройстве — 7 дней — и удаляются при выходе из аккаунта.",
   "blink_chats.otmenit": "Отменить",
-  "exams.tab_plan": "ИУП"
+  "exams.tab_plan": "ИУП",
+  "exams.size_custom": "Своё число",
+  "exams.size_custom_label": "Сколько вопросов: от 1 до {n}",
+  "exams.size_custom_error": "Введите целое число от 1 до {n}",
+  "exams.size_pool_hint": "В банке {n} вопросов — выберем случайные. Балл считается по отвеченным."
 }

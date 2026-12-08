@@ -1050,7 +1050,6 @@
   "exams.finish": "Finish",
   "exams.answered_label": "Answered: {n} of {total}",
   "exams.size_title": "How many questions?",
-  "exams.size_hint": "Questions in this set: {n}. The score counts answered ones.",
   "exams.size_n": "{n} questions",
   "exams.size_all": "All ({n})",
   "exams.start": "Start",
@@ -1090,7 +1089,7 @@
   "exams.mode_mistakes_hint": "Only wrong answers: {n}",
   "exams.mode_mistakes_none": "No mistakes yet",
   "exams.mode_training": "Practice",
-  "exams.mode_training_hint": "All questions, answers shown right away",
+  "exams.mode_training_hint": "Answer and explanation right away",
   "exams.multi_hint": "More than one option is correct",
   "exams.next": "Next",
   "exams.no_data": "No data yet",
@@ -1307,5 +1306,9 @@
   "blink_chats.pokazat": "Show chats",
   "blink_chats.na_ustroystve": "Chats are stored only on this device for 7 days and are deleted when you sign out.",
   "blink_chats.otmenit": "Undo",
-  "exams.tab_plan": "IEP"
+  "exams.tab_plan": "IEP",
+  "exams.size_custom": "Custom number",
+  "exams.size_custom_label": "How many questions: 1 to {n}",
+  "exams.size_custom_error": "Enter a whole number from 1 to {n}",
+  "exams.size_pool_hint": "The bank has {n} questions — we pick them at random. The score counts answered ones."
 }

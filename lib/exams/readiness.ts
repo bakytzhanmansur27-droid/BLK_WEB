@@ -66,7 +66,7 @@ export type PracticeAttempt = {
 
 /** Слабая тема — точность ниже этого (%), если на неё отвечали. */
 export const WEAK_TOPIC_ACCURACY = 60;
-/** Режим «Экзамен»: вопросов не больше. */
+/** Режим «Экзамен»: объём по умолчанию (пока студент не выбирал). */
 export const EXAM_MODE_QUESTIONS = 20;
 /** Режим «Экзамен»: секунд на вопрос. */
 export const EXAM_MODE_SEC_PER_QUESTION = 90;
@@ -161,33 +161,94 @@ export function examReadiness(
   };
 }
 
-/** Вопросы режима: тренировка — все, ошибки — только неверные, экзамен — до 20 случайных. */
+/**
+ * Вопросы режима: тренировка и экзамен — весь пул (сколько из них — выбор
+ * перед стартом, sizeOptions), ошибки — только неверные.
+ */
 export function questionsFor(
   mode: PracticeMode,
   pool: ExamPool,
   readiness: Readiness,
-  random: () => number = Math.random,
 ): PoolQuestion[] {
   const all = poolQuestions(pool);
-  if (mode === "training") return all;
-  if (mode === "mistakes") {
-    const wrong = new Set(readiness.mistakes);
-    return all.filter((q) => wrong.has(q.id));
-  }
-  const shuffled = [...all];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled.slice(0, EXAM_MODE_QUESTIONS);
+  if (mode !== "mistakes") return all;
+  const wrong = new Set(readiness.mistakes);
+  return all.filter((q) => wrong.has(q.id));
 }
 
-/** Объём «Тренировки» и «Работы над ошибками»: выбор, если вопросов больше первого. */
-export const PRACTICE_SIZES = [10, 20] as const;
+/** Объёмы на выбор перед «Тренировкой» и «Экзаменом» (меньше пула) + «Все» и своё число. */
+export const PRACTICE_SIZES = [10, 20, 30, 50] as const;
 
-/** Нужен ли выбор объёма перед стартом (режим «Экзамен» — свои 20). */
+/**
+ * Нужен ли выбор объёма перед стартом: «Тренировка» и «Экзамен», когда в
+ * пуле больше наименьшего объёма (10; меньше — сразу все); «Работа над
+ * ошибками» — всегда все неверные.
+ */
 export const needsSizeChoice = (mode: PracticeMode, available: number) =>
-  mode !== "exam" && available > PRACTICE_SIZES[0];
+  mode !== "mistakes" && available > PRACTICE_SIZES[0];
+
+/** Готовые объёмы для пула: те, что меньше него; «Все» — отдельно. */
+export const sizeOptions = (available: number): number[] =>
+  PRACTICE_SIZES.filter((n) => n < available);
+
+/** Выбор объёма: число вопросов или «все». */
+export type SizeChoice = number | "all";
+
+/** Своё число: целое от 1 до max, иначе null. */
+export function parseCustomSize(text: string, max: number): number | null {
+  const t = text.trim();
+  if (!/^\d{1,6}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= max ? n : null;
+}
+
+/** Сколько вопросов даст выбор при этом пуле. */
+export const sizeCount = (choice: SizeChoice, available: number) =>
+  choice === "all" ? available : Math.max(1, Math.min(choice, available));
+
+/** Выбор по умолчанию: «Тренировка» — 10, «Экзамен» — 20 (или все, если меньше). */
+export const defaultSize = (mode: PracticeMode, available: number): SizeChoice => {
+  const n = mode === "exam" ? EXAM_MODE_QUESTIONS : PRACTICE_SIZES[0];
+  return n < available ? n : "all";
+};
+
+/**
+ * Последний выбор объёма (localStorage, не blk:* — выход его не стирает):
+ * по режиму, «все» или число. Не подходит к пулу (больше него) — «Все».
+ */
+export const SIZE_STORE_KEY = "blk-exam-size";
+
+export function rememberedSize(
+  raw: string | null,
+  mode: PracticeMode,
+  available: number,
+): SizeChoice {
+  try {
+    const v = raw ? (JSON.parse(raw) as Record<string, unknown>)[mode] : null;
+    if (v === "all") return "all";
+    if (typeof v === "number" && Number.isInteger(v) && v >= 1)
+      return v < available ? v : "all";
+  } catch {
+    // битая запись — по умолчанию
+  }
+  return defaultSize(mode, available);
+}
+
+/** Запомнить выбор режима, не трогая другой. */
+export function rememberSize(
+  raw: string | null,
+  mode: PracticeMode,
+  choice: SizeChoice,
+): string {
+  let prev: Record<string, unknown> = {};
+  try {
+    const p = raw ? JSON.parse(raw) : null;
+    if (p && typeof p === "object" && !Array.isArray(p)) prev = p;
+  } catch {
+    // битая запись — заменяем
+  }
+  return JSON.stringify({ ...prev, [mode]: choice });
+}
 
 /**
  * Подборка из n вопросов: случайные, в порядке пула. Только выбор

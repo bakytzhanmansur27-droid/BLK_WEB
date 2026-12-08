@@ -31,9 +31,15 @@ import {
   examReadiness,
   groupReadiness,
   isCorrect,
+  defaultSize,
   needsSizeChoice,
+  parseCustomSize,
   pickQuestions,
   questionsFor,
+  rememberedSize,
+  rememberSize,
+  sizeCount,
+  sizeOptions,
   EMPTY_POOL,
   poolFromQuestions,
   type ExamPool,
@@ -203,19 +209,20 @@ describe("готовность", () => {
     const r = examReadiness(POOL, [attempt([["q1", true], ["q2", true], ["q3", false], ["q4", false]], "1")]);
     assert.deepEqual(r.weak.map((t) => t.title), ["Сложность"]);
   });
-  it("режимы: ошибки — только неверные, экзамен — не больше 20", () => {
+  it("режимы: ошибки — только неверные, тренировка и экзамен — весь пул", () => {
     const r = examReadiness(POOL, [attempt([["q2", false], ["q4", false]], "1")]);
     assert.deepEqual(questionsFor("mistakes", POOL, r).map((q) => q.id), ["q2", "q4"]);
     assert.equal(questionsFor("training", POOL, r).length, 4);
-    assert.equal(questionsFor("exam", POOL, r, () => 0.5).length, 4);
+    assert.equal(questionsFor("exam", POOL, r).length, 4);
     assert.ok(isCorrect([1, 0, 1], [0, 1]));
     assert.ok(!isCorrect([0], [0, 1]));
   });
   it("объём тренировки: выбор только больше 10, подборка — в порядке пула", () => {
     assert.equal(needsSizeChoice("training", 10), false);
     assert.equal(needsSizeChoice("training", 11), true);
-    assert.equal(needsSizeChoice("mistakes", 62), true);
-    assert.equal(needsSizeChoice("exam", 62), false);
+    assert.equal(needsSizeChoice("mistakes", 62), false);
+    assert.equal(needsSizeChoice("exam", 62), true);
+    assert.equal(needsSizeChoice("exam", 10), false);
     const many = Array.from({ length: 62 }, (_, i) => ({
       id: `q${i}`,
       topic: "",
@@ -234,6 +241,35 @@ describe("готовность", () => {
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     assert.equal(pickQuestions(many, 100).length, 62);
     assert.equal(pickQuestions(many.slice(0, 4), 10).length, 4);
+  });
+  it("объём: 10 / 20 / 30 / 50 меньше пула, «Все» и своё число 1…max", () => {
+    assert.deepEqual(sizeOptions(62), [10, 20, 30, 50]);
+    assert.deepEqual(sizeOptions(30), [10, 20]);
+    assert.deepEqual(sizeOptions(11), [10]);
+    assert.equal(parseCustomSize("17", 62), 17);
+    assert.equal(parseCustomSize(" 62 ", 62), 62);
+    assert.equal(parseCustomSize("0", 62), null);
+    assert.equal(parseCustomSize("63", 62), null);
+    assert.equal(parseCustomSize("2.5", 62), null);
+    assert.equal(parseCustomSize("-3", 62), null);
+    assert.equal(parseCustomSize("", 62), null);
+    assert.equal(sizeCount("all", 62), 62);
+    assert.equal(sizeCount(30, 62), 30);
+    assert.equal(sizeCount(80, 62), 62);
+  });
+  it("объём: по умолчанию и последний выбор по режиму", () => {
+    assert.equal(defaultSize("training", 62), 10);
+    assert.equal(defaultSize("exam", 62), 20);
+    assert.equal(defaultSize("exam", 15), "all");
+    assert.equal(rememberedSize(null, "exam", 62), 20);
+    let raw = rememberSize(null, "exam", 17);
+    raw = rememberSize(raw, "training", "all");
+    assert.equal(rememberedSize(raw, "exam", 62), 17);
+    assert.equal(rememberedSize(raw, "training", 62), "all");
+    // Запомненное больше нового пула — «Все»
+    assert.equal(rememberedSize(raw, "exam", 12), "all");
+    assert.equal(rememberedSize("{битое", "training", 62), 10);
+    assert.equal(rememberedSize('{"exam":0}', "exam", 62), 20);
   });
   it("готовность группы: без рейтинга, кто не начинал", () => {
     const g = groupReadiness(

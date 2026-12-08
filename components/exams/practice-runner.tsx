@@ -17,6 +17,7 @@ import {
 } from "react";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import {
+  fieldClass,
   Modal,
   primaryButtonClass,
   secondaryButtonClass,
@@ -28,9 +29,15 @@ import {
   examModeSeconds,
   isCorrect,
   needsSizeChoice,
-  PRACTICE_SIZES,
+  parseCustomSize,
+  rememberedSize,
+  rememberSize,
+  SIZE_STORE_KEY,
+  sizeCount,
+  sizeOptions,
   type PoolQuestion,
   type PracticeMode,
+  type SizeChoice,
 } from "@/lib/exams/readiness";
 import {
   attemptKey,
@@ -100,22 +107,72 @@ function Progress({
   );
 }
 
-/** Перед стартом: 10 / 20 / все — только выбор подмножества. */
-function SizeChoice({
+function readSizeStore(): string | null {
+  try {
+    return window.localStorage.getItem(SIZE_STORE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeSizeStore(mode: PracticeMode, choice: SizeChoice) {
+  try {
+    window.localStorage.setItem(
+      SIZE_STORE_KEY,
+      rememberSize(readSizeStore(), mode, choice),
+    );
+  } catch {
+    // нет хранилища — выбор не запомнится
+  }
+}
+
+/**
+ * Перед «Тренировкой» и «Экзаменом»: 10 / 20 / 30 / 50 (меньше пула) / все
+ * или своё число от 1 до всех. Вопросы попытки — случайные из пула
+ * (attemptQuestions). Последний выбор режима запоминается на устройстве.
+ */
+function SizeChoiceStep({
   total,
+  mode,
   onStart,
 }: {
   total: number;
+  mode: PracticeMode;
   onStart: (n: number) => void;
 }) {
-  const sizes = [
-    ...PRACTICE_SIZES.filter((n) => n < total).map((n) => ({
-      n,
-      label: tr("common.exams.size_n", { n }),
-    })),
-    { n: total, label: tr("common.exams.size_all", { n: total }) },
+  const fixed = sizeOptions(total);
+  const [initial] = useState(() => rememberedSize(readSizeStore(), mode, total));
+  const custom0 = initial !== "all" && !fixed.includes(initial);
+  // "custom" — своё число из поля
+  const [picked, setPicked] = useState<SizeChoice | "custom">(
+    custom0 ? "custom" : initial,
+  );
+  const [text, setText] = useState(custom0 ? String(initial) : "");
+  const customN = parseCustomSize(text, total);
+  const invalid = picked === "custom" && customN === null;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const options: { value: SizeChoice | "custom"; label: string }[] = [
+    ...fixed.map((n) => ({ value: n, label: tr("common.exams.size_n", { n }) })),
+    { value: "all", label: tr("common.exams.size_all", { n: total }) },
+    { value: "custom", label: tr("common.exams.size_custom") },
   ];
-  const [picked, setPicked] = useState<number>(sizes[0].n);
+
+  function start() {
+    if (picked === "custom") {
+      if (customN === null) {
+        inputRef.current?.focus();
+        return;
+      }
+      // Своё число, равное всем, — это «Все»
+      const choice: SizeChoice = customN >= total ? "all" : customN;
+      writeSizeStore(mode, choice);
+      onStart(sizeCount(choice, total));
+      return;
+    }
+    writeSizeStore(mode, picked);
+    onStart(sizeCount(picked, total));
+  }
+
   return (
     <>
       <div className="flex flex-col gap-4 px-5 py-6">
@@ -124,7 +181,7 @@ function SizeChoice({
             {tr("common.exams.size_title")}
           </h3>
           <p className="text-sm text-[#c9c9cf]">
-            {tr("common.exams.size_hint", { n: total })}
+            {tr("common.exams.size_pool_hint", { n: total })}
           </p>
         </div>
         <div
@@ -133,28 +190,68 @@ function SizeChoice({
           onKeyDown={moveFocus}
           className="flex flex-col gap-2.5"
         >
-          {sizes.map((s, i) => (
+          {options.map((o, i) => (
             <button
-              key={s.n}
+              key={String(o.value)}
               type="button"
               role="radio"
-              aria-checked={picked === s.n}
-              onClick={() => setPicked(s.n)}
+              aria-checked={picked === o.value}
+              data-size={o.value}
+              onClick={() => {
+                setPicked(o.value);
+                if (o.value === "custom")
+                  requestAnimationFrame(() => inputRef.current?.focus());
+              }}
               className="g-option font-medium"
             >
               <span aria-hidden className="g-option-badge">
-                {picked === s.n ? <Check className="size-4" /> : letter(i)}
+                {picked === o.value ? <Check className="size-4" /> : letter(i)}
               </span>
-              <span className="min-w-0 flex-1">{s.label}</span>
+              <span className="min-w-0 flex-1">{o.label}</span>
             </button>
           ))}
         </div>
+        {picked === "custom" && (
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-[#c9c9cf]">
+              {tr("common.exams.size_custom_label", { n: total })}
+            </span>
+            <input
+              ref={inputRef}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={total}
+              step={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") start();
+              }}
+              aria-invalid={text !== "" && invalid}
+              aria-describedby={
+                text !== "" && invalid ? "practice-size-error" : undefined
+              }
+              className={`${fieldClass} tabular-nums`}
+            />
+            {text !== "" && invalid && (
+              <span
+                id="practice-size-error"
+                role="alert"
+                className="text-[#ff8fae]"
+              >
+                {tr("common.exams.size_custom_error", { n: total })}
+              </span>
+            )}
+          </label>
+        )}
       </div>
       <div className="g-dock">
         <button
           type="button"
-          onClick={() => onStart(picked)}
-          className={`${primaryButtonClass} min-h-12 w-full justify-center`}
+          onClick={start}
+          disabled={invalid}
+          className={`${primaryButtonClass} min-h-12 w-full justify-center disabled:opacity-50`}
         >
           {tr("common.exams.start")}
         </button>
@@ -167,8 +264,9 @@ function SizeChoice({
  * Тренажёр: «Тренировка» и «Работа над ошибками» — после ответа верно /
  * неверно, правильный вариант и пояснение (их отдаёт база по одному
  * отвеченному вопросу — check_exam_answer; ключей в пуле нет); «Экзамен» — таймер, без подсказок, балл в
- * конце. Ответы проверяет и сохраняет база (submit_exam_practice). Больше 10
- * вопросов — сначала выбор объёма (только подмножество, балл — по отвеченным).
+ * конце. Ответы проверяет и сохраняет база (submit_exam_practice). Перед
+ * «Тренировкой» и «Экзаменом» — выбор объёма (SizeChoiceStep: случайные
+ * вопросы пула, балл — по отвеченным); «Работа над ошибками» — все неверные.
  * Порядок вопросов и вариантов — свой у каждой попытки и фиксирован на её
  * время (lib/exams/shuffle.ts: seed и ответы — в sessionStorage до сдачи);
  * ответы хранятся и уходят в базу в исходных индексах вариантов.
@@ -236,7 +334,7 @@ export function PracticeRunner({
   const [left, setLeft] = useState(() =>
     Math.max(
       1,
-      examModeSeconds(pool.length) -
+      examModeSeconds(stored ? stored.ids.length : pool.length) -
         (stored ? Math.round((Date.now() - Date.parse(stored.startedAt)) / 1000) : 0),
     ),
   );
@@ -301,7 +399,8 @@ export function PracticeRunner({
   });
 
   useEffect(() => {
-    if (!timed || result) return;
+    // Таймер «Экзамена» — с начала попытки, не на выборе объёма
+    if (!timed || result || size === null) return;
     const id = window.setInterval(() => {
       setLeft((s) => {
         if (s <= 1) {
@@ -313,7 +412,7 @@ export function PracticeRunner({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timed, result]);
+  }, [timed, result, size]);
 
   /** Новый вопрос — с начала экрана (длинный вопрос прокручен вниз). */
   function go(next: number) {
@@ -360,10 +459,12 @@ export function PracticeRunner({
     return (
       <Modal title={title} onClose={onClose} screen closeOnBackdrop={false}>
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-          <SizeChoice
+          <SizeChoiceStep
             total={pool.length}
+            mode={mode}
             onStart={(n) => {
               setStartedAt(new Date().toISOString());
+              setLeft(examModeSeconds(n));
               setSize(n);
             }}
           />
