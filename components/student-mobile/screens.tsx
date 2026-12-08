@@ -44,7 +44,11 @@ import { Chip, Glass, GlassLabel, GlassSkeleton } from "@/components/glass/glass
 import { GPA_PENDING } from "@/components/student/subject-progress";
 import { useSignOut } from "@/components/ui/use-sign-out";
 import { WeekScheduleDays } from "@/components/ui/week-schedule";
-import { StudentSchedule } from "@/components/exams/student-schedule";
+import {
+  StudentSchedule,
+  type ScheduleOpen,
+} from "@/components/exams/student-schedule";
+import dynamic from "next/dynamic";
 import type { Exam } from "@/lib/exams/exams";
 import {
   formatTimer,
@@ -399,12 +403,21 @@ export function HomeScreen({
 }
 
 /** «Расписание»: Занятия | Экзамены | ИГА; «Подготовиться» — экран экзамена. */
+// ИУП (перенесён из «Учёбы») — при первом открытии вкладки
+const StudyPlanScreen = dynamic(
+  () => import("./study-plan-screen").then((m) => m.StudyPlanScreen),
+  { ssr: false },
+);
+
 export function ScheduleScreen({
   now,
   onPrepare,
+  open,
 }: {
   now: Date | null;
   onPrepare: (exam: Exam) => void;
+  /** Открыть вкладку (старая ссылка #plan — ИУП) */
+  open?: ScheduleOpen | null;
 }) {
   const { lessons } = useCurrentStudent();
   return (
@@ -412,6 +425,8 @@ export function ScheduleScreen({
       idPrefix="m-schedule"
       now={now}
       onPrepare={onPrepare}
+      open={open}
+      plan={<StudyPlanScreen />}
       lessons={
         <WeekScheduleDays
           lessons={lessons}

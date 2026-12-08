@@ -2,7 +2,6 @@
 
 import {
   CalendarDays,
-  ClipboardList,
   FileBadge,
   GraduationCap,
   ScrollText,
@@ -15,7 +14,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ScheduleOpen } from "@/components/exams/student-schedule";
 import { BlinkSkeleton } from "@/components/blink/blink-entry";
 import { closeBlink, useBlinkOpen } from "@/components/blink/use-blink-open";
 import { openSection } from "@/components/settings/collapsible-section";
@@ -66,10 +66,6 @@ const WebBlink = dynamic(() => import("./web-blink").then((m) => m.WebBlink), {
 });
 const ScheduleTab = dynamic(
   () => import("./schedule-tab").then((m) => m.ScheduleTab),
-  { loading },
-);
-const StudyPlanTab = dynamic(
-  () => import("./study-plan-tab").then((m) => m.StudyPlanTab),
   { loading },
 );
 const GradesTab = dynamic(
@@ -129,7 +125,6 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => [
     label: tr("student.mobile_app.raspisanie"),
     icon: CalendarDays,
   },
-  { id: "plan", label: tr("student.student_portal.iup"), icon: ClipboardList },
   {
     id: "grades",
     label: tr("student.student_portal.ocenki_gpa"),
@@ -160,7 +155,8 @@ const allTabs: { id: Tab; label: string; icon: LucideIcon }[] = lazyList(() => [
 const baseTabs = lazyList(() =>
   allTabs.filter((t) => t.id !== "deanery" || FEATURES.deanery),
 );
-const PAID_TAB_IDS = baseTabs.map((t) => t.id);
+// «plan» — прежняя вкладка ИУП: ссылка /student#plan открывает «Расписание → ИУП»
+const PAID_TAB_IDS: Tab[] = [...baseTabs.map((t) => t.id), "plan"];
 const TAB_IDS = PAID_TAB_IDS.filter((id) => id !== "payment");
 
 /** Куда ведёт уведомление (target → вкладка). */
@@ -186,7 +182,18 @@ export function StudentPortal() {
     paid ? PAID_TAB_IDS : TAB_IDS,
     "overview",
   );
-  const tab = hashTab ?? "overview";
+  const tab = hashTab === "plan" ? "schedule" : (hashTab ?? "overview");
+  // Старая ссылка на ИУП (#plan) — вкладка «ИУП» в «Расписании», адрес — #schedule
+  const [scheduleOpen, setScheduleOpen] = useState<ScheduleOpen | null>(null);
+  const [lastHash, setLastHash] = useState(hashTab);
+  if (hashTab !== lastHash) {
+    setLastHash(hashTab);
+    if (hashTab === "plan")
+      setScheduleOpen((o) => ({ tab: "plan", at: (o?.at ?? 0) + 1 }));
+  }
+  useEffect(() => {
+    if (hashTab === "plan") setTab("schedule");
+  }, [hashTab, setTab]);
   // Задание, к которому прокрутить «Модули» (дедлайн с «Обзора», уведомление)
   const [focus, setFocus] = useState<{
     assignmentId: string;
@@ -329,16 +336,7 @@ export function StudentPortal() {
           aria-labelledby="tab-schedule"
           hidden={tab !== "schedule"}
         >
-          {shown("schedule") && <ScheduleTab now={now} />}
-        </div>
-        <div
-          id="panel-plan"
-          role="tabpanel"
-          data-screen
-          aria-labelledby="tab-plan"
-          hidden={tab !== "plan"}
-        >
-          {shown("plan") && <StudyPlanTab />}
+          {shown("schedule") && <ScheduleTab now={now} open={scheduleOpen} />}
         </div>
         <div
           id="panel-grades"

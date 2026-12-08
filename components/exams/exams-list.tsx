@@ -157,4 +157,4 @@ export function ExamsList({
   );
 }
 
-export type ScheduleTabId = "lessons" | "exams" | "iga";
+export type ScheduleTabId = "lessons" | "exams" | "iga" | "plan";

@@ -43,7 +43,7 @@ const MOBILE: { name: string; hash?: string; open?: string; via?: string }[] = [
   { name: "edit", open: "edit", via: "profile" },
   { name: "gpa", open: "gpa", via: "grades" },
   { name: "transcript", open: "transcript", via: "grades" },
-  { name: "plan", open: "plan", via: "study" },
+  { name: "plan", hash: "plan" },
   { name: "settings", open: "settings" },
   { name: "notifications", open: "notifications" },
   { name: "payment", open: "payment" },

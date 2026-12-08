@@ -9,7 +9,13 @@ import {
 } from "lucide-react";
 import { Island, IslandButton, IslandQr } from "@/components/glass/island";
 import { ScreenHeader } from "@/components/glass/screen-header";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { ScheduleOpen } from "@/components/exams/student-schedule";
 import {
   formatClock,
   type InboxItem,
@@ -62,7 +68,6 @@ import { valueLabel } from "@/lib/i18n/values";
 const loadGrades = () => import("./grades-screen");
 const loadSubject = () => import("./subject-screen");
 const loadStudy = () => import("./study-screen");
-const loadPlan = () => import("./study-plan-screen");
 const loadTranscript = () => import("./transcript-screen");
 const loadReview = () => import("./test-review-screen");
 const loadTests = () => import("./my-tests-screen");
@@ -82,9 +87,6 @@ const loadBlink = () => import("./blink");
 const GradesScreen = dynamic(() => loadGrades().then((m) => m.GradesScreen));
 const SubjectScreen = dynamic(() => loadSubject().then((m) => m.SubjectScreen));
 const StudyScreen = dynamic(() => loadStudy().then((m) => m.StudyScreen));
-const StudyPlanScreen = dynamic(() =>
-  loadPlan().then((m) => m.StudyPlanScreen),
-);
 const TranscriptScreen = dynamic(() =>
   loadTranscript().then((m) => m.TranscriptScreen),
 );
@@ -132,7 +134,7 @@ const PRELOAD = [
   loadEdit,
   loadGpa,
   loadSettings,
-  loadPlan,
+  () => import("./study-plan-screen"),
   loadTranscript,
   loadCertificates,
   loadTuition,
@@ -156,7 +158,6 @@ type Screen =
   | "test"
   | "tests"
   | "notifications"
-  | "plan"
   | "transcript"
   | "exam"
   | ProfileSection;
@@ -169,13 +170,20 @@ function subscribeHash(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange);
 }
 
-function useHashScreen(): Screen | null {
-  const hash = useSyncExternalStore(
+/** Прежний экран ИУП: ссылка /m/student#plan — «Расписание → ИУП». */
+const PLAN_HASH = "plan";
+
+function useHash() {
+  return useSyncExternalStore(
     subscribeHash,
     () => window.location.hash.slice(1),
     () => "",
-  ) as Screen;
-  return HASH_SCREENS.includes(hash) ? hash : null;
+  );
+}
+
+function hashScreenOf(hash: string): Screen | null {
+  if (hash === PLAN_HASH) return "schedule";
+  return HASH_SCREENS.includes(hash as Screen) ? (hash as Screen) : null;
 }
 
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
@@ -192,7 +200,6 @@ const TITLES: Record<Screen, string> = lazyMap(() => ({
   test: tr("student.mobile_app.razbor_testa"),
   tests: tr("student.screens.moi_testy"),
   notifications: tr("common.notification_bell.uvedomleniya"),
-  plan: tr("student.mobile_app.uchebnyy_plan"),
   transcript: valueLabel("Транскрипт"),
   edit: tr("student.mobile_app.redaktirovat_profil"),
   settings: tr("student.screens.nastroyki"),
@@ -218,7 +225,6 @@ const PARENT: Partial<Record<Screen, Screen>> = {
   schedule: "home",
   tests: "home",
   test: "home",
-  plan: "study",
   transcript: "grades",
   exam: "schedule",
 };
@@ -242,7 +248,16 @@ function MobileShell() {
   const inbox = useInbox("student");
   // null — экран ещё не выбирали: из адреса (/m/student#grades), иначе главная
   const [picked, setScreen] = useState<Screen | null>(null);
-  const hashScreen = useHashScreen();
+  const hash = useHash();
+  const hashScreen = hashScreenOf(hash);
+  // Старая ссылка на ИУП: вкладка «ИУП» в «Расписании»
+  const [scheduleOpen, setScheduleOpen] = useState<ScheduleOpen | null>(null);
+  const [lastHash, setLastHash] = useState("");
+  if (hash !== lastHash) {
+    setLastHash(hash);
+    if (hash === PLAN_HASH)
+      setScheduleOpen((o) => ({ tab: "plan", at: (o?.at ?? 0) + 1 }));
+  }
   const screen = picked ?? hashScreen ?? "home";
   const { assignments, submit } = useAssignments();
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -507,15 +522,11 @@ function MobileShell() {
                 assignments={assignments}
                 now={now}
                 onSubmit={submit}
-                onPlan={() => go("plan")}
               />
             )}
           </div>
           <div data-screen hidden={screen !== "transcript"}>
             {shown("transcript") && <TranscriptScreen />}
-          </div>
-          <div data-screen hidden={screen !== "plan"}>
-            {shown("plan") && <StudyPlanScreen />}
           </div>
           <div data-screen hidden={screen !== "test"}>
             {shown("test") && (
@@ -548,6 +559,7 @@ function MobileShell() {
           <div data-screen hidden={screen !== "schedule"}>
             <ScheduleScreen
               now={now}
+              open={scheduleOpen}
               onPrepare={(exam) => {
                 setPrepExam(exam);
                 go("exam");

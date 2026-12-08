@@ -3,7 +3,6 @@
 import {
   BookOpen,
   ChevronRight,
-  ClipboardList,
   FolderOpen,
   Layers,
 } from "lucide-react";
@@ -37,13 +36,10 @@ export function StudyScreen({
   assignments,
   now,
   onSubmit,
-  onPlan,
 }: {
   assignments: Assignment[];
   now: Date | null;
   onSubmit: SubmitSolution;
-  /** Экран «Учебный план» (ИУП) */
-  onPlan: () => void;
 }) {
   const db = useDatabase();
   const studentId = useStudentId();
@@ -168,24 +164,6 @@ export function StudyScreen({
           </section>
         );
       })}
-
-      <button
-        type="button"
-        data-open="plan"
-        onClick={onPlan}
-        className="flex items-center gap-3 rounded-2xl bg-blk-card px-4 py-3 text-left active:bg-(--blk-surface)"
-      >
-        <ClipboardList className="size-4 shrink-0 text-blk-accent" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">
-            {tr("student.study_screen.individualnyy_uchebnyy_plan")}
-          </span>
-          <span className="block text-sm text-blk-muted">
-            {tr("student.study_screen.discipliny_i_kredity_na_uchebnyy")}
-          </span>
-        </span>
-        <ChevronRight className="size-4 text-blk-muted" />
-      </button>
 
       {course.length === 0 && (
         <EmptyState

@@ -1018,6 +1018,12 @@ button.g-chip {
     background-color var(--g-fast, 140ms) ease;
 }
 
+/* Сегменты на всю ширину (если помещаются; иначе ряд прокручивается) */
+.g-seg-fill > .g-seg-item {
+  flex: 1 0 auto;
+  justify-content: center;
+}
+
 .g-seg-item:hover {
   color: var(--color-blk-text);
 }

@@ -1306,5 +1306,6 @@
   "blink_chats.svernut": "Collapse panel",
   "blink_chats.pokazat": "Show chats",
   "blink_chats.na_ustroystve": "Chats are stored only on this device for 7 days and are deleted when you sign out.",
-  "blink_chats.otmenit": "Undo"
+  "blink_chats.otmenit": "Undo",
+  "exams.tab_plan": "IEP"
 }

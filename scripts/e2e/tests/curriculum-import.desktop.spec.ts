@@ -107,7 +107,12 @@ test("админ (десктоп): импорт учебного плана → 
     const student = await context.newPage();
     try {
       await login(student, "student");
-      await student.getByRole("tab", { name: "ИУП" }).click();
+      // ИУП — вкладка «Расписания»; старая ссылка #plan ведёт туда же
+      await student.goto("/student#plan");
+      await expect(student).toHaveURL(/\/student#schedule$/);
+      await expect(
+        student.getByRole("tab", { name: "ИУП", selected: true }),
+      ).toBeVisible();
       const row = student
         .getByRole("row")
         .filter({ hasText: E2E.importSubject })

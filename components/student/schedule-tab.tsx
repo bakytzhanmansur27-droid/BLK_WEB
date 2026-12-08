@@ -3,11 +3,20 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { openBlink } from "@/components/blink/use-blink-open";
-import { StudentSchedule } from "@/components/exams/student-schedule";
+import {
+  StudentSchedule,
+  type ScheduleOpen,
+} from "@/components/exams/student-schedule";
 import { WeekSchedule } from "@/components/ui/week-schedule";
 import type { Exam } from "@/lib/exams/exams";
 import { useCurrentStudent } from "./data";
 import { tr } from "@/lib/i18n";
+
+// ИУП — при первом открытии вкладки
+const StudyPlanTab = dynamic(
+  () => import("./study-plan-tab").then((m) => m.StudyPlanTab),
+  { ssr: false },
+);
 
 // Экран подготовки — только по «Подготовиться»
 const ExamPrep = dynamic(
@@ -15,8 +24,15 @@ const ExamPrep = dynamic(
   { ssr: false },
 );
 
-/** Вкладка «Расписание»: Занятия | Экзамены | ИГА; подготовка — на месте. */
-export function ScheduleTab({ now }: { now: Date | null }) {
+/** Вкладка «Расписание»: Занятия | Экзамены | ИГА | ИУП; подготовка — на месте. */
+export function ScheduleTab({
+  now,
+  open,
+}: {
+  now: Date | null;
+  /** Открыть вкладку (старая ссылка /student#plan — ИУП) */
+  open?: ScheduleOpen | null;
+}) {
   const { student, lessons } = useCurrentStudent();
   const [exam, setExam] = useState<Exam | null>(null);
 
@@ -37,6 +53,8 @@ export function ScheduleTab({ now }: { now: Date | null }) {
         <StudentSchedule
           idPrefix="web-schedule"
           now={now}
+          open={open}
+          plan={<StudyPlanTab />}
           onPrepare={(e) => {
             setExam(e);
             window.scrollTo({ top: 0 });
