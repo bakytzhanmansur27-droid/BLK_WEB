@@ -11,6 +11,8 @@ import { Island, IslandButton, IslandQr } from "@/components/glass/island";
 import { ScreenHeader } from "@/components/glass/screen-header";
 import {
   useCallback,
+  useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
@@ -61,6 +63,15 @@ import { MyProfileProvider, useMyProfile } from "./my-profile";
 import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
 import { useSwipeNav } from "./use-swipe-nav";
+import {
+  markEntry,
+  navBack,
+  popToRoot,
+  pushScreen,
+  replaceScreen,
+  useNavScreen,
+  type NavDir,
+} from "./screen-history";
 import { tr, lazyMap } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -186,6 +197,18 @@ function hashScreenOf(hash: string): Screen | null {
   return HASH_SCREENS.includes(hash as Screen) ? (hash as Screen) : null;
 }
 
+/**
+ * Экраны, которым нужно состояние в памяти (какой предмет, тест, экзамен):
+ * после перезагрузки на их записи — родитель.
+ */
+const NEEDS_STATE: Screen[] = ["subject", "test", "exam"];
+
+/** Адрес записи экрана: у экранов из ссылок — #экран, иначе без hash. */
+function urlFor(s: Screen) {
+  const base = window.location.pathname + window.location.search;
+  return HASH_SCREENS.includes(s) ? `${base}#${s}` : base;
+}
+
 /** Вкладки, между которыми листают свайпом (QR не участвует). */
 const SWIPE_TABS: Screen[] = ["home", "grades", "study", "profile"];
 
@@ -246,8 +269,10 @@ function MobileShell() {
   const online = useOnline();
   const session = useTestSession();
   const inbox = useInbox("student");
-  // null — экран ещё не выбирали: из адреса (/m/student#grades), иначе главная
-  const [picked, setScreen] = useState<Screen | null>(null);
+  // Экран — из записи истории (каждый экран — своя запись: «Назад» Android,
+  // свайп Safari и кнопки браузера ведут на прежний экран); запись ещё не
+  // наша — из адреса (/m/student#grades), иначе главная
+  const picked = useNavScreen() as Screen | null;
   const hash = useHash();
   const hashScreen = hashScreenOf(hash);
   // Старая ссылка на ИУП: вкладка «ИУП» в «Расписании»
@@ -276,6 +301,7 @@ function MobileShell() {
   // Семестр «Оценок» и экрана предмета; undefined — текущий
   const [gradesTerm, setGradesTerm] = useState<Term | undefined>();
   const paneRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   // Blink — поверх кабинета, без перехода на другую страницу; смонтирован с первого открытия
   const blinkOpen = useBlinkOpen();
   const [blinkShown, setBlinkShown] = useState(false);
@@ -313,22 +339,68 @@ function MobileShell() {
   const shown = useShownScreens(screen);
   usePreloadWhenIdle(PRELOAD);
 
-  function go(next: Screen) {
-    setScreen(next);
-    // Экран из адреса (#grades) больше не нужен — без hash и перезагрузка ведёт на главную
-    if (window.location.hash)
-      window.history.replaceState(null, "", window.location.pathname);
-    window.scrollTo({ top: 0 });
+  // Первая запись кабинета — экран из адреса; после перезагрузки на экране,
+  // которому нужно состояние в памяти, — его родитель
+  useEffect(() => {
+    const restored = picked;
+    if (restored && NEEDS_STATE.includes(restored)) {
+      const up = PARENT[restored] ?? "home";
+      replaceScreen(up, urlFor(up));
+      return;
+    }
+    markEntry(
+      hashScreenOf(window.location.hash.slice(1)) ?? "home",
+      window.location.pathname + window.location.search + window.location.hash,
+    );
+    // Только при монтировании
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * Перейти на экран: новая запись истории (replace — на месте). «Главная» —
+   * к первой записи кабинета. dir — анимация перехода, null — без неё (свайп
+   * уже анимирован).
+   */
+  function go(
+    next: Screen,
+    {
+      dir = "forward",
+      replace = false,
+    }: { dir?: NavDir | null; replace?: boolean } = {},
+  ) {
+    // Уже на нём — только наверх, без записи и перехода
+    if (next === screen) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (next === "home")
+      popToRoot("home", urlFor("home"), dir === "forward" ? "back" : dir);
+    else pushScreen(next, urlFor(next), { dir, replace });
   }
 
-  // Свайп: на вкладках — к соседней, на вложенном экране вправо — «Назад»
+  /** «Назад» шапки и свайпа: шаг по истории, без своей записи — к родителю. */
+  function back(dir: NavDir | null = "back") {
+    if (!parent) return;
+    if (navBack({ animated: dir !== null })) return;
+    go(parent, { dir, replace: true });
+  }
+
+  /** Свайп между вкладками: с Главной — вперёд, между разделами — на месте. */
+  function swipeTo(target: Screen) {
+    go(target, { dir: null, replace: screen !== "home" });
+  }
+
+  // Свайп: на вкладках — к соседней, на вложенном экране вправо — «Назад»;
+  // от левого края (PWA iPhone) — «Назад» за пальцем
   const tab = SWIPE_TABS.indexOf(screen);
   const prev = tab >= 0 ? SWIPE_TABS[tab - 1] : parent;
   const next = tab >= 0 ? SWIPE_TABS[tab + 1] : undefined;
   useSwipeNav(paneRef, {
     enabled: !keyboardOpen && !scannerOpen && !testOpen,
-    onPrev: prev ? () => go(prev) : null,
-    onNext: next ? () => go(next) : null,
+    onPrev: prev ? () => (tab >= 0 ? swipeTo(prev) : back(null)) : null,
+    onNext: next ? () => swipeTo(next) : null,
+    onEdgeBack: parent ? () => back(null) : null,
+    header: headerRef,
   });
 
   const closeScanner = useCallback(() => setScannerOpen(false), []);
@@ -336,10 +408,14 @@ function MobileShell() {
     setMarkedAt(`${result.subject} · ${formatClock(result.markedAt)}`);
   }, []);
 
-  /** Экран острова; «Назад» ведёт туда, откуда его открыли. */
-  function openIsland(next: Screen) {
-    if (!ISLAND_SCREENS.includes(screen)) setIslandFrom(screen);
-    go(next);
+  /**
+   * Экран острова; «Назад» ведёт туда, откуда его открыли. Между экранами
+   * острова — на месте, без новой записи.
+   */
+  function openIsland(next: Screen, dir: NavDir = "tab") {
+    const fromIsland = ISLAND_SCREENS.includes(screen);
+    if (!fromIsland) setIslandFrom(screen);
+    if (next !== screen) go(next, { dir, replace: fromIsland });
   }
 
   /** Список «Мои тесты»; «Назад» ведёт туда, откуда его открыли. */
@@ -360,12 +436,21 @@ function MobileShell() {
   }
 
   // Тест сдан (кнопкой или по таймеру) — из полноэкранного теста сразу в разбор, «Назад» — на Главную
+  // (запись истории — после рендера: в рендере историю не трогаем)
+  const [finishedAt, setFinishedAt] = useState(0);
   if (testOpen && session.status === "finished") {
     setTestOpen(false);
     setReviewId(session.test?.id ?? null);
     setReviewFrom("home");
-    setScreen("test");
+    setFinishedAt((n) => n + 1);
   }
+  // Вне фазы эффекта: переход показывает экран через flushSync
+  const showFinishedTest = useEffectEvent(() =>
+    queueMicrotask(() => go("test", { dir: null })),
+  );
+  useEffect(() => {
+    if (finishedAt) showFinishedTest();
+  }, [finishedAt]);
 
   /** Уведомление → раздел: оценки предмета, учёба, тест, разбор, профиль. */
   function openNotification(item: InboxItem) {
@@ -414,10 +499,17 @@ function MobileShell() {
     setTestOpen(true);
   }
 
-  /** Кнопка под ответом Blink: закрыть чат и открыть экран сверху. */
+  /**
+   * Кнопка под ответом Blink: закрыть чат и открыть экран сверху — после
+   * шага назад по истории, иначе запись экрана встала бы под запись чата.
+   */
   function fromBlink(next: Screen) {
-    closeBlink({ toTop: true });
-    go(next);
+    closeBlink({
+      toTop: true,
+      then: () => {
+        if (next !== screen) go(next, { dir: null });
+      },
+    });
   }
   const blinkActions = {
     home: () => fromBlink("home"),
@@ -426,10 +518,7 @@ function MobileShell() {
     study: () => fromBlink("study"),
     memory: () => fromBlink("memory"),
     // «Мои тесты»: «Назад» ведёт на экран, под которым был чат
-    tests: () => {
-      closeBlink({ toTop: true });
-      openList();
-    },
+    tests: () => closeBlink({ toTop: true, then: () => openList() }),
     // «Продолжить тест» — как карточка теста на Главной
     test: () => {
       closeBlink();
@@ -444,7 +533,7 @@ function MobileShell() {
         className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col text-blk-text"
       >
         {/* Над слоем фона и его верхним градиентом: текст шапки — свой слой без filter */}
-        <header className="relative z-10">
+        <header ref={headerRef} className="relative z-10">
           {screen === "home" ? (
             <div className="pt-[max(1.75rem,env(safe-area-inset-top))]">
               <h1 className="sr-only">{TITLES.home}</h1>
@@ -462,7 +551,7 @@ function MobileShell() {
           ) : (
             <ScreenHeader
               title={TITLES[screen]}
-              onBack={parent ? () => go(parent) : undefined}
+              onBack={parent ? () => back() : undefined}
             />
           )}
           {!online && (
@@ -581,7 +670,7 @@ function MobileShell() {
             <ProfileScreen
               onOpen={(section) =>
                 ISLAND_SCREENS.includes(section)
-                  ? openIsland(section)
+                  ? openIsland(section, "forward")
                   : go(section)
               }
               onGrades={() => go("grades")}
@@ -621,7 +710,7 @@ function MobileShell() {
             data-open="home"
             label={tr("student.mobile_app.glavnaya")}
             active={navScreen === "home"}
-            onClick={() => go("home")}
+            onClick={() => go("home", { dir: "tab" })}
           />
           <IslandButton
             icon={Bell}

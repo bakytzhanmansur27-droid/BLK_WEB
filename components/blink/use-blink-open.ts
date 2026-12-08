@@ -52,7 +52,12 @@ export function openBlink(question?: string) {
     return;
   }
   scrollBefore = window.scrollY;
-  window.history.pushState({ [MARK]: true }, "", BLINK_HASH);
+  // Запись кабинета (экран мобилки, состояние Next) переносится в запись чата
+  window.history.pushState(
+    { ...((window.history.state as object | null) ?? {}), [MARK]: true },
+    "",
+    BLINK_HASH,
+  );
   changed();
 }
 
@@ -74,8 +79,10 @@ export function closeBlink({
     window.history.back();
     return;
   }
+  const rest = { ...(state ?? {}) };
+  delete rest[MARK];
   window.history.replaceState(
-    null,
+    rest,
     "",
     window.location.pathname + window.location.search,
   );
