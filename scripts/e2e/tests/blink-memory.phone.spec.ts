@@ -145,6 +145,8 @@ test("студент: статус памяти — «Включена», «Вы
     const panel = page.locator("[data-blink-memory]").filter({ visible: true });
     const status = panel.locator("[data-blink-memory-status]");
     const open = async () => {
+      // После перезагрузки остаётся прежний экран — сначала Главная
+      await page.locator('[data-open="home"]').filter({ visible: true }).click();
       await page.getByRole("button", { name: /^Профиль/ }).first().click();
       await page.locator('[data-open="memory"]').filter({ visible: true }).click();
       await expect(panel).toBeVisible();

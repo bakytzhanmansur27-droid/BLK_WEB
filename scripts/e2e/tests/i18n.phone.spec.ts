@@ -53,6 +53,8 @@ test("вход и Главная на казахском, смена языка 
   await openSettingsSection(page, "Тіл");
   await page.getByRole("radio", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // Перезагрузка оставляет «Настройки» — на Главную островом
+  await page.locator('[data-open="home"]').filter({ visible: true }).click();
   await expect(page.getByRole("button", { name: /^Grades/ })).toBeVisible();
   expect(await cookie(context)).toBe("en");
   expect(await accountLocale("student")).toBe("en");

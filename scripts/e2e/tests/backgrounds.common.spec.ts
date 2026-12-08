@@ -203,8 +203,11 @@ test("студент: своё фото — загрузить, применит
         .filter({ visible: true })
         .click();
       await expect(layer(page)).toHaveCount(0);
+      // Слой убирается сразу, запись в базу — следом
+      await expect
+        .poll(async () => (await savedRow(profileId))?.background_id ?? null)
+        .toBeNull();
       const row = await savedRow(profileId);
-      expect(row?.background_id).toBeNull();
       expect(row?.background_photo).not.toBeNull();
     });
 

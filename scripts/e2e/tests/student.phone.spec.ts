@@ -8,6 +8,7 @@ import {
   expectDarkAndNotBlank,
   expectSignedOut,
   answerCalls,
+  gotoMobileHome,
   login,
 } from "../helpers";
 import { MOCK_BLINK_ANSWER } from "../config";
@@ -69,7 +70,7 @@ test("студент (телефон): вход → Главная → оцен�
       });
       console.log("Шаг QR пропущен: сейчас нет пары в окне");
     }
-    await page.goto("/m/student");
+    await gotoMobileHome(page);
   });
 
   await test.step("Учёба: предмет → модуль → сдача PDF", async () => {
@@ -144,7 +145,7 @@ test("студент (телефон): вход → Главная → оцен�
   });
 
   await test.step("Blink открывается с Главной внутри кабинета, «Назад» — без запросов", async () => {
-    await page.goto("/m/student");
+    await gotoMobileHome(page);
     await expectBlinkInApp(page, "/m/student");
   });
 
@@ -194,7 +195,7 @@ test("студент (телефон): вход → Главная → оцен�
   });
 
   await test.step("выход", async () => {
-    await page.goto("/m/student");
+    await gotoMobileHome(page);
     await page.getByRole("button", { name: /^Профиль/ }).first().click();
     await page.getByRole("button", { name: "Выйти" }).click();
     await expectSignedOut(page);

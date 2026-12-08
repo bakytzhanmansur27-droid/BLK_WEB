@@ -106,3 +106,30 @@ test("Назад как в приложении: свайп от края в PWA
     .poll(() => page.evaluate(() => document.querySelector("main")!.style.transform))
     .toBe("");
 });
+
+test("Назад как в приложении: запись по якорю (#schedule) — без перезагрузки, вкладка на месте", async ({
+  page,
+}) => {
+  await login(page, "student");
+  await expect(page).toHaveURL(/\/m\/student/);
+  // Переход по якорю в том же документе: у записи history.state = null
+  await page.goto("/m/student#schedule");
+  let loads = 0;
+  page.on("load", () => loads++);
+  await expect(title(page)).toHaveText("Расписание");
+  await page.getByRole("tab", { name: "Экзамены" }).click();
+  await page
+    .locator("#m-schedule-panel-exams")
+    .getByRole("button", { name: "Подготовиться" })
+    .first()
+    .click();
+  await expect(title(page)).not.toHaveText("Расписание");
+  await page.getByRole("button", { name: "Назад" }).filter({ visible: true }).first().click();
+  await expect(title(page)).toHaveText("Расписание");
+  await expect(page.getByRole("tab", { name: "Экзамены" })).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await expect(title(page)).not.toHaveText("Расписание");
+  await page.goBack();
+  await expect(title(page)).toHaveText("Расписание");
+  expect(loads, "страница не перезагружалась").toBe(0);
+});

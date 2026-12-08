@@ -1,6 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  rememberRouterState,
+  routerState,
+} from "@/components/ui/router-history";
 
 /**
  * Blink — экран внутри кабинета (/m/student, /m/teacher, веб /student), а не
@@ -21,6 +25,7 @@ const listeners = new Set<() => void>();
 let scrollBefore = 0;
 
 function subscribe(onChange: () => void) {
+  rememberRouterState();
   listeners.add(onChange);
   window.addEventListener("popstate", onChange);
   window.addEventListener("hashchange", onChange);
@@ -53,11 +58,7 @@ export function openBlink(question?: string) {
   }
   scrollBefore = window.scrollY;
   // Запись кабинета (экран мобилки, состояние Next) переносится в запись чата
-  window.history.pushState(
-    { ...((window.history.state as object | null) ?? {}), [MARK]: true },
-    "",
-    BLINK_HASH,
-  );
+  window.history.pushState(routerState({ [MARK]: true }), "", BLINK_HASH);
   changed();
 }
 
@@ -79,7 +80,7 @@ export function closeBlink({
     window.history.back();
     return;
   }
-  const rest = { ...(state ?? {}) };
+  const rest = routerState({});
   delete rest[MARK];
   window.history.replaceState(
     rest,

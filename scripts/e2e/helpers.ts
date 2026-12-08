@@ -301,6 +301,16 @@ export async function expectSignedOut(page: Page) {
  * Раскрыть раздел настроек (CollapsibleSection), если он свёрнут: по
  * умолчанию раскрыт только первый, содержимое свёрнутого — inert.
  */
+/**
+ * Мобилка студента — на Главную. Перезагрузка и переход на тот же адрес
+ * оставляют прежний экран (история экранов, screen-history.ts), поэтому
+ * после goto — остров «Главная».
+ */
+export async function gotoMobileHome(page: Page, path = "/m/student") {
+  await page.goto(path);
+  await page.locator('[data-open="home"]').filter({ visible: true }).click();
+}
+
 export async function openSettingsSection(
   scope: Page | Locator,
   title: string,

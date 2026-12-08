@@ -71,7 +71,8 @@ test("студент: тренировка по банку с пояснения
     const row = PHILOSOPHY.find((p) => p[1] === text)!;
     expect(row, `вопрос «${text}» из банка`).toBeTruthy();
     const wrong = row[2].findIndex((_, i) => i !== row[3]);
-    await group.getByRole("radio").nth(wrong).click();
+    // Варианты перемешаны (shuffle_options) — неверный ищем по тексту
+    await group.getByRole("radio").filter({ hasText: row[2][wrong] }).first().click();
     await dialog.getByRole("button", { name: "Проверить" }).click();
     await expect(dialog.getByText("Неверно — правильный вариант отмечен зелёным")).toBeVisible();
     if (row[4]) await expect(dialog.locator("[data-explanation]")).toHaveText(row[4]);

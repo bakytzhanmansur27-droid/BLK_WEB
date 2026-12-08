@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_EMAIL } from "../config";
 import { E2E } from "../seed";
-import { adminDb, login } from "../helpers";
+import { adminDb, gotoMobileHome, login } from "../helpers";
 
 /**
  * Снимки исправлений пилота 27.11 (headless, 360 и 390 px; Chromium —
@@ -59,7 +59,7 @@ test("снимки пилота: студент — память, «Сессия
       await page.setViewportSize({ width, height: 844 });
       for (const allowed of [true, false]) {
         await memoryFlags(allowed);
-        await page.goto("/m/student");
+        await gotoMobileHome(page);
         await page.getByRole("button", { name: /^Профиль/ }).first().click();
         await page.locator('[data-open="memory"]').filter({ visible: true }).click();
         const status = page.locator("[data-blink-memory-status]").filter({ visible: true });
@@ -75,7 +75,7 @@ test("снимки пилота: студент — память, «Сессия
       ).toBeVisible();
       await shot(page, `session-expired-${width}`);
 
-      await page.goto("/m/student");
+      await gotoMobileHome(page);
       await page.getByRole("button", { name: /^Учёба/ }).click();
       const subject = page.getByRole("button", { name: /Алгоритмы/ }).filter({ visible: true }).last();
       if ((await subject.getAttribute("aria-expanded")) !== "true") await subject.click();

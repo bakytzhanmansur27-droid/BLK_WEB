@@ -2,6 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import {
+  rememberRouterState,
+  routerState,
+} from "@/components/ui/router-history";
 
 /**
  * История экранов мобилки студента: каждый экран — своя запись истории
@@ -50,6 +54,7 @@ let skipNext = false;
 let homeAfterPop: { screen: string; url: string } | null = null;
 
 function onPopState(e: PopStateEvent) {
+  rememberRouterState();
   const prevScreen = lastScreen;
   if (homeAfterPop && navDepth() === 0) {
     const { screen, url } = homeAfterPop;
@@ -87,6 +92,7 @@ function onPopState(e: PopStateEvent) {
 
 function subscribe(onChange: () => void) {
   if (!listeners.size) {
+    rememberRouterState();
     window.addEventListener("popstate", onPopState);
     // Прокрутку экранов возвращаем сами: браузер вернул бы её раньше, чем
     // прежний экран снова виден
@@ -113,20 +119,14 @@ function write(
   url: string,
   depth: number,
 ) {
-  const next: Record<string, unknown> = {
-    ...(state() ?? {}),
-    [SCREEN]: screen,
-    [DEPTH]: depth,
-  };
+  // Отметка роутера Next — и в записи, пришедшей по якорю (state = null)
+  const next = routerState({ [SCREEN]: screen, [DEPTH]: depth });
   // Запись Blink (#blink) — не наша: её отметку не переносим
   delete next.blkBlink;
   delete next[SCROLL];
   if (how === "push") {
     // Прокрутка уходящего экрана — в его запись
-    window.history.replaceState(
-      { ...(state() ?? {}), [SCROLL]: window.scrollY },
-      "",
-    );
+    window.history.replaceState(routerState({ [SCROLL]: window.scrollY }), "");
     window.history.pushState(next, "", url);
   } else window.history.replaceState(next, "", url);
   lastDepth = depth;

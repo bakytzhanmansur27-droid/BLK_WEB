@@ -95,7 +95,8 @@ test("до миграции: выбор не ломает кабинет, акц
   );
   await login(page, "student");
   const picker = await openSettings(page, "student", phone);
-  await expect(picker.getByRole("radio")).toHaveCount(7);
+  // «Как в учреждении» + 9 пресетов (с Серым, Белым, Чёрным)
+  await expect(picker.getByRole("radio")).toHaveCount(10);
   const inherit = picker.getByRole("radio", { name: "Как в учреждении" });
   await expect(inherit).toBeChecked();
   const before = await accentVar(page);
