@@ -121,9 +121,8 @@ export function BlinkHeader({
 export const BLINK_ROOT =
   "group/blink fixed inset-x-0 top-[var(--blink-vvt,0px)] h-[var(--blink-vvh,100dvh)]";
 
-/** Ширина колонки чата: мобилка и веб-кабинет. */
+/** Ширина колонки чата мобилки; веб — на всю ширину (колонка ленты ~760 px). */
 export const BLINK_NARROW = "max-w-[480px]";
-export const BLINK_WIDE = "max-w-[860px]";
 
 /** Blink, пока грузится код чата: та же шапка с «Назад», место под приветствие и поле. */
 export function BlinkSkeleton({
@@ -138,7 +137,7 @@ export function BlinkSkeleton({
       <div
         aria-busy
         data-blink-wide={wide || undefined}
-        className={`g-transparent mx-auto flex h-full w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
+        className={`g-transparent mx-auto flex h-full w-full flex-col bg-blk-bg text-blk-text ${wide ? "" : BLINK_NARROW}`}
       >
         <BlinkHeader role={role} />
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 px-5 pt-4 pb-6">

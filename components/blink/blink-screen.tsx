@@ -10,6 +10,8 @@ import {
   Layers,
   MapPin,
   Mic,
+  PanelLeftOpen,
+  SquarePen,
   RotateCcw,
   ArrowUp,
   Sparkles,
@@ -27,6 +29,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -47,8 +51,12 @@ import {
 } from "@/lib/blink";
 import {
   clearBlinkHistory,
+  FIRST_CHAT_ID,
+  loadBlinkChats,
   loadBlinkHistory,
   saveBlinkHistory,
+  selectBlinkChat,
+  startBlinkChat,
   type StoredBlinkMessage,
 } from "@/lib/blink/history";
 import {
@@ -78,13 +86,13 @@ import { useNow } from "@/components/ui/use-now";
 import {
   BLINK_NARROW,
   BLINK_ROOT,
-  BLINK_WIDE,
   BlinkHeader,
   BlinkMark,
 } from "./blink-entry";
 import { closeBlink, takeBlinkQuestion } from "./use-blink-open";
 import { useChatViewport, useStickToEnd } from "./use-chat-viewport";
 import { BlinkMarkdown } from "./markdown";
+import { BlinkChatPanel, useBlinkChats } from "./chat-panel";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
 
@@ -171,7 +179,116 @@ function dialog(messages: Message[]) {
  */
 export function BlinkScreen(props: BlinkScreenProps) {
   const account = useAccountKey(props.role);
+  if (props.wide)
+    return <WideBlink key={account ?? ""} account={account} {...props} />;
   return <BlinkChat key={account ?? ""} account={account} {...props} />;
+}
+
+/** Ширина панели чатов веба (от 1024 px — рядом с чатом). */
+const PANEL_PX = 272;
+/** Панель свёрнута — на устройстве, не blk:* (выход её не сбрасывает). */
+const PANEL_KEY = "blk-blink-panel";
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+function useDesktop() {
+  return useSyncExternalStore(
+    (on) => {
+      const mq = window.matchMedia(DESKTOP_QUERY);
+      mq.addEventListener("change", on);
+      return () => mq.removeEventListener("change", on);
+    },
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
+
+/**
+ * Blink веб-кабинета как чат: слева панель чатов (от 1024 px — рядом,
+ * сворачивается; уже — выезжает по кнопке), справа — открытый чат на всю
+ * ширину с колонкой сообщений ~760 px. Чаты — на устройстве (history.ts).
+ */
+function WideBlink(props: BlinkScreenProps & { account: string | null }) {
+  const { account, active } = props;
+  const chats = useBlinkChats(account);
+  const desktop = useDesktop();
+  const [pinned, setPinned] = useState(() => {
+    try {
+      return window.localStorage.getItem(PANEL_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const [drawer, setDrawer] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const shown = desktop ? pinned : drawer;
+
+  function toggle() {
+    if (!desktop) return setDrawer((v) => !v);
+    const next = !pinned;
+    setPinned(next);
+    try {
+      window.localStorage.setItem(PANEL_KEY, next ? "1" : "0");
+    } catch {
+      // Недоступно — выбор живёт до перезагрузки
+    }
+  }
+  const select = (id: string) => {
+    if (account && !busy) selectBlinkChat(account, id);
+    setDrawer(false);
+  };
+  const startNew = () => {
+    if (account && !busy) startBlinkChat(account);
+    setDrawer(false);
+  };
+
+  // Escape закрывает выезжающую панель
+  useEffect(() => {
+    if (!drawer || !active) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setDrawer(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer, active]);
+
+  const chatId = chats.active || FIRST_CHAT_ID;
+  const side = desktop && pinned ? `${PANEL_PX}px` : "0px";
+  return (
+    <div style={{ "--blink-side": side } as CSSProperties} className="contents">
+      {!desktop && drawer && (
+        <div
+          aria-hidden
+          onClick={() => setDrawer(false)}
+          className="fixed inset-0 z-40 bg-black/55 motion-safe:animate-[blk-fade-in_0.2s_ease-out]"
+        />
+      )}
+      {account && shown && (
+        <aside
+          data-blink-panel
+          data-drawer={!desktop || undefined}
+          style={{ width: PANEL_PX }}
+          className={`g-blink-panel fixed inset-y-0 left-0 flex flex-col text-blk-text ${desktop ? "z-30" : "z-50 shadow-2xl motion-safe:animate-[blk-drawer-in_0.2s_cubic-bezier(0.32,0.72,0,1)]"}`}
+        >
+          <BlinkChatPanel
+            account={account}
+            chats={chats}
+            busy={busy}
+            onSelect={select}
+            onNew={startNew}
+            onCollapse={() => (desktop ? toggle() : setDrawer(false))}
+            collapseLabel={tr("common.blink_chats.svernut")}
+          />
+        </aside>
+      )}
+      <BlinkChat
+        key={chatId}
+        {...props}
+        chatId={chatId}
+        onBusyChange={setBusy}
+        panel={{ shown, toggle, onNew: startNew }}
+      />
+    </div>
+  );
 }
 
 function BlinkChat({
@@ -181,10 +298,25 @@ function BlinkChat({
   active,
   wide = false,
   account,
-}: BlinkScreenProps & { account: string | null }) {
+  chatId,
+  onBusyChange,
+  panel,
+}: BlinkScreenProps & {
+  account: string | null;
+  /** Чат из панели (веб); без него — открытый на устройстве */
+  chatId?: string;
+  onBusyChange?: (busy: boolean) => void;
+  /** Веб: панель чатов — кнопки в шапке вместо окна «История» */
+  panel?: { shown: boolean; toggle: () => void; onNew: () => void };
+}) {
   const now = useNow();
   const chips = BLINK_CHIPS[role];
-  const [restored] = useState(() => (account ? loadBlinkHistory(account) : []));
+  const [threadId] = useState(
+    () => chatId ?? (account ? loadBlinkChats(account).active : FIRST_CHAT_ID),
+  );
+  const [restored] = useState(() =>
+    account ? loadBlinkHistory(account, undefined, undefined, threadId) : [],
+  );
   // Новые сообщения — после восстановленных; анимация появления — только у них
   const [firstNewId] = useState(() =>
     restored.reduce((max, m) => Math.max(max, m.id + 1), 0),
@@ -198,6 +330,7 @@ function BlinkChat({
   const paneRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const busy = messages.some((m) => m.role === "pending");
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
   // Вложения — только с Supabase (в демо нет ни Storage, ни ИИ)
   const status = useDataStatus();
   const user = status.state === "ready" ? status.user : null;
@@ -232,8 +365,11 @@ function BlinkChat({
       saveBlinkHistory(
         account,
         messages.filter((m): m is StoredBlinkMessage => m.role !== "pending"),
+        undefined,
+        undefined,
+        threadId,
       );
-  }, [account, messages]);
+  }, [account, messages, threadId]);
 
   function clearChat() {
     // Файлы сообщений — из Storage сразу (иначе их удалит сервер через 7 дней)
@@ -243,7 +379,7 @@ function BlinkChat({
       ),
     );
     setMessages([]);
-    if (account) clearBlinkHistory(account);
+    if (account) clearBlinkHistory(account, undefined, threadId);
     setHistoryOpen(false);
   }
 
@@ -408,12 +544,41 @@ function BlinkChat({
   const questions = messages.filter((m) => m.role === "user");
 
   return (
-    <div ref={rootRef} data-blink-root className={BLINK_ROOT}>
+    <div
+      ref={rootRef}
+      data-blink-root
+      className={`${BLINK_ROOT} ${wide ? "left-[var(--blink-side,0px)]" : ""}`}
+    >
       <div
         data-blink-wide={wide || undefined}
-        className={`g-transparent mx-auto flex h-full w-full flex-col bg-blk-bg text-blk-text ${wide ? BLINK_WIDE : BLINK_NARROW}`}
+        className={`g-transparent mx-auto flex h-full w-full flex-col bg-blk-bg text-blk-text ${wide ? "" : BLINK_NARROW}`}
       >
         <BlinkHeader role={role}>
+          {panel ? (
+            !panel.shown && (
+              <span className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={panel.toggle}
+                  aria-label={tr("common.blink_chats.pokazat")}
+                  title={tr("common.blink_chats.pokazat")}
+                  className="rounded-xl p-2 text-blk-muted hover:text-blk-text"
+                >
+                  <PanelLeftOpen className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={panel.onNew}
+                  disabled={busy}
+                  aria-label={tr("common.blink_chats.novyy_chat")}
+                  title={tr("common.blink_chats.novyy_chat")}
+                  className="rounded-xl p-2 text-blk-muted hover:text-blk-text disabled:opacity-50"
+                >
+                  <SquarePen className="size-5" />
+                </button>
+              </span>
+            )
+          ) : (
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
@@ -425,6 +590,7 @@ function BlinkChat({
               <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-blk-accent" />
             )}
           </button>
+          )}
         </BlinkHeader>
 
         {/* Прокручивается только лента; шапка и поле ввода — на месте */}
@@ -435,10 +601,20 @@ function BlinkChat({
         >
           <div
             ref={contentRef}
-            className="flex min-h-full flex-col gap-3 px-4 pt-4 pb-4"
+            className={`flex min-h-full flex-col gap-3 pt-4 pb-4 ${wide ? WIDE_GUTTER : "px-4"}`}
           >
+            {/* Веб: приветствие и подсказки по центру, как в ChatGPT */}
+            {messages.length === 0 && wide && (
+              <WideEmpty
+                greetingText={now && ctx ? greeting(now, ctx.name) : null}
+                hint={hint}
+                chips={chips}
+                busy={busy}
+                onAsk={(q) => void ask(q)}
+              />
+            )}
             {/* Приветствие и подсказка — до первого сообщения */}
-            {messages.length === 0 && (
+            {messages.length === 0 && !wide && (
               <div className="flex flex-1 flex-col justify-end gap-4 pb-2 motion-safe:animate-[blk-fade-in_0.3s_ease-out]">
                 <div className="flex flex-col items-start gap-3 px-1">
                   <BlinkMark large />
@@ -489,7 +665,9 @@ function BlinkChat({
 
         {/* Ввод: чипы (после первого сообщения), поле, отправка */}
         {/* Клавиатура открыта (data-kb) — без отступа safe-area снизу */}
-        <div className="g-composer relative z-30 shrink-0 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-kb/blink:pb-2">
+        <div
+          className={`g-composer relative z-30 shrink-0 border-t border-blk-border/60 bg-blk-bg/90 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-data-kb/blink:pb-2 ${wide ? WIDE_GUTTER : ""}`}
+        >
           <JumpToEnd
             shown={away}
             unread={unread}
@@ -632,6 +810,64 @@ function BlinkChat({
             </div>
           </Modal>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Веб: колонка ленты и поля ввода ~760 px по центру, прокрутка — у края окна. */
+const WIDE_GUTTER = "px-[max(1rem,calc((100%-760px)/2))]";
+
+/** Пустой чат веба: знак, приветствие, подсказка по данным и быстрые вопросы. */
+function WideEmpty({
+  greetingText,
+  hint,
+  chips,
+  busy,
+  onAsk,
+}: {
+  greetingText: string | null;
+  hint: { text: string; question: string } | null;
+  chips: string[];
+  busy: boolean;
+  onAsk: (question: string) => void;
+}) {
+  return (
+    <div
+      data-blink-empty
+      className="flex flex-1 flex-col items-center justify-center gap-6 py-8 text-center motion-safe:animate-[blk-fade-in_0.3s_ease-out]"
+    >
+      <BlinkMark large />
+      {greetingText ? (
+        <p className="text-3xl leading-tight font-semibold tracking-tight">
+          {greetingText}
+        </p>
+      ) : (
+        <div className="h-9 w-72 animate-pulse rounded-2xl bg-blk-card" />
+      )}
+      {hint && (
+        <button
+          type="button"
+          onClick={() => onAsk(hint.question)}
+          className="g-pressable flex w-full max-w-xl items-center gap-3 rounded-2xl border border-blk-accent/30 bg-blk-accent/10 px-4 py-3 text-left"
+        >
+          <Sparkles className="size-5 shrink-0 text-blk-accent" />
+          <span className="min-w-0 flex-1 text-sm">{hint.text}</span>
+          <ArrowRight className="size-4 shrink-0 text-blk-accent" />
+        </button>
+      )}
+      <div className="flex w-full max-w-xl flex-wrap justify-center gap-2">
+        {chips.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={busy}
+            onClick={() => onAsk(chip)}
+            className="g-pressable rounded-full border border-blk-border bg-(--blk-surface) px-4 py-2.5 text-sm text-[#c9c9cf] hover:border-blk-accent/50 hover:text-blk-text disabled:opacity-50"
+          >
+            {chip}
+          </button>
+        ))}
       </div>
     </div>
   );

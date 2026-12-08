@@ -1291,5 +1291,20 @@
   "backgrounds.net_foto": "Сурет әлі жүктелмеген",
   "value.11rroxx": "Сұр",
   "value.oqqsp4": "Ақ",
-  "value.1dnfs56": "Қара"
+  "value.1dnfs56": "Қара",
+  "blink_chats.novyy_chat": "Жаңа чат",
+  "blink_chats.chaty": "Чаттар",
+  "blink_chats.segodnya": "Бүгін",
+  "blink_chats.vchera": "Кеше",
+  "blink_chats.ranee": "Бұрын",
+  "blink_chats.pusto": "Мұнда Blink-пен чаттарыңыз пайда болады",
+  "blink_chats.bez_nazvaniya": "Файлдар",
+  "blink_chats.pereimenovat": "Атын өзгерту",
+  "blink_chats.udalit": "Чатты жою",
+  "blink_chats.udalen": "Чат жойылды",
+  "blink_chats.nazvanie": "Чат атауы",
+  "blink_chats.svernut": "Панельді жию",
+  "blink_chats.pokazat": "Чаттарды көрсету",
+  "blink_chats.na_ustroystve": "Чаттар тек осы құрылғыда сақталады — 7 күн — және аккаунттан шыққанда жойылады.",
+  "blink_chats.otmenit": "Болдырмау"
 }

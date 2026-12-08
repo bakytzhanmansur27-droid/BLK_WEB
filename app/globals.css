@@ -288,6 +288,13 @@ html:has([data-blk-mobile]) {
   }
 }
 
+/* Выезжающая слева панель (чаты Blink на планшете) */
+@keyframes blk-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 /* Welcome splash (страница входа) */
 @keyframes blk-fade-in {
   from {

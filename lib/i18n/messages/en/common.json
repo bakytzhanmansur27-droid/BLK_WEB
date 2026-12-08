@@ -1291,5 +1291,20 @@
   "backgrounds.net_foto": "No photo uploaded yet",
   "value.11rroxx": "Gray",
   "value.oqqsp4": "White",
-  "value.1dnfs56": "Black"
+  "value.1dnfs56": "Black",
+  "blink_chats.novyy_chat": "New chat",
+  "blink_chats.chaty": "Chats",
+  "blink_chats.segodnya": "Today",
+  "blink_chats.vchera": "Yesterday",
+  "blink_chats.ranee": "Earlier",
+  "blink_chats.pusto": "Your chats with Blink will appear here",
+  "blink_chats.bez_nazvaniya": "Files",
+  "blink_chats.pereimenovat": "Rename",
+  "blink_chats.udalit": "Delete chat",
+  "blink_chats.udalen": "Chat deleted",
+  "blink_chats.nazvanie": "Chat name",
+  "blink_chats.svernut": "Collapse panel",
+  "blink_chats.pokazat": "Show chats",
+  "blink_chats.na_ustroystve": "Chats are stored only on this device for 7 days and are deleted when you sign out.",
+  "blink_chats.otmenit": "Undo"
 }

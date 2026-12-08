@@ -1245,36 +1245,38 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 }
 
 /*
- * Blink в веб-кабинете: колонка уже окна. Подложки шапки и поля ввода
- * растворяются к краям, без резкой границы с общим фоном.
+ * Blink в веб-кабинете: чат на всю ширину окна (колонка ленты ~760 px —
+ * отступами), подложки шапки и поля ввода — во всю ширину, полупрозрачные,
+ * с мягким переходом к ленте: ни тёмной колонки, ни резких краёв.
  */
 [data-glass] [data-blink-wide] .g-composer {
   border-top-color: transparent;
 }
 
-/* Маска — только на подложке: на самом блоке она обрезала бы переход над ним */
 [data-glass] [data-blink-wide] .g-composer::before {
-  -webkit-mask-image: var(--g-fade-sides);
-  mask-image: var(--g-fade-sides);
-}
-
-[data-glass] [data-blink-wide] .g-header::before {
-  -webkit-mask-image: var(--g-fade-sides), linear-gradient(#000 60%, transparent);
-  mask-image: var(--g-fade-sides), linear-gradient(#000 60%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
-/* Веб: затухание к краям — градиентом фона, не маской (в зоне шапки масок нет) */
-[data-glass] [data-blink-wide] .g-header-blink-bg {
-  bottom: 0;
   background: linear-gradient(
-    90deg,
     rgba(7, 7, 11, 0),
-    rgba(7, 7, 11, 0.86) 12px,
-    rgba(7, 7, 11, 0.86) calc(100% - 12px),
+    rgba(7, 7, 11, 0.78) var(--g-composer-fade)
+  );
+}
+
+[data-glass] [data-blink-wide] .g-header-blink-bg {
+  bottom: -20px;
+  background: linear-gradient(
+    rgba(7, 7, 11, 0.78),
+    rgba(7, 7, 11, 0.78) calc(100% - 20px),
     rgba(7, 7, 11, 0)
   );
+}
+
+/* Панель чатов Blink (веб): сплошная полупрозрачная подложка, без размытия */
+.g-blink-panel {
+  border-right: 1px solid color-mix(in srgb, var(--color-blk-border) 70%, transparent);
+  background: rgba(9, 9, 13, 0.82);
+}
+
+.g-blink-panel[data-drawer] {
+  background: rgba(9, 9, 13, 0.97);
 }
 
 /* Основа кабинета прозрачна: под ней фон зоны */

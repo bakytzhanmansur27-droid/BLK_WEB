@@ -1291,5 +1291,20 @@
   "backgrounds.net_foto": "Фото ещё не загружено",
   "value.11rroxx": "Серый",
   "value.oqqsp4": "Белый",
-  "value.1dnfs56": "Чёрный"
+  "value.1dnfs56": "Чёрный",
+  "blink_chats.novyy_chat": "Новый чат",
+  "blink_chats.chaty": "Чаты",
+  "blink_chats.segodnya": "Сегодня",
+  "blink_chats.vchera": "Вчера",
+  "blink_chats.ranee": "Ранее",
+  "blink_chats.pusto": "Здесь появятся ваши чаты с Blink",
+  "blink_chats.bez_nazvaniya": "Файлы",
+  "blink_chats.pereimenovat": "Переименовать",
+  "blink_chats.udalit": "Удалить чат",
+  "blink_chats.udalen": "Чат удалён",
+  "blink_chats.nazvanie": "Название чата",
+  "blink_chats.svernut": "Свернуть панель",
+  "blink_chats.pokazat": "Показать чаты",
+  "blink_chats.na_ustroystve": "Чаты хранятся только на этом устройстве — 7 дней — и удаляются при выходе из аккаунта.",
+  "blink_chats.otmenit": "Отменить"
 }

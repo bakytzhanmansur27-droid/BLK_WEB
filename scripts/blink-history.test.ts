@@ -11,10 +11,18 @@ import { describe, it } from "node:test";
 import {
   BLINK_HISTORY_DAYS,
   BLINK_HISTORY_MAX,
+  BLINK_CHATS_MAX,
+  blinkChatGroup,
+  blinkChatTitle,
   blinkHistoryKey,
   clearBlinkHistory,
+  FIRST_CHAT_ID,
+  loadBlinkChats,
   loadBlinkHistory,
+  renameBlinkChat,
   saveBlinkHistory,
+  selectBlinkChat,
+  startBlinkChat,
   type StoredBlinkMessage,
 } from "../lib/blink/history";
 import { clearLocalData } from "../lib/local-data";
@@ -146,5 +154,76 @@ describe("история Blink на устройстве", () => {
   it("без localStorage (сервер, приватный режим) — пусто", () => {
     assert.deepEqual(loadBlinkHistory(USER_A, NOW, null), []);
     saveBlinkHistory(USER_A, chat(2), NOW, null);
+  });
+});
+
+describe("несколько чатов (веб: панель истории)", () => {
+  it("старая история (v1) — один чат, мобилка открывает его же", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      blinkHistoryKey(USER_A),
+      JSON.stringify({ v: 1, messages: chat(4) }),
+    );
+    const state = loadBlinkChats(USER_A, NOW, storage);
+    assert.equal(state.chats.length, 1);
+    assert.equal(state.active, FIRST_CHAT_ID);
+    assert.equal(loadBlinkHistory(USER_A, NOW, storage).length, 4);
+  });
+
+  it("«Новый чат» — пустой открытый, прежний остаётся в списке", () => {
+    const storage = new MemoryStorage();
+    saveBlinkHistory(USER_A, chat(4), NOW, storage);
+    const first = loadBlinkChats(USER_A, NOW, storage).active;
+    const id = startBlinkChat(USER_A, NOW + 1000, storage);
+    assert.notEqual(id, first);
+    // Пустой открытый — второй «Новый чат» его же и возвращает
+    assert.equal(startBlinkChat(USER_A, NOW + 2000, storage), id);
+    assert.deepEqual(loadBlinkHistory(USER_A, NOW, storage), []);
+    saveBlinkHistory(USER_A, chat(2, NOW + 3000), NOW + 3000, storage);
+    const state = loadBlinkChats(USER_A, NOW + 3000, storage);
+    assert.deepEqual(
+      state.chats.map((c) => c.id),
+      [id, first],
+      "новые сверху",
+    );
+    selectBlinkChat(USER_A, first, NOW + 3000, storage);
+    assert.equal(loadBlinkHistory(USER_A, NOW + 3000, storage).length, 4);
+  });
+
+  it("переименовать и удалить; удалённый открытый — открывается новый", () => {
+    const storage = new MemoryStorage();
+    saveBlinkHistory(USER_A, chat(2), NOW, storage);
+    const id = loadBlinkChats(USER_A, NOW, storage).active;
+    const [thread] = loadBlinkChats(USER_A, NOW, storage).chats;
+    assert.equal(blinkChatTitle(thread), "вопрос 0");
+    renameBlinkChat(USER_A, id, "  Физика   к экзамену ", NOW, storage);
+    assert.equal(
+      blinkChatTitle(loadBlinkChats(USER_A, NOW, storage).chats[0]),
+      "Физика к экзамену",
+    );
+    renameBlinkChat(USER_A, id, " ", NOW, storage);
+    assert.equal(
+      blinkChatTitle(loadBlinkChats(USER_A, NOW, storage).chats[0]),
+      "вопрос 0",
+    );
+    clearBlinkHistory(USER_A, storage, id, NOW);
+    assert.equal(storage.getItem(blinkHistoryKey(USER_A)), null);
+  });
+
+  it(`не больше ${BLINK_CHATS_MAX} чатов — давние уходят`, () => {
+    const storage = new MemoryStorage();
+    for (let i = 0; i < BLINK_CHATS_MAX + 5; i++) {
+      startBlinkChat(USER_A, NOW + i, storage);
+      saveBlinkHistory(USER_A, chat(2, NOW + i * 1000), NOW + i * 1000, storage);
+    }
+    const state = loadBlinkChats(USER_A, NOW + DAY, storage);
+    assert.equal(state.chats.length, BLINK_CHATS_MAX);
+    assert.ok(state.chats[0].updatedAt >= state.chats.at(-1)!.updatedAt);
+  });
+
+  it("группы панели: Сегодня / Вчера / Ранее — по дню Алматы", () => {
+    assert.equal(blinkChatGroup(NOW - 3600_000, NOW), "today");
+    assert.equal(blinkChatGroup(NOW - DAY, NOW), "yesterday");
+    assert.equal(blinkChatGroup(NOW - 3 * DAY, NOW), "earlier");
   });
 });
