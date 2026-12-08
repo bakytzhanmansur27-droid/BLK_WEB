@@ -369,3 +369,38 @@ describe("шапка Blink: без размытия над заголовком"
     assert.doesNotMatch(root, /blur|mask|opacity|transform|translate|scale|isolate/);
   });
 });
+
+describe("Главная и шапки экранов студента: без мигания и мутного текста", () => {
+  const glass = readFileSync("app/glass.css", "utf8");
+  const keyframes = (name: string) => {
+    const start = glass.indexOf(`@keyframes ${name} {`);
+    assert.ok(start >= 0, name);
+    let depth = 0;
+    for (let i = glass.indexOf("{", start); i < glass.length; i++) {
+      if (glass[i] === "{") depth++;
+      if (glass[i] === "}" && --depth === 0) return glass.slice(start, i);
+    }
+    return "";
+  };
+
+  it("появление экрана — без opacity (иначе стекло карточек внутри мигает)", () => {
+    assert.doesNotMatch(keyframes("g-enter"), /opacity/);
+  });
+
+  it("за плитками Главной нет слоя с backdrop-filter (g-saturate)", () => {
+    for (const f of [
+      "components/student-mobile/screens.tsx",
+      "components/teacher-mobile/today-screen.tsx",
+      "app/glass.css",
+    ])
+      assert.doesNotMatch(readFileSync(f, "utf8"), /g-saturate/, f);
+  });
+
+  it("шапка экрана — не sticky, подложка студента без размытия и масок", () => {
+    const header = readFileSync("components/glass/screen-header.tsx", "utf8");
+    assert.doesNotMatch(header, /className="[^"]*\bsticky\b/);
+    const [[, body]] = cssRules(glass, ["[data-student] .g-header::before"]);
+    assert.match(body, /backdrop-filter:\s*none/);
+    assert.match(body, /mask-image:\s*none/);
+  });
+});

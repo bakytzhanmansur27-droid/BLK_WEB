@@ -326,7 +326,7 @@ export function HomeScreen({
       {/* Тест идёт или доступен; завершённый — в карточке «Тесты» */}
       {!finished && <ActiveTestRow session={session} onTest={onTest} />}
 
-      <div className="g-saturate grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <BlinkTile preload={preloadBlink} />
         <HomeTile
           icon={CalendarDays}

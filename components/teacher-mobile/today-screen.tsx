@@ -106,7 +106,7 @@ export function TodayScreen({
         onJournal={onJournal}
       />
 
-      <div className="g-saturate grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <BlinkTile preload={preloadBlink} neon={false} />
         <HomeTile
           icon={CalendarDays}

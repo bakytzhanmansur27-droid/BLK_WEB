@@ -242,7 +242,7 @@ export function HomeApp({ tr }: Tr) {
             <i style={{ width: "62%" }} />
           </span>
         </Glass>
-        <div className="g-saturate grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <span className="g-tile g-neon">
             <NeonRim />
             <Sparkles

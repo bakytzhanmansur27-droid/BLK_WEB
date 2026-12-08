@@ -101,8 +101,6 @@
     rgba(30, 30, 38, 0.94) 100%
   );
   --g-backdrop: blur(28px) saturate(1.9);
-  /* Только насыщенность: один слой под сеткой карточек вместо шести с blur */
-  --g-backdrop-saturate: saturate(1.9);
   --g-backdrop-header: blur(14px) saturate(1.6);
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.42), rgba(7, 7, 11, 0));
   /* Шапка чата Blink: под ней прокручиваются сообщения — плотнее и сильнее размыто */
@@ -243,7 +241,6 @@ html[data-blk-accent="black"] [data-glass] .g-option[aria-checked="true"] .g-opt
 
 [data-glass-lite] [data-glass] {
   --g-backdrop: none;
-  --g-backdrop-saturate: none;
   --g-backdrop-header: none;
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
   --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.94) calc(100% - 14px), rgba(7, 7, 11, 0));
@@ -458,13 +455,6 @@ html[data-student-bg] [data-glass],
   backdrop-filter: var(--g-backdrop);
 }
 
-/* Сетка карточек: цвет фона ярче под всеми сразу, одним слоем и без blur */
-.g-saturate {
-  border-radius: var(--g-radius-card);
-  -webkit-backdrop-filter: var(--g-backdrop-saturate);
-  backdrop-filter: var(--g-backdrop-saturate);
-}
-
 .g-neon {
   position: relative;
   background: var(--g-fill-neon), var(--g-scrim);
@@ -598,14 +588,17 @@ button.g-chip {
   }
 }
 
-/* Появление экрана: только прозрачность и короткий сдвиг, место не меняется */
+/*
+ * Появление экрана: только короткий сдвиг, без opacity. Прозрачность < 1 у
+ * предка делает его корнем backdrop-filter: стекло карточек внутри («Следующая
+ * пара», плитки) на время анимации размывало пустоту и мигало светлым и
+ * матовым при возврате на Главную.
+ */
 @keyframes g-enter {
   from {
-    opacity: 0;
     transform: translateY(4px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
@@ -1461,13 +1454,17 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
  * Подложка — плотный градиент, растворяется в полосе ниже шапки.
  */
 [data-student] .g-header::before {
+  bottom: -40px;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   -webkit-mask-image: none;
   mask-image: none;
+  /* Плавно, без полосы с резким нижним краем: затухание на 40 px ниже шапки */
   background: linear-gradient(
-    rgba(7, 7, 11, 0.9),
-    rgba(7, 7, 11, 0.82) calc(100% - 14px),
+    rgba(7, 7, 11, 0.74),
+    rgba(7, 7, 11, 0.6) calc(100% - 40px),
+    rgba(7, 7, 11, 0.3) calc(100% - 22px),
+    rgba(7, 7, 11, 0.1) calc(100% - 8px),
     rgba(7, 7, 11, 0)
   );
 }

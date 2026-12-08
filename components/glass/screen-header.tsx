@@ -6,7 +6,9 @@ import { tr } from "@/lib/i18n";
 
 /**
  * Шапка внутреннего экрана мобилки: «Назад», заголовок, справа — children.
- * Прозрачная, поверх общего фона; прилипает к верху (.g-header).
+ * Прозрачная, поверх общего фона (.g-header). Не sticky: в WebKit липкий
+ * элемент — отдельный композитный слой, и заголовок выглядел мутным; к тому
+ * же внутри <header> своей высоты ему было некуда прилипать.
  */
 export function ScreenHeader({
   title,
@@ -18,7 +20,7 @@ export function ScreenHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="g-header sticky top-0 z-30 flex items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+    <div className="g-header relative z-30 flex items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
       {onBack && (
         <button
           type="button"
