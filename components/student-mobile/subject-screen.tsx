@@ -191,7 +191,7 @@ function SemesterPath({ result }: { result: SubjectResult }) {
                 className={`relative flex size-9 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
                   done
                     ? s.key === "final"
-                      ? "bg-blk-accent text-[#1a1014]"
+                      ? "bg-blk-accent text-(--blk-on-accent)"
                       : "bg-blk-accent/15 text-blk-accent ring-1 ring-blk-accent/40"
                     : active
                       ? "bg-blk-bg text-blk-accent ring-2 ring-blk-accent motion-safe:animate-pulse"

@@ -147,7 +147,7 @@ function Stepper({ step }: { step: Step }) {
           <span
             className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${
               i < current
-                ? "bg-blk-accent text-[#1a1014]"
+                ? "bg-blk-accent text-(--blk-on-accent)"
                 : i === current
                   ? "border border-blk-accent text-blk-accent"
                   : "border border-blk-border text-blk-muted"
@@ -1026,7 +1026,7 @@ export function AiTestWizard({
                               }
                               className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                                 right
-                                  ? "border-blk-accent bg-blk-accent text-[#1a1014]"
+                                  ? "border-blk-accent bg-blk-accent text-(--blk-on-accent)"
                                   : "border-(--blk-border-strong) bg-(--blk-surface-deep) hover:border-blk-accent/60"
                               }`}
                             >

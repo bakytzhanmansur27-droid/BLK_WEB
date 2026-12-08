@@ -2,8 +2,10 @@
 
 import { useEffect } from "react";
 import {
+  ACCENT_ATTR,
   ACCENT_STORAGE_KEY,
   ACCENTS,
+  accentOn,
   resolveAccent,
   setActiveInstitution,
   type AccentId,
@@ -15,11 +17,16 @@ import {
 import { useDataApi, useDataStatus, useDatabase } from "@/lib/data/provider";
 
 export function applyAccent(id: AccentId) {
-  const a = ACCENTS[id] ?? ACCENTS.rose;
-  const style = document.documentElement.style;
+  const key = ACCENTS[id] ? id : "rose";
+  const a = ACCENTS[key];
+  const root = document.documentElement;
+  const style = root.style;
   style.setProperty("--color-blk-accent", a.accent);
   style.setProperty("--blk-accent-hover", a.hover);
   style.setProperty("--blk-accent-deep", a.deep);
+  style.setProperty("--blk-on-accent", accentOn(key));
+  // Неон и заливки Серого / Белого / Чёрного — переопределения в glass.css
+  root.setAttribute(ACCENT_ATTR, key);
 }
 
 /**

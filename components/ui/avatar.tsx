@@ -97,7 +97,7 @@ export function Avatar({
     );
   return (
     <div
-      className={`flex ${sizeClass[size]} shrink-0 items-center justify-center rounded-full font-semibold ${glass ? "g-surface text-[#eceef5]" : `bg-linear-to-br text-[#1a1014] ${avatarGradient(seed)}`}`}
+      className={`flex ${sizeClass[size]} shrink-0 items-center justify-center rounded-full font-semibold ${glass ? "g-surface text-[#eceef5]" : `bg-linear-to-br text-(--blk-on-accent) ${avatarGradient(seed)}`}`}
     >
       {initials(name)}
     </div>

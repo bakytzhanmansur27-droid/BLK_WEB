@@ -311,7 +311,7 @@ export function QrScanner({
             <button
               type="button"
               onClick={onHome}
-              className="mt-8 w-full max-w-xs rounded-2xl bg-blk-accent py-3.5 text-sm font-semibold text-[#1a1014]"
+              className="mt-8 w-full max-w-xs rounded-2xl bg-blk-accent py-3.5 text-sm font-semibold text-(--blk-on-accent)"
             >
               {tr("student.attend_view.na_glavnuyu")}
             </button>
@@ -392,7 +392,7 @@ export function QrScanner({
             <button
               type="submit"
               disabled={codeBusy}
-              className="flex items-center justify-center rounded-xl bg-blk-accent px-5 text-sm font-semibold text-[#1a1014] disabled:opacity-60"
+              className="flex items-center justify-center rounded-xl bg-blk-accent px-5 text-sm font-semibold text-(--blk-on-accent) disabled:opacity-60"
             >
               {codeBusy ? (
                 <LoaderCircle className="size-5 animate-spin" />

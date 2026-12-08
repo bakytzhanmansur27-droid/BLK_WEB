@@ -1288,5 +1288,8 @@
   "backgrounds.err_size": "Файл больше 15 МБ — выберите фото поменьше",
   "backgrounds.err_decode": "Не удалось открыть фото — попробуйте другое",
   "backgrounds.err_upload": "Не удалось загрузить фото — проверьте соединение",
-  "backgrounds.net_foto": "Фото ещё не загружено"
+  "backgrounds.net_foto": "Фото ещё не загружено",
+  "value.11rroxx": "Серый",
+  "value.oqqsp4": "Белый",
+  "value.1dnfs56": "Чёрный"
 }

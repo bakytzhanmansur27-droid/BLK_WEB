@@ -1288,5 +1288,8 @@
   "backgrounds.err_size": "Файл 15 МБ-тан үлкен — кішірек сурет таңдаңыз",
   "backgrounds.err_decode": "Суретті ашу мүмкін болмады — басқасын көріңіз",
   "backgrounds.err_upload": "Суретті жүктеу мүмкін болмады — байланысты тексеріңіз",
-  "backgrounds.net_foto": "Сурет әлі жүктелмеген"
+  "backgrounds.net_foto": "Сурет әлі жүктелмеген",
+  "value.11rroxx": "Сұр",
+  "value.oqqsp4": "Ақ",
+  "value.1dnfs56": "Қара"
 }

@@ -22,6 +22,44 @@ export const DIM_DEFAULT = 40;
  */
 export const PHOTO_MIN_DIM = 25;
 
+/**
+ * Модель контраста над фото (scripts/glass.test.ts сверяет с app/glass.css):
+ * пока фото видно, у карточек затемнение --g-scrim = CARD_SCRIM, у острова —
+ * ISLAND_SCRIM, сверху — светлая заливка стекла (~5–7 %).
+ */
+export const CARD_SCRIM = 0.4;
+export const ISLAND_SCRIM = 0.7;
+const CARD_FILL = 0.05;
+/** Яркость фона карточки, при которой белый текст держит ≥ 4,5:1 с запасом. */
+const CARD_MAX_LUMINANCE = 0.14;
+
+/** Относительная яркость серого 0–255 (WCAG). */
+export function grayLuminance(v: number) {
+  const c = Math.min(255, Math.max(0, v)) / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/** Цвет слоя (0–255) при затемнении dim %: rgba(5, 5, 9, dim) поверх фото. */
+export const dimmedLayer = (v: number, dim: number) =>
+  v * (1 - dim / 100) + 5 * (dim / 100);
+
+/** Фон карточки над слоем: затемнение CARD_SCRIM и заливка стекла. */
+export function cardOver(layer: number) {
+  const card = layer * (1 - CARD_SCRIM) + 6 * CARD_SCRIM;
+  return card + (255 - card) * CARD_FILL;
+}
+
+/**
+ * Наименьшее затемнение для этого фото, %: p95 — 95-й перцентиль яркости
+ * (0–255). Белый лист — 40 %, тёмная ночь — PHOTO_MIN_DIM.
+ */
+export function photoFloorDim(p95: number) {
+  for (let dim = PHOTO_MIN_DIM; dim < DIM_MAX; dim += 1)
+    if (grayLuminance(cardOver(dimmedLayer(p95, dim))) <= CARD_MAX_LUMINANCE)
+      return dim;
+  return DIM_MAX;
+}
+
 /** Значение background_id «Своё фото». */
 export const PHOTO_BACKGROUND = "photo";
 

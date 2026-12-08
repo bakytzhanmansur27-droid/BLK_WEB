@@ -145,13 +145,13 @@ export function WeekScheduleDays({
               aria-pressed={active}
               className={`relative flex min-w-14 shrink-0 flex-col items-center rounded-2xl px-3 py-2.5 ${
                 active
-                  ? "bg-blk-accent text-[#1a1014]"
+                  ? "bg-blk-accent text-(--blk-on-accent)"
                   : "bg-blk-card text-[#c9c9cf]"
               }`}
             >
               <span className="text-sm font-semibold">{d.short}</span>
               <span
-                className={`text-sm ${active ? "text-[#1a1014]/70" : "text-blk-muted"}`}
+                className={`text-sm ${active ? "text-(--blk-on-accent)/70" : "text-blk-muted"}`}
               >
                 {tr("common.week_schedule.par", { count: weekLessons.filter((l) => l.day === i).length })}
               </span>

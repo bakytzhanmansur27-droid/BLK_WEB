@@ -165,7 +165,7 @@ export function BlinkMark({
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center bg-linear-to-br from-blk-accent to-(--blk-accent-deep) text-[#1a1014] ${
+      className={`flex shrink-0 items-center justify-center bg-linear-to-br from-blk-accent to-(--blk-accent-deep) text-(--blk-on-accent) ${
         soft
           ? "shadow-[0_0_8px_color-mix(in_srgb,var(--color-blk-accent)_22%,transparent)]"
           : "shadow-[0_0_24px_color-mix(in_srgb,var(--color-blk-accent)_30%,transparent)]"

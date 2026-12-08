@@ -153,7 +153,7 @@ function Switch({
       <span
         className={`size-[18px] rounded-full shadow transition-transform ${
           checked
-            ? "translate-x-[22px] bg-[#1a1014]"
+            ? "translate-x-[22px] bg-(--blk-on-accent)"
             : "translate-x-[3px] bg-[#8a8a93]"
         }`}
       />
@@ -491,7 +491,7 @@ export function SettingsView() {
                   description={tr("admin.settings_view.otobrazhaetsya_v_shapke_i_v")}
                 >
                   <div className="mb-6 flex items-center gap-4">
-                    <div className="flex size-16 items-center justify-center rounded-full bg-linear-to-br from-[#f7e1e7] to-[#b98796] text-lg font-semibold text-[#1a1014]">
+                    <div className="flex size-16 items-center justify-center rounded-full bg-linear-to-br from-[#f7e1e7] to-[#b98796] text-lg font-semibold text-(--blk-on-accent)">
                       {initials(draft.profile.name)}
                     </div>
                     <div>

@@ -1,12 +1,25 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
 import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
+import {
+  photoFloorDim,
   photoShown,
   type BackgroundPhoto,
   type BackgroundPrefs,
 } from "@/lib/background-prefs";
-import { loadPhoto, photoKey, photoSrcInMemory } from "@/lib/background-photo";
+import {
+  loadPhoto,
+  measurePhotoFloor,
+  photoFloor,
+  photoKey,
+  photoSrcInMemory,
+  subscribePhotoFloors,
+} from "@/lib/background-photo";
 import {
   setPersonalBackground,
   usePersonalBackground,
@@ -78,6 +91,18 @@ export function useBackgroundPhoto(photo: BackgroundPhoto | null) {
 }
 
 /**
+ * Наименьшее затемнение загруженного фото (%): измеряется по самой картинке
+ * при первом показе (белый лист — 40 %, ночь — 25 %). null — ещё не измерено.
+ */
+export function usePhotoFloor(photo: BackgroundPhoto | null) {
+  return useSyncExternalStore(
+    subscribePhotoFloors,
+    () => photoFloor(photo),
+    () => null,
+  );
+}
+
+/**
  * Слой фона. preview — внутри рамки предпросмотра (position: absolute вместо
  * fixed). Слой появляется, когда фото уже декодировано: до этого вид
  * прежний (без фото и без плотного стекла).
@@ -98,6 +123,9 @@ export function BackgroundLayer({
   const [failed, setFailed] = useState<string | null>(null);
   const visible = on && !!src && failed !== src;
   const ready = visible && decoded === src;
+  const floor = usePhotoFloor(on ? prefs.photo : null);
+  // Затемнение не ниже порога фото: текст карточек держит AA и на белом листе
+  const dim = Math.max(prefs.dim, floor ?? 0);
   // Стекло плотнее и подписи светлее, пока фото под кабинетом видно (glass.css)
   useEffect(() => {
     if (preview || !ready) return;
@@ -109,7 +137,7 @@ export function BackgroundLayer({
 
   const style = {
     "--g-bg-blur": `${(prefs.blur * scale).toFixed(1)}px`,
-    "--g-bg-dim": prefs.dim / 100,
+    "--g-bg-dim": dim / 100,
   } as CSSProperties;
   return (
     <div
@@ -126,7 +154,11 @@ export function BackgroundLayer({
         src={src}
         alt=""
         decoding="async"
-        onLoad={() => setDecoded(src)}
+        onLoad={(e) => {
+          if (prefs.photo)
+            measurePhotoFloor(prefs.photo, e.currentTarget, photoFloorDim);
+          setDecoded(src);
+        }}
         onError={() => setFailed(src)}
       />
       <div className="g-bg-dim" />

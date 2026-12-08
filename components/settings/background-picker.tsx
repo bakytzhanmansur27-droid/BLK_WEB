@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import {
   BackgroundLayer,
   useBackgroundPhoto,
+  usePhotoFloor,
 } from "@/components/glass/student-background";
 import { useStudentId } from "@/components/student/data";
 import {
@@ -195,7 +196,9 @@ export function BackgroundPicker() {
     }
   }
 
-  const minDim = dimMin(on);
+  // Порог по самому фото (измеряется при показе), до замера — общий
+  const floor = usePhotoFloor(on ? draft.photo : null);
+  const minDim = Math.max(dimMin(on), floor ?? 0);
 
   return (
     <div className="flex flex-col gap-5 md:flex-row md:items-start">
@@ -337,12 +340,14 @@ export function BackgroundPicker() {
           />
           <Slider
             label={tr("common.backgrounds.zatemnenie")}
-            value={draft.dim}
+            value={Math.max(draft.dim, minDim)}
             min={minDim}
             max={DIM_MAX}
             unit="%"
             disabled={!on}
-            onChange={(v) => setDraft((d) => ({ ...d, dim: clampDim(v) }))}
+            onChange={(v) =>
+              setDraft((d) => ({ ...d, dim: Math.max(minDim, clampDim(v)) }))
+            }
           />
           {on && minDim > 0 && (
             <p className="text-xs text-blk-muted">

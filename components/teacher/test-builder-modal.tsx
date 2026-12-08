@@ -318,7 +318,7 @@ export function TestBuilderModal({
                           }
                           className={`flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                             o.correct
-                              ? "border-blk-accent bg-blk-accent text-[#1a1014]"
+                              ? "border-blk-accent bg-blk-accent text-(--blk-on-accent)"
                               : "border-(--blk-border-strong) bg-(--blk-surface-deep) hover:border-blk-accent/60"
                           }`}
                         >

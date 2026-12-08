@@ -77,7 +77,7 @@ export function NotificationBell({
       >
         <Bell className="size-4" />
         {unread > 0 && (
-          <span data-bell-badge className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-blk-accent px-1 text-[10px] font-semibold text-[#1a1014] tabular-nums">
+          <span data-bell-badge className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-blk-accent px-1 text-[10px] font-semibold text-(--blk-on-accent) tabular-nums">
             {badgeLabel(unread)}
           </span>
         )}

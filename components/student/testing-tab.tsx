@@ -196,7 +196,7 @@ export function TestingTab({
                   <span
                     className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
                       selected
-                        ? "bg-blk-accent text-[#1a1014]"
+                        ? "bg-blk-accent text-(--blk-on-accent)"
                         : "bg-(--blk-surface-2) text-blk-muted"
                     }`}
                   >
@@ -286,7 +286,7 @@ export function TestingTab({
                   aria-current={i === current ? "step" : undefined}
                   className={`flex aspect-square items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                     done
-                      ? "bg-blk-accent/80 text-[#1a1014]"
+                      ? "bg-blk-accent/80 text-(--blk-on-accent)"
                       : "bg-(--blk-surface-2) text-[#c9c9cf] hover:bg-(--blk-track)"
                   } ${i === current ? "ring-2 ring-blk-accent ring-offset-2 ring-offset-blk-card" : ""}`}
                 >
@@ -311,7 +311,7 @@ export function TestingTab({
                   type="button"
                   onClick={session.finish}
                   disabled={session.submitting}
-                  className="flex-1 rounded-lg bg-blk-accent py-1.5 font-medium text-[#1a1014] hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
+                  className="flex-1 rounded-lg bg-blk-accent py-1.5 font-medium text-(--blk-on-accent) hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
                 >
                   {valueLabel(session.submitting ? tr("student.testing_tab.otpravka") : tr("student.testing_tab.zavershit"))}
                 </button>

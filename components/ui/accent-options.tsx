@@ -1,20 +1,27 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { ACCENT_IDS, ACCENTS, type AccentId } from "@/lib/data";
+import {
+  ACCENT_IDS,
+  ACCENTS,
+  accentFill,
+  accentOn,
+  type AccentId,
+} from "@/lib/data";
 import { valueLabel } from "@/lib/i18n/values";
 
 function Option({
+  id,
   label,
-  color,
   active,
   onClick,
 }: {
+  id: AccentId;
   label: string;
-  color: string;
   active: boolean;
   onClick: () => void;
 }) {
+  const fill = accentFill(id);
   return (
     <button
       type="button"
@@ -29,9 +36,16 @@ function Option({
     >
       <span
         className="flex size-5 items-center justify-center rounded-full"
-        style={{ background: color }}
+        style={{
+          background: fill,
+          // Чёрный и Белый на тёмном фоне — с серебристой обводкой
+          boxShadow:
+            fill !== ACCENTS[id].accent || id === "white"
+              ? "inset 0 0 0 1.5px rgba(201, 202, 209, 0.75)"
+              : undefined,
+        }}
       >
-        {active && <Check className="size-3 text-[#1a1014]" />}
+        {active && <Check className="size-3" style={{ color: accentOn(id) }} />}
       </span>
       {label}
     </button>
@@ -57,8 +71,8 @@ export function AccentOptions({
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {inherit && (
         <Option
+          id={inherit.accent}
           label={inherit.label}
-          color={ACCENTS[inherit.accent].accent}
           active={value === null}
           onClick={() => onChange(null)}
         />
@@ -66,8 +80,8 @@ export function AccentOptions({
       {ACCENT_IDS.map((id) => (
         <Option
           key={id}
+          id={id}
           label={valueLabel(ACCENTS[id].label)}
-          color={ACCENTS[id].accent}
           active={value === id}
           onClick={() => onChange(id)}
         />

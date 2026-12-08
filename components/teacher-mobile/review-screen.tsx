@@ -140,7 +140,7 @@ export function ReviewScreen() {
               onClick={() => setReviewing(s)}
               className={`mt-3 flex h-12 w-full items-center justify-center rounded-xl text-sm font-semibold active:scale-[0.99] ${
                 s.status === "На проверке"
-                  ? "bg-blk-accent text-[#1a1014]"
+                  ? "bg-blk-accent text-(--blk-on-accent)"
                   : "border border-blk-border text-[#c9c9cf]"
               }`}
             >

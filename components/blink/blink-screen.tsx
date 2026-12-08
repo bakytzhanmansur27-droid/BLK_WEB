@@ -610,7 +610,7 @@ function BlinkChat({
               <div className="relative flex size-36 items-center justify-center">
                 <span className="absolute inset-0 rounded-full bg-blk-accent/20 motion-safe:animate-ping" />
                 <span className="absolute inset-4 rounded-full bg-blk-accent/25 motion-safe:animate-pulse" />
-                <span className="relative flex size-24 items-center justify-center rounded-full bg-blk-accent text-[#1a1014] shadow-[0_0_60px_color-mix(in_srgb,var(--color-blk-accent)_45%,transparent)]">
+                <span className="relative flex size-24 items-center justify-center rounded-full bg-blk-accent text-(--blk-on-accent) shadow-[0_0_60px_color-mix(in_srgb,var(--color-blk-accent)_45%,transparent)]">
                   <Mic className="size-10" />
                 </span>
               </div>
@@ -701,7 +701,7 @@ const MessageItem = memo(function MessageItem({
         {m.text && (
           <div
             data-blink-user-text
-            className="blink-text max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-[#1a1014] [overflow-wrap:anywhere]"
+            className="blink-text max-w-full min-w-0 rounded-2xl rounded-br-md bg-blk-accent px-3.5 py-2.5 text-sm font-medium break-words whitespace-pre-wrap text-(--blk-on-accent) [overflow-wrap:anywhere]"
           >
             {m.text}
           </div>
@@ -981,7 +981,7 @@ function Composer({
             <span
               className={`flex size-10 items-center justify-center rounded-full transition-colors duration-150 motion-reduce:transition-none ${
                 canSend
-                  ? "bg-blk-accent text-[#1a1014]"
+                  ? "bg-blk-accent text-(--blk-on-accent)"
                   : "bg-(--blk-surface-2) text-blk-muted"
               }`}
             >

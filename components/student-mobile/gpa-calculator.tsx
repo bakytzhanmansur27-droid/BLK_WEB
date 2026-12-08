@@ -118,7 +118,7 @@ export function GpaCalculator() {
                 onClick={() => setGoal(l.letter)}
                 className={`min-w-10 rounded-lg px-2 py-1 text-sm font-semibold ${
                   goal === l.letter
-                    ? "bg-blk-accent text-[#1a1014]"
+                    ? "bg-blk-accent text-(--blk-on-accent)"
                     : "bg-(--blk-surface) text-[#c9c9cf]"
                 }`}
               >

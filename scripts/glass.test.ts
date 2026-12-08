@@ -7,11 +7,23 @@ import {
   ACCENT_STORAGE_KEY,
   ACCENTS,
   accentBootScript,
+  accentFill,
+  accentNeutral,
+  accentOn,
   DEFAULT_INSTITUTION,
   PERSONAL_ACCENT_KEY,
   resolveAccent,
 } from "../lib/data/institution";
 import { GLASS_LITE_ATTR, glassBootScript } from "../lib/glass";
+import {
+  CARD_SCRIM,
+  cardOver,
+  dimmedLayer,
+  grayLuminance,
+  ISLAND_SCRIM,
+  PHOTO_MIN_DIM,
+  photoFloorDim,
+} from "../lib/background-prefs";
 import { INTRO_PLAY_ATTR, INTRO_SEEN_KEY, introBootScript } from "../lib/pwa";
 
 type Device = {
@@ -190,10 +202,52 @@ describe("акцент и системные списки", () => {
     assert.ok(!ACCENT_STORAGE_KEY.startsWith("blk:"));
   });
 
-  it("контраст AA на всех шести пресетах", () => {
-    for (const { accent } of Object.values(ACCENTS)) {
-      assert.ok(contrast("#1a1014", accent) >= 4.5, `на акценте ${accent}`);
-      assert.ok(contrast(accent, "#07070b") >= 4.5, `на фоне ${accent}`);
+  const glass = readFileSync("app/glass.css", "utf8");
+  /** Цвет подписи активной вкладки острова и чипов-текста (--g-accent-soft). */
+  const accentSoft = (id: keyof typeof ACCENTS) => {
+    if (!accentNeutral(id)) return mix(ACCENTS[id].accent, 0.62, "#ffffff");
+    // Своё значение у белого, иначе — общий блок трёх нейтральных
+    const soft = (selector: string) =>
+      /--g-accent-soft: (#[0-9a-f]{6})/.exec(ruleBody(selector))?.[1];
+    return (
+      id === "white"
+        ? soft(`html[data-blk-accent="white"] [data-glass] {`)
+        : soft(`html[data-blk-accent="gray"] [data-glass],`)
+    ) as string;
+  };
+  /** Тело правила CSS по началу селектора. */
+  const ruleBody = (selector: string) => {
+    const start = glass.indexOf(selector);
+    assert.ok(start >= 0, selector);
+    return glass.slice(glass.indexOf("{", start), glass.indexOf("}", start));
+  };
+  /** Худший фон острова над фото: белый лист с его порогом затемнения. */
+  const islandOverWhitePhoto = () => {
+    const layer = dimmedLayer(255, photoFloorDim(255));
+    const island = layer * (1 - ISLAND_SCRIM) + 6 * ISLAND_SCRIM;
+    return grayLuminance(island + (255 - island) * 0.07);
+  };
+  const ratio = (a: number, b: number) =>
+    (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+  it("контраст AA на всех пресетах, с фото и без", () => {
+    const island = islandOverWhitePhoto();
+    for (const id of Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]) {
+      const { accent } = ACCENTS[id];
+      // Кнопки, чипы, активные вкладки: текст на заливке акцента
+      assert.ok(
+        contrast(accentOn(id), accentFill(id)) >= 4.5,
+        `текст на акценте ${id}`,
+      );
+      // Текст и иконки цвета акцента на тёмном фоне
+      assert.ok(contrast(accent, "#07070b") >= 4.5, `на фоне ${id}`);
+      // Подпись активной вкладки острова: без фото (тёмный) и над белым фото
+      const soft = accentSoft(id);
+      assert.ok(contrast(soft, "#07070b") >= 4.5, `остров ${id}`);
+      assert.ok(
+        ratio(luminance(soft), island) >= 4.5,
+        `остров над фото ${id}`,
+      );
       const selected = mix(accent, 0.3, token("blk-option-bg"));
       assert.ok(
         contrast(token("blk-option-text"), selected) >= 4.5,
@@ -204,6 +258,32 @@ describe("акцент и системные списки", () => {
       contrast(token("blk-option-muted"), token("blk-option-bg")) >= 4.5,
       "disabled-пункт",
     );
+    // Неактивные подписи острова над белым фото
+    assert.ok(ratio(luminance("#c5c8d4"), island) >= 4.5, "подписи острова");
+  });
+
+  it("Серый, Белый, Чёрный: нейтральные, белый — не #fff, текст на белом тёмный", () => {
+    for (const id of ["gray", "white", "black"] as const) {
+      assert.equal(accentNeutral(id), true);
+      assert.ok(glass.includes(`html[data-blk-accent="${id}"] [data-glass]`), id);
+    }
+    assert.notEqual(ACCENTS.white.accent.toLowerCase(), "#ffffff");
+    assert.ok(luminance(accentOn("white")) < 0.05);
+    assert.ok(luminance(accentOn("black")) > 0.8);
+  });
+
+  it("модель фото = app/glass.css: затемнения карточек и острова", () => {
+    const rule = ruleBody("html[data-student-bg] [data-glass],");
+    assert.ok(rule.includes(`--g-scrim: rgba(6, 6, 10, ${CARD_SCRIM});`));
+    assert.ok(
+      rule.includes(`--g-scrim-island: rgba(6, 6, 10, ${ISLAND_SCRIM});`),
+    );
+    // Тёмное фото — общий минимум, белое — выше; фон карточки держит AA для белого текста
+    assert.equal(photoFloorDim(0), PHOTO_MIN_DIM);
+    for (const v of [0, 128, 200, 255]) {
+      const card = grayLuminance(cardOver(dimmedLayer(v, photoFloorDim(v))));
+      assert.ok(ratio(luminance("#f3f3f5"), card) >= 4.5, `фото ${v}`);
+    }
   });
 
   it("список: base-select — только с мышью, цвета option — одно правило", () => {

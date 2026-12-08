@@ -6,7 +6,7 @@
  *   npx tsx scripts/design-shots-staff.ts --base http://127.0.0.1:3210 --label staff
  *   --role teacher,teacher-m,admin,auth — разделы (по умолчанию все)
  *   --widths 1440 --mobile 390 --locales ru,kk,en
- *   --accents rose,lilac,sky,mint,sand,coral — пресеты учреждения
+ *   --accents rose,lilac,sky,mint,sand,coral,gray,white,black — пресеты учреждения
  *   --only groups,payments — только экраны с такими именами
  *   --overflow — только проверки, без файлов
  *

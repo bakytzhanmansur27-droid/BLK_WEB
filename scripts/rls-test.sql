@@ -3326,6 +3326,32 @@ begin
     perform pg_temp.clear_claims();
     select coalesce(accent, 'null') into v from public.profiles where id = u_a1;
     res := res || pg_temp.res('accent: null — снова акцент учреждения', v = 'null', v);
+    -- Нейтральные оттенки (миграция 20261208120100): личный и учреждения
+    perform pg_temp.login(a1);
+    perform public.set_my_accent('black');
+    reset role;
+    perform pg_temp.clear_claims();
+    select accent into v from public.profiles where id = u_a1;
+    res := res || pg_temp.res('accent: Чёрный — личный акцент', v = 'black', v);
+    update public.profiles set accent = null where id = u_a1;
+    select accent into v from public.institution_settings
+      where institution_id = (select institution_id from public.profiles where id = u_a1);
+    begin
+      update public.institution_settings set accent = 'gray'
+        where institution_id = (select institution_id from public.profiles where id = u_a1);
+      res := res || pg_temp.res('accent: Серый — акцент учреждения', true, 'ok');
+    exception when others then
+      res := res || pg_temp.res('accent: Серый — акцент учреждения', false, sqlerrm);
+    end;
+    begin
+      update public.institution_settings set accent = 'silver'
+        where institution_id = (select institution_id from public.profiles where id = u_a1);
+      res := res || pg_temp.res('accent: неизвестный у учреждения — отказ', false, 'ok');
+    exception when others then
+      res := res || pg_temp.res('accent: неизвестный у учреждения — отказ', true, sqlerrm);
+    end;
+    update public.institution_settings set accent = v
+      where institution_id = (select institution_id from public.profiles where id = u_a1);
 
     -- Пользовательское соглашение: только accept_terms, только свой профиль,
     -- время — сервера; app_status отдаёт версию (миграция 20261119120000)

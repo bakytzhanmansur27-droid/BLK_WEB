@@ -18,7 +18,7 @@
   --g-glow: var(--color-blk-accent);
   --g-accent-soft: color-mix(in srgb, var(--color-blk-accent) 62%, #fff);
   --g-accent-faint: color-mix(in srgb, var(--color-blk-accent) 40%, #fff);
-  --g-on-accent: #1a1014;
+  --g-on-accent: var(--blk-on-accent, #1a1014);
 
   /* Семантика и фон от акцента не зависят */
   --g-online: #6fe6aa;
@@ -187,6 +187,52 @@
       from var(--color-blk-accent) calc(l + 0.13) min(calc(c * 0.8), 0.06) h
     );
   }
+}
+
+/*
+ * ─── Нейтральные оттенки: Серый, Белый, Чёрный ────────────────────────────
+ * (ACCENTS.neutral, html[data-blk-accent] ставят applyAccent() и
+ * accentBootScript()). Неон и подсветка ключевых элементов (GPA, «Следующая
+ * пара», Blink, QR) — сдержанные, серебристые: oklch от серого дал бы почти
+ * белое свечение. Сильнее правила @supports выше (у <html> выше вес).
+ */
+html[data-blk-accent="gray"] [data-glass],
+html[data-blk-accent="white"] [data-glass],
+html[data-blk-accent="black"] [data-glass] {
+  --g-neon: #d4d6dd;
+  --g-glow: #7d808b;
+  --g-accent-soft: #d9dbe1;
+  --g-accent-faint: #e4e5ea;
+  --g-ring-neon: rgba(214, 216, 223, 0.42);
+}
+
+html[data-blk-accent="white"] [data-glass] {
+  --g-neon: #ececf0;
+  --g-glow: #9a9ca5;
+  --g-accent-soft: #f1f1f4;
+  --g-accent-faint: #f4f4f6;
+}
+
+/*
+ * Чёрный — графит с серебристой обводкой и светлым текстом: заливка кнопок,
+ * чипов и выбранных вариантов. Текст, иконки и рамки цвета акцента —
+ * серебристые (сам --color-blk-accent), иначе на тёмном фоне их не видно.
+ */
+html[data-blk-accent="black"] [data-glass] {
+  --g-fill-primary: linear-gradient(145deg, #3b3b43, #27272e);
+  --g-fill-qr: linear-gradient(
+    145deg,
+    rgba(214, 216, 223, 0.22) 0%,
+    rgba(60, 60, 68, 0.55) 100%
+  );
+}
+
+html[data-blk-accent="black"] .bg-blk-accent.text-\(--blk-on-accent\),
+html[data-blk-accent="black"] [data-glass] .g-chip-on,
+html[data-blk-accent="black"] [data-glass] .g-primary:not(:disabled),
+html[data-blk-accent="black"] [data-glass] .g-option[aria-checked="true"] .g-option-badge {
+  background-color: #2a2a31;
+  box-shadow: inset 0 0 0 1px rgba(201, 202, 209, 0.6);
 }
 
 /*
@@ -389,7 +435,8 @@ html:has([data-glass]) {
 html[data-student-bg] [data-glass],
 [data-glass] .g-bg-frame[data-bg-on] {
   --g-scrim: rgba(6, 6, 10, 0.4);
-  --g-scrim-island: rgba(6, 6, 10, 0.5);
+  /* Подпись активной вкладки острова — цвет акцента: AA и над светлым фото */
+  --g-scrim-island: rgba(6, 6, 10, 0.7);
   --color-blk-muted: #c4c6ce;
 }
 
@@ -1257,7 +1304,7 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 
 /* ─── Экраны: выделенные блоки и акцентные заливки ──────────────────────── */
 
-[data-glass] .bg-blk-accent.text-\[\#1a1014\]:not(:disabled) {
+[data-glass] .bg-blk-accent.text-\(--blk-on-accent\):not(:disabled) {
   background-image: var(--g-fill-primary);
 }
 

@@ -43,6 +43,14 @@ export type FinalFormula = "weighted" | "admission";
 
 export type Semester = { start: string; end: string };
 
+/**
+ * Пресеты акцента. accent — цвет акцента (текст, иконки, рамки, заливка
+ * кнопок); on — текст и иконки на заливке; fill — своя заливка, если она не
+ * accent (Чёрный: графит с серебристой обводкой, а акцентный текст —
+ * серебристый, иначе на тёмном фоне его не видно); neutral — неон и
+ * подсветка сдержанные, серебристые (Серый, Белый, Чёрный — app/glass.css,
+ * html[data-blk-accent]).
+ */
 export const ACCENTS = {
   rose: {
     label: "Розовый",
@@ -80,9 +88,65 @@ export const ACCENTS = {
     hover: "#f2b9ac",
     deep: "#a3786e",
   },
-} as const;
+  gray: {
+    label: "Серый",
+    accent: "#adb0ba",
+    hover: "#c1c4cc",
+    deep: "#787b84",
+    neutral: true,
+  },
+  white: {
+    label: "Белый",
+    accent: "#e9e9ee",
+    hover: "#f4f4f7",
+    deep: "#a2a2aa",
+    on: "#121216",
+    neutral: true,
+  },
+  black: {
+    label: "Чёрный",
+    accent: "#c9cad1",
+    hover: "#3a3a42",
+    deep: "#1f1f24",
+    fill: "#2a2a31",
+    on: "#f3f3f5",
+    neutral: true,
+  },
+} as const satisfies Record<
+  string,
+  {
+    label: string;
+    accent: string;
+    hover: string;
+    deep: string;
+    on?: string;
+    fill?: string;
+    neutral?: boolean;
+  }
+>;
 export type AccentId = keyof typeof ACCENTS;
 export const ACCENT_IDS = Object.keys(ACCENTS) as AccentId[];
+
+/** Текст и иконки на заливке акцентом. */
+export const DEFAULT_ON_ACCENT = "#1a1014";
+type AccentPreset = {
+  accent: string;
+  hover: string;
+  deep: string;
+  on?: string;
+  fill?: string;
+  neutral?: boolean;
+};
+export const accentOn = (id: AccentId) =>
+  (ACCENTS[id] as AccentPreset).on ?? DEFAULT_ON_ACCENT;
+/** Цвет заливки кнопок и чипов (у Чёрного — графит, у остальных — accent). */
+export const accentFill = (id: AccentId) =>
+  (ACCENTS[id] as AccentPreset).fill ?? ACCENTS[id].accent;
+/** Сдержанный серебристый неон (Серый, Белый, Чёрный). */
+export const accentNeutral = (id: AccentId) =>
+  (ACCENTS[id] as AccentPreset).neutral === true;
+/** Атрибут <html> с ключом акцента: переопределения неона и заливок в CSS. */
+export const ACCENT_ATTR = "data-blk-accent";
 
 export type Institution = {
   /** Полное название; пусто — не задано (в шапках не показывается) */
@@ -220,9 +284,12 @@ export function resolveAccent(personal: unknown, institution: unknown) {
  */
 export function accentBootScript() {
   const map = Object.fromEntries(
-    Object.entries(ACCENTS).map(([id, a]) => [id, [a.accent, a.hover, a.deep]]),
+    ACCENT_IDS.map((id) => {
+      const a = ACCENTS[id];
+      return [id, [a.accent, a.hover, a.deep, accentOn(id), id]];
+    }),
   );
-  return `try{var a=${JSON.stringify(map)},l=localStorage,m=a[l.getItem(${JSON.stringify(PERSONAL_ACCENT_KEY)})]||a[l.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var s=document.documentElement.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);}}catch(e){}`;
+  return `try{var a=${JSON.stringify(map)},l=localStorage,m=a[l.getItem(${JSON.stringify(PERSONAL_ACCENT_KEY)})]||a[l.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var d=document.documentElement,s=d.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);s.setProperty("--blk-on-accent",m[3]);d.setAttribute(${JSON.stringify(ACCENT_ATTR)},m[4]);}}catch(e){}`;
 }
 
 // ─── Активные настройки ────────────────────────────────────────────────────

@@ -707,7 +707,7 @@ function Analytics({ now }: { now: Date }) {
               onClick={() => setMode(m)}
               className={`rounded-lg px-3 py-1.5 text-sm transition-colors max-sm:flex-1 ${
                 mode === m
-                  ? "bg-blk-accent text-[#1a1014]"
+                  ? "bg-blk-accent text-(--blk-on-accent)"
                   : "text-[#c9c9cf] hover:text-blk-text"
               }`}
             >

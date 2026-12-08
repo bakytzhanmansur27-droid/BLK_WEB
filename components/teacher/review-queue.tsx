@@ -171,7 +171,7 @@ export function ReviewQueue() {
                         onClick={() => setReviewing(s)}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                           pending
-                            ? "bg-blk-accent text-[#1a1014] hover:bg-(--blk-accent-hover)"
+                            ? "bg-blk-accent text-(--blk-on-accent) hover:bg-(--blk-accent-hover)"
                             : "border border-blk-border text-[#c9c9cf] hover:border-blk-accent/40 hover:text-blk-accent"
                         }`}
                       >

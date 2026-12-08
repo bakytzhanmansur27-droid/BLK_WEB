@@ -124,3 +124,53 @@ export async function clearPhotoCache() {
     // Недоступно — чистить нечего
   }
 }
+
+// ─── Порог затемнения по самому фото ────────────────────────────────────────
+
+const floors = new Map<string, number>();
+const floorListeners = new Set<() => void>();
+
+/** Наименьшее затемнение фото (%), если оно уже измерено; иначе null. */
+export function photoFloor(p: BackgroundPhoto | null): number | null {
+  return p ? (floors.get(photoKey(p)) ?? null) : null;
+}
+
+export function subscribePhotoFloors(onChange: () => void) {
+  floorListeners.add(onChange);
+  return () => {
+    floorListeners.delete(onChange);
+  };
+}
+
+/**
+ * Измерить загруженное фото: 95-й перцентиль яркости на миниатюре 48 × 48
+ * → photoFloorDim(). Не вышло (canvas недоступен) — самое строгое: белый лист.
+ */
+export function measurePhotoFloor(
+  p: BackgroundPhoto,
+  img: HTMLImageElement,
+  floorOf: (p95: number) => number,
+) {
+  const key = photoKey(p);
+  if (floors.has(key)) return;
+  let p95 = 255;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 48;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, 48, 48);
+      const data = ctx.getImageData(0, 0, 48, 48).data;
+      const values: number[] = [];
+      for (let i = 0; i < data.length; i += 4)
+        values.push(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+      values.sort((a, b) => a - b);
+      p95 = values[Math.floor(values.length * 0.95)] ?? 255;
+    }
+  } catch {
+    // Чужой источник или нет canvas — строгий порог
+  }
+  floors.set(key, floorOf(p95));
+  floorListeners.forEach((onChange) => onChange());
+}

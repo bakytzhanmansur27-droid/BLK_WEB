@@ -414,7 +414,7 @@ function LessonBody({
           onClick={onQr}
           className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold active:scale-[0.98] ${
             qrOpen
-              ? "g-primary bg-blk-accent text-[#1a1014]"
+              ? "g-primary bg-blk-accent text-(--blk-on-accent)"
               : "border border-blk-border bg-(--blk-surface) text-blk-muted"
           }`}
         >

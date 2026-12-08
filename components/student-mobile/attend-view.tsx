@@ -68,7 +68,7 @@ export function AttendView({
       </div>
       <Link
         href="/m/student"
-        className="w-full rounded-2xl bg-blk-accent py-3.5 text-center text-sm font-semibold text-[#1a1014]"
+        className="w-full rounded-2xl bg-blk-accent py-3.5 text-center text-sm font-semibold text-(--blk-on-accent)"
       >
         {tr("student.attend_view.na_glavnuyu")}
       </Link>

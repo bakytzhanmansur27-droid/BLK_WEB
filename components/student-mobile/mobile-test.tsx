@@ -143,7 +143,7 @@ export function MobileTest({
                 <span
                   className={`flex size-8 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${
                     selected
-                      ? "bg-blk-accent text-[#1a1014]"
+                      ? "bg-blk-accent text-(--blk-on-accent)"
                       : "bg-(--blk-surface-2) text-blk-muted"
                   }`}
                 >
@@ -171,7 +171,7 @@ export function MobileTest({
               <button
                 type="button"
                 onClick={session.finish}
-                className="rounded-xl bg-blk-accent py-3 font-semibold text-[#1a1014]"
+                className="rounded-xl bg-blk-accent py-3 font-semibold text-(--blk-on-accent)"
               >
                 {tr("student.testing_tab.zavershit")}
               </button>
@@ -192,7 +192,7 @@ export function MobileTest({
               <button
                 type="button"
                 onClick={requestFinish}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-blk-accent py-4 text-sm font-semibold text-[#1a1014]"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-blk-accent py-4 text-sm font-semibold text-(--blk-on-accent)"
               >
                 <Flag className="size-4" />
                 {tr("student.testing_tab.zavershit_test")}

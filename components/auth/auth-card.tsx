@@ -654,7 +654,7 @@ export function AuthCard() {
           <button
             type="submit"
             disabled={submitting}
-            className="g-primary group mt-1 flex items-center justify-center gap-2 rounded-xl bg-blk-accent py-3 text-sm font-semibold text-[#1a1014] shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
+            className="g-primary group mt-1 flex items-center justify-center gap-2 rounded-xl bg-blk-accent py-3 text-sm font-semibold text-(--blk-on-accent) shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-blk-accent)_80%,transparent)] transition hover:bg-(--blk-accent-hover) disabled:cursor-wait disabled:opacity-80"
           >
             {submitting ? (
               <>

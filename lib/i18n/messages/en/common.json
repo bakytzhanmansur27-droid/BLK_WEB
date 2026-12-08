@@ -1288,5 +1288,8 @@
   "backgrounds.err_size": "The file is over 15 MB — choose a smaller photo",
   "backgrounds.err_decode": "Could not open the photo — try another one",
   "backgrounds.err_upload": "Could not upload the photo — check your connection",
-  "backgrounds.net_foto": "No photo uploaded yet"
+  "backgrounds.net_foto": "No photo uploaded yet",
+  "value.11rroxx": "Gray",
+  "value.oqqsp4": "White",
+  "value.1dnfs56": "Black"
 }

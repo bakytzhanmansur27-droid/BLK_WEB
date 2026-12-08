@@ -200,7 +200,7 @@ export function JournalScreen({
             type="button"
             onClick={() => void j.save()}
             disabled={!j.isDirty}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blk-accent text-sm font-semibold text-[#1a1014] active:scale-[0.99] disabled:bg-(--blk-surface-2) disabled:text-blk-muted"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blk-accent text-sm font-semibold text-(--blk-on-accent) active:scale-[0.99] disabled:bg-(--blk-surface-2) disabled:text-blk-muted"
           >
             {j.isDirty ? (
               <>

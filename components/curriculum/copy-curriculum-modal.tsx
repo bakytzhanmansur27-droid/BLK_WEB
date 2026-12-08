@@ -142,7 +142,7 @@ export function CopyCurriculumModal({
                   onClick={() =>
                     setTargets(new Set(sameSpecialty.map((g) => g.id)))
                   }
-                  className="text-blk-accent transition-colors hover:text-(--blk-accent-hover)"
+                  className="text-blk-accent underline-offset-2 hover:underline"
                 >
                   {tr("admin.copy_curriculum_modal.gruppy_specialnosti", { name: sourceSpecialty!.name })}
                 </button>
