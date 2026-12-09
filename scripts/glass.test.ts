@@ -551,7 +551,7 @@ describe("Главная и шапки экранов студента: без �
   });
 });
 
-describe("переходы между экранами мобилки: только transform у живого экрана", () => {
+describe("переходы между экранами мобилки: живые слои, только transform и opacity", () => {
   const swipe = readFileSync(
     "components/student-mobile/use-swipe-nav.ts",
     "utf8",
@@ -565,12 +565,37 @@ describe("переходы между экранами мобилки: толь�
     assert.doesNotMatch(swipe, /style\.opacity|opacity\s*\$\{/);
   });
 
-  it("живой экран и шапка анимируются только сдвигом, прозрачность — у снимка", () => {
-    const start = nav.indexOf("for (const el of live)");
-    assert.ok(start > 0);
-    const liveAnim = nav.slice(start, nav.indexOf("const finish", start));
-    assert.doesNotMatch(liveAnim, /opacity/);
-    assert.match(liveAnim, /transform/);
+  it("уходящий экран — живой узел, без снимков и клонов DOM", () => {
+    assert.doesNotMatch(nav, /cloneNode|ghost/i);
+  });
+
+  it("в кадрах анимаций — только transform и opacity", () => {
+    const keys = [...nav.matchAll(/\[\s*\{\s*(\w+):/g)].map((m) => m[1]);
+    assert.ok(keys.length >= 4, "кадры анимаций найдены");
+    for (const k of keys) assert.match(k, /^(transform|opacity)$/, k);
+  });
+
+  it("старт — после двух кадров (слои нарисованы), конец — по окончании анимации", () => {
+    assert.match(nav, /requestAnimationFrame\(\(\) =>\s*requestAnimationFrame/);
+    assert.match(nav, /\.finished\)\)\.then\(finish, finish\)/);
+  });
+
+  it("свайп снимает transform по окончании анимации, не по таймеру", () => {
+    assert.doesNotMatch(swipe, /setTimeout\(\s*clear/);
+    assert.match(swipe, /\.finished\.then/);
+  });
+
+  it("на время перехода — без backdrop-filter в слоях экранов, без повторного g-enter", () => {
+    const css = readFileSync("app/glass.css", "utf8");
+    const [[, body]] = cssRules(css, [
+      "html[data-nav] [data-glass] main[data-nav-pane]",
+    ]);
+    assert.match(body, /--g-backdrop:\s*none/);
+    assert.match(body, /--g-backdrop-header:\s*none/);
+    assert.match(
+      css,
+      /\[data-glass\] :not\(\[data-nav-pane\]\) > \[data-screen\]:not\(\[hidden\]\)\s*\{\s*animation: g-enter/,
+    );
   });
 
   it("без View Transitions API (WebKit падал на нём при первом показе экрана)", () => {

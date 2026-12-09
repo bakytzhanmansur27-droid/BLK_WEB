@@ -154,18 +154,23 @@ html[data-glass-lite] .blk-intro-app{animation-name:blk-intro-fade}
   to{opacity:1;transform:none}
 }
 html[${INTRO_OUT_ATTR}=web] main>*,
-html[${INTRO_OUT_ATTR}=mobile] main>[data-screen]:not([hidden])>*>*,
+html[${INTRO_OUT_ATTR}=mobile] main:not([data-nav-pane])>[data-screen]:not([hidden])>*>*,
+html[${INTRO_OUT_ATTR}=mobile] main[data-nav-pane]>[data-screen]:not([hidden]) [data-screen-content]>*>*,
 html[${INTRO_OUT_ATTR}=mobile] .g-island{
   animation:blk-intro-cascade ${CASCADE_ITEM_MS}ms cubic-bezier(.2,.8,.2,1) both;
 }
 html[${INTRO_OUT_ATTR}] main>:nth-child(2),
-html[${INTRO_OUT_ATTR}] main>[data-screen]:not([hidden])>*>:nth-child(2){animation-delay:${CASCADE_STEP_MS}ms}
+html[${INTRO_OUT_ATTR}] main:not([data-nav-pane])>[data-screen]:not([hidden])>*>:nth-child(2),
+html[${INTRO_OUT_ATTR}] main[data-nav-pane]>[data-screen]:not([hidden]) [data-screen-content]>*>:nth-child(2){animation-delay:${CASCADE_STEP_MS}ms}
 html[${INTRO_OUT_ATTR}] main>:nth-child(3),
-html[${INTRO_OUT_ATTR}] main>[data-screen]:not([hidden])>*>:nth-child(3){animation-delay:${CASCADE_STEP_MS * 2}ms}
+html[${INTRO_OUT_ATTR}] main:not([data-nav-pane])>[data-screen]:not([hidden])>*>:nth-child(3),
+html[${INTRO_OUT_ATTR}] main[data-nav-pane]>[data-screen]:not([hidden]) [data-screen-content]>*>:nth-child(3){animation-delay:${CASCADE_STEP_MS * 2}ms}
 html[${INTRO_OUT_ATTR}] main>:nth-child(4),
-html[${INTRO_OUT_ATTR}] main>[data-screen]:not([hidden])>*>:nth-child(4){animation-delay:${CASCADE_STEP_MS * 3}ms}
+html[${INTRO_OUT_ATTR}] main:not([data-nav-pane])>[data-screen]:not([hidden])>*>:nth-child(4),
+html[${INTRO_OUT_ATTR}] main[data-nav-pane]>[data-screen]:not([hidden]) [data-screen-content]>*>:nth-child(4){animation-delay:${CASCADE_STEP_MS * 3}ms}
 html[${INTRO_OUT_ATTR}] main>:nth-child(n+5),
-html[${INTRO_OUT_ATTR}] main>[data-screen]:not([hidden])>*>:nth-child(n+5),
+html[${INTRO_OUT_ATTR}] main:not([data-nav-pane])>[data-screen]:not([hidden])>*>:nth-child(n+5),
+html[${INTRO_OUT_ATTR}] main[data-nav-pane]>[data-screen]:not([hidden]) [data-screen-content]>*>:nth-child(n+5),
 html[${INTRO_OUT_ATTR}=mobile] .g-island{animation-delay:${CASCADE_STEP_MS * 4}ms}
 
 @media (prefers-reduced-motion:reduce){

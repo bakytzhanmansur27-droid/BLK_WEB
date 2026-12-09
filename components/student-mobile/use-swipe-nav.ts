@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import type { EdgeBack } from "./screen-history";
 
 /** От края экрана — системный «назад» iPhone, не наш свайп. */
 const EDGE_PX = 24;
@@ -15,9 +16,7 @@ const OUT_MS = 170;
 const IN_MS = 220;
 /** Свайп от края (PWA iPhone): «Назад», если протянули на эту долю ширины… */
 const EDGE_COMMIT_SHARE = 0.35;
-const EDGE_OUT_MS = 200;
-const EDGE_IN_MS = 260;
-const IOS_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+const SWIPE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 /**
  * Приложение с экрана «Домой» на iPhone: у него нет системного свайпа назад
@@ -35,11 +34,7 @@ function iosStandalone() {
  * горизонтально прокручиваемых блоках (чипы) и внутри position: fixed
  * (модалки, сканер, тест).
  */
-function blocked(
-  target: EventTarget | null,
-  root: HTMLElement,
-  edge = false,
-) {
+function blocked(target: EventTarget | null, root: HTMLElement, edge = false) {
   if (!(target instanceof Element)) return true;
   if (
     target.closest(
@@ -63,16 +58,21 @@ function blocked(
   return false;
 }
 
+const reduced = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * Свайп между экранами: палец влево — onNext, вправо — onPrev (null — соседа
  * нет: панель лишь пружинит). Двигает ref-элемент через style.transform без
- * ререндеров (только transform: прозрачность у предка стекла его мутит);
- * после анимации transform снимается, чтобы fixed-оверлеи внутри экранов
- * снова считались от окна.
+ * ререндеров (только transform: прозрачность у предка стекла его мутит).
+ * Доводка — Web Animations: transform снимается по окончании анимации, а не
+ * по таймеру (таймер срабатывал раньше последнего кадра на загруженном
+ * телефоне, и экран вставал на место рывком).
  *
- * onEdgeBack — «Назад» свайпом от левого края в приложении с экрана «Домой»
- * на iPhone: экран (и шапка — header) идёт за пальцем, отпустили дальше 35%
- * ширины или смахнули — «Назад», иначе экран возвращается на место.
+ * edgeBack — «Назад» свайпом от левого края в приложении с экрана «Домой»
+ * на iPhone, на слоях переходов (screen-history.ts beginEdgeBack): экран
+ * идёт за пальцем, под ним — прежний; отпустили дальше 35% ширины или
+ * смахнули — «Назад», иначе экран возвращается на место.
  */
 export function useSwipeNav(
   ref: RefObject<HTMLElement | null>,
@@ -80,19 +80,17 @@ export function useSwipeNav(
     enabled,
     onPrev,
     onNext,
-    onEdgeBack = null,
-    header,
+    edgeBack = null,
   }: {
     enabled: boolean;
     onPrev: (() => void) | null;
     onNext: (() => void) | null;
-    onEdgeBack?: (() => void) | null;
-    header?: RefObject<HTMLElement | null>;
+    edgeBack?: { begin: () => EdgeBack | null; back: () => void } | null;
   },
 ) {
-  const latest = useRef({ enabled, onPrev, onNext, onEdgeBack, header });
+  const latest = useRef({ enabled, onPrev, onNext, edgeBack });
   useEffect(() => {
-    latest.current = { enabled, onPrev, onNext, onEdgeBack, header };
+    latest.current = { enabled, onPrev, onNext, edgeBack };
   });
 
   useEffect(() => {
@@ -104,23 +102,35 @@ export function useSwipeNav(
     let busy = false;
     /** Жест начат от левого края — «Назад» (PWA iPhone). */
     let edge = false;
+    let edgeCtl: EdgeBack | null = null;
+    let running: Animation | null = null;
 
-    const targets = () => {
-      const head = edge ? latest.current.header?.current : null;
-      return head ? [el, head] : [el];
-    };
-    const set = (transform: string, ms = 0, ease = "cubic-bezier(0.2, 0.8, 0.2, 1)") => {
-      for (const t of targets()) {
-        t.style.transition = ms ? `transform ${ms}ms ${ease}` : "none";
-        t.style.transform = transform;
-      }
+    const set = (transform: string) => {
+      el.style.transform = transform;
     };
     const clear = () => {
-      for (const t of [el, latest.current.header?.current]) {
-        if (!t) continue;
-        t.style.transition = "";
-        t.style.transform = "";
-      }
+      running?.cancel();
+      running = null;
+      el.style.transform = "";
+      el.style.willChange = "";
+    };
+    /** Из текущего положения в to; по окончании анимации — done. */
+    const slide = (to: string, ms: number, done?: () => void) => {
+      const from = el.style.transform || "none";
+      running?.cancel();
+      el.style.transform = to;
+      const a = el.animate([{ transform: from }, { transform: to }], {
+        duration: ms,
+        easing: SWIPE_EASE,
+      });
+      running = a;
+      a.finished.then(
+        () => {
+          if (running === a) running = null;
+          done?.();
+        },
+        () => {},
+      );
     };
 
     function onStart(e: TouchEvent) {
@@ -128,9 +138,10 @@ export function useSwipeNav(
       axis = null;
       dx = 0;
       edge = false;
+      edgeCtl = null;
       if (busy || !latest.current.enabled || e.touches.length !== 1) return;
       const t = e.touches[0];
-      if (t.clientX < EDGE_PX && latest.current.onEdgeBack && iosStandalone())
+      if (t.clientX < EDGE_PX && latest.current.edgeBack && iosStandalone())
         edge = true;
       else if (t.clientX < EDGE_PX || t.clientX > window.innerWidth - EDGE_PX)
         return;
@@ -150,13 +161,20 @@ export function useSwipeNav(
           start = null; // вертикальная прокрутка — не мешаем
           return;
         }
+        if (edge) {
+          edgeCtl = latest.current.edgeBack?.begin() ?? null;
+          if (!edgeCtl) {
+            start = null;
+            return;
+          }
+        } else el!.style.willChange = "transform";
       }
       e.preventDefault();
       dx = mx;
-      if (edge) {
+      if (edgeCtl) {
         // За пальцем, влево дальше места — нет
         dx = Math.max(mx, 0);
-        set(`translate3d(${dx}px, 0, 0)`);
+        edgeCtl.move(dx);
         return;
       }
       const target = dx < 0 ? latest.current.onNext : latest.current.onPrev;
@@ -166,34 +184,7 @@ export function useSwipeNav(
     }
 
     function springBack() {
-      set("translate3d(0, 0, 0)", edge ? EDGE_IN_MS : IN_MS, edge ? IOS_EASE : undefined);
-      window.setTimeout(clear, edge ? EDGE_IN_MS : IN_MS);
-    }
-
-    /** Свайп от края отпущен: «Назад» или на место. */
-    function endEdge(speed: number, width: number) {
-      const back = latest.current.onEdgeBack;
-      const commit =
-        back &&
-        (dx > width * EDGE_COMMIT_SHARE ||
-          (speed > FLICK_SPEED && dx > FLICK_MIN_PX));
-      if (!commit) return springBack();
-      busy = true;
-      set(`translate3d(${width}px, 0, 0)`, EDGE_OUT_MS, IOS_EASE);
-      window.setTimeout(() => {
-        back();
-        // Прежний экран выезжает из-под уходящего, как в iOS
-        set(`translate3d(${-width * 0.25}px, 0, 0)`);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            set("translate3d(0, 0, 0)", EDGE_IN_MS, IOS_EASE);
-            window.setTimeout(() => {
-              clear();
-              busy = false;
-            }, EDGE_IN_MS);
-          }),
-        );
-      }, EDGE_OUT_MS);
+      slide("translate3d(0, 0, 0)", IN_MS, clear);
     }
 
     function onEnd(e: TouchEvent) {
@@ -204,15 +195,18 @@ export function useSwipeNav(
       const width = el!.offsetWidth;
       const speed = Math.abs(dx) / Math.max(e.timeStamp - start.at, 1);
       start = null;
-      if (edge) {
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          const back = latest.current.onEdgeBack;
-          const commit = back && dx > width * EDGE_COMMIT_SHARE;
-          clear();
-          if (commit) back();
-          return;
-        }
-        return endEdge(speed, width);
+      if (edgeCtl) {
+        const ctl = edgeCtl;
+        edgeCtl = null;
+        const back = latest.current.edgeBack?.back;
+        const commit =
+          !!back &&
+          (dx > width * EDGE_COMMIT_SHARE ||
+            (!reduced() && speed > FLICK_SPEED && dx > FLICK_MIN_PX));
+        busy = true;
+        ctl.release(commit, () => back?.());
+        window.setTimeout(() => (busy = false), 300);
+        return;
       }
       const target = dx < 0 ? latest.current.onNext : latest.current.onPrev;
       const commit =
@@ -222,32 +216,29 @@ export function useSwipeNav(
       if (!commit) return springBack();
 
       const dir = dx < 0 ? -1 : 1;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (reduced()) {
         clear();
         target();
         return;
       }
       busy = true;
-      set(`translate3d(${dir * width}px, 0, 0)`, OUT_MS);
-      window.setTimeout(() => {
+      slide(`translate3d(${dir * width}px, 0, 0)`, OUT_MS, () => {
         target();
         // Новый экран въезжает с противоположной стороны (из-за края: без
         // прозрачности он не должен появиться посреди экрана)
         set(`translate3d(${-dir * width}px, 0, 0)`);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            set("translate3d(0, 0, 0)", IN_MS);
-            window.setTimeout(() => {
-              clear();
-              busy = false;
-            }, IN_MS);
-          }),
-        );
-      }, OUT_MS);
+        slide("translate3d(0, 0, 0)", IN_MS, () => {
+          clear();
+          busy = false;
+        });
+      });
     }
 
     function onCancel() {
-      if (start && axis === "x") springBack();
+      if (edgeCtl) {
+        edgeCtl.release(false, () => {});
+        edgeCtl = null;
+      } else if (start && axis === "x") springBack();
       start = null;
     }
 

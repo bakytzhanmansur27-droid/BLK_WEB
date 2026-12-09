@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Bell,
-  CreditCard,
-  House,
-  ScanQrCode,
-  Settings,
-} from "lucide-react";
+import { Bell, CreditCard, House, ScanQrCode, Settings } from "lucide-react";
 import { Island, IslandButton, IslandQr } from "@/components/glass/island";
 import { ScreenHeader } from "@/components/glass/screen-header";
 import {
@@ -16,6 +10,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import type { ScheduleOpen } from "@/components/exams/student-schedule";
 import {
@@ -64,6 +59,8 @@ import { useKeyboardOpen } from "./use-keyboard-open";
 import { useOnline } from "./use-online";
 import { useSwipeNav } from "./use-swipe-nav";
 import {
+  backTarget,
+  beginEdgeBack,
   markEntry,
   navBack,
   popToRoot,
@@ -305,7 +302,6 @@ function MobileShell() {
   // Семестр «Оценок» и экрана предмета; undefined — текущий
   const [gradesTerm, setGradesTerm] = useState<Term | undefined>();
   const paneRef = useRef<HTMLElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
   // Blink — поверх кабинета, без перехода на другую страницу; смонтирован с первого открытия
   const blinkOpen = useBlinkOpen();
   const [blinkShown, setBlinkShown] = useState(false);
@@ -403,8 +399,12 @@ function MobileShell() {
     enabled: !keyboardOpen && !scannerOpen && !testOpen,
     onPrev: prev ? () => (tab >= 0 ? swipeTo(prev) : back(null)) : null,
     onNext: next ? () => swipeTo(next) : null,
-    onEdgeBack: parent ? () => back(null) : null,
-    header: headerRef,
+    edgeBack: parent
+      ? {
+          begin: () => beginEdgeBack(backTarget(parent)),
+          back: () => back(null),
+        }
+      : null,
   });
 
   const closeScanner = useCallback(() => setScannerOpen(false), []);
@@ -530,179 +530,236 @@ function MobileShell() {
     },
   };
 
+  /** У экрана своя шапка (в слое): «Назад» — если ему есть куда вернуться. */
+  const hasBack = (id: Screen) =>
+    ISLAND_SCREENS.includes(id) ||
+    id === "tests" ||
+    id === "test" ||
+    !!PARENT[id];
+  const offline = !online && (
+    <div className="mx-4 mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+      {tr("student.mobile_app.net_soedineniya_pokazany_poslednie_sohra")}
+    </div>
+  );
+  const contentPad = keyboardOpen
+    ? "pb-6"
+    : "pb-[calc(8.25rem+env(safe-area-inset-bottom))]";
+
+  /**
+   * Слой экрана: шапка и содержимое в одном блоке — при переходе
+   * (screen-history.ts) они едут вместе, заголовок и вкладки сразу на своих
+   * местах. [data-screen] — рамка слоя, [data-screen-body] — содержимое.
+   */
+  function layer(id: Screen, content: ReactNode) {
+    return (
+      <div data-screen={id} hidden={screen !== id}>
+        <div data-screen-body>
+          {/* Над слоем фона и его верхним градиентом: текст шапки — свой слой без filter */}
+          <header className="relative z-10">
+            {id === "home" ? (
+              <div className="pt-[max(1.75rem,env(safe-area-inset-top))]">
+                <h1 className="sr-only">{TITLES.home}</h1>
+                <HomeHeader
+                  id={student.id}
+                  name={student.name}
+                  group={student.group}
+                  course={student.course}
+                  gpa={gpa}
+                  online={online}
+                  onProfile={() => go("profile")}
+                  onGrades={() => go("grades")}
+                />
+              </div>
+            ) : (
+              <ScreenHeader
+                title={TITLES[id]}
+                onBack={hasBack(id) ? () => back() : undefined}
+              />
+            )}
+            {offline}
+          </header>
+          <div
+            data-screen-content
+            className={`pt-4 ${id === "home" ? "px-5" : "px-4"} ${contentPad}`}
+          >
+            {content}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div
         hidden={blinkOpen}
         className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col text-blk-text"
       >
-        {/* Над слоем фона и его верхним градиентом: текст шапки — свой слой без filter */}
-        <header ref={headerRef} data-nav-header className="relative z-10">
-          {screen === "home" ? (
-            <div className="pt-[max(1.75rem,env(safe-area-inset-top))]">
-              <h1 className="sr-only">{TITLES.home}</h1>
-              <HomeHeader
-                id={student.id}
-                name={student.name}
-                group={student.group}
-                course={student.course}
-                gpa={gpa}
-                online={online}
-                onProfile={() => go("profile")}
-                onGrades={() => go("grades")}
-              />
-            </div>
-          ) : (
-            <ScreenHeader
-              title={TITLES[screen]}
-              onBack={parent ? () => back() : undefined}
-            />
-          )}
-          {!online && (
-            <div className="mx-4 mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
-              {tr("student.mobile_app.net_soedineniya_pokazany_poslednie_sohra")}
-            </div>
-          )}
-        </header>
-
         <main
           ref={paneRef}
           data-nav-pane
-          className={`flex-1 pt-4 ${screen === "home" ? "px-5" : "px-4"} ${keyboardOpen ? "pb-6" : "pb-[calc(8.25rem+env(safe-area-inset-bottom))]"}`}
+          data-nav-current={screen}
+          className="relative flex-1"
         >
-          <div data-screen hidden={screen !== "home"}>
-            <HomeScreen
-              now={now}
-              session={session}
-              markedAt={markedAt}
-              overdue={overdue}
-              pending={pending}
-              newGrades={newGrades}
-              passed={passedCount}
-              onTest={openTest}
-              onTests={() => openList()}
-              onSchedule={() => go("schedule")}
-              onGrades={() => go("grades")}
-              onStudy={() => go("study")}
-              onProfile={() => go("profile")}
-              preloadBlink={loadBlink}
-            />
-          </div>
-          <div data-screen hidden={screen !== "grades"}>
-            {shown("grades") && (
-              <GradesScreen
-                active={screen === "grades"}
-                newCount={newGrades}
-                term={gradesTerm}
-                onTerm={setGradesTerm}
-                onCalculator={() => go("gpa")}
+          {layer(
+            "home",
+            <>
+              <HomeScreen
+                now={now}
+                session={session}
+                markedAt={markedAt}
+                overdue={overdue}
+                pending={pending}
+                newGrades={newGrades}
+                passed={passedCount}
+                onTest={openTest}
                 onTests={() => openList()}
-                onTranscript={() => go("transcript")}
-                onSubject={(id) => {
-                  setSubjectId(id);
-                  go("subject");
+                onSchedule={() => go("schedule")}
+                onGrades={() => go("grades")}
+                onStudy={() => go("study")}
+                onProfile={() => go("profile")}
+                preloadBlink={loadBlink}
+              />
+            </>,
+          )}
+          {layer(
+            "grades",
+            <>
+              {shown("grades") && (
+                <GradesScreen
+                  active={screen === "grades"}
+                  newCount={newGrades}
+                  term={gradesTerm}
+                  onTerm={setGradesTerm}
+                  onCalculator={() => go("gpa")}
+                  onTests={() => openList()}
+                  onTranscript={() => go("transcript")}
+                  onSubject={(id) => {
+                    setSubjectId(id);
+                    go("subject");
+                  }}
+                />
+              )}
+            </>,
+          )}
+          {layer(
+            "subject",
+            <>
+              {shown("subject") && subject && (
+                <SubjectScreen result={subject} now={now} onTest={openReview} />
+              )}
+            </>,
+          )}
+          {layer(
+            "study",
+            <>
+              {shown("study") && (
+                <StudyScreen
+                  assignments={assignments}
+                  now={now}
+                  onSubmit={submit}
+                />
+              )}
+            </>,
+          )}
+          {layer(
+            "transcript",
+            <>{shown("transcript") && <TranscriptScreen />}</>,
+          )}
+          {layer(
+            "test",
+            <>
+              {shown("test") && (
+                <TestReviewScreen
+                  testId={testRunning ? null : reviewId}
+                  filter={testsFilter}
+                  onList={openList}
+                />
+              )}
+            </>,
+          )}
+          {layer(
+            "tests",
+            <>
+              {shown("tests") && (
+                <MyTestsScreen
+                  groups={passed}
+                  filter={testsFilter}
+                  running={testRunning}
+                  onFilter={setTestsFilter}
+                  onOpen={openReview}
+                />
+              )}
+            </>,
+          )}
+          {layer(
+            "notifications",
+            <>
+              <NotificationsScreen
+                inbox={inbox}
+                now={now}
+                onOpen={openNotification}
+                onShow={() => openIsland("notifications")}
+              />
+            </>,
+          )}
+          {layer(
+            "schedule",
+            <>
+              <ScheduleScreen
+                now={now}
+                open={scheduleOpen}
+                onPrepare={(exam) => {
+                  setPrepExam(exam);
+                  go("exam");
                 }}
               />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "subject"}>
-            {shown("subject") && subject && (
-              <SubjectScreen result={subject} now={now} onTest={openReview} />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "study"}>
-            {shown("study") && (
-              <StudyScreen
-                assignments={assignments}
-                now={now}
-                onSubmit={submit}
+            </>,
+          )}
+          {layer(
+            "exam",
+            <>
+              {shown("exam") && prepExam && (
+                <ExamPrep
+                  key={prepExam.id}
+                  exam={prepExam}
+                  now={now}
+                  studentId={student.id}
+                  onBlink={(question) => openBlink(question)}
+                />
+              )}
+            </>,
+          )}
+          {layer(
+            "profile",
+            <>
+              <ProfileScreen
+                onOpen={(section) =>
+                  ISLAND_SCREENS.includes(section)
+                    ? openIsland(section, "forward")
+                    : go(section)
+                }
+                onGrades={() => go("grades")}
+                onTests={() => openList()}
+                onSupport={() => setSupportOpen(true)}
               />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "transcript"}>
-            {shown("transcript") && <TranscriptScreen />}
-          </div>
-          <div data-screen hidden={screen !== "test"}>
-            {shown("test") && (
-              <TestReviewScreen
-                testId={testRunning ? null : reviewId}
-                filter={testsFilter}
-                onList={openList}
-              />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "tests"}>
-            {shown("tests") && (
-              <MyTestsScreen
-                groups={passed}
-                filter={testsFilter}
-                running={testRunning}
-                onFilter={setTestsFilter}
-                onOpen={openReview}
-              />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "notifications"}>
-            <NotificationsScreen
-              inbox={inbox}
-              now={now}
-              onOpen={openNotification}
-              onShow={() => openIsland("notifications")}
-            />
-          </div>
-          <div data-screen hidden={screen !== "schedule"}>
-            <ScheduleScreen
-              now={now}
-              open={scheduleOpen}
-              onPrepare={(exam) => {
-                setPrepExam(exam);
-                go("exam");
-              }}
-            />
-          </div>
-          <div data-screen hidden={screen !== "exam"}>
-            {shown("exam") && prepExam && (
-              <ExamPrep
-                key={prepExam.id}
-                exam={prepExam}
-                now={now}
-                studentId={student.id}
-                onBlink={(question) => openBlink(question)}
-              />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "profile"}>
-            <ProfileScreen
-              onOpen={(section) =>
-                ISLAND_SCREENS.includes(section)
-                  ? openIsland(section, "forward")
-                  : go(section)
-              }
-              onGrades={() => go("grades")}
-              onTests={() => openList()}
-              onSupport={() => setSupportOpen(true)}
-            />
-          </div>
-          <div data-screen hidden={screen !== "edit"}>
-            {shown("edit") && (
-              <ProfileEditScreen />
-            )}
-          </div>
-          <div data-screen hidden={screen !== "gpa"}>
-            {shown("gpa") && <GpaCalculator />}
-          </div>
-          <div data-screen hidden={screen !== "settings"}>
-            {shown("settings") && <SettingsScreen backgrounds />}
-          </div>
-          <div data-screen hidden={screen !== "certificates"}>
-            {shown("certificates") && <CertificatesPanel compact />}
-          </div>
-          <div data-screen hidden={screen !== "memory"}>
-            {shown("memory") && <BlinkMemoryPanel />}
-          </div>
-          <div data-screen hidden={screen !== "payment"}>
-            {shown("payment") && <TuitionPanel compact />}
-          </div>
+            </>,
+          )}
+          {layer("edit", <>{shown("edit") && <ProfileEditScreen />}</>)}
+          {layer("gpa", <>{shown("gpa") && <GpaCalculator />}</>)}
+          {layer(
+            "settings",
+            <>{shown("settings") && <SettingsScreen backgrounds />}</>,
+          )}
+          {layer(
+            "certificates",
+            <>{shown("certificates") && <CertificatesPanel compact />}</>,
+          )}
+          {layer("memory", <>{shown("memory") && <BlinkMemoryPanel />}</>)}
+          {layer(
+            "payment",
+            <>{shown("payment") && <TuitionPanel compact />}</>,
+          )}
         </main>
 
         {/* Пока открыта клавиатура — остров скрыт, чтобы не закрывать поле ввода */}

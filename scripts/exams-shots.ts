@@ -82,7 +82,7 @@ async function main() {
       .getByRole("article", { name: "Алгоритмы и структуры данных" })
       .getByRole("button", { name: "Подготовиться" })
       .click();
-    const prep = page.locator("[data-screen]:not([hidden])");
+    const prep = page.locator("[data-screen]:not([hidden]):not([data-nav-leaving])");
     await prep.locator("[data-readiness]").waitFor();
     await page.waitForTimeout(300);
     await overflow(page, "prep");

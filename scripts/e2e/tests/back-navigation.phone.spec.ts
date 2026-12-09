@@ -11,7 +11,12 @@ import { login } from "../helpers";
  *   npm run test:e2e -- --project=phone -g "Назад как в приложении"
  */
 
-const title = (page: Page) => page.locator("header h1").filter({ visible: true });
+const title = (page: Page) =>
+  page
+    .locator(
+      "main [data-screen]:not([hidden]):not([data-nav-leaving]) header h1",
+    )
+    .filter({ visible: true });
 const tile = (page: Page, id: string) =>
   page.locator(`[data-open="${id}"]`).filter({ visible: true }).first();
 
@@ -20,11 +25,16 @@ async function edgeSwipe(page: Page, to: number) {
   await page.evaluate(async (to) => {
     const main = document.querySelector("main")!;
     const target =
-      main.querySelector("[data-screen]:not([hidden])")?.firstElementChild ?? main;
+      main.querySelector("[data-screen]:not([hidden])")?.firstElementChild ??
+      main;
     const at = (x: number) =>
       new Touch({ identifier: 1, target, clientX: x, clientY: 400 });
     target.dispatchEvent(
-      new TouchEvent("touchstart", { touches: [at(5)], changedTouches: [at(5)], bubbles: true }),
+      new TouchEvent("touchstart", {
+        touches: [at(5)],
+        changedTouches: [at(5)],
+        bubbles: true,
+      }),
     );
     for (let i = 1; i <= 8; i++) {
       const x = 5 + ((to - 5) * i) / 8;
@@ -39,7 +49,11 @@ async function edgeSwipe(page: Page, to: number) {
       await new Promise((r) => setTimeout(r, 30));
     }
     target.dispatchEvent(
-      new TouchEvent("touchend", { touches: [], changedTouches: [at(to)], bubbles: true }),
+      new TouchEvent("touchend", {
+        touches: [],
+        changedTouches: [at(to)],
+        bubbles: true,
+      }),
     );
   }, to);
 }
@@ -59,7 +73,10 @@ test("Назад как в приложении: история экранов �
     await expect(page).toHaveURL(/\/m\/student$/);
     await page.goForward();
     await expect(title(page)).toHaveText("Оценки");
-    await page.getByRole("button", { name: "Назад" }).filter({ visible: true }).click();
+    await page
+      .getByRole("button", { name: "Назад" })
+      .filter({ visible: true })
+      .click();
     await expect(page.getByRole("button", { name: /^GPA/ })).toBeVisible();
   });
 
@@ -79,7 +96,9 @@ test("Назад как в приложении: история экранов �
     const island = page.getByRole("navigation", { name: "Навигация" });
     await island.getByRole("button", { name: "Главная" }).click();
     await expect(page.getByRole("button", { name: /^GPA/ })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => history.state?.blkDepth)).toBe(0);
+    await expect
+      .poll(() => page.evaluate(() => history.state?.blkDepth))
+      .toBe(0);
   });
 
   expect(loads).toBe(0);
@@ -103,8 +122,25 @@ test("Назад как в приложении: свайп от края в PWA
   await edgeSwipe(page, 220);
   await expect(title(page)).toHaveText("Профиль");
   await expect
-    .poll(() => page.evaluate(() => document.querySelector("main")!.style.transform))
+    .poll(() =>
+      page.evaluate(() => document.querySelector("main")!.style.transform),
+    )
     .toBe("");
+  // Слои переходов вернулись в поток: без своих стилей, виден один экран
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("main > [data-screen]")]
+          .filter(
+            (s) =>
+              !s.hidden ||
+              s.style.cssText ||
+              s.hasAttribute("data-nav-leaving"),
+          )
+          .map((s) => s.dataset.screen),
+      ),
+    )
+    .toEqual(["profile"]);
 });
 
 test("Назад как в приложении: запись по якорю (#schedule) — без перезагрузки, вкладка на месте", async ({
@@ -124,9 +160,16 @@ test("Назад как в приложении: запись по якорю (#
     .first()
     .click();
   await expect(title(page)).not.toHaveText("Расписание");
-  await page.getByRole("button", { name: "Назад" }).filter({ visible: true }).first().click();
+  await page
+    .getByRole("button", { name: "Назад" })
+    .filter({ visible: true })
+    .first()
+    .click();
   await expect(title(page)).toHaveText("Расписание");
-  await expect(page.getByRole("tab", { name: "Экзамены" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Экзамены" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await page.goForward();
   await expect(title(page)).not.toHaveText("Расписание");
   await page.goBack();

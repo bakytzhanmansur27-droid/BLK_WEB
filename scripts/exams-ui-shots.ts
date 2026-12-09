@@ -124,7 +124,7 @@ async function prep({ page, lang }: Run) {
     .getByRole("article", { name: "Алгоритмы и структуры данных" })
     .getByRole("button", { name: lang === "kk" ? /Дайындал/ : "Подготовиться" })
     .click();
-  const screen = page.locator("[data-screen]:not([hidden])");
+  const screen = page.locator("[data-screen]:not([hidden]):not([data-nav-leaving])");
   await screen.locator("[data-readiness]").waitFor();
   return screen;
 }

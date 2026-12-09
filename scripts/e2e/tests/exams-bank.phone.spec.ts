@@ -43,7 +43,7 @@ test("студент: тренировка по банку с пояснения
       .getByRole("article", { name: E2E_EXAMS.draftSubject })
       .getByRole("button", { name: "Подготовиться" })
       .click();
-    const prep = page.locator("[data-screen]:not([hidden])");
+    const prep = page.locator("[data-screen]:not([hidden]):not([data-nav-leaving])");
     await expect(prep.getByText(/Преподаватель ещё не загрузил материалы/)).toBeVisible();
     await expect(prep.getByRole("button", { name: /^Тренировка/ })).toHaveCount(0);
     await page.screenshot({ path: "docs/design/screens/exams/student-bank-draft-390.png" });
@@ -56,7 +56,7 @@ test("студент: тренировка по банку с пояснения
       .getByRole("article", { name: E2E_EXAMS.philosophySubject })
       .getByRole("button", { name: "Подготовиться" })
       .click();
-    const prep = page.locator("[data-screen]:not([hidden])");
+    const prep = page.locator("[data-screen]:not([hidden]):not([data-nav-leaving])");
     await expect(prep.getByText("Онтология", { exact: true })).toBeVisible();
     await expect(prep.getByText("Этика", { exact: true })).toBeVisible();
     await expect(prep.getByText(/Предложено ИИ/)).toHaveCount(0);

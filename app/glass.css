@@ -630,14 +630,35 @@ button.g-chip {
   }
 }
 
+/*
+ * Мобилка студента (main[data-nav-pane]) — без него: экраны сменяют переходы
+ * screen-history.ts. Раньше на время перехода g-enter выключался и
+ * запускался заново в его конце — экран вставал на место вторым рывком.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  [data-glass] [data-screen]:not([hidden]) {
+  [data-glass] :not([data-nav-pane]) > [data-screen]:not([hidden]) {
     animation: g-enter var(--g-enter) var(--g-ease);
   }
-  /* Переход между экранами (screen-history.ts) — свой сдвиг, без этого */
   html[data-nav] [data-glass] [data-screen]:not([hidden]) {
     animation: none;
   }
+}
+
+/*
+ * Переход экранов мобилки студента (html[data-nav], screen-history.ts):
+ * в движущихся слоях нет backdrop-filter — его размытие пересчитывалось бы
+ * каждый кадр. Остаётся та же полупрозрачная заливка (--g-fill + --g-scrim),
+ * фон под ней и так размыт; после перехода размытие возвращается само.
+ * Остров и фон страницы не двигаются — их не трогаем.
+ */
+html[data-nav] [data-glass] main[data-nav-pane] {
+  --g-backdrop: none;
+  --g-backdrop-header: none;
+}
+
+html[data-nav] [data-glass] main[data-nav-pane] [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* ─── Общие компоненты внутри зоны ──────────────────────────────────────── */

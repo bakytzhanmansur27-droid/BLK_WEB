@@ -76,7 +76,7 @@ test("студент: «Расписание → Экзамены» — толь
       .getByRole("article", { name: E2E_EXAMS.algoSubject })
       .getByRole("button", { name: "Подготовиться" })
       .click();
-    const prep = page.locator("[data-screen]:not([hidden])");
+    const prep = page.locator("[data-screen]:not([hidden]):not([data-nav-leaving])");
     await expect(prep.getByText("Пока нет данных")).toBeVisible();
     await expect(prep.getByText(E2E_EXAMS.algoTopic, { exact: true })).toBeVisible();
     await prep.getByRole("button", { name: /^Экзамен/ }).click();

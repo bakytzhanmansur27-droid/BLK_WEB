@@ -58,7 +58,7 @@ test("студент тренируется → попытки в базе → �
     .getByRole("article", { name: E2E_EXAMS.algoSubject })
     .getByRole("button", { name: "Подготовиться" })
     .click();
-  const prep = page.locator("[data-screen]:not([hidden])");
+  const prep = page.locator("[data-screen]:not([hidden]):not([data-nav-leaving])");
   await expect(prep.locator("[data-readiness]")).toHaveAttribute("data-readiness", "none");
 
   await test.step("«Тренировка»: 1 верный из 4, ответ видно сразу", async () => {
