@@ -13,10 +13,24 @@ test.use({ reducedMotion: "no-preference" });
 const PAGES = [
   { path: "/", lang: "ru", title: /Весь учебный процесс/, login: "Войти" },
   { path: "/kk", lang: "kk", title: /Бүкіл оқу процесі/, login: "Кіру" },
-  { path: "/en", lang: "en", title: /entire academic process/, login: "Log in" },
+  {
+    path: "/en",
+    lang: "en",
+    title: /entire academic process/,
+    login: "Log in",
+  },
 ] as const;
 
-const SECTIONS = ["roles", "unique", "brand", "security", "start", "founder", "faq", "contacts"];
+const SECTIONS = [
+  "roles",
+  "unique",
+  "brand",
+  "security",
+  "start",
+  "founder",
+  "faq",
+  "contacts",
+];
 
 /** Прокрутить всю страницу: срабатывают появления разделов. */
 async function scrollThrough(page: Page) {
@@ -57,7 +71,9 @@ for (const p of PAGES)
     // Не дожидаясь загрузки скриптов: заголовок и логотип уже видны
     const title = page.getByRole("heading", { level: 1 });
     await expect(title).toHaveText(p.title, { timeout: 5_000 });
-    expect(await title.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    expect(await title.evaluate((el) => getComputedStyle(el).opacity)).toBe(
+      "1",
+    );
     await expect(
       page.getByRole("img", { name: "Blvck.App" }).first(),
     ).toBeVisible();
@@ -95,7 +111,9 @@ test("hero: окно позади телефона, контент окна те
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const result = await page.locator("[data-hero-art]").evaluate((art) => {
-      const [win, phone] = [...art.children].map((e) => e.getBoundingClientRect());
+      const [win, phone] = [...art.children].map((e) =>
+        e.getBoundingClientRect(),
+      );
       const content = art.children[0].querySelector("div:last-child")!;
       const lastText = [...content.querySelectorAll("span,b")]
         .map((e) => e.getBoundingClientRect().right)
@@ -153,8 +171,10 @@ test("переключатель цвета: макет перекрашивае
   await brand.scrollIntoViewIfNeeded();
   const colors = () =>
     page.evaluate(() => {
-      const css = (el: Element | null, prop: "color" | "boxShadow" | "backgroundImage") =>
-        el ? getComputedStyle(el)[prop] : "";
+      const css = (
+        el: Element | null,
+        prop: "color" | "boxShadow" | "backgroundImage",
+      ) => (el ? getComputedStyle(el)[prop] : "");
       const read = (root: Element) => ({
         blink: css(root.querySelector(".g-tile.g-neon"), "boxShadow"),
         blinkIcon: css(root.querySelector(".g-tile.g-neon svg"), "color"),
@@ -167,16 +187,32 @@ test("переключатель цвета: макет перекрашивае
       return {
         stage: read(document.querySelector("[data-accent]")!),
         hero: read(document.querySelector("section:has(h1)")!),
-        button: css(document.querySelector("header a[href='#contacts']"), "backgroundImage"),
+        button: css(
+          document.querySelector("header a[href='#contacts']"),
+          "backgroundImage",
+        ),
       };
     });
   await page.getByRole("radio", { name: "Зелёный" }).check({ force: true });
-  await expect(page.locator("[data-accent]")).toHaveAttribute("data-accent", "mint");
+  await expect(page.locator("[data-accent]")).toHaveAttribute(
+    "data-accent",
+    "mint",
+  );
   const green = await colors();
   await page.getByRole("radio", { name: "Коралловый" }).check({ force: true });
-  await expect(page.locator("[data-accent]")).toHaveAttribute("data-accent", "coral");
+  await expect(page.locator("[data-accent]")).toHaveAttribute(
+    "data-accent",
+    "coral",
+  );
   const coral = await colors();
-  for (const key of ["blink", "blinkIcon", "qr", "bar", "gpa", "active"] as const)
+  for (const key of [
+    "blink",
+    "blinkIcon",
+    "qr",
+    "bar",
+    "gpa",
+    "active",
+  ] as const)
     expect(coral.stage[key], key).not.toBe(green.stage[key]);
   expect(coral.stage.online).toBe(green.stage.online);
   expect(coral.hero).toEqual(green.hero);
@@ -208,7 +244,9 @@ test("окно hero: вкладки переключаются, высота н�
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const window = page.getByRole("group", { name: "Макет веб-кабинета студента" });
+  const window = page.getByRole("group", {
+    name: "Макет веб-кабинета студента",
+  });
   const tabs = window.getByRole("tab");
   await expect(tabs).toHaveCount(3);
   const height = async () => (await window.boundingBox())!.height;
@@ -337,10 +375,12 @@ test("появление при прокрутке: разделы станов�
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeVisible();
     await expect
-      .poll(() => heading.evaluate((el) => {
-        const box = el.closest("[data-reveal]");
-        return box ? getComputedStyle(box).opacity : "1";
-      }))
+      .poll(() =>
+        heading.evaluate((el) => {
+          const box = el.closest("[data-reveal]");
+          return box ? getComputedStyle(box).opacity : "1";
+        }),
+      )
       .toBe("1");
   }
 });
@@ -382,7 +422,7 @@ test("роли переключаются, макет перекрашивает
   await page.getByRole("radio", { name: "Зелёный" }).check({ force: true });
   await expect(stage).toHaveAttribute("data-accent", "mint");
   expect(await accent("[data-accent]")).toBe("#a8dcc4");
-  expect(await accent("[data-landing]")).toBe("#e2a8b8");
+  expect(await accent("[data-landing]")).toBe("#f47fc4");
 });
 
 test("честные тексты: QR — без распознавания лица, Казахстан — в планах", async ({
@@ -450,7 +490,9 @@ test("SEO: robots, sitemap, hreflang, JSON-LD, noindex кабинетов, /welc
     await expect(
       page.locator(`link[rel="alternate"][hreflang="${lang}"]`),
     ).toHaveAttribute("href", href);
-  const ld = await page.locator('script[type="application/ld+json"]').textContent();
+  const ld = await page
+    .locator('script[type="application/ld+json"]')
+    .textContent();
   const types = (JSON.parse(ld!) as { "@graph": { "@type": string }[] })[
     "@graph"
   ].map((n) => n["@type"]);

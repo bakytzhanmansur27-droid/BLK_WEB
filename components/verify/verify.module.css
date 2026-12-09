@@ -9,7 +9,10 @@
   --border: #222226;
   --text: #f3f3f5;
   --muted: #9a9aa3;
-  --rose: #e2a8b8;
+  /* Розовый бренда — BRAND в lib/data/institution.ts */
+  --rose: #f47fc4;
+  --rose-light: #f59bd8;
+  --rose-deep: #e05aae;
   --ok: #6ee7b7;
   --bad: #ff8fae;
   min-height: 100vh;
@@ -19,7 +22,7 @@
   background:
     radial-gradient(
       ellipse 80% 50% at 50% -10%,
-      rgb(226 168 184 / 0.08),
+      rgb(244 127 196 / 0.08),
       transparent 70%
     ),
     var(--bg);
@@ -68,9 +71,9 @@
 .metalRose {
   background-image: linear-gradient(
     180deg,
-    #f6dbe3 0%,
+    var(--rose-light) 0%,
     var(--rose) 55%,
-    #b07c8c 100%
+    var(--rose-deep) 100%
   );
 }
 
@@ -230,7 +233,7 @@
 }
 
 .input:focus {
-  border-color: rgb(226 168 184 / 0.6);
+  border-color: rgb(244 127 196 / 0.6);
 }
 
 .button {
@@ -247,7 +250,7 @@
 }
 
 .button:hover {
-  background: #ebbcc9;
+  background: var(--rose-light);
 }
 
 .note {

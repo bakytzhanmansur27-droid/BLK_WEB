@@ -10,6 +10,7 @@ import {
   type Transcript,
   formatDateTime,
   formatNumericDate,
+  BRAND,
 } from "@/lib/data";
 import { SUPABASE_URL } from "@/lib/supabase/env";
 import {
@@ -31,7 +32,12 @@ export type TranscriptOwner = {
 
 /** «Транскрипт_ST-24002_Сейтказы_Данияр_2026-10-30» — имя PDF. */
 export function transcriptFileName(owner: TranscriptOwner, now = new Date()) {
-  return [tr("student.transcript_pdf.title"), owner.id, owner.name, almatyDate(now.toISOString())]
+  return [
+    tr("student.transcript_pdf.title"),
+    owner.id,
+    owner.name,
+    almatyDate(now.toISOString()),
+  ]
     .map(filePart)
     .filter(Boolean)
     .join("_");
@@ -63,7 +69,13 @@ export function transcriptHtml(
     [tr("student.transcript_pdf.student"), owner.name],
     [tr("student.transcript_pdf.student_id"), owner.id],
     [tr("student.transcript_pdf.specialty"), specialty],
-    [tr("student.transcript_pdf.group"), tr("student.transcript_pdf.group_course", { group: owner.group, course: owner.course })],
+    [
+      tr("student.transcript_pdf.group"),
+      tr("student.transcript_pdf.group_course", {
+        group: owner.group,
+        course: owner.course,
+      }),
+    ],
     [tr("student.transcript_pdf.funding"), fundingText(owner.funding)],
     [tr("student.transcript_pdf.generated_on"), date],
   ];
@@ -97,7 +109,7 @@ export function transcriptHtml(
   .inst img { width: 48px; height: 48px; object-fit: contain; }
   .inst b { font-size: 14px; }
   .brand { font-size: 13px; font-weight: 700; letter-spacing: -0.02em; color: #555; white-space: nowrap; }
-  .brand i { display: inline-block; width: .2em; height: .2em; margin: 0 .06em; border-radius: 50%; background: #b07c8c; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .brand i { display: inline-block; width: .2em; height: .2em; margin: 0 .06em; border-radius: 50%; background: ${BRAND.deep}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   h1 { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; margin: 18px 0 2px; }
   .sub { color: #555; margin-bottom: 14px; }
   .info { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; padding: 12px 14px; border: 1px solid #ccc; margin-bottom: 18px; }

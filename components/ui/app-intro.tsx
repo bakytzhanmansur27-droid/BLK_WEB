@@ -16,6 +16,7 @@ import {
   INTRO_PLAY_ATTR,
 } from "@/lib/pwa";
 import { tr } from "@/lib/i18n";
+import { BRAND } from "@/lib/data/institution";
 
 /** Уход: масштаб 1 → 0.96 и затухание (мс) — то же, что --leave. */
 const LEAVE_MS = 250;
@@ -44,7 +45,7 @@ const FILL_FINISH_MS = 200;
  */
 const INTRO_CSS = `
 .blk-intro{
-  --a:var(--color-blk-accent,#e2a8b8);
+  --a:var(--color-blk-accent,${BRAND.accent});
   --leave:${LEAVE_MS}ms;
   --ease:cubic-bezier(.2,.8,.2,1);
   position:fixed;inset:0;z-index:100;display:none;
@@ -228,7 +229,11 @@ function IntroOverlay({ onDone }: { onDone: () => void }) {
     const anim = appRef.current?.getAnimations?.()[0];
     const fallback = window.setTimeout(
       markPlayed,
-      anim ? MAX_PLAY_MS : matchMedia("(prefers-reduced-motion: reduce)").matches ? STATIC_MS : PLAYED_MS,
+      anim
+        ? MAX_PLAY_MS
+        : matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? STATIC_MS
+          : PLAYED_MS,
     );
     anim?.finished.then(markPlayed, markPlayed);
     return () => {

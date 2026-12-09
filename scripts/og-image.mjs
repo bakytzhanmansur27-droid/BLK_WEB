@@ -31,18 +31,18 @@ const html = (lang) => {
 <style>
 *{margin:0;box-sizing:border-box}
 body{position:relative;width:1200px;height:630px;overflow:hidden;font-family:Geist,sans-serif;color:#f5f5f8;background:
-radial-gradient(620px 500px at 8% 12%,rgb(226 130 160/.26),transparent 72%),
+radial-gradient(620px 500px at 8% 12%,rgb(224 90 174/.26),transparent 72%),
 radial-gradient(620px 520px at 96% 56%,rgb(120 140 220/.24),transparent 72%),
-radial-gradient(560px 340px at 38% 104%,rgb(226 130 160/.16),transparent 72%),#07070b}
+radial-gradient(560px 340px at 38% 104%,rgb(224 90 174/.16),transparent 72%),#07070b}
 .text{position:absolute;left:72px;top:64px;width:640px;height:502px;display:flex;flex-direction:column}
 .mark{display:flex;align-items:baseline;font-size:40px;font-weight:700;letter-spacing:-.02em}
-.mark i{width:8px;height:8px;margin:0 3px 0 4px;border-radius:50%;background:#e2a8b8;box-shadow:0 0 12px #e2a8b8}
+.mark i{width:8px;height:8px;margin:0 3px 0 4px;border-radius:50%;background:#f47fc4;box-shadow:0 0 12px #e05aae}
 .mark span{font-weight:500;color:#b4b6c2}
 h1{margin-top:auto;font-size:68px;font-weight:600;line-height:1.06;letter-spacing:-.03em;text-wrap:balance}
 p{margin-top:24px;font-size:26px;color:#b4b6c2}
 .url{margin-top:auto;font-size:22px;color:#b4b6c2}
 .phone{position:absolute;right:72px;top:64px;width:300px;height:640px;padding:20px 18px;border:1px solid rgb(255 255 255/.22);border-radius:44px;background:linear-gradient(145deg,rgb(255 255 255/.1),rgb(255 255 255/.02) 50%,rgb(255 255 255/.06)),rgb(6 6 10/.3);box-shadow:inset 1.5px 1.5px 1px -.5px rgb(255 255 255/.55),0 24px 60px rgb(0 0 0/.5)}
-.next{height:176px;padding:20px;border-radius:26px;background:linear-gradient(145deg,rgb(226 130 160/.28),rgb(255 255 255/.04));box-shadow:0 0 26px rgb(226 130 160/.32),inset 0 0 0 1.5px rgb(240 190 205/.55)}
+.next{height:176px;padding:20px;border-radius:26px;background:linear-gradient(145deg,rgb(224 90 174/.28),rgb(255 255 255/.04));box-shadow:0 0 26px rgb(224 90 174/.32),inset 0 0 0 1.5px rgb(245 155 216/.55)}
 .bar{width:45%;height:10px;border-radius:5px;background:rgb(255 255 255/.5)}
 .title{width:78%;height:26px;margin-top:22px;border-radius:8px;background:#f5f5f8}
 .chips{display:flex;gap:8px;margin-top:22px}.chips i{width:88px;height:30px;border-radius:15px;background:rgb(255 255 255/.14)}

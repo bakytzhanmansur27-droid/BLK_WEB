@@ -40,13 +40,14 @@ import { useWakeLock } from "@/components/ui/use-wake-lock";
 import type { TodayLesson } from "./data";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
+import { BRAND } from "@/lib/data/institution";
 
 const noop = () => () => {};
 const RING_R = 16;
 const RING_C = 2 * Math.PI * RING_R;
 
 const LOGO_SRC = `data:image/svg+xml;utf8,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='14' fill='#0a0a0c'/><text x='29' y='40' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='19' text-anchor='middle' fill='#f3f3f5'>BLK</text><circle cx='53' cy='37.8' r='2.3' fill='#e2a8b8'/></svg>",
+  `<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='14' fill='#0a0a0c'/><text x='29' y='40' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='19' text-anchor='middle' fill='#f3f3f5'>BLK</text><circle cx='53' cy='37.8' r='2.3' fill='${BRAND.accent}'/></svg>`,
 )}`;
 
 type Student = { id: string; name: string };
@@ -98,7 +99,10 @@ export function AttendanceQrScreen({
       (s) => active && setSession(s),
       (e: Error) => {
         if (!active) return;
-        toast.error(tr("teacher.attendance_qr_screen.otmetku_ne_udalos_nachat"), { description: e.message });
+        toast.error(
+          tr("teacher.attendance_qr_screen.otmetku_ne_udalos_nachat"),
+          { description: e.message },
+        );
         onClose();
       },
     );
@@ -125,7 +129,9 @@ export function AttendanceQrScreen({
         },
         (e: Error) => {
           if (!active || Date.now() >= endsAt) return;
-          toast.error(tr("teacher.attendance_qr_screen.qr_ne_obnovilsya"), { description: e.message });
+          toast.error(tr("teacher.attendance_qr_screen.qr_ne_obnovilsya"), {
+            description: e.message,
+          });
           timer = setTimeout(load, 3000);
         },
       );
@@ -147,7 +153,24 @@ export function AttendanceQrScreen({
           ? tr("common.value.1wgsl61")
           : tr("teacher.attendance_qr_screen.otmetka_zavershena"),
         {
-          description: tr("teacher.attendance_qr_screen.prisutstvovali_otsutstvovali", { lessonGroup, present: sum.present, value: sum.late ? tr("teacher.attendance_qr_screen.opozdali", { late: sum.late }) : "", absent: sum.absent, value2: sum.excused ? tr("teacher.attendance_qr_screen.uvazh", { excused: sum.excused }) : "" }),
+          description: tr(
+            "teacher.attendance_qr_screen.prisutstvovali_otsutstvovali",
+            {
+              lessonGroup,
+              present: sum.present,
+              value: sum.late
+                ? tr("teacher.attendance_qr_screen.opozdali", {
+                    late: sum.late,
+                  })
+                : "",
+              absent: sum.absent,
+              value2: sum.excused
+                ? tr("teacher.attendance_qr_screen.uvazh", {
+                    excused: sum.excused,
+                  })
+                : "",
+            },
+          ),
         },
       );
       onFinished();
@@ -219,7 +242,9 @@ export function AttendanceQrScreen({
         },
       ]);
     } catch (e) {
-      toast.error(tr("teacher.attendance_qr_screen.status_ne_izmenen"), { description: (e as Error).message });
+      toast.error(tr("teacher.attendance_qr_screen.status_ne_izmenen"), {
+        description: (e as Error).message,
+      });
     }
   }
 
@@ -239,7 +264,8 @@ export function AttendanceQrScreen({
               <>
                 {r.method === "qr" && <QrCode className="size-3" />}
                 {formatClock(r.markedAt)}
-                {r.method === "manual" && tr("teacher.attendance_qr_screen.vruchnuyu")}
+                {r.method === "manual" &&
+                  tr("teacher.attendance_qr_screen.vruchnuyu")}
               </>
             ) : (
               tr("teacher.attendance_qr_screen.ozhidaem")
@@ -247,13 +273,17 @@ export function AttendanceQrScreen({
           </div>
         </div>
         <select
-          aria-label={tr("teacher.attendance_qr_screen.status", { name: s.name })}
+          aria-label={tr("teacher.attendance_qr_screen.status", {
+            name: s.name,
+          })}
           value={status ?? ""}
           onChange={(e) =>
             void setStatus(s.id, e.target.value as AttendanceStatus)
           }
           className={`max-w-32 shrink-0 rounded-lg border-0 px-2 py-1 text-xs outline-none ${
-            status ? statusTone[status] : "bg-(--blk-surface-deep) text-blk-muted"
+            status
+              ? statusTone[status]
+              : "bg-(--blk-surface-deep) text-blk-muted"
           }`}
         >
           {!status && <option value="">—</option>}
@@ -269,7 +299,9 @@ export function AttendanceQrScreen({
 
   return (
     <Modal
-      title={tr("teacher.attendance_qr_screen.otmetka_poseschaemosti", { group: lesson.group })}
+      title={tr("teacher.attendance_qr_screen.otmetka_poseschaemosti", {
+        group: lesson.group,
+      })}
       onClose={onClose}
       size="full"
       closeOnBackdrop={false}
@@ -288,7 +320,11 @@ export function AttendanceQrScreen({
               </span>
               <span className="flex items-center gap-1.5">
                 <Clock className="size-4 text-blk-accent" />
-                {tr("teacher.current_lesson.para", { value: lesson.slot + 1, start: slot.start, end: slot.end })}
+                {tr("teacher.current_lesson.para", {
+                  value: lesson.slot + 1,
+                  start: slot.start,
+                  end: slot.end,
+                })}
               </span>
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4 text-blk-accent" />
@@ -327,7 +363,9 @@ export function AttendanceQrScreen({
           {/* Запасной код — если у студента не сканирует камера */}
           <div className="mt-4 text-center">
             <div className="text-xs text-blk-muted">
-              {tr("teacher.attendance_qr_screen.ne_skaniruetsya_kod_dlya_vvoda")}
+              {tr(
+                "teacher.attendance_qr_screen.ne_skaniruetsya_kod_dlya_vvoda",
+              )}
             </div>
             <div className="mt-1 font-mono text-4xl font-semibold tracking-[0.2em] tabular-nums">
               {token ? (
@@ -375,7 +413,9 @@ export function AttendanceQrScreen({
                 </span>
               </div>
               <div className="text-xs text-blk-muted">
-                {tr("teacher.attendance_qr_screen.otskaniruyte_kameroy_telefona_ili_v")}
+                {tr(
+                  "teacher.attendance_qr_screen.otskaniruyte_kameroy_telefona_ili_v",
+                )}
               </div>
             </div>
           </div>
@@ -384,11 +424,16 @@ export function AttendanceQrScreen({
         {/* Live */}
         <div className="flex min-w-0 flex-col">
           <div className="rounded-2xl border border-blk-border bg-(--blk-surface) p-5">
-            <div className="text-sm text-blk-muted">{tr("teacher.attendance_qr_screen.otmetilis")}</div>
+            <div className="text-sm text-blk-muted">
+              {tr("teacher.attendance_qr_screen.otmetilis")}
+            </div>
             <div className="mt-1 text-5xl font-semibold tabular-nums">
               {marked.length}
               <span className="text-2xl font-normal text-blk-muted">
-                {" "}{tr("teacher.attendance_qr_screen.iz", { count: students.length })}
+                {" "}
+                {tr("teacher.attendance_qr_screen.iz", {
+                  count: students.length,
+                })}
               </span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-(--blk-track)">
@@ -409,7 +454,10 @@ export function AttendanceQrScreen({
                     <span className="absolute inset-0 animate-ping rounded-full bg-blk-accent opacity-75" />
                     <span className="relative size-2 rounded-full bg-blk-accent" />
                   </span>
-                  {tr("teacher.attendance_qr_screen.ozhidaem_skanirovaniya_pozzhe_15_min", { start: slot.start, end: slot.end })}
+                  {tr(
+                    "teacher.attendance_qr_screen.ozhidaem_skanirovaniya_pozzhe_15_min",
+                    { start: slot.start, end: slot.end },
+                  )}
                 </>
               )}
             </div>
@@ -419,7 +467,9 @@ export function AttendanceQrScreen({
             {marked.map(row)}
             {others.length > 0 && marked.length > 0 && (
               <li className="px-1 pt-2 text-xs text-blk-muted">
-                {tr("teacher.attendance_qr_screen.esche_ne_otmetilis", { count: others.length })}
+                {tr("teacher.attendance_qr_screen.esche_ne_otmetilis", {
+                  count: others.length,
+                })}
               </li>
             )}
             {others.map(row)}
@@ -437,7 +487,11 @@ export function AttendanceQrScreen({
                 ) : (
                   <Maximize className="size-4" />
                 )}
-                {valueLabel(fullscreen ? tr("teacher.attendance_qr_screen.obychnyy_rezhim") : tr("teacher.attendance_qr_screen.na_ves_ekran"))}
+                {valueLabel(
+                  fullscreen
+                    ? tr("teacher.attendance_qr_screen.obychnyy_rezhim")
+                    : tr("teacher.attendance_qr_screen.na_ves_ekran"),
+                )}
               </button>
             )}
             <button

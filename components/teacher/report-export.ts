@@ -1,9 +1,12 @@
-import { almatyDate, institution, passScore, formatDateTime } from "@/lib/data";
-import { buildWorkbook, XLSX_MIME } from "@/lib/xlsx";
 import {
-  type ReportCell,
-  type ReportTable,
-} from "./reports-data";
+  almatyDate,
+  BRAND,
+  institution,
+  passScore,
+  formatDateTime,
+} from "@/lib/data";
+import { buildWorkbook, XLSX_MIME } from "@/lib/xlsx";
+import { type ReportCell, type ReportTable } from "./reports-data";
 import { tr, locale } from "@/lib/i18n";
 
 export function download(blob: Blob, filename: string) {
@@ -45,7 +48,11 @@ export function reportWorkbook(report: ReportTable) {
         ...(name ? [{ text: name }] : []),
         { text: report.title, title: true },
         ...report.meta.map((text) => ({ text })),
-        { text: tr("common.teacher_report_export.data_vygruzki", { formatDateTime: formatDateTime(new Date().toISOString()) }) },
+        {
+          text: tr("common.teacher_report_export.data_vygruzki", {
+            formatDateTime: formatDateTime(new Date().toISOString()),
+          }),
+        },
       ],
       header: report.head,
       rows: report.rows,
@@ -92,7 +99,7 @@ export function exportPdf(
   @page { size: A4; margin: 18mm 16mm; }
   body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12px; }
   .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  .brand i { display: inline-block; width: .2em; height: .2em; margin: 0 .25em 0 .07em; border-radius: 50%; background: #b07c8c; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .brand i { display: inline-block; width: .2em; height: .2em; margin: 0 .25em 0 .07em; border-radius: 50%; background: ${BRAND.deep}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand i.dot { margin: 0 .06em; }
   h1 { font-size: 18px; margin: 18px 0 4px; }
   .sub { color: #555; margin-bottom: 16px; }

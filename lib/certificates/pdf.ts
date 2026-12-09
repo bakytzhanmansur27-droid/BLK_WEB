@@ -17,6 +17,7 @@ import {
 } from "pdf-lib";
 import qrcode from "qrcode-generator";
 import { pruneFont } from "./font-prune";
+import { BRAND } from "@/lib/data/institution";
 
 export type CertificateImage = { bytes: Uint8Array; type: "png" | "jpg" };
 
@@ -62,8 +63,14 @@ const LABELS = [
   "0123456789.,:;-–—/()«»",
 ];
 
-/** Точка в «Blvck.App» — как в транскрипте (#b07c8c) */
-const BRAND_DOT = rgb(0.69, 0.486, 0.549);
+/** Точка в «Blvck.App» — тёмный бренда, как в транскрипте (виден на белом) */
+const BRAND_DOT = rgb(
+  ...([1, 3, 5].map((i) => parseInt(BRAND.deep.slice(i, i + 2), 16) / 255) as [
+    number,
+    number,
+    number,
+  ]),
+);
 
 /**
  * Строки по ширине (первая — firstWidth): слова не рвём, слишком длинное

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useDataApi, useDatabase } from "@/lib/data/provider";
 
 const avatarGradients = [
-  "from-[#f7e1e7] to-[#b98796]",
+  "from-[#f59bd8] to-[#e05aae]",
   "from-[#ececf0] to-[#8a8a93]",
   "from-[#c6e3f5] to-[#6f95b3]",
   "from-[#f5e3c6] to-[#b3936f]",
