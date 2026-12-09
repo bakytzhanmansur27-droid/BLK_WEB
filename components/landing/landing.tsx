@@ -3,7 +3,7 @@ import { Menu } from "lucide-react";
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { BlkMark } from "@/components/brand/BlkMark";
 import { GlassZone } from "@/components/glass/zone";
-import { ACCENTS } from "@/lib/data/institution";
+import { accentVars } from "@/lib/data/institution";
 import {
   LANDING_ACCENT,
   LANDING_HREF,
@@ -212,7 +212,6 @@ export function Landing({
   fontClass?: string;
 }) {
   const tr = landingTr(lang);
-  const accent = ACCENTS[LANDING_ACCENT];
   // id раздела, короткое имя (правая колонка) и сам раздел по его номеру
   type Entry = readonly [string, string, (num: string) => ReactNode];
   const entries: Entry[] = [
@@ -278,13 +277,7 @@ export function Landing({
   return (
     <div
       className="contents"
-      style={
-        {
-          "--color-blk-accent": accent.accent,
-          "--blk-accent-hover": accent.hover,
-          "--blk-accent-deep": accent.deep,
-        } as CSSProperties
-      }
+      style={accentVars(LANDING_ACCENT) as CSSProperties}
     >
       <GlassZone>
         <div

@@ -49,14 +49,31 @@ export type Semester = { start: string; end: string };
  * accent (Чёрный: графит с серебристой обводкой, а акцентный текст —
  * серебристый, иначе на тёмном фоне его не видно); neutral — неон и
  * подсветка сдержанные, серебристые (Серый, Белый, Чёрный — app/glass.css,
- * html[data-blk-accent]).
+ * html[data-blk-accent]); neon / glow — свои сердцевина неона и свечение
+ * (бренд: светлый и тёмный из BRAND), без них — oklch от accent в glass.css.
  */
+/**
+ * Розовый бренда — «подмигивание» иконки приложения (книга с «B»). Единственное
+ * место трёх значений: пресет rose (по умолчанию и «Как в учреждении»), лендинг,
+ * неон, письма, PDF и OG берут их отсюда.
+ */
+export const BRAND = {
+  /** Основной */
+  accent: "#f47fc4",
+  /** Светлый: hover, подсветка, градиенты, сердцевина неона */
+  light: "#f59bd8",
+  /** Тёмный: свечение, тени неона, нажатие */
+  deep: "#e05aae",
+} as const;
+
 export const ACCENTS = {
   rose: {
     label: "Розовый",
-    accent: "#e2a8b8",
-    hover: "#ecbac8",
-    deep: "#9c7c88",
+    accent: BRAND.accent,
+    hover: BRAND.light,
+    deep: BRAND.deep,
+    neon: BRAND.light,
+    glow: BRAND.deep,
   },
   lilac: {
     label: "Лавандовый",
@@ -122,6 +139,8 @@ export const ACCENTS = {
     on?: string;
     fill?: string;
     neutral?: boolean;
+    neon?: string;
+    glow?: string;
   }
 >;
 export type AccentId = keyof typeof ACCENTS;
@@ -136,6 +155,8 @@ type AccentPreset = {
   on?: string;
   fill?: string;
   neutral?: boolean;
+  neon?: string;
+  glow?: string;
 };
 export const accentOn = (id: AccentId) =>
   (ACCENTS[id] as AccentPreset).on ?? DEFAULT_ON_ACCENT;
@@ -145,6 +166,22 @@ export const accentFill = (id: AccentId) =>
 /** Сдержанный серебристый неон (Серый, Белый, Чёрный). */
 export const accentNeutral = (id: AccentId) =>
   (ACCENTS[id] as AccentPreset).neutral === true;
+/**
+ * Сердцевина неона и свечение пресета (--blk-accent-neon / --blk-accent-glow).
+ * "initial" — переменной нет, glass.css считает их от accent.
+ */
+export const accentNeon = (id: AccentId) =>
+  (ACCENTS[id] as AccentPreset).neon ?? "initial";
+export const accentGlow = (id: AccentId) =>
+  (ACCENTS[id] as AccentPreset).glow ?? "initial";
+/** CSS-переменные пресета (inline-стиль контейнера: лендинг, AccentDemo). */
+export const accentVars = (id: AccentId): Record<string, string> => ({
+  "--color-blk-accent": ACCENTS[id].accent,
+  "--blk-accent-hover": ACCENTS[id].hover,
+  "--blk-accent-deep": ACCENTS[id].deep,
+  "--blk-accent-neon": accentNeon(id),
+  "--blk-accent-glow": accentGlow(id),
+});
 /** Атрибут <html> с ключом акцента: переопределения неона и заливок в CSS. */
 export const ACCENT_ATTR = "data-blk-accent";
 
@@ -286,10 +323,21 @@ export function accentBootScript() {
   const map = Object.fromEntries(
     ACCENT_IDS.map((id) => {
       const a = ACCENTS[id];
-      return [id, [a.accent, a.hover, a.deep, accentOn(id), id]];
+      return [
+        id,
+        [
+          a.accent,
+          a.hover,
+          a.deep,
+          accentOn(id),
+          id,
+          accentNeon(id),
+          accentGlow(id),
+        ],
+      ];
     }),
   );
-  return `try{var a=${JSON.stringify(map)},l=localStorage,m=a[l.getItem(${JSON.stringify(PERSONAL_ACCENT_KEY)})]||a[l.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var d=document.documentElement,s=d.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);s.setProperty("--blk-on-accent",m[3]);d.setAttribute(${JSON.stringify(ACCENT_ATTR)},m[4]);}}catch(e){}`;
+  return `try{var a=${JSON.stringify(map)},l=localStorage,m=a[l.getItem(${JSON.stringify(PERSONAL_ACCENT_KEY)})]||a[l.getItem(${JSON.stringify(ACCENT_STORAGE_KEY)})];if(m){var d=document.documentElement,s=d.style;s.setProperty("--color-blk-accent",m[0]);s.setProperty("--blk-accent-hover",m[1]);s.setProperty("--blk-accent-deep",m[2]);s.setProperty("--blk-on-accent",m[3]);s.setProperty("--blk-accent-neon",m[5]);s.setProperty("--blk-accent-glow",m[6]);d.setAttribute(${JSON.stringify(ACCENT_ATTR)},m[4]);}}catch(e){}`;
 }
 
 // ─── Активные настройки ────────────────────────────────────────────────────
@@ -391,9 +439,13 @@ export function institutionErrors(
 ): InstitutionErrors {
   const e: InstitutionErrors = {};
   if (i.name.trim().length > INSTITUTION_NAME_MAX)
-    e.name = tr("errors.institution.nazvanie_do_simvolov", { INSTITUTION_NAME_MAX });
+    e.name = tr("errors.institution.nazvanie_do_simvolov", {
+      INSTITUTION_NAME_MAX,
+    });
   if (i.shortName.trim().length > INSTITUTION_SHORT_MAX)
-    e.shortName = tr("errors.institution.korotkoe_nazvanie_do_simvolov", { INSTITUTION_SHORT_MAX });
+    e.shortName = tr("errors.institution.korotkoe_nazvanie_do_simvolov", {
+      INSTITUTION_SHORT_MAX,
+    });
 
   const b = i.bell;
   if (
@@ -412,8 +464,7 @@ export function institutionErrors(
     b.longBreakAfter < 0 ||
     b.longBreakAfter >= Math.max(b.count, 1)
   )
-    e.bell =
-      tr("errors.institution.proverte_generator_para_20_240");
+    e.bell = tr("errors.institution.proverte_generator_para_20_240");
 
   if (i.slots.length < 1 || i.slots.length > MAX_SLOTS)
     e.slots = tr("errors.institution.par_ot_1_do", { MAX_SLOTS });
@@ -428,7 +479,9 @@ export function institutionErrors(
   )
     e.slots = tr("errors.institution.pary_idut_po_poryadku_i");
   else if (i.slots.length < usedSlots)
-    e.slots = tr("errors.institution.v_raspisanii_est_zanyatiya_na", { usedSlots });
+    e.slots = tr("errors.institution.v_raspisanii_est_zanyatiya_na", {
+      usedSlots,
+    });
 
   const sc = i.scale;
   if (sc.length < 2 || sc.length > MAX_SCALE_ROWS)
@@ -473,7 +526,9 @@ export function institutionErrors(
   if (![w.rk1, w.rk2, w.exam].every((v) => isHalfStep(v) && v >= 0 && v <= 100))
     e.weights = tr("errors.institution.doli_ot_0_do_100");
   else if (w.rk1 + w.rk2 + w.exam !== 100)
-    e.weights = tr("errors.institution.summa_doley_100_seychas", { value: w.rk1 + w.rk2 + w.exam });
+    e.weights = tr("errors.institution.summa_doley_100_seychas", {
+      value: w.rk1 + w.rk2 + w.exam,
+    });
   else if (i.formula === "admission" && w.rk1 !== w.rk2)
     e.weights = tr("errors.institution.v_formule_dopuska_rk1_i");
 
@@ -482,8 +537,7 @@ export function institutionErrors(
   if (![s1.start, s1.end, s2.start, s2.end].every((d) => DATE_RE.test(d)))
     e.year = tr("errors.institution.ukazhite_daty_oboih_semestrov");
   else if (!(s1.start < s1.end && s1.end < s2.start && s2.start < s2.end))
-    e.year =
-      tr("errors.institution.semestry_idut_po_poryadku_nachalo");
+    e.year = tr("errors.institution.semestry_idut_po_poryadku_nachalo");
   else if (
     !Number.isInteger(i.rk1Week) ||
     !Number.isInteger(i.rk2Week) ||

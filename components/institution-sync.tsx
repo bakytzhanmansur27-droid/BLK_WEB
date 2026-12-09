@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import {
   ACCENT_ATTR,
+  accentGlow,
+  accentNeon,
   ACCENT_STORAGE_KEY,
   ACCENTS,
   accentOn,
@@ -26,6 +28,9 @@ export function applyAccent(id: AccentId) {
   style.setProperty("--blk-accent-hover", a.hover);
   style.setProperty("--blk-accent-deep", a.deep);
   style.setProperty("--blk-on-accent", accentOn(key));
+  // Неон бренда — свои сердцевина и свечение, у остальных — от accent (glass.css)
+  style.setProperty("--blk-accent-neon", accentNeon(key));
+  style.setProperty("--blk-accent-glow", accentGlow(key));
   // Неон и заливки Серого / Белого / Чёрного — переопределения в glass.css
   root.setAttribute(ACCENT_ATTR, key);
 }

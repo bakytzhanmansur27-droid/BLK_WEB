@@ -14,8 +14,12 @@
 
 [data-glass] {
   /* Производные акцента учреждения: подходят любому пресету ACCENTS */
-  --g-neon: color-mix(in srgb, var(--color-blk-accent) 80%, #fff);
-  --g-glow: var(--color-blk-accent);
+  /* Бренд (rose) — свои сердцевина и свечение: --blk-accent-neon / -glow */
+  --g-neon: var(
+    --blk-accent-neon,
+    color-mix(in srgb, var(--color-blk-accent) 80%, #fff)
+  );
+  --g-glow: var(--blk-accent-glow, var(--color-blk-accent));
   --g-accent-soft: color-mix(in srgb, var(--color-blk-accent) 62%, #fff);
   --g-accent-faint: color-mix(in srgb, var(--color-blk-accent) 40%, #fff);
   --g-on-accent: var(--blk-on-accent, #1a1014);
@@ -172,11 +176,17 @@
 /* Точнее, где браузер умеет: те же светлота и тон, насыщеннее (как в макете) */
 @supports (color: oklch(from red calc(l + 0.1) min(calc(c * 2), 0.2) h)) {
   [data-glass] {
-    --g-neon: oklch(
-      from var(--color-blk-accent) calc(l + 0.04) min(calc(c * 2.1), 0.135) h
+    --g-neon: var(
+      --blk-accent-neon,
+      oklch(
+        from var(--color-blk-accent) calc(l + 0.04) min(calc(c * 2.1), 0.135) h
+      )
     );
-    --g-glow: oklch(
-      from var(--color-blk-accent) calc(l - 0.07) min(calc(c * 3.2), 0.2) h
+    --g-glow: var(
+      --blk-accent-glow,
+      oklch(
+        from var(--color-blk-accent) calc(l - 0.07) min(calc(c * 3.2), 0.2) h
+      )
     );
     --g-accent-soft: oklch(
       from var(--color-blk-accent) calc(l + 0.09) min(calc(c * 1.25), 0.1) h
@@ -228,7 +238,10 @@ html[data-blk-accent="black"] [data-glass] {
 html[data-blk-accent="black"] .bg-blk-accent.text-\(--blk-on-accent\),
 html[data-blk-accent="black"] [data-glass] .g-chip-on,
 html[data-blk-accent="black"] [data-glass] .g-primary:not(:disabled),
-html[data-blk-accent="black"] [data-glass] .g-option[aria-checked="true"] .g-option-badge {
+html[data-blk-accent="black"]
+  [data-glass]
+  .g-option[aria-checked="true"]
+  .g-option-badge {
   background-color: #2a2a31;
   box-shadow: inset 0 0 0 1px rgba(201, 202, 209, 0.6);
 }
@@ -243,7 +256,10 @@ html[data-blk-accent="black"] [data-glass] .g-option[aria-checked="true"] .g-opt
   --g-backdrop: none;
   --g-backdrop-header: none;
   --g-fill-header: linear-gradient(rgba(7, 7, 11, 0.9) 55%, rgba(7, 7, 11, 0));
-  --g-fill-header-blink: linear-gradient(rgba(7, 7, 11, 0.94) calc(100% - 14px), rgba(7, 7, 11, 0));
+  --g-fill-header-blink: linear-gradient(
+    rgba(7, 7, 11, 0.94) calc(100% - 14px),
+    rgba(7, 7, 11, 0)
+  );
   --g-backdrop-island: none;
   --g-fill: linear-gradient(
     145deg,
@@ -326,11 +342,7 @@ html:has([data-glass]) {
         color-mix(in srgb, var(--g-glow) 17%, transparent),
         transparent 72%
       ),
-      radial-gradient(
-        520px 460px at 90% 50%,
-        var(--g-silver),
-        transparent 72%
-      ),
+      radial-gradient(520px 460px at 90% 50%, var(--g-silver), transparent 72%),
       radial-gradient(
         560px 360px at 33% 96%,
         color-mix(in srgb, var(--g-glow) 12%, transparent),
@@ -444,9 +456,7 @@ html[data-student-bg] [data-glass],
   position: relative;
   background: var(--g-fill), var(--g-scrim);
   border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow:
-    var(--g-edge),
-    var(--g-shadow);
+  box-shadow: var(--g-edge), var(--g-shadow);
 }
 
 /* Настоящее размытие — только большим контейнерам: шапка, остров, главная карточка */
@@ -635,9 +645,7 @@ button.g-chip {
 /* Карточка приложения — тот же материал, без своего blur */
 [data-glass] .bg-blk-card {
   background-image: var(--g-fill);
-  box-shadow:
-    var(--g-edge),
-    var(--g-shadow-sm);
+  box-shadow: var(--g-edge), var(--g-shadow-sm);
 }
 
 [data-glass] .border-blk-accent\/30 {
@@ -944,9 +952,7 @@ button.g-chip {
 
 [data-glass] .g-filters {
   background-image: var(--g-fill);
-  box-shadow:
-    var(--g-edge),
-    var(--g-shadow-sm);
+  box-shadow: var(--g-edge), var(--g-shadow-sm);
 }
 
 .g-search {
@@ -1122,7 +1128,8 @@ button.g-chip {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-blk-border) 60%, transparent);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-blk-border) 60%, transparent);
   background: color-mix(in srgb, var(--color-blk-bg) 94%, transparent);
 }
 
@@ -1189,9 +1196,7 @@ button.g-chip {
   padding: 0 6px 22px;
   background: var(--g-fill-island), var(--g-scrim-island);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    var(--g-edge-island),
-    var(--g-shadow-island);
+  box-shadow: var(--g-edge-island), var(--g-shadow-island);
   -webkit-backdrop-filter: var(--g-backdrop-island);
   backdrop-filter: var(--g-backdrop-island);
 }
@@ -1291,7 +1296,8 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 
 /* Панель чатов Blink (веб): сплошная полупрозрачная подложка, без размытия */
 .g-blink-panel {
-  border-right: 1px solid color-mix(in srgb, var(--color-blk-border) 70%, transparent);
+  border-right: 1px solid
+    color-mix(in srgb, var(--color-blk-border) 70%, transparent);
   background: rgba(9, 9, 13, 0.82);
 }
 
@@ -1334,9 +1340,7 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 [data-glass] .from-\[\#1c1c21\],
 [data-glass] .from-\[\#1d1418\] {
   background-image: var(--g-fill-neon);
-  box-shadow:
-    var(--g-edge),
-    var(--g-shadow-sm);
+  box-shadow: var(--g-edge), var(--g-shadow-sm);
 }
 
 /* ─── Веб-кабинет ───────────────────────────────────────────────────────── */
@@ -1391,7 +1395,6 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
     0 0 14px color-mix(in srgb, var(--g-glow) 20%, transparent);
 }
 
-
 /* Колокольчик веба: круглая стеклянная кнопка и точка, как в макете. Число — в aria-label */
 [data-glass] [data-bell] {
   display: flex;
@@ -1403,9 +1406,7 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   border-radius: 50%;
   border-color: rgba(255, 255, 255, 0.13);
   background: var(--g-fill), var(--g-scrim);
-  box-shadow:
-    var(--g-edge),
-    var(--g-shadow-sm);
+  box-shadow: var(--g-edge), var(--g-shadow-sm);
   color: #cfd1dc;
 }
 
@@ -1447,14 +1448,12 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
   --g-edge: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --g-ring-neon: color-mix(in srgb, var(--g-neon) 55%, transparent);
   --g-neon-shadow:
-    inset 0 0 0 1px var(--g-ring-neon),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px var(--g-ring-neon), inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 0 22px color-mix(in srgb, var(--g-glow) 30%, transparent),
     0 14px 34px rgba(0, 0, 0, 0.4),
     inset 0 0 28px color-mix(in srgb, var(--g-glow) 11%, transparent);
   --g-neon-shadow-sm:
-    inset 0 0 0 1px var(--g-ring-neon),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px var(--g-ring-neon), inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 0 14px color-mix(in srgb, var(--g-glow) 32%, transparent),
     inset 0 0 14px color-mix(in srgb, var(--g-glow) 12%, transparent);
 }
@@ -1466,7 +1465,6 @@ html[lang="kk"] .g-island > :nth-child(2) > [data-island-label] {
 [data-student] .g-rim {
   display: none;
 }
-
 
 /*
  * Чёткая шапка внутренних экранов мобилки: у подложки под заголовком нет
@@ -1546,4 +1544,3 @@ html[data-student-bg] [data-student] [data-blink-root] .g-composer::before {
   -webkit-mask-image: linear-gradient(transparent, #000 18px);
   mask-image: linear-gradient(transparent, #000 18px);
 }
-

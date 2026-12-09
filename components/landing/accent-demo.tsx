@@ -9,6 +9,9 @@ export type AccentOption = {
   accent: string;
   hover: string;
   deep: string;
+  /** Свои сердцевина неона и свечение (бренд); нет — от accent в glass.css */
+  neon?: string;
+  glow?: string;
 };
 
 /**
@@ -62,6 +65,8 @@ export function AccentDemo({
             "--color-blk-accent": picked.accent,
             "--blk-accent-hover": picked.hover,
             "--blk-accent-deep": picked.deep,
+            "--blk-accent-neon": picked.neon ?? "initial",
+            "--blk-accent-glow": picked.glow ?? "initial",
           } as CSSProperties
         }
       >

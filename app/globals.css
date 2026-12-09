@@ -3,7 +3,7 @@
 
 /* Акцент учреждения (lib/data/institution.ts ACCENTS) — меняет InstitutionSync */
 @theme {
-  --color-blk-accent: #e2a8b8;
+  --color-blk-accent: #f47fc4;
   /* Переменные, а не значения из tailwind.config: кабинеты студента
      переопределяют их в [data-glass] (app/glass.css) */
   --color-blk-bg: #0a0a0c;
@@ -14,8 +14,13 @@
 }
 
 :root {
-  --blk-accent-hover: #ecbac8;
-  --blk-accent-deep: #9c7c88;
+  /* Розовый бренда (BRAND в lib/data/institution.ts): светлый и тёмный */
+  --blk-accent-hover: #f59bd8;
+  --blk-accent-deep: #e05aae;
+  /* Неон бренда: светлая сердцевина и розово-сиреневое свечение. У пресетов
+     без своих значений — "initial", glass.css считает их от акцента */
+  --blk-accent-neon: #f59bd8;
+  --blk-accent-glow: #e05aae;
   /* Текст и иконки на заливке акцентом (кнопки, чипы, активные вкладки) */
   --blk-on-accent: #1a1014;
   /* Промежуточные поверхности: --blk-surface — вложенные карточки и поля,

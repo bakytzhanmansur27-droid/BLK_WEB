@@ -7,6 +7,10 @@ import {
   ACCENT_STORAGE_KEY,
   ACCENTS,
   accentBootScript,
+  accentGlow,
+  accentNeon,
+  accentVars,
+  BRAND,
   accentFill,
   accentNeutral,
   accentOn,
@@ -270,6 +274,61 @@ describe("акцент и системные списки", () => {
     assert.notEqual(ACCENTS.white.accent.toLowerCase(), "#ffffff");
     assert.ok(luminance(accentOn("white")) < 0.05);
     assert.ok(luminance(accentOn("black")) > 0.8);
+  });
+
+  it("розовый бренда: три значения в одном месте, неон от них", () => {
+    assert.deepEqual(
+      [BRAND.accent, BRAND.light, BRAND.deep],
+      ["#f47fc4", "#f59bd8", "#e05aae"],
+    );
+    // Пресет по умолчанию («Как в учреждении») — бренд
+    assert.equal(DEFAULT_INSTITUTION.accent, "rose");
+    assert.equal(resolveAccent(null, DEFAULT_INSTITUTION.accent), "rose");
+    const rose = ACCENTS.rose;
+    assert.deepEqual(
+      [rose.accent, rose.hover, rose.deep],
+      [BRAND.accent, BRAND.light, BRAND.deep],
+    );
+    // Сердцевина неона — светлый, свечение — тёмный
+    assert.equal(accentNeon("rose"), BRAND.light);
+    assert.equal(accentGlow("rose"), BRAND.deep);
+    // Значения до гидратации (globals.css) — те же
+    const root = (name: string) =>
+      new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)?.[1];
+    assert.equal(root("color-blk-accent"), BRAND.accent);
+    assert.equal(root("blk-accent-hover"), BRAND.light);
+    assert.equal(root("blk-accent-deep"), BRAND.deep);
+    assert.equal(root("blk-accent-neon"), BRAND.light);
+    assert.equal(root("blk-accent-glow"), BRAND.deep);
+    // glass.css берёт неон бренда из переменных, иначе считает от акцента
+    assert.match(glass, /--g-neon: var\(\s*--blk-accent-neon,/);
+    assert.match(glass, /--g-glow: var\(\s*--blk-accent-glow,/);
+    // Остальные пресеты — свои цвета, неон не наследуют от бренда
+    for (const id of Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]) {
+      if (id === "rose") continue;
+      assert.notEqual(ACCENTS[id].accent, BRAND.accent, id);
+      assert.equal(accentVars(id)["--blk-accent-neon"], "initial", id);
+      assert.equal(accentVars(id)["--blk-accent-glow"], "initial", id);
+    }
+    // Boot-скрипт ставит неон пресета (у других — сбрасывает)
+    for (const [id, neon] of [
+      ["rose", BRAND.light],
+      ["mint", "initial"],
+    ] as const) {
+      const set: Record<string, string> = {};
+      runInNewContext(accentBootScript(), {
+        localStorage: {
+          getItem: (k: string) => (k === ACCENT_STORAGE_KEY ? id : null),
+        },
+        document: {
+          documentElement: {
+            style: { setProperty: (k: string, v: string) => (set[k] = v) },
+            setAttribute: () => {},
+          },
+        },
+      });
+      assert.equal(set["--blk-accent-neon"], neon, id);
+    }
   });
 
   it("опасные кнопки (сплошной #ff5c8a): текст не от акцента, контраст ≥ 4.5 на всех акцентах", () => {
