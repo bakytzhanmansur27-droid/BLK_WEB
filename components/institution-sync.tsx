@@ -11,6 +11,7 @@ import {
   type AccentId,
 } from "@/lib/data";
 import {
+  personalAccentVersion,
   setPersonalAccent,
   usePersonalAccent,
 } from "@/lib/data/personal-accent";
@@ -51,10 +52,12 @@ export function InstitutionSync() {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
+    const asked = personalAccentVersion();
     api
       .getMyAccent()
       .then((id) => {
-        if (alive) setPersonalAccent(id);
+        // Пока шёл ответ, акцент выбрали в настройках — ответ устарел
+        if (alive && personalAccentVersion() === asked) setPersonalAccent(id);
       })
       // Нет сети — остаётся акцент из кеша
       .catch(() => {});

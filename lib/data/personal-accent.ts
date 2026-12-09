@@ -10,6 +10,11 @@ import { PERSONAL_ACCENT_KEY, toAccentId, type AccentId } from "./institution";
  */
 const listeners = new Set<() => void>();
 let current: AccentId | null | undefined;
+/** Растёт при каждой смене: ответ сервера, запрошенный раньше, — устаревший. */
+let version = 0;
+
+/** Номер последней смены акцента на устройстве. */
+export const personalAccentVersion = () => version;
 
 function read(): AccentId | null {
   if (current === undefined) {
@@ -30,6 +35,7 @@ function subscribe(onChange: () => void) {
 }
 
 export function setPersonalAccent(id: AccentId | null) {
+  version++;
   if (read() === id) return;
   current = id;
   try {
