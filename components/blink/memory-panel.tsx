@@ -202,7 +202,7 @@ export function BlinkMemoryPanel({
                   disabled={busy !== null}
                   onClick={() => void remove(f.id)}
                   aria-label={tr("common.blink_memory.delete", { fact: f.fact })}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-xl text-blk-muted transition-colors hover:text-[#ff8fae] disabled:opacity-50"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-xl text-blk-muted transition-colors hover:text-[#ff8a94] disabled:opacity-50"
                 >
                   {busy === f.id ? (
                     <LoaderCircle className="size-4 animate-spin" />

@@ -200,7 +200,7 @@ export function GpaCalculator() {
                       {tr("student.gpa_calculator.vvedite_rk1_i_rk2_poschitaem")}
                     </span>
                   ) : need === null ? (
-                    <span className="text-[#ff8fae]">
+                    <span className="text-[#ff8a94]">
                       {tr("student.gpa_calculator.uzhe_nedostizhimo_dazhe_100_na", { goal })}
                     </span>
                   ) : (

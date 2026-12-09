@@ -82,7 +82,7 @@ export function StudyScreen({
                 onClick={() => reveal(a)}
                 className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left ${
                   late
-                    ? "border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06]"
+                    ? "border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.06]"
                     : "border-blk-border bg-blk-card"
                 }`}
               >
@@ -93,7 +93,7 @@ export function StudyScreen({
                   </div>
                 </div>
                 <span
-                  className={`shrink-0 text-sm font-medium ${late ? "text-[#ff8fae]" : "text-blk-accent"}`}
+                  className={`shrink-0 text-sm font-medium ${late ? "text-[#ff8a94]" : "text-blk-accent"}`}
                 >
                   {now ? timeLeft(a.deadlineAt, now) : a.deadline}
                 </span>

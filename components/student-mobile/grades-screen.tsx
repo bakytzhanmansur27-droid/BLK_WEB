@@ -115,7 +115,7 @@ export function GradesScreen({
           ) : standing ? (
             <span
               className={`flex items-center gap-1.5 font-medium ${
-                standing.tone === "debt" ? "text-[#ff8fae]" : "text-emerald-300"
+                standing.tone === "debt" ? "text-[#ff8a94]" : "text-emerald-300"
               }`}
             >
               {standing.tone === "debt" ? (

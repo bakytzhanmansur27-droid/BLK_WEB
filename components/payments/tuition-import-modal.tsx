@@ -123,7 +123,7 @@ export function TuitionImportModal({
           <Stat
             label={tr("admin.templates.propuscheno")}
             value={skipped.length}
-            tone={skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
+            tone={skipped.length ? "text-[#ff8a94]" : "text-blk-muted"}
           />
         </div>
         {skipped.length > 0 && (
@@ -190,7 +190,7 @@ export function TuitionImportModal({
           {tr("admin.tuition_import_modal.zamenitsya", { updates })}
         </span>
         <span
-          className={`flex items-center gap-1.5 ${bad ? "text-[#ff8fae]" : "text-blk-muted"}`}
+          className={`flex items-center gap-1.5 ${bad ? "text-[#ff8a94]" : "text-blk-muted"}`}
         >
           <CircleX className="size-4" />{tr("admin.tuition_import_modal.s_oshibkami_budut_propuscheny", { bad })}
         </span>
@@ -228,7 +228,7 @@ export function TuitionImportModal({
                   </td>
                   <td className="py-2.5 pr-3">
                     {isBad ? (
-                      <span className="text-[#ff8fae]">{tr("admin.curriculum_import_modal.oshibka")}</span>
+                      <span className="text-[#ff8a94]">{tr("admin.curriculum_import_modal.oshibka")}</span>
                     ) : r.action === "update" ? (
                       <span className="text-amber-300">{tr("admin.tuition_import_modal.zamenitsya_2")}</span>
                     ) : (
@@ -240,7 +240,7 @@ export function TuitionImportModal({
                       {r.studentName ?? r.values["Студент (ID)"] ?? "—"}
                     </div>
                     {isBad && (
-                      <div className="mt-0.5 text-[#ff8fae]">
+                      <div className="mt-0.5 text-[#ff8a94]">
                         {r.errors.join(" · ")}
                       </div>
                     )}

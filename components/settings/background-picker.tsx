@@ -303,7 +303,7 @@ export function BackgroundPicker() {
           {photo && (
             <button
               type="button"
-              className={`${secondaryButtonClass} text-[#ff8fae] disabled:opacity-50`}
+              className={`${secondaryButtonClass} text-[#ff8a94] disabled:opacity-50`}
               disabled={busy}
               onClick={() => void remove()}
             >

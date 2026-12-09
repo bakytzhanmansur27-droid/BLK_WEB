@@ -121,7 +121,7 @@ export function ExamBankSection() {
                 {f.unit && <span className="text-sm text-blk-muted">{f.unit()}</span>}
               </span>
               <span id={`bank-setting-${f.key}`} className="text-sm text-blk-muted">
-                {errors[f.key] ? <span className="text-[#ff8fae]">{errors[f.key]}</span> : f.hint()}
+                {errors[f.key] ? <span className="text-[#ff8a94]">{errors[f.key]}</span> : f.hint()}
               </span>
             </label>
           ))}

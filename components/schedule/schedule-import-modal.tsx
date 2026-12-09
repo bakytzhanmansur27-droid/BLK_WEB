@@ -62,9 +62,9 @@ function Check({
 
 /** Статус строки предпросмотра: текст и цвет. */
 function rowStatus(r: ScheduleRow) {
-  if (r.errors.length) return { text: tr("admin.curriculum_import_modal.oshibka"), tone: "text-[#ff8fae]" };
+  if (r.errors.length) return { text: tr("admin.curriculum_import_modal.oshibka"), tone: "text-[#ff8a94]" };
   if (r.conflicts.length && !r.ready)
-    return { text: tr("admin.schedule_import_modal.konflikt"), tone: "text-[#ff8fae]" };
+    return { text: tr("admin.schedule_import_modal.konflikt"), tone: "text-[#ff8a94]" };
   const action = r.lesson!.action;
   const base =
     action === "same"
@@ -214,13 +214,13 @@ export function ScheduleImportModal({
         <span className="text-blk-muted">{tr("admin.curriculum_import_modal.bez_izmeneniy_2", { same: plan.same })}</span>
         {mode === "replace" && (
           <span
-            className={plan.remove.length ? "text-[#ff8fae]" : "text-blk-muted"}
+            className={plan.remove.length ? "text-[#ff8a94]" : "text-blk-muted"}
           >
             {tr("admin.schedule_import_modal.udalitsya", { count: plan.remove.length })}
           </span>
         )}
         <span
-          className={`flex items-center gap-1.5 ${skipped ? "text-[#ff8fae]" : "text-blk-muted"}`}
+          className={`flex items-center gap-1.5 ${skipped ? "text-[#ff8a94]" : "text-blk-muted"}`}
         >
           <CircleX className="size-4" />
           {tr("admin.schedule_import_modal.budut_propuscheny", { skipped })}
@@ -323,7 +323,7 @@ export function ScheduleImportModal({
           )}
           {plan.removeWithAttendance > 0 && (
             <Check checked={confirmDelete} onChange={setConfirmDelete}>
-              <span className="text-[#ff8fae]">
+              <span className="text-[#ff8a94]">
                 {tr("admin.schedule_import_modal.u_iz_udalyaemyh_est_otmetki", { pairsLabel: pairsLabel(plan.removeWithAttendance) })}
               </span>{" "}{tr("admin.schedule_import_modal.oni_udalyatsya_vmeste_s_parami")}
             </Check>
@@ -387,7 +387,7 @@ export function ScheduleImportModal({
               return (
                 <Fragment key={r.row}>
                   <tr
-                    className={`align-top ${bad ? "bg-[#ff5c8a]/[0.06]" : notes.length ? "bg-amber-300/[0.04]" : "border-b border-blk-border/70 last:border-0"}`}
+                    className={`align-top ${bad ? "bg-[#ff5c6c]/[0.06]" : notes.length ? "bg-amber-300/[0.04]" : "border-b border-blk-border/70 last:border-0"}`}
                   >
                     <td className="py-2 pr-3 pl-3.5 text-blk-muted tabular-nums">
                       {r.row}
@@ -427,12 +427,12 @@ export function ScheduleImportModal({
                   </tr>
                   {notes.length > 0 && (
                     <tr
-                      className={`border-b border-blk-border/70 last:border-0 ${bad ? "bg-[#ff5c8a]/[0.06]" : "bg-amber-300/[0.04]"}`}
+                      className={`border-b border-blk-border/70 last:border-0 ${bad ? "bg-[#ff5c6c]/[0.06]" : "bg-amber-300/[0.04]"}`}
                     >
                       <td />
                       <td
                         colSpan={8}
-                        className={`pt-0 pr-3.5 pb-2.5 ${bad ? "text-[#ff8fae]" : "text-amber-300"}`}
+                        className={`pt-0 pr-3.5 pb-2.5 ${bad ? "text-[#ff8a94]" : "text-amber-300"}`}
                       >
                         {notes.join(" · ")}
                       </td>

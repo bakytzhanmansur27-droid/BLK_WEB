@@ -162,7 +162,7 @@ export function TodayScreen({
           className="flex items-center gap-3 rounded-2xl border border-blk-border bg-blk-card px-4 py-3.5 text-left disabled:cursor-default"
         >
           <UserX
-            className={`size-5 shrink-0 ${past.marked ? "text-[#ff8fae]" : "text-blk-muted"}`}
+            className={`size-5 shrink-0 ${past.marked ? "text-[#ff8a94]" : "text-blk-muted"}`}
           />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">

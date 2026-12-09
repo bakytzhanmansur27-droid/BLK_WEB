@@ -14,7 +14,7 @@
   --rose-light: #f59bd8;
   --rose-deep: #e05aae;
   --ok: #6ee7b7;
-  --bad: #ff8fae;
+  --bad: #ff8a94;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
@@ -147,7 +147,7 @@
 
 .revoked .statusIcon {
   color: var(--bad);
-  background: rgb(255 92 138 / 0.1);
+  background: rgb(255 92 108 / 0.1);
 }
 
 .missing .statusIcon,

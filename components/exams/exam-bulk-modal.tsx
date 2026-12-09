@@ -145,7 +145,7 @@ export function ExamBulkModal({
                       {r.input ? (
                         <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-300" />
                       ) : (
-                        <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-[#ff8fae]" />
+                        <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-[#ff8a94]" />
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="text-blk-muted">
@@ -158,7 +158,7 @@ export function ExamBulkModal({
                             {r.input.roomType ? ` (${r.input.roomType})` : ""} · {formatLabel(r.input.format)}
                           </div>
                         ) : (
-                          <div className="text-[#ff8fae] [overflow-wrap:anywhere]">
+                          <div className="text-[#ff8a94] [overflow-wrap:anywhere]">
                             {r.errors.join(" · ")}
                           </div>
                         )}

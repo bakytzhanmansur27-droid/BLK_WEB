@@ -127,7 +127,7 @@ function LessonCard({
       onClick={onEdit}
       className={`group/card relative cursor-pointer overflow-hidden rounded-xl border bg-(--blk-surface) py-2.5 pr-2.5 pl-3.5 transition-colors hover:bg-[#1a1a1f] ${
         conflicts.length
-          ? "border-[#ff5c8a]/60 shadow-[0_0_0_1px_rgba(255,92,138,0.15)] hover:border-[#ff5c8a]"
+          ? "border-[#ff5c6c]/60 shadow-[0_0_0_1px_rgba(255,92,108,0.15)] hover:border-[#ff5c6c]"
           : "border-blk-border hover:border-(--blk-border-strong)"
       }`}
     >
@@ -149,7 +149,7 @@ function LessonCard({
           <span
             title={conflictText}
             aria-label={tr("admin.schedule_view.konflikt", { conflictText })}
-            className="flex items-center gap-1 rounded-md bg-[#ff5c8a]/10 px-1.5 py-0.5 text-[11px] font-medium text-[#ff8fae] transition-opacity group-hover/card:opacity-0"
+            className="flex items-center gap-1 rounded-md bg-[#ff5c6c]/10 px-1.5 py-0.5 text-[11px] font-medium text-[#ff8a94] transition-opacity group-hover/card:opacity-0"
           >
             <TriangleAlert className="size-3" />
             {conflicts.length > 1 ? conflicts.length : tr("admin.schedule_import_modal.konflikt")}
@@ -194,7 +194,7 @@ function LessonCard({
             e.stopPropagation();
             onDelete();
           }}
-          className="rounded-md p-1 text-blk-muted transition hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+          className="rounded-md p-1 text-blk-muted transition hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
         >
           <Trash2 className="size-3.5" />
         </button>
@@ -485,7 +485,7 @@ export function ScheduleView() {
               disabled={visible.length === 0}
               className={toolClass}
             >
-              <Eraser className="size-3.5 text-[#ff8fae]" />
+              <Eraser className="size-3.5 text-[#ff8a94]" />
               {tr("admin.schedule_view.ochistit_raspisanie", { group })}
             </button>
           </>
@@ -497,7 +497,7 @@ export function ScheduleView() {
         <span
           className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
             conflicts.count
-              ? "border-[#ff5c8a]/30 bg-[#ff5c8a]/10 text-[#ff8fae]"
+              ? "border-[#ff5c6c]/30 bg-[#ff5c6c]/10 text-[#ff8a94]"
               : "border-blk-border text-blk-muted"
           }`}
         >

@@ -113,7 +113,7 @@ export function SettingsScreen({
           type="button"
           onClick={() => void signOut()}
           disabled={signingOut}
-          className="flex w-full items-center justify-between px-4 py-3 text-sm text-[#ff8fae]"
+          className="flex w-full items-center justify-between px-4 py-3 text-sm text-[#ff8a94]"
         >
           {tr("common.maintenance_screen.vyyti")}
           {signingOut ? (

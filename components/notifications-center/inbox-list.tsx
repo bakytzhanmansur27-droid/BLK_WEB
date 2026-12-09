@@ -57,7 +57,7 @@ const WARN_TILE = "bg-amber-400/10 text-amber-300";
 function look(item: InboxItem): { icon: LucideIcon; tile: string } {
   if (item.kind === "announcement") {
     if (item.ref.level === "Срочное")
-      return { icon: Siren, tile: "bg-[#ff5c8a]/10 text-[#ff8fae]" };
+      return { icon: Siren, tile: "bg-[#ff5c6c]/10 text-[#ff8a94]" };
     if (item.ref.level === "Важное")
       return { icon: TriangleAlert, tile: WARN_TILE };
     return { icon: Info, tile: "bg-sky-400/10 text-sky-300" };

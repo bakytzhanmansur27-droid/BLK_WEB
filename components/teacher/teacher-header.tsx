@@ -132,7 +132,7 @@ export function TeacherHeader({
                 role="menuitem"
                 onClick={signOut}
                 disabled={signingOut}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae] disabled:cursor-wait disabled:opacity-80"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94] disabled:cursor-wait disabled:opacity-80"
               >
                 <LogOut className="size-4" />
                 {tr("common.maintenance_screen.vyyti")}

@@ -116,7 +116,7 @@ export function CertificatesPanel({ roster }: { roster: Student[] }) {
                     {tr("teacher.curator.cert_issued", { date: formatShortDateYear(c.issuedAt) })}
                   </p>
                   {revoked && c.revokeReason && (
-                    <p data-selectable className="mt-1 text-sm break-words text-[#ffc2d3]">
+                    <p data-selectable className="mt-1 text-sm break-words text-[#ffc2c7]">
                       {tr("teacher.curator.cert_reason", { reason: c.revokeReason })}
                     </p>
                   )}
@@ -149,7 +149,7 @@ export function CertificatesPanel({ roster }: { roster: Student[] }) {
                       type="button"
                       onClick={() => setRejecting(c)}
                       disabled={busy !== null}
-                      className={`${smallButton} border-[#ff5c8a]/40 text-[#ff8fae] hover:bg-[#ff5c8a]/10`}
+                      className={`${smallButton} border-[#ff5c6c]/40 text-[#ff8a94] hover:bg-[#ff5c6c]/10`}
                     >
                       <X aria-hidden className="size-4" />
                       {tr("teacher.curator.cert_reject")}

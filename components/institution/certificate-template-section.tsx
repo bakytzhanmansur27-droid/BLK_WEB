@@ -468,7 +468,7 @@ export function CertificateTemplateSection() {
           className={`${fieldClass} mt-3 min-h-40 resize-y leading-relaxed`}
         />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className={bodyError ? "text-[#ff8fae]" : "text-blk-muted"}>
+          <span className={bodyError ? "text-[#ff8a94]" : "text-blk-muted"}>
             {bodyError ?? tr("admin.certificate_template_section.pustaya_stroka_novyy_abzac")}
           </span>
           <button

@@ -214,14 +214,14 @@ function InputField({
           aria-invalid={Boolean(error)}
           className={`${inputClass} ${trailing ? "pr-11" : ""} ${
             error
-              ? "border-[#ff5c8a]/60 focus:border-[#ff5c8a]/70 focus:ring-[#ff5c8a]/10"
+              ? "border-[#ff5c6c]/60 focus:border-[#ff5c6c]/70 focus:ring-[#ff5c6c]/10"
               : ""
           }`}
         />
         {trailing}
       </span>
       {error && (
-        <span data-selectable className="text-xs text-[#ff5c8a]">
+        <span data-selectable className="text-xs text-[#ff5c6c]">
           {error}
         </span>
       )}

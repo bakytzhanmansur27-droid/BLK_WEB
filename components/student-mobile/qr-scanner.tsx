@@ -350,7 +350,7 @@ export function QrScanner({
               <div
                 data-selectable
                 role="alert"
-                className="absolute bottom-6 mx-6 flex items-center gap-2 rounded-xl bg-[#ff5c8a]/20 px-4 py-3 text-sm text-[#ffb3c7] backdrop-blur"
+                className="absolute bottom-6 mx-6 flex items-center gap-2 rounded-xl bg-[#ff5c6c]/20 px-4 py-3 text-sm text-[#ffb3ba] backdrop-blur"
               >
                 <TriangleAlert className="size-4 shrink-0" />
                 {status.message}
@@ -405,7 +405,7 @@ export function QrScanner({
             <p
               id="attend-code-error"
               role="alert"
-              className="mt-2 flex items-center gap-1.5 text-sm text-[#ff8fae]"
+              className="mt-2 flex items-center gap-1.5 text-sm text-[#ff8a94]"
             >
               <TriangleAlert className="size-4 shrink-0" />
               {codeError}

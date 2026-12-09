@@ -171,7 +171,7 @@ function MaintenanceForm({
           </label>
         </div>
         {noticeInPast && (
-          <p className="mt-2 text-xs text-[#ff8fae]">
+          <p className="mt-2 text-xs text-[#ff8a94]">
             Время уже прошло — укажите будущее или очистите поле
           </p>
         )}
@@ -187,8 +187,8 @@ function MaintenanceForm({
       </DevCard>
 
       {confirming && (
-        <div className="flex items-start gap-3 rounded-2xl border border-[#ff5c8a]/40 bg-[#ff5c8a]/5 p-4 text-sm">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-[#ff8fae]" />
+        <div className="flex items-start gap-3 rounded-2xl border border-[#ff5c6c]/40 bg-[#ff5c6c]/5 p-4 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-[#ff8a94]" />
           <p className="flex-1">
             Все пользователи, кроме вас, сразу потеряют доступ. Включить?
           </p>

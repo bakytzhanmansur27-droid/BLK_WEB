@@ -205,7 +205,7 @@ export function DebtorsPanel({
         {totals.overdue > 0 && (
           <>
             {" "}{tr("admin.debtors_panel.prosrocheno_2")}{" "}
-            <span data-selectable className="text-[#ff8fae] tabular-nums">
+            <span data-selectable className="text-[#ff8a94] tabular-nums">
               {moneyText(totals.overdue)}
             </span>
           </>
@@ -257,7 +257,7 @@ export function DebtorsPanel({
                   </td>
                   <td className="py-3 pr-4 tabular-nums">
                     {r.overdueDays > 0 ? (
-                      <span data-selectable className="text-[#ff8fae]">
+                      <span data-selectable className="text-[#ff8a94]">
                         {moneyText(r.summary.overdueAmount)}
                         <span className="block text-xs">
                           {tr("admin.debtors_panel.dn", { overdueDays: r.overdueDays })}

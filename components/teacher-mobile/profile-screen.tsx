@@ -196,7 +196,7 @@ export function ProfileScreen({
         type="button"
         onClick={signOut}
         disabled={signingOut}
-        className="flex items-center justify-between rounded-2xl bg-blk-card px-4 py-3.5 text-sm text-[#ff8fae] disabled:opacity-80"
+        className="flex items-center justify-between rounded-2xl bg-blk-card px-4 py-3.5 text-sm text-[#ff8a94] disabled:opacity-80"
       >
         {tr("common.maintenance_screen.vyyti")}
         <LogOut className="size-4" />

@@ -34,7 +34,7 @@ type Filter = "all" | "errors";
 
 /** Статус строки предпросмотра: текст и цвет. */
 function rowStatus(r: CurriculumImportRow) {
-  if (r.errors.length) return { text: tr("admin.curriculum_import_modal.oshibka"), tone: "text-[#ff8fae]" };
+  if (r.errors.length) return { text: tr("admin.curriculum_import_modal.oshibka"), tone: "text-[#ff8a94]" };
   if (r.action === "update")
     return { text: tr("admin.curriculum_import_modal.obnovitsya"), tone: "text-amber-300" };
   if (r.action === "same")
@@ -122,7 +122,7 @@ export function CurriculumImportModal({
           <Stat
             label={tr("admin.templates.propuscheno")}
             value={report.skipped.length}
-            tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
+            tone={report.skipped.length ? "text-[#ff8a94]" : "text-blk-muted"}
           />
         </div>
         <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">
@@ -207,7 +207,7 @@ export function CurriculumImportModal({
         </span>
         <span className="text-blk-muted">{tr("admin.curriculum_import_modal.bez_izmeneniy_2", { same: plan.same })}</span>
         <span
-          className={`flex items-center gap-1.5 ${plan.skipped ? "text-[#ff8fae]" : "text-blk-muted"}`}
+          className={`flex items-center gap-1.5 ${plan.skipped ? "text-[#ff8a94]" : "text-blk-muted"}`}
         >
           <CircleX className="size-4" />{tr("admin.curriculum_import_modal.s_oshibkami_budut_propuscheny", { skipped: plan.skipped })}
         </span>
@@ -263,7 +263,7 @@ export function CurriculumImportModal({
               return (
                 <Fragment key={r.row}>
                   <tr
-                    className={`align-top ${bad ? "bg-[#ff5c8a]/[0.06]" : notes.length ? "bg-amber-300/[0.04]" : "border-b border-blk-border/70 last:border-0"}`}
+                    className={`align-top ${bad ? "bg-[#ff5c6c]/[0.06]" : notes.length ? "bg-amber-300/[0.04]" : "border-b border-blk-border/70 last:border-0"}`}
                   >
                     <td className="py-2 pr-3 pl-3.5 text-blk-muted tabular-nums">
                       {r.row}
@@ -320,12 +320,12 @@ export function CurriculumImportModal({
                   {notes.length > 0 && (
                     // Причины и изменения — на всю ширину под строкой
                     <tr
-                      className={`border-b border-blk-border/70 last:border-0 ${bad ? "bg-[#ff5c8a]/[0.06]" : "bg-amber-300/[0.04]"}`}
+                      className={`border-b border-blk-border/70 last:border-0 ${bad ? "bg-[#ff5c6c]/[0.06]" : "bg-amber-300/[0.04]"}`}
                     >
                       <td />
                       <td
                         colSpan={7}
-                        className={`pt-0 pr-3.5 pb-2.5 ${bad ? "text-[#ff8fae]" : "text-amber-300"}`}
+                        className={`pt-0 pr-3.5 pb-2.5 ${bad ? "text-[#ff8a94]" : "text-amber-300"}`}
                       >
                         {notes.join(" · ")}
                       </td>

@@ -156,7 +156,7 @@ export function BankQuestionForm({
             </Field>
           </div>
           {errors.length > 0 && (
-            <ul role="alert" data-selectable className="flex flex-col gap-1 text-sm text-[#ff8fae]">
+            <ul role="alert" data-selectable className="flex flex-col gap-1 text-sm text-[#ff8a94]">
               {errors.map((e) => (
                 <li key={e}>{e}</li>
               ))}

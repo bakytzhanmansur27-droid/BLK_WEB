@@ -257,7 +257,7 @@ export function SpecialtiesPanel() {
                         type="button"
                         aria-label={tr("admin.rooms_view.udalit", { name: s.name })}
                         onClick={() => void remove(s)}
-                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
                       >
                         <Trash2 className="size-4" />
                       </button>

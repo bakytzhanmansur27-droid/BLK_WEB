@@ -142,14 +142,14 @@ export function SolutionForm({
               setFile(null);
               setKeep(false);
             }}
-            className="rounded-lg p-1 text-blk-muted hover:text-[#ff8fae]"
+            className="rounded-lg p-1 text-blk-muted hover:text-[#ff8a94]"
           >
             <X className="size-4" />
           </button>
         </div>
       ) : null}
       {error && (
-        <p data-selectable className={`${text} text-[#ff8fae]`}>
+        <p data-selectable className={`${text} text-[#ff8a94]`}>
           {error}
         </p>
       )}

@@ -190,7 +190,7 @@ export function TeacherModal({
               })}
             </div>
             {errors.subjectIds && (
-              <span className="text-xs text-[#ff5c8a]">
+              <span className="text-xs text-[#ff5c6c]">
                 {errors.subjectIds}
               </span>
             )}

@@ -109,7 +109,7 @@ export function TeacherPhotoEditor({ id, name }: { id: string; name: string }) {
             type="button"
             onClick={() => void remove()}
             disabled={removing}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-[#ff8fae] disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-[#ff8a94] disabled:opacity-50"
           >
             <Trash2 className="size-4" />
             {tr("teacher.teacher_photo.udalit")}

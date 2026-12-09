@@ -193,7 +193,7 @@ export function CopyCurriculumModal({
               </>
             )}
             {error && (
-              <p data-selectable className="mt-1 text-xs text-[#ff5c8a]">
+              <p data-selectable className="mt-1 text-xs text-[#ff5c6c]">
                 {error}
               </p>
             )}

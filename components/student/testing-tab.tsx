@@ -247,20 +247,20 @@ export function TestingTab({
         <section
           className={`rounded-2xl border p-5 text-center transition-colors ${
             critical
-              ? "border-[#ff5c8a]/50 bg-[#ff5c8a]/10"
+              ? "border-[#ff5c6c]/50 bg-[#ff5c6c]/10"
               : "border-blk-border bg-blk-card"
           }`}
           aria-live="off"
         >
           <div className="flex items-center justify-center gap-1.5 text-xs text-blk-muted">
             <Timer
-              className={`size-4 ${critical ? "text-[#ff8fae]" : "text-blk-accent"}`}
+              className={`size-4 ${critical ? "text-[#ff8a94]" : "text-blk-accent"}`}
             />
             {tr("student.testing_tab.ostalos_vremeni")}
           </div>
           <div
             className={`mt-1 text-4xl font-semibold tabular-nums ${
-              critical ? "animate-pulse text-[#ff8fae]" : ""
+              critical ? "animate-pulse text-[#ff8a94]" : ""
             }`}
           >
             {formatTimer(remainingSec)}

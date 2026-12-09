@@ -15,6 +15,14 @@ export const selectClass = `w-auto max-w-full ${fieldBase}`;
 export const primaryButtonClass =
   "g-primary flex items-center gap-2 rounded-xl bg-blk-accent px-4 py-2.5 text-sm font-medium text-(--blk-on-accent) shadow-[0_8px_24px_-10px_color-mix(in_srgb,var(--color-blk-accent)_70%,transparent)] transition-colors hover:bg-(--blk-accent-hover)";
 
+/**
+ * Удаление и другие необратимые действия — одна красная кнопка везде. Красный
+ * (#ff5c6c, наведение #ff8a94) отчётливо отличается от розового бренда, текст —
+ * всегда тёмный #1a1014, не от акцента (контраст ≥ 4,5 — scripts/glass.test.ts).
+ */
+export const dangerButtonClass =
+  "flex items-center gap-2 rounded-xl bg-[#ff5c6c] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8a94] disabled:cursor-not-allowed disabled:opacity-60";
+
 export const secondaryButtonClass =
   "flex items-center gap-2 rounded-xl border border-blk-border px-4 py-2.5 text-sm text-[#c9c9cf] transition-colors hover:bg-(--blk-surface-2) hover:text-blk-text";
 
@@ -32,7 +40,7 @@ export function Field({
       <span className="text-xs font-medium text-[#c9c9cf]">{label}</span>
       {children}
       {error && (
-        <span data-selectable className="text-xs text-[#ff5c8a]">
+        <span data-selectable className="text-xs text-[#ff5c6c]">
           {error}
         </span>
       )}

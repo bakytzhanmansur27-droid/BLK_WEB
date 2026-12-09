@@ -119,7 +119,7 @@ export function PaymentsPanel({ roster }: { roster: Student[] }) {
                     </td>
                     <td
                       className={`text-right whitespace-nowrap tabular-nums ${
-                        summary.overdueAmount > 0 ? "text-[#ff8fae]" : "text-blk-muted"
+                        summary.overdueAmount > 0 ? "text-[#ff8a94]" : "text-blk-muted"
                       }`}
                     >
                       {summary.overdueAmount > 0 ? moneyText(summary.overdueAmount) : "—"}

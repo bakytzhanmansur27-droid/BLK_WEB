@@ -93,7 +93,7 @@ export function LoginJournal() {
   return (
     <div className="flex flex-col gap-4">
       {error ? (
-        <div className="flex items-center gap-3 text-sm text-[#ff8fae]">
+        <div className="flex items-center gap-3 text-sm text-[#ff8a94]">
           {error}
           <button
             type="button"
@@ -150,7 +150,7 @@ export function LoginJournal() {
           type="button"
           onClick={() => void signOutOthers()}
           disabled={signingOut}
-          className="flex items-center gap-2 rounded-xl border border-[#ff5c8a]/30 px-4 py-2.5 text-sm text-[#ff8fae] transition-colors hover:bg-[#ff5c8a]/10 disabled:opacity-60"
+          className="flex items-center gap-2 rounded-xl border border-[#ff5c6c]/30 px-4 py-2.5 text-sm text-[#ff8a94] transition-colors hover:bg-[#ff5c6c]/10 disabled:opacity-60"
         >
           {signingOut ? (
             <LoaderCircle className="size-4 animate-spin" />

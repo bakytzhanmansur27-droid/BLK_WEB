@@ -91,7 +91,7 @@ export function BulkBar({
             type="button"
             onClick={onArchive}
             disabled={busy}
-            className="flex items-center gap-1.5 rounded-lg border border-[#ff5c8a]/30 px-3 py-1.5 text-[#ff8fae] transition-colors hover:bg-[#ff5c8a]/10 disabled:pointer-events-none disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg border border-[#ff5c6c]/30 px-3 py-1.5 text-[#ff8a94] transition-colors hover:bg-[#ff5c6c]/10 disabled:pointer-events-none disabled:opacity-50"
           >
             <Archive className="size-4" />{tr("common.bulk_bar.v_arhiv")}
           </button>

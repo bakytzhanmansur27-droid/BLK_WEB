@@ -27,6 +27,7 @@ import {
   Modal,
   secondaryButtonClass,
   selectClass,
+  dangerButtonClass,
 } from "@/components/ui/modal";
 import { Pagination } from "@/components/glass/pagination";
 import { useDebounced } from "@/components/ui/use-debounced";
@@ -53,9 +54,6 @@ type JournalStats = Awaited<ReturnType<typeof certificatesApi.journalStats>>;
 /** = certificates_revoked в базе */
 const REASON_MIN = 3;
 const REASON_MAX = 500;
-
-const dangerButtonClass =
-  "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60";
 
 const STATUS_LABEL: Record<CertificateStatus, string> = lazyMap(() => ({
   valid: tr("common.verify_view.deystvitelna"),
@@ -437,7 +435,7 @@ export function CertificatesView() {
                               type="button"
                               aria-label={tr("admin.certificates_view.annulirovat_spravku_2", { number: c.number })}
                               onClick={() => setRevoking(c)}
-                              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+                              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
                             >
                               <Ban className="size-4" />
                               {tr("admin.certificates_view.annulirovat")}

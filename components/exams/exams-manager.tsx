@@ -11,6 +11,7 @@ import {
   secondaryButtonClass,
   selectClass,
   usePendingSubmit,
+  dangerButtonClass,
 } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import { compareGroupCodes } from "@/lib/data/groups";
@@ -225,7 +226,7 @@ export function ExamsManager() {
                 type="button"
                 disabled={pending}
                 onClick={() => remove(deleting)}
-                className="flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] disabled:opacity-60"
+                className={dangerButtonClass}
               >
                 {tr("common.exams.delete")}
               </button>

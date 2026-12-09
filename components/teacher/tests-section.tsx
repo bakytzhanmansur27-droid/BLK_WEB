@@ -57,7 +57,7 @@ const filters: { id: Filter; label: string }[] = lazyList(() => ([
 function scoreColor(score: number) {
   if (score >= 80) return { text: "text-emerald-300", bar: "bg-emerald-300" };
   if (score >= 60) return { text: "text-blk-accent", bar: "bg-blk-accent" };
-  return { text: "text-[#ff8fae]", bar: "bg-[#ff5c8a]" };
+  return { text: "text-[#ff8a94]", bar: "bg-[#ff5c6c]" };
 }
 
 /** Черновик: студенты его не видят — открыть, опубликовать или удалить. */
@@ -131,7 +131,7 @@ function DraftCard({
             onClick={onDelete}
             aria-label={tr("teacher.tests_section.udalit_chernovik", { title: test.title })}
             title={tr("teacher.tests_section.udalit_chernovik_2")}
-            className="flex items-center justify-center rounded-lg border border-blk-border px-3 text-[#c9c9cf] transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae]"
+            className="flex items-center justify-center rounded-lg border border-blk-border px-3 text-[#c9c9cf] transition-colors hover:border-[#ff5c6c]/40 hover:text-[#ff8a94]"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -253,7 +253,7 @@ function TestCard({
           <button
             type="button"
             onClick={onFinish}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-[#ff5c8a]/40 hover:text-[#ff8fae]"
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-blk-border py-2 text-xs text-[#c9c9cf] transition-colors hover:border-[#ff5c6c]/40 hover:text-[#ff8a94]"
           >
             <CircleStop className="size-3.5" />
             {tr("teacher.tests_section.zavershit_sessiyu")}

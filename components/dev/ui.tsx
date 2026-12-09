@@ -99,7 +99,7 @@ export const TONE_TEXT: Record<Tone, string> = {
   default: "text-blk-text",
   good: "text-emerald-300",
   warn: "text-amber-300",
-  bad: "text-[#ff8fae]",
+  bad: "text-[#ff8a94]",
   muted: "text-blk-muted",
 };
 
@@ -107,7 +107,7 @@ const TONE_BADGE: Record<Tone, string> = {
   default: "bg-(--blk-track) text-[#c9c9cf]",
   good: "bg-emerald-400/10 text-emerald-300",
   warn: "bg-amber-400/10 text-amber-300",
-  bad: "bg-[#ff5c8a]/10 text-[#ff8fae]",
+  bad: "bg-[#ff5c6c]/10 text-[#ff8a94]",
   muted: "bg-(--blk-surface-2) text-blk-muted",
 };
 
@@ -155,8 +155,8 @@ export function QueryState({
 }) {
   if (error)
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/5 px-6 py-10 text-center">
-        <p className="text-sm text-[#ff8fae]">{error}</p>
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/5 px-6 py-10 text-center">
+        <p className="text-sm text-[#ff8a94]">{error}</p>
         <button
           type="button"
           onClick={onRetry}

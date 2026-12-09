@@ -33,7 +33,7 @@ export function AttendSuccess({ result }: { result: QrMarkResult }) {
 export function AttendError({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center px-8 text-center motion-safe:animate-[blk-card-in_400ms_ease-out]">
-      <div className="flex size-20 items-center justify-center rounded-full bg-[#ff5c8a]/15 text-[#ff8fae]">
+      <div className="flex size-20 items-center justify-center rounded-full bg-[#ff5c6c]/15 text-[#ff8a94]">
         <TriangleAlert className="size-9" />
       </div>
       <h2 className="mt-5 text-xl font-semibold">{tr("student.attend_result.ne_otmecheno")}</h2>

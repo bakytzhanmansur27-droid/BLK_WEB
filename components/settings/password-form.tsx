@@ -65,7 +65,7 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
         />
       ))}
       {error && (
-        <p data-selectable className="text-sm text-[#ff8fae]">
+        <p data-selectable className="text-sm text-[#ff8a94]">
           {valueLabel(error)}
         </p>
       )}

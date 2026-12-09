@@ -217,7 +217,7 @@ export function AcceptInvite() {
 
       {state.step === "demo" && (
         <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-[#ff5c8a]/10 text-[#ff8fae]">
+          <div className="flex size-12 items-center justify-center rounded-full bg-[#ff5c6c]/10 text-[#ff8a94]">
             <MailWarning className="size-6" />
           </div>
           <h1 className="text-xl font-semibold">{tr("auth.accept_invite.ssylki_iz_pisem_nedostupny")}</h1>

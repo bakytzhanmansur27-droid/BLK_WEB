@@ -107,7 +107,7 @@ export function SummaryTiles({
           ? tr("common.admin_ui.prosrocheno", { moneyText: moneyText(summary.overdueAmount) })
           : undefined,
       tone: summary.overdueAmount
-        ? "text-[#ff8fae]"
+        ? "text-[#ff8a94]"
         : summary.remaining
           ? "text-blk-accent"
           : "text-emerald-300",

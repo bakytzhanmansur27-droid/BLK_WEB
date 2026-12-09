@@ -153,7 +153,7 @@ export function JournalScreen({
                   placeholder={tr("common.teacher_reports_data.ball")}
                   className={`h-11 w-[4.5rem] shrink-0 rounded-xl border bg-(--blk-surface) px-2 text-center tabular-nums outline-none placeholder:text-blk-muted focus:border-blk-accent/60 disabled:opacity-40 ${
                     gradeInvalid
-                      ? "border-[#ff5c8a]/60 text-[#ff8fae]"
+                      ? "border-[#ff5c6c]/60 text-[#ff8a94]"
                       : "border-blk-border"
                   }`}
                 />

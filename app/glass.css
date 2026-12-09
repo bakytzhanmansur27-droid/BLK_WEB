@@ -26,9 +26,9 @@
 
   /* Семантика и фон от акцента не зависят */
   --g-online: #6fe6aa;
-  --g-danger: #ffa3b8;
-  --g-danger-rim: rgba(255, 140, 165, 0.3);
-  --g-danger-tint: rgba(255, 120, 150, 0.14);
+  --g-danger: #ffa3ab;
+  --g-danger-rim: rgba(255, 128, 140, 0.3);
+  --g-danger-tint: rgba(255, 100, 112, 0.14);
   --g-silver: rgba(120, 140, 220, 0.22);
   --g-silver-soft: rgba(170, 175, 210, 0.16);
 
@@ -993,8 +993,8 @@ button.g-chip {
 }
 
 .g-badge-danger {
-  background: rgba(255, 92, 138, 0.1);
-  color: #ff8fae;
+  background: rgba(255, 92, 108, 0.1);
+  color: #ff8a94;
 }
 
 .g-badge-neutral {

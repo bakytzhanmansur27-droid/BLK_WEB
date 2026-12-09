@@ -107,7 +107,7 @@ export function ProgressPanel({ rows }: { rows: StudentProgress[] }) {
                 <td className="text-right tabular-nums">{score(r.currentAvg)}</td>
                 <td
                   className={`text-right tabular-nums ${
-                    r.risk.includes("attendance") ? "text-[#ff8fae]" : ""
+                    r.risk.includes("attendance") ? "text-[#ff8a94]" : ""
                   }`}
                 >
                   {r.attendance.total ? `${r.attendance.percent}%` : "—"}
@@ -132,7 +132,7 @@ export function ProgressPanel({ rows }: { rows: StudentProgress[] }) {
 
 function StudentModal({ row, onClose }: { row: StudentProgress; onClose: () => void }) {
   const pass = passScore();
-  const low = (v: number | null) => (v !== null && v < pass ? "text-[#ff8fae]" : "");
+  const low = (v: number | null) => (v !== null && v < pass ? "text-[#ff8a94]" : "");
   const a = row.attendance;
   return (
     <Modal title={row.student.name} onClose={onClose} size="lg" sheet>
@@ -148,7 +148,7 @@ function StudentModal({ row, onClose }: { row: StudentProgress; onClose: () => v
           <Box label={tr("teacher.curator.col_absent")} value={String(a.absent)} />
         </dl>
         {row.failing.length > 0 && (
-          <p className="flex items-start gap-2 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/10 px-4 py-2.5 text-sm text-[#ffc2d3]">
+          <p className="flex items-start gap-2 rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/10 px-4 py-2.5 text-sm text-[#ffc2c7]">
             <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
             {tr("teacher.curator.failing", { list: row.failing.join(", ") })}
           </p>

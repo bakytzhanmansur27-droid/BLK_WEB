@@ -78,7 +78,7 @@ export function PaymentRow({
             tr("admin.student_payments_modal.proveren", { reviewedText: reviewedText(p.reviewedAt), value: reviewer ? ` (${reviewer})` : "" }), value2: p.annulledAt && tr("admin.student_payments_modal.annulirovan", { reviewedText: reviewedText(p.annulledAt) }) })}
         </div>
         {(p.rejectReason || p.annulReason) && (
-          <div className="mt-1 text-sm text-[#ff8fae]">
+          <div className="mt-1 text-sm text-[#ff8a94]">
             {tr("admin.student_payments_modal.prichina", { value: p.annulReason ?? p.rejectReason })}
           </div>
         )}
@@ -105,7 +105,7 @@ export function PaymentRow({
             <button
               type="button"
               onClick={() => onAction({ kind: "reject", payment: p })}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
             >
               <X className="size-4" />
               {tr("admin.review_modals.otklonit")}
@@ -116,7 +116,7 @@ export function PaymentRow({
           <button
             type="button"
             onClick={() => onAction({ kind: "annul", payment: p })}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
           >
             <Ban className="size-4" />
             {tr("admin.certificates_view.annulirovat")}

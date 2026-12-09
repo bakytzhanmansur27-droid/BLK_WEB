@@ -139,7 +139,7 @@ export function ExamCard({
                 type="button"
                 onClick={onDelete}
                 aria-label={tr("common.exams.delete_named", { subject: exam.subject })}
-                className="flex min-h-9 items-center gap-1.5 rounded-xl border border-blk-border px-3 text-sm text-[#ff8fae] hover:bg-[#ff5c8a]/10"
+                className="flex min-h-9 items-center gap-1.5 rounded-xl border border-blk-border px-3 text-sm text-[#ff8a94] hover:bg-[#ff5c6c]/10"
               >
                 <Trash2 aria-hidden className="size-3.5" />
                 {tr("common.exams.delete")}

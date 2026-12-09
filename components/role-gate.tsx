@@ -226,7 +226,7 @@ function GateMessage({
         <div
           className={`flex size-12 items-center justify-center rounded-xl ${
             tone === "danger"
-              ? "bg-[#ff5c8a]/10 text-[#ff8fae]"
+              ? "bg-[#ff5c6c]/10 text-[#ff8a94]"
               : "bg-blk-accent/10 text-blk-accent"
           }`}
         >

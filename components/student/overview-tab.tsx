@@ -266,7 +266,7 @@ function AttendanceCard() {
                         ? "text-amber-300"
                         : isPresentStatus(latest.status)
                           ? "text-emerald-300"
-                          : "text-[#ff8fae]"
+                          : "text-[#ff8a94]"
                     }
                   >
                     {ATTENDANCE_STATUS_LABEL[latest.status].toLowerCase()}
@@ -360,7 +360,7 @@ export function OverviewTab({
         )}
         {overdue.length > 0 && (
           <>
-            <div className="mt-4 flex items-center gap-2 text-xs font-medium text-[#ff8fae]">
+            <div className="mt-4 flex items-center gap-2 text-xs font-medium text-[#ff8a94]">
               <CircleAlert className="size-3.5" />
               {tr("student.overview_tab.prosrocheno", { count: overdue.length })}
             </div>
@@ -370,11 +370,11 @@ export function OverviewTab({
                   <button
                     type="button"
                     onClick={() => onOpenAssignments(a.id)}
-                    className="w-full rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3.5 py-3 text-left"
+                    className="w-full rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.06] px-3.5 py-3 text-left"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="text-sm font-medium">{a.title}</div>
-                      <span className="shrink-0 rounded-full bg-[#ff5c8a]/15 px-2 py-0.5 text-[11px] font-medium text-[#ff8fae]">
+                      <span className="shrink-0 rounded-full bg-[#ff5c6c]/15 px-2 py-0.5 text-[11px] font-medium text-[#ff8a94]">
                         {tr("common.blink_screen.prosrocheno")}
                       </span>
                     </div>

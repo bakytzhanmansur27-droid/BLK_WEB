@@ -92,7 +92,7 @@ function GeminiPing() {
         Проверить доступность
       </button>
       {result && !result.available && (
-        <p className="mt-3 text-sm text-[#ff8fae]">
+        <p className="mt-3 text-sm text-[#ff8a94]">
           Ключ Gemini на сервере не задан — ИИ работает в демо-режиме
         </p>
       )}
@@ -103,7 +103,7 @@ function GeminiPing() {
               {m.ok ? (
                 <CircleCheck className="size-4 shrink-0 text-emerald-300" />
               ) : (
-                <CircleX className="size-4 shrink-0 text-[#ff8fae]" />
+                <CircleX className="size-4 shrink-0 text-[#ff8a94]" />
               )}
               <span className="min-w-0 flex-1 truncate font-mono text-xs">
                 {m.model}
@@ -203,11 +203,11 @@ export function HealthSection() {
                   <CircleCheck className="size-3.5 shrink-0 text-emerald-300" />
                 ) : (
                   <CircleX
-                    className={`size-3.5 shrink-0 ${required ? "text-[#ff8fae]" : "text-blk-muted"}`}
+                    className={`size-3.5 shrink-0 ${required ? "text-[#ff8a94]" : "text-blk-muted"}`}
                   />
                 )}
                 <span
-                  className={`truncate font-mono text-xs ${set ? "text-[#c9c9cf]" : required ? "text-[#ff8fae]" : "text-blk-muted"}`}
+                  className={`truncate font-mono text-xs ${set ? "text-[#c9c9cf]" : required ? "text-[#ff8a94]" : "text-blk-muted"}`}
                   title={
                     set ? "задано" : required ? "не задано" : "по умолчанию"
                   }
@@ -282,7 +282,7 @@ export function HealthSection() {
                         </span>
                       </div>
                       {job.last_status === "failed" && job.last_message && (
-                        <p className="mt-1 line-clamp-2 text-xs text-[#ff8fae]">
+                        <p className="mt-1 line-clamp-2 text-xs text-[#ff8a94]">
                           {job.last_message}
                         </p>
                       )}
@@ -290,7 +290,7 @@ export function HealthSection() {
                     <td className="py-2.5 text-right text-xs tabular-nums">
                       {formatInt(job.runs_24h)}
                       {job.failed_24h > 0 && (
-                        <span className="text-[#ff8fae]">
+                        <span className="text-[#ff8a94]">
                           {" "}
                           · ошибок {job.failed_24h}
                         </span>

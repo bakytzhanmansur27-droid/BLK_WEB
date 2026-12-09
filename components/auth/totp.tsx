@@ -101,7 +101,7 @@ export function TotpEnroll({
   }, []);
 
   if (error)
-    return <p data-selectable className="text-sm text-[#ff8fae]">{error}</p>;
+    return <p data-selectable className="text-sm text-[#ff8a94]">{error}</p>;
   if (!enrollment)
     return (
       <div className="flex items-center justify-center gap-2 py-6 text-sm text-blk-muted">

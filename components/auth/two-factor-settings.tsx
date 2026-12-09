@@ -123,7 +123,7 @@ function TwoFactorModal({
               type="button"
               onClick={() => void disable()}
               disabled={pending}
-              className={`${secondaryButtonClass} justify-center text-[#ff8fae]`}
+              className={`${secondaryButtonClass} justify-center text-[#ff8a94]`}
             >
               {pending ? (
                 <LoaderCircle className="size-4 animate-spin" />

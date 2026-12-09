@@ -271,7 +271,7 @@ function ChatRow({
           disabled={disabled}
           aria-label={tr("common.blink_chats.udalit")}
           title={tr("common.blink_chats.udalit")}
-          className="rounded-lg p-1.5 text-blk-muted hover:text-[#ff8fae] focus-visible:outline-2 focus-visible:outline-blk-accent"
+          className="rounded-lg p-1.5 text-blk-muted hover:text-[#ff8a94] focus-visible:outline-2 focus-visible:outline-blk-accent"
         >
           <Trash2 className="size-3.5" />
         </button>

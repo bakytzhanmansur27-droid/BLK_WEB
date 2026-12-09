@@ -123,7 +123,7 @@ function KpiTile({
       ) : (
         <p
           className={`mt-1 text-3xl font-semibold tracking-tight tabular-nums ${
-            tone === "danger" && value > 0 ? "text-[#ff8fae]" : ""
+            tone === "danger" && value > 0 ? "text-[#ff8a94]" : ""
           }`}
         >
           {value}
@@ -200,7 +200,7 @@ function Score({ value }: { value: number | null }) {
   if (value === null) return <span className="text-blk-muted">—</span>;
   return (
     <span
-      className={`font-medium tabular-nums ${value < passScore() ? "text-[#ff8fae]" : ""}`}
+      className={`font-medium tabular-nums ${value < passScore() ? "text-[#ff8a94]" : ""}`}
     >
       {value}
     </span>
@@ -791,10 +791,10 @@ function Analytics({ now }: { now: Date }) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blk-border px-5 py-4">
           <div className="min-w-0">
             <h2 className="flex flex-wrap items-center gap-2 text-base font-medium">
-              <TriangleAlert className="size-4 text-[#ff8fae]" />
+              <TriangleAlert className="size-4 text-[#ff8a94]" />
               {tr("admin.analytics_export.gruppy_riska")}
               {risks.length > 0 && (
-                <span className="rounded-full bg-[#ff5c8a]/10 px-2 py-0.5 text-xs text-[#ff8fae] tabular-nums">
+                <span className="rounded-full bg-[#ff5c6c]/10 px-2 py-0.5 text-xs text-[#ff8a94] tabular-nums">
                   {risks.length}
                 </span>
               )}

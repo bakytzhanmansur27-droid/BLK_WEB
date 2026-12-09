@@ -54,9 +54,9 @@ const typeMeta: Record<
   },
   Срочное: {
     icon: Siren,
-    tile: "bg-[#ff5c8a]/10 text-[#ff8fae]",
-    badge: "border-[#ff5c8a]/25 bg-[#ff5c8a]/10 text-[#ff8fae]",
-    ring: "border-[#ff5c8a]/50 bg-[#ff5c8a]/10 text-[#ffb3c7]",
+    tile: "bg-[#ff5c6c]/10 text-[#ff8a94]",
+    badge: "border-[#ff5c6c]/25 bg-[#ff5c6c]/10 text-[#ff8a94]",
+    ring: "border-[#ff5c6c]/50 bg-[#ff5c6c]/10 text-[#ffb3ba]",
   },
 };
 

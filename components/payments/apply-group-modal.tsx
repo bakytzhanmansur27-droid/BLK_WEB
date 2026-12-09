@@ -193,7 +193,7 @@ export function ApplyGroupModal({
           {error && (
             <p
               role="alert"
-              className="rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/5 px-3.5 py-2.5 text-sm text-[#ff8fae]"
+              className="rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/5 px-3.5 py-2.5 text-sm text-[#ff8a94]"
             >
               {error}
             </p>

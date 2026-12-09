@@ -197,7 +197,7 @@ export function PlanModal({
           {error && (
             <p
               role="alert"
-              className="rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/5 px-3.5 py-2.5 text-sm text-[#ff8fae]"
+              className="rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/5 px-3.5 py-2.5 text-sm text-[#ff8a94]"
             >
               {error}
             </p>
@@ -209,7 +209,7 @@ export function PlanModal({
               type="button"
               onClick={() => void remove()}
               disabled={deleting}
-              className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae] disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94] disabled:opacity-50"
             >
               <Trash2 className="size-4" />
               {tr("admin.plan_modal.udalit_plan")}

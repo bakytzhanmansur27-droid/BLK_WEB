@@ -160,7 +160,7 @@ function ReceiptModal({
               onClick={() => fileRef.current?.click()}
               className={`flex items-center gap-3 rounded-xl border border-dashed px-4 py-4 text-left transition-colors ${
                 errors.file
-                  ? "border-[#ff5c8a]/60"
+                  ? "border-[#ff5c6c]/60"
                   : "border-blk-border hover:border-blk-accent/50"
               } bg-(--blk-surface)`}
             >
@@ -181,7 +181,7 @@ function ReceiptModal({
               </span>
             </button>
             {errors.file && (
-              <span className="text-xs text-[#ff5c8a]">{errors.file}</span>
+              <span className="text-xs text-[#ff5c6c]">{errors.file}</span>
             )}
           </div>
           {pending && (
@@ -385,7 +385,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
         <p
           data-selectable
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-4 py-3 text-sm text-[#ff8fae]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.06] px-4 py-3 text-sm text-[#ff8a94]"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
@@ -451,7 +451,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
               <div className="mt-0.5">
                 <span
                   data-selectable
-                  className={`text-lg font-semibold tabular-nums ${next.status === "overdue" ? "text-[#ff8fae]" : ""}`}
+                  className={`text-lg font-semibold tabular-nums ${next.status === "overdue" ? "text-[#ff8a94]" : ""}`}
                 >
                   {moneyText(next.left)}
                 </span>
@@ -584,7 +584,7 @@ export function TuitionPanel({ compact = false }: { compact?: boolean }) {
                 {(p.status === "rejected" || p.status === "annulled") && (
                   <p
                     data-selectable
-                    className="w-full rounded-xl bg-[#ff5c8a]/[0.06] px-3 py-2 text-sm text-[#ff8fae]"
+                    className="w-full rounded-xl bg-[#ff5c6c]/[0.06] px-3 py-2 text-sm text-[#ff8a94]"
                   >
                     {valueLabel(p.status === "rejected" ? tr("student.tuition_panel.otklonen") : tr("student.tuition_panel.annulirovan"))}:{" "}
                     {p.rejectReason ?? p.annulReason}

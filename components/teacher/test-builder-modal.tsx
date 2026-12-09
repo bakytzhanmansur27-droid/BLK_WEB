@@ -259,7 +259,7 @@ export function TestBuilderModal({
                   key={q.id}
                   className={`rounded-xl border bg-(--blk-surface) p-4 ${
                     Object.keys(qe).length
-                      ? "border-[#ff5c8a]/40"
+                      ? "border-[#ff5c6c]/40"
                       : "border-blk-border"
                   }`}
                 >
@@ -283,7 +283,7 @@ export function TestBuilderModal({
                         className={`${fieldClass} resize-none bg-(--blk-surface-deep)`}
                       />
                       {qe.text && (
-                        <p className="mt-1 text-xs text-[#ff5c8a]">{qe.text}</p>
+                        <p className="mt-1 text-xs text-[#ff5c6c]">{qe.text}</p>
                       )}
                     </div>
                     <button
@@ -298,7 +298,7 @@ export function TestBuilderModal({
                           ),
                         })
                       }
-                      className="mt-1.5 rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae] disabled:pointer-events-none disabled:opacity-30"
+                      className="mt-1.5 rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94] disabled:pointer-events-none disabled:opacity-30"
                     >
                       <Trash2 className="size-4" />
                     </button>
@@ -349,7 +349,7 @@ export function TestBuilderModal({
                               options: x.options.filter((y) => y.id !== o.id),
                             }))
                           }
-                          className="rounded-md p-1.5 text-blk-muted transition-colors hover:text-[#ff8fae] disabled:pointer-events-none disabled:opacity-30"
+                          className="rounded-md p-1.5 text-blk-muted transition-colors hover:text-[#ff8a94] disabled:pointer-events-none disabled:opacity-30"
                         >
                           <X className="size-4" />
                         </button>
@@ -373,7 +373,7 @@ export function TestBuilderModal({
                       {tr("teacher.test_builder_modal.variant_otveta")}
                     </button>
                     {(qe.options || qe.correct) && (
-                      <span className="text-xs text-[#ff5c8a]">
+                      <span className="text-xs text-[#ff5c6c]">
                         {qe.options ?? qe.correct}
                       </span>
                     )}

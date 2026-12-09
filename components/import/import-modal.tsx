@@ -221,13 +221,13 @@ function NewGroupsBlock({
                 key={g.key}
                 className={`flex items-center gap-2 rounded-lg border bg-(--blk-surface) px-2.5 py-1.5 text-xs ${
                   g.fileCourses.length > 1
-                    ? "border-[#ff5c8a]/40"
+                    ? "border-[#ff5c6c]/40"
                     : "border-blk-border"
                 }`}
               >
                 <span className="font-medium text-blk-text">{g.id}</span>
                 {g.fileCourses.length > 1 ? (
-                  <span className="text-[#ff8fae]">
+                  <span className="text-[#ff8a94]">
                     {tr("admin.import_modal.raznye_kursy", { join: g.fileCourses.join(", ") })}
                   </span>
                 ) : g.fromFile ? (
@@ -355,7 +355,7 @@ export function RowsPreview({
           {tr("admin.import_modal.gotovy_k_importu", { ready })}
         </span>
         <span
-          className={`flex items-center gap-1.5 ${withErrors ? "text-[#ff8fae]" : "text-blk-muted"}`}
+          className={`flex items-center gap-1.5 ${withErrors ? "text-[#ff8a94]" : "text-blk-muted"}`}
         >
           <CircleX className="size-4" />{tr("admin.import_modal.s_oshibkami_budut_propuscheny", { withErrors })}
         </span>
@@ -384,7 +384,7 @@ export function RowsPreview({
                   <tr
                     className={`align-top ${
                       bad
-                        ? "bg-[#ff5c8a]/[0.06]"
+                        ? "bg-[#ff5c6c]/[0.06]"
                         : "border-b border-blk-border/70 last:border-0"
                     }`}
                   >
@@ -404,7 +404,7 @@ export function RowsPreview({
                     ))}
                     <td className="py-2 pr-3.5 whitespace-nowrap">
                       {bad ? (
-                        <span className="flex items-center gap-1 text-[#ff8fae]">
+                        <span className="flex items-center gap-1 text-[#ff8a94]">
                           <CircleX className="size-3.5" />
                           {tr("admin.import_modal.oshibok", { count: r.errors.length })}
                         </span>
@@ -418,11 +418,11 @@ export function RowsPreview({
                   </tr>
                   {bad && (
                     // Причины — на всю ширину под строкой, чтобы не прятались за прокруткой
-                    <tr className="border-b border-blk-border/70 bg-[#ff5c8a]/[0.06] last:border-0">
+                    <tr className="border-b border-blk-border/70 bg-[#ff5c6c]/[0.06] last:border-0">
                       <td />
                       <td
                         colSpan={columns.length + 1}
-                        className="pt-0 pr-3.5 pb-2.5 text-[#ff8fae]"
+                        className="pt-0 pr-3.5 pb-2.5 text-[#ff8a94]"
                       >
                         {r.errors.join(" · ")}
                       </td>
@@ -479,7 +479,7 @@ function ImportResult({
         <Stat
           label={tr("admin.templates.propuscheno")}
           value={report.skipped.length}
-          tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
+          tone={report.skipped.length ? "text-[#ff8a94]" : "text-blk-muted"}
         />
       </div>
 
@@ -576,7 +576,7 @@ export function SkippedList({
         {items.map((s) => (
           <li
             key={s.row}
-            className="rounded-xl border border-[#ff5c8a]/25 bg-[#ff5c8a]/[0.06] px-3.5 py-2.5 text-sm"
+            className="rounded-xl border border-[#ff5c6c]/25 bg-[#ff5c6c]/[0.06] px-3.5 py-2.5 text-sm"
           >
             <div className="truncate">
               <span className="text-blk-muted tabular-nums">
@@ -584,7 +584,7 @@ export function SkippedList({
               </span>{" "}
               {s.title}
             </div>
-            <div className="text-xs text-[#ff8fae]">
+            <div className="text-xs text-[#ff8a94]">
               {s.reasons.join(" · ")}
             </div>
           </li>

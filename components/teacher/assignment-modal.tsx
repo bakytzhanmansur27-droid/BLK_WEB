@@ -384,7 +384,7 @@ export function AssignmentModal({
                       onClick={() =>
                         setFiles((prev) => prev.filter((_, j) => j !== i))
                       }
-                      className="rounded-lg p-1 text-blk-muted hover:text-[#ff8fae]"
+                      className="rounded-lg p-1 text-blk-muted hover:text-[#ff8a94]"
                     >
                       <X className="size-4" />
                     </button>

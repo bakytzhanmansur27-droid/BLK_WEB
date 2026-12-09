@@ -154,7 +154,7 @@ function passwordStrength(pw: string) {
     return {
       level: 1,
       label: tr("admin.settings_view.slabyy"),
-      color: "bg-[#ff5c8a]",
+      color: "bg-[#ff5c6c]",
     };
   if (score <= 3)
     return {
@@ -337,7 +337,7 @@ function DemoDataCard() {
             <button
               type="button"
               onClick={reset}
-              className="flex items-center gap-2 rounded-xl border border-[#ff5c8a]/40 px-4 py-2.5 text-sm text-[#ff8fae] transition-colors hover:bg-[#ff5c8a]/10"
+              className="flex items-center gap-2 rounded-xl border border-[#ff5c6c]/40 px-4 py-2.5 text-sm text-[#ff8a94] transition-colors hover:bg-[#ff5c6c]/10"
             >
               {tr("admin.settings_view.sbrosit_vse")}
             </button>

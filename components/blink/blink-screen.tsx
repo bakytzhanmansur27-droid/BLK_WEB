@@ -766,7 +766,7 @@ function BlinkChat({
                   type="button"
                   onClick={clearChat}
                   disabled={busy}
-                  className={`${secondaryButtonClass} mt-3 w-full justify-center text-[#ff8fae]`}
+                  className={`${secondaryButtonClass} mt-3 w-full justify-center text-[#ff8a94]`}
                 >
                   <Trash2 className="size-4" />
                   {tr("common.blink_screen.ochistit_chat")}
@@ -1521,12 +1521,12 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             key={d.id}
             className={`flex items-center gap-3 rounded-2xl border px-3.5 py-3 ${
               d.overdue
-                ? "border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06]"
+                ? "border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.06]"
                 : "border-blk-border bg-blk-card"
             }`}
           >
             <CalendarClock
-              className={`size-5 shrink-0 ${d.overdue ? "text-[#ff8fae]" : "text-blk-accent"}`}
+              className={`size-5 shrink-0 ${d.overdue ? "text-[#ff8a94]" : "text-blk-accent"}`}
             />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{d.title}</div>
@@ -1535,7 +1535,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
               </div>
             </div>
             <span
-              className={`shrink-0 text-sm ${d.overdue ? "text-[#ff8fae]" : "text-[#c9c9cf]"}`}
+              className={`shrink-0 text-sm ${d.overdue ? "text-[#ff8a94]" : "text-[#c9c9cf]"}`}
             >
               {d.overdue
                 ? tr("common.blink_screen.prosrocheno")
@@ -1557,7 +1557,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
     return (
       <div className="rounded-2xl border border-blk-border bg-blk-card">
         <div className="flex items-center gap-2 border-b border-blk-border px-3.5 py-2.5 text-sm text-blk-muted">
-          <UserX className="size-4 shrink-0 text-[#ff8fae]" />
+          <UserX className="size-4 shrink-0 text-[#ff8a94]" />
           <span className="truncate">{card.title}</span>
         </div>
         <ul className="divide-y divide-blk-border">
@@ -1568,7 +1568,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
             >
               <Avatar seed={s.id} name={s.name} />
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
-              <span className="shrink-0 text-sm text-[#ff8fae]">
+              <span className="shrink-0 text-sm text-[#ff8a94]">
                 {tr("common.blink_screen.otsutstvoval")}
               </span>
             </li>
@@ -1645,7 +1645,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
                       <span className="min-w-0 flex-1 truncate text-[#c9c9cf]">
                         {s.name}
                       </span>
-                      <span className="shrink-0 font-semibold text-[#ff8fae] tabular-nums">
+                      <span className="shrink-0 font-semibold text-[#ff8a94] tabular-nums">
                         {s.score}
                       </span>
                     </li>
@@ -1744,7 +1744,7 @@ function ReplyCard({ card }: { card: BlinkCard }) {
           }
         : {
             label: tr("common.blink_screen.otmetka_opozdal"),
-            tone: "text-[#ff8fae]",
+            tone: "text-[#ff8a94]",
           };
   return (
     <div className="rounded-2xl border border-blk-accent/30 bg-linear-to-br from-[#1c1c21] to-[#121215] p-4">

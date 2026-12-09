@@ -22,7 +22,7 @@ export function resultTone(score: number) {
 const RING: Record<ReturnType<typeof resultTone>, [string, string]> = {
   great: ["var(--g-online)", "var(--g-online)"],
   good: ["var(--color-amber-300)", "var(--g-neon)"],
-  low: ["var(--g-danger)", "#ff5c8a"],
+  low: ["var(--g-danger)", "#ff5c6c"],
 };
 
 const TEXT: Record<ReturnType<typeof resultTone>, string> = {

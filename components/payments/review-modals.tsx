@@ -17,6 +17,7 @@ import {
   Modal,
   primaryButtonClass,
   secondaryButtonClass,
+  dangerButtonClass,
 } from "@/components/ui/modal";
 import {
   dayText,
@@ -31,9 +32,6 @@ import { openReceipt, paymentsApi } from "@/lib/data/payments-api";
 import { fileSizeText, MoneyInput } from "./ui";
 import { tr } from "@/lib/i18n";
 import { valueLabel } from "@/lib/i18n/values";
-
-const dangerButtonClass =
-  "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * Файл чека: картинка — сразу в окне (временная ссылка на 60 с), PDF —

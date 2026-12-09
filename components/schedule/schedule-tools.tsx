@@ -9,6 +9,7 @@ import {
   Modal,
   primaryButtonClass,
   secondaryButtonClass,
+  dangerButtonClass,
 } from "@/components/ui/modal";
 import { toastDataError } from "@/components/ui/data-error-toast";
 import { clearGroupPayload, pairsLabel } from "@/lib/data";
@@ -116,7 +117,7 @@ export function ClearScheduleModal({
           {tr("admin.schedule_tools.budut_udaleny_vse_pary_gruppy", { group, pairsLabel: pairsLabel(lessons.length) })}
         </p>
         {marked > 0 && (
-          <p className="text-[#ff8fae]">
+          <p className="text-[#ff8a94]">
             {tr("admin.schedule_tools.u_est_otmetki_poseschaemosti_oni", { pairsLabel: pairsLabel(marked) })}
           </p>
         )}
@@ -137,7 +138,7 @@ export function ClearScheduleModal({
           type="button"
           onClick={clear}
           disabled={saving || lessons.length === 0}
-          className="flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60"
+          className={dangerButtonClass}
         >
           {saving ? (
             <LoaderCircle className="size-4 animate-spin" />

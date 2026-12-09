@@ -129,7 +129,7 @@ export function AiSection() {
                     </td>
                     <td className="py-2 text-right">{formatInt(f.requests)}</td>
                     <td
-                      className={`py-2 text-right ${f.errors ? "text-[#ff8fae]" : ""}`}
+                      className={`py-2 text-right ${f.errors ? "text-[#ff8a94]" : ""}`}
                     >
                       {formatInt(f.errors)}
                     </td>

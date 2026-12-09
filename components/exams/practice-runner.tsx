@@ -238,7 +238,7 @@ function SizeChoiceStep({
               <span
                 id="practice-size-error"
                 role="alert"
-                className="text-[#ff8fae]"
+                className="text-[#ff8a94]"
               >
                 {tr("common.exams.size_custom_error", { n: total })}
               </span>

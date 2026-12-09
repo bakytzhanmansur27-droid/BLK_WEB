@@ -121,7 +121,7 @@ function Section({
       <div className="px-6 py-5">
         {children}
         {error && (
-          <p role="alert" className="mt-4 text-sm text-[#ff8fae]">
+          <p role="alert" className="mt-4 text-sm text-[#ff8a94]">
             {error}
           </p>
         )}
@@ -776,7 +776,7 @@ export function InstitutionView() {
                               })
                             }
                             disabled={draft.scale.length <= 2}
-                            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-[#ff8fae] disabled:opacity-30"
+                            className="rounded-lg p-1.5 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-[#ff8a94] disabled:opacity-30"
                           >
                             <Trash2 className="size-4" />
                           </button>

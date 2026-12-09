@@ -34,6 +34,7 @@ import {
   secondaryButtonClass,
   selectClass,
   usePendingSubmit,
+  dangerButtonClass,
 } from "@/components/ui/modal";
 import { useNow } from "@/components/ui/use-now";
 import { useOpenFile } from "@/components/ui/use-open-file";
@@ -107,7 +108,7 @@ const targetKey = (t: UploadTarget) => ("moduleId" in t ? t.moduleId : COMMON);
 const iconButton =
   "rounded-lg p-2 text-blk-muted transition-colors hover:bg-(--blk-surface-2) hover:text-blk-accent disabled:pointer-events-none disabled:opacity-30";
 const dangerIconButton =
-  "rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]";
+  "rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]";
 const addButton = `${secondaryButtonClass} px-3 py-1.5`;
 
 /**
@@ -918,9 +919,6 @@ function CommonBlock({
   );
 }
 
-const dangerButton =
-  "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-wait disabled:opacity-80";
-
 function DeleteModule({
   view,
   onClose,
@@ -962,7 +960,7 @@ function DeleteModule({
             : tr("teacher.modules_section.modul_pust")}
         </p>
         {works > 0 && (
-          <p className="flex gap-2 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3 py-2.5 text-[#ff8fae]">
+          <p className="flex gap-2 rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.06] px-3 py-2.5 text-[#ff8a94]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
               {tr("teacher.modules_section.sdano_rabot_oni_udalyatsya_vmeste", { works })}
@@ -982,7 +980,7 @@ function DeleteModule({
           type="button"
           disabled={pending}
           onClick={remove}
-          className={dangerButton}
+          className={dangerButtonClass}
         >
           <Trash2 className="size-4" />
           {tr("teacher.teacher_photo.udalit")}
@@ -1029,7 +1027,7 @@ function DeleteAssignment({
           «{a.title}» · {a.group} · {subjectName(db, a.subjectId)}
         </p>
         {view.all > 0 ? (
-          <p className="flex gap-2 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.06] px-3 py-2.5 text-[#ff8fae]">
+          <p className="flex gap-2 rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.06] px-3 py-2.5 text-[#ff8a94]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
               {tr("teacher.modules_section.uzhe_sdano_rabot", { all: view.all })}
@@ -1059,7 +1057,7 @@ function DeleteAssignment({
           type="button"
           disabled={pending}
           onClick={remove}
-          className={dangerButton}
+          className={dangerButtonClass}
         >
           <Trash2 className="size-4" />
           {tr("teacher.teacher_photo.udalit")}

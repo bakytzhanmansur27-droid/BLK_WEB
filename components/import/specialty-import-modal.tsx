@@ -76,7 +76,7 @@ export function SpecialtyImportModal({
             <Stat
               label={tr("admin.templates.propuscheno")}
               value={report.skipped.length}
-              tone={report.skipped.length ? "text-[#ff8fae]" : "text-blk-muted"}
+              tone={report.skipped.length ? "text-[#ff8a94]" : "text-blk-muted"}
             />
           </div>
           <div className="mx-6 mt-4 flex max-h-[44vh] flex-col gap-4 overflow-auto">

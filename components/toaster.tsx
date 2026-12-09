@@ -22,7 +22,7 @@ export function Toaster() {
       }}
       icons={{
         success: <CircleCheck className="size-[18px] text-blk-accent" />,
-        error: <CircleAlert className="size-[18px] text-[#ff5c8a]" />,
+        error: <CircleAlert className="size-[18px] text-[#ff5c6c]" />,
       }}
       style={
         {

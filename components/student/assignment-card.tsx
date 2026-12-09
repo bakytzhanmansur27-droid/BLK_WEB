@@ -50,7 +50,7 @@ function StatusChip({ a }: { a: Assignment }) {
   if (a.returned)
     return (
       <span
-        className={`${base} border-[#ff5c8a]/20 bg-[#ff5c8a]/10 text-[#ff8fae]`}
+        className={`${base} border-[#ff5c6c]/20 bg-[#ff5c6c]/10 text-[#ff8a94]`}
       >
         <RotateCcw className="size-3.5" />
         {tr("common.value.1ommk4s")}
@@ -112,7 +112,7 @@ export function AssignmentCard({
             <StatusChip a={a} />
           </div>
           <div
-            className={`mt-1 flex flex-wrap items-center gap-1.5 text-sm ${overdue ? "text-[#ff8fae]" : "text-blk-muted"}`}
+            className={`mt-1 flex flex-wrap items-center gap-1.5 text-sm ${overdue ? "text-[#ff8a94]" : "text-blk-muted"}`}
           >
             <CalendarClock className="size-3.5" />
             {tr("common.course_assignment_card.do", { deadline: a.deadline })}
@@ -196,7 +196,7 @@ export function AssignmentCard({
         ))}
 
       {compact && a.status === "Не сдано" && !beforeDeadline && now && (
-        <p className="mt-2 text-sm text-[#ff8fae]">
+        <p className="mt-2 text-sm text-[#ff8a94]">
           {tr("common.course_assignment_card.srok_sdachi_proshel_obratites_k")}
         </p>
       )}

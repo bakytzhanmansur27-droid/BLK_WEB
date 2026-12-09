@@ -272,7 +272,7 @@ export function PlansPanel({
                         <td className="py-3 pr-4">
                           <div
                             data-selectable
-                            className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : summary.remaining ? "" : "text-emerald-300"}`}
+                            className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8a94]" : summary.remaining ? "" : "text-emerald-300"}`}
                           >
                             {moneyText(summary.remaining)}
                           </div>
@@ -287,7 +287,7 @@ export function PlansPanel({
                               data-selectable
                               className={
                                 summary.next.status === "overdue"
-                                  ? "text-[#ff8fae]"
+                                  ? "text-[#ff8a94]"
                                   : ""
                               }
                             >

@@ -25,6 +25,7 @@ import {
   Modal,
   primaryButtonClass,
   secondaryButtonClass,
+  dangerButtonClass,
 } from "@/components/ui/modal";
 import {
   bankCounts,
@@ -477,7 +478,7 @@ export function BankEditor({
               <button
                 type="button"
                 onClick={() => job.abort.abort()}
-                className="min-h-10 rounded-xl px-3 text-sm text-[#ff8fae] hover:bg-[#ff5c8a]/10"
+                className="min-h-10 rounded-xl px-3 text-sm text-[#ff8a94] hover:bg-[#ff5c6c]/10"
               >
                 {tr("common.exam_bank.cancel_job")}
               </button>
@@ -699,7 +700,7 @@ export function BankEditor({
                   setDeleting(null);
                   void act(() => bankApi.remove(exam.id, q.id), tr("common.exam_bank.deleted"));
                 }}
-                className="flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] disabled:opacity-60"
+                className={dangerButtonClass}
               >
                 {tr("common.exams.delete")}
               </button>
@@ -792,7 +793,7 @@ function QuestionCard({
       ? "border-blk-border"
       : q.aiConfidence === "medium"
         ? "border-amber-300/50"
-        : "border-[#ff5c8a]/50"
+        : "border-[#ff5c6c]/50"
     : q.correct === null
       ? "border-amber-300/40"
       : "border-blk-border";
@@ -871,7 +872,7 @@ function QuestionCard({
           disabled={disabled}
           onClick={onDelete}
           aria-label={tr("common.exam_bank.delete_n", { n })}
-          className="flex min-h-9 items-center gap-1.5 rounded-xl border border-blk-border px-3 text-sm text-[#ff8fae] hover:bg-[#ff5c8a]/10 disabled:opacity-50"
+          className="flex min-h-9 items-center gap-1.5 rounded-xl border border-blk-border px-3 text-sm text-[#ff8a94] hover:bg-[#ff5c6c]/10 disabled:opacity-50"
         >
           <Trash2 aria-hidden className="size-3.5" />
           {tr("common.exams.delete")}

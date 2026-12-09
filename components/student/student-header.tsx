@@ -132,7 +132,7 @@ export function StudentHeader({
           disabled={signingOut}
           aria-label={tr("common.maintenance_screen.vyyti")}
           title={tr("common.maintenance_screen.vyyti")}
-          className="g-surface flex size-11 items-center justify-center rounded-full text-[#cfd1dc] transition-colors hover:text-[#ff8fae] disabled:cursor-wait disabled:opacity-80"
+          className="g-surface flex size-11 items-center justify-center rounded-full text-[#cfd1dc] transition-colors hover:text-[#ff8a94] disabled:cursor-wait disabled:opacity-80"
         >
           <LogOut className="size-[19px]" />
         </button>
@@ -153,7 +153,7 @@ export function StudentHeader({
             standing && (
               <div
                 className={`mt-1 flex items-center gap-1.5 text-base font-semibold ${
-                  standing.tone === "debt" ? "text-[#ff8fae]" : "text-(--g-online)"
+                  standing.tone === "debt" ? "text-[#ff8a94]" : "text-(--g-online)"
                 }`}
               >
                 {standing.tone === "debt" ? (

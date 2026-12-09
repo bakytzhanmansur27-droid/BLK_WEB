@@ -104,7 +104,7 @@ export function PaymentDetailsSection() {
           </label>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <span
-              className={`text-xs tabular-nums ${tooLong ? "text-[#ff8fae]" : "text-blk-muted"}`}
+              className={`text-xs tabular-nums ${tooLong ? "text-[#ff8a94]" : "text-blk-muted"}`}
             >
               {length} / {PAYMENT_DETAILS_MAX}
             </span>

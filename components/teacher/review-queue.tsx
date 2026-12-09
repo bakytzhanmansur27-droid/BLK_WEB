@@ -21,7 +21,7 @@ import { valueLabel } from "@/lib/i18n/values";
 const statusStyles: Record<SubmissionStatus, string> = {
   "На проверке": "border-amber-400/20 bg-amber-400/10 text-amber-300",
   Проверено: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
-  "На доработке": "border-[#ff5c8a]/20 bg-[#ff5c8a]/10 text-[#ff8fae]",
+  "На доработке": "border-[#ff5c6c]/20 bg-[#ff5c6c]/10 text-[#ff8a94]",
 };
 
 const statusFilters: ("all" | SubmissionStatus)[] = [

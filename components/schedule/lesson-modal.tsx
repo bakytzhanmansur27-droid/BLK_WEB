@@ -265,7 +265,7 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
           {conflicts.length > 0 && (
             <div
               role="alert"
-              className="col-span-2 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/10 px-3.5 py-3 text-xs text-[#ff8fae]"
+              className="col-span-2 rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/10 px-3.5 py-3 text-xs text-[#ff8a94]"
             >
               <div className="flex items-center gap-2 font-medium">
                 <TriangleAlert className="size-4 shrink-0" />
@@ -273,12 +273,12 @@ export function LessonModal({ initial, editId, onClose, onSubmit }: Props) {
                   ? tr("admin.lesson_modal.konflikt_v_eto_vremya")
                   : tr("admin.lesson_modal.konfliktov_v_eto_vremya", { count: conflicts.length })}
               </div>
-              <ul className="mt-2 flex list-disc flex-col gap-1 pl-9 text-[#ffc2d2]">
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-9 text-[#ffc2c7]">
                 {conflicts.map((c) => (
                   <li key={`${c.kind}:${c.lessonId ?? ""}`}>{c.text}</li>
                 ))}
               </ul>
-              <p className="mt-2 text-[#ff8fae]/80">
+              <p className="mt-2 text-[#ff8a94]/80">
                 {tr("admin.lesson_modal.sohranit_mozhno_no_tolko_osoznanno")}
               </p>
             </div>

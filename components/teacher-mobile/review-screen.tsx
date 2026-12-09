@@ -30,7 +30,7 @@ const FILTERS: SubmissionStatus[] = [
 const statusStyle: Record<SubmissionStatus, string> = {
   "На проверке": "bg-amber-400/10 text-amber-300",
   Проверено: "bg-emerald-400/10 text-emerald-300",
-  "На доработке": "bg-[#ff5c8a]/10 text-[#ff8fae]",
+  "На доработке": "bg-[#ff5c6c]/10 text-[#ff8a94]",
 };
 
 /** Сданные работы: открыть файл, поставить балл и комментарий, вернуть. */

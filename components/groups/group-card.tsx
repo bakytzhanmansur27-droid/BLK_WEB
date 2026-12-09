@@ -33,7 +33,7 @@ const tabs: { id: Tab; label: string }[] = lazyList(() => ([
 const statusStyles: Record<StudentStatus, string> = {
   Активен: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   Академ: "border-amber-400/20 bg-amber-400/10 text-amber-300",
-  Отчислен: "border-[#ff5c8a]/20 bg-[#ff5c8a]/10 text-[#ff8fae]",
+  Отчислен: "border-[#ff5c6c]/20 bg-[#ff5c6c]/10 text-[#ff8a94]",
 };
 
 /** Карточка группы: студенты, расписание на неделю, учебный план. */

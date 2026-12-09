@@ -100,7 +100,7 @@ export function letterColor(l: string) {
   if (ratio >= 0.6)
     return "text-blk-accent bg-blk-accent/10 border-blk-accent/25";
   if (ratio >= 0.4) return "text-amber-300 bg-amber-400/10 border-amber-400/20";
-  return "text-[#ff8fae] bg-[#ff5c8a]/10 border-[#ff5c8a]/20";
+  return "text-[#ff8a94] bg-[#ff5c6c]/10 border-[#ff5c6c]/20";
 }
 
 export const GPA_PENDING = () => tr("common.student_subject_progress.poyavitsya_posle_pervoy_itogovoy_ocenki");

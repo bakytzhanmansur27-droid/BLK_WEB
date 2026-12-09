@@ -95,7 +95,7 @@ export function MobileTest({
         <span
           className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums ${
             critical
-              ? "animate-pulse bg-[#ff5c8a]/15 text-[#ff8fae]"
+              ? "animate-pulse bg-[#ff5c6c]/15 text-[#ff8a94]"
               : "bg-blk-accent/10 text-blk-accent"
           }`}
         >

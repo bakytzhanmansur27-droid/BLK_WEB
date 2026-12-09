@@ -331,7 +331,18 @@ describe("акцент и системные списки", () => {
     }
   });
 
-  it("опасные кнопки (сплошной #ff5c8a): текст не от акцента, контраст ≥ 4.5 на всех акцентах", () => {
+  it("опасные кнопки: одна красная #ff5c6c везде, текст #1a1014, не похожа на акцент", () => {
+    const DANGER = "#ff5c6c";
+    const DANGER_HOVER = "#ff8a94";
+    const DANGER_TEXT = "#1a1014";
+    const modal = readFileSync("components/ui/modal.tsx", "utf8");
+    const cls = /export const dangerButtonClass =\s*"([^"]+)"/.exec(modal)?.[1];
+    assert.ok(cls, "dangerButtonClass в components/ui/modal.tsx");
+    assert.ok(cls.includes(`bg-[${DANGER}]`));
+    assert.ok(cls.includes(`hover:bg-[${DANGER_HOVER}]`));
+    assert.ok(cls.includes(`text-[${DANGER_TEXT}]`));
+    assert.ok(!cls.includes("blk-on-accent"), "текст не от акцента");
+
     const tsx = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory()
@@ -340,38 +351,71 @@ describe("акцент и системные списки", () => {
             ? [join(dir, e.name)]
             : [],
       );
-    // Строки классов со сплошной заливкой (не bg-[#ff5c8a]/10)
-    const solid = [...tsx("components"), ...tsx("app")]
+    const files = [...tsx("components"), ...tsx("app")];
+    // Кнопки удаления — только общим классом: своих сплошных красных кнопок
+    // с текстом нет (полоски и индикаторы без текста — можно)
+    const own = files
+      .filter((file) => !/[\\/]ui[\\/]modal\.tsx$/.test(file))
       .flatMap((file) =>
         (
           readFileSync(file, "utf8").match(
-            /["`][^"`]*bg-\[#ff5c8a\](?!\/)[^"`]*["`]/g,
+            /["`][^"`]*bg-\[#ff5c6c\](?!\/)[^"`]*["`]/g,
           ) ?? []
-        ).map((cls) => ({ file, cls })),
-      )
-      // Только с текстом поверх (кнопки); полоски и индикаторы — без него
-      .filter(({ cls }) => /text-(\[#|\(--)/.test(cls));
-    assert.ok(solid.length >= 6, "кнопки удаления найдены");
-    const DANGER_TEXT = "#1a1014";
-    for (const { file, cls } of solid) {
-      assert.ok(!cls.includes("blk-on-accent"), `${file}: текст от акцента`);
-      assert.ok(
-        cls.includes(`text-[${DANGER_TEXT}]`),
-        `${file}: текст #1a1014`,
+        )
+          .filter((c) => /text-(\[#|\(--)/.test(c))
+          .map(() => file),
       );
-    }
-    // Все 10 вариантов (как в учреждении + 9 пресетов): цвет текста один и тот же
+    assert.deepEqual(
+      own,
+      [],
+      "сплошная красная кнопка не через dangerButtonClass",
+    );
+    const users = files.filter((file) =>
+      /className=\{dangerButtonClass\}/.test(readFileSync(file, "utf8")),
+    );
+    assert.ok(users.length >= 6, "кнопки удаления найдены");
+    // Прежние розоватые «опасные» цвета не вернулись
+    for (const file of [...files, "app/glass.css", "app/globals.css"])
+      assert.doesNotMatch(
+        readFileSync(file, "utf8"),
+        /#ff5c8a|#ff8fae|#ffb3c7|#ffc2d3|#ffc2d2|#ffa3b8/i,
+        file,
+      );
+
+    // Контраст текста на заливке и при наведении
+    for (const bg of [DANGER, DANGER_HOVER])
+      assert.ok(contrast(DANGER_TEXT, bg) >= 4.5, `текст на ${bg}`);
+    // Не совпадает с акцентом: ΔE (CIE76) с заливкой любого пресета, в том
+    // числе розового бренда (прежний #ff5c8a против него — 28, «почти тот же»)
+    const lab = (hex: string) => {
+      const [r, g, b] = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      const f = (t: number) =>
+        t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+      const x = f((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047);
+      const y = f(r * 0.2126 + g * 0.7152 + b * 0.0722);
+      const z = f((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+    };
+    const deltaE = (a: string, b: string) => {
+      const [p, q] = [lab(a), lab(b)];
+      return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    };
+    assert.ok(deltaE("#ff5c8a", BRAND.accent) < 35, "порог отличает старый");
     for (const id of [null, ...Object.keys(ACCENTS)] as (
       keyof typeof ACCENTS | null
     )[]) {
       const accent = resolveAccent(id, DEFAULT_INSTITUTION.accent);
-      assert.ok(accentOn(accent), accent);
-      for (const bg of ["#ff5c8a", "#ff8fae"])
-        assert.ok(
-          contrast(DANGER_TEXT, bg) >= 4.5,
-          `${id ?? "учреждение"} на ${bg}`,
-        );
+      const name = id ?? "учреждение";
+      assert.ok(deltaE(DANGER, accentFill(accent)) >= 35, `${name}: заливка`);
+      assert.ok(
+        deltaE(DANGER_HOVER, accentFill(accent)) >= 20,
+        `${name}: наведение`,
+      );
     }
+    for (const brand of [BRAND.accent, BRAND.light, BRAND.deep])
+      assert.ok(deltaE(DANGER, brand) >= 35, `бренд ${brand}`);
   });
 
   it("модель фото = app/glass.css: затемнения карточек и острова", () => {

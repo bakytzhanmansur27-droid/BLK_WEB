@@ -94,7 +94,7 @@ export function TestResults({
               key={q.id}
               className={`rounded-2xl border px-4 py-3.5 text-sm ${
                 ok === false
-                  ? "border-[#ff5c8a]/25 bg-[#ff5c8a]/[0.05]"
+                  ? "border-[#ff5c6c]/25 bg-[#ff5c6c]/[0.05]"
                   : "border-blk-border bg-blk-card"
               }`}
             >
@@ -108,7 +108,7 @@ export function TestResults({
                 ) : ok ? (
                   <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-300" />
                 ) : (
-                  <CircleX className="mt-0.5 size-4 shrink-0 text-[#ff8fae]" />
+                  <CircleX className="mt-0.5 size-4 shrink-0 text-[#ff8a94]" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">

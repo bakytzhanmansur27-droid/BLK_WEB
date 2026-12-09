@@ -41,7 +41,7 @@ export function CertificateStatusBadge({
       {tr("common.verify_view.deystvitelna")}
     </span>
   ) : (
-    <span className="rounded-full bg-[#ff5c8a]/10 px-2.5 py-0.5 text-xs font-medium text-[#ff8fae]">
+    <span className="rounded-full bg-[#ff5c6c]/10 px-2.5 py-0.5 text-xs font-medium text-[#ff8a94]">
       {tr("common.verify_view.annulirovana")}
     </span>
   );

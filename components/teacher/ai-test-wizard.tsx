@@ -722,7 +722,7 @@ export function AiTestWizard({
             )}
 
             {sourceError && (
-              <p className="mt-3 rounded-xl border border-[#ff5c8a]/30 bg-[#ff5c8a]/5 px-3.5 py-2.5 text-sm text-[#ff8fae]">
+              <p className="mt-3 rounded-xl border border-[#ff5c6c]/30 bg-[#ff5c6c]/5 px-3.5 py-2.5 text-sm text-[#ff8a94]">
                 {sourceError}
               </p>
             )}
@@ -947,7 +947,7 @@ export function AiTestWizard({
                     key={q.id}
                     className={`rounded-xl border bg-(--blk-surface) p-4 transition-opacity motion-safe:animate-[blk-rise_0.3s_ease-out] ${
                       Object.keys(qe).length
-                        ? "border-[#ff5c8a]/40"
+                        ? "border-[#ff5c6c]/40"
                         : "border-blk-border"
                     } ${q.regenerating ? "opacity-50" : ""}`}
                     aria-busy={q.regenerating}
@@ -970,7 +970,7 @@ export function AiTestWizard({
                           className={`${fieldClass} resize-none bg-(--blk-surface-deep)`}
                         />
                         {qe.text && (
-                          <p className="mt-1 text-xs text-[#ff5c8a]">
+                          <p className="mt-1 text-xs text-[#ff5c6c]">
                             {qe.text}
                           </p>
                         )}
@@ -998,7 +998,7 @@ export function AiTestWizard({
                               qs.filter((x) => x.id !== q.id),
                             )
                           }
-                          className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae] disabled:pointer-events-none"
+                          className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94] disabled:pointer-events-none"
                         >
                           <Trash2 className="size-4" />
                         </button>
@@ -1057,7 +1057,7 @@ export function AiTestWizard({
                       })}
                     </ul>
                     {(qe.options || qe.correct) && (
-                      <p className="mt-2 pl-9 text-xs text-[#ff5c8a]">
+                      <p className="mt-2 pl-9 text-xs text-[#ff5c6c]">
                         {qe.options ?? qe.correct}
                       </p>
                     )}

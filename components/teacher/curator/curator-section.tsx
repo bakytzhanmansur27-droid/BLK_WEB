@@ -319,7 +319,7 @@ function Stat({ label, value, danger = false }: { label: string; value: string; 
   return (
     <div className="flex items-baseline gap-2">
       <dt className="text-blk-muted">{label}</dt>
-      <dd className={`font-semibold tabular-nums ${danger ? "text-[#ff8fae]" : "text-blk-text"}`}>{value}</dd>
+      <dd className={`font-semibold tabular-nums ${danger ? "text-[#ff8a94]" : "text-blk-text"}`}>{value}</dd>
     </div>
   );
 }

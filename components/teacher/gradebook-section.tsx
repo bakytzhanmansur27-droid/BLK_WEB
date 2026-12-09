@@ -451,7 +451,7 @@ export function GradebookSection() {
                           }
                           className={`w-16 rounded-lg border bg-(--blk-surface) px-2 py-1.5 text-center tabular-nums outline-none transition-colors placeholder:text-blk-muted focus:border-blk-accent/60 ${
                             bad
-                              ? "border-[#ff5c8a]/60 text-[#ff8fae]"
+                              ? "border-[#ff5c6c]/60 text-[#ff8a94]"
                               : "border-blk-border"
                           }`}
                         />

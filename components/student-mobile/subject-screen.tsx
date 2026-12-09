@@ -279,7 +279,7 @@ function Insight({ result }: { result: SubjectResult }) {
         </>
       );
     } else {
-      tone = "border-[#ff5c8a]/30 bg-[#ff5c8a]/[0.07]";
+      tone = "border-[#ff5c6c]/30 bg-[#ff5c6c]/[0.07]";
       text = <>{tr("student.subject_screen.dazhe_100_ne_dadut_zachet", { where })}</>;
     }
   }
@@ -563,7 +563,7 @@ function HalfTile({
         </span>
         {delta !== null && delta !== 0 && (
           <span
-            className={`flex items-center gap-0.5 text-sm tabular-nums ${delta > 0 ? "text-emerald-300" : "text-[#ff8fae]"}`}
+            className={`flex items-center gap-0.5 text-sm tabular-nums ${delta > 0 ? "text-emerald-300" : "text-[#ff8a94]"}`}
           >
             {delta > 0 ? (
               <TrendingUp className="size-3" />

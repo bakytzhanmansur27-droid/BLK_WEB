@@ -231,7 +231,7 @@ function StatusBanners({
       {devMaintenance && (
         <Link
           href="/dev#maintenance"
-          className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#ff5c8a]/40 bg-[#1a0f13]/95 px-3.5 py-1.5 text-xs font-medium text-[#ff8fae] shadow-lg shadow-black/40 backdrop-blur"
+          className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#ff5c6c]/40 bg-[#1a0f13]/95 px-3.5 py-1.5 text-xs font-medium text-[#ff8a94] shadow-lg shadow-black/40 backdrop-blur"
         >
           <Wrench className="size-3.5" />
           {tr("common.app_status.rezhim_obsluzhivaniya_vklyuchen_polzovat")}

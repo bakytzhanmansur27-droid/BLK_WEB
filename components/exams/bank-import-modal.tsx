@@ -167,7 +167,7 @@ export function BankImportModal({
             </p>
             {reading && <p className="text-sm text-blk-muted">{tr("common.exams.loading")}</p>}
             {fileError && (
-              <p role="alert" data-selectable className="text-sm text-[#ff8fae]">
+              <p role="alert" data-selectable className="text-sm text-[#ff8a94]">
                 {fileError}
               </p>
             )}
@@ -248,7 +248,7 @@ export function BankImportModal({
                   <tr
                     key={`${item.line}-${pageStart + i}`}
                     data-row-error={item.errors.length ? "" : undefined}
-                    className={`border-t border-blk-border align-top ${item.errors.length ? "bg-[#ff5c8a]/8" : ""}`}
+                    className={`border-t border-blk-border align-top ${item.errors.length ? "bg-[#ff5c6c]/8" : ""}`}
                   >
                     <td className="px-3 py-2 text-blk-muted tabular-nums">{item.line}</td>
                     <td className="max-w-[28rem] px-3 py-2 [overflow-wrap:anywhere]">
@@ -273,7 +273,7 @@ export function BankImportModal({
                     </td>
                     <td className="px-3 py-2">
                       {item.errors.length ? (
-                        <ul data-selectable className="flex flex-col gap-0.5 text-[#ff8fae]">
+                        <ul data-selectable className="flex flex-col gap-0.5 text-[#ff8a94]">
                           {item.errors.map((e, k) => (
                             <li key={k} className="flex items-start gap-1">
                               <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />

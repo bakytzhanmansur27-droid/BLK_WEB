@@ -137,7 +137,7 @@ export function ReviewPanel({
                       <div className="text-blk-muted">{tr("admin.review_panel.ostatok_po_planu")}</div>
                       <div
                         data-selectable
-                        className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8fae]" : ""}`}
+                        className={`tabular-nums ${summary.overdueAmount ? "text-[#ff8a94]" : ""}`}
                       >
                         {moneyText(summary.remaining)}
                       </div>
@@ -166,7 +166,7 @@ export function ReviewPanel({
                     <button
                       type="button"
                       onClick={() => setAction({ kind: "reject", payment: p })}
-                      className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+                      className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
                     >
                       <X className="size-4" />
                       {tr("admin.review_modals.otklonit")}

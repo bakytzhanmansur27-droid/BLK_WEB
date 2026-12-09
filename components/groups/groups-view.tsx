@@ -58,7 +58,7 @@ type ModalState = { mode: "create" } | { mode: "edit"; group: Group };
 function attendanceColor(percent: number) {
   if (percent >= 85) return "bg-emerald-300";
   if (percent >= 70) return "bg-amber-300";
-  return "bg-[#ff5c8a]";
+  return "bg-[#ff5c6c]";
 }
 
 export function GroupsView() {
@@ -374,7 +374,7 @@ export function GroupsView() {
                           e.stopPropagation();
                           void removeGroup(g);
                         }}
-                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c8a]/10 hover:text-[#ff8fae]"
+                        className="rounded-lg p-2 text-blk-muted transition-colors hover:bg-[#ff5c6c]/10 hover:text-[#ff8a94]"
                       >
                         <Trash2 className="size-4" />
                       </button>
