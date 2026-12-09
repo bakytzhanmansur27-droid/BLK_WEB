@@ -55,7 +55,7 @@ const REASON_MIN = 3;
 const REASON_MAX = 500;
 
 const dangerButtonClass =
-  "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-(--blk-on-accent) transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60";
+  "flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] transition-colors hover:bg-[#ff8fae] disabled:cursor-not-allowed disabled:opacity-60";
 
 const STATUS_LABEL: Record<CertificateStatus, string> = lazyMap(() => ({
   valid: tr("common.verify_view.deystvitelna"),

@@ -244,10 +244,7 @@ describe("акцент и системные списки", () => {
       // Подпись активной вкладки острова: без фото (тёмный) и над белым фото
       const soft = accentSoft(id);
       assert.ok(contrast(soft, "#07070b") >= 4.5, `остров ${id}`);
-      assert.ok(
-        ratio(luminance(soft), island) >= 4.5,
-        `остров над фото ${id}`,
-      );
+      assert.ok(ratio(luminance(soft), island) >= 4.5, `остров над фото ${id}`);
       const selected = mix(accent, 0.3, token("blk-option-bg"));
       assert.ok(
         contrast(token("blk-option-text"), selected) >= 4.5,
@@ -265,11 +262,57 @@ describe("акцент и системные списки", () => {
   it("Серый, Белый, Чёрный: нейтральные, белый — не #fff, текст на белом тёмный", () => {
     for (const id of ["gray", "white", "black"] as const) {
       assert.equal(accentNeutral(id), true);
-      assert.ok(glass.includes(`html[data-blk-accent="${id}"] [data-glass]`), id);
+      assert.ok(
+        glass.includes(`html[data-blk-accent="${id}"] [data-glass]`),
+        id,
+      );
     }
     assert.notEqual(ACCENTS.white.accent.toLowerCase(), "#ffffff");
     assert.ok(luminance(accentOn("white")) < 0.05);
     assert.ok(luminance(accentOn("black")) > 0.8);
+  });
+
+  it("опасные кнопки (сплошной #ff5c8a): текст не от акцента, контраст ≥ 4.5 на всех акцентах", () => {
+    const tsx = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? tsx(join(dir, e.name))
+          : e.name.endsWith(".tsx")
+            ? [join(dir, e.name)]
+            : [],
+      );
+    // Строки классов со сплошной заливкой (не bg-[#ff5c8a]/10)
+    const solid = [...tsx("components"), ...tsx("app")]
+      .flatMap((file) =>
+        (
+          readFileSync(file, "utf8").match(
+            /["`][^"`]*bg-\[#ff5c8a\](?!\/)[^"`]*["`]/g,
+          ) ?? []
+        ).map((cls) => ({ file, cls })),
+      )
+      // Только с текстом поверх (кнопки); полоски и индикаторы — без него
+      .filter(({ cls }) => /text-(\[#|\(--)/.test(cls));
+    assert.ok(solid.length >= 6, "кнопки удаления найдены");
+    const DANGER_TEXT = "#1a1014";
+    for (const { file, cls } of solid) {
+      assert.ok(!cls.includes("blk-on-accent"), `${file}: текст от акцента`);
+      assert.ok(
+        cls.includes(`text-[${DANGER_TEXT}]`),
+        `${file}: текст #1a1014`,
+      );
+    }
+    // Все 10 вариантов (как в учреждении + 9 пресетов): цвет текста один и тот же
+    for (const id of [null, ...Object.keys(ACCENTS)] as (
+      keyof typeof ACCENTS | null
+    )[]) {
+      const accent = resolveAccent(id, DEFAULT_INSTITUTION.accent);
+      assert.ok(accentOn(accent), accent);
+      for (const bg of ["#ff5c8a", "#ff8fae"])
+        assert.ok(
+          contrast(DANGER_TEXT, bg) >= 4.5,
+          `${id ?? "учреждение"} на ${bg}`,
+        );
+    }
   });
 
   it("модель фото = app/glass.css: затемнения карточек и острова", () => {
@@ -335,10 +378,7 @@ describe("шапка Blink: без размытия над заголовком"
   );
 
   it("подложка, полоса статус-бара и шапка — без filter / backdrop-filter / mask", () => {
-    const rules = cssRules(glass, [
-      ".g-header-blink",
-      ".g-blink-statusbar",
-    ]);
+    const rules = cssRules(glass, [".g-header-blink", ".g-blink-statusbar"]);
     assert.ok(rules.length >= 3);
     for (const [selector, body] of rules)
       assert.doesNotMatch(
@@ -366,7 +406,10 @@ describe("шапка Blink: без размытия над заголовком"
 
   it("корень экрана чата — без transform и фильтров (иначе fixed и слои меняются)", () => {
     const root = entry.match(/export const BLINK_ROOT =\s*"([^"]+)"/)![1];
-    assert.doesNotMatch(root, /blur|mask|opacity|transform|translate|scale|isolate/);
+    assert.doesNotMatch(
+      root,
+      /blur|mask|opacity|transform|translate|scale|isolate/,
+    );
   });
 });
 
@@ -406,8 +449,14 @@ describe("Главная и шапки экранов студента: без �
 });
 
 describe("переходы между экранами мобилки: только transform у живого экрана", () => {
-  const swipe = readFileSync("components/student-mobile/use-swipe-nav.ts", "utf8");
-  const nav = readFileSync("components/student-mobile/screen-history.ts", "utf8");
+  const swipe = readFileSync(
+    "components/student-mobile/use-swipe-nav.ts",
+    "utf8",
+  );
+  const nav = readFileSync(
+    "components/student-mobile/screen-history.ts",
+    "utf8",
+  );
 
   it("свайп двигает экран без прозрачности", () => {
     assert.doesNotMatch(swipe, /style\.opacity|opacity\s*\$\{/);

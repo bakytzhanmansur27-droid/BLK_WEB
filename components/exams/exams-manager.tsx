@@ -225,7 +225,7 @@ export function ExamsManager() {
                 type="button"
                 disabled={pending}
                 onClick={() => remove(deleting)}
-                className="flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-(--blk-on-accent) disabled:opacity-60"
+                className="flex items-center gap-2 rounded-xl bg-[#ff5c8a] px-4 py-2.5 text-sm font-medium text-[#1a1014] disabled:opacity-60"
               >
                 {tr("common.exams.delete")}
               </button>
