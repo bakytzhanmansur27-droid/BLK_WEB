@@ -198,27 +198,18 @@
 }
 
 /*
- * ─── Нейтральные оттенки: Серый, Белый, Чёрный ────────────────────────────
+ * ─── Нейтральный оттенок: Чёрный ──────────────────────────────────────────
  * (ACCENTS.neutral, html[data-blk-accent] ставят applyAccent() и
  * accentBootScript()). Неон и подсветка ключевых элементов (GPA, «Следующая
  * пара», Blink, QR) — сдержанные, серебристые: oklch от серого дал бы почти
  * белое свечение. Сильнее правила @supports выше (у <html> выше вес).
  */
-html[data-blk-accent="gray"] [data-glass],
-html[data-blk-accent="white"] [data-glass],
 html[data-blk-accent="black"] [data-glass] {
   --g-neon: #d4d6dd;
   --g-glow: #7d808b;
   --g-accent-soft: #d9dbe1;
   --g-accent-faint: #e4e5ea;
   --g-ring-neon: rgba(214, 216, 223, 0.42);
-}
-
-html[data-blk-accent="white"] [data-glass] {
-  --g-neon: #ececf0;
-  --g-glow: #9a9ca5;
-  --g-accent-soft: #f1f1f4;
-  --g-accent-faint: #f4f4f6;
 }
 
 /*

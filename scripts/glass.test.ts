@@ -210,14 +210,10 @@ describe("акцент и системные списки", () => {
   /** Цвет подписи активной вкладки острова и чипов-текста (--g-accent-soft). */
   const accentSoft = (id: keyof typeof ACCENTS) => {
     if (!accentNeutral(id)) return mix(ACCENTS[id].accent, 0.62, "#ffffff");
-    // Своё значение у белого, иначе — общий блок трёх нейтральных
-    const soft = (selector: string) =>
-      /--g-accent-soft: (#[0-9a-f]{6})/.exec(ruleBody(selector))?.[1];
-    return (
-      id === "white"
-        ? soft(`html[data-blk-accent="white"] [data-glass] {`)
-        : soft(`html[data-blk-accent="gray"] [data-glass],`)
-    ) as string;
+    // Нейтральный (Чёрный) — свой блок в glass.css
+    return /--g-accent-soft: (#[0-9a-f]{6})/.exec(
+      ruleBody(`html[data-blk-accent="${id}"] [data-glass] {`),
+    )?.[1] as string;
   };
   /** Тело правила CSS по началу селектора. */
   const ruleBody = (selector: string) => {
@@ -263,16 +259,19 @@ describe("акцент и системные списки", () => {
     assert.ok(ratio(luminance("#c5c8d4"), island) >= 4.5, "подписи острова");
   });
 
-  it("Серый, Белый, Чёрный: нейтральные, белый — не #fff, текст на белом тёмный", () => {
-    for (const id of ["gray", "white", "black"] as const) {
-      assert.equal(accentNeutral(id), true);
-      assert.ok(
-        glass.includes(`html[data-blk-accent="${id}"] [data-glass]`),
-        id,
-      );
-    }
-    assert.notEqual(ACCENTS.white.accent.toLowerCase(), "#ffffff");
-    assert.ok(luminance(accentOn("white")) < 0.05);
+  it("пресетов 7: Серого и Белого нет, Чёрный — нейтральный", () => {
+    assert.deepEqual(Object.keys(ACCENTS), [
+      "rose",
+      "lilac",
+      "sky",
+      "mint",
+      "sand",
+      "coral",
+      "black",
+    ]);
+    assert.equal(accentNeutral("black"), true);
+    assert.ok(glass.includes(`html[data-blk-accent="black"] [data-glass]`));
+    assert.doesNotMatch(glass, /data-blk-accent="(gray|white)"/);
     assert.ok(luminance(accentOn("black")) > 0.8);
   });
 

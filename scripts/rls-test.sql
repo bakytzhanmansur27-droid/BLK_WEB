@@ -3337,11 +3337,23 @@ begin
     select accent into v from public.institution_settings
       where institution_id = (select institution_id from public.profiles where id = u_a1);
     begin
-      update public.institution_settings set accent = 'gray'
+      update public.institution_settings set accent = 'black'
         where institution_id = (select institution_id from public.profiles where id = u_a1);
-      res := res || pg_temp.res('accent: Серый — акцент учреждения', true, 'ok');
+      res := res || pg_temp.res('accent: Чёрный — акцент учреждения', true, 'ok');
     exception when others then
-      res := res || pg_temp.res('accent: Серый — акцент учреждения', false, sqlerrm);
+      res := res || pg_temp.res('accent: Чёрный — акцент учреждения', false, sqlerrm);
+    end;
+    -- Серый и Белый убраны (миграция 20261209120000): ни личный, ни учреждения
+    r := pg_temp.run(a1, 'select public.set_my_accent(''gray'')');
+    res := res || pg_temp.res('accent: Серый — личный — отказ', r like 'error:%', r);
+    r := pg_temp.run(a1, 'select public.set_my_accent(''white'')');
+    res := res || pg_temp.res('accent: Белый — личный — отказ', r like 'error:%', r);
+    begin
+      update public.institution_settings set accent = 'white'
+        where institution_id = (select institution_id from public.profiles where id = u_a1);
+      res := res || pg_temp.res('accent: Белый у учреждения — отказ', false, 'ok');
+    exception when others then
+      res := res || pg_temp.res('accent: Белый у учреждения — отказ', true, sqlerrm);
     end;
     begin
       update public.institution_settings set accent = 'silver'

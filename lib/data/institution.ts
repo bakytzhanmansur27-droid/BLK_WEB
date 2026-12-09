@@ -48,8 +48,9 @@ export type Semester = { start: string; end: string };
  * кнопок); on — текст и иконки на заливке; fill — своя заливка, если она не
  * accent (Чёрный: графит с серебристой обводкой, а акцентный текст —
  * серебристый, иначе на тёмном фоне его не видно); neutral — неон и
- * подсветка сдержанные, серебристые (Серый, Белый, Чёрный — app/glass.css,
- * html[data-blk-accent]); neon / glow — свои сердцевина неона и свечение
+ * подсветка сдержанные, серебристые (Чёрный — app/glass.css,
+ * html[data-blk-accent]; Серый и Белый убраны: рядом с Чёрным они почти не
+ * отличались, миграция 20261209120000_accent_drop_gray_white); neon / glow — свои сердцевина неона и свечение
  * (бренд: светлый и тёмный из BRAND), без них — oklch от accent в glass.css.
  */
 /**
@@ -105,21 +106,6 @@ export const ACCENTS = {
     hover: "#f2b9ac",
     deep: "#a3786e",
   },
-  gray: {
-    label: "Серый",
-    accent: "#adb0ba",
-    hover: "#c1c4cc",
-    deep: "#787b84",
-    neutral: true,
-  },
-  white: {
-    label: "Белый",
-    accent: "#e9e9ee",
-    hover: "#f4f4f7",
-    deep: "#a2a2aa",
-    on: "#121216",
-    neutral: true,
-  },
   black: {
     label: "Чёрный",
     accent: "#c9cad1",
@@ -163,7 +149,7 @@ export const accentOn = (id: AccentId) =>
 /** Цвет заливки кнопок и чипов (у Чёрного — графит, у остальных — accent). */
 export const accentFill = (id: AccentId) =>
   (ACCENTS[id] as AccentPreset).fill ?? ACCENTS[id].accent;
-/** Сдержанный серебристый неон (Серый, Белый, Чёрный). */
+/** Сдержанный серебристый неон (Чёрный). */
 export const accentNeutral = (id: AccentId) =>
   (ACCENTS[id] as AccentPreset).neutral === true;
 /**

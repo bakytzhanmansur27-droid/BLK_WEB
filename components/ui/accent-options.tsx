@@ -38,9 +38,9 @@ function Option({
         className="flex size-5 items-center justify-center rounded-full"
         style={{
           background: fill,
-          // Чёрный и Белый на тёмном фоне — с серебристой обводкой
+          // Чёрный на тёмном фоне — с серебристой обводкой
           boxShadow:
-            fill !== ACCENTS[id].accent || id === "white"
+            fill !== ACCENTS[id].accent
               ? "inset 0 0 0 1.5px rgba(201, 202, 209, 0.75)"
               : undefined,
         }}
