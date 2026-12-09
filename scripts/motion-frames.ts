@@ -35,6 +35,8 @@ const BROWSER = arg("browser", "webkit");
 const LOAD_MS = Number(arg("load", "12"));
 const OUT = join(ROOT, "docs/design/screens/fix-motion-jitter");
 const STEP = 16;
+/** Ниже этой плотности контуров кадр считается пустым (калибруется по фону). */
+let EMPTY = 0.0004;
 const PHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 
@@ -49,13 +51,14 @@ async function startSampler(page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as {
       __samples: Sample[];
-      __sampling: boolean;
+      __sampling: number;
     };
+    // Номер запуска: цикл прежнего запуска, переживший остановку, выходит
+    const run = (w.__sampling = (Math.abs(w.__sampling) || 0) + 1);
     w.__samples = [];
-    w.__sampling = true;
     const t0 = performance.now();
     const tick = () => {
-      if (!w.__sampling) return;
+      if (w.__sampling !== run) return;
       const layers = [
         ...document.querySelectorAll<HTMLElement>("main > [data-screen]"),
       ]
@@ -78,8 +81,11 @@ async function startSampler(page: Page) {
 
 async function stopSampler(page: Page): Promise<Sample[]> {
   return page.evaluate(() => {
-    const w = window as unknown as { __samples: Sample[]; __sampling: boolean };
-    w.__sampling = false;
+    const w = window as unknown as {
+      __samples: Sample[];
+      __sampling: number;
+    };
+    w.__sampling = -w.__sampling;
     return w.__samples;
   });
 }
@@ -124,15 +130,25 @@ function analyzeSamples(samples: Sample[]) {
   };
 }
 
-/** Доля светлых пикселей (текст) — в кадре есть содержимое, не только фон. */
+/**
+ * Плотность контуров (резкие перепады яркости соседних пикселей: текст,
+ * рамки карточек) — в кадре есть содержимое, не только плавный фон.
+ * Остров внизу (последние 120 px) не считается: он виден всегда.
+ */
 async function brightShare(png: Buffer) {
   const { data, info } = await sharp(png)
     .greyscale()
     .raw()
     .toBuffer({ resolveWithObject: true });
+  const { width } = info;
+  const height = info.height - 120;
   let n = 0;
-  for (let i = 0; i < data.length; i++) if (data[i] > 190) n++;
-  return n / (info.width * info.height);
+  for (let y = 0; y < height; y++)
+    for (let x = 1; x < width; x++) {
+      const i = y * width + x;
+      if (Math.abs(data[i] - data[i - 1]) > 40) n++;
+    }
+  return n / (width * height);
 }
 
 /** Геометрия слоёв на паузе: нижний не заходит под верхний. */
@@ -247,7 +263,7 @@ async function sheet(frames: { png: Buffer; label: string }[], file: string) {
         top: Math.floor(i / cols) * (H + 28),
       })),
     )
-    .png()
+    .png({ palette: true, quality: 90, compressionLevel: 9 })
     .toFile(file);
 }
 
@@ -387,6 +403,19 @@ async function main() {
     await page.waitForTimeout(800);
   }
 
+  // Порог «есть содержимое»: кадр только с фоном (экраны и остров скрыты)
+  await page.addStyleTag({
+    content: "main, .g-island { visibility: hidden !important }",
+  });
+  const backgroundOnly = await brightShare(await page.screenshot());
+  await page.evaluate(() =>
+    document.querySelector("style:last-of-type")?.remove(),
+  );
+  EMPTY = Math.max(backgroundOnly * 4, 0.0004);
+  console.log(
+    `${BROWSER}: контуры фона ${(backgroundOnly * 100).toFixed(3)}%, порог содержимого ${(EMPTY * 100).toFixed(3)}%`,
+  );
+
   const report: unknown[] = [];
   let failures = 0;
   for (const f of FLOWS) {
@@ -408,7 +437,7 @@ async function main() {
       const s2 = await stepped(page, `${f.id}-back`, () => f.back(page));
       entry.stepped = [s1, s2];
       for (const s of [s1, s2]) {
-        const blank = s.checks.filter((c) => c.bright < 0.0008 || !c.covered);
+        const blank = s.checks.filter((c) => c.bright < EMPTY || !c.covered);
         const through = s.checks.filter((c) => c.overlap > 1);
         const ok =
           !blank.length &&
@@ -431,7 +460,7 @@ async function main() {
         await act();
         for (let i = 0; i < 6; i++) {
           const png = await page.screenshot();
-          if ((await brightShare(png)) < 0.0008) blank++;
+          if ((await brightShare(png)) < EMPTY) blank++;
           frames.push({ png, label: `${f.id}-${label} #${i + 1}` });
         }
         await page.waitForTimeout(600);
